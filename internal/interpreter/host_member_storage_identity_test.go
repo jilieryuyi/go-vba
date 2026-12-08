@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 func TestExternalPropertyReferenceIdentityForHostMembers(t *testing.T) {
@@ -227,5 +228,58 @@ func TestExternalPropertyReferenceIdentityForUDTValuedIndexArguments(t *testing.
 	}
 	if first == different {
 		t.Fatal("different UDT-valued index arguments must not share identity")
+	}
+}
+
+func TestExternalPropertyReferenceIdentityCanonicalizesNamedAndPositionalArguments(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 21})
+	bound := &semantic.BoundExternalMember{
+		TypeName: "Grid",
+		Member: typelib.Member{
+			Name: "Cell",
+			Parameters: []typelib.Parameter{
+				{Name: "Row", Type: "Long"},
+				{Name: "Column", Type: "Long"},
+			},
+		},
+	}
+	positional := []semantic.ExternalArgument{
+		{Value: runtime.Long(2)},
+		{Value: runtime.Long(5)},
+	}
+	named := []semantic.ExternalArgument{
+		{Name: "Row", Value: runtime.Long(2)},
+		{Name: "Column", Value: runtime.Long(5)},
+	}
+	reversedNamed := []semantic.ExternalArgument{
+		{Name: "Column", Value: runtime.Long(5)},
+		{Name: "Row", Value: runtime.Long(2)},
+	}
+	first := externalPropertyReferenceIdentity(receiver, bound, "Cell", positional)
+	second := externalPropertyReferenceIdentity(receiver, bound, "cell", named)
+	third := externalPropertyReferenceIdentity(receiver, bound, "Cell", reversedNamed)
+	if first == nil || first != second || first != third {
+		t.Fatalf("equivalent named/positional property arguments should share identity: %#v / %#v / %#v", first, second, third)
+	}
+}
+
+func TestExternalPropertyReferenceIdentityKeepsOptionalMissingSlotCanonical(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 22})
+	bound := &semantic.BoundExternalMember{
+		TypeName: "Grid",
+		Member: typelib.Member{
+			Name: "Cell",
+			Parameters: []typelib.Parameter{
+				{Name: "Row", Type: "Long"},
+				{Name: "Column", Type: "Long", Optional: true},
+			},
+		},
+	}
+	positional := []semantic.ExternalArgument{{Value: runtime.Long(2)}}
+	named := []semantic.ExternalArgument{{Name: "Row", Value: runtime.Long(2)}}
+	first := externalPropertyReferenceIdentity(receiver, bound, "Cell", positional)
+	second := externalPropertyReferenceIdentity(receiver, bound, "Cell", named)
+	if first == nil || first != second {
+		t.Fatalf("omitted optional slots should canonicalize across call forms: %#v / %#v", first, second)
 	}
 }
