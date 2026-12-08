@@ -26,3 +26,15 @@ The code and regression test are committed. CI must execute on an allocated runn
 - `5af215972e6d2d2e1c9a3a65fcf367ac9e25027c` — class indexed property LValue.
 - `108822a9e0f50b8abc054428543053a174013673` — prevent repeated index evaluation for non-property class calls.
 - `c694fa10dbc0ac5ef55d4b25e73388cb3e6bb5a6` — regression test.
+
+## Follow-up correction — ordinary method and read-only property values
+
+A review of the call-expression path found that resolving every class member call as an LValue would reject ordinary Function calls supplied to a Host Default Member, even though those expressions must remain ordinary values. The preflight in `evaluateDefaultMemberArguments` now inspects only a simple visible object variable, and only resolves the call as an LValue when the class declares both a Property Get and a writable Let/Set accessor. This avoids evaluating a potentially effectful receiver twice and leaves ordinary method calls and read-only Property Get expressions on the normal value-evaluation path.
+
+Added `TestHostDefaultMemberInvocationKeepsClassMethodCallAsValue` to assert that `source.Calculate(2)` reaches the Host as a value with no `ArgumentReference`. The regression is committed; CI execution is still required.
+
+Follow-up commits:
+- `fe2eb650bcc76c18e0c0081c08495f71983302de` — distinguish indexed class properties from method values.
+- `517e1f4273f3096d1ae58424a60ef034844ee4c8` — method-call value regression.
+- `ac82b11751054ce8fd1483b5808a06ea61baaf42` — simplify test initialization.
+- `bcf479e07be87d431614913027fcfc4e7775c840` — keep read-only Property Get values on the value path.
