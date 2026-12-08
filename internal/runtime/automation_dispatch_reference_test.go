@@ -1461,6 +1461,8 @@ type crossSetBatchDomain struct {
 	mu sync.Mutex
 	entered chan struct{}
 	release chan struct{}
+	attempted chan struct{}
+	acquired chan struct{}
 	once sync.Once
 	active int
 	maxActive int
@@ -1482,7 +1484,13 @@ func (r *crossSetBatchReference) DispatchReferenceIdentity() any { return r.iden
 func (r *crossSetBatchReference) DispatchReferenceWriteBatchIdentity() any { return r.domain.identity }
 func (r *crossSetBatchReference) DispatchReferenceWriteBatchOrder() uint64 { return r.domain.order }
 func (r *crossSetBatchReference) BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error) {
+	if r.domain.attempted != nil {
+		select { case r.domain.attempted <- struct{}{}: default: }
+	}
 	r.domain.mu.Lock()
+	if r.domain.acquired != nil {
+		select { case r.domain.acquired <- struct{}{}: default: }
+	}
 	r.domain.acquisitions++
 	r.domain.active++
 	if r.domain.active > r.domain.maxActive { r.domain.maxActive = r.domain.active }
@@ -1518,7 +1526,11 @@ func (l *crossSetBatchLease) Close() error {
 }
 
 func TestAutomationDispatchReferenceDifferentSetsShareAdapterBatchDomainLock(t *testing.T) {
-	shared := &crossSetBatchDomain{identity: "same-host-storage", order: 10, entered: make(chan struct{}), release: make(chan struct{})}
+	shared := &crossSetBatchDomain{
+		identity: "same-host-storage", order: 10,
+		entered: make(chan struct{}), release: make(chan struct{}),
+		attempted: make(chan struct{}, 2), acquired: make(chan struct{}, 2),
+	}
 	otherOne := &crossSetBatchDomain{identity: "set-one-other", order: 20}
 	otherTwo := &crossSetBatchDomain{identity: "set-two-other", order: 30}
 	sharedValue := Long(1)
@@ -1549,9 +1561,21 @@ func TestAutomationDispatchReferenceDifferentSetsShareAdapterBatchDomainLock(t *
 	firstDone := make(chan error, 1)
 	go func() { firstDone <- setOne.WriteBack() }()
 	<-shared.entered
+	// Consume the first lease acquisition, then prove the second set reaches
+	// the provider but cannot acquire the same domain while the first is held.
+	<-shared.acquired
 	secondDone := make(chan error, 1)
 	go func() { secondDone <- setTwo.WriteBack() }()
+	<-shared.attempted
+	select {
+	case <-shared.acquired:
+		t.Fatal("second set acquired the shared storage domain before the first lease was released")
+	case <-secondDone:
+		t.Fatal("second set completed while the first set still held the shared storage domain")
+	case <-time.After(20 * time.Millisecond):
+	}
 	close(shared.release)
+	<-shared.acquired
 
 	if err := <-firstDone; err != nil { t.Fatalf("first set WriteBack: %v", err) }
 	if err := <-secondDone; err != nil { t.Fatalf("second set WriteBack: %v", err) }
