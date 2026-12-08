@@ -1,3 +1,13 @@
+## P10-3 follow-up — Alias compatibility coverage (2026-12-09)
+
+- Added same-library Alias-cycle regression and intrinsic Automation alias regression in `internal/interpreter/external_alias_registration_intrinsic_test.go`.
+- The tests ensure a local cycle is rejected before registry publication while an alias such as `TFileOffset = Long` remains legal.
+- Commit: `26fbee99`.
+- No workflow run was available for this commit when checked. Do not claim tests passed until a run with usable logs is available.
+- Next: examine reference-resolution behavior for aliases to previously registered libraries and for aliases with missing local targets; make the distinction between unresolved intrinsic type names and invalid declared type references explicit without breaking provider compatibility. Then continue with canonical interface inheritance graph checks.
+
+---
+
 ## P10-3 continuation — registration-time Alias graph validation (2026-12-09)
 
 - Implemented transaction-local Alias graph construction in `registerExternalTypeLibraries` across the libraries participating in one registration transaction.
