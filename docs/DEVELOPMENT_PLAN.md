@@ -6713,3 +6713,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Verify aliasing across separately reconstructed proxy cells for the same underlying storage, including duplicate index parameters.
 - [ ] Cover declared-type conversion, validation errors, partial writeback semantics, Host callback failures, and cleanup/lease behavior.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites with readable runner steps and logs.
+
+
+## 2026-12-08 — Indexed Property default-parameter parity (P10-3)
+
+- [x] Validate indexed Property Get/Let/Set index parameter names, types, passing modes, Optional/ParamArray/array flags, dimension counts, and default-presence parity before exposing a writable ByRef LValue.
+- [x] Validate the trailing Property Let/Set value parameter type against the Property Get return type.
+- [x] Add regression cases for matching signatures and the implemented mismatch categories.
+- [ ] Define and implement a side-effect-free structural comparison policy for Optional default expressions; do not evaluate defaults during accessor-family validation.
+- [ ] Add regressions for structurally equal defaults, differing literal/expression defaults, and nil/default-presence mismatches across Get/Let/Set.
+- [ ] Add parsed VBA coverage proving invalid accessor families are rejected before any index expression or Host callback is evaluated.
+- [ ] Execute focused tests, full Go 1.23 Linux/Windows suites, race, vet, and gofmt on runners with readable logs.
