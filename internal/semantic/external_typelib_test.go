@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -686,5 +687,52 @@ func TestResolveExternalMemberByQueryCombinesNameDISPIDAndInvokeKind(t *testing.
 		Name: "Value", DISPID: &dispid,
 	}); err == nil {
 		t.Fatal("name + DISPID without invocation kind should remain ambiguous across accessors/method")
+	}
+}
+
+
+func TestResolveExternalMemberByDISPIDHandlesReservedAndMissingIDs(t *testing.T) {
+	model, _ := project.New("ReservedDISPIDConsumer")
+	members := make([]typelib.Member, 0, 6)
+	for index, dispid := range []int32{-1, -2, -3, -4, 0} {
+		members = append(members, typelib.Member{
+			Name: "Reserved" + string(rune('A'+index)),
+			Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			DISPID: dispid, HasDISPID: true,
+		})
+	}
+	// A zero-valued field without HasDISPID is not a real DISPID declaration.
+	members = append(members, typelib.Member{
+		Name: "Unassigned", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		DISPID: 99, HasDISPID: false,
+	})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DISPID-RESERVED}", Version: "1.0", LCID: "0"},
+		Name: "ReservedDISPID",
+		Types: []typelib.Type{{Name: "IWidget", Kind: typelib.KindDispatch, Members: members}},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dispid := range []int32{-1, -2, -3, -4, 0} {
+		got, err := scopes.ResolveExternalMemberByDISPID("Main", "IWidget", dispid, typelib.InvokeMethod)
+		if err != nil {
+			t.Fatalf("resolve reserved DISPID %d: %v", dispid, err)
+		}
+		if !got.ExternalMember.HasDISPID || got.ExternalMember.DISPID != dispid {
+			t.Fatalf("resolved member for DISPID %d = %#v", dispid, got.ExternalMember)
+		}
+	}
+	if _, err := scopes.ResolveExternalMemberByDISPID("Main", "IWidget", 99, typelib.InvokeMethod); err == nil ||
+		!strings.Contains(err.Error(), "DISPID=99") {
+		t.Fatalf("missing DISPID diagnostic = %v, want selector DISPID=99", err)
 	}
 }
