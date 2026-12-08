@@ -452,3 +452,50 @@ func TestResolveExternalDefaultMemberPrefersDerivedInterfaceDeclaration(t *testi
 		t.Fatalf("resolved member = %#v, want ICollection.DerivedItem", got)
 	}
 }
+
+
+func TestResolveExternalDefaultMemberDoesNotMixInheritedPropertyAccessors(t *testing.T) {
+	model, _ := project.New("DefaultAccessorCoherence")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-ACCESSOR-COHERENCE}", Version: "1.0", LCID: "0"},
+		Name: "DefaultAccessorCoherence",
+		Types: []typelib.Type{
+			{
+				Name: "IBase", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DefaultMember: true, DISPID: 0, HasDISPID: true},
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DefaultMember: true, DISPID: 0, HasDISPID: true, Parameters: []typelib.Parameter{{Name: "rhs", Type: "Variant"}}},
+				},
+			},
+			{
+				Name: "IDerived", Kind: typelib.KindDispatch,
+				ImplementedInterfaces: []typelib.ImplementedInterface{{Reference: typelib.TypeReference{Name: "IBase"}}},
+				// The derived interface replaces the default member family but
+				// only exposes its getter. Its setter must not be borrowed from IBase.
+				Members: []typelib.Member{{
+					Name: "CurrentItem", Kind: typelib.MemberProperty,
+					InvokeKind: typelib.InvokePropertyGet, DefaultMember: true,
+					DISPID: 0, HasDISPID: true,
+				}},
+			},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "IDerived"},
+		},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scopes.ResolveExternalDefaultMember("Main", "Collection", typelib.InvokePropertyGet); err != nil {
+		t.Fatalf("derived default getter should resolve: %v", err)
+	}
+	if _, err := scopes.ResolveExternalDefaultMember("Main", "Collection", typelib.InvokePropertyPut); err == nil {
+		t.Fatal("must not combine a derived default getter with an inherited base setter")
+	}
+}
