@@ -185,3 +185,39 @@ func TestOperationCoordinatorPublishesOnlyAfterCommitDecision(t *testing.T) {
 		t.Fatalf("resolution = %+v, want Committed", resolution)
 	}
 }
+
+
+func TestOperationCoordinatorPublishFailurePreservesCommitDecision(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	coordinator, err := NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "coordinator-publish-failure")
+	publishFailure := errors.New("Host publication outcome is uncertain")
+	resolution, err := coordinator.Execute(context.Background(), request,
+		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+			return func(context.Context) (string, error) {
+				return "", publishFailure
+			}, nil
+		})
+	if !errors.Is(err, publishFailure) {
+		t.Fatalf("Execute error = %v, want publication failure", err)
+	}
+	if resolution.State != HostArgumentTransactionResolutionUnknown || !resolution.CommitDecisionRecorded {
+		t.Fatalf("resolution = %+v, want Unknown with irreversible commit decision", resolution)
+	}
+
+	stageCalls := 0
+	_, retryErr := coordinator.Execute(context.Background(), request,
+		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+			stageCalls++
+			return func(context.Context) (string, error) { return "must-not-publish", nil }, nil
+		})
+	if !errors.Is(retryErr, ErrHostArgumentTransactionOperationAlreadyReserved) {
+		t.Fatalf("retry error = %v, want already reserved", retryErr)
+	}
+	if stageCalls != 0 {
+		t.Fatalf("retry Stage calls = %d, want 0", stageCalls)
+	}
+}
