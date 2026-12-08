@@ -1,3 +1,11 @@
+## 2026-12-08 CI result — named Optional ByRef regression
+
+- Workflow run [47950988521](https://github.com/jilieryuyi/go-vba/actions/runs/47950988521) was triggered by the regression commit and retried once.
+- Both Go 1.23 Linux and Windows native Automation jobs again failed with empty step lists; no job logs or test-step evidence were available.
+- The failure therefore does not establish whether the new test or source code passes or fails. Keep validation explicitly pending until GitHub Actions provides executable steps and usable logs.
+
+---
+
 ## 2026-12-08 continuation — named omitted Optional ByRef isolation
 
 - Added `TestNamedOmittedOptionalByRefDefaultIsLocalAndNamedSupplyAliases` in `internal/interpreter/module_optional_default_integration_test.go`.
