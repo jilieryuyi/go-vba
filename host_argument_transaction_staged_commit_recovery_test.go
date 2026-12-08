@@ -120,3 +120,74 @@ func TestRecoverStagedCommitHonorsCancellationBeforePublication(t *testing.T) {
 		t.Fatalf("error=%v publish calls=%d; want context.Canceled and no publication", err, calls)
 	}
 }
+
+
+type cancelAfterStagingLoadStore struct {
+	HostArgumentTransactionStagingStore
+	cancel context.CancelFunc
+}
+
+func (s cancelAfterStagingLoadStore) Load(ctx context.Context, request HostArgumentTransactionOperationRequest) ([]byte, error) {
+	payload, err := s.HostArgumentTransactionStagingStore.Load(ctx, request)
+	if err == nil {
+		s.cancel()
+	}
+	return payload, err
+}
+
+func TestRecoverStagedCommitRechecksCancellationAfterPayloadLoad(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "staged-commit-cancel-after-load")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, _, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	payloadStore, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(root, "payload"))
+	if err != nil { t.Fatal(err) }
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	payload := validCoordinatorPayload(request)
+	if _, err := StageHostArgumentTransactionPayloadWithManifest(context.Background(), payloadStore, manifestStore, request, payload); err != nil {
+		t.Fatal(err)
+	}
+	for _, mutation := range payload.Mutations {
+		receipt := HostArgumentTransactionMutationReceipt{
+			DomainIdentity: request.DomainIdentity,
+			OperationID: string(request.OperationID),
+			Fingerprint: request.Fingerprint,
+			Sequence: mutation.Sequence,
+			State: HostArgumentTransactionMutationReceiptApplying,
+			ObservedState: cloneHostArgumentTransactionStateCondition(mutation.ExpectedBefore),
+		}
+		if err := receiptStore.Save(context.Background(), request, receipt); err != nil { t.Fatal(err) }
+		receipt.State = HostArgumentTransactionMutationReceiptApplied
+		receipt.ObservedState = cloneHostArgumentTransactionStateCondition(mutation.ExpectedAfter)
+		if err := receiptStore.Save(context.Background(), request, receipt); err != nil { t.Fatal(err) }
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := 0
+	_, _, err = RecoverStagedHostArgumentTransactionCommit(
+		ctx, registry, cancelAfterStagingLoadStore{HostArgumentTransactionStagingStore: payloadStore, cancel: cancel},
+		manifestStore, receiptStore, request,
+		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload) (string, error) {
+			calls++
+			return "must-not-publish", nil
+		},
+	)
+	if err != context.Canceled || calls != 0 {
+		t.Fatalf("error=%v publish calls=%d; want cancellation after load and no publication", err, calls)
+	}
+	resolution, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil { t.Fatal(err) }
+	if resolution.State != HostArgumentTransactionResolutionCommitDecided {
+		t.Fatalf("registry state changed despite cancellation: %+v", resolution)
+	}
+}
