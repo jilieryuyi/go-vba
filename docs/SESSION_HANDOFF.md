@@ -2497,3 +2497,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting`: a panicking release callback leaves the task queued as `release_error` with `restoreCompleted=true`; the next retry releases successfully without repeating the restore write.
 - Test commit: `38346a5`.
 - Workflow lookup for `38346a54d0b1281537ac92d3e012509e2bc1d83c` returned no run at lookup time. The prior workflow run `48125377388` reported both Go 1.23 jobs failed but provided no steps or logs. The new panic regression remains unverified until a usable CI run/log is available.
+
+
+### P10-8 final review
+
+- Added `TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting` to verify a panicking release callback remains queued as `release_error`, preserves `restoreCompleted`, and can be retried without another restore write (test commit `38346a5`).
+- Corrected phase-aware panic bookkeeping so a panic from the restore `Write` callback remains classified as `panic`, while acquisition and release callback failures retain their dedicated `acquire_error` / `release_error` classifications (interpreter commit `c714426`).
+- Workflow lookup for `c714426b9854e5d98651c4a032799fd33d23ed7b` returned no run at lookup time. The previous run `48125377388` had failed conclusions but no steps/logs. This round remains CI-unverified.
