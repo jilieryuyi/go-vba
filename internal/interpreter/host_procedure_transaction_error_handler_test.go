@@ -1045,6 +1045,16 @@ func TestHostTransactionCleanupFailuresPreserveOriginalVBARuntimeMetadata(t *tes
 		primary.Description != "primary VBA failure" {
 		t.Errorf("transaction primary error metadata = %#v", primary)
 	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateRollbackFailed ||
+		!outcome.RollbackAttempted || outcome.RollbackSucceeded ||
+		!errors.Is(outcome.RollbackError, rollbackCause) {
+		t.Errorf("transaction rollback outcome = %#v; want failed rollback retaining panic cause", outcome)
+	}
+	if !outcome.CloseAttempted || outcome.CloseSucceeded ||
+		!errors.Is(outcome.CloseError, closeCause) || outcome.CommitAttempted {
+		t.Errorf("transaction Close/Commit outcome = %#v; want failed Close and no Commit", outcome)
+	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
 		t.Errorf("Host value after rollback = %d, want original value 10", got)
 	}
