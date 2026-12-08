@@ -689,4 +689,7 @@
 
 ### Follow-up — scalar ByRef capabilities
 
-The public CallArgument reference wrapper now forwards identity, transaction identity, invocation lease, and versioned compare-and-write when the internal reference implements the complete set. Regression tests cover those delegates. The implementation intentionally does not advertise a partial subset, because naive nested wrappers hide previously implemented optional interfaces. Partial-set composition and the transaction descriptor/coordinator bridge remain open work. Commits: `23079ad5`, `f7f2dcd6`, `ccc37001`.
+The public CallArgument reference wrapper now forwards identity, invocation lease, and versioned compare-and-write when the internal reference implements the complete set. Regression tests cover those delegates. The implementation intentionally does not advertise a partial subset, because naive nested wrappers hide previously implemented optional interfaces. Partial-set composition and the transaction descriptor/coordinator bridge remain open work. Commits: `23079ad5`, `f7f2dcd6`, `ccc37001`.
+
+
+Correction: the interpreter runtime exposes transaction descriptors through `runtime.HostArgumentTransactionReference`, not a standalone `runtime.HostArgumentTransactionIdentity` interface. The public bridge in this slice therefore forwards only the actual runtime scalar capability contracts: `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. Transaction descriptor/coordinator conversion remains a separate pending task. The wrapper exposes these three optional capabilities together only when all are implemented, to avoid masking capabilities through nested interface embedding.
