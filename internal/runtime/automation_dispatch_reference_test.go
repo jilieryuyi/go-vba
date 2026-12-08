@@ -1388,7 +1388,7 @@ func TestAutomationDispatchReferenceSetCoordinatesMultipleBatchDomainsInStableOr
 func TestAutomationDispatchReferenceSetReleasesPartiallyAcquiredDomainsInReverseOrder(t *testing.T) {
 	var acquired, closed []uint64
 	first := &batchDispatchReferenceDomain{identity: "first", order: 10, acquireOrder: &acquired, closeOrder: &closed}
-	second := &batchDispatchReferenceDomain{identity: "second", order: 20, acquireOrder: &acquired, closeOrder: &closed, failAcquire: true}
+	second := &batchDispatchReferenceDomain{identity: "second", order: 20, acquireOrder: &acquired, closeOrder: &closed, failAcquire: true, closeError: true}
 	firstValue, secondValue := Long(1), Long(2)
 	set, err := BindAutomationDispatchReferences(
 		[]DispatchArgument{
@@ -1401,9 +1401,13 @@ func TestAutomationDispatchReferenceSetReleasesPartiallyAcquiredDomainsInReverse
 	for index, value := range []int32{11, 22} {
 		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:value}); err != nil { t.Fatal(err) }
 	}
-	if err := set.WriteBack(); err == nil { t.Fatal("expected injected acquisition failure") }
+	err = set.WriteBack()
+	if err == nil || !strings.Contains(err.Error(), "injected batch acquisition failure") || !strings.Contains(err.Error(), "injected batch lease close failure") {
+		t.Fatalf("WriteBack error=%v, want both acquisition and partial-lease close failures", err)
+	}
 	if len(acquired) != 2 || acquired[0] != 10 || acquired[1] != 20 { t.Fatalf("acquisition order = %v", acquired) }
 	if len(closed) != 2 || closed[0] != 20 || closed[1] != 10 { t.Fatalf("release order = %v, want [20 10]", closed) }
+	if first.closes != 1 || second.closes != 1 { t.Fatalf("partial lease close counts = %d/%d, want 1/1", first.closes, second.closes) }
 	if first.writes != 0 || second.writes != 0 { t.Fatalf("writes occurred before all leases acquired: %d/%d", first.writes, second.writes) }
 	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value changed: %d", got) }
 }
