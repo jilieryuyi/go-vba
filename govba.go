@@ -550,6 +550,11 @@ func (a *publicHostAdapter) InvokeDefaultWithNamedArguments(arguments []runtime.
 	return value.inner.Clone(), err
 }
 
+func (a *publicHostAdapter) InvokeDefaultWithArgumentReferences(arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	value, _, err := a.object.InvokeDefaultMemberWithNamedArguments(publicRuntimeNamedArguments(arguments))
+	return value.inner.Clone(), err
+}
+
 func (a *publicHostAdapter) LetDefaultWithNamedArguments(arguments []runtime.NamedArgument, value runtime.Variant) error {
 	args := append(publicRuntimeNamedArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}})
 	_, err := a.object.AssignDefaultPropertyWithNamedArguments(args, LetAssignment)
