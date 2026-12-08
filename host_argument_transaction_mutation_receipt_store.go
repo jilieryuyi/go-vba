@@ -187,6 +187,10 @@ func validateHostArgumentTransactionReceiptTransition(current, next HostArgument
 		current.Fingerprint != next.Fingerprint || current.Sequence != next.Sequence {
 		return ErrHostArgumentTransactionMutationReceiptConflict
 	}
+	if next.RecoveryFencingEpoch < current.RecoveryFencingEpoch ||
+		(current.RecoveryFencingEpoch > 0 && next.RecoveryFencingEpoch == 0) {
+		return fmt.Errorf("%w: receipt fencing epoch cannot regress", ErrHostArgumentTransactionMutationReceiptConflict)
+	}
 	if current.State == HostArgumentTransactionMutationReceiptApplied || current.State == HostArgumentTransactionMutationReceiptConflictState {
 		if sameHostArgumentTransactionMutationReceipt(current, next) {
 			return nil
