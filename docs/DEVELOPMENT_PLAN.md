@@ -1,3 +1,9 @@
+## 2026-12-08 — Optional ByRef test source hygiene
+
+- [x] Remove duplicate `internal/runtime` import from `property_optional_byref_test.go`.
+- [ ] Run gofmt, focused Optional ByRef tests, full tests, race, vet, and Windows native Automation on an allocated runner with readable logs.
+- [ ] Resume feature expansion after executable validation; do not infer test results from source inspection.
+
 ## 2026-12-08 — Optional ByRef Variant Missing state
 
 - [x] Add Property Get coverage for omitted Optional Variant ByRef, named omitted placeholder, explicit Empty, and explicit Nothing using IsMissing.
