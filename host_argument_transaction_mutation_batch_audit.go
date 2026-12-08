@@ -47,8 +47,14 @@ func AuditHostArgumentTransactionMutationBatch(
 	if err := request.Validate(); err != nil {
 		return HostArgumentTransactionMutationBatchAudit{}, err
 	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionMutationBatchAudit{}, err
+	}
 	resolution, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
 	if err != nil {
+		return HostArgumentTransactionMutationBatchAudit{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return HostArgumentTransactionMutationBatchAudit{}, err
 	}
 	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, resolution); err != nil {
@@ -56,6 +62,9 @@ func AuditHostArgumentTransactionMutationBatch(
 	}
 	progress, err := LookupHostArgumentTransactionMutationBatchProgress(ctx, manifestStore, receiptStore, request)
 	if err != nil {
+		return HostArgumentTransactionMutationBatchAudit{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return HostArgumentTransactionMutationBatchAudit{}, err
 	}
 	audit := HostArgumentTransactionMutationBatchAudit{
@@ -77,6 +86,9 @@ func AuditHostArgumentTransactionMutationBatch(
 	case progress.Status != HostArgumentTransactionMutationBatchApplied:
 		audit.Status = HostArgumentTransactionMutationBatchAuditIncomplete
 		audit.Findings = append(audit.Findings, "mutation batch is not fully Applied")
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionMutationBatchAudit{}, err
 	}
 	if audit.Status == HostArgumentTransactionMutationBatchAuditInconsistent {
 		return audit, ErrHostArgumentTransactionMutationBatchInconsistent
