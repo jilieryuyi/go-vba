@@ -6846,3 +6846,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify receiver/member getter counts and one Host UDT write-back.
 - [ ] Add an external indexed Property boundary to the same mixed storage chain.
 - [ ] Validate focused and full Go 1.23 tests when GitHub Actions runners become available.
+
+
+## 2026-12-08 — mixed Host/UDT ByRef regression review
+
+- [x] Review duplicate-alias arithmetic against the existing nested UDT array ByRef regression.
+- [x] Correct both mixed Host/UDT tests to expect 6: the second alias observes the first alias's committed value before evaluating `first + second`.
+- [x] Remove an unused local declaration that would cause a Go compile error.
+- [ ] Execute the focused tests and full Go 1.23 suites on functioning Linux and Windows runners.
