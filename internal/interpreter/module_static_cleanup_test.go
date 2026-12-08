@@ -5,6 +5,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestResetModuleStaticLocalsReleasesCOMReferences(t *testing.T) {
@@ -218,6 +219,40 @@ func TestResetModuleStaticLocalsFailureRetainsCrossModuleAliases(t *testing.T) {
 	}
 	if state.releases != 1 {
 		t.Fatalf("shared environment releases after retry = %d, want exactly 1", state.releases)
+	}
+}
+
+func TestModuleStaticResetRejectsReentrantResetFromReleaseCallback(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	state := &environmentCloseReentrantState{}
+	environment := NewEnvironment()
+	object := &environmentCloseReentrantObject{state: state}
+	object.onClose = func() {
+		state.nestedErr = ctx.ResetAllModuleStaticLocals()
+	}
+	if err := environment.Declare("resource", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare resource: %v", err)
+	}
+	module := &moduleRuntime{
+		module: &ast.Module{Name: "ReentrantStaticReset"},
+		staticLocals: map[string]*Environment{"worker": environment},
+	}
+	ctx.modules["reentrantstaticreset"] = module
+
+	if err := ctx.ResetModuleStaticLocals("ReentrantStaticReset"); err != nil {
+		t.Fatalf("outer Static reset: %v", err)
+	}
+	if state.nestedErr != ErrModuleStaticResetInProgress {
+		t.Fatalf("nested Static reset error = %v, want ErrModuleStaticResetInProgress", state.nestedErr)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("release callback count = %d, want exactly 1", state.closeCalls)
+	}
+	if len(module.staticLocals) != 0 {
+		t.Fatalf("Static environments after outer reset = %d, want 0", len(module.staticLocals))
+	}
+	if ctx.moduleStaticResetActive {
+		t.Fatal("Static reset reentrancy guard remained active after completion")
 	}
 }
 
