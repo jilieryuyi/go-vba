@@ -242,7 +242,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		if !binding.hasVersion {
 			continue
 		}
-		current, _, err := dispatchReferenceVersion(binding.Reference)
+		current, err := currentDispatchReferenceRevision(binding.Reference)
 		if err != nil {
 			return fmt.Errorf("preflight Automation ByRef argument %d revision: %w", binding.ArgumentIndex, err)
 		}
@@ -389,18 +389,16 @@ func writeDispatchReferenceScopedAtVersion(reference DispatchReference, value Va
 			return false, errors.New("DispatchReferenceWriteLeaseProvider returned a nil lease")
 		}
 		if expectedVersion != nil {
-			if _, versioned := reference.(DispatchReferenceVersion); versioned {
-				leaseVersion, ok := lease.(DispatchReferenceWriteLeaseVersion)
-				if !ok {
-					return false, errors.Join(errors.New("versioned DispatchReference lease does not expose its locked revision"), closeDispatchReferenceWriteLease(lease))
-				}
-				current, versionErr := dispatchReferenceLeaseVersion(leaseVersion)
-				if versionErr != nil {
-					return false, errors.Join(fmt.Errorf("read locked DispatchReference revision: %w", versionErr), closeDispatchReferenceWriteLease(lease))
-				}
-				if current != *expectedVersion {
-					return false, errors.Join(fmt.Errorf("Automation ByRef destination changed before leased write (revision %d, expected %d)", current, *expectedVersion), closeDispatchReferenceWriteLease(lease))
-				}
+			leaseVersion, ok := lease.(DispatchReferenceWriteLeaseVersion)
+			if !ok {
+				return false, errors.Join(errors.New("versioned DispatchReference lease does not expose its locked revision"), closeDispatchReferenceWriteLease(lease))
+			}
+			current, versionErr := dispatchReferenceLeaseVersion(leaseVersion)
+			if versionErr != nil {
+				return false, errors.Join(fmt.Errorf("read locked DispatchReference revision: %w", versionErr), closeDispatchReferenceWriteLease(lease))
+			}
+			if current != *expectedVersion {
+				return false, errors.Join(fmt.Errorf("Automation ByRef destination changed before leased write (revision %d, expected %d)", current, *expectedVersion), closeDispatchReferenceWriteLease(lease))
 			}
 		}
 		writeErr := writeDispatchReferenceLease(lease, value)
@@ -550,6 +548,21 @@ func readDispatchReferenceSnapshot(reference DispatchReference) (value Variant, 
 	}
 	version, supported, err = dispatchReferenceVersion(reference)
 	return value, version, supported, err
+}
+
+// currentDispatchReferenceRevision reads the current revision using either
+// the lightweight version callback or the atomic snapshot capability. Snapshot
+// providers need not redundantly implement DispatchReferenceVersion.
+func currentDispatchReferenceRevision(reference DispatchReference) (version uint64, err error) {
+	if _, ok := reference.(DispatchReferenceVersion); ok {
+		version, _, err = dispatchReferenceVersion(reference)
+		return version, err
+	}
+	if snapshotter, ok := reference.(DispatchReferenceSnapshot); ok {
+		_, version, snapshotErr := readDispatchReferenceSnapshot(snapshotter)
+		return version, snapshotErr
+	}
+	return 0, errors.New("reference advertised a revision but cannot read its current revision")
 }
 
 func dispatchReferenceVersion(reference DispatchReference) (version uint64, supported bool, err error) {
