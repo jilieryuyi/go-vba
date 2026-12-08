@@ -275,7 +275,7 @@ func (c *testRuntimeTransactionCoordinator) Begin(_ context.Context, domain stri
 }
 
 type testRuntimeTransactionalReference struct {
-	*testRuntimeArgumentReference
+	*testAdvancedRuntimeArgumentReference
 	coordinator runtime.HostArgumentTransactionCoordinator
 	handle any
 }
@@ -293,13 +293,18 @@ func TestPublicArgumentReferenceBridgesRuntimeTransactionDescriptorAndLifecycle(
 	tx := &testRuntimeTransaction{value: Long(7).inner}
 	coordinator := &testRuntimeTransactionCoordinator{tx: tx, identity: "runtime-coordinator"}
 	reference := &testRuntimeTransactionalReference{
-		testRuntimeArgumentReference: &testRuntimeArgumentReference{value: Long(7).inner},
+		testAdvancedRuntimeArgumentReference: &testAdvancedRuntimeArgumentReference{value: Long(7).inner},
 		coordinator: coordinator,
 		handle: handle,
 	}
 	publicReference := publicArgumentReference(reference)
 	transactional, ok := publicReference.(HostArgumentTransactionReference)
 	if !ok { t.Fatal("public reference does not expose HostArgumentTransactionReference") }
+	if identity, ok := publicReference.(HostArgumentReferenceIdentity); !ok || identity.ArgumentReferenceIdentity() != "sheet1!A1" {
+		t.Fatalf("transactional reference identity capability missing or not canonical: %#v", publicReference)
+	}
+	if _, ok := publicReference.(HostArgumentLease); !ok { t.Fatal("transactional reference masked its lease capability") }
+	if _, ok := publicReference.(VersionedHostArgumentReference); !ok { t.Fatal("transactional reference masked its versioned capability") }
 	publicCoordinator, domain, location, err := transactional.HostArgumentTransactionDescriptor()
 	if err != nil { t.Fatalf("descriptor conversion: %v", err) }
 	if publicCoordinator.Identity() != "runtime-coordinator" || domain != "workbook-domain" {
