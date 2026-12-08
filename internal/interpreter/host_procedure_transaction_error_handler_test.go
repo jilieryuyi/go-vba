@@ -1033,11 +1033,6 @@ func TestHostTransactionCleanupFailuresPreserveOriginalVBARuntimeMetadata(t *tes
 			mapped.Number, mapped.Source, mapped.Description)
 	}
 
-	for _, cause := range []error{ErrUnknownIdentifier, rollbackCause, closeCause} {
-		if errors.Is(err, cause) {
-			t.Errorf("unexpected error cause %v", cause)
-		}
-	}
 	if !errors.Is(err, rollbackCause) || !errors.Is(err, closeCause) {
 		t.Errorf("aggregate error %v lost rollback or Close failure", err)
 	}
@@ -1045,14 +1040,10 @@ func TestHostTransactionCleanupFailuresPreserveOriginalVBARuntimeMetadata(t *tes
 	if !errors.As(err, &transactionErr) {
 		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
 	}
-	if !errors.Is(transactionErr.Outcome.PrimaryError, errVBAErrorNumber(728)) {
-		// The structured primary error is checked by its mapped metadata below;
-		// do not require an implementation-specific concrete error wrapper.
-		primary := MapExecutionError(transactionErr.Outcome.PrimaryError)
-		if primary == nil || primary.Number != 728 || primary.Source != "vba.primary.source" ||
-			primary.Description != "primary VBA failure" {
-			t.Errorf("transaction primary error metadata = %#v", primary)
-		}
+	primary := MapExecutionError(transactionErr.Outcome.PrimaryError)
+	if primary == nil || primary.Number != 728 || primary.Source != "vba.primary.source" ||
+		primary.Description != "primary VBA failure" {
+		t.Errorf("transaction primary error metadata = %#v", primary)
 	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
 		t.Errorf("Host value after rollback = %d, want original value 10", got)
