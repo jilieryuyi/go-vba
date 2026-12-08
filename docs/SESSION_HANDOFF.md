@@ -2514,3 +2514,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Regression test `TestHostByRefRecoveryTaskSnapshotExposesLeaseCleanupState`; acquisition-failure test also asserts the unsupported-held/completed state precisely.
 - Commits `2536b18`, `d3f420a`.
 - Workflow lookup returned no run; no local Go test execution available in this session. Verify with CI before treating as green.
+
+
+### CI observation — P10-9 Recovery Queue observability
+
+- Workflow run `48126255725` for test commit `d3f420ace446340f3d199414eb631519b6b480d2` completed with both Go 1.23 jobs marked failed.
+- Job records returned `steps=null` and `logs_url=null`; no compiler/test output is available. This is not enough to attribute the failure to the source changes, and it is not a passing verification.
