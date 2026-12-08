@@ -11,3 +11,4 @@ Date: 2026-12-09
 - [ ] Audit all variable/proxy mutation and cleanup paths before introducing shared synchronization/revisions.
 
 - [x] Make the optional write validator value-aware and reuse the Environment's pure assignment preparation path.
+- [x] Verify value-aware preflight does not invoke proxy writer callbacks.
