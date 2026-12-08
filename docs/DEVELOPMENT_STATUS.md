@@ -16501,3 +16501,16 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/runtime/automation_exception_test.go`, `internal/runtime/automation_invoke_windows_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_PUARGERR_DIAGNOSTICS.md`.
 - CI validation pending; no test pass is claimed.
+
+## 2026-12-08 continuation — enriched COM argument diagnostics
+
+- [x] Format resolved puArgErr with argument name and available DISPPARAMS metadata.
+- [x] Retain raw rgvarg index in every formatted diagnostic; never relabel it as source-order position.
+- [x] Preserve raw-index-only fallback when no parameter metadata exists.
+- [x] Snapshot ArgumentDetail when constructing AutomationExceptionError to prevent caller-side mutation.
+- [x] Add formatting, wrapper-chain, fallback, and snapshot-isolation regression tests.
+- [ ] Run gofmt, focused runtime tests, Windows/amd64 native Automation tests, full `go test ./...`, race, and vet.
+- Implementation: `internal/runtime/automation_exception.go`.
+- Tests: `internal/runtime/automation_exception_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_ENRICHED_COM_ARGUMENT_DIAGNOSTICS.md`.
+- CI validation pending; no test pass is claimed.
