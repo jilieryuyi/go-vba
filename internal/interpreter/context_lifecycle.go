@@ -9,6 +9,10 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+// ErrHostCleanupPending indicates that EvaluationContext.Close retained one or more
+// Host cleanup obligations and deferred class/environment teardown for a retry.
+var ErrHostCleanupPending = errors.New("VBA Host cleanup obligations remain; context teardown is retryable")
+
 // ensureOpen prevents a context from being reused once teardown has started.
 // Close remains callable while closing so failed releases can be retried.
 func (c *EvaluationContext) ensureOpen() error {
@@ -226,7 +230,7 @@ func (c *EvaluationContext) Close() error {
 	// The next Close retries the retained older work before touching objects.
 	if result != nil || len(c.pendingHostLeaseCleanup) > 0 ||
 		len(c.pendingEnumeratorCleanup) > 0 || len(c.pendingTransactionCleanup) > 0 {
-		return errors.Join(result, errors.New("Host cleanup obligations remain; class and environment teardown deferred until the next Close"))
+		return errors.Join(result, ErrHostCleanupPending)
 	}
 
 	// Snapshot the registry before invoking user code. Class_Terminate may
