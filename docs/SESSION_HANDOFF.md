@@ -1630,3 +1630,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `ca237ab534148fbfc41d7384897ffca4721c56bb`.
 - No test pass is claimed. Previous run #16562 failed both Linux and Windows jobs immediately with empty step arrays; retry was requested, but no readable test logs were exposed. The new commit's Actions result is pending at handoff.
 - Next: add omitted-middle-optional plus later named argument coverage, then continue nested receiver ByRef identity without duplicate evaluation.
+
+
+## Latest continuation — omitted middle Optional slot with later named argument (2026-12-08)
+
+- Added `TestRegisteredExternalOptionalMiddleArgumentMapsLaterNamedArgument` in `internal/interpreter/host_member_test.go`.
+- The regression invokes a registered external method as `obj.Probe(11, last:=33)` where the type-library signature is `first, middle Optional (default 17), last`. It asserts Automation receives signature-ordered slots, preserves the omitted middle slot as Missing with its declared default, and maps the later named argument to the third slot.
+- Test commit: `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
+- CI has not yet produced readable validation evidence for this commit. Do not claim the focused test or full suite passes until runner logs are available.
+- Next: use this argument-slot behavior in indexed Property Get/Let/Set cases and verify named argument source-order side effects are not reordered during evaluation.
