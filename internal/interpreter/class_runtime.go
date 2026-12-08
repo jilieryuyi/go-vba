@@ -2392,6 +2392,22 @@ func isIntrinsicVBAType(name string) bool {
 	}
 }
 
+// hostArgumentStorageIdentity is the comparable, invocation-local key used
+// to group Host ByRef arguments. Adapter identities are deliberately separate
+// from positional fallbacks so arbitrary strings cannot collide with them.
+type hostArgumentStorageIdentityKind uint8
+
+const (
+	hostArgumentStorageByPosition hostArgumentStorageIdentityKind = iota + 1
+	hostArgumentStorageByAdapter
+)
+
+type hostArgumentStorageIdentity struct {
+	kind     hostArgumentStorageIdentityKind
+	position int
+	identity string
+}
+
 func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
 	updated := cloneHostCallArguments(supplied)
 	if err := o.ensureAlive(); err != nil {
@@ -2447,25 +2463,35 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		positions[parameterIndex] = inputIndex
 		values[parameterIndex] = supplied[inputIndex].Value.Clone()
 	}
+	// Build one typed identity descriptor per caller-owned ByRef argument.
+	// Adapter identities and positional fallbacks occupy distinct namespaces.
+	referenceKeyByParameter := make([]hostArgumentStorageIdentity, len(parameters))
+	for parameterIndex, inputIndex := range positions {
+		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
+		parameter := parameters[parameterIndex]
+		reference := supplied[inputIndex].Reference
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
+		key := hostArgumentStorageIdentity{kind: hostArgumentStorageByPosition, position: inputIndex}
+		if identified, ok := reference.(runtime.ArgumentReferenceIdentity); ok {
+			if identity := identified.ArgumentReferenceIdentity(); identity != "" {
+				key = hostArgumentStorageIdentity{kind: hostArgumentStorageByAdapter, identity: identity}
+			}
+		}
+		referenceKeyByParameter[parameterIndex] = key
+	}
+
 	// Validate alias declaration contracts before reading any Host reference.
 	// Without static storage-type metadata from the adapter, one physical Host
 	// location may only be aliased by parameters with identical declarations.
-	aliasTypeByIdentity := make(map[string]string)
-	aliasNameByIdentity := make(map[string]string)
+	aliasTypeByIdentity := make(map[hostArgumentStorageIdentity]string)
+	aliasNameByIdentity := make(map[hostArgumentStorageIdentity]string)
 	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(parameters) {
-			continue
-		}
+		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
-			continue
-		}
-		identified, ok := reference.(runtime.ArgumentReferenceIdentity)
-		if !ok || identified.ArgumentReferenceIdentity() == "" {
-			continue
-		}
-		identity := identified.ArgumentReferenceIdentity()
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
+		identity := referenceKeyByParameter[parameterIndex]
+		if identity.kind != hostArgumentStorageByAdapter { continue }
 		typeKey := hostByRefParameterTypeKeyForClass(o.context, o.class, parameter)
 		if previous, exists := aliasTypeByIdentity[identity]; exists && previous != typeKey {
 			return runtime.Variant{}, updated, fmt.Errorf(
@@ -2473,47 +2499,31 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				ErrUnsupportedArgument, aliasNameByIdentity[identity], parameter.Name, previous, typeKey)
 		}
 		aliasTypeByIdentity[identity] = typeKey
-		if _, exists := aliasNameByIdentity[identity]; !exists {
-			aliasNameByIdentity[identity] = parameter.Name
-		}
+		if _, exists := aliasNameByIdentity[identity]; !exists { aliasNameByIdentity[identity] = parameter.Name }
 	}
+
 	// Snapshot each distinct caller-owned ByRef location once before normal
-	// parameter binding. A host may opt into alias preservation by exposing a
-	// stable ArgumentReferenceIdentity; legacy references remain independent.
+	// parameter binding. Legacy references remain independent by argument slot.
 	referenceSnapshots := make([]runtime.Variant, len(parameters))
 	hasReferenceSnapshot := make([]bool, len(parameters))
-	referenceSnapshotByIdentity := make(map[string]runtime.Variant)
-	referenceKeyByParameter := make([]string, len(parameters))
+	referenceSnapshotByIdentity := make(map[hostArgumentStorageIdentity]runtime.Variant)
 	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(parameters) {
-			continue
-		}
+		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
 		// An explicit Missing sentinel on an Optional argument represents an
-		// omitted argument, not a caller-owned storage location. In particular,
-		// do not read or stage an attached adapter reference for this slot.
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind {
-			continue
-		}
-		key := fmt.Sprintf("argument:%d", inputIndex)
-		if identified, ok := reference.(runtime.ArgumentReferenceIdentity); ok {
-			if identity := identified.ArgumentReferenceIdentity(); identity != "" {
-				key = "identity:" + identity
-			}
-		}
+		// omitted argument, not a caller-owned storage location.
+		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
+		key := referenceKeyByParameter[parameterIndex]
 		current, exists := referenceSnapshotByIdentity[key]
 		if !exists {
 			var readErr error
 			current, readErr = reference.Read()
-			if readErr != nil {
-				return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
-			}
+			if readErr != nil { return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr) }
 			referenceSnapshotByIdentity[key] = current.Clone()
 		}
 		referenceSnapshots[parameterIndex] = current.Clone()
 		hasReferenceSnapshot[parameterIndex] = true
-		referenceKeyByParameter[parameterIndex] = key
 		values[parameterIndex] = current.Clone()
 	}
 	values = append(values, extras...)
