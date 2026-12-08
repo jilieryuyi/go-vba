@@ -101,7 +101,7 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecis
 		if latest.State == HostArgumentTransactionResolutionCommitted && latest.ResultToken == resultToken {
 			return latest, nil
 		}
-		return latest, err
+		return c.resolveRecoveryCommitRace(request, resultToken, committed, err)
 	}
 	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, committed); err != nil {
 		return committed, err
@@ -143,4 +143,49 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) resolveRecoveryFai
 		return latest, nil
 	}
 	return latest, cause
+}
+
+
+// resolveRecoveryCommitRace completes a successful publication even when a
+// competing worker first changed CommitDecided to Unknown after its own
+// publication attempt failed. Unknown with a recorded decision is explicitly
+// recoverable to Committed.
+func (c *HostArgumentTransactionOperationRecoveryCoordinator) resolveRecoveryCommitRace(
+	request HostArgumentTransactionOperationRequest,
+	resultToken string,
+	fallback HostArgumentTransactionResolution,
+	cause error,
+) (HostArgumentTransactionResolution, error) {
+	latest, err := c.registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		return fallback, errors.Join(cause, err)
+	}
+	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, latest); err != nil {
+		return latest, errors.Join(cause, err)
+	}
+	if latest.State == HostArgumentTransactionResolutionCommitted {
+		if latest.ResultToken == resultToken {
+			return latest, nil
+		}
+		return latest, errors.Join(cause, ErrHostArgumentTransactionStateConflict)
+	}
+	if latest.State != HostArgumentTransactionResolutionUnknown || !latest.CommitDecisionRecorded {
+		return latest, cause
+	}
+	committed, transitionErr := c.registry.CompareAndTransition(
+		request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionUnknown, HostArgumentTransactionResolutionCommitted, resultToken,
+	)
+	if transitionErr == nil {
+		if validateErr := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, committed); validateErr != nil {
+			return committed, validateErr
+		}
+		return committed, nil
+	}
+	latest, readErr := c.registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if readErr == nil && validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, latest) == nil &&
+		latest.State == HostArgumentTransactionResolutionCommitted && latest.ResultToken == resultToken {
+		return latest, nil
+	}
+	return latest, errors.Join(cause, transitionErr, readErr)
 }
