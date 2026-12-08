@@ -473,3 +473,54 @@ func TestHostMemberLocationSnapshotPairsValueAndRevision(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+func TestAttachProxyRevisionRejectsNonComparableNestedStoragePath(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	cell := &variable{
+		name: "nested proxy",
+		referenceIdentity: variableStoragePath{
+			parent:  []int{1, 2, 3},
+			segment: "field:value",
+		},
+	}
+	if got := context.attachProxyRevision(cell); got != cell {
+		t.Fatal("attachProxyRevision should preserve the supplied proxy cell")
+	}
+	if cell.sharedDispatchRevision != nil {
+		t.Fatal("non-comparable nested parent must not enter the shared revision map")
+	}
+}
+
+func TestAttachProxyRevisionRejectsNonComparableDeepStoragePath(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	cell := &variable{
+		name: "deep proxy",
+		referenceIdentity: variableStoragePath{
+			parent: variableStoragePath{
+				parent:  map[string]int{"index": 1},
+				segment: "array:0",
+			},
+			segment: "field:value",
+		},
+	}
+	context.attachProxyRevision(cell)
+	if cell.sharedDispatchRevision != nil {
+		t.Fatal("non-comparable deeply nested parent must not enter the shared revision map")
+	}
+}
+
+func TestAttachProxyRevisionAcceptsComparableNestedStoragePath(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	parent := &struct{ ID int }{ID: 9}
+	cell := &variable{
+		name: "comparable proxy",
+		referenceIdentity: variableStoragePath{
+			parent:  variableStoragePath{parent: parent, segment: "array:0"},
+			segment: "field:value",
+		},
+	}
+	context.attachProxyRevision(cell)
+	if cell.sharedDispatchRevision == nil {
+		t.Fatal("comparable nested storage path should receive a shared revision counter")
+	}
+}
