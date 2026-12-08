@@ -355,6 +355,20 @@ func TestResolveLValueReconstructedHostMemberCellsShareStorageIdentity(t *testin
 	if got, _ := value.Int64(); got != 21 {
 		t.Fatalf("reconstructed Host property read = %d, want 21", got)
 	}
+	if first.revisionCounter().Load() != 1 || reconstructed.revisionCounter().Load() != 1 {
+		t.Fatalf("same Host storage must share revision after first write: first=%d reconstructed=%d",
+			first.revisionCounter().Load(), reconstructed.revisionCounter().Load())
+	}
+	if err := reconstructed.assignValue(runtime.Long(22), ast.LetAssignment); err != nil {
+		t.Fatalf("write through reconstructed Host property cell: %v", err)
+	}
+	if first.revisionCounter().Load() != 2 || reconstructed.revisionCounter().Load() != 2 {
+		t.Fatalf("revision after reconstructed write = first:%d reconstructed:%d, want both 2",
+			first.revisionCounter().Load(), reconstructed.revisionCounter().Load())
+	}
+	if different.revisionCounter().Load() != 0 {
+		t.Fatalf("unrelated Host member revision = %d, want 0", different.revisionCounter().Load())
+	}
 	other, err := different.currentValue()
 	if err != nil {
 		t.Fatal(err)
