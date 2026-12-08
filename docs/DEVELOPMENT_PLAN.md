@@ -6731,4 +6731,5 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 
 - [x] Add a side-effecting dispatch counter regression proving valid positional indexed Property Get/Put index expressions execute exactly once in left-to-right source order.
 
-- [ ] Extend exact-once and source-order evaluation coverage to named indexed Property arguments, optional/defaulted indexes, and With-block receivers.
+- [x] Extend exact-once and source-order evaluation coverage to named indexed Property arguments and With-block receivers, including deliberately reversed named-argument source order.
+- [ ] Cover Optional/defaulted indexes and verify source-order semantics across omitted arguments.
