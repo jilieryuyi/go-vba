@@ -143,3 +143,39 @@ func TestExternalPropertySetterIndexArgumentsRejectsMismatchedDISPID(t *testing.
 		t.Fatal("expected accessors with different DISPIDs to be rejected")
 	}
 }
+
+func TestExternalPropertySetterIndexArgumentsRejectsMismatchedOmittedDefaults(t *testing.T) {
+	getter := externalAccessorForTest(typelib.InvokePropertyGet,
+		typelib.Parameter{Name: "locale", Type: "BSTR", Optional: true, HasDefault: true, Default: "en"},
+	)
+	setter := externalAccessorForTest(typelib.InvokePropertyPut,
+		typelib.Parameter{Name: "culture", Type: "BSTR", Optional: true, HasDefault: true, Default: "fr"},
+		typelib.Parameter{Name: "assignedValue", Type: "I4"},
+	)
+
+	_, err := externalPropertySetterIndexArguments(
+		getter, setter,
+		[]semantic.ExternalArgument{{Name: "locale", Missing: true}},
+	)
+	if err == nil {
+		t.Fatal("expected differing getter/setter defaults to be rejected for an omitted index")
+	}
+}
+
+func TestExternalPropertySetterIndexArgumentsRejectsDefaultPresenceDrift(t *testing.T) {
+	getter := externalAccessorForTest(typelib.InvokePropertyGet,
+		typelib.Parameter{Name: "locale", Type: "BSTR", Optional: true},
+	)
+	setter := externalAccessorForTest(typelib.InvokePropertyPut,
+		typelib.Parameter{Name: "culture", Type: "BSTR", Optional: true, HasDefault: true, Default: "en"},
+		typelib.Parameter{Name: "assignedValue", Type: "I4"},
+	)
+
+	_, err := externalPropertySetterIndexArguments(
+		getter, setter,
+		[]semantic.ExternalArgument{{Name: "locale", Missing: true}},
+	)
+	if err == nil {
+		t.Fatal("expected getter/setter default-presence drift to be rejected")
+	}
+}
