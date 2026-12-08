@@ -2423,3 +2423,8 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added regressions for pending-task disposal deferral and active-retry rejection.
 - Commits: implementation c4ac273a5f75b1a1736fe974c4e1fbd074cb8deb; tests c97b91324884298e5b391267010fc024f1d56042; public API 1aa13f4969e60c7a902d7d7181ddaeb5dbc4bcd2.
 - CI remains unverified until Go 1.23 runners return usable step/test logs.
+
+
+### CI observation — P10-4
+
+- Workflow run 48121889630 for c97b91324884298e5b391267010fc024f1d56042: Linux Test (Go 1.23) and Windows native Automation (Go 1.23) both concluded failure, but both job records had steps=null and logs_url=null. No test result can be inferred; keep validation marked unverified.
