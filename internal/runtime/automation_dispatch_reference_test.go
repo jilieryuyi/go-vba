@@ -1102,3 +1102,26 @@ func TestAutomationDispatchReferenceSetSupportsSnapshotOnlyRevisionLease(t *test
 		t.Fatalf("writes/closes = (%d, %d), want (1, 1)", reference.writes, reference.closes)
 	}
 }
+
+
+func TestAutomationDispatchReferenceSetRejectsStaleSnapshotOnlyLeaseRevision(t *testing.T) {
+	reference := &snapshotOnlyLeaseDispatchReference{
+		identity:"snapshot-only-stale", value:Long(12), revision:7, bumpRevisionOnBegin:true,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name:"value", ByReference:true, Reference:reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:int32(24)}); err != nil { t.Fatal(err) }
+	err = set.WriteBack()
+	if err == nil || !strings.Contains(err.Error(), "changed before leased write") {
+		t.Fatalf("WriteBack error = %v, want stale locked snapshot revision conflict", err)
+	}
+	if reference.writes != 0 || reference.closes != 1 {
+		t.Fatalf("writes/closes = (%d, %d), want (0, 1)", reference.writes, reference.closes)
+	}
+	if got, _ := reference.value.Int64(); got != 33 {
+		t.Fatalf("concurrent caller value = %d, want 33", got)
+	}
+}
