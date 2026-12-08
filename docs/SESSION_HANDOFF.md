@@ -1,3 +1,10 @@
+## CI result — returned-error indexed Property ByRef regression
+
+- Workflow #15944 for initial test commit `d22b8ed5` failed; workflow #15945 for fixture correction `b0d13bc6` also failed in both Go 1.23 and Windows native Automation jobs.
+- Both jobs in #15945 returned `steps: null` and `logs_url: null`; the failure cause is unknown and cannot be attributed to the source change.
+- The correction commit fixes the fixture to instantiate `IndexedByRefErrorService`, call `MutateThenFail`, and compare against a stable sentinel error. The test remains unverified because no local Go run or actionable CI logs are available.
+
+---
 ## Latest continuation — returned-error unwind for forwarded indexed Property ByRef
 
 - Added `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` to `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
