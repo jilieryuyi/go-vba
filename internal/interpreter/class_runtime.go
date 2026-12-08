@@ -96,6 +96,7 @@ type hostByRefRecovery struct {
 }
 
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
+var ErrHostByRefCompensationTaskNotFound = errors.New("Host ByRef compensation task not found")
 
 // PendingHostByRefCompensations reports restores retained after failed Host
 // ByRef compensation. It does not invoke Host callbacks.
@@ -130,18 +131,38 @@ func (o *classInstance) nextHostByRefRecoveryIDLocked() uint64 {
 
 // RetryHostByRefCompensation retries retained restores in their original
 // reverse-publication order. Host callbacks run without the recovery mutex held.
-func (o *classInstance) RetryHostByRefCompensation() (result error) {
+func (o *classInstance) RetryHostByRefCompensation() error {
+	return o.retryHostByRefCompensation(nil)
+}
+
+// RetryHostByRefCompensationTask retries only the task with the supplied ID.
+// Other retained tasks are left untouched and keep their queue order.
+func (o *classInstance) RetryHostByRefCompensationTask(id uint64) error {
+	if id == 0 { return ErrHostByRefCompensationTaskNotFound }
+	return o.retryHostByRefCompensation(&id)
+}
+
+func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error) {
 	if o == nil { return ErrObjectDisposed }
 	o.byRefRecoveryMu.Lock()
 	if o.byRefRecoveryActive {
 		o.byRefRecoveryMu.Unlock()
 		return errHostByRefRecoveryInProgress
 	}
-	o.byRefRecoveryActive = true
-	pending := append([]*hostByRefRecovery(nil), o.pendingByRefRecovery...)
-	for _, item := range pending {
-		if item != nil { item.status = HostByRefCompensationRetrying }
+	pending := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery))
+	for _, item := range o.pendingByRefRecovery {
+		if item == nil { continue }
+		if taskID == nil || item.id == *taskID {
+			pending = append(pending, item)
+		}
 	}
+	if len(pending) == 0 {
+		o.byRefRecoveryMu.Unlock()
+		if taskID != nil { return ErrHostByRefCompensationTaskNotFound }
+		return nil
+	}
+	o.byRefRecoveryActive = true
+	for _, item := range pending { item.status = HostByRefCompensationRetrying }
 	o.byRefRecoveryMu.Unlock()
 	currentArgumentIndex := 0
 	var currentItem *hostByRefRecovery
@@ -156,21 +177,19 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 			// A callback that returned successfully is complete and must not be
 			// replayed. The callback active at panic time has an uncertain outcome;
 			// retain it as failed. Later entries were never attempted and remain pending.
+			// Preserve the live queue, including tasks outside a targeted retry
+			// and tasks appended concurrently while the callback was running.
 			retained := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery))
-			for _, item := range pending {
-				if item == nil || completed[item] { continue }
+			for _, item := range o.pendingByRefRecovery {
+				if item == nil { continue }
+				if completed[item] { continue }
 				if item == currentItem {
 					item.status = HostByRefCompensationFailed
 					item.lastError = fmt.Sprintf("Host ByRef compensation callback panicked: %v", recovered)
-				} else {
+				} else if selected := containsHostByRefRecovery(pending, item); selected {
 					item.status = HostByRefCompensationPending
 				}
 				retained = append(retained, item)
-			}
-			pendingSet := make(map[*hostByRefRecovery]bool, len(pending))
-			for _, item := range pending { pendingSet[item] = true }
-			for _, item := range o.pendingByRefRecovery {
-				if item != nil && !pendingSet[item] { retained = append(retained, item) }
 			}
 			o.pendingByRefRecovery = retained
 			o.byRefRecoveryMu.Unlock()
@@ -202,20 +221,24 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 	// Keep failed older entries ahead of entries appended while Host callbacks
 	// ran. This preserves FIFO age (and therefore reverse-publication order)
 // across overlapping invocations without holding the mutex during callbacks.
-	pendingSet := make(map[*hostByRefRecovery]bool, len(pending))
-	for _, item := range pending {
-		pendingSet[item] = true
-	}
-	remaining := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery)+len(failed))
-	remaining = append(remaining, failed...)
+	// Remove only selected tasks whose restore succeeded. Failed selected
+	// tasks and untouched tasks retain their original relative order.
+	remaining := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery))
 	for _, item := range o.pendingByRefRecovery {
-		if !pendingSet[item] {
-			remaining = append(remaining, item)
-		}
+		if item == nil { continue }
+		if completed[item] { continue }
+		remaining = append(remaining, item)
 	}
 	o.pendingByRefRecovery = remaining
 	o.byRefRecoveryMu.Unlock()
 	return errors.Join(failures...)
+}
+
+func containsHostByRefRecovery(items []*hostByRefRecovery, target *hostByRefRecovery) bool {
+	for _, item := range items {
+		if item == target { return true }
+	}
+	return false
 }
 
 type classInstance struct {
