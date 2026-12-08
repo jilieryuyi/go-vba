@@ -51,6 +51,13 @@ func TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter(t *testing
 				}},
 				Body: parseStatementsForContext("Set target = New SecondByRefPropertyChild"),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "ForwardReplaceInterfaceChild",
+				Parameters: []*ast.Parameter{{
+					Name: "target", Type: childType, Passing: ast.ByRef,
+				}},
+				Body: parseStatementsForContext("ReplaceInterfaceChild target"),
+			}
 		},
 	}
 	if err := ctx.RegisterClassModules([]*ast.Module{childContract, first, second, holderModule}); err != nil {
@@ -67,8 +74,8 @@ Set holder.Child = New FirstByRefPropertyChild
 		t.Fatalf("initialize property holder: %v", err)
 	}
 
-	if err := ctx.Execute(parseStatementsForContext("ReplaceInterfaceChild holder.Child")); err != nil {
-		t.Fatalf("pass interface-valued Property Get ByRef: %v", err)
+	if err := ctx.Execute(parseStatementsForContext("ForwardReplaceInterfaceChild holder.Child")); err != nil {
+		t.Fatalf("forward interface-valued Property Get ByRef through nested call: %v", err)
 	}
 	value, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
 	if err != nil {
