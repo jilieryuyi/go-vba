@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — End-to-end retryable Session teardown
+
+- Extended `TestHostArgumentLeaseReleaseIsRetriedDuringContextClose` to inject two consecutive Host lease-release failures: one at invocation unwind and one during the first `EvaluationContext.Close`.
+- The test now asserts that the failed Close preserves the held Host lease, leaves the context sealed in `closing` (not `closed`) state, rejects new module registration, and succeeds on a later Close retry after the release callback finally succeeds.
+- This covers the complete cleanup ownership handoff from invocation to context teardown, including the public lifecycle's essential retry invariant at the interpreter boundary.
+- Test commit: `1672c0f`.
+- Execution remains unverified pending a Go 1.23 runner that emits actual job steps and logs.
+
+---
+
 ## 2026-12-09 continuation — Public Session teardown lifecycle
 
 - Exposed `Session.Close` as the deterministic public teardown boundary for class instances, event subscriptions, Host leases, and retained cleanup obligations.
