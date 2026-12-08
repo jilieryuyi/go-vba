@@ -664,6 +664,45 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 // with matching Let/Set accessors. Ordinary methods are deliberately excluded:
 // only declarations of the Property Get kind make a CallExpression an indexed
 // property target.
+
+func validateIndexedPropertyAccessorSignatures(name string, getter, letter, setter *ast.ProcedureDeclaration) error {
+	if getter == nil {
+		return nil
+	}
+	for _, accessor := range []*ast.ProcedureDeclaration{letter, setter} {
+		if accessor == nil {
+			continue
+		}
+		if len(accessor.Parameters) != len(getter.Parameters)+1 {
+			return fmt.Errorf("%w: Property %s accessor %s must declare the same index parameters as its Get plus one value parameter", ErrUnsupportedArgument, name, accessor.Name)
+		}
+		for i, getParameter := range getter.Parameters {
+			setParameter := accessor.Parameters[i]
+			if getParameter == nil || setParameter == nil {
+				return fmt.Errorf("%w: Property %s has a nil index parameter declaration", ErrUnsupportedArgument, name)
+			}
+			getType, setType := "", ""
+			if getParameter.Type != nil {
+				getType = normalizeIdentifier(getParameter.Type.Name)
+			}
+			if setParameter.Type != nil {
+				setType = normalizeIdentifier(setParameter.Type.Name)
+			}
+			if normalizeIdentifier(getParameter.Name) != normalizeIdentifier(setParameter.Name) ||
+				getType != setType ||
+				getParameter.Passing != setParameter.Passing ||
+				getParameter.Optional != setParameter.Optional ||
+				getParameter.ParamArray != setParameter.ParamArray ||
+				getParameter.IsArray != setParameter.IsArray ||
+				len(getParameter.Dimensions) != len(setParameter.Dimensions) ||
+				(getParameter.Default == nil) != (setParameter.Default == nil) {
+				return fmt.Errorf("%w: Property %s index parameter %d differs between Get and %s", ErrUnsupportedArgument, name, i+1, accessor.Name)
+			}
+		}
+	}
+	return nil
+}
+
 func classIndexedPropertyCell(context *EvaluationContext, instance *classInstance, name string, arguments []runtime.NamedArgument) (*variable, bool, error) {
 	if context == nil || instance == nil || instance.class == nil {
 		return nil, false, ErrInvalidAssignment
@@ -679,17 +718,21 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 		// writable caller storage and therefore must not be exposed ByRef.
 		return nil, false, nil
 	}
-	// A property setter has one additional value parameter. Reject an
-	// obviously incompatible overload before constructing a writable cell;
-	// the normal binder remains responsible for Optional/named argument rules.
+	// VBA indexed Property Get and its Let/Set accessors describe one
+	// logical property. Their index parameter declarations must agree; the
+	// setter alone has one trailing value parameter. Do not create a writable
+	// cell for an accessor family whose signatures cannot address the same slot.
+	if err := validateIndexedPropertyAccessorSignatures(name, getter, letter, setter); err != nil {
+		return nil, true, err
+	}
 	indexCount := len(arguments)
 	if len(getter.Parameters) > 0 && indexCount > len(getter.Parameters) {
 		return nil, true, fmt.Errorf("%w: too many indexes for Property Get %s", ErrUnsupportedArgument, name)
 	}
-	if letter != nil && len(letter.Parameters) != 0 && indexCount+1 > len(letter.Parameters) {
+	if letter != nil && indexCount+1 > len(letter.Parameters) {
 		return nil, true, fmt.Errorf("%w: too many indexes for Property Let %s", ErrUnsupportedArgument, name)
 	}
-	if setter != nil && len(setter.Parameters) != 0 && indexCount+1 > len(setter.Parameters) {
+	if setter != nil && indexCount+1 > len(setter.Parameters) {
 		return nil, true, fmt.Errorf("%w: too many indexes for Property Set %s", ErrUnsupportedArgument, name)
 	}
 	copied := make([]runtime.NamedArgument, len(arguments))
