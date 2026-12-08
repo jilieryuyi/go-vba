@@ -95,3 +95,12 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - CI validation is pending an allocated Go 1.23 runner with usable test logs.
 
 - Added multi-target retry regression: two retained restores survive a failed retry pass and are both completed by a later retry. Pending queue assertions cover 2 → 2 → 0.
+
+
+## ByRef compensation retry error aggregation
+
+- Fixed a diagnostic-loss edge case in retryHostByRefCompensation: if a retry pass observes one or more ordinary Host write errors and a later callback panics, the returned error now joins the earlier callback errors with HostByRefCompensationPanicError.
+- Task lifecycle remains unchanged: completed tasks are removed, ordinary failed tasks remain classified as write errors, the panicking task remains classified as panic, and unattempted tasks return to Pending.
+- Added TestHostByRefRetryPanicPreservesEarlierWriteErrors, asserting both error-chain discoverability and per-task status/attempt metadata.
+- Implementation commit: 831cecdae1942ed22d8ed99fa3ffcea7502cc45b; regression commit: 6f586d0edfe9ac630f8426d36b0c3571e9823291.
+- Validation is pending an allocated Go 1.23 runner with usable test logs; no test pass is claimed.
