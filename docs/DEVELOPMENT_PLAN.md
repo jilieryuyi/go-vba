@@ -6449,3 +6449,8 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify Close remains retryable and marks the context closed only after every queued obligation completes.
 - [ ] Execute focused lifecycle tests, full Go 1.23 Linux/Windows suites, race, and vet with readable runner logs.
 
+## 2026-12-08 — Earlier-phase cleanup obligations enqueued by root teardown
+
+- [x] Add table-driven regression coverage for Host lease, enumerator, and rejected-transaction cleanup registered after their teardown phases have drained.
+- [x] Verify late obligations remain attached without inline execution and are discharged exactly once by a subsequent `EvaluationContext.Close`.
+- [ ] Execute focused lifecycle tests, full Go 1.23 Linux/Windows suites, race, and vet with readable runner logs.
