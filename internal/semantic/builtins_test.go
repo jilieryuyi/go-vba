@@ -7,7 +7,7 @@ func TestRegisteredVBAIntrinsicsAreKnownToSemanticCatalog(t *testing.T) {
 	// be recognized by semantic name resolution so Option Explicit does not
 	// mistake a supported intrinsic for an undeclared variable.
 	for _, name := range []string{
-		"GetObject", "Randomize", "StrReverse", "Switch", "WeekdayName",
+		"Filter", "GetObject", "Randomize", "StrReverse", "Switch", "WeekdayName",
 	} {
 		if !IsVBABuiltin(name) {
 			t.Errorf("%s is registered by the interpreter but absent from the semantic catalog", name)
