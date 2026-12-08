@@ -383,7 +383,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 					}
 					if result != nil {
 						s.outcome = AutomationDispatchReferenceSetWriteBackFailed
-						for i := len(written)-1; i >= 0; i-- {
+						for i := len(written) - 1; i >= 0; i-- {
 							item := staged[written[i]]
 							if restoreErr := writeDispatchReferenceBatchLease(lease, item.binding.Reference, item.binding.initial.Clone()); restoreErr != nil {
 								s.compensationPending = append(s.compensationPending, item.binding)
