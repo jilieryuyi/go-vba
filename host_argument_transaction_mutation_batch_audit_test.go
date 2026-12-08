@@ -116,3 +116,36 @@ func TestAuditMutationBatchDiscardsRegistrySnapshotWhenCanceled(t *testing.T) {
 		t.Fatalf("audit returned partial registry snapshot after cancellation: %+v", audit)
 	}
 }
+
+func TestMutationBatchProgressRejectsReceiptEpochRegressionAcrossSequences(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "batch-receipt-epoch-regression")
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutations := []HostArgumentTransactionMutation{
+		newBatchMutation(1, "one-before", "one-after"),
+		newBatchMutation(2, "two-before", "two-after", 1),
+	}
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, mutations)
+	if err != nil { t.Fatal(err) }
+	if err := manifestStore.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
+	for i, epoch := range []uint64{5, 4} {
+		observed := *mutations[i].ExpectedBefore
+		receipt := HostArgumentTransactionMutationReceipt{
+			DomainIdentity: request.DomainIdentity,
+			OperationID: string(request.OperationID),
+			Fingerprint: request.Fingerprint,
+			Sequence: mutations[i].Sequence,
+			RecoveryFencingEpoch: epoch,
+			State: HostArgumentTransactionMutationReceiptApplying,
+			ObservedState: &observed,
+		}
+		if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, receipt); err != nil { t.Fatal(err) }
+	}
+	if _, err := LookupHostArgumentTransactionMutationBatchProgress(ctx, manifestStore, receiptStore, request); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptConflict) {
+		t.Fatalf("progress lookup error=%v; want receipt fencing epoch conflict", err)
+	}
+}
