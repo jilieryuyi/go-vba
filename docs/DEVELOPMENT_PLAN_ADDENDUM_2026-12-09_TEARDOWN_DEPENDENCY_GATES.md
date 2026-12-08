@@ -21,7 +21,7 @@ Date: 2026-12-09
 - [x] Preserve module/root/current Environment ancestors when a registered Static child fails cleanup.
 - [x] Preserve ancestors of context-level Static environments when their cleanup fails.
 - [x] Preserve parent chains when module Environment cleanup itself fails.
-- [x] Continue cleanup in independent module branches.
+- [x] Continue cleanup in independent module branches when no new dependency is handed off.
 - [x] Add failure-injection coverage for root -> module -> Static release ordering and retry.
 - [ ] Add combined tests for multiple modules, shared Static aliases, and mixed independent failures.
 - [ ] Verify interaction with pending Host callbacks and newly enqueued cleanup obligations.
@@ -29,7 +29,18 @@ Date: 2026-12-09
 
 ## P10-17 — cleanup callback handoff audit
 
-- [ ] Trace each cleanup phase for callbacks that register new work into already-drained queues.
-- [ ] Verify every newly registered obligation is retained for the next Close pass.
-- [ ] Add cross-phase tests where Static or module Environment Release enqueues Host and frame cleanup.
-- [ ] Ensure context closure is impossible while any owned cleanup registry remains non-empty.
+- [x] Centralize detection of context-owned cleanup obligations.
+- [x] Refuse bulk Static reset while cleanup work is already pending.
+- [x] Stop bulk Static reset when a Release callback hands off new cleanup work.
+- [x] Defer remaining module/root teardown after a Static callback handoff.
+- [x] Add regression coverage for retaining later Static scopes and parent environments.
+- [ ] Add callback-handoff tests for procedure frames, Variant values, enumerators, and transactions.
+- [ ] Add context-level Static and module-variable callback handoff tests.
+- [ ] Apply equivalent handoff protection to single-module Static reset.
+- [ ] Run focused/full/race/vet/gofmt and Windows Automation validation.
+
+## P10-18 — explicit cleanup dependency tokens
+
+- [ ] Inventory the cleanup callbacks that can enqueue new work.
+- [ ] Define explicit ownership/dependency tokens where a callback can outlive its source Environment.
+- [ ] Replace conservative global phase barriers with precise dependency-aware scheduling where safe.
