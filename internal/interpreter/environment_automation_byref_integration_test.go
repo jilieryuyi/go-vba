@@ -308,3 +308,33 @@ func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T)
 	}
 }
 
+
+
+func TestEnvironmentCloseRejectsActiveSingleAndBatchDispatchLeases(t *testing.T) {
+	t.Run("single lease", func(t *testing.T) {
+		env := NewEnvironment()
+		if err := env.DeclareTyped("value", runtime.Long(1), runtime.LongKind, false); err != nil { t.Fatal(err) }
+		reference, err := env.DispatchReference("value")
+		if err != nil { t.Fatal(err) }
+		provider := reference.(runtime.DispatchReferenceWriteLeaseProvider)
+		lease, err := provider.BeginDispatchReferenceWrite()
+		if err != nil { t.Fatal(err) }
+		if err := env.Close(); !errors.Is(err, ErrEnvironmentClosing) { t.Fatalf("Close with active single lease = %v, want ErrEnvironmentClosing", err) }
+		if err := lease.Close(); err != nil { t.Fatalf("release single lease: %v", err) }
+		if err := env.Close(); err != nil { t.Fatalf("Close after single lease release: %v", err) }
+		if _, err := provider.BeginDispatchReferenceWrite(); !errors.Is(err, ErrEnvironmentClosed) { t.Fatalf("begin single lease after Close = %v, want ErrEnvironmentClosed", err) }
+	})
+	t.Run("batch lease", func(t *testing.T) {
+		env := NewEnvironment()
+		if err := env.DeclareTyped("value", runtime.Long(2), runtime.LongKind, false); err != nil { t.Fatal(err) }
+		reference, err := env.DispatchReference("value")
+		if err != nil { t.Fatal(err) }
+		provider := reference.(runtime.DispatchReferenceWriteBatchProvider)
+		lease, err := provider.BeginDispatchReferenceWriteBatch([]runtime.DispatchReference{reference})
+		if err != nil { t.Fatal(err) }
+		if err := env.Close(); !errors.Is(err, ErrEnvironmentClosing) { t.Fatalf("Close with active batch lease = %v, want ErrEnvironmentClosing", err) }
+		if err := lease.Close(); err != nil { t.Fatalf("release batch lease: %v", err) }
+		if err := env.Close(); err != nil { t.Fatalf("Close after batch lease release: %v", err) }
+		if _, err := provider.BeginDispatchReferenceWriteBatch([]runtime.DispatchReference{reference}); !errors.Is(err, ErrEnvironmentClosed) { t.Fatalf("begin batch lease after Close = %v, want ErrEnvironmentClosed", err) }
+	})
+}
