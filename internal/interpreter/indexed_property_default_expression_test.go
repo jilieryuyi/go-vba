@@ -155,13 +155,21 @@ func TestIndexedPropertyAccessorRejectsDifferentQualifiedValueTypes(t *testing.T
 }
 
 func TestIndexedPropertyAccessorRejectsDifferentArrayBounds(t *testing.T) {
+	parse := func(source string) ast.Expression {
+		t.Helper()
+		expression, err := parseExpressionForContext(source)
+		if err != nil {
+			t.Fatalf("parse %q: %v", source, err)
+		}
+		return expression
+	}
 	getter := &ast.ProcedureDeclaration{
 		Kind: ast.PropertyGetProcedure, Name: "Item",
 		ReturnType: &ast.TypeReference{Name: "Long"},
 		Parameters: []*ast.Parameter{{
 			Name: "indices", Type: &ast.TypeReference{Name: "Long"},
 			Passing: ast.ByVal, IsArray: true,
-			Dimensions: []*ast.ArrayBound{{Lower: &ast.LiteralExpression{}, Upper: &ast.LiteralExpression{}}},
+			Dimensions: []*ast.ArrayBound{{Lower: parse("0"), Upper: parse("7")}},
 		}},
 	}
 	letter := &ast.ProcedureDeclaration{
@@ -170,15 +178,11 @@ func TestIndexedPropertyAccessorRejectsDifferentArrayBounds(t *testing.T) {
 			{
 				Name: "indices", Type: &ast.TypeReference{Name: "Long"},
 				Passing: ast.ByVal, IsArray: true,
-				Dimensions: []*ast.ArrayBound{{Lower: &ast.LiteralExpression{}, Upper: &ast.LiteralExpression{}}},
+				Dimensions: []*ast.ArrayBound{{Lower: parse("0"), Upper: parse("8")}},
 			},
 			{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
 		},
 	}
-	getter.Parameters[0].Dimensions[0].Upper = &ast.LiteralExpression{}
-	letter.Parameters[0].Dimensions[0].Upper = &ast.LiteralExpression{}
-	getter.Parameters[0].Dimensions[0].Upper.(*ast.LiteralExpression).Token.Lexeme = "7"
-	letter.Parameters[0].Dimensions[0].Upper.(*ast.LiteralExpression).Token.Lexeme = "8"
 	if err := validateIndexedPropertyAccessorSignatures("Item", getter, letter, nil); err == nil {
 		t.Fatal("Property Let with different index array bounds was accepted")
 	}
