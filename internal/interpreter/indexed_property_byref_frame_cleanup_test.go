@@ -45,9 +45,10 @@ func (o *indexedByRefLeaseObject) Close() error {
 }
 
 // The indexed Property Get's object-valued index is retained by the ByRef
-// l-value proxy in the caller activation. A nested callee mutates the property
-// and then panics. Unwinding must close the caller activation and release the
-// retained index snapshot without releasing the caller's source object slot.
+// l-value proxy, which is forwarded through an intermediate ByRef activation
+// before the deepest callee panics. Unwinding must close every activation and
+// release the retained index snapshot without releasing the caller's source
+// object slot.
 func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	state := &indexedByRefLeaseState{}
@@ -123,10 +124,17 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 	caller := &ast.Module{
 		Name: "IndexedByRefFrameCaller",
 		Kind: ast.StandardModule,
-		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
-			Kind: ast.SubProcedure, Name: "Run",
-			Body: parseStatementsForContext("worker.MutateThenPanic(box.Item(indexObject))"),
-		}},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "ForwardTarget",
+				Parameters: []*ast.Parameter{{Name: "target", Type: longType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("worker.MutateThenPanic target"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Run",
+				Body: parseStatementsForContext("ForwardTarget box.Item(indexObject)"),
+			},
+		},
 	}
 	if err := ctx.RegisterModule(caller); err != nil {
 		t.Fatalf("register caller: %v", err)
