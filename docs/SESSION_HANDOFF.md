@@ -1,3 +1,13 @@
+## P10-3 follow-up — Context.Close Static failure boundaries (2026-12-09)
+
+- Context.Close now returns immediately when ResetAllModuleStaticLocals reports an error. This avoids a second same-pass close through context-level Static aliases and retains parent scopes until retry.
+- Added tests for shared Module/Context Static failure followed by retry, and mixed success/failure across multiple Static environments.
+- Commits: `5e6423d2`, `dc5af079`, `ccd9beaf`.
+- CI/local Go verification remains outstanding.
+- Next: verify parent environment retention and multi-module partial progress after a later Static failure.
+
+---
+
 ## P10-3 follow-up — cross-registry Static Environment aliases (2026-12-09)
 
 - Fixed successful Static Environment cleanup to remove aliases from both Module Static registries and the context-level Procedure Static registry.
