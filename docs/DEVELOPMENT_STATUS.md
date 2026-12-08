@@ -17066,3 +17066,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Follow-up hardening: verified stale cleanup now handles truncated JSON markers from a crash during marker creation; valid markers with a mismatched WAL path/version remain protected.
 - Latest Actions run for the current implementation still terminates before runner allocation (`runner_id=0`, zero steps). Source compilation and tests remain unverified.
+
+
+---
+
+## 2026-12-08 continuation — Staging Store writer ownership
+
+- Added `host_argument_transaction_staging_writer_lease.go` with a per-directory exclusive marker, durable marker creation/removal, exact-byte release verification, and explicit verified stale cleanup.
+- `OpenFileHostArgumentTransactionStagingStore` now canonicalizes the staging root after directory creation. Each `Save` acquires the directory writer lease before reading or publishing an operation envelope and releases it on return.
+- Existing atomic no-replace hard-link publication remains in place. The lease makes competing cross-process mutations fail closed rather than race; immutable payload reads remain lock-free.
+- Added `host_argument_transaction_staging_writer_lease_test.go`: an independent child process holds the lease while the parent attempts Save; another child exits without cleanup to verify stale-marker refusal and explicit recovery.
+- Main implementation commits: `31adc40`, `e983878`, `2c8fc68`, `b595809`.
+- Tests are committed but remain unverified because the GitHub Actions jobs continue to terminate before runner allocation (`runner_id=0`, zero steps).
