@@ -58,6 +58,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 | Document | Purpose |
 |---|---|
+| [Batch manifest integrity and progress lookup](docs/DEVLOG_2026-12-08_BATCH_MANIFEST_PROGRESS.md) | Versioned checksummed immutable mutation manifests and read-only batch progress classification |
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [On Error automatic Err.Clear](docs/DEVLOG_2026-12-08_ON_ERROR_AUTOMATIC_ERR_CLEAR.md) | Verify Err properties clear on each On Error form |
 | [Close retry after successful Commit](docs/DEVLOG_2026-12-08_CLOSE_RETRY_SUCCESSFUL_COMMIT.md) | Preserve committed transaction outcome when adapter Close panics and is retried |
