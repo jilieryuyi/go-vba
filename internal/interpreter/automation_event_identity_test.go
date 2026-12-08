@@ -519,3 +519,37 @@ func TestAutomationEventStagingPreflightsAllReferencesBeforeCreatingStagedSet(t 
 			first.reads, first.writes, second.reads, second.writes)
 	}
 }
+
+
+func TestAutomationEventWriteBackPreflightsAllReferencesBeforeSnapshots(t *testing.T) {
+	first := &automationEventLifecycleReference{
+		value: runtime.Long(1), identity: "writeback-first-valid",
+	}
+	second := &automationEventLifecycleReference{
+		value: runtime.Long(2), identity: "writeback-second-expired", expireAt: 1,
+	}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{Name: "first", Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: first},
+		{Name: "second", Value: runtime.Long(2), ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10)},
+		{Name: "second", Value: runtime.Long(20)},
+	}
+
+	err := writeBackAutomationEventArguments("Widget", "Changed", parameters, source, updated)
+	if err == nil || !strings.Contains(err.Error(), "parameter second") {
+		t.Fatalf("write-back error = %v, want second-reference preflight failure", err)
+	}
+	if first.checks != 1 || second.checks != 1 {
+		t.Fatalf("lifecycle checks = (%d, %d), want (1, 1)", first.checks, second.checks)
+	}
+	if first.reads != 0 || first.writes != 0 || second.reads != 0 || second.writes != 0 {
+		t.Fatalf("references accessed before complete preflight: first=(%d,%d), second=(%d,%d); want no reads or writes",
+			first.reads, first.writes, second.reads, second.writes)
+	}
+}
