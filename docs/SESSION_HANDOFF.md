@@ -1621,3 +1621,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run #16562 is queued at handoff; no test result is available yet. The immediately preceding test commit's run #16561 failed both Linux and Windows jobs before exposing any steps/logs. Do not claim a pass or infer a source failure.
 - Next: inspect run #16562 once complete; then cover Optional/defaulted external indexed-property arguments and multi-level chained receiver semantics. Chained receiver probing must not evaluate a receiver twice or silently convert an assignable property into a value-only argument.
 - No local Go toolchain execution was available in this session.
+
+
+## Latest continuation — Optional/defaulted indexed Property arguments (2026-12-08)
+
+- Extended `TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder` so the matching Property Get and Property Let signatures each include an Optional `layer` index with default value 5.
+- Existing explicit positional, named reversed-source-order, With positional, and With named cases now omit that optional index. The dispatch fixture asserts the default value is supplied to both Get and Put while the supplied index expressions retain their exact-once, left-to-right source order.
+- Test commit: `ca237ab534148fbfc41d7384897ffca4721c56bb`.
+- No test pass is claimed. Previous run #16562 failed both Linux and Windows jobs immediately with empty step arrays; retry was requested, but no readable test logs were exposed. The new commit's Actions result is pending at handoff.
+- Next: add omitted-middle-optional plus later named argument coverage, then continue nested receiver ByRef identity without duplicate evaluation.
