@@ -178,27 +178,38 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 	if err != nil {
 		return nil, fmt.Errorf("external default member resolution: resolve interface inheritance for %s: %w", target.Name, err)
 	}
+	// Select the nearest interface that declares any default accessor first.
+	// Do not fall through to a base interface for a missing accessor: doing so
+	// could combine a derived Property Get with a base Property Put.
+	var declaringIdentity *typelib.TypeIdentity
+	for index := range members {
+		candidate := &members[index]
+		if !candidate.Member.DefaultMember {
+			continue
+		}
+		identity := candidate.DeclaringType
+		declaringIdentity = &identity
+		break
+	}
+	if declaringIdentity == nil {
+		return nil, fmt.Errorf("external default member resolution: %s and its base interfaces declare no default member", target.Name)
+	}
 	var selected *typelib.InterfaceMember
 	for index := range members {
 		candidate := &members[index]
-		if !candidate.Member.DefaultMember || candidate.Member.InvokeKind != invokeKind {
+		if candidate.DeclaringType.Key() != declaringIdentity.Key() ||
+			!candidate.Member.DefaultMember || candidate.Member.InvokeKind != invokeKind {
 			continue
 		}
-		if selected == nil {
-			selected = candidate
-			continue
-		}
-		// ResolveInterfaceMembersWithProvider is root-first. The first
-		// declaring interface is the most-derived declaration; additional
-		// defaults on that same interface are malformed/ambiguous metadata.
-		if candidate.DeclaringType.Key() == selected.DeclaringType.Key() {
+		if selected != nil {
 			return nil, fmt.Errorf("%w: interface %s declares multiple default members for %s",
 				ErrAmbiguousExternalMember, candidate.DeclaringType.Name, invokeKind)
 		}
-		break
+		selected = candidate
 	}
 	if selected == nil {
-		return nil, fmt.Errorf("external default member resolution: %s and its base interfaces have no default member for %s", target.Name, invokeKind)
+		return nil, fmt.Errorf("external default member resolution: most-derived default interface %s has no default accessor for %s",
+			declaringIdentity.Name, invokeKind)
 	}
 	declaringLibrary, declaringType, err := p.resolveQualifiedExternalType(&selected.DeclaringType.Library, selected.DeclaringType.Name)
 	if err != nil {
