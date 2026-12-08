@@ -18490,3 +18490,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `8545adb7cf2b56b3506ec355eb3771541ad6b18b`.
 - The push workflow query returned no run at the time of this update. No compile/test/vet/race result is claimed.
 - Next implementation target: replace repeated full-map scans with a canonical per-library name index or identity resolver, retaining deterministic ambiguity detection and cross-library cycle keys.
+
+
+## 2026-12-09 continuation — Indexed Type Library Alias resolution
+
+- Added `EvaluationContext.externalTypeNamesByLibrary`, a per-library, case-insensitive type-name index storing canonical TypeIdentity keys.
+- Type Library registration initializes and populates the index in the existing commit phase alongside `externalTypeReferencesByIdentity`, preserving transaction atomicity: no index writes occur during validation/preflight.
+- `externalPropertyInterfaceIdentity` now resolves each Alias hop through the per-library index instead of scanning every registered declaration. It deduplicates declarations by canonical key, still rejects ambiguous same-name declarations, and retains cross-library cycle detection.
+- Added a compatibility fallback for manually assembled contexts where the new index is absent.
+- Added `TestExternalPropertyInterfaceIdentityUsesRegisteredTypeNameIndex` to verify real registration populates the index and a multi-library Alias chain resolves through it.
+- Commits: index/resolver `e1211826`, `7d477d53`, compatibility fallback `2e39829e`, registration-path regression `2430035c`.
+- Validation pending: push workflow lookup returned no runs. No Go compile/test result is claimed.
