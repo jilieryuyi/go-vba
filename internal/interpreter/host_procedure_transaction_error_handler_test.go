@@ -947,9 +947,6 @@ func TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack(t *testing.T) {
 	if err == nil {
 		t.Fatal("unhandled Leaf error should propagate through Middle and Root")
 	}
-	if !errors.Is(err, err) {
-		t.Fatal("unreachable: error identity must remain observable")
-	}
 	if got, valueErr := coordinator.values["cell-A1"].Int64(); valueErr != nil || got != 10 {
 		t.Errorf("Host ByRef value after rollback = %d, %v; want original value 10", got, valueErr)
 	}
