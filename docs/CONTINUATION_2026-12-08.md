@@ -58,3 +58,12 @@ This note supplements `DEVELOPMENT_STATUS.md`. It records the focused continuati
 - Added tests for same-process contention, child-process contention, crash-left marker cleanup, marker replacement, canceled acquisition, and coordinator integration.
 - Commits: `2150ad706d517473b08a309f83bd9f1a8b34297e`, `5a2603714f0659b7221f7dc40c8ebb33cc8eeef9`, `b39ee672086a1352e790ef6364d255c7ea94cf6c`, `f70578037fe733617b448c82cec34ea814833b98`.
 - Validation: no workflow run was returned for the final commit at the time of this update. Tests have not been executed in this environment. Cross-process safety assumes all writers use the same lease directory on a filesystem that provides reliable exclusive file creation and durable directory sync; this file lease is an operation mutex, not a fencing token understood by arbitrary Host adapters.
+
+## Host-bound recovery ownership capability
+
+- Added `HostArgumentTransactionFencedMutationAdapter`. A lease-backed coordinator now rejects adapters that implement only the legacy mutation interface.
+- The coordinator binds the acquired lease's opaque ownership token to the adapter call and routes writes through `ApplyMutationWithLeaseToken`. Host implementations are required to validate the token against the currently active operation owner atomically with compare-and-apply; checking only in the GoVBA coordinator is explicitly insufficient.
+- The file lease exposes its random per-acquisition ownership token through an optional provider interface. The token is unique, but is **not** a monotonic fencing epoch. This narrows the unsafe adapter contract and establishes Host-bound validation, but does not yet provide epoch-based fencing or protect against stores that cannot atomically validate current ownership at publication time.
+- The test adapter implements the extended method and the coordinator integration test asserts that a non-empty token reaches the Host boundary.
+- Commits: `e403799391b308d81627af71a628b66384bdd211`, `8b8a1bcb98e627126cb85b7d273526872ec318df`, `7435bf1a458c14b0bec5b27b3f6237eebf27f2af`, `cfcb5ebea3dd5178cd629f72ee21288864adb315`, `191f027f543ebff2accce049bcebc4fae24e863e`, `c193018bd83bd182e76a3e4ef3d3e27f2513c3b0`.
+- Validation: tests have not been executed in this environment; no CI run has yet been observed for this batch.
