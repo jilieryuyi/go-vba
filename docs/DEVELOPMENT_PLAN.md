@@ -6896,3 +6896,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Require exact equality with the published epoch for fenced state transitions in Memory and WAL implementations.
 - [x] Extend shared registry conformance coverage for idempotent publication and stale publication.
 - [ ] Run focused fencing conformance tests and full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — Lease-fenced commit decision recovery
+
+- [x] Add a lease-aware recovery entry point while preserving the existing API.
+- [x] Publish the lease fencing epoch before Host recovery and use exact-epoch transitions throughout.
+- [x] Avoid epoch allocation for already committed operations.
+- [x] Cover success, stale-owner rejection, terminal retries, publisher failure, and lease release.
+- [ ] Run focused tests and full Go 1.23 Linux/Windows suites on functioning runners.
