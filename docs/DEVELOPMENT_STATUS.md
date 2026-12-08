@@ -16734,3 +16734,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added a two-reference regression test proving complete preflight occurs before any reference reads or writes.
 - Commits: `badd23c0c0c3dc2c638fb119867c2fc386305971`, `d472f54416944686dd2fe0668db1ced4e05a211e`.
 - No local Go test execution; CI runner availability still needs confirmation.
+
+
+## 2026-12-08 — Automation alias lifecycle contract
+
+- Documented that `DispatchReferenceLifecycle.ValidateDispatchReference` must be read-only and repeatable; it cannot consume, extend, renew, or mutate the lifecycle scope.
+- Added a regression test for two distinct wrappers sharing one physical identity where the later wrapper is expired. Both wrappers must be validated before the shared storage is read or written.
+- Existing tests cover alias staged-cell sharing, single-write commit, final alias value selection, and single rollback after partial write failure.
+- Commits: `8d188203aae2da934bb168f34b36c073f6b59d1a`, `04a105bdb35323be1c052b4116ab7c35fc2aa726`.
+- No local Go tests were run; CI runner execution remains unconfirmed.
