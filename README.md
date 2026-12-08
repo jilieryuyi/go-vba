@@ -332,9 +332,15 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 ## Contributing
 
 Every implementation task should have an ID from the development plan. A change is complete only when its tests pass and the development status, compatibility notes (where applicable), and decision log (where applicable) are updated.
-\n| [Staging Store writer lease](host_argument_transaction_staging_writer_lease.go) | Per-directory cross-process mutation exclusion and verified stale-marker cleanup |\n| [Staging cross-store crash test](host_argument_transaction_staging_cross_store_crash_test.go) | Verifies payload persistence before CommitDecided without unsafe recovery publication |\n| [Staging persistence crash matrix](host_argument_transaction_staging_crash_boundaries_test.go) | Subprocess crash tests across temp-write, sync, publish, and directory-sync boundaries |\n
-| [Teardown dependency matrix](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_MATRIX.md) | Resource ownership, dependency ordering, retry invariants, and uncovered cleanup gates | [Teardown dependency plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
-| [File-close dependency gate](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_FILE_CLOSE_DEPENDENCY_GATE.md) | Retry-safe file closure and protection of dependent frames and environments | [Teardown dependency plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
-| [Static parent Environment gate](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_STATIC_PARENT_ENVIRONMENT_GATE.md) | Prevents parent module/root resources from being released while failed Static child cleanup remains pending | [Teardown dependency plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
 
-| [Cleanup callback handoff barriers](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLEANUP_CALLBACK_HANDOFF.md) | Defers parent and later Static teardown when Release callbacks enqueue new cleanup work | [Teardown dependency plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
+## Recent teardown work
+
+| Work item | Scope | Plan |
+|---|---|---|
+| [Staging Store writer lease](host_argument_transaction_staging_writer_lease.go) | Per-directory cross-process mutation exclusion and verified stale-marker cleanup | — |
+| [Staging cross-store crash test](host_argument_transaction_staging_cross_store_crash_test.go) | Verifies payload persistence before CommitDecided without unsafe recovery publication | — |
+| [Staging persistence crash matrix](host_argument_transaction_staging_crash_boundaries_test.go) | Subprocess crash tests across temp-write, sync, publish, and directory-sync boundaries | — |
+| [Teardown dependency matrix](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_MATRIX.md) | Resource ownership, dependency ordering, retry invariants, and uncovered cleanup gates | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
+| [File-close dependency gate](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_FILE_CLOSE_DEPENDENCY_GATE.md) | Retry-safe file closure and protection of dependent frames and environments | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
+| [Static parent Environment gate](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_STATIC_PARENT_ENVIRONMENT_GATE.md) | Protects parent scopes while failed Static cleanup remains pending | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
+| [Cleanup callback handoff barriers](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLEANUP_CALLBACK_HANDOFF.md) | Defers later Static and parent teardown when Release callbacks enqueue new cleanup work | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
