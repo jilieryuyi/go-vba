@@ -380,7 +380,7 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 							if receiverValue.Kind() == runtime.ObjectKind {
 								object, objectErr := receiverValue.Object()
 								if objectErr != nil { return nil, nil, objectErr }
-								if instance, isClass := object.(*classInstance); isClass && instance.findProcedure(member.Name, ast.PropertyGetProcedure) != nil {
+								if instance, isClass := object.(*classInstance); isClass && instance.findProcedure(member.Name, ast.PropertyGetProcedure) != nil && (instance.findProcedure(member.Name, ast.PropertyLetProcedure) != nil || instance.findProcedure(member.Name, ast.PropertySetProcedure) != nil) {
 									cell, resolveErr := c.resolveLValue(argument.Value)
 									if resolveErr != nil { return nil, nil, resolveErr }
 									value, err = cell.currentValue()
