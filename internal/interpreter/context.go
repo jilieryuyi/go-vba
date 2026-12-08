@@ -2359,7 +2359,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 					cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, previousErr))
 					continue
 				}
-				delete(moduleState.staticLocals, key)
+				c.removeModuleStaticEnvironmentAliases(environment)
 				continue
 			}
 			err := c.closeTrackedEnvironment(environment)
@@ -2372,7 +2372,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 				}
 				continue
 			}
-			delete(moduleState.staticLocals, key)
+			c.removeModuleStaticEnvironmentAliases(environment)
 			// A Release callback can transfer a new Host/frame/Variant cleanup
 			// obligation to the context. Stop resetting further Static scopes;
 			// they may be required by that newly handed-off work.
