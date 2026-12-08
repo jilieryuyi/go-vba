@@ -1797,3 +1797,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Combined WAL + manifest + receipt reconstruction after reopen remains the next major test target. Existing unknown-outcome test is retained; no claim of cross-store atomicity.
 
 - Latest Actions run `48088519740` failed both jobs before runner allocation (`runner_id=0`, `steps=[]`); no source test execution was performed.
+
+
+## P10-3 continuation — indexed Property Optional default-expression regressions (2026-12-08)
+
+- Added `internal/interpreter/indexed_property_default_expression_test.go` to exercise the existing structural comparison used by indexed Property Get/Let/Set accessor validation.
+- Coverage includes case-insensitive identifiers, equal/different literals, binary operators and operands, precedence/tree shape, named-call argument names/order/values, and rejection of a setter whose Optional index default differs structurally from the getter.
+- The production helper `defaultExpressionEquivalent` was already implemented in `internal/interpreter/lvalue.go`; this batch adds focused regression coverage rather than duplicating its implementation.
+- Devlog: `docs/DEVLOG_2026-12-08_INDEXED_PROPERTY_DEFAULT_EXPRESSION_TESTS.md`.
+- Commits: test `8f3d22a65ad5e2f0be4c846806137e589021a151`; devlog `59d81d96a9affef1fb8bee4d9499b3350dd49002`.
+- Validation remains pending an allocated Go runner with readable job steps/logs. Do not claim gofmt, focused/full tests, race, or vet passed until they execute.
