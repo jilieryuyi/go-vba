@@ -713,6 +713,14 @@ func automationEventStagedReferences(fieldName, eventName string, parameters []*
 }
 
 func writeBackAutomationEventArguments(fieldName, eventName string, parameters []*ast.Parameter, source []runtime.AutomationEventArgument, updated []HostCallArgument) error {
+	expectedUpdated := len(source)
+	if expectedUpdated > len(parameters) {
+		expectedUpdated = len(parameters)
+	}
+	if len(updated) != expectedUpdated {
+		return fmt.Errorf("WithEvents %s.%s returned %d updated argument(s), expected %d",
+			fieldName, eventName, len(updated), expectedUpdated)
+	}
 	type pendingWrite struct {
 		name      string
 		reference runtime.DispatchReference
