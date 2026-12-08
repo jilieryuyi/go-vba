@@ -277,3 +277,25 @@ func TestEnvironmentCloseCompletesOrphanedLValueCleanupTokens(t *testing.T) {
 		t.Fatalf("retry Close after orphan token was discharged: %v", err)
 	}
 }
+
+func TestEnvironmentCloseDoesNotRegisterMissingLValueTokensDuringTeardown(t *testing.T) {
+	owner := NewEnvironment()
+	state := &lvalueCleanupRetryState{}
+	owner.lvalueCleanup = append(owner.lvalueCleanup,
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}))
+	registry := NewCleanupDependencyRegistry()
+	owner.cleanupDependencies = registry
+
+	if err := owner.Close(); err == nil {
+		t.Fatal("Close should report a snapshot that was attached without an acquisition-time token")
+	}
+	if state.releases != 1 {
+		t.Fatalf("snapshot Release count = %d, want 1 despite missing token", state.releases)
+	}
+	if registry.Pending() != 0 {
+		t.Fatalf("teardown manufactured cleanup dependencies: pending=%d, want 0", registry.Pending())
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("retry Close after invariant was reported: %v", err)
+	}
+}
