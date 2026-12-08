@@ -6,6 +6,7 @@ Added `internal/interpreter/procedure_static_recursive_storage_test.go` with two
 
 - Recursive activations of one Function share the procedure's Static local cell, and that cell persists across later invocations.
 - Two procedures declaring a Static local with the same identifier own independent persistent cells.
+- A deepest recursive error unwinds all active frames without discarding completed Static writes; a later invocation observes the accumulated value.
 
 The tests execute normal VBA expressions through `EvaluationContext.Evaluate`, rather than calling the procedure implementation directly. This exercises parsing, procedure resolution, recursive activation setup, Static storage selection, and function return propagation together.
 
