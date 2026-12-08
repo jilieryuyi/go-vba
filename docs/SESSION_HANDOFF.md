@@ -1822,3 +1822,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run #16834 (ID `48089225568`) for the default-expression test commit and run #16837 (ID `48089345400`) for the Property Set ByRef test commit both failed on Go 1.23 Linux/Windows jobs before exposing any steps or logs.
 - Actions run #16838 (ID `48089376061`) for the handoff update also completed with both jobs failed and empty step arrays. The Linux job returned `steps=[]`; the Windows job exposed no steps. No source-level failure can be diagnosed from these results.
 - No Go compilation, focused/full test, gofmt, race, vet, or native Windows Automation pass is established. The next action is to obtain an allocated runner with readable logs and execute the focused tests before expanding this path further.
+
+
+## P10-3 continuation — aliased indexed class-property ByRef identity (2026-12-08)
+
+- Added `TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferences` in `internal/interpreter/host_member_test.go`.
+- Passes the same indexed class Property Get/Let target twice to a Host default member. Asserts both references expose the same non-empty `ArgumentReferenceIdentity`, and sequential Host writes observe each other's updates rather than stale copied values.
+- Devlog: `docs/DEVLOG_2026-12-08_ALIASED_INDEXED_PROPERTY_BYREF.md`.
+- Test commit: `7d43070e311aa852aff6e37353074c05c2b69d05`; devlog commit: `87bd482ff05dde78a3fb71db2f766259754f7e2e`.
+- Validation is pending; do not claim test success until a Go runner executes the focused and broader suites.
