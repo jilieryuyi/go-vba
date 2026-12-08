@@ -2277,3 +2277,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Added host-facing duplicate ByRef alias regression test `TestHostClassInvocationDuplicateByRefArgumentsShareEnvironmentStorage` (commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6`). It exercises `classInstance.InvokeMemberWithNamedArguments` and the closure-backed `stagedReferenceGroup` with two Long parameters sharing one Environment DispatchReference.
 - Refined `docs/BYREF_STORAGE_MUTATION_INVENTORY.md` to record host ByRef parameter-type compatibility checks and direct staged alias-cell mirrors; no synchronization claims are made.
+
+- CI run `48114391952` for host duplicate-ByRef alias regression commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6` again failed both Windows native Automation and Go test jobs with `steps: null`; logs are unavailable, so test execution remains unverified.
