@@ -17967,3 +17967,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions #16571–#16574 show both Linux and Windows jobs failing within 1–2 seconds with empty job step arrays. The checked-in workflow contains standard checkout/setup-go/test steps, so the current evidence points to a runner/job initialization problem rather than a diagnosable Go test failure; root cause remains unknown.
 - Latest run: #16574 (`48064963226`). No test, formatting, race, or vet result is available. The optional-middle argument regression commit is `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
 - Do not classify the code as passing or failing from these empty runs. Prioritize obtaining a runner with readable logs.
+
+
+## 2026-12-08 continuation — indexed Property Optional middle slot
+
+- Added a registered Automation indexed-property regression for signature `row, layer Optional (default 17), column`; Property Put additionally carries `rhs`.
+- Both Get and Put omit the middle Optional index and supply the other indices as named arguments in reverse source order. The test asserts exactly-once source-order expression evaluation and signature-order dispatch slot mapping.
+- Missing/default metadata, Put RHS, and Get result are asserted. Commit: `36fc77de0b5050d8a94c425022da7a744b99be26`.
+- CI remains inconclusive because Actions jobs fail before emitting steps/logs; no test pass is claimed.
+- Next: add equivalent coverage for Property Set/PutRef, followed by nested receiver and ByRef alias tests.
