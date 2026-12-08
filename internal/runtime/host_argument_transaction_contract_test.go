@@ -387,3 +387,203 @@ func TestHostTransactionContractMixedScalarArrayConflictPublishesNeither(t *test
 		t.Fatalf("concurrent array/metadata pair was overwritten: %v / %v", actualBounds, coordinator.metadata["array"].Bounds)
 	}
 }
+
+
+var (
+	errContractOperationInProgress = errors.New("operation is already in progress")
+	errContractOperationFingerprintMismatch = errors.New("operation ID fingerprint mismatch")
+	errContractOperationAlreadyCompleted = errors.New("operation is already completed")
+	errContractOperationOutcomeUnknown = errors.New("operation outcome is unknown")
+)
+
+type contractOperationState uint8
+
+const (
+	contractOperationReserved contractOperationState = iota
+	contractOperationCompleted
+	contractOperationUnknown
+)
+
+type contractOperationRecord struct {
+	fingerprint string
+	state       contractOperationState
+}
+
+type contractOperationCoordinator struct {
+	*contractCoordinator
+	operationMu sync.Mutex
+	operations map[string]contractOperationRecord
+	reserved chan struct{}
+	allowBegin chan struct{}
+}
+
+func newContractOperationCoordinator() *contractOperationCoordinator {
+	return &contractOperationCoordinator{
+		contractCoordinator: newContractCoordinator(),
+		operations: make(map[string]contractOperationRecord),
+	}
+}
+
+func (c *contractOperationCoordinator) BeginOperation(
+	ctx context.Context,
+	domain string,
+	operation HostArgumentTransactionOperation,
+	locations []HostArgumentTransactionLocation,
+) (HostArgumentTransaction, error) {
+	if operation.OperationID == "" || operation.Fingerprint == "" {
+		return nil, errors.New("operation ID and fingerprint are required")
+	}
+	c.operationMu.Lock()
+	if existing, ok := c.operations[operation.OperationID]; ok {
+		c.operationMu.Unlock()
+		if existing.fingerprint != operation.Fingerprint {
+			return nil, errContractOperationFingerprintMismatch
+		}
+		switch existing.state {
+		case contractOperationReserved:
+			return nil, errContractOperationInProgress
+			case contractOperationCompleted:
+			return nil, errContractOperationAlreadyCompleted
+			case contractOperationUnknown:
+			return nil, errContractOperationOutcomeUnknown
+		default:
+			return nil, errors.New("invalid operation ledger state")
+		}
+	}
+	c.operations[operation.OperationID] = contractOperationRecord{
+		fingerprint: operation.Fingerprint,
+		state:       contractOperationReserved,
+	}
+	c.operationMu.Unlock()
+
+	if c.reserved != nil {
+		select {
+		case c.reserved <- struct{}{}:
+		default:
+		}
+	}
+	if c.allowBegin != nil {
+		select {
+		case <-c.allowBegin:
+		case <-ctx.Done():
+			c.markOperationUnknown(operation.OperationID)
+			return nil, ctx.Err()
+		}
+	}
+	tx, err := c.contractCoordinator.Begin(ctx, domain, locations)
+	if err != nil {
+		c.markOperationUnknown(operation.OperationID)
+		return tx, err
+	}
+	return &contractOperationTransaction{
+		HostArgumentTransaction: tx,
+		owner: c,
+		operationID: operation.OperationID,
+	}, nil
+}
+
+func (c *contractOperationCoordinator) markOperationUnknown(operationID string) {
+	c.operationMu.Lock()
+	defer c.operationMu.Unlock()
+	record := c.operations[operationID]
+	record.state = contractOperationUnknown
+	c.operations[operationID] = record
+}
+
+func (c *contractOperationCoordinator) markOperationCompleted(operationID string) {
+	c.operationMu.Lock()
+	defer c.operationMu.Unlock()
+	record := c.operations[operationID]
+	record.state = contractOperationCompleted
+	c.operations[operationID] = record
+}
+
+type contractOperationTransaction struct {
+	HostArgumentTransaction
+	owner *contractOperationCoordinator
+	operationID string
+}
+
+func (tx *contractOperationTransaction) Commit(ctx context.Context) error {
+	err := tx.HostArgumentTransaction.Commit(ctx)
+	if err == nil {
+		tx.owner.markOperationCompleted(tx.operationID)
+	} else if errors.Is(err, ErrHostArgumentCommitOutcomeUnknown) {
+		tx.owner.markOperationUnknown(tx.operationID)
+	}
+	return err
+}
+
+func TestHostOperationContractRejectsDuplicateExecutionOwner(t *testing.T) {
+	coordinator := newContractOperationCoordinator()
+	coordinator.values["cell"] = Long(1)
+	coordinator.versions["cell"] = 1
+	operation := HostArgumentTransactionOperation{
+		OperationID: "operation-1",
+		Fingerprint: "fingerprint-a",
+		OperationKind: "vba-procedure-call",
+	}
+	locations := []HostArgumentTransactionLocation{{Identity:"cell"}}
+	first, err := coordinator.BeginOperation(context.Background(), "book", operation, locations)
+	if err != nil { t.Fatal(err) }
+	if _, err := coordinator.BeginOperation(context.Background(), "book", operation, locations); !errors.Is(err, errContractOperationInProgress) {
+		t.Fatalf("same operation retry error = %v, want in-progress", err)
+	}
+	changed := operation
+	changed.Fingerprint = "fingerprint-b"
+	if _, err := coordinator.BeginOperation(context.Background(), "book", changed, locations); !errors.Is(err, errContractOperationFingerprintMismatch) {
+		t.Fatalf("changed fingerprint error = %v, want mismatch", err)
+	}
+	if err := first.Rollback(context.Background()); err != nil { t.Fatal(err) }
+	if err := first.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestHostOperationContractCompletedAndUnknownOperationsAreNotReexecuted(t *testing.T) {
+	t.Run("completed", func(t *testing.T) {
+		coordinator := newContractOperationCoordinator()
+		coordinator.values["cell"] = Long(1)
+		coordinator.versions["cell"] = 1
+		operation := HostArgumentTransactionOperation{OperationID:"operation-completed", Fingerprint:"fingerprint-a"}
+		tx, err := coordinator.BeginOperation(context.Background(), "book", operation, []HostArgumentTransactionLocation{{Identity:"cell"}})
+		if err != nil { t.Fatal(err) }
+		if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity:"cell"}, Long(2)); err != nil { t.Fatal(err) }
+		if err := tx.Commit(context.Background()); err != nil { t.Fatal(err) }
+		if err := tx.Close(); err != nil { t.Fatal(err) }
+		if _, err := coordinator.BeginOperation(context.Background(), "book", operation, []HostArgumentTransactionLocation{{Identity:"cell"}}); !errors.Is(err, errContractOperationAlreadyCompleted) {
+			t.Fatalf("completed operation retry error = %v, want already-completed", err)
+		}
+		coordinator.mu.Lock()
+		defer coordinator.mu.Unlock()
+		if got, _ := coordinator.values["cell"].Int64(); got != 2 { t.Fatalf("value = %d, want committed value 2", got) }
+	})
+	t.Run("unknown", func(t *testing.T) {
+		coordinator := newContractOperationCoordinator()
+		operation := HostArgumentTransactionOperation{OperationID:"operation-unknown", Fingerprint:"fingerprint-a"}
+		coordinator.operations[operation.OperationID] = contractOperationRecord{fingerprint:operation.Fingerprint, state:contractOperationUnknown}
+		if _, err := coordinator.BeginOperation(context.Background(), "book", operation, []HostArgumentTransactionLocation{{Identity:"cell"}}); !errors.Is(err, errContractOperationOutcomeUnknown) {
+			t.Fatalf("unknown operation retry error = %v, want outcome-unknown", err)
+		}
+	})
+}
+
+func TestHostOperationContractConcurrentReservationHasSingleOwner(t *testing.T) {
+	coordinator := newContractOperationCoordinator()
+	coordinator.values["cell"] = Long(1)
+	coordinator.versions["cell"] = 1
+	coordinator.reserved = make(chan struct{}, 1)
+	coordinator.allowBegin = make(chan struct{})
+	operation := HostArgumentTransactionOperation{OperationID:"operation-concurrent", Fingerprint:"fingerprint-a"}
+	locations := []HostArgumentTransactionLocation{{Identity:"cell"}}
+	firstResult := make(chan error, 1)
+	go func() {
+		tx, err := coordinator.BeginOperation(context.Background(), "book", operation, locations)
+		if err == nil { _ = tx.Rollback(context.Background()); _ = tx.Close() }
+		firstResult <- err
+	}()
+	<-coordinator.reserved
+	if _, err := coordinator.BeginOperation(context.Background(), "book", operation, locations); !errors.Is(err, errContractOperationInProgress) {
+		t.Fatalf("concurrent duplicate error = %v, want in-progress", err)
+	}
+	close(coordinator.allowBegin)
+	if err := <-firstResult; err != nil { t.Fatalf("first reservation: %v", err) }
+}
