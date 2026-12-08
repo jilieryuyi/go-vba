@@ -15,6 +15,7 @@ type lvalueCleanupRetryState struct {
 	releases int
 	label    string
 	attempts *[]string
+	onClose  func()
 }
 
 type lvalueCleanupRetryObject struct {
@@ -35,6 +36,11 @@ func (o *lvalueCleanupRetryObject) Close() error {
 	}
 	if o.state.attempts != nil {
 		*o.state.attempts = append(*o.state.attempts, o.state.label)
+	}
+	if o.state.onClose != nil {
+		callback := o.state.onClose
+		o.state.onClose = nil
+		callback()
 	}
 	if o.state.failNext > 0 {
 		o.state.failNext--
@@ -569,5 +575,57 @@ func TestEvaluationContextRetainsModuleAndStaticEnvironmentsWhileLValueDependenc
 		if !environment.closed {
 			t.Errorf("%s Environment remains open after successful context teardown", name)
 		}
+	}
+}
+
+// A Release callback may transfer a new indexed-l-value snapshot while the
+// current detached batch is being drained. The new entry must remain in the
+// live queue, retain its acquisition-time token, and be retried by a later
+// Close rather than being overwritten by the old batch.
+func TestEnvironmentCloseRetainsCallbackEnqueuedLValueSnapshot(t *testing.T) {
+	owner := NewEnvironment()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.Variables = owner
+
+	lateState := &lvalueCleanupRetryState{}
+	firstState := &lvalueCleanupRetryState{}
+	firstState.onClose = func() {
+		if err := owner.retainLValueSnapshotFromCleanup(
+			runtime.ObjectValue(&lvalueCleanupRetryObject{state: lateState}),
+			ctx.cleanupDependencies,
+		); err != nil {
+			t.Errorf("enqueue l-value snapshot from Release callback: %v", err)
+		}
+	}
+	if err := owner.retainLValueSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: firstState}),
+	}, ctx.cleanupDependencies); err != nil {
+		t.Fatalf("retain initial l-value snapshot: %v", err)
+	}
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("first Close should release its detached batch: %v", err)
+	}
+	if firstState.releases != 1 {
+		t.Fatalf("initial snapshot Releases = %d, want 1", firstState.releases)
+	}
+	if lateState.releases != 0 {
+		t.Fatalf("callback-enqueued snapshot Releases during first Close = %d, want 0", lateState.releases)
+	}
+	if len(owner.lvalueCleanup) != 1 {
+		t.Fatalf("live l-value queue after callback registration = %d, want 1", len(owner.lvalueCleanup))
+	}
+	if owner.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) != 1 {
+		t.Fatalf("pending Environment l-value tokens = %d, want 1", owner.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue))
+	}
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("second Close should drain callback-enqueued snapshot: %v", err)
+	}
+	if lateState.releases != 1 {
+		t.Fatalf("callback-enqueued snapshot Releases after retry = %d, want 1", lateState.releases)
+	}
+	if len(owner.lvalueCleanup) != 0 || owner.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("cleanup queue/tokens remain after retry: queue=%d pending=%d", len(owner.lvalueCleanup), owner.cleanupDependencies.Pending())
 	}
 }
