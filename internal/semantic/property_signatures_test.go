@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -236,5 +237,47 @@ func TestDiagnosePropertySignaturesHandlesNilSetterValueParameter(t *testing.T) 
 	diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}})
 	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM026" {
 		t.Fatalf("diagnostics = %#v, want one SEM026 without panic", diagnostics)
+	}
+}
+
+
+func TestDiagnosePropertySignaturesRejectsDuplicateAccessors(t *testing.T) {
+	baseGetter := func() *ast.ProcedureDeclaration {
+		return &ast.ProcedureDeclaration{
+			Name: "Item", Kind: ast.PropertyGetProcedure,
+			ReturnType: &ast.TypeReference{Name: "String"},
+		}
+	}
+	baseLet := func() *ast.ProcedureDeclaration {
+		return &ast.ProcedureDeclaration{
+			Name: "Item", Kind: ast.PropertyLetProcedure,
+			Parameters: []*ast.Parameter{propertyParameter("value", "String")},
+		}
+	}
+	baseSet := func() *ast.ProcedureDeclaration {
+		return &ast.ProcedureDeclaration{
+			Name: "Item", Kind: ast.PropertySetProcedure,
+			Parameters: []*ast.Parameter{propertyParameter("value", "Object")},
+		}
+	}
+	tests := []struct {
+		name string
+		declarations []ast.Declaration
+		wantMessage string
+	}{
+		{name: "duplicate Get", declarations: []ast.Declaration{baseGetter(), baseGetter()}, wantMessage: "more than one Get accessor"},
+		{name: "duplicate Let", declarations: []ast.Declaration{baseLet(), baseLet()}, wantMessage: "more than one Let accessor"},
+		{name: "duplicate Set", declarations: []ast.Declaration{baseSet(), baseSet()}, wantMessage: "more than one Set accessor"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: test.declarations})
+			if len(diagnostics) != 1 || diagnostics[0].Code != "SEM030" {
+				t.Fatalf("diagnostics = %#v, want one SEM030", diagnostics)
+			}
+			if !strings.Contains(diagnostics[0].Message, test.wantMessage) {
+				t.Fatalf("diagnostic message = %q, want %q", diagnostics[0].Message, test.wantMessage)
+			}
+		})
 	}
 }
