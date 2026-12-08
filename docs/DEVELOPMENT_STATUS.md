@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Failure inside active handler after partial Host ByRef write
+
+- Added `TestHostDefaultMemberPartialByRefFailureInsideHandlerDoesNotReenterAndPreservesPrimaryErr` in `internal/interpreter/host_member_test.go`.
+- Exercises a partial Host default-member ByRef callback failure, captures the original Host Err metadata in the VBA handler, then raises a second failure from the active handler itself.
+- Asserts the second failure escapes as `ErrUnknownIdentifier` without recursive re-entry, the first externally visible ByRef write remains, the untouched second argument is unchanged, and the captured primary Err number/description/source remain observable.
+- Test commit: `ae6ef1f96709135254a3e862b03be2fcb1c4f856`.
+- Execution is not yet verified. Do not claim gofmt, compilation, focused/full tests, race, vet, or Windows Automation passed until a functioning Go 1.23 runner reports results.
+
+---
+
 ## P10-3 scope clarification
 
 - Returned-value writeback currently supports scalar Variant subtypes that implement `Variant.Equal`. Composite/object values are intentionally not guessed or deep-compared; Hosts must write them directly through the supplied reference. Full composite and typed ByRef validation remains open.
