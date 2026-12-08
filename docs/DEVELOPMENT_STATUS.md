@@ -17880,3 +17880,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Current plan checklist after this batch: 1914/3057 (62.61%). This is registered-task completion only, not VBA or Office compatibility.
 
 - Final verification refresh: Actions run #16509 for regression commit `377f636` and run #16510 for plan commit `814b7ab` both failed before exposing job steps or logs (`steps=null`, `logs_url=null`) on both Go 1.23 jobs. This is inconclusive infrastructure/runner evidence; no compile/test pass or source-level failure can be established.
+
+
+## 2026-12-08 continuation — indexed Property signature preflight
+
+- Added `validateClassIndexedPropertyTarget` to validate the class Property Get/Let/Set accessor family and index arity using declarations only, before evaluating any index argument.
+- Wired preflight into both implicit `With` receiver and explicit member receiver paths in `resolveLValue`. `classIndexedPropertyCell` retains defensive validation after argument capture.
+- Added parsed VBA regression `TestIndexedPropertyAccessorMismatchPreflightDoesNotEvaluateIndex`: a mismatched Get/Let index parameter name combined with `1 / 0` must report `ErrUnsupportedArgument`, proving argument evaluation did not run first.
+- Code commits: `e2624a3fa01b103903b4c9f79689c17af80f7fe2` and `98ee12a7ee4f872d7a78de5f4d33d4b8a6f0d4d1`.
+- CI run #16514 (ID 48057876758) completed with both Go 1.23 jobs failed, but GitHub exposed no job steps/logs (`steps=null`, `logs_url=null`). This is inconclusive; no compile/test pass is claimed.
+- Current checklist: 1915/3058 (62.62%), registered task completion only.
