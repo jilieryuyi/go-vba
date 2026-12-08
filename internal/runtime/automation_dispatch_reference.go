@@ -160,6 +160,10 @@ type AutomationDispatchReferenceSetStatus struct {
 // storage location and maps every ByRef argument slot to its shared binding.
 // Aliases are identified with DispatchReferenceIdentity when available;
 // otherwise the comparable DispatchReference object itself is the key.
+// Lifecycle methods and status snapshots are serialized by mu. Adapter
+// callbacks execute while a lifecycle operation owns mu and must not re-enter
+// this same set; callers must also finish editing exposed Cells before starting
+// WriteBack because Cell mutation is independently synchronized.
 type AutomationDispatchReferenceSet struct {
 	mu sync.Mutex
 	ByArgument []*AutomationDispatchReferenceBinding
