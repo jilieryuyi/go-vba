@@ -55,3 +55,6 @@ Date: 2026-12-09
 - [x] Add cross-domain batch lease Close error and panic coverage; retain all published destinations as retryable compensation after release begins.
 - [ ] Define durable retry semantics for compensation across multiple domains and validate native Host adapter participation.
 - [ ] Run Go 1.23 Linux/Windows suites and Windows native Automation tests on functioning runners.
+
+- [x] Snapshot each binding's resolved batch-domain object once; do not re-call mutable identity providers during revision checks, publication, or in-lease compensation.
+- [x] Add regression coverage proving domain identity callbacks are not re-entered after acquisition planning.
