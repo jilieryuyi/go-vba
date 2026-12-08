@@ -1,3 +1,10 @@
+## 2026-12-08 — Optional Variant default binding in property accessors
+
+- [x] Cover Property Let Optional Variant ByRef default as callee-local storage.
+- [x] Verify supplied Optional Variant ByRef argument still aliases caller storage.
+- [ ] Add equivalent omitted-default versus supplied-ByRef coverage for Property Set and Property Get.
+- [ ] Run the accessor matrix on Go 1.23 Linux and Windows runners.
+
 ## 2026-12-08 — Complete Optional ByRef Variant Missing accessor matrix
 
 - [x] Add Property Get coverage for omitted/named-omitted versus explicit Empty/Nothing.
