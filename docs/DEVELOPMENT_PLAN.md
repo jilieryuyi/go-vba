@@ -1,3 +1,9 @@
+## 2026-12-08 — Nested duplicate ByRef alias through Property Let
+
+- [x] Cover the same caller variable supplied to two ByRef Property Let index parameters and forwarded through another procedure frame; sequential mutations prove shared alias identity even when the inner procedure raises an error handled by caller Resume Next.
+- [ ] Add Property Set duplicate-alias/object-slot coverage after verifying its implicit value-parameter binding semantics.
+- [ ] Obtain actual Linux and Windows Go 1.23 runner execution; current CI failures occur before runner assignment and logs are unavailable.
+
 ## 2026-12-08 — Nested Property setter ByRef forwarding
 
 - [x] Extend Property Let/Set caller Resume Next integration coverage through an intermediate standard-module activation; assert ByRef value/index/object-slot mutations survive the downstream error and caller continuation is restored.
