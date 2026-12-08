@@ -1,3 +1,13 @@
+## P10-3 follow-up — Module and Static Environment l-value dependency coverage (2026-12-09)
+
+- Added `TestEvaluationContextRetainsModuleAndStaticEnvironmentsWhileLValueDependencyIsPending`.
+- The test builds a root -> module variables -> module Static chain plus a separate context-owned Static child. While an Environment l-value cleanup token is pending, failed Close must retain all four scopes and their ownership registry links; after token completion, Close must release all four.
+- Commit: `dd6347d7d35c5930693e13cc45c2d695007a6e2e`.
+- Combined status returned no entries and no push workflow run was returned. Compile/test/race validation remains unverified.
+- Next: exercise Release callback reentrancy that registers a fresh Environment l-value cleanup obligation during Close.
+
+---
+
 ## P10-3 follow-up — nested Environment l-value dependency coverage (2026-12-09)
 
 - Added `TestEvaluationContextRetainsNestedEnvironmentChainWhileLValueDependencyIsPending`.
