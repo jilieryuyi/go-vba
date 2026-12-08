@@ -2008,3 +2008,19 @@ func TestPublicHostObjectReportsUnsupportedByRefRecovery(t *testing.T) {
 		t.Fatalf("targeted retry error = %v, want ErrHostByRefRecoveryUnsupported", err)
 	}
 }
+
+
+func TestPublicSessionExposesContextWideHostByRefRecovery(t *testing.T) {
+	session := NewSession()
+	stats := session.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 0 || stats.Queue.Total != 0 {
+		t.Fatalf("initial session recovery stats = %+v, want empty", stats)
+	}
+	if err := session.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry empty session recovery queues: %v", err)
+	}
+	var nilSession *Session
+	if err := nilSession.RetryHostByRefCompensations(); err == nil {
+		t.Fatal("nil Session recovery retry unexpectedly succeeded")
+	}
+}
