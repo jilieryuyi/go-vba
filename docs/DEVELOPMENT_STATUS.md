@@ -1,3 +1,12 @@
+## 2026-12-08 CI verification — runner startup failure
+
+- Re-ran failed jobs for workflow run [47950344748](https://github.com/jilieryuyi/go-vba/actions/runs/47950344748) (attempt 2) against head `c88b5deedd1690015b8953afafd0061c234801c6`.
+- Both Go 1.23 Linux and Windows native Automation jobs again completed as failed with empty step lists; the job-log endpoint returned no downloadable logs.
+- This is not evidence of a source/test failure and is not a passing validation result. Formatting, focused tests, full tests, race, vet, and Windows native behavior remain unverified.
+- Next engineering gate: restore actionable runner execution, then validate the accumulated error-handler ownership and Host ByRef transaction regressions before expanding this subsystem further.
+
+---
+
 ## 2026-12-08 continuation — three-level unhandled error rollback
 
 - Added `TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
