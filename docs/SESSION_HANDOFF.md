@@ -1923,3 +1923,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Actions run #16869 (ID `48092184146`) for scope-binding commit `042f0e09c233c249277aea6c3f4bccaa1efa6028` failed both Go 1.23 and Windows native Automation jobs.
 - Both jobs expose `steps=null` and `logs_url=null`; there is no diagnostic output and no evidence that test execution began. Validation remains pending.
+
+
+## P10-6 continuation — qualified project array element validation (2026-12-08)
+
+- Found that `diagnoseArrayDeclarator` still handed qualified element references to the consumer-local `ProjectScopes.ResolveArrayTypeDescriptor`, causing valid imported array element types to fail structural validation.
+- Qualified array element types are now resolved via `ProjectReferenceResolver`; array rank/bounds are independently validated with a shallow declaration copy whose element type is omitted. This avoids short-name fallback and keeps invalid-reference reporting in the existing type diagnostic path.
+- Extended the same-name collision test with a dynamic array `RemotePoints() As LibAlias.Point`.
+- Commits: production `10c3479dd0c4acd8b609fc745af919a94734412e`; regression `b96775b2147c9c53e5715743c2688f1ebe08f439`; devlog `7df277bf298c5fcc33ae676179527f6381bb46c4`.
+- Validation has not been executed locally; no test/build success is claimed.
