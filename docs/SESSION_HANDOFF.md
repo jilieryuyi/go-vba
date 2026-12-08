@@ -1,3 +1,14 @@
+## Latest continuation — duplicate ByRef array aliases and ReDim Preserve
+
+- Added `TestSameDynamicArrayPassedTwiceByRefSharesPreserveResize` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
+- The regression passes one two-dimensional dynamic array to two ByRef array parameters, expands the final dimension through the first alias with `ReDim Preserve`, then reads a retained element and writes through the second alias. Expected result: 42.
+- This complements the existing Erase plus rank-changing ReDim alias test by covering descriptor replacement with element preservation and updated bounds.
+- Commits: `efed9185` (test), `4a968b82` (devlog).
+- Validation: this repository-editing workflow did not execute Go. No gofmt, focused test, full test, race, vet, or Windows Automation pass is claimed.
+- Next: run focused interpreter tests and the full Go suite on an executable runner; then extend duplicate-alias coverage to a failed ReDim Preserve path and verify that the original shared array remains unchanged.
+
+---
+
 ## Latest CI — registry status lookup
 
 - Code test commit `d427ba0` is associated with run `47981086340` (#15523).
