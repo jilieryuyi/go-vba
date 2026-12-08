@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Named indexed Property Let / Set parity
+
+- Extended the named-index lvalue path to dispatch both assignment kinds: scalar assignment uses `NamedIndexedMemberLetWriter`; object-reference assignment uses `NamedIndexedMemberSetWriter` and prefers its outcome-aware form.
+- Added a context-closed guard and retained the same named index snapshot for Get and subsequent writes.
+- Added parsed VBA regression `obj.Item(Index:=3) = 42`, asserting named Get/Let dispatch, preserved index name/value, and scalar publication. The existing named indexed Set post-publication error regression remains in place.
+- Commits: implementation `3d52f7c723b8c850f4c75e6b89d28cc09f23a296`; Let regression `49910b8b814d4fb15b6784d7da57cd27f084fb19`.
+- Validation: CI pending; previous runner allocation failures had no job steps/logs. No test-pass claim is made.
+
+---
+
 ## 2026-12-08 continuation — Named indexed Host Property Set execution
 
 - `resolveLValue` now detects named indexed arguments and preserves each argument's source name and evaluated Variant value instead of rejecting all named index arguments.
