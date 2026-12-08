@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Parsed indexed Host Property Set regression
+
+- Added `TestParsedIndexedHostPropertySetPreservesCommittedError` in `internal/interpreter/host_member_test.go`.
+- The test executes parsed VBA `Set obj.Item(3) = Nothing` against a Host object whose indexed setter publishes the value and then returns an error.
+- It verifies the setter is called exactly once, the index is passed intact, the published Nothing reference remains visible, and the interpreter marks the returned error as an already-committed assignment.
+- This exercises the existing `indexedMemberCell` execution path, not merely a direct adapter-interface call.
+- Commit: `e43205c280baf6c58768f005e27990fb3ca4a9b8`.
+- CI is still blocked before runner steps/logs; this regression has not yet been confirmed by a successful Actions run.
+
+---
+
 ## 2026-12-08 continuation — Indexed outcome bridge reaches lvalue writer contract
 
 - Connected the public indexed Host outcome adapter to the existing runtime `IndexedMemberSetWriterWithOutcome` contract, which is the capability queried by `indexedMemberCell`.
