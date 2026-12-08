@@ -250,3 +250,24 @@ func TestExternalInterfaceDispatchDoesNotPublishAutomationCellOnInvokeFailure(t 
 		t.Fatalf("counter after failed Invoke = %v, want unchanged 7", got)
 	}
 }
+
+func TestExternalInterfacePropertySetRejectsScalarBeforeHostDispatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerExternalInterfaceDispatchFixture(t, ctx)
+
+	host := &externalInterfaceDispatchHost{}
+	view, err := ctx.QueryExternalInterface(runtime.ObjectValue(host), "IWidget")
+	if err != nil {
+		t.Fatalf("query host interface: %v", err)
+	}
+	if err := ctx.DeclareVariable("widget", view); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set widget.Child = 42")); err == nil {
+		t.Fatal("expected Property Set with a scalar RHS to fail")
+	}
+	if len(host.requests) != 0 {
+		t.Fatalf("invalid Property Set reached host dispatch: %#v", host.requests)
+	}
+}
