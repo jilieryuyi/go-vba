@@ -1215,6 +1215,8 @@ type batchDispatchReferenceDomain struct {
 	closes int
 	versionReads int
 	writes int
+	closeError bool
+	panicClose bool
 	bumpRevisionOnAcquire *batchDispatchReference
 }
 
@@ -1289,6 +1291,8 @@ func (l *batchDispatchReferenceLease) WriteDispatchReference(reference DispatchR
 func (l *batchDispatchReferenceLease) Close() error {
 	l.domain.closes++
 	if l.domain.closeOrder != nil { *l.domain.closeOrder = append(*l.domain.closeOrder, l.domain.order) }
+	if l.domain.panicClose { panic("injected batch lease close panic") }
+	if l.domain.closeError { return errors.New("injected batch lease close failure") }
 	return nil
 }
 
@@ -1428,4 +1432,74 @@ func TestAutomationDispatchReferenceSetCompensatesAcrossDomainsAndRetainsRetry(t
 	if status = set.Status(); status.PendingCompensations != 0 || !status.CompensationComplete {
 		t.Fatalf("compensation retry did not clear pending work: %+v", status)
 	}
+}
+
+
+func TestAutomationDispatchReferenceBatchCloseFailureRetainsAllPublishedCompensations(t *testing.T) {
+	var acquired, closed []uint64
+	firstDomain := &batchDispatchReferenceDomain{identity:"close-first", order:10, acquireOrder:&acquired, closeOrder:&closed}
+	secondDomain := &batchDispatchReferenceDomain{identity:"close-second", order:20, acquireOrder:&acquired, closeOrder:&closed, closeError:true}
+	firstValue, secondValue := Long(1), Long(2)
+	first := &batchDispatchReference{domain:firstDomain, value:&firstValue}
+	second := &batchDispatchReference{domain:secondDomain, value:&secondValue}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name:"first", ByReference:true, Reference:first},
+			{Name:"second", ByReference:true, Reference:second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{11, 22} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:value}); err != nil { t.Fatal(err) }
+	}
+	err = set.WriteBack()
+	if err == nil || !strings.Contains(err.Error(), "injected batch lease close failure") {
+		t.Fatalf("WriteBack error=%v, want batch lease close failure", err)
+	}
+	status := set.Status()
+	if status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 2 {
+		t.Fatalf("status after close failure = %+v, want failed with two pending compensations", status)
+	}
+	if got, _ := firstValue.Int64(); got != 11 { t.Fatalf("first published value=%d, want 11 before retry", got) }
+	if got, _ := secondValue.Int64(); got != 22 { t.Fatalf("second published value=%d, want 22 before retry", got) }
+	if len(closed) != 2 || closed[0] != 20 || closed[1] != 10 {
+		t.Fatalf("lease close order=%v, want [20 10]", closed)
+	}
+	if err := set.RetryCompensation(); err != nil { t.Fatalf("RetryCompensation: %v", err) }
+	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first restored value=%d, want 1", got) }
+	if got, _ := secondValue.Int64(); got != 2 { t.Fatalf("second restored value=%d, want 2", got) }
+	if status = set.Status(); status.PendingCompensations != 0 || !status.CompensationComplete {
+		t.Fatalf("status after retry = %+v, want complete compensation", status)
+	}
+}
+
+func TestAutomationDispatchReferenceBatchClosePanicRetainsCompensations(t *testing.T) {
+	firstDomain := &batchDispatchReferenceDomain{identity:"panic-first", order:10}
+	secondDomain := &batchDispatchReferenceDomain{identity:"panic-second", order:20, panicClose:true}
+	firstValue, secondValue := Long(3), Long(4)
+	first := &batchDispatchReference{domain:firstDomain, value:&firstValue}
+	second := &batchDispatchReference{domain:secondDomain, value:&secondValue}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name:"first", ByReference:true, Reference:first},
+			{Name:"second", ByReference:true, Reference:second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{33, 44} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:value}); err != nil { t.Fatal(err) }
+	}
+	err = set.WriteBack()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference batch lease Close" {
+		t.Fatalf("WriteBack error=%T %v, want contained batch close panic", err, err)
+	}
+	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 2 {
+		t.Fatalf("status after close panic = %+v, want failed with two pending compensations", status)
+	}
+	if err := set.RetryCompensation(); err != nil { t.Fatalf("RetryCompensation: %v", err) }
+	if got, _ := firstValue.Int64(); got != 3 { t.Fatalf("first restored value=%d, want 3", got) }
+	if got, _ := secondValue.Int64(); got != 4 { t.Fatalf("second restored value=%d, want 4", got) }
 }
