@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -203,6 +204,7 @@ type indexedUDTPropertyHost struct {
 	record runtime.Variant
 	gets   int
 	puts   int
+	putErr error
 }
 
 func (*indexedUDTPropertyHost) VBATypeName() string { return "IIndexedUDTPropertyHost" }
@@ -221,6 +223,9 @@ func (h *indexedUDTPropertyHost) InvokeDispatch(request runtime.DispatchRequest)
 		return h.record.Clone(), nil
 	case runtime.DispatchInvokePropertyPut:
 		h.puts++
+		if h.putErr != nil {
+			return runtime.Variant{}, h.putErr
+		}
 		h.record = request.Arguments[len(request.Arguments)-1].Value.Clone()
 		return runtime.Empty(), nil
 	default:
@@ -303,6 +308,114 @@ func TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain(t *testing.T) {
 	}
 	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 6 {
 		t.Fatalf("indexed Item(0).Payload.Value = %v (%v), want 6", storedValue, valueErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+
+// A failed indexed Property Put while committing a nested UDT-field ByRef
+// write must reach the caller's VBA error handler without retrying the Put,
+// running subsequent mutations, or corrupting the stored UDT value.
+func TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext(t *testing.T) {
+	putErr := runtime.NewHostError(
+		4631, "The indexed UDT property is protected", "IndexedUDTHost.Item", "host-help.chm", 17,
+		errors.New("indexed property put rejected"),
+	)
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	leafType := &ast.TypeReference{Name: "LeafRecord"}
+	itemType := &ast.TypeReference{Name: "ItemRecord"}
+	module := &ast.Module{
+		Name: "IndexedExternalPropertyUDTByRefPutFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: longType}}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{{Name: "Payload", Type: leafType}}},
+			procedure("MutateIndexedPropertyUDTForFailure", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+			}, nil, "first = first + 1\nsecond = first + second"),
+			procedure("RunIndexedPropertyUDTFailure", ast.SubProcedure, nil, nil,
+				"On Error Resume Next\n"+
+					"MutateIndexedPropertyUDTForFailure root.Child.Item(0).Payload.Value, root.Child.Item(0).Payload.Value\n"+
+					"capturedError = Err.Number\n"+
+					"continued = 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INDEXED-UDT-BYREF-PUT-FAILURE}", Version: "1.0", LCID: "0"},
+		Name: "IndexedUDTByRefPutFailure",
+		Types: []typelib.Type{{Name: "IIndexedUDTPropertyHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Variant", DISPID: 19, HasDISPID: true,
+				Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DISPID: 19, HasDISPID: true,
+				Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register indexed Property %v: %v", member.InvokeKind, err)
+		}
+	}
+	leaf := runtime.UserDefinedValueWithIdentity("LeafRecord", ctx.userTypeIdentity("LeafRecord"),
+		map[string]runtime.Variant{"Value": runtime.Long(2)})
+	item := runtime.UserDefinedValueWithIdentity("ItemRecord", ctx.userTypeIdentity("ItemRecord"),
+		map[string]runtime.Variant{"Payload": leaf})
+	host := &indexedUDTPropertyHost{record: item, putErr: putErr}
+	root := &countingNestedMemberHost{members: map[string]runtime.Variant{"child": runtime.ObjectValue(host)}}
+	for name, value := range map[string]runtime.Variant{
+		"root": runtime.ObjectValue(root),
+		"capturedError": runtime.Long(0),
+		"continued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("RunIndexedPropertyUDTFailure")); err != nil {
+		t.Fatalf("Resume Next should handle indexed Property Put failure: %v", err)
+	}
+	if root.reads["child"] != 2 || host.gets != 2 {
+		t.Fatalf("receiver/Get counts = Child:%d Get:%d, want 2/2", root.reads["child"], host.gets)
+	}
+	if host.puts != 1 {
+		t.Fatalf("indexed Property Put calls = %d, want exactly 1 failed commit", host.puts)
+	}
+	captured, err := ctx.Resolve("capturedError")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := captured.Int64(); valueErr != nil || got != 4631 {
+		t.Fatalf("captured Err.Number = %v (%v), want 4631", captured, valueErr)
+	}
+	continued, err := ctx.Resolve("continued")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := continued.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("continued = %v (%v), want 1 after Resume Next", continued, valueErr)
+	}
+	storedPayload, err := host.record.Field("Payload")
+	if err != nil {
+		t.Fatalf("read stored Payload: %v", err)
+	}
+	storedValue, err := storedPayload.Field("Value")
+	if err != nil {
+		t.Fatalf("read stored Value: %v", err)
+	}
+	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("stored Item(0).Payload.Value = %v (%v), want unchanged 2 after rejected Put", storedValue, valueErr)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
