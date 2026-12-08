@@ -33,6 +33,18 @@ type MemberLetWriter interface {
 	LetMember(name string, value Variant) error
 }
 
+
+ // MemberSetWriterWithOutcome is the outcome-aware Property Set contract.
+ // committed has the same publication semantics as MemberLetWriterWithOutcome.
+ type MemberSetWriterWithOutcome interface {
+	SetMemberWithOutcome(name string, value Variant) (committed bool, err error)
+ }
+
+ // IndexedMemberSetWriterWithOutcome is the outcome-aware indexed Property Set contract.
+ type IndexedMemberSetWriterWithOutcome interface {
+	SetMemberWithArgumentsWithOutcome(name string, arguments []Variant, value Variant) (committed bool, err error)
+ }
+
 // MemberSetWriter handles VBA Set-style object-reference assignment.
 
 // MemberLetWriterWithOutcome is an optional, stronger Property Let contract.
