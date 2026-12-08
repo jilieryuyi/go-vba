@@ -6332,3 +6332,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Give the probe procedure a second ByVal parameter so the two-argument call is structurally valid and reaches argument evaluation.
 - [x] Keep the first parameter ByRef so the failing Host Property Get is the actual failure boundary under test.
 - [ ] Execute the focused test and full suites when GitHub Actions allocates runners.
+
+
+## 2026-12-08 — Multi-argument Host ByRef capture failure
+
+- [x] Add a two-parameter ByRef call where the first Host Property Get succeeds and the second fails.
+- [x] Assert each getter is called once, no callee writes are committed, and the first property remains unchanged.
+- [x] Keep the earlier single-argument failure regression with a valid two-parameter procedure signature.
+- [ ] Run focused Host Property ByRef tests and full Go 1.23 Linux/Windows suites on functioning runners.
