@@ -53,3 +53,45 @@ func TestMapErrorPreservesNonComparableWrapperAroundRuntimeError(t *testing.T) {
 		t.Fatal("non-comparable outer wrapper was lost")
 	}
 }
+
+
+func TestMapErrorPrefersPrimaryRuntimeErrorOverJoinedCleanupHostError(t *testing.T) {
+	primaryCause := errors.New("original VBA evaluation cause")
+	cleanupCause := errors.New("Office adapter Close failed")
+	primary := &RuntimeError{
+		Number: 728,
+		Description: "primary VBA failure",
+		CallStack: []ErrorFrame{{Procedure: "Workbook.Save"}},
+		Cause: primaryCause,
+	}
+	cleanup := &HostError{
+		Number: 91,
+		Description: "cleanup object failure",
+		Source: "Office.Workbook.Close",
+		Cause: cleanupCause,
+	}
+
+	// This mirrors HostArgumentTransactionError: primary first, followed by
+	// cleanup failures. An outer adapter wrapper must not change precedence.
+	err := fmt.Errorf("Host transaction boundary: %w", errors.Join(primary, cleanup))
+	mapped := MapError(err)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != primary.Number || mapped.Description != primary.Description {
+		t.Fatalf("mapped metadata = (%d, %q), want primary VBA metadata (%d, %q)",
+			mapped.Number, mapped.Description, primary.Number, primary.Description)
+	}
+	if len(mapped.CallStack) != 1 || mapped.CallStack[0].Procedure != "Workbook.Save" {
+		t.Fatalf("primary call stack = %#v, want original VBA frame", mapped.CallStack)
+	}
+	for _, cause := range []error{primaryCause, cleanupCause, primary, cleanup} {
+		if !errors.Is(mapped, cause) {
+			t.Errorf("mapped error chain lost cause %v", cause)
+		}
+	}
+	var gotHost *HostError
+	if !errors.As(mapped, &gotHost) || gotHost != cleanup {
+		t.Fatalf("cleanup HostError should remain inspectable: got %#v", gotHost)
+	}
+}
