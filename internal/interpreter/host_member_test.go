@@ -3644,8 +3644,8 @@ func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
 	if err := validateIndexedPropertyAccessorSignatures("Item", getter, wrongValueType, nil); err == nil {
 		t.Fatal("Property Let value type differing from Property Get return type was accepted")
 	}
-	defaultGetter := &ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: &ast.TypeReference{Name: "Long"}, Parameters: []*ast.Parameter{{Name: "row", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true, Default: &ast.IdentifierExpression{Name: "defaultRow"}}}}
-	matchingDefault := &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Item", Parameters: []*ast.Parameter{{Name: "row", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true, Default: &ast.IdentifierExpression{Name: "defaultRow"}}, makeParameter("value", "Long", ast.ByRef, false)}}
+	defaultGetter := &ast.ProcedureDeclaration{Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: &ast.TypeReference{Name: "Long"}, Parameters: []*ast.Parameter{{Name: "row", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true, Default: &ast.IdentifierExpression{NodeBase: ast.NodeBase{ErlLine: 11}, Name: "defaultRow"}}}}
+	matchingDefault := &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Item", Parameters: []*ast.Parameter{{Name: "row", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal, Optional: true, Default: &ast.IdentifierExpression{NodeBase: ast.NodeBase{ErlLine: 22}, Name: "defaultRow"}}, makeParameter("value", "Long", ast.ByRef, false)}}
 	if err := validateIndexedPropertyAccessorSignatures("Item", defaultGetter, matchingDefault, nil); err != nil {
 		t.Fatalf("matching Optional default expressions rejected: %v", err)
 	}
