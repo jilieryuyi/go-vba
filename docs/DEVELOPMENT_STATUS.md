@@ -17942,3 +17942,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `bc713ede092cb6c3f488c1e92365331a9e1e14d8`.
 - Actions run #16562 was queued at the time of this status update. Latest completed run #16561 failed both Go 1.23 jobs with empty step arrays; cause is not classifiable. No test, gofmt, race, or vet pass is claimed.
 - Next: verify #16562 with readable logs; add Optional/defaulted indexed argument cases and a safe design for chained receiver ByRef forwarding that guarantees single receiver evaluation.
+
+
+## 2026-12-08 continuation — Optional/defaulted indexed Property arguments
+
+- Expanded the indexed Property argument-order integration regression with an Optional `layer` index (default 5) on both Property Get and Property Let signatures.
+- All four existing call forms omit this optional index while using positional and named arguments, explicit and With receivers. The Host fixture now asserts that both Get and Put receive the default value 5, alongside the existing exact-once/source-order assertions for the explicit side-effecting indexes.
+- Test commit: `ca237ab534148fbfc41d7384897ffca4721c56bb`.
+- CI remains inconclusive: prior run #16562 failed both Go 1.23 jobs with empty step arrays and no readable logs. No compilation, test, race, vet, gofmt, or Windows Automation pass is claimed for this change.
+- Next: cover omitted middle Optional arguments with later named arguments, then implement/test nested receiver ByRef capture with exactly-once receiver evaluation.
