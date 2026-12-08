@@ -16553,3 +16553,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Obtain actionable runner logs and rerun gofmt, focused tests, full tests, race, vet, and Windows/amd64 native Automation validation.
 
 ---
+
+## 2026-12-08 continuation — native IDispatch puArgErr ABI mapping
+
+- [x] Added Windows/amd64 integration test `TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS`.
+- The test drives `InvokeNativeAutomationDispatch` via its syscall seam, inspects the actual native DISPPARAMS counts/named DISPID/VARIANTARG VARTYPEs and rgvarg value order, injects `DISP_E_TYPEMISMATCH` with `puArgErr=1`, and verifies the final wrapped Automation diagnostic maps to the correct source parameter.
+- Test commit: `68ef21807f12e47a9cc7b992c949cba040cc7bf7`.
+- Devlog commit: `63277087044059e14fc629b57666bd0a141088d3`.
+- [ ] Run gofmt and Windows/amd64 focused test; then full Windows and Linux tests, race, and vet. No validation pass is claimed.
+
+---
