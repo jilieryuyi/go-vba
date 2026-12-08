@@ -329,6 +329,9 @@ func TestContextCloseMixedStaticResultsRetainsOnlyFailedAliases(t *testing.T) {
 	if failedModule.staticLocals["worker"] != failedStatic || ctx.staticLocals[failedProcedure] != failedStatic {
 		t.Fatal("failed Environment did not retain all aliases")
 	}
+	if failedParent.closed || succeededParent.closed {
+		t.Fatal("module parent Environment closed before Static cleanup retry completed")
+	}
 	if len(succeededModule.staticLocals) != 0 {
 		t.Fatal("successfully closed Module Static Environment retained an alias")
 	}
@@ -341,5 +344,8 @@ func TestContextCloseMixedStaticResultsRetainsOnlyFailedAliases(t *testing.T) {
 	}
 	if failedState.closeCalls != 2 || succeededState.closeCalls != 1 {
 		t.Fatalf("retry close counts: failed=%d succeeded=%d, want 2/1", failedState.closeCalls, succeededState.closeCalls)
+	}
+	if !failedParent.closed || !succeededParent.closed {
+		t.Fatal("module parent Environments were not closed after Static cleanup succeeded")
 	}
 }
