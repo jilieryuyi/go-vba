@@ -26,14 +26,14 @@ Reference: [ByRef argument type mismatch — Microsoft Learn](https://learn.micr
 |---|---|---|
 | Long variable | ByRef Long | Alias caller storage |
 | Integer variable | ByRef Long | Reject as ByRef type mismatch |
-| Variant variable | ByRef Long | Reject unless the exact VBA compatibility rule for the Variant case explicitly permits it |
+| Variant variable | ByRef Integer | Reject as a ByRef type mismatch; parenthesized Variant uses a converted temporary |
 | Parenthesized Integer expression | ByRef Long | Evaluate/convert into a temporary; caller remains unchanged |
 | String * 4 | ByRef String * 5 | Reject |
 | String * 5 | ByRef String * 5 | Preserve fixed width and alias |
 | Array / scalar or incompatible array declaration | typed ByRef parameter | Reject before execution |
 | Compatible interface/object reference | ByRef matching object type | Preserve reference replacement and identity constraints |
 
-The Variant row is intentionally marked for explicit compatibility verification rather than assuming that Variant storage is interchangeable with every typed scalar l-value.
+A Variant is not interchangeable with a typed scalar l-value for a direct ByRef call. The documented Variant-to-Integer example requires parenthesization to force evaluation and conversion into a temporary.
 
 ## Implementation sequence
 
