@@ -51,6 +51,15 @@ type HostArgumentLease interface {
 	AcquireArgumentLease() (func() error, error)
 }
 
+// HostArgumentRecoveryLease optionally pins Host storage beyond one invocation
+// when a failed ByRef compensation must be retried later. The returned release
+// callback must be retry-safe: nil means fully released; a non-nil error means
+// the lease remains held and the same callback may be retried. This capability
+// is independent of HostArgumentLease, which ends when the invocation returns.
+type HostArgumentRecoveryLease interface {
+	AcquireArgumentRecoveryLease() (func() error, error)
+}
+
 // HostArgumentTransactionIdentity identifies the concrete lock/version domain
 // shared by lease and versioned-reference wrappers for one logical location.
 type HostArgumentTransactionIdentity interface {
@@ -446,6 +455,15 @@ func (r *publicHostArgumentLeaseAdapter) AcquireArgumentLease() (func() error, e
 	return r.lease.AcquireArgumentLease()
 }
 
+type publicHostArgumentRecoveryLeaseAdapter struct {
+	runtime.ArgumentReference
+	recoveryLease HostArgumentRecoveryLease
+}
+
+func (r *publicHostArgumentRecoveryLeaseAdapter) AcquireArgumentRecoveryLease() (func() error, error) {
+	return r.recoveryLease.AcquireArgumentRecoveryLease()
+}
+
 type publicVersionedHostArgumentAdapter struct {
 	runtime.ArgumentReference
 	versioned VersionedHostArgumentReference
@@ -500,6 +518,9 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 	if lease, ok := reference.(HostArgumentLease); ok {
 		adapted = &publicHostArgumentLeaseAdapter{ArgumentReference: adapted, lease: lease}
 	}
+	if recoveryLease, ok := reference.(HostArgumentRecoveryLease); ok {
+		adapted = &publicHostArgumentRecoveryLeaseAdapter{ArgumentReference: adapted, recoveryLease: recoveryLease}
+	}
 	// Keep the transaction descriptor wrapper outermost so its optional
 	// capability remains visible after other public adapter wrappers.
 	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
@@ -516,6 +537,9 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 		}
 		if transactionIdentity, ok := reference.(HostArgumentTransactionIdentity); ok {
 			adapted = &publicHostArgumentDescriptorIdentityAdapter{ArgumentReference: adapted, identity: transactionIdentity}
+		}
+		if recoveryLease, ok := reference.(HostArgumentRecoveryLease); ok {
+			adapted = &publicHostArgumentRecoveryLeaseAdapter{ArgumentReference: adapted, recoveryLease: recoveryLease}
 		}
 	}
 
