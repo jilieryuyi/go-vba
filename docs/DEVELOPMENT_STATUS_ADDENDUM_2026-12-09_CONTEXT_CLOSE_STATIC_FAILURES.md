@@ -10,6 +10,8 @@ Date: 2026-12-09
 - Added regression coverage for:
   - one failed shared Environment referenced by both Module and context Static registries; first Close attempts it once, second Close retries it;
   - mixed Static outcomes where one Environment fails and another succeeds; successful aliases are removed, failed aliases remain, and retry closes only the failed Environment.
+- Parent lifetime assertions now verify that module parent Environments remain open while Static cleanup is failing and close after the retry succeeds.
+- Latest test commit: `78df5de3afaa964c1eb6168b5dde4888074a4f6b`.
 - Commits:
   - lifecycle fix: `5e6423d2b37cdff0d91a8cd791d45e6fe2867c4c`
   - shared failure retry test: `dc5af0793bbee5717bba796df489a15e3469a0c6`
@@ -17,7 +19,7 @@ Date: 2026-12-09
 
 ## Verification
 
-- CI lookup and local execution remain pending. No local Go execution was available in this task context; test compilation and runtime results are unverified.
+- Latest CI lookup for the parent-lifetime assertion commit returned no workflow run or status; the preceding test commit's workflow failed in both jobs, with logs unavailable. Local execution remains unavailable. No local Go execution was available in this task context; test compilation and runtime results are unverified.
 
 ## Next
 
