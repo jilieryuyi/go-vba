@@ -2175,3 +2175,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The existing Windows lease integration test uses a purpose-built callback fixture. It proves the native callback routes through the scoped helper, but does not establish that a production caller-storage adapter can safely implement a lock/pin lease.
 - No production reference type is claimed to implement the lease in this batch. Legacy references retain lifecycle-check plus Write behavior.
 - Next: inventory concrete `DispatchReference` implementations and trace their storage ownership/rebinding rules. Add the provider only to types that can guarantee same-target atomic acquisition/write/Close and apartment-safe execution; otherwise retain the legacy contract.
+
+
+## P10-3 continuation — close optimistic revision check-to-lease race (2026-12-09)
+
+- Runtime WriteBack now passes the binding's captured revision into the scoped write helper.
+- For references implementing both `DispatchReferenceVersion` and `DispatchReferenceWriteLeaseProvider`, the acquired lease must also implement `DispatchReferenceWriteLeaseVersion`. The runtime re-reads the revision while the lease is held and rejects a mismatch before entering Write.
+- A missing locked-revision capability is a hard pre-publication error for versioned lease adapters; the lease is still closed. This avoids silently relying on the unlocked preflight.
+- Added a regression test that simulates a concurrent caller mutation between preflight and lease acquisition; it verifies the concurrent value survives, no stale write occurs, and the lease is closed exactly once.
+- Changes: runtime `d8d9fdafffb180d2ac4c9e9606b48856c80b6343`; regression test `bda35a89db45377c244f3167d62895f7bdd3241e`; fixture refinement `94a403aecf339ddfbbe111d2e496ccdc69c5f328`.
+- GitHub Actions returned no push workflow run for the latest commit. Compilation and test results remain unverified in CI.
+- Next: add a negative conformance test for a versioned lease adapter that omits the locked-revision capability, then inventory concrete production references. Keep legacy non-lease references on the documented optimistic fallback.
