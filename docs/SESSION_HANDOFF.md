@@ -1,3 +1,13 @@
+## Latest continuation — Default-member assignment audit
+
+- Current main includes parsed Host default-member Let/Set l-values for positional arguments, with outcome-aware Set handling and regression coverage for post-publication errors and `committed=false, err=nil`.
+- The plan item for named-indexed/default-member Set outcome integration is complete.
+- Next implementation batch: add an outcome-aware default-member Property Let contract and route it through the same committed-write marker used by array transaction compensation; then add parsed ReDim/Erase regressions where a default-member Let publishes and fails.
+- Follow with named default-member argument contracts/adapter bridging and ByRef index capture only after the Let outcome path is covered.
+- Validation remains a hard gate: recent Actions jobs failed before runner steps/logs were available. Do not claim gofmt, focused tests, full tests, race, or vet passed until a functioning Go 1.23 Linux/Windows runner reports results.
+
+---
+
 ## Latest continuation — Host Property Get read-count regression
 
 - Added `TestByRefHostPropertyGetterIsNotRepeatedDuringArgumentBinding` to `internal/interpreter/host_member_test.go`.
