@@ -256,7 +256,7 @@ func TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain(t *testing.T) {
 		Identity: typelib.Identity{GUID: "{INDEXED-UDT-BYREF-CHAIN}", Version: "1.0", LCID: "0"},
 		Name: "IndexedUDTByRefChain",
 		Types: []typelib.Type{{Name: "IIndexedUDTPropertyHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
-			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DISPID: 17, HasDISPID: true,
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, ReturnType: "Variant", DISPID: 17, HasDISPID: true,
 				Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
 			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DISPID: 17, HasDISPID: true,
 				Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn}}},
