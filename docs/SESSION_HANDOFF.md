@@ -164,3 +164,9 @@
 - Test commit: `3633b8bce3e38cca5dcbc620dc108bb9a4de512d`; devlog commit: `e92486e08eff12b5e9d02357e8367bf8e5fd8142`.
 - No tests have been executed or claimed passing. Latest observed CI for the prior native mapping fixture failed both jobs with logs unavailable; inspect current run status before drawing conclusions.
 - Next: add native failure-path coverage for deferred-fill callback failure after partial BSTR allocation and ensure the original Invoke HRESULT remains primary while cleanup errors remain discoverable.
+
+## CI follow-up — deferred EXCEPINFO native fixture
+
+- Workflow run `47959444894` completed with both Windows native Automation and Go 1.23 jobs marked failed; the jobs endpoint provided no step summaries/log URLs.
+- No test pass is claimed and no source-level diagnosis can be made from the current CI response.
+- Next: restore readable CI logs or run locally on a working Go 1.23 runner; then address actual compiler/test failures before expanding the COM lifecycle suite.
