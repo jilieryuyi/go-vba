@@ -346,12 +346,49 @@ func (c *EvaluationContext) attachProxyRevision(cell *variable) *variable {
 	if c == nil || cell == nil || cell.referenceIdentity == nil {
 		return cell
 	}
-	typeOf := reflect.TypeOf(cell.referenceIdentity)
-	if typeOf == nil || !typeOf.Comparable() {
+	if !isComparableStorageIdentity(cell.referenceIdentity) {
 		return cell
 	}
 	cell.sharedDispatchRevision = c.sharedProxyRevision(cell.referenceIdentity)
 	return cell
+}
+
+// isComparableStorageIdentity checks dynamic values nested inside interface
+// fields as well as the outer Go type. reflect.Type.Comparable alone is not
+// sufficient for structs such as variableStoragePath: the struct type is
+// comparable, but comparing two values panics when parent contains a slice or
+// map through its interface field.
+func isComparableStorageIdentity(identity any) bool {
+	if identity == nil {
+		return false
+	}
+	return comparableStorageIdentityValue(reflect.ValueOf(identity))
+}
+
+func comparableStorageIdentityValue(value reflect.Value) bool {
+	if !value.IsValid() || !value.Type().Comparable() {
+		return false
+	}
+	switch value.Kind() {
+	case reflect.Interface:
+		if value.IsNil() {
+			return true
+		}
+		return comparableStorageIdentityValue(value.Elem())
+	case reflect.Struct:
+		for i := 0; i < value.NumField(); i++ {
+			if !comparableStorageIdentityValue(value.Field(i)) {
+				return false
+			}
+		}
+	case reflect.Array:
+		for i := 0; i < value.Len(); i++ {
+			if !comparableStorageIdentityValue(value.Index(i)) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // sharedProxyRevision returns the revision counter for a stable proxy identity.
