@@ -685,3 +685,8 @@
 - Commits: `aac43238`, `16a80045`, `c4395b51`, `dddc5ea6`.
 - Important limitation: optional identity/lease/versioned transaction capabilities are not yet preserved by this generic bridge. Do not treat it as complete transactional ByRef support until those capabilities are bridged and end-to-end tests run.
 - Validation remains pending: gofmt, focused/full Go tests, race, vet, and Windows Automation.
+
+
+### Follow-up — scalar ByRef capabilities
+
+The public CallArgument reference wrapper now forwards identity, transaction identity, invocation lease, and versioned compare-and-write when the internal reference implements the complete set. Regression tests cover those delegates. The implementation intentionally does not advertise a partial subset, because naive nested wrappers hide previously implemented optional interfaces. Partial-set composition and the transaction descriptor/coordinator bridge remain open work. Commits: `23079ad5`, `f7f2dcd6`, `ccc37001`.
