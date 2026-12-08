@@ -1892,3 +1892,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Actions run #16859 (ID `48091216005`) for runtime commit `daf78c459268bcb4f64037ea55bd34ce0dc12958` failed both Go 1.23 and Windows native Automation jobs.
 - Both jobs again returned `steps=null` and `logs_url=null`; there is no evidence that the test command started. Validation remains pending.
+
+
+## P10-4 continuation — analysis-aware qualified type resolution (2026-12-08)
+
+- Added `ProjectAnalysis.ResolveTypeReference`. Qualified references (`ProjectAliases` and/or `ModuleName`) route through the loaded project-reference graph; unqualified references retain existing `ProjectScopes` resolution behavior.
+- This prevents a qualified reference from being silently collapsed to a short name and rebound to a same-named local declaration.
+- Added a regression test with consumer-private `Point` and referenced public `LibAlias.Point`, asserting distinct project identities and correct qualified resolution.
+- Runtime/semantic code commit: `107d35d72e9ddb7ad955cdb260068680cf9c555a`; test commit: `b88f2971cb1fb951d5350db34b7cf8c5d0a5edb0`; devlog commit: `3f87e56d95168b1bb48ebfd1c2ffb2a2df99b65c`.
+- Validation not yet run; do not infer build or test success.
