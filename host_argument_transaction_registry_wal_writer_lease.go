@@ -1,0 +1,167 @@
+package govba
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+// ErrHostArgumentTransactionWALWriterOwned reports that another process
+// already owns the WAL writer lease. The lock marker is intentionally not
+// reclaimed automatically after a crash.
+var ErrHostArgumentTransactionWALWriterOwned = errors.New("govba: transaction WAL writer lease already exists")
+
+type hostArgumentTransactionWALWriterLeaseRecord struct {
+	Version   int    `json:"version"`
+	PID       int    `json:"pid"`
+	Hostname  string `json:"hostname"`
+	Token     string `json:"token"`
+	WALPath   string `json:"wal_path"`
+	CreatedAt string `json:"created_at"`
+}
+
+type hostArgumentTransactionWALWriterLease struct {
+	path string
+	data []byte
+}
+
+var hostArgumentTransactionWALWriterLeases = struct {
+	sync.Mutex
+	byPath map[string]*hostArgumentTransactionWALWriterLeaseEntry
+}{byPath: make(map[string]*hostArgumentTransactionWALWriterLeaseEntry)}
+
+type hostArgumentTransactionWALWriterLeaseEntry struct {
+	lease *hostArgumentTransactionWALWriterLease
+	refs  int
+}
+
+// acquireHostArgumentTransactionWALWriterLease permits multiple handles in
+// this process while excluding independent processes through O_EXCL.
+func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgumentTransactionWALWriterLease, error) {
+	hostArgumentTransactionWALWriterLeases.Lock()
+	defer hostArgumentTransactionWALWriterLeases.Unlock()
+
+	if entry := hostArgumentTransactionWALWriterLeases.byPath[walPath]; entry != nil {
+		entry.refs++
+		return entry.lease, nil
+	}
+
+	tokenBytes := make([]byte, 16)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return nil, fmt.Errorf("govba: create WAL writer lease token: %w", err)
+	}
+	hostname, _ := os.Hostname()
+	record := hostArgumentTransactionWALWriterLeaseRecord{
+		Version: 1, PID: os.Getpid(), Hostname: hostname,
+		Token: hex.EncodeToString(tokenBytes), WALPath: walPath,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	data, err := json.Marshal(record)
+	if err != nil {
+		return nil, fmt.Errorf("govba: encode WAL writer lease: %w", err)
+	}
+	lockPath := walPath + ".writer-lock"
+	file, err := os.OpenFile(lockPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			existing, readErr := os.ReadFile(lockPath)
+			if readErr != nil {
+				return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionWALWriterOwned, lockPath, readErr)
+			}
+			return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionWALWriterOwned, lockPath, string(existing))
+		}
+		return nil, fmt.Errorf("govba: create WAL writer lease marker: %w", err)
+	}
+	if err := writeAll(file, data); err != nil {
+		_ = file.Close()
+		_ = os.Remove(lockPath)
+		return nil, fmt.Errorf("govba: write WAL writer lease marker: %w", err)
+	}
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		_ = os.Remove(lockPath)
+		return nil, fmt.Errorf("govba: sync WAL writer lease marker: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(lockPath)
+		return nil, fmt.Errorf("govba: close WAL writer lease marker: %w", err)
+	}
+	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data}
+	hostArgumentTransactionWALWriterLeases.byPath[walPath] = &hostArgumentTransactionWALWriterLeaseEntry{lease: lease, refs: 1}
+	return lease, nil
+}
+
+func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArgumentTransactionWALWriterLease) error {
+	if lease == nil {
+		return nil
+	}
+	hostArgumentTransactionWALWriterLeases.Lock()
+	defer hostArgumentTransactionWALWriterLeases.Unlock()
+	entry := hostArgumentTransactionWALWriterLeases.byPath[walPath]
+	if entry == nil || entry.lease != lease {
+		return fmt.Errorf("govba: WAL writer lease ownership bookkeeping mismatch")
+	}
+	entry.refs--
+	if entry.refs > 0 {
+		return nil
+	}
+	delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
+
+	current, err := os.ReadFile(lease.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("govba: read WAL writer lease before release: %w", err)
+	}
+	if !bytes.Equal(current, lease.data) {
+		return fmt.Errorf("govba: WAL writer lease marker changed; refusing to remove %s", lease.path)
+	}
+	if err := os.Remove(lease.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("govba: remove WAL writer lease marker: %w", err)
+	}
+	return nil
+}
+
+// RemoveVerifiedStaleHostArgumentTransactionWALWriterLease removes a leftover
+// marker only after the caller has independently verified that the former
+// writer process is stopped and no other writer can access this WAL. This
+// function does not attempt PID-based liveness detection.
+func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verification string) error {
+	if verification == "" {
+		return fmt.Errorf("%w: explicit verification record is required", ErrInvalidHostArgumentTransaction)
+	}
+	absolute, err := filepath.Abs(walPath)
+	if err != nil {
+		return err
+	}
+	absolute, err = canonicalHostArgumentTransactionWALPath(absolute)
+	if err != nil {
+		return err
+	}
+	hostArgumentTransactionWALWriterLeases.Lock()
+	defer hostArgumentTransactionWALWriterLeases.Unlock()
+	if hostArgumentTransactionWALWriterLeases.byPath[absolute] != nil {
+		return fmt.Errorf("govba: WAL writer is active in this process")
+	}
+	lockPath := absolute + ".writer-lock"
+	data, err := os.ReadFile(lockPath)
+	if err != nil {
+		return err
+	}
+	var record hostArgumentTransactionWALWriterLeaseRecord
+	if err := json.Unmarshal(data, &record); err != nil || record.Version != 1 || record.WALPath != absolute || record.Token == "" {
+		return fmt.Errorf("govba: invalid WAL writer lease marker; refusing stale cleanup")
+	}
+	if err := os.Remove(lockPath); err != nil {
+		return fmt.Errorf("govba: remove verified stale WAL writer lease: %w", err)
+	}
+	return nil
+}
