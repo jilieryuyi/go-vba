@@ -1115,3 +1115,20 @@ func TestVBAFilterHandlesMaximumArraySubscript(t *testing.T) {
 	got, err := values[0].Text()
 	if err != nil || got != "match" { t.Fatalf("Filter result = %q (err %v), want match", got, err) }
 }
+
+func TestVBASplitHonorsTextCompareAndLimit(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	cases := []struct { expression, want string }{
+		{`Join(Split("aXbxc", "x", -1, 1), "|")`, "a|b|c"},
+		{`Join(Split("aXbxc", "x", 2, 1), "|")`, "a|bxc"},
+		{`Join(Split("aXbxc", "x", 0, 1), "|")`, ""},
+		{`Join(Split("aſbSc", "s", -1, 1), "|")`, "a|b|c"},
+		{`Join(Split("aXbxc", "x", -1, 0), "|")`, "aXbxc"},
+	}
+	for _, tc := range cases {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil { t.Errorf("%s: %v", tc.expression, err); continue }
+		got, err := value.Text()
+		if err != nil || got != tc.want { t.Errorf("%s = %q (err %v), want %q", tc.expression, got, err, tc.want) }
+	}
+}
