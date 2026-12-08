@@ -2627,25 +2627,27 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 						if !ok {
 							return runtime.Variant{}, fmt.Errorf("%w: host default member does not support named arguments", ErrUnsupportedArgument)
 						}
-						evaluated, argsErr := c.evaluateNamedIndexedArguments(call.Arguments)
-						if argsErr != nil {
-							return runtime.Variant{}, argsErr
-						}
-						values := make([]runtime.Variant, len(evaluated))
-						for i := range evaluated { values[i] = evaluated[i].Value }
+						evaluated, values, argsErr := c.evaluateDefaultMemberArguments(call.Arguments)
+						if argsErr != nil { return runtime.Variant{}, argsErr }
 						return c.invokeHostMemberCall(values, func() (runtime.Variant, error) {
 							owned := make([]runtime.NamedArgument, len(evaluated))
-							for i, argument := range evaluated {
-								owned[i] = runtime.NamedArgument{Name: argument.Name, Value: values[i]}
-							}
+							for i, argument := range evaluated { owned[i] = runtime.NamedArgument{Name: argument.Name, Value: values[i], Reference: argument.Reference} }
+							if referenceInvoker, ok := object.(runtime.DefaultMemberInvokerWithArgumentReferences); ok { return referenceInvoker.InvokeDefaultWithArgumentReferences(owned) }
 							return invoker.InvokeDefaultWithNamedArguments(owned)
 						})
 					}
 					if invoker, ok := object.(runtime.DefaultMemberInvoker); ok {
-						arguments, argsErr := c.evaluateIndexedArguments(call.Arguments)
-						if argsErr != nil {
-							return runtime.Variant{}, argsErr
+						if referenceInvoker, supportsReferences := object.(runtime.DefaultMemberInvokerWithArgumentReferences); supportsReferences {
+							evaluated, values, argsErr := c.evaluateDefaultMemberArguments(call.Arguments)
+							if argsErr != nil { return runtime.Variant{}, argsErr }
+							return c.invokeHostMemberCall(values, func() (runtime.Variant, error) {
+								owned := make([]runtime.NamedArgument, len(evaluated))
+								for i, argument := range evaluated { owned[i] = runtime.NamedArgument{Value: values[i], Reference: argument.Reference} }
+								return referenceInvoker.InvokeDefaultWithArgumentReferences(owned)
+							})
 						}
+						arguments, argsErr := c.evaluateIndexedArguments(call.Arguments)
+						if argsErr != nil { return runtime.Variant{}, argsErr }
 						return invoker.InvokeDefault(arguments)
 					}
 				}
