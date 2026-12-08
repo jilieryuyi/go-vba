@@ -896,7 +896,7 @@ func TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsConstBeforeAny
 }
 
 
-func TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesTypedAssignmentFailure(t *testing.T) {
+func TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsTypedAssignmentFailure(t *testing.T) {
 	env := NewEnvironment()
 	if err := env.DeclareTyped("first", runtime.Long(1), runtime.LongKind, false); err != nil { t.Fatal(err) }
 	if err := env.DeclareTyped("second", runtime.Long(2), runtime.LongKind, false); err != nil { t.Fatal(err) }
@@ -935,7 +935,7 @@ func TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesTypedAssignme
 			t.Errorf("%s after compensation = %d, want original value %d", name, got, want)
 		}
 	}
-	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetWriteBackFailed || !status.CompensationComplete || status.PendingCompensations != 0 {
-		t.Fatalf("write-back status = %+v, want failed with complete compensation", status)
+	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetBound || !status.CompensationComplete || status.PendingCompensations != 0 {
+		t.Fatalf("write-back status = %+v, want Bound with no compensation required", status)
 	}
 }
