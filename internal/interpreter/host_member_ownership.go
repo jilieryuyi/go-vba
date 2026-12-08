@@ -162,7 +162,9 @@ func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Varian
 	} else {
 		// A context without an active Environment still owns the snapshot; this
 		// fallback is used only during low-level setup and is retried by Close.
-		c.pendingLValueCleanup = append(c.pendingLValueCleanup, owned...)
+		for _, snapshot := range owned {
+			c.pendingLValueCleanup = append(c.pendingLValueCleanup, c.trackLValueCleanup(snapshot))
+		}
 	}
 	return owned, nil
 }
