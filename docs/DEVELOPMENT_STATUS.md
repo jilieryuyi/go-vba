@@ -17921,3 +17921,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - CI run #16528 (ID 48059641690) completed with both Go 1.23 jobs failed; GitHub exposed neither job steps nor logs (`steps=null`, `logs_url=null`). Failure cause remains unclassified; no test pass is claimed.
 - Checklist refresh after the latest plan update: 1918/3061 (62.66%), registered task completion only.
+
+
+## 2026-12-08 continuation — named and With indexed Property evaluation order
+
+- Expanded `TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder` into four cases: explicit positional, explicit named with reversed source order, With positional, and With named with reversed source order. Each index expression calls the recording Host method; assertions check exact call trace and normalized row/column values delivered to Get/Put.
+- Test commit: `56980e4c92c638171039948265904475b13f2220`.
+- The workflow lookup returned no run for this commit at update time; no test pass is claimed. Optional/defaulted index cases remain open.
+- Current task checklist: 0/0 (NaN%), registered task completion only.
