@@ -5973,7 +5973,7 @@ func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
 	first := &recoveryLeaseHostByRefReference{retryableHostByRefReference: &retryableHostByRefReference{
 		identity: "retry-first", value: runtime.Long(10),
 		failures: map[int]error{2: restoreErr},
-	}}
+	}, acquireErr: leaseAcquireErr}
 	second := &retryableHostByRefReference{
 		identity: "retry-second", value: runtime.Long(20),
 		failures: map[int]error{1: commitErr},
