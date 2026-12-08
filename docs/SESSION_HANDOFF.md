@@ -1,3 +1,13 @@
+## P10-3 continuation — Type Library-qualified property identity (2026-12-09)
+
+- Further audit found that external property proxy identity included only the lower-cased interface type name plus member name/DISPID. Two unrelated Type Libraries can export same-named interfaces with colliding DISPIDs; if surfaced through one Host receiver, those proxy identities could be merged incorrectly.
+- Added the canonical `typelib.TypeIdentity.Key()` to the proxy identity key. This scopes indexed property aliases by declaring library identity and interface GUID/name/kind. Legacy/manually constructed bound descriptors without a populated TypeIdentity use LibraryIdentity plus normalized TypeName as a conservative fallback.
+- Added a regression proving case-insensitive equivalent library GUIDs share identity while distinct libraries with the same interface name and member DISPID do not.
+- Commits: implementation `2a3708c`; tests `15b5bb1`.
+- Validation pending; CI history continues to report failures without downloadable job logs. No local compile/test pass is claimed.
+
+---
+
 ## P10-3 continuation — canonical bound property arguments (2026-12-09)
 
 - Found that external property proxy identity previously encoded source argument names and source order. A COM indexed property called positionally and the same property called with named arguments could therefore receive different proxy identities despite mapping to identical Type Library parameter slots.
