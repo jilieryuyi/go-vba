@@ -233,6 +233,16 @@ type testRuntimeIdentityLeaseReference struct {
 func (*testRuntimeIdentityLeaseReference) ArgumentReferenceIdentity() string { return "identity-lease" }
 func (*testRuntimeIdentityLeaseReference) AcquireArgumentLease() (func() error, error) { return func() error { return nil }, nil }
 
+type testRuntimeIdentityVersionReference struct { runtime.ArgumentReference }
+func (*testRuntimeIdentityVersionReference) ArgumentReferenceIdentity() string { return "identity-version" }
+func (*testRuntimeIdentityVersionReference) ReadWithVersion() (runtime.Variant, string, error) { return Long(2).inner, "v1", nil }
+func (*testRuntimeIdentityVersionReference) CompareAndWrite(string, runtime.Variant) (string, error) { return "v2", nil }
+
+type testRuntimeLeaseVersionReference struct { runtime.ArgumentReference }
+func (*testRuntimeLeaseVersionReference) AcquireArgumentLease() (func() error, error) { return func() error { return nil }, nil }
+func (*testRuntimeLeaseVersionReference) ReadWithVersion() (runtime.Variant, string, error) { return Long(3).inner, "v1", nil }
+func (*testRuntimeLeaseVersionReference) CompareAndWrite(string, runtime.Variant) (string, error) { return "v2", nil }
+
 func TestPublicArgumentReferencePreservesPartialCapabilitySets(t *testing.T) {
 	cases := []struct {
 		name string
@@ -243,6 +253,8 @@ func TestPublicArgumentReferencePreservesPartialCapabilitySets(t *testing.T) {
 		{"lease-only", &testRuntimeLeaseOnlyReference{}, false, true, false},
 		{"versioned-only", &testRuntimeVersionOnlyReference{}, false, false, true},
 		{"identity-and-lease", &testRuntimeIdentityLeaseReference{}, true, true, false},
+		{"identity-and-versioned", &testRuntimeIdentityVersionReference{}, true, false, true},
+		{"lease-and-versioned", &testRuntimeLeaseVersionReference{}, false, true, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
