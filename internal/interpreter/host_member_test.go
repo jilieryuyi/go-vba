@@ -3599,3 +3599,47 @@ func TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue(t *testing
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
+	longType := func() *ast.TypeReference { return &ast.TypeReference{Name: "Long"} }
+	makeParameter := func(name, typeName string, passing ast.PassingMode, optional bool) *ast.Parameter {
+		return &ast.Parameter{Name: name, Type: &ast.TypeReference{Name: typeName}, Passing: passing, Optional: optional}
+	}
+	getter := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyGetProcedure, Name: "Item",
+		Parameters: []*ast.Parameter{makeParameter("row", "Long", ast.ByVal, false)},
+	}
+	validLet := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyLetProcedure, Name: "Item",
+		Parameters: []*ast.Parameter{makeParameter("row", "Long", ast.ByVal, false), makeParameter("value", "Long", ast.ByRef, false)},
+	}
+	if err := validateIndexedPropertyAccessorSignatures("Item", getter, validLet, nil); err != nil {
+		t.Fatalf("matching Get/Let signatures rejected: %v", err)
+	}
+	cases := []struct {
+		name string
+		index *ast.Parameter
+	}{
+		{name: "parameter name", index: makeParameter("column", "Long", ast.ByVal, false)},
+		{name: "parameter type", index: makeParameter("row", "String", ast.ByVal, false)},
+		{name: "passing mode", index: makeParameter("row", "Long", ast.ByRef, false)},
+		{name: "optional flag", index: makeParameter("row", "Long", ast.ByVal, true)},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			mismatched := &ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{test.index, makeParameter("value", "Long", ast.ByRef, false)},
+			}
+			if err := validateIndexedPropertyAccessorSignatures("Item", getter, mismatched, nil); err == nil {
+				t.Fatal("mismatched accessor signature was accepted")
+			}
+		})
+	}
+	shortSetter := &ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Name: "Item", Parameters: []*ast.Parameter{makeParameter("row", "Long", ast.ByVal, false)}}
+	if err := validateIndexedPropertyAccessorSignatures("Item", getter, nil, shortSetter); err == nil {
+		t.Fatal("Property Set without its trailing value parameter was accepted")
+	}
+	_ = longType
+}
