@@ -1760,3 +1760,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Go formatting/tests remain unverified; no CI pass is claimed.
 
 - Actions run 48086435804 for the README update failed both Windows native Automation and Go 1.23 test jobs before runner allocation (runner_id=0, steps=[]). This is not evidence of a source compilation or test failure; source validation remains pending.
+
+
+## Latest continuation — receipt handoff race convergence (2026-12-08)
+
+- Added TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt in host_argument_transaction_fenced_mutation_adapter_test.go.
+- The test injects owner transfer after Worker 1 lease validation but during the high-water read. It demonstrates the non-atomic gap: the old owner may still publish an Epoch-1 Applying receipt. Worker 2 then upgrades it to Epoch 2, freshly observes Host state, performs the mutation through its Epoch-2 fenced adapter, and persists Applied at Epoch 2.
+- Verified in test assertions: successor epoch 2, Host ExpectedAfter, durable Applied receipt at epoch 2. This is a convergence property, not a claim of cross-store linearizability.
+- Test commit: 8d570316d30d790a14ab637ca286510f962f874b; full recovery extension: 821111e66f69e7c3921d3fd38496a5d25314d5de; devlog: 5ebae72737992a8ea76b40c6602ac8674bb0462c; status/plan/README: a389bf54afff3825dbdc1eb11f436bb7f2ab1d3d, 12b5b7ac7ae3f2e3530dad470086cfe5f2b28b74, 8adf1b0ba94456614de8c28420ef0aaaf690a590.
+- Important: receipt metadata can briefly carry an old epoch across handoff; the successor upgrades Applying and re-observes Host before deciding whether to apply. Host mutation atomic fencing remains mandatory.
+- Next: inspect all paths that treat Applied/Conflict receipts as terminal, ensuring stale metadata cannot bypass authoritative Host state or operation fencing; add crash/reopen tests for WAL + manifest + receipt reconstruction.
+- Formatting and Go tests are still unverified; do not claim test pass until a runner executes.
