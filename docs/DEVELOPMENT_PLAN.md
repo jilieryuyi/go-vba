@@ -6729,4 +6729,6 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 
 - [x] Add positive-path regressions proving valid indexed Property Get/Let calls accept positional and named arguments through explicit and implicit With receivers.
 
-- [ ] Add side-effecting index-expression counters to prove exact-once, left-to-right evaluation for valid positional and named indexed Property calls.
+- [x] Add a side-effecting dispatch counter regression proving valid positional indexed Property Get/Put index expressions execute exactly once in left-to-right source order.
+
+- [ ] Extend exact-once and source-order evaluation coverage to named indexed Property arguments, optional/defaulted indexes, and With-block receivers.
