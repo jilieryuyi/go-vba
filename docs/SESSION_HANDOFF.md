@@ -1,3 +1,14 @@
+## Latest continuation — parenthesized temporary boundary in nested Property Set
+
+- Added `TestPropertySetNestedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext`.
+- First indexed actual is parenthesized and must become a temporary; second actual is a true caller ByRef alias. Both pass through a second procedure frame, mutate, and raise error 785.
+- Expected caller value 115 distinguishes the slots: temporary write is isolated; genuine ByRef write persists; caller Resume Next then adds 100. Err metadata, frame restoration, and handler cleanup are checked.
+- Commit: `ba555a57255f2ba0343648a2ea339fc8bc47c8aa`; devlog: `41bb19a29410505e670619785608f48d51e16b20`.
+- Validation remains unverified: no local Go execution and Actions jobs have failed before runner assignment (runner_id 0, zero steps).
+- Next: avoid duplicative test growth; seek actual Go runner execution. Add a Property Let counterpart only if it exercises a distinct binding path.
+
+---
+
 ## Latest continuation — nested duplicate ByRef alias through Property Set
 
 - Added `TestPropertySetNestedDuplicateByRefIndicesResumeNextKeepsAssignedObjectIsolated`.
