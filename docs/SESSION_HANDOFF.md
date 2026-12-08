@@ -1,3 +1,14 @@
+## P10-3 follow-up — cross-registry Static Environment aliases (2026-12-09)
+
+- Fixed successful Static Environment cleanup to remove aliases from both Module Static registries and the context-level Procedure Static registry.
+- Failure behavior is intentionally different: aliases remain in every registry until the Environment actually closes, preserving retry ownership.
+- Added coverage for unvisited context Static aliases during handoff, failed shared scope retry, and ResetAll callback handoff.
+- Commits: `9962e629`, `85fbdc3c`, `3beb7aca`.
+- CI lookup and local test execution are unavailable so far; compilation and tests remain unverified.
+- Next: inspect Context.Close ordering for cross-registry shared environments and mixed success/failure aliases.
+
+---
+
 ## P10-3 follow-up — Static alias handoff and Class_Terminate reset boundary (2026-12-09)
 
 - Fixed ResetAllModuleStaticLocals so successful cleanup of a shared Static Environment removes every alias across module registries before returning, including when Release callbacks enqueue new cleanup work.
