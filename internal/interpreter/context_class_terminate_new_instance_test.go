@@ -85,3 +85,77 @@ func TestEvaluationContextCloseRetainsInstanceCreatedByClassTerminate(t *testing
 		t.Fatalf("class instance registry after retry = %d, want 0", len(ctx.classInstances))
 	}
 }
+
+// Each retry can execute another generation of Class_Terminate code. Close
+// must take a fresh registry snapshot on every attempt rather than assuming
+// that one retry is sufficient to drain recursively created instances.
+func TestEvaluationContextCloseDrainsRecursiveClassTerminateGenerations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var terminationCalls int
+	var spawnCalls int
+
+	if err := ctx.RegisterBuiltinFunction("SpawnNextTeardownGeneration", func([]runtime.Variant) (runtime.Variant, error) {
+		spawnCalls++
+		if spawnCalls <= 2 {
+			_, err := ctx.Evaluate(parseExpressionForContext("New RecursiveTeardownGeneration"))
+			if err != nil {
+				return runtime.Empty(), err
+			}
+		}
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register generation spawner: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("MarkRecursiveTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination marker: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "RecursiveTeardownGeneration",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("MarkRecursiveTermination()\nSpawnNextTeardownGeneration()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register recursive class: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New RecursiveTeardownGeneration")); err != nil {
+		t.Fatalf("construct initial generation: %v", err)
+	}
+
+	for attempt := 1; attempt <= 3; attempt++ {
+		err := ctx.Close()
+		if attempt < 3 {
+			if err == nil {
+				t.Fatalf("Close attempt %d succeeded before recursively spawned instances were terminated", attempt)
+			}
+			if ctx.closed || !ctx.closing {
+				t.Fatalf("Close attempt %d state: closed=%v closing=%v", attempt, ctx.closed, ctx.closing)
+			}
+			if want := 1; len(ctx.classInstances) != want {
+				t.Fatalf("Close attempt %d retained instances = %d, want %d", attempt, len(ctx.classInstances), want)
+			}
+			if terminationCalls != attempt {
+				t.Fatalf("termination calls after attempt %d = %d, want %d", attempt, terminationCalls, attempt)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("final Close attempt: %v", err)
+		}
+	}
+	if terminationCalls != 3 || spawnCalls != 3 {
+		t.Fatalf("termination/spawn calls = %d/%d, want 3/3", terminationCalls, spawnCalls)
+	}
+	if len(ctx.classInstances) != 0 || !ctx.closed || ctx.closing {
+		t.Fatalf("final context state: instances=%d closed=%v closing=%v",
+			len(ctx.classInstances), ctx.closed, ctx.closing)
+	}
+}
+
