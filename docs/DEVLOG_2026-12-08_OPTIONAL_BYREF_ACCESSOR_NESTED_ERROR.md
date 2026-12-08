@@ -24,3 +24,8 @@ The test source has been committed but has not been compiled or executed. The la
 - Run the focused accessor test and the full suite on a functioning Go runner.
 - Add the intermediate-procedure active-handler case to the same Optional ByRef error propagation workstream.
 - Confirm the relevant behavior against Microsoft VBA rather than treating interpreter regression expectations as reference compatibility evidence.
+
+
+## Follow-up — intermediate handler coverage
+
+The same regression file now includes `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler`. An intermediate procedure installs its own handler, receives a nested mutation/error, records Err.Number=722, and uses Resume Next to continue after the failed call. Omitted default storage remains local; explicitly supplied caller storage is updated. This source has not been compiled or executed.
