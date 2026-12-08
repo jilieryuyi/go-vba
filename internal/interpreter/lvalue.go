@@ -199,6 +199,12 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 
 
 func defaultMemberCell(context *EvaluationContext, object runtime.Object, arguments []*ast.Argument) (*variable, error) {
+	if context == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	if hasNamedIndexedArgument(arguments) {
+		return namedDefaultMemberCell(context, object, arguments)
+	}
 	invoker, canRead := object.(runtime.DefaultMemberInvoker)
 	letWriter, canLet := object.(runtime.DefaultMemberLetWriter)
 	letOutcomeWriter, canLetWithOutcome := object.(runtime.DefaultMemberLetWriterWithOutcome)
@@ -206,12 +212,6 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 	setOutcomeWriter, canSetWithOutcome := object.(runtime.DefaultMemberSetWriterWithOutcome)
 	if !canRead || (!canLet && !canLetWithOutcome && !canSet && !canSetWithOutcome) {
 		return nil, fmt.Errorf("%w: object default member does not expose matching Get and assignment capabilities", ErrUnsupportedMember)
-	}
-	if context == nil {
-		return nil, ErrEvaluationContextClosed
-	}
-	if hasNamedIndexedArgument(arguments) {
-		return namedDefaultMemberCell(context, object, arguments)
 	}
 	indices, err := context.evaluateIndexedArguments(arguments)
 	if err != nil {
