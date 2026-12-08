@@ -24,3 +24,12 @@ The test file is committed. It has not yet been executed in a functioning Go run
 ## Commit
 
 - `8f3d22a65ad5e2f0be4c846806137e589021a151` — structural Optional default-expression regressions.
+
+
+## Additional regression — class indexed Property Set ByRef
+
+Added `TestHostDefaultMemberInvocationForwardsClassIndexedPropertySetByRefReference` in `internal/interpreter/host_member_test.go`. A Host default member receives an indexed class Property Get/Set target as a ByRef argument and writes a replacement object reference through it. The test verifies that the original indexed property is updated by the class Property Set accessor and that the assigned object identity is preserved.
+
+Commit: `36e8ecaaacb5a953c6f841163dd46f88609fe4f6`.
+
+Validation remains pending a functioning Go Actions runner.
