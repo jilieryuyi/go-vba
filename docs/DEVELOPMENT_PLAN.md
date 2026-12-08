@@ -1,3 +1,11 @@
+## 2026-12-08 — Complete Optional ByRef Variant Missing accessor matrix
+
+- [x] Add Property Get coverage for omitted/named-omitted versus explicit Empty/Nothing.
+- [x] Add Property Let coverage for omitted/named-omitted versus explicit Empty/Nothing.
+- [x] Add Property Set coverage for omitted/named-omitted versus explicit Empty/Nothing.
+- [ ] Run all three focused tests and full Go 1.23 Linux/Windows suites on an allocated runner.
+- [ ] Expand to default-valued Optional Variant and nested ByRef accessor forwarding.
+
 ## 2026-12-08 — Property Let Optional ByRef Variant Missing semantics
 
 - [x] Add setter-path coverage for omitted and named-omitted Optional Variant ByRef arguments.
