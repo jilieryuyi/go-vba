@@ -2289,6 +2289,10 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 			seen[environment] = err
 			if err != nil {
 				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
+				if c.hasPendingCleanupObligations() {
+					handoffPending = true
+					break
+				}
 				continue
 			}
 			delete(moduleState.staticLocals, key)
