@@ -16,11 +16,16 @@ func evaluateArrayIndexExpressions(expressions []ast.Expression, evaluate func(a
 	if evaluate == nil {
 		return nil, ErrUnsupportedExpression
 	}
-	indices := make([]int64, len(expressions))
+	// Validate the complete subscript shape before evaluating any expression.
+	// A malformed later dimension must not allow earlier dimensions to produce
+	// observable side effects.
 	for i, expression := range expressions {
 		if expression == nil {
 			return nil, fmt.Errorf("%w: array subscript %d is nil", ErrUnsupportedExpression, i+1)
 		}
+	}
+	indices := make([]int64, len(expressions))
+	for i, expression := range expressions {
 		value, err := evaluate(expression)
 		if err != nil {
 			return nil, err
@@ -55,11 +60,16 @@ func (c *EvaluationContext) evaluateArrayBounds(dimensions []*ast.ArrayBound) ([
 	if len(dimensions) == 0 {
 		return nil, fmt.Errorf("%w: array bounds are empty", ErrUnsupportedStatement)
 	}
-	bounds := make([]runtime.ArrayBound, len(dimensions))
+	// Preflight every dimension before evaluating any bound expression. This
+	// mirrors argument binding: malformed later dimensions cannot trigger
+	// side effects in earlier lower/upper-bound expressions.
 	for i, dimension := range dimensions {
 		if dimension == nil || dimension.Upper == nil {
 			return nil, fmt.Errorf("%w: invalid array dimension %d", ErrUnsupportedStatement, i+1)
 		}
+	}
+	bounds := make([]runtime.ArrayBound, len(dimensions))
+	for i, dimension := range dimensions {
 		lower := int64(c.Options.Base)
 		if dimension.Lower != nil {
 			value, err := c.Evaluate(dimension.Lower)
