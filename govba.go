@@ -551,8 +551,29 @@ func (a *publicHostAdapter) InvokeDefaultWithNamedArguments(arguments []runtime.
 }
 
 func (a *publicHostAdapter) InvokeDefaultWithArgumentReferences(arguments []runtime.NamedArgument) (runtime.Variant, error) {
-	value, _, err := a.object.InvokeDefaultMemberWithNamedArguments(publicRuntimeNamedArguments(arguments))
-	return value.inner.Clone(), err
+	publicArguments := publicRuntimeNamedArguments(arguments)
+	value, updated, invokeErr := a.object.InvokeDefaultMemberWithNamedArguments(publicArguments)
+	writebackErr := applyPublicDefaultMemberArgumentUpdates(publicArguments, updated)
+	return value.inner.Clone(), errors.Join(invokeErr, writebackErr)
+}
+
+// applyPublicDefaultMemberArgumentUpdates commits adapter-returned ByRef values
+// only when the Host changed the argument value. A Host may instead write
+// directly through CallArgument.Reference; unchanged returned snapshots must
+// not overwrite those direct writes.
+func applyPublicDefaultMemberArgumentUpdates(original, updated []CallArgument) error {
+	if len(updated) == 0 { return nil }
+	if len(updated) != len(original) {
+		return fmt.Errorf("govba: default-member Host returned %d updated arguments for %d inputs", len(updated), len(original))
+	}
+	var result error
+	for i := range original {
+		if original[i].Reference == nil || updated[i].Value.inner.Equal(original[i].Value.inner) { continue }
+		if err := original[i].Reference.Write(updated[i].Value); err != nil {
+			result = errors.Join(result, fmt.Errorf("govba: write back default-member ByRef argument %d: %w", i+1, err))
+		}
+	}
+	return result
 }
 
 func (a *publicHostAdapter) LetDefaultWithNamedArguments(arguments []runtime.NamedArgument, value runtime.Variant) error {
