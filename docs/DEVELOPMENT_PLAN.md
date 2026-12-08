@@ -5869,7 +5869,8 @@ The receipt interface is a persistence contract, not a concrete durable store. A
 - [x] Use restrictive directory/file permissions where supported and sync the journal directory on non-Windows systems.
 - [x] Add reopen/restart, idempotent save, terminal regression, identity mismatch, corruption, concurrent identical transition, and missing-version tests.
 - [ ] Verify hard-link and directory durability semantics on supported Windows filesystems; provide a documented fallback if hard links are unavailable.
-- [ ] Add multi-process stress tests (not only goroutines) and crash-injection tests around temp write, link publication, and directory sync.
+- [x] Add a two-process divergent-terminal race regression using independent Go test processes.
+- [ ] Expand multi-process stress coverage and add crash-injection tests around temp write, link publication, and directory sync.
 - [ ] Connect the receipt journal to the Host mutation executor and add durable per-mutation Invoke idempotency receipts.
 - [ ] Run focused/full tests, race tests, vet, and Windows native CI with readable diagnostics.
 
