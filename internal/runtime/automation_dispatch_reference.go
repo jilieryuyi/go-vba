@@ -932,7 +932,21 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 	} else {
 		s.outcome = AutomationDispatchReferenceSetWrittenBack
 	}
-	return true, errors.Join(failure, closeAcquired())
+	closeErr := closeAcquired()
+	if closeErr != nil {
+		// Once release has started, some domains may already be unlocked. Do
+		// not attempt an in-lease cross-domain rollback against a partially
+		// released lock set. Preserve every published destination as retryable
+		// compensation instead; RetryCompensation restores them after all
+		// leases have had their Close callback.
+		if failure == nil {
+			s.outcome = AutomationDispatchReferenceSetWriteBackFailed
+			for _, item := range written {
+				s.compensationPending = append(s.compensationPending, item.binding)
+			}
+		}
+	}
+	return true, errors.Join(failure, closeErr)
 }
 
 func dispatchReferenceWriteBatchOrder(provider DispatchReferenceWriteBatchOrderProvider) (order uint64, err error) {
