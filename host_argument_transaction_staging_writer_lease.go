@@ -108,13 +108,16 @@ func (l *hostArgumentTransactionStagingWriterLease) release() error {
 	if entry == nil || entry.lease != l {
 		return fmt.Errorf("govba: staging writer lease ownership bookkeeping mismatch")
 	}
-	entry.refs--
-	if entry.refs > 0 {
+	if entry.refs > 1 {
+		entry.refs--
 		return nil
 	}
-	delete(hostArgumentTransactionStagingWriterLeases.byRoot, l.root)
+	// Keep the final reference in the process registry until the marker has
+	// been removed and its directory entry is durable. If cleanup fails, the
+	// caller can retry release without losing the only handle to that work.
 	current, err := os.ReadFile(l.path)
 	if errors.Is(err, os.ErrNotExist) {
+		delete(hostArgumentTransactionStagingWriterLeases.byRoot, l.root)
 		return nil
 	}
 	if err != nil {
@@ -129,6 +132,7 @@ func (l *hostArgumentTransactionStagingWriterLease) release() error {
 	if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
 		return fmt.Errorf("govba: persist staging writer marker removal: %w", err)
 	}
+	delete(hostArgumentTransactionStagingWriterLeases.byRoot, l.root)
 	return nil
 }
 
