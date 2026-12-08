@@ -108,3 +108,13 @@
 
 ---
 
+
+## Latest continuation — COM argument metadata identity guard
+
+- FormatAutomationArgumentError now verifies that resolved ArgumentDetail.RawIndex matches the authoritative raw puArgErr index before displaying a parameter name or other slot metadata.
+- Mismatched or stale metadata falls back to raw rgvarg index N; it cannot misidentify a different argument.
+- Implementation commit: fe96dbb03791ef7376e40dc778ad6ca84d7a61a8.
+- Regression commit: 1c8c16a6c400cd2873123b031cc942cce98dead4.
+- Devlog commit: c6ffff63ed1c0cfc89cafc04ee18e10ed789af02.
+- Validation remains pending: no gofmt, focused/full Go tests, race, vet, or Windows native Automation pass is claimed.
+- Next: continue auditing the COM dispatch argument metadata lifecycle from DISPPARAMS construction through Invoke error conversion; add end-to-end tests proving named-argument reordering and property-put value slots retain the exact raw index through wrapped errors.
