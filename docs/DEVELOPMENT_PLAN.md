@@ -1,3 +1,12 @@
+## 2026-12-08 — Array expression shape preflight
+
+- [x] Validate all array subscript AST nodes before evaluating any subscript expression.
+- [x] Validate all ReDim bound dimensions before evaluating any lower/upper-bound expression.
+- [x] Add side-effect regressions proving malformed later dimensions do not execute earlier expressions.
+- [ ] Run focused and full Go test suites on functioning Linux/Windows runners.
+
+---
+
 ## 2026-12-08 — ParamArray expression evaluation order
 
 - [x] Add an interpreter regression proving ParamArray element expressions execute once each and in lexical source order.
