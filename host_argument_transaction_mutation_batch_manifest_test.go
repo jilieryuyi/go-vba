@@ -250,3 +250,30 @@ func TestFileMutationBatchManifestStoreRetriesDirectorySyncAfterPublication(t *t
 	}
 	if syncCalls != 2 { t.Fatalf("directory sync calls = %d; want 2", syncCalls) }
 }
+
+
+func TestReconcileMutationBatchConfirmsManifestDurabilityBeforeApplying(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-durable-before-apply")
+	mutations := []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")}
+	adapter := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1:*mutations[0].ExpectedBefore}}
+	injected := errors.New("injected manifest directory sync failure")
+	syncCalls := 0
+	manifestStore.syncDirectory = func(string) error {
+		syncCalls++
+		if syncCalls == 1 { return injected }
+		return nil
+	}
+	receipts, err := ReconcileHostArgumentTransactionMutationsWithManifest(ctx, manifestStore, receiptStore, request, mutations, adapter)
+	if err != nil { t.Fatalf("reconcile should retry manifest durability: %v", err) }
+	if len(receipts) != 1 || receipts[0].State != HostArgumentTransactionMutationReceiptApplied {
+		t.Fatalf("reconciled receipts = %+v; want one Applied receipt", receipts)
+	}
+	if syncCalls != 2 { t.Fatalf("manifest directory sync calls = %d; want 2", syncCalls) }
+	if adapter.attempts[1] != 1 { t.Fatalf("Host Apply attempts = %d; want exactly one after manifest durability", adapter.attempts[1]) }
+}
