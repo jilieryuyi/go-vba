@@ -397,6 +397,12 @@ func (a *publicHostDefaultSetOutcomeAdapter) SetDefaultWithArgumentsWithOutcome(
 	return setter.SetDefaultWithArgumentsWithOutcome(runtimeValuesToCallArguments(arguments), Value{inner: value.Clone()})
 }
 
+func (a *publicHostDefaultSetOutcomeAdapter) SetDefaultWithNamedArgumentsWithOutcome(arguments []runtime.NamedArgument, value runtime.Variant) (bool, error) {
+	setter, ok := a.object.(HostDefaultMemberSetOutcome)
+	if !ok { return false, ErrHostMemberWriteOutcomeUnknown }
+	return setter.SetDefaultWithArgumentsWithOutcome(append(publicRuntimeNamedArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}}), Value{inner: value.Clone()})
+}
+
 type publicHostOrdinaryIndexedSetOutcomeAdapter struct {
 	*publicHostAdapter
 	runtime.MemberSetWriterWithOutcome
@@ -537,6 +543,34 @@ func (a *publicHostAdapter) DefaultMemberName() (string, error) {
 func (a *publicHostAdapter) InvokeDefault(arguments []runtime.Variant) (runtime.Variant, error) {
 	value, _, err := a.object.InvokeDefaultMemberWithNamedArguments(runtimeValuesToCallArguments(arguments))
 	return value.inner.Clone(), err
+}
+
+func (a *publicHostAdapter) InvokeDefaultWithNamedArguments(arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	value, _, err := a.object.InvokeDefaultMemberWithNamedArguments(publicRuntimeNamedArguments(arguments))
+	return value.inner.Clone(), err
+}
+
+func (a *publicHostAdapter) LetDefaultWithNamedArguments(arguments []runtime.NamedArgument, value runtime.Variant) error {
+	args := append(publicRuntimeNamedArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}})
+	_, err := a.object.AssignDefaultPropertyWithNamedArguments(args, LetAssignment)
+	return err
+}
+
+func (a *publicHostAdapter) SetDefaultWithNamedArguments(arguments []runtime.NamedArgument, value runtime.Variant) error {
+	args := append(publicRuntimeNamedArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}})
+	_, err := a.object.AssignDefaultPropertyWithNamedArguments(args, SetAssignment)
+	return err
+}
+
+func publicRuntimeNamedArguments(arguments []runtime.NamedArgument) []CallArgument {
+	out := make([]CallArgument, len(arguments))
+	for i, argument := range arguments {
+		out[i] = CallArgument{Name: argument.Name, Value: Value{inner: argument.Value.Clone()}}
+		if argument.Reference != nil {
+			out[i].Reference = publicArgumentReference(argument.Reference)
+		}
+	}
+	return out
 }
 
 func (a *publicHostAdapter) LetDefaultWithArguments(arguments []runtime.Variant, value runtime.Variant) error {
