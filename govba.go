@@ -272,8 +272,9 @@ func (kind AssignmentKind) internal() (ast.AssignmentKind, error) {
 // CallArgument is one positional or named host argument. Empty Name denotes
 // positional binding; named parameters are matched case-insensitively.
 type CallArgument struct {
-	Name  string
-	Value Value
+	Name      string
+	Value     Value
+	Reference HostArgumentReference
 }
 
 // HostMemberReaderWithNamedArguments is an optional extension for HostObject
@@ -446,6 +447,9 @@ func publicCallArguments(arguments []interpreter.HostCallArgument) []CallArgumen
 	out := make([]CallArgument, len(arguments))
 	for i, argument := range arguments {
 		out[i] = CallArgument{Name: argument.Name, Value: Value{inner: argument.Value.Clone()}}
+		if argument.Reference != nil {
+			out[i].Reference = &internalHostArgumentReference{reference: argument.Reference}
+		}
 	}
 	return out
 }
@@ -454,8 +458,29 @@ func internalPublicArguments(arguments []CallArgument) []interpreter.HostCallArg
 	out := make([]interpreter.HostCallArgument, len(arguments))
 	for i, argument := range arguments {
 		out[i] = interpreter.HostCallArgument{Name: argument.Name, Value: argument.Value.inner.Clone()}
+		if argument.Reference != nil {
+			out[i].Reference = &publicHostArgumentReference{reference: argument.Reference}
+		}
 	}
 	return out
+}
+
+// internalHostArgumentReference exposes an interpreter-owned ByRef slot through
+// the public API without transferring ownership of the underlying storage.
+type internalHostArgumentReference struct {
+	reference runtime.ArgumentReference
+}
+
+func (r *internalHostArgumentReference) Read() (Value, error) {
+	value, err := r.reference.Read()
+	if err != nil {
+		return Value{}, err
+	}
+	return Value{inner: value.Clone()}, nil
+}
+
+func (r *internalHostArgumentReference) Write(value Value) error {
+	return r.reference.Write(value.inner.Clone())
 }
 
 func publicAssignmentKind(kind ast.AssignmentKind) (AssignmentKind, error) {
