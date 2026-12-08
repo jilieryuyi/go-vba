@@ -13,7 +13,7 @@ Multi-target `ReDim` and `Erase` preflight all destinations and then commit them
 
 ## Regression coverage
 
-Added `TestReDimReportsRollbackFailureAlongsideCommitFailure`. It injects a failure on the second target's commit and a separate failure while restoring the first target, then verifies that both errors remain discoverable through `errors.Is`.
+Added `TestReDimReportsRollbackFailureAlongsideCommitFailure` and `TestEraseReportsRollbackFailureAlongsideCommitFailure`. Both inject a failure on the second target's commit and a separate failure while restoring the first target, then verify that both errors remain discoverable through `errors.Is`.
 
 ## Validation
 
