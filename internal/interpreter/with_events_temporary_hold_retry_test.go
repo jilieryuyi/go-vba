@@ -10,7 +10,9 @@ import (
 
 func TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("receivedCount", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("receivedCount", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
 	longType := &ast.TypeReference{Name: "Long"}
 	source := &ast.Module{
 		Name: "RetryableTerminationSource", Kind: ast.ClassModule,
@@ -26,7 +28,7 @@ func TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable(t *testing.
 	}
 	sink := &ast.Module{
 		Name: "RetryableTerminationSink", Kind: ast.ClassModule,
-		Declarations: []ast.Declaration{},
+		Declarations: []ast.Declaration{
 	}
 	sink.Declarations = []ast.Declaration{
 		&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true,
@@ -40,7 +42,9 @@ func TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable(t *testing.
 		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Detach",
 			Body: parseStatementsForContext("Set source = Nothing")},
 	}
-	if err := ctx.RegisterClassModules([]*ast.Module{source, sink}); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModules([]*ast.Module{source, sink}); err != nil {
+		t.Fatal(err)
+	}
 	if err := ctx.Execute(parseStatementsForContext(`
 Dim sourceObject As RetryableTerminationSource
 Dim sinkObject As RetryableTerminationSink
@@ -49,17 +53,23 @@ Set sinkObject = New RetryableTerminationSink
 sinkObject.Attach sourceObject
 sourceObject.Fire 1
 Set sourceObject = Nothing
-`)); err != nil { t.Fatalf("prepare binding: %v", err) }
+`)); err != nil {
+		t.Fatalf("prepare binding: %v", err)
+	}
 
-	if err := ctx.Execute(parseStatementsForContext("sinkObject.Detach")); err == nil {
+	if err := ctx.Execute(parseStatementsForContext("sinkObject.Detach()")); err == nil {
 		t.Fatal("expected old source Class_Terminate failure during temporary hold release")
 	}
 	readCount := func() int64 {
 		t.Helper()
 		value, err := ctx.Evaluate(parseExpressionForContext("receivedCount"))
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		count, err := value.Int64()
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		return count
 	}
 	if got := readCount(); got != 1 {
