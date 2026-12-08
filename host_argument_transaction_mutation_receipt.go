@@ -27,6 +27,7 @@ type HostArgumentTransactionMutationReceipt struct {
 	OperationID string `json:"operation_id"`
 	Fingerprint string `json:"fingerprint"`
 	Sequence uint64 `json:"sequence"`
+	RecoveryFencingEpoch uint64 `json:"recovery_fencing_epoch,omitempty"
 	State HostArgumentTransactionMutationReceiptState `json:"state"`
 	ObservedState *HostArgumentTransactionStateCondition `json:"observed_state,omitempty"`
 }
@@ -106,7 +107,7 @@ func AdvanceHostArgumentTransactionMutationReceipt(
 
 func sameHostArgumentTransactionMutationReceipt(a, b HostArgumentTransactionMutationReceipt) bool {
 	if a.DomainIdentity != b.DomainIdentity || a.OperationID != b.OperationID ||
-		a.Fingerprint != b.Fingerprint || a.Sequence != b.Sequence || a.State != b.State {
+		a.Fingerprint != b.Fingerprint || a.Sequence != b.Sequence || a.RecoveryFencingEpoch != b.RecoveryFencingEpoch || a.State != b.State {
 		return false
 	}
 	if a.ObservedState == nil || b.ObservedState == nil { return a.ObservedState == nil && b.ObservedState == nil }
