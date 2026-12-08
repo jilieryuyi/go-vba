@@ -4043,19 +4043,34 @@ func TestHostDefaultMemberNamedByRefAliasesShareCallerStorage(t *testing.T) {
 	if err := ctx.DeclareVariable("sharedIndex", runtime.Long(3)); err != nil {
 		t.Fatal(err)
 	}
+	if err := ctx.DeclareVariable("otherIndex", runtime.Long(8)); err != nil {
+		t.Fatal(err)
+	}
 	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("result = obj(column:=sharedIndex, row:=sharedIndex)")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("result = obj(column:=sharedIndex, row:=sharedIndex, depth:=otherIndex)")); err != nil {
 		t.Fatalf("invoke default member with aliased ByRef arguments: %v", err)
 	}
-	if len(host.namedIndices) != 2 {
-		t.Fatalf("Host received %d named arguments, want 2", len(host.namedIndices))
+	if len(host.namedIndices) != 3 {
+		t.Fatalf("Host received %d named arguments, want 3", len(host.namedIndices))
 	}
-	for i, name := range []string{"column", "row"} {
+	for i, name := range []string{"column", "row", "depth"} {
 		if host.namedIndices[i].Name != name || host.namedIndices[i].Reference == nil {
 			t.Fatalf("argument %d = %#v; want %s with ByRef reference", i, host.namedIndices[i], name)
 		}
+	}
+	firstIdentity, ok := host.namedIndices[0].Reference.(interface{ ArgumentReferenceIdentity() string })
+	if !ok || firstIdentity.ArgumentReferenceIdentity() == "" {
+		t.Fatal("first aliased argument does not expose a stable storage identity")
+	}
+	secondIdentity, ok := host.namedIndices[1].Reference.(interface{ ArgumentReferenceIdentity() string })
+	if !ok || secondIdentity.ArgumentReferenceIdentity() != firstIdentity.ArgumentReferenceIdentity() {
+		t.Fatal("two references to sharedIndex do not expose the same storage identity")
+	}
+	thirdIdentity, ok := host.namedIndices[2].Reference.(interface{ ArgumentReferenceIdentity() string })
+	if !ok || thirdIdentity.ArgumentReferenceIdentity() == firstIdentity.ArgumentReferenceIdentity() {
+		t.Fatal("reference to otherIndex unexpectedly aliases sharedIndex")
 	}
 	shared, err := ctx.Resolve("sharedIndex")
 	if err != nil {
