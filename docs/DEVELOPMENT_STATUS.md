@@ -18161,3 +18161,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added scalar nested-field and nested-array-element regressions. The Host captures `root.Child.Count` or `root.Child.Values(0)`, replaces `root.Child` during invocation, then writes through the captured ByRef reference. Both are intended to follow the caller's storage path to the replacement child.
 - Commits: `da8c61183bbffc3f318a76334ae72aed78695135` and `0c3a9b90777f59234d420bbfbff3ad52fb54276b`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
 - Actions run #16925 for the first regression failed both Go 1.23 jobs with no steps/logs. No run was returned for the second commit at update time. Local clone/test remains blocked by DNS/network. No formatting/build/test/race/vet/Windows pass is claimed.
+
+
+## 2026-12-08 continuation — nested UDT parent replacement through procedure activation
+
+- Added `TestHostDefaultMemberNestedUDTByRefTracksParentReplacementThroughProcedure`: caller passes `root.Child.Count` ByRef into a VBA procedure; the procedure forwards the alias to a Host default-member invocation; Host replaces `root.Child` during dispatch and writes through the forwarded reference. The test asserts the replacement child receives the write and the Host return value is assigned.
+- Commit: `417e97a56304651f7ea18410b6c4e69008eaa29a`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
+- No workflow run was returned for this commit at lookup time. Local clone/test remains blocked by DNS/network. No formatting/build/test/race/vet/Windows validation is claimed.
