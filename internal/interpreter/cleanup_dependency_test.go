@@ -116,3 +116,54 @@ func TestCleanupDependencyTokenConcurrentTransferAndCompleteRemainConsistent(t *
 		t.Fatalf("registry did not converge after concurrent handoff: pending=%d owner=%q", registry.Pending(), token.Owner())
 	}
 }
+
+
+func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	failure := errors.New("injected Host lease release failure")
+	attempts := 0
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		attempts++
+		if attempts == 1 {
+			return failure
+		}
+		return nil
+	})
+
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 1 {
+		t.Fatalf("registered Host lease tokens=%d, want 1", got)
+	}
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) || !errors.Is(err, failure) {
+		t.Fatalf("first Close error=%v, want Host cleanup pending and injected failure", err)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 1 {
+		t.Fatalf("failed release must retain its token, pending=%d", got)
+	}
+	if ctx.closed {
+		t.Fatal("context closed while Host lease token remained outstanding")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should complete after Host lease retry: %v", err)
+	}
+	if attempts != 2 || ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final state: attempts=%d pending=%d closed=%v, want 2/0/true", attempts, ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+}
+
+func TestEvaluationContextTracksEnumeratorAndTransactionCleanupTokens(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.retainPendingEnumeratorCleanup(func() error { return errors.New("enumerator pending") })
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error { return errors.New("transaction pending") }); err != nil {
+		t.Fatal(err)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnumerator); got != 1 {
+		t.Fatalf("enumerator token count=%d, want 1", got)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerTransaction); got != 1 {
+		t.Fatalf("transaction token count=%d, want 1", got)
+	}
+	if !ctx.hasPendingExternalCleanup() {
+		t.Fatal("external cleanup scheduler ignored outstanding dependency tokens")
+	}
+}
