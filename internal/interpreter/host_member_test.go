@@ -6258,7 +6258,7 @@ func TestHostByRefRetryPanicPreservesCompletedAndUnattemptedTaskStates(t *testin
 	if len(tasks) != 2 {
 		t.Fatalf("retained tasks = %+v, want panicking and unattempted only", tasks)
 	}
-	if tasks[0].ArgumentIndex != 2 || tasks[0].Status != HostByRefCompensationFailed || tasks[0].LastError == "" {
+	if tasks[0].ArgumentIndex != 2 || tasks[0].Status != HostByRefCompensationFailed || tasks[0].LastError == "" || tasks[0].Attempts != 1 {
 		t.Fatalf("panicking task = %+v, want failed argument 2 with diagnostic", tasks[0])
 	}
 	if tasks[1].ArgumentIndex != 3 || tasks[1].Status != HostByRefCompensationPending {
@@ -6287,8 +6287,11 @@ func TestHostByRefRetryCanTargetSingleTaskWithoutTouchingOthers(t *testing.T) {
 		t.Fatalf("retry second task: %v", err)
 	}
 	tasks := instance.HostByRefCompensationTasks()
-	if len(tasks) != 1 || tasks[0].ID != first.id || tasks[0].Status != HostByRefCompensationFailed {
+	if len(tasks) != 1 || tasks[0].ID != first.id || tasks[0].Status != HostByRefCompensationFailed || tasks[0].Attempts != 0 {
 		t.Fatalf("tasks after targeted retry = %+v, want only untouched first failed task", tasks)
+	}
+	if tasksAfterTargetedRetry := instance.HostByRefCompensationTasks(); len(tasksAfterTargetedRetry) != 1 || tasksAfterTargetedRetry[0].Attempts != 0 {
+		t.Fatalf("untouched task attempts = %+v, want zero", tasksAfterTargetedRetry)
 	}
 	if firstRef.writes != 0 || secondRef.writes != 1 {
 		t.Fatalf("callback writes = %d/%d, want 0/1", firstRef.writes, secondRef.writes)
