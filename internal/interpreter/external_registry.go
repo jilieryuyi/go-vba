@@ -2594,8 +2594,8 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 	if identityBound != nil {
 		referenceIdentity = externalPropertyReferenceIdentity(object, identityBound, memberName, supplied)
 	}
-	return &variable{
+	return c.attachProxyRevision(&variable{
 		name: memberName + " (default member)", readValue: read, writeValue: write,
 		referenceIdentity: referenceIdentity,
-	}, true, nil
+	}), true, nil
 }
