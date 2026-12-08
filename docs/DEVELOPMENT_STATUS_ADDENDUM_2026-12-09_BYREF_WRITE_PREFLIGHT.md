@@ -120,3 +120,12 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Workflow run 48121889630 for test commit c97b91324884298e5b391267010fc024f1d56042 completed with both Test (Go 1.23) and Windows native Automation (Go 1.23) marked failed.
 - Both job records returned steps=null and logs_url=null. No compile/test output is available, so this is not evidence of a source-level test failure and the regression remains unverified.
+
+
+## P10-5 — reference lease and ByRef recovery retry interaction
+
+- Added `TestClassInstanceReferenceLeaseRetriesAfterByRefRecovery` to cover a reference lease reaching zero references while Host ByRef compensation is pending.
+- The test asserts that the first Close returns `ErrClassInstanceByRefRecoveryPending`, commits the reference decrement once, leaves the instance undisposed, allows the recovery task to complete, and then allows the same lease handle to retry disposal without a second decrement.
+- No per-task reference lease was added: the existing class lease already retains its retry handle and its decrement-once contract composes with the ByRef shutdown gate. Duplicating ownership per recovery task is not justified by current evidence.
+- Regression commit: `63af33979d9e4281f66cc2810713cb5e48b6711b`.
+- Validation depends on a Go 1.23 Actions runner returning actual steps and test logs.
