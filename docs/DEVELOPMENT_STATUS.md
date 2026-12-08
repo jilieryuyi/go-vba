@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Interpreter → Automation cell → Environment end-to-end dispatch
+
+- Added two external-interface dispatch integration tests using an in-process Automation adapter fixture.
+- Success path now executes parsed VBA `widget.Mutate counter`, receives the Environment-backed ByRef reference in a `DispatchRequest`, binds it with `BindAutomationDispatchReferences`, mutates the temporary Automation cell, and commits through `AutomationDispatchReferenceSet.WriteBack`. The original declared Long variable is asserted to receive the final value.
+- Failure path mutates only the temporary Automation cell, simulates a native Invoke error, discards the reference set, and asserts that caller storage remains unchanged.
+- Assertions also verify that the interpreter preserves the ByRef reference and intrinsic Automation VARTYPE in the request.
+- Test commit: `f6b8043` (followed by import correction `acf5364`).
+- This is an in-process adapter simulation, not a native Windows COM invocation. Test execution, gofmt, race, vet, and Windows COM behavior remain unverified until CI provides usable runner logs.
+
+---
+
 ## 2026-12-09 continuation — Environment → external dispatch → Automation ByRef write-back
 
 - Added `environment_automation_byref_integration_test.go` to connect an Environment-owned typed VBA variable through `Environment.DispatchReference`, semantic external argument binding, `BuildExternalDispatchRequest`, Automation reference-cell binding, and final write-back.
