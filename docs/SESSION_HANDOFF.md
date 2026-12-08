@@ -1,3 +1,11 @@
+## CI diagnostic note — read-only lookup
+
+- Run `47980566557` (#15511), associated with code commit `84c30f0`, reports Go 1.23 and Windows Native Automation failures.
+- Both jobs expose empty step summaries; downloading their logs returns BlobNotFound. Failure cause is unknown.
+- No local Go validation has been run. Do not claim source tests passed or infer a code defect from these uninspectable CI results.
+
+---
+
 ## Read-only recovery lookup safety refinement
 
 - Critical distinction: public `HostArgumentTransactionRecovery.ResolveHostArgumentTransaction` may advance CommitDecided and publish the durable staged result. It must never be used for status-only reads.
