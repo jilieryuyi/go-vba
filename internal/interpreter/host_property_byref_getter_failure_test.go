@@ -166,3 +166,65 @@ func TestByRefHostPropertyLaterGetterFailureDoesNotWriteEarlierArgument(t *testi
 		t.Fatalf("close context: %v", closeErr)
 	}
 }
+
+ 
+// A Host Property Get failure during ByRef argument binding must enter the
+// caller's normal VBA error-handler path. Resume Next continues at the next
+// statement and exposes the original failure through Err.Number.
+func TestByRefHostPropertyGetterFailureRespectsCallerResumeNext(t *testing.T) {
+	getErr := errors.New("handled property getter failure")
+	host := &failingByRefHostProperty{err: getErr}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	module := &ast.Module{
+		Name: "ByRefHostPropertyGetterResumeNext",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "NoOp",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}},
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "Run",
+				Body: parseStatementsForContext("On Error Resume Next\nNoOp obj.Value\ncapturedError = Err.Number\ncontinued = 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
+		t.Fatalf("Resume Next should handle Host Property Get failure: %v", err)
+	}
+	captured, err := ctx.Resolve("capturedError")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := captured.Int64(); numberErr != nil || number == 0 {
+		t.Fatalf("captured Err.Number = %v (%v), want non-zero", captured, numberErr)
+	}
+	continued, err := ctx.Resolve("continued")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := continued.Int64(); numberErr != nil || number != 1 {
+		t.Fatalf("continued = %v (%v), want 1 after Resume Next", continued, numberErr)
+	}
+	if host.reads != 1 || host.writes != 0 {
+		t.Fatalf("Host property calls = reads:%d writes:%d, want 1/0", host.reads, host.writes)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
