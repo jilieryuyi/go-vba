@@ -1,3 +1,14 @@
+## Latest continuation — preserve primary VBA metadata across joined cleanup Host errors
+
+- Found an error-precedence edge case in `internal/runtime.MapError`: when a transaction error joins a primary `RuntimeError` with later cleanup `HostError` values, a global `errors.As(*HostError)` can select the cleanup HostError first and replace the primary VBA Number/Description/Source.
+- Updated mapping to locate the first explicitly typed `RuntimeError` or `HostError` in ordered unwrap traversal, map that branch as the primary, and retain the complete original wrapper tree as the mapped cause.
+- Added `TestMapErrorPrefersPrimaryRuntimeErrorOverJoinedCleanupHostError`: an outer adapter wrapper surrounds a primary VBA RuntimeError and a cleanup HostError. The test checks primary Number/Description/CallStack and that both primary and cleanup causes plus the cleanup HostError remain discoverable.
+- Commits: `2e86904a14bc894ae93d480b4f1db8c6ae903fb5` (runtime fix), `8ee9de406586ad5ba7c88c81549a170288cc76ef` (regression test).
+- Validation has not yet run locally or in CI for these commits; no test pass is claimed.
+- Next: add an interpreter-level regression using `HostArgumentTransactionError` itself, then run the focused runtime/interpreter tests and full Go suite when an executable test environment is available.
+
+---
+
 ## Latest continuation — Err metadata survives both panic and returned cleanup failures
 
 - Added end-to-end Host transaction regressions for a VBA procedure that mutates ByRef and then raises a custom VBA error while both Rollback and Close fail.
