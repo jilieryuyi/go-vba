@@ -133,3 +133,13 @@ Date: 2026-12-09
 - [x] Include pending Variant tokens in the Frame-phase and overall teardown barriers.
 - [x] Add regression coverage for one failed release, token retention, successful Context.Close retry, and token completion.
 - [ ] Tokenize Environment-owned LValue snapshots next; retain the Frame-before-LValue phase barrier until ownership handoff is explicit.
+
+
+## P10-21 continuation — Context-owned LValue snapshot tokens
+
+- [x] Represent fallback Context-owned LValue snapshots as tracked cleanup entries with stable tokens under `context:lvalue-snapshot`.
+- [x] Register a token when a persistent snapshot cannot be attached to an active Environment.
+- [x] Preserve the exact Variant graph and token through failed Close retries; complete only after object-reference release succeeds.
+- [x] Include LValue tokens in the overall teardown obligation predicate and LValue-phase gate.
+- [x] Add regression coverage for a transient Release failure followed by successful Context.Close retry.
+- [ ] Extend token ownership into Environment-attached LValue batches. Their current Environment token already protects the containing scope; per-snapshot ownership handoff remains a separate follow-up.
