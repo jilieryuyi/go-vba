@@ -1656,3 +1656,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `36fc77de0b5050d8a94c425022da7a744b99be26`.
 - Validation is pending: Actions runner startup failures have not yet yielded test logs. No local Go test execution is claimed.
 - Next: cover indexed Property Set/PutRef with Optional index slots, then exercise nested receiver chains and ByRef alias identity.
+
+
+## Latest continuation — indexed PropertyPutRef slot preservation (2026-12-08)
+
+- Added `TestBuildExternalDispatchRequestPreservesIndexedPropertyPutRefOptionalMiddleSlot` in `internal/interpreter/external_dispatch_test.go`.
+- The test builds an external indexed PropertyPutRef signature `row, layer Optional (default 17), column, value` and verifies the middle omitted slot remains Missing with Optional/default metadata, the final object assignment is marked `IsPropertyValue`, the dispatch kind is PropertyPutRef, and object identity is preserved.
+- Commit: `705faa317e4d438daff4cd0021728acb9d24e9d9`.
+- This is a request-builder regression test; it does not claim a live Windows COM server invocation. CI remains inconclusive until the Actions runner exposes test logs.
+- Next: test the full interpreter-to-adapter Property Set path and nested receiver evaluation exactly once.
