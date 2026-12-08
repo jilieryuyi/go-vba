@@ -1,3 +1,13 @@
+## Latest continuation — named/reordered nested Property Set ByRef aliases
+
+- Added `TestPropertySetNestedNamedReorderedDuplicateByRefAliasesResumeNext`: the same caller variable is bound to two indexed ByRef parameters in reverse named order; the accessor forwards them in reverse named order again. The inner procedure mutates both and raises error 786; caller Resume Next continues. Expected final value: 116.
+- Commit: `6f8a373f2a75b4d8110ddffda83d7ad8fba0ad76`; devlog updated in `3085b665a1894c2868f3a5f064aa8429157e87ed`.
+- Reviewed argument binding plan, preflight, slot allocation, and execution files. No concrete implementation defect was established, so no speculative runtime edit was made.
+- Current Actions run #15982 has runner_id 0 / zero steps for both jobs. Rerun attempt returned API 404 through the connected integration. No Go tests or formatting have been run.
+- Next: secure actual local/CI Go execution and use failures to drive implementation work; avoid adding many unexecuted near-duplicate tests.
+
+---
+
 ## Latest continuation — named/reordered duplicate ByRef aliases in Property Set
 
 - Added `TestPropertySetNestedNamedReorderedDuplicateByRefAliasesResumeNext`.
