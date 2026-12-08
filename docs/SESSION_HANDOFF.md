@@ -2805,3 +2805,11 @@ P10-13 should examine cleanup callback reentrancy while `EvaluationContext.Close
 ### Next P10-14
 
 Review the remaining teardown phases for dependency gates. In particular, failed `CloseAllFiles`, failed clone/Variant/frame/l-value cleanup, and failed Static cleanup should not allow dependent parent environments to be released prematurely. Add a dependency matrix and targeted retry tests rather than one blanket early-return rule; preserve independent cleanup where safe.
+
+## CoClass interface member precedence (2026-12-09)
+
+- Added identity-scoped regression coverage for a CoClass exposing a default interface plus an additional implemented interface with a colliding member name. Resolution must select the default interface first, preserving the declared interface order.
+- Added an accessor-triplet regression for one canonical interface identity: Property Get, Property Put, and Property PutRef are resolved independently by invocation kind.
+- Test file: `internal/interpreter/external_inherited_member_identity_test.go`; commit `083deb2f`.
+- Validation remains unverified. The repository's recent Actions runs have not provided usable Go job logs; do not claim compilation or test success.
+- Next: test inherited default-member selection through a CoClass default interface and its base interfaces, including ambiguity when two non-default interfaces expose the same default member. Then connect the result to actual default-member dispatch rather than lookup-only assertions.
