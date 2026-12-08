@@ -16,4 +16,4 @@ The unhandled Root → Middle → Leaf path already verifies that the Host trans
 
 Test commit: `80c2eb815d2b8ec2373e88975c2ad9ddf86ffb3c`.
 
-GitHub Actions run `47973351627` was queued at handoff time. No test pass is claimed until the job runs and produces usable logs.
+GitHub Actions run `47973351627` completed with failure in both Go 1.23 and Windows native Automation jobs. Both jobs returned empty step lists; downloading either job log returned BlobNotFound. This is not enough to attribute the failure to source code. No test pass is claimed.
