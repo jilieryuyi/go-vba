@@ -66,3 +66,9 @@ These cases complement the existing Enumerator -> Host lease, Transaction -> Enu
 ### CI run 17460 metadata
 
 The run for the Variant/LValue regression-test commit failed in both jobs. The run metadata shows both jobs created and completed within approximately two seconds, with `runner_id: 0`, empty step arrays, and no runner names. This is consistent with failure before any recorded job step, but the available API response does not state the root cause. Job-log downloads remain unavailable; therefore compilation and test execution are still unverified.
+
+## Clone retry back-edge coverage
+
+Added a runtime-backed regression for the actual PendingObjectReferenceCleanup.Retry() path. The initial partial clone fails and its rollback Release fails, causing EvaluationContext.cloneOwnedObjectReferences to retain the runtime retry handle. During the later context Close, retrying that handle performs the next Release attempt; that Release callback registers a Host lease cleanup. The Clone phase must stop immediately, return ErrHostCleanupPending, and leave the context retryable. A subsequent Close drains the lease and completes teardown.
+
+The fixture is shared with the existing environment partial-clone tests. Its new optional context hook is nil for those existing tests, so their prior standalone cleanup behavior is unchanged.
