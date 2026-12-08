@@ -5995,7 +5995,7 @@ func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
 	}
 	tasks := instance.HostByRefCompensationTasks()
 	if len(tasks) != 1 || tasks[0].ID == 0 || tasks[0].ArgumentIndex != 1 ||
-		tasks[0].Status != HostByRefCompensationPending || tasks[0].LastError == "" || tasks[0].Attempts != 1 || tasks[0].FailureKind != HostByRefCompensationFailureAcquireError {
+		tasks[0].Status != HostByRefCompensationPending || tasks[0].LastError == "" || tasks[0].Attempts != 1 || tasks[0].FailureKind != HostByRefCompensationFailureAcquireError || !tasks[0].RecoveryLeaseSupported || tasks[0].RecoveryLeaseHeld || tasks[0].RestoreCompleted {
 		t.Fatalf("initial task snapshot = %+v, want identified pending task with compensation error", tasks)
 	}
 	first.acquireErr = nil
@@ -6533,6 +6533,30 @@ func TestHostByRefRecoveryLeaseAcquisitionFailureRetriesBeforeRestore(t *testing
 	if base.writes != 1 || reference.acquisitions != 2 || reference.releases != 1 || instance.PendingHostByRefCompensations() != 0 {
 		t.Fatalf("writes=%d acquisitions=%d releases=%d pending=%d, want 1/2/1/0", base.writes, reference.acquisitions, reference.releases, instance.PendingHostByRefCompensations())
 	}
+}
+func TestHostByRefRecoveryTaskSnapshotExposesLeaseCleanupState(t *testing.T) {
+	instance := &classInstance{}
+	base := &retryableHostByRefReference{identity: "snapshot-lease-state", value: runtime.Long(40)}
+	reference := &recoveryLeaseHostByRefReference{retryableHostByRefReference: base, releaseErr: errors.New("release temporarily unavailable")}
+	release, err := reference.AcquireArgumentRecoveryLease()
+	if err != nil { t.Fatal(err) }
+	item := &hostByRefRecovery{argumentIndex: 1, reference: reference, original: runtime.Long(4), status: HostByRefCompensationPending, recoveryLease: reference, recoveryLeaseRelease: release, restoreCompleted: true}
+	instance.byRefRecoveryMu.Lock()
+	item.id = instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	instance.byRefRecoveryMu.Unlock()
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || !tasks[0].RecoveryLeaseSupported || !tasks[0].RecoveryLeaseHeld || !tasks[0].RestoreCompleted {
+		t.Fatalf("task snapshot = %+v, want supported+held+restore-completed", tasks)
+	}
+	if err := instance.RetryHostByRefCompensation(); err == nil { t.Fatal("expected release failure") }
+	tasks = instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || !tasks[0].RecoveryLeaseSupported || !tasks[0].RecoveryLeaseHeld || !tasks[0].RestoreCompleted || tasks[0].FailureKind != HostByRefCompensationFailureReleaseError {
+		t.Fatalf("failed-release snapshot = %+v, want lease held and restore complete", tasks)
+	}
+	reference.releaseErr = nil
+	if err := instance.RetryHostByRefCompensation(); err != nil { t.Fatalf("retry release: %v", err) }
+	if base.writes != 0 || reference.releases != 2 { t.Fatalf("writes=%d releases=%d, want 0/2", base.writes, reference.releases) }
 }
 func TestHostByRefRecoveryLeaseReleaseRetriesWithoutRewriting(t *testing.T) {
 	instance := &classInstance{}
