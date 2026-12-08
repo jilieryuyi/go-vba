@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Automation ByRef scope expiry and parent-owned storage
+
+- Added an interpreter/runtime integration regression that binds an Environment-owned Long variable into an Automation ByRef cell, stages a changed native result, closes the declaring Environment, and verifies that WriteBack rejects the expired reference with `ErrEnvironmentClosed` before publishing caller storage or creating compensation work.
+- Added the complementary nested-scope case: a reference obtained through a child Environment resolves to a parent-owned variable. Closing the child does not invalidate the reference; Automation WriteBack still updates the parent cell.
+- These tests pin the ownership rule to the variable's declaring Environment, not the Environment through which name lookup happened.
+- Test commit: `d085a1b`.
+- Test execution remains unverified until Actions exposes actual Go test output; no compilation or test pass is claimed.
+
+---
+
 ## 2026-12-09 continuation — Interpreter → Automation cell → Environment end-to-end dispatch
 
 - Added two external-interface dispatch integration tests using an in-process Automation adapter fixture.
