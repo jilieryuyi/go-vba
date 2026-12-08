@@ -76,3 +76,7 @@ The fixture is shared with the existing environment partial-clone tests. Its new
 ### CI status for Clone retry regression
 
 The fixture update commit was checked by run 17465 and the Clone retry regression commit by run 17466. Both runs failed in both Linux and Windows jobs. Their job APIs returned null step details and no downloadable logs. Run 17465 lasted about five seconds and run 17466 about four seconds. The root cause remains unknown; no Go test result can be inferred.
+
+## LValue to Frame back-edge coverage
+
+Added TestEvaluationContextCloseDefersFrameRegisteredByLValueCleanup. The LValue cleanup callback registers a pending procedure Frame, which belongs to an earlier cleanup phase. The first Close must retain that Frame and return ErrHostCleanupPending; the second Close closes the Frame and completes teardown. This complements the LValue -> Host lease case by checking a distinct queue edge rather than only the earliest cleanup queue.
