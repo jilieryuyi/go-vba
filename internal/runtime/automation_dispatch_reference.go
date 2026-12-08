@@ -11,14 +11,14 @@ import (
 // descriptor to a native VARIANTARG; after a successful Invoke it calls
 // WriteBack to apply the final cell value to the caller's VBA storage.
 type AutomationDispatchReferenceBinding struct {
-	ArgumentIndex int
-	Identity      any
-	Reference     DispatchReference
-	Cell          *AutomationReferenceCell
-	Descriptor    AutomationValue
-	initial       Variant
+	ArgumentIndex  int
+	Identity       any
+	Reference      DispatchReference
+	Cell           *AutomationReferenceCell
+	Descriptor     AutomationValue
+	initial        Variant
 	initialVersion uint64
-	hasVersion bool
+	hasVersion     bool
 }
 
 // DispatchReferenceLifecycle is an optional capability for references whose
@@ -246,7 +246,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 			return fmt.Errorf("preflight Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err)
 		}
 	}
-for _, binding := range s.bindings {
+	for _, binding := range s.bindings {
 		if err := validateDispatchReferenceWrite(binding.Reference); err != nil {
 			return fmt.Errorf("preflight Automation ByRef argument %d: destination is not writable: %w", binding.ArgumentIndex, err)
 		}
