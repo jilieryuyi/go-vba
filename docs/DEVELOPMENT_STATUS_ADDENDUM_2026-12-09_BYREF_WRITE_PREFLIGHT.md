@@ -114,3 +114,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Added tests proving pending restores prevent Class_Terminate/field teardown and that active recovery blocks shutdown.
 - Implementation: c4ac273a5f75b1a1736fe974c4e1fbd074cb8deb; tests: c97b91324884298e5b391267010fc024f1d56042; public API: 1aa13f4969e60c7a902d7d7181ddaeb5dbc4bcd2.
 - Go 1.23 CI verification remains pending actual runner steps and test logs.
+
+
+## CI observation for P10-4 disposal coordination
+
+- Workflow run 48121889630 for test commit c97b91324884298e5b391267010fc024f1d56042 completed with both Test (Go 1.23) and Windows native Automation (Go 1.23) marked failed.
+- Both job records returned steps=null and logs_url=null. No compile/test output is available, so this is not evidence of a source-level test failure and the regression remains unverified.
