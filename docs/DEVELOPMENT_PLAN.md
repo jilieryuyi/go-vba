@@ -6096,3 +6096,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Define an explicit operator/adapter reconciliation API for stale Prepared records; keep automatic replay disabled until side-effect absence is authoritative.
 - [ ] Add cross-process writer locking or document/enforce exclusive WAL writer ownership at the process boundary.
 - [ ] Restore actionable CI diagnostics and run Go 1.23 Linux/Windows validation.
+
+
+## 2026-12-08 continuation — WAL writer ownership decision
+
+- [x] Record the cross-process WAL ownership constraints and fail-closed design in `docs/ADR_HOST_ARGUMENT_TRANSACTION_WAL_WRITER_OWNERSHIP.md`.
+- [ ] Implement process-local reference-counted ownership marker with exclusive cross-process creation.
+- [ ] Add independent-process contention and stale-marker tests on Linux and Windows.
+- [ ] Do not auto-steal stale ownership markers; require verified operator cleanup.
+- [ ] Keep external Host publication idempotency/reconciliation separate from WAL locking.
