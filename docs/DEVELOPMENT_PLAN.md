@@ -1,3 +1,10 @@
+## 2026-12-09 — Qualified Type Library alias registration atomicity
+
+- [ ] Add a regression proving a failed qualified-alias dependency check does not publish earlier declarations from the same Type Library registration.
+- [ ] Verify a valid retry with the same library/type identities succeeds after the rejected registration.
+- [ ] Run the focused interpreter test, full Go suite, gofmt, and go vet on a runner with usable logs.
+- [ ] Extend atomicity coverage to multi-library registration transactions and pre-existing registered dependencies.
+
 ## 2026-12-08 — Outcome-aware Host Property Set
 
 - [x] Add backward-compatible ordinary and indexed Property Set outcome contracts.
