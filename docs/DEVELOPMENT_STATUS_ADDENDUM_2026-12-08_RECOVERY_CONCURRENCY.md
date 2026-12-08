@@ -21,3 +21,29 @@ Commits:
 - `92b432c48aac6fcb262fd35c978e0451fce6559b` — add concurrent recovery regression.
 
 Validation is pending CI execution. The publisher may still be called by multiple recovery workers; it must remain idempotent by OperationID. This change makes the registry outcome converge and does not claim exactly-once external side effects.
+
+## Follow-up: publisher success/failure races
+
+A second race was identified after the initial convergence fix:
+
+- A worker whose publisher fails may persist `Unknown` with the irreversible commit-decision bit.
+- Another worker may already have successfully published the same operation but still be trying to transition from its earlier `CommitDecided` snapshot.
+- The successful worker must be allowed to complete `Unknown -> Committed` when the decision bit is set.
+
+The coordinator now:
+- Re-reads after failed `CommitDecided -> Committed` transitions.
+- Completes `Unknown -> Committed` only when `CommitDecisionRecorded` is true.
+- Accepts an already-Committed record only when its result token exactly matches.
+- Re-reads after a failed publisher's attempt to mark Unknown, so a concurrent durable Committed result takes precedence.
+
+Additional regression coverage:
+- Successful publication racing with a failed worker that records Unknown.
+- Failed publication observing a competing worker's already committed result.
+
+Commits:
+- `d342fc00d00f4917da16ba88d7d615fcd80a2bfc` — reconcile failed publisher against concurrent commit.
+- `d5c7c898fe703fcf1567056b5afc69fba6a0cd76` — test failed publisher racing with commit.
+- `8e339a01c2b5f8538c4e9bfec1bb27a7004dc0ee` — complete successful publication from Unknown with recorded decision.
+- `b0c7d646d4d2b10ec2451d30b93f26a62461f1b9` — test successful publication after Unknown race.
+
+Validation remains subject to GitHub Actions runner availability.
