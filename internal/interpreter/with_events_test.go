@@ -1037,3 +1037,80 @@ func TestWithEventsHandlerCanDetachItsOwnSourceReentrantly(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+// A WithEvents handler may detach its own field while the source is dispatching
+// an event. The current callback must finish, and subsequent dispatches must
+// not invoke the detached handler or deadlock on subscription locks.
+func TestWithEventsHandlerCanDetachItselfDuringDispatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("eventCount", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "SelfDetachEventSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)"),
+			},
+		},
+	}
+	sinkClass := &ast.Module{
+		Name: "SelfDetachEventSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "SelfDetachEventSource", IsObject: true}}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("eventCount = eventCount + 1\nSet source = Nothing"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "SelfDetachEventSource", IsObject: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set source = item"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{sourceClass, sinkClass}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim source As SelfDetachEventSource
+Dim sink As SelfDetachEventSink
+Set source = New SelfDetachEventSource
+Set sink = New SelfDetachEventSink
+sink.Attach source
+`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("source.Fire 1")); err != nil {
+		t.Fatalf("first event dispatch with self-detach: %v", err)
+	}
+	readCount := func() int64 {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext("eventCount"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		count, err := value.Int64()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	if got := readCount(); got != 1 {
+		t.Fatalf("eventCount after self-detaching callback = %d, want 1", got)
+	}
+	if err := ctx.Execute(parseStatementsForContext("source.Fire 2")); err != nil {
+		t.Fatalf("second event dispatch after self-detach: %v", err)
+	}
+	if got := readCount(); got != 1 {
+		t.Fatalf("detached handler invoked again: eventCount = %d, want 1", got)
+	}
+}
