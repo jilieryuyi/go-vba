@@ -141,15 +141,11 @@ func TestMapErrorKeepsPrimaryRuntimeErrorAcrossMultipleNestedCleanupErrors(t *te
 			t.Errorf("mapped error chain lost cause %v", cause)
 		}
 	}
-	var gotRollback, gotClose *HostError
-	if !errors.As(mapped, &gotRollback) || gotRollback.Source != rollback.Source {
-		t.Errorf("Rollback HostError not discoverable: %#v", gotRollback)
+	var gotRollback *HostError
+	if !errors.As(mapped, &gotRollback) || gotRollback != rollback {
+		t.Errorf("first cleanup HostError should remain discoverable: %#v", gotRollback)
 	}
-	if !errors.As(mapped, &gotClose) || gotClose.Source != rollback.Source {
-		// errors.As returns the first HostError; the Close error must still be
-		// reachable through the joined cause tree, not as the first match.
-		if !errors.Is(mapped, closeCause) {
-			t.Errorf("Close cleanup cause not discoverable: %#v", gotClose)
-		}
+	if !errors.Is(mapped, closeFailure) {
+		t.Error("later Close HostError is not discoverable through the joined cause tree")
 	}
 }
