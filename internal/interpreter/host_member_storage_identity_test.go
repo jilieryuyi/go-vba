@@ -440,3 +440,36 @@ func TestHostMemberLocationRevisionUsesArgumentSpecificSnapshot(t *testing.T) {
 	if second != 12 { t.Fatalf("revision for Item(Row:=2, Column:=4) = %d, want 12", second) }
 	if first == second { t.Fatal("different indexed locations unexpectedly share a Host revision") }
 }
+
+
+func TestHostMemberLocationSnapshotPairsValueAndRevision(t *testing.T) {
+	host := &testHostObject{
+		members: map[string]runtime.Variant{"value": runtime.Long(41)},
+		revisions: map[string]uint64{"value": 9},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cell, err := hostMemberCell(ctx, host, "Value")
+	if err != nil { t.Fatal(err) }
+	if cell.readDispatchSnapshot == nil {
+		t.Fatal("Host snapshot provider was not bound to the member proxy")
+	}
+	value, revision, err := cell.readDispatchSnapshot()
+	if err != nil { t.Fatalf("read atomic Host snapshot: %v", err) }
+	number, err := value.Int64()
+	if err != nil { t.Fatal(err) }
+	if number != 41 || revision != 9 {
+		t.Fatalf("atomic snapshot = (%d, %d), want (41, 9)", number, revision)
+	}
+
+	// A later Host write must be visible as a new pair, not mixed with the
+	// earlier value or revision.
+	if err := host.LetMember("value", runtime.Long(42)); err != nil { t.Fatal(err) }
+	value, revision, err = cell.readDispatchSnapshot()
+	if err != nil { t.Fatalf("read updated atomic Host snapshot: %v", err) }
+	number, err = value.Int64()
+	if err != nil { t.Fatal(err) }
+	if number != 42 || revision != 10 {
+		t.Fatalf("updated atomic snapshot = (%d, %d), want (42, 10)", number, revision)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
