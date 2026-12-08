@@ -1,3 +1,14 @@
+## Latest continuation — Host Property Get read-count regression
+
+- Added `TestByRefHostPropertyGetterIsNotRepeatedDuringArgumentBinding` to `internal/interpreter/host_member_test.go`.
+- It verifies a Host Property Get used as a ByRef l-value is not re-invoked by the callee's parameter preflight after a later argument expression changes the property.
+- Expected getter count: 1 during argument capture. Expected setter count: 1 from the later argument expression.
+- Commit: `bd1671f76ed16bf0c1e0b60c120fcd146e7a7460`.
+- Test remains unverified pending a functioning runner.
+- Next: inspect ByRef write-through after callee execution and host setter failure/handler interaction, without assuming Property Get/Let semantics beyond the adapter contract.
+
+---
+
 ## Latest continuation — ByRef dynamic-array rank refresh
 
 - Added `TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank` in `internal/interpreter/byref_argument_refresh_test.go`.
