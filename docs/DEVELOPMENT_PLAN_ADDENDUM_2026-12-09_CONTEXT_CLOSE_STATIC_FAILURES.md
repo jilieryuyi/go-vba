@@ -6,7 +6,7 @@ Date: 2026-12-09
 - [x] Prevent duplicate same-pass Close attempts for cross-registry shared Environments.
 - [x] Test failed shared aliases survive the first Close and are removed after retry.
 - [x] Test mixed successful/failed Static Environments retain only failed aliases.
-- [ ] Assert parent module/project Environment lifetime across failed Static cleanup and retry.
+- [x] Assert parent module Environment lifetime across failed Static cleanup and retry.
 - [ ] Test multi-module partial progress when a later Static scope fails.
 - [ ] Run focused tests, full suite, vet, and race validation.
 
