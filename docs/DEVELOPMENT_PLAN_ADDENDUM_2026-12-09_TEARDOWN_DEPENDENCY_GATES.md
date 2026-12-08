@@ -113,3 +113,13 @@ Date: 2026-12-09
 - [x] Add a frame-token prerequisite check before persistent LValue cleanup.
 - [x] Extend the partial-batch regression test to assert exactly one pending frame token after a partial failure and zero after retry.
 - [ ] Add explicit LValue snapshot tokens and Variant-to-Host-Lease edges; current phase barriers remain in place.
+
+
+## P10-19 continuation — Clone rollback dependency tokens
+
+- [x] Give Context-owned `PendingObjectReferenceCleanup` handles stable tokens under `context:clone-rollback`.
+- [x] Deduplicate token registration by cleanup-handle identity while preserving the retry queue.
+- [x] Complete/remove the token only after `Retry()` succeeds; failed retries retain the same token.
+- [x] Include pending clone tokens in the Variant-phase and overall teardown barriers.
+- [x] Extend Context clone rollback coverage to assert one pending token before retry and zero after successful retry.
+- [ ] Continue with Variant and LValue snapshot ownership; keep existing phase barriers until their handoffs are tokenized.
