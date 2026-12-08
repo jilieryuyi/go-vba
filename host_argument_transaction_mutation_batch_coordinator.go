@@ -78,3 +78,47 @@ func joinHostArgumentTransactionMutationBatchErrors(first, second error) error {
 	if second == nil { return first }
 	return errors.Join(first, second)
 }
+
+// RecordCommitDecision advances a fully Applied Prepared batch to the
+// irreversible CommitDecided state. It is deliberately separate from
+// RecoverPreparedBatch so callers cannot accidentally commit a partial batch.
+// The registry compare-and-transition is the final concurrency gate.
+func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDecision(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+) (HostArgumentTransactionResolution, HostArgumentTransactionMutationBatchAudit, error) {
+	if c == nil || isNilInterface(c.registry) || isNilInterface(c.manifestStore) || isNilInterface(c.receiptStore) {
+		return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, fmt.Errorf("%w: batch recovery coordinator is required", ErrInvalidHostArgumentTransaction)
+	}
+	if ctx == nil {
+		return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := request.Validate(); err != nil {
+		return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, err
+	}
+	audit, auditErr := AuditHostArgumentTransactionMutationBatch(ctx, c.registry, c.manifestStore, c.receiptStore, request)
+	if auditErr != nil {
+		return audit.Resolution, audit, auditErr
+	}
+	if audit.Resolution.State != HostArgumentTransactionResolutionPrepared {
+		return audit.Resolution, audit, fmt.Errorf("%w: commit decision requires Prepared; got %q", ErrInvalidHostArgumentTransactionState, audit.Resolution.State)
+	}
+	if audit.Progress.Status != HostArgumentTransactionMutationBatchApplied {
+		return audit.Resolution, audit, fmt.Errorf("%w: every mutation must be Applied before commit decision", ErrInvalidHostArgumentTransactionState)
+	}
+	decided, err := c.registry.CompareAndTransition(
+		request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "",
+	)
+	if err != nil {
+		return decided, audit, err
+	}
+	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, decided); err != nil {
+		return decided, audit, err
+	}
+	audit.Resolution = decided
+	return decided, audit, nil
+}
