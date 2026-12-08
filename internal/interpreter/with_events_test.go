@@ -1230,9 +1230,6 @@ func TestEventDispatchUsesStableSnapshotWhenHandlersMutateSubscriptions(t *testi
 	})
 	if err != nil { t.Fatalf("subscribe second handler: %v", err) }
 
-	if err := ctx.Execute(parseStatementsForContext("")); err != nil {
-		t.Fatalf("empty execution setup: %v", err)
-	}
 	if err := ctx.DeclareVariable("stableSnapshotSource", source); err != nil { t.Fatal(err) }
 	if err := ctx.Execute(parseStatementsForContext("stableSnapshotSource.Fire 1")); err != nil {
 		t.Fatalf("first event dispatch: %v", err)
