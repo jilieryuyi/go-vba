@@ -298,6 +298,17 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	return errors.Join(failures...)
 }
 
+func acquireHostByRefRecoveryLease(reference runtime.ArgumentReferenceRecoveryLease) (release func() error, err error) {
+	if reference == nil { return nil, nil }
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			release = nil
+			err = fmt.Errorf("Host ByRef recovery lease acquisition panicked: %v", recovered)
+		}
+	}()
+	return reference.AcquireArgumentRecoveryLease()
+}
+
 func releaseHostByRefRecoveryLease(release func() error) (err error) {
 	if release == nil { return nil }
 	defer func() {
@@ -2486,7 +2497,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						failureKind: HostByRefCompensationFailureWriteError,
 					}
 					if recoveryLease, ok := target.reference.(runtime.ArgumentReferenceRecoveryLease); ok {
-						release, leaseErr := recoveryLease.AcquireArgumentRecoveryLease()
+						release, leaseErr := acquireHostByRefRecoveryLease(recoveryLease)
 						if leaseErr != nil {
 							rollbackErrors = append(rollbackErrors, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", target.inputIndex+1, leaseErr))
 						} else if release == nil {
