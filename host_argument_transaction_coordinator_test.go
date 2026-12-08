@@ -43,8 +43,11 @@ func TestOperationCoordinatorDuplicateBeginDoesNotExecuteOrPublishTwice(t *testi
 	start := make(chan struct{})
 	stageEntered := make(chan struct{}, 1)
 	releaseStage := make(chan struct{})
-	results := make(chan HostArgumentTransactionResolution, callers)
-	errs := make(chan error, callers)
+	type callResult struct {
+		resolution HostArgumentTransactionResolution
+		err        error
+	}
+	results := make(chan callResult, callers)
 	var stageCalls atomic.Int32
 	var publishCalls atomic.Int32
 	var ready sync.WaitGroup
@@ -68,8 +71,7 @@ func TestOperationCoordinatorDuplicateBeginDoesNotExecuteOrPublishTwice(t *testi
 						return "coordinator-result-token", nil
 					}, nil
 				})
-			results <- resolution
-			errs <- executeErr
+			results <- callResult{resolution: resolution, err: executeErr}
 		}()
 	}
 	ready.Wait()
@@ -80,9 +82,9 @@ func TestOperationCoordinatorDuplicateBeginDoesNotExecuteOrPublishTwice(t *testi
 	// durable reservation and return without invoking their Stage callbacks.
 	for i := 0; i < callers-1; i++ {
 		select {
-		case executeErr := <-errs:
-			if !errors.Is(executeErr, ErrHostArgumentTransactionOperationAlreadyReserved) {
-				t.Fatalf("duplicate Execute error = %v, want already reserved", executeErr)
+		case result := <-results:
+			if !errors.Is(result.err, ErrHostArgumentTransactionOperationAlreadyReserved) {
+				t.Fatalf("duplicate Execute error = %v, want already reserved", result.err)
 			}
 		case <-stageEntered:
 			t.Fatal("more than one caller entered Stage")
@@ -92,14 +94,12 @@ func TestOperationCoordinatorDuplicateBeginDoesNotExecuteOrPublishTwice(t *testi
 	workers.Wait()
 
 	var committed HostArgumentTransactionResolution
-	for i := 0; i < callers; i++ {
-		resolution := <-results
-		executeErr := <-errs
-		if executeErr == nil {
-			committed = resolution
-		} else if !errors.Is(executeErr, ErrHostArgumentTransactionOperationAlreadyReserved) {
-			t.Fatalf("Execute error = %v, want nil or already reserved", executeErr)
+	for i := 0; i < 1; i++ {
+		result := <-results
+		if result.err != nil {
+			t.Fatalf("winning Execute error = %v", result.err)
 		}
+		committed = result.resolution
 	}
 	if stageCalls.Load() != 1 {
 		t.Fatalf("Stage calls = %d, want 1", stageCalls.Load())
