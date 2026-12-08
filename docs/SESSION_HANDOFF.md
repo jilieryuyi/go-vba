@@ -2312,3 +2312,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Devlog: `docs/DEVLOG_2026-12-09_MULTIPLE_BYREF_RECOVERY_RETRIES.md`.
 - Test commit: `26e4dabeb487adf7a0481271e47780bd78f9bd89`; devlog commit: `7803537402f22239dac916c4ae449ee2494023a0`.
 - Validation remains pending a successful Go 1.23 runner execution.
+
+
+## P10-3 continuation — retry callback panic containment (2026-12-09)
+
+- `RetryHostByRefCompensation` now converts Host `Write` callback panics into `HostByRefCompensationPanicError`, preserving the argument index and panic value. The pending queue remains unchanged on panic and the retry guard is released.
+- Added `TestHostClassByRefCompensationRetryContainsCallbackPanic`: callback panic is surfaced as a typed error, pending count remains one, and a subsequent retry succeeds.
+- Devlog: `docs/DEVLOG_2026-12-09_BYREF_RETRY_PANIC_CONTAINMENT.md`.
+- Implementation commit: `44ac1cbfb7c14a5d1f1ab1246317abbd4cb1a650`; test commit: `9537ba40339cea5eab223fe3134c36c86f449b09`; devlog commit: `f967c983c0cb0484a347fc93f6f72ca4c2d36c0b`.
+- Important adapter contract: a panic may occur after a Host has applied a write. The retained restore must be idempotent or reconciled before retry; panic containment does not prove the callback had no side effects.
+- Validation remains pending successful Go 1.23 CI execution.
