@@ -1,3 +1,10 @@
+## 2026-12-08 — Nested duplicate ByRef aliases through Property Set
+
+- [x] Cover duplicate indexed ByRef actuals forwarded through an additional procedure frame, with caller Resume Next after a raised error.
+- [x] Assert the implicit Property Set assigned-object parameter remains ByVal and does not mutate the caller's object variable.
+- [ ] Run focused and full interpreter suites on an allocated Go runner; current CI infrastructure has not executed steps.
+- [ ] Continue the argument-binding matrix audit before declaring nested property setter alias semantics complete.
+
 ## 2026-12-08 — Nested duplicate ByRef alias through Property Let
 
 - [x] Cover the same caller variable supplied to two ByRef Property Let index parameters and forwarded through another procedure frame; sequential mutations prove shared alias identity even when the inner procedure raises an error handled by caller Resume Next.
