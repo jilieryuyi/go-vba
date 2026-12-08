@@ -81,7 +81,10 @@ func TestMutationBatchManifestRejectsChecksumCorruption(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	encoded := string(data)
 	if !strings.Contains(encoded, "checksum") { t.Fatalf("manifest is not stored in a checksummed envelope: %s", encoded) }
-	encoded = strings.Replace(encoded, "checksum", "checksuMx", 1)
+	checksumValue := strings.Index(encoded, `"checksum":"`)
+	if checksumValue < 0 { t.Fatalf("checksum field missing: %s", encoded) }
+	checksumValue += len(`"checksum":"`)
+	if encoded[checksumValue] == '0' { encoded = encoded[:checksumValue] + "1" + encoded[checksumValue+1:] } else { encoded = encoded[:checksumValue] + "0" + encoded[checksumValue+1:] }
 	if err := os.WriteFile(matches[0], []byte(encoded), 0600); err != nil { t.Fatal(err) }
 	if _, err := store.LoadBatchManifest(ctx, request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestCorrupt) {
 		t.Fatalf("corrupt manifest error=%v; want corruption sentinel", err)
