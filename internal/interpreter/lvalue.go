@@ -213,7 +213,7 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 	if !canRead || (!canLet && !canLetWithOutcome && !canSet && !canSetWithOutcome) {
 		return nil, fmt.Errorf("%w: object default member does not expose matching Get and assignment capabilities", ErrUnsupportedMember)
 	}
-	indices, err := context.evaluateIndexedArguments(arguments)
+	evaluated, indices, err := context.evaluateDefaultMemberArguments(arguments)
 	if err != nil {
 		return nil, err
 	}
@@ -229,6 +229,11 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 		name: "(default member)",
 		referenceIdentity: externalPropertyReferenceIdentity(object, nil, "(default member)", identityArguments),
 		readValue: func() (runtime.Variant, error) {
+			if referenceInvoker, ok := object.(runtime.DefaultMemberInvokerWithArgumentReferences); ok {
+				args := make([]runtime.NamedArgument, len(evaluated))
+				for i, argument := range evaluated { args[i] = runtime.NamedArgument{Value: copied[i], Reference: argument.Reference} }
+				return referenceInvoker.InvokeDefaultWithArgumentReferences(args)
+			}
 			return invoker.InvokeDefault(copied)
 		},
 		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
@@ -305,10 +310,9 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 		var reference runtime.ArgumentReference
 		if identifier, ok := argument.Value.(*ast.IdentifierExpression); ok && identifier != nil {
 			if cell, err := c.findVisibleVariable(identifier.Name); err == nil {
-				if cell.constant { return nil, nil, fmt.Errorf("%w: default-member ByRef argument %d is constant", ErrUnsupportedArgument, i+1) }
 				value, err = cell.currentValue()
 				if err != nil { return nil, nil, err }
-				reference = &defaultMemberCellArgumentReference{cell: cell}
+				if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 			} else if !errors.Is(err, ErrUnknownVariable) {
 				return nil, nil, err
 			} else {
@@ -355,7 +359,7 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 	}
 	copied := make([]runtime.NamedArgument, len(evaluated))
 	for i, argument := range evaluated {
-		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i]}
+		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i], Reference: argument.Reference}
 	}
 	return &variable{
 		name: "(named default member)",
