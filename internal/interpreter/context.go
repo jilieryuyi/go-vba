@@ -7,6 +7,8 @@ import (
 	"math/rand"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -252,6 +254,9 @@ type moduleRuntime struct {
 }
 
 type EvaluationContext struct {
+	// Proxy revisions are shared by reconstructed l-values that identify the same Host storage.
+	proxyRevisionMu sync.Mutex
+	proxyRevisions map[any]*atomic.Uint64
 	closing                  bool
 	closed                   bool
 	closeActive              bool
@@ -323,9 +328,31 @@ type EvaluationContext struct {
 	lastRandom               float32
 }
 
+
+// sharedProxyRevision returns the revision counter for a stable Host l-value
+// identity. The registry is scoped to the EvaluationContext, so identities
+// cannot leak across independent interpreter sessions.
+func (c *EvaluationContext) sharedProxyRevision(identity any) *atomic.Uint64 {
+	if c == nil || identity == nil {
+		return nil
+	}
+	c.proxyRevisionMu.Lock()
+	defer c.proxyRevisionMu.Unlock()
+	if c.proxyRevisions == nil {
+		c.proxyRevisions = make(map[any]*atomic.Uint64)
+	}
+	if revision := c.proxyRevisions[identity]; revision != nil {
+		return revision
+	}
+	revision := &atomic.Uint64{}
+	c.proxyRevisions[identity] = revision
+	return revision
+}
+
 func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	variables := NewEnvironment()
 	context := &EvaluationContext{
+		proxyRevisions: make(map[any]*atomic.Uint64),
 		Options:             options,
 		Variables:           variables,
 		rootVariables:       variables,
