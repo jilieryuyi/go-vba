@@ -6749,3 +6749,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Omit the Optional index in positional and named calls, including explicit and With receivers; assert the Host receives the default value for both Get and Put.
 - [ ] Cover omitted middle Optional arguments followed by later named arguments and verify both source-order evaluation and final parameter-slot mapping.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites with readable runner logs.
+
+
+## 2026-12-08 — omitted middle Optional external argument
+
+- [x] Add a registered external method regression for a required / Optional-defaulted / required signature.
+- [x] Verify `obj.Probe(11, last:=33)` preserves the omitted middle argument as Missing with default 17 and maps the later named argument into the correct signature slot.
+- [ ] Extend omitted-middle Optional mapping to indexed Property Get/Let/Set signatures.
+- [ ] Verify named index expressions preserve source evaluation order while Automation arguments are arranged in signature order.
+- [ ] Obtain readable CI logs and execute focused/full Go 1.23 tests on Linux and Windows.
