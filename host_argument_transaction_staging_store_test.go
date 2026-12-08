@@ -137,3 +137,41 @@ func TestRecoveryCoordinatorLoadsStoredPayloadAfterWALReopen(t *testing.T) {
 	}
 	if publishCalls.Load() != 1 { t.Fatalf("publish calls = %d, want 1", publishCalls.Load()) }
 }
+
+
+func TestFileTransactionStagingStoreRejectsOperationFingerprintMismatch(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(t.TempDir(), "staging"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "staging-fingerprint-binding")
+	if err := store.Save(context.Background(), request, []byte("bound payload")); err != nil { t.Fatal(err) }
+
+	input := HostArgumentTransactionFingerprintInput{
+		CoordinatorIdentity: request.CoordinatorIdentity,
+		DomainIdentity: request.DomainIdentity,
+		OperationKind: request.OperationKind,
+		Locations: append([]HostArgumentLocation(nil), request.Locations...),
+		Metadata: []byte("module=Module1;procedure=DifferentProcedure"),
+	}
+	conflicting, err := NewHostArgumentTransactionOperationRequest(request.OperationID, input)
+	if err != nil { t.Fatal(err) }
+	if _, err := store.Load(context.Background(), conflicting); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("Load with mismatched fingerprint error = %v, want fingerprint mismatch", err)
+	}
+	if err := store.Save(context.Background(), conflicting, []byte("attacker payload")); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("Save with mismatched fingerprint error = %v, want fingerprint mismatch", err)
+	}
+}
+
+func TestFileTransactionStagingStoreHonorsCanceledContext(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(t.TempDir(), "staging"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "staging-canceled-context")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := store.Save(ctx, request, []byte("never-written")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Save error = %v, want context canceled", err)
+	}
+	if _, err := store.Load(ctx, request); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Load error = %v, want context canceled", err)
+	}
+}
