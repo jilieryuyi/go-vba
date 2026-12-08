@@ -1,3 +1,10 @@
+## 2026-12-08 — Default evaluation order
+
+- [x] Add side-effect test for explicit arguments preceding omitted Optional defaults.
+- [x] Verify defaults evaluate once each in declaration order.
+- [ ] Confirm the documented order against Microsoft VBA compatibility references/behavior.
+- [ ] Add nested error-path tests for failures during later defaults and nested ByRef callees.
+
 ## 2026-12-08 — Nested forwarding matrix update
 
 - [x] Property Let nested Optional ByRef default forwarding.
