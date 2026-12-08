@@ -68,3 +68,10 @@ The current code has three distinct coordination domains; they must not be confl
 Do not solve the remaining gap by holding `dispatchMu` around all `assignValue` callbacks: proxy writes, object AddRef/Release, and Host setters may re-enter interpreter code. A broad lock held across those callbacks can deadlock nested operations. The next implementation must separate callback-free state reservation/publication from callback execution and explicitly represent an in-flight write/cleanup obligation.
 
 The existing Environment batch lease provides an atomic validation/write boundary only for references participating in that dispatch batch. It is not a global transaction over arbitrary VBA assignments, array metadata, class fields, or Host proxy callbacks.
+
+
+### Typed Host ByRef storage identity
+
+Class Host invocation now uses `hostArgumentStorageIdentity` as the comparable key for preflight type validation, reference snapshot deduplication, and staged alias grouping. The key has separate variants for adapter-declared identity and positional fallback. This removes the prior string-prefix namespace convention and ensures that an adapter identity such as `argument:0` cannot collide with the legacy positional slot zero. Adapter identity is captured once per supplied ByRef parameter and reused throughout that invocation.
+
+The descriptor is invocation-local: it is not a process-wide storage ID, does not establish cross-invocation locking, and does not replace the adapter contract that an identity string must remain stable and uniquely identify one physical location within its intended scope. Tests cover namespace separation, equal-key grouping, distinct adapter locations, and independent legacy references.
