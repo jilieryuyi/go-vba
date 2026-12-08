@@ -186,6 +186,15 @@ type DefaultMemberSetWriterWithOutcome interface {
 // ArgumentReference exposes caller-owned storage to a ByRef VBA parameter.
 // Read returns the current value; Write stores the value after VBA type and
 // assignment validation has been applied by the interpreter.
+//
+// The interpreter may retain the exact reference object after an invocation
+// when a Host ByRef compensation write fails. In that case the adapter must
+// keep this reference usable and bound to the same logical storage location
+// until the pending compensation is resolved. Rebinding a retained wrapper to
+// another location can redirect a later recovery write. Adapters that cannot
+// provide this lifetime guarantee should use a reference object whose target
+// is immutable for its entire lifetime and manage the underlying storage
+// lifetime independently.
 type ArgumentReference interface {
 	Read() (Variant, error)
 	Write(Variant) error
