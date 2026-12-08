@@ -18001,3 +18001,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Verifies the registered typelib signature reaches one PropertyPutRef dispatch in declaration order, including Missing/default metadata, DISPID_PROPERTYPUT value marking, and the assigned object's identity.
 - Commit: `08278855ea7d3873e1c79744d1cabb6ca2ccc652`.
 - The test is committed but not yet verified by execution; Actions currently terminate before test steps.
+
+
+## 2026-12-08 continuation — nested receiver evaluation
+
+- Added an interpreter regression for a two-level receiver chain: `Set root.Child.Child.Item = child`.
+- Asserts both intermediate Host getters execute exactly once and the final external setter receives one PropertyPutRef request with the original object reference.
+- Commit: `931341cd7999ca3ae1c1a4b7d3df4c4c3899cec9`.
+- Execution status: committed, awaiting a functioning Go test runner; current Actions failure occurs before job steps.
