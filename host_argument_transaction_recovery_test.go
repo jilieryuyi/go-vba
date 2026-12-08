@@ -39,13 +39,13 @@ func (f *recoveryLookupFixture) ResolveHostArgumentTransaction(
 func TestHostArgumentTransactionOperationRequestLookupIsReadOnly(t *testing.T) {
 	id, err := NewHostArgumentTransactionOperationID("lookup-operation")
 	if err != nil { t.Fatal(err) }
-	fingerprint := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	request := HostArgumentTransactionOperationRequest{
-		OperationID:id, CoordinatorIdentity:"coordinator", DomainIdentity:"workbook",
-		OperationKind:"invoke", Locations:[]HostArgumentLocation{
-			{identity:"sheet1!A1", handle:"opaque"},
-		}, Fingerprint:fingerprint,
-	}
+	location := HostArgumentLocation{identity:"sheet1!A1", handle:"opaque"}
+	request, err := NewHostArgumentTransactionOperationRequest(id, HostArgumentTransactionFingerprintInput{
+		CoordinatorIdentity:"coordinator", DomainIdentity:"workbook", OperationKind:"invoke",
+		Locations:[]HostArgumentLocation{location},
+	})
+	if err != nil { t.Fatal(err) }
+	fingerprint := request.Fingerprint
 	fixture := &recoveryLookupFixture{resolution:HostArgumentTransactionResolution{
 		State:HostArgumentTransactionResolutionCommitDecided,
 		OperationID:id, Fingerprint:fingerprint, CommitDecisionRecorded:true,
@@ -63,12 +63,13 @@ func TestHostArgumentTransactionOperationRequestLookupIsReadOnly(t *testing.T) {
 func TestHostArgumentTransactionOperationRequestLookupHandlesPanicAndCancellation(t *testing.T) {
 	id, err := NewHostArgumentTransactionOperationID("lookup-operation")
 	if err != nil { t.Fatal(err) }
-	fingerprint := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-	request := HostArgumentTransactionOperationRequest{
-		OperationID:id, CoordinatorIdentity:"coordinator", DomainIdentity:"workbook",
-		OperationKind:"invoke", Locations:[]HostArgumentLocation{{identity:"sheet1!A1", handle:"opaque"}},
-		Fingerprint:fingerprint,
-	}
+	location := HostArgumentLocation{identity:"sheet1!A1", handle:"opaque"}
+	request, err := NewHostArgumentTransactionOperationRequest(id, HostArgumentTransactionFingerprintInput{
+		CoordinatorIdentity:"coordinator", DomainIdentity:"workbook", OperationKind:"invoke",
+		Locations:[]HostArgumentLocation{location},
+	})
+	if err != nil { t.Fatal(err) }
+	fingerprint := request.Fingerprint
 	fixture := &recoveryLookupFixture{resolution:HostArgumentTransactionResolution{
 		State:HostArgumentTransactionResolutionUnknown, OperationID:id, Fingerprint:fingerprint,
 	}}
