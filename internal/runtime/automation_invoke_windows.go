@@ -383,17 +383,29 @@ func copyNativeEXCEPINFO(value *nativeEXCEPINFOLayout) (*AutomationExceptionInfo
 	source, sourceErr := copyNativeBSTR(value.bstrSource)
 	description, descriptionErr := copyNativeBSTR(value.bstrDescription)
 	helpFile, helpErr := copyNativeBSTR(value.bstrHelpFile)
-	if sourceErr != nil || descriptionErr != nil || helpErr != nil {
-		return nil, errors.Join(sourceErr, descriptionErr, helpErr)
-	}
-	return &AutomationExceptionInfo{
+	// Preserve scalar EXCEPINFO fields and every BSTR that could be copied.
+	// A single malformed/unreadable BSTR must not erase independent server
+	// diagnostics that were already available to the caller.
+	info := &AutomationExceptionInfo{
 		WCode:       value.wCode,
 		Source:      source,
 		Description: description,
 		HelpFile:    helpFile,
 		HelpContext: value.dwHelpContext,
 		SCODE:       value.scode,
-	}, nil
+	}
+	return info, errors.Join(
+		wrapNativeEXCEPINFOFieldError("Source", sourceErr),
+		wrapNativeEXCEPINFOFieldError("Description", descriptionErr),
+		wrapNativeEXCEPINFOFieldError("HelpFile", helpErr),
+	)
+}
+
+func wrapNativeEXCEPINFOFieldError(field string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("copy EXCEPINFO %s BSTR: %w", field, err)
 }
 
 func clearNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
