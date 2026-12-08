@@ -305,3 +305,50 @@ func TestResolveExternalDefaultMemberUsesQualifiedCrossLibraryInterface(t *testi
 		t.Fatalf("resolved default member = %#v, want ICollection.Item from referenced library", got)
 	}
 }
+
+
+func TestResolveExternalDefaultMemberUsesImplementedInterfaceDefaultFlag(t *testing.T) {
+	model, _ := project.New("DefaultFlagConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-FLAG-ONLY}", Version: "1.0", LCID: "0"},
+		Name: "DefaultFlagOnly",
+		Types: []typelib.Type{
+			{
+				Name: "ICollection", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{
+					Name: "Item", Kind: typelib.MemberProperty,
+					InvokeKind: typelib.InvokePropertyGet, DefaultMember: true,
+					DISPID: 0, HasDISPID: true, ReturnType: "Variant",
+				}},
+			},
+			{
+				Name: "WidgetClass", Kind: typelib.KindCoClass,
+				// Deliberately leave DefaultInterface and DefaultInterfaceRef
+				// unset: IMPLTYPEFLAG_FDEFAULT is the only source of truth.
+				ImplementedInterfaces: []typelib.ImplementedInterface{{
+					Reference: typelib.TypeReference{Name: "ICollection"},
+					Default: true,
+				}},
+			},
+		},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := scopes.ResolveExternalDefaultMember("Main", "WidgetClass", typelib.InvokePropertyGet)
+	if err != nil {
+		t.Fatalf("resolve default member from implemented-interface flags: %v", err)
+	}
+	if got.ExternalType == nil || got.ExternalType.Name != "ICollection" ||
+		got.ExternalMember == nil || got.ExternalMember.Name != "Item" {
+		t.Fatalf("resolved default member = %#v, want ICollection.Item", got)
+	}
+}
