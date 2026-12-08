@@ -365,6 +365,16 @@ func (c *EvaluationContext) Close() error {
 		len(c.pendingLValueCleanup) > 0 {
 		result = errors.Join(result, errors.New("cleanup obligations were registered during context teardown; call Close again"))
 	}
+	// Class_Terminate executes user code. A callback can construct a new
+	// instance after the teardown snapshot was taken. Do not discard the
+	// registry and mark the context closed while such an instance is alive;
+	// a subsequent Close takes a fresh snapshot and disposes it.
+	if len(c.classInstances) > 0 {
+		result = errors.Join(result, fmt.Errorf(
+			"%d class instance(s) remain registered after context teardown; call Close again",
+			len(c.classInstances),
+		))
+	}
 	if result != nil {
 		// Keep the context sealed against new work. A subsequent Close retries
 		// only the resources that remain attached after successful cleanup.
