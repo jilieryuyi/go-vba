@@ -182,3 +182,29 @@ func TestEnvironmentDispatchReferenceWriteLeaseCloseIsIdempotent(t *testing.T) {
 		t.Fatalf("Environment Close after idempotent lease release: %v", err)
 	}
 }
+
+
+func TestEnvironmentDispatchWriteLeaseRejectsReentrantCloseFromHostRelease(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentCloseReentrantState{}
+	initial := &environmentCloseReentrantObject{state: state}
+	initial.onClose = func() {
+		state.nestedErr = env.Close()
+	}
+	if err := env.Declare("resource", runtime.ObjectValue(initial), false); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := env.DispatchReference("resource")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ref.Write(runtime.ObjectValue(&environmentCloseReentrantObject{state: state})); err != nil {
+		t.Fatalf("write replacement under dispatch lease: %v", err)
+	}
+	if !errors.Is(state.nestedErr, ErrEnvironmentClosing) {
+		t.Fatalf("reentrant Close from Host Release = %v, want ErrEnvironmentClosing", state.nestedErr)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("final Environment Close: %v", err)
+	}
+}
