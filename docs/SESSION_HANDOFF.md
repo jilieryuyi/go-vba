@@ -272,3 +272,13 @@
 - Test fixture repair commits: `e2638b5eef9111465b55a2fb76f63e6a1be274c6`, `fba830e81bb59e3be62c9a81b952935e1bbd64bf`, `d2e5147e74537b6278cad74bfd8ed614fe60feb2`.
 - Validation is still unverified. GitHub Actions jobs continue to fail before runner assignment (`runner_id=0`, no steps); rerunning the failed jobs did not resolve it. Do not report tests as passing until an actual runner executes them.
 - Next: diagnose repository Actions runner/service configuration and review the regression fixture against existing lifecycle test conventions before adding more concurrency work.
+
+
+## Latest continuation — Automation event ByRef staging contract
+
+- Added table-driven regression coverage in `internal/interpreter/automation_event_identity_test.go`: `TestAutomationEventStagingOnlyCreatesWritableReferencesForPresentByRefArguments`.
+- The test verifies staged argument references are created only for present VBA ByRef parameters with host-side ByReference=true and direction `out` or `inout`; it rejects ByVal, Missing Optional, input-only, and host non-reference cases.
+- Inspection confirmed `automationEventStagedReferences` already applies these eligibility checks, matching `writeBackAutomationEventArguments`. This change adds explicit regression protection; it does not claim a runtime bug fix.
+- Commits: `0447157b829a3db00b52204eea6c96c87534fae1` (test), `7f689b1b17259caa6a8580afb5a59422d5638b84` (AST type correction).
+- CI run `47967186420` still fails before runner assignment: both jobs have `runner_id=0` and empty steps. No Go formatting, compile, test, race, or vet command has run in CI; no local Go execution is available in this workflow.
+- Next: keep expanding Automation event contract coverage around ByRef alias groups, direction semantics, and stale dispatch references; separately resolve Actions runner provisioning rather than modifying test commands to mask infrastructure failure.
