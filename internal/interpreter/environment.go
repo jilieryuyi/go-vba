@@ -792,6 +792,29 @@ func (e *Environment) Close() error {
 	return result
 }
 
+// retainLValueSnapshot attaches one persistent indexed-argument snapshot to
+// this Environment and registers its cleanup dependency at acquisition time.
+// The token and Variant are appended together so a later Close retry preserves
+// the exact obligation identity rather than manufacturing it during teardown.
+func (e *Environment) retainLValueSnapshot(value runtime.Variant) error {
+	if e == nil {
+		return ErrEnvironmentClosing
+	}
+	if e.closed || e.closing {
+		return ErrEnvironmentClosing
+	}
+	if e.cleanupDependencies == nil {
+		e.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	token, err := e.cleanupDependencies.Register("environment:lvalue-snapshot")
+	if err != nil {
+		return fmt.Errorf("register indexed l-value cleanup dependency: %w", err)
+	}
+	e.lvalueCleanup = append(e.lvalueCleanup, value)
+	e.lvalueCleanupTokens = append(e.lvalueCleanupTokens, token)
+	return nil
+}
+
 // normalizeFixedLengthString applies VBA fixed-width String storage semantics.
 // The declared width is measured in UTF-16 code units, not UTF-8 bytes or runes.
 func normalizeFixedLengthString(value runtime.Variant, length int) (runtime.Variant, error) {
