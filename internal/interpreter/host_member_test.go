@@ -3729,6 +3729,8 @@ type indexedPropertyEvaluationOrderHost struct {
 	sequence []int64
 	getIndices [][]int64
 	putIndices [][]int64
+	getOptional []int64
+	putOptional []int64
 	putValues []int64
 	putErr error
 	getErr error
@@ -3756,13 +3758,23 @@ func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.D
 		switch request.InvokeKind {
 		case runtime.DispatchInvokePropertyGet:
 			host.getIndices = append(host.getIndices, indices)
+			if len(request.Arguments) > 2 {
+				optional, err := request.Arguments[2].Value.Int64()
+				if err != nil { return runtime.Variant{}, err }
+				host.getOptional = append(host.getOptional, optional)
+			}
 			if host.getErr != nil {
 				return runtime.Variant{}, host.getErr
 			}
 			return runtime.Long(77), nil
 		case runtime.DispatchInvokePropertyPut:
 			host.putIndices = append(host.putIndices, indices)
-			if len(request.Arguments) < 3 { return runtime.Variant{}, fmt.Errorf("Item Put requires index and value arguments") }
+			if len(request.Arguments) > 3 {
+				optional, err := request.Arguments[2].Value.Int64()
+				if err != nil { return runtime.Variant{}, err }
+				host.putOptional = append(host.putOptional, optional)
+			}
+			if len(request.Arguments) < 4 { return runtime.Variant{}, fmt.Errorf("Item Put requires indexes and value arguments") }
 			value, err := request.Arguments[len(request.Arguments)-1].Value.Int64()
 			if err != nil { return runtime.Variant{}, err }
 			host.putValues = append(host.putValues, value)
@@ -3822,8 +3834,17 @@ func TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder(t *testing.
 				Name: "IndexedPropertyEvaluationOrder",
 				Types: []typelib.Type{{Name: "IIndexedPropertyEvaluationOrderHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
 					{Name: "NextIndex", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "marker", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
-					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
-					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{
+						{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "layer", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(5)},
+					}, ReturnType: "Long"},
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{
+						{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+						{Name: "layer", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(5)},
+						{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+					}},
 				}}},
 			}
 			for i := range library.Types[0].Members {
@@ -3850,6 +3871,12 @@ func TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder(t *testing.
 				t.Fatalf("Property Get index arguments = %v, want %v", host.getIndices, testCase.wantGetIndices)
 			}
 			if len(host.putValues) != 1 || host.putValues[0] != 99 { t.Fatalf("Property Put values = %v, want [99]", host.putValues) }
+			if !equalInt64Values(host.getOptional, []int64{5}) {
+				t.Fatalf("omitted optional Get index = %v, want default [5]", host.getOptional)
+			}
+			if !equalInt64Values(host.putOptional, []int64{5}) {
+				t.Fatalf("omitted optional Put index = %v, want default [5]", host.putOptional)
+			}
 			if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 		})
 	}
