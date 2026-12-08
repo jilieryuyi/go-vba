@@ -796,3 +796,54 @@ func TestEnvironmentDispatchReferenceRejectsAutomationWriteBackAfterScopeClose(t
 		t.Fatalf("write-back outcome = %s, want bound after rejected preflight", status.Outcome)
 	}
 }
+
+
+func TestEnvironmentDispatchReferencePreservesDuplicateByRefAliasesThroughWriteBack(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("counter", runtime.Long(4), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := env.Close(); err != nil { t.Errorf("close environment: %v", err) }
+	}()
+	first, err := env.DispatchReference("counter")
+	if err != nil { t.Fatal(err) }
+	second, err := env.DispatchReference("COUNTER")
+	if err != nil { t.Fatal(err) }
+	parameters := []typelib.Parameter{
+		{Name: "left", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+		{Name: "right", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+	}
+	member := typelib.Member{
+		Name: "Swap", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+		Parameters: parameters,
+	}
+	request, err := BuildExternalDispatchRequest(
+		&semantic.BoundExternalMember{Member: member},
+		[]semantic.BoundExternalArgument{
+			{Parameter: parameters[0], Value: runtime.Long(4), Reference: first},
+			{Parameter: parameters[1], Value: runtime.Long(4), Reference: second},
+		},
+	)
+	if err != nil { t.Fatalf("build aliased dispatch request: %v", err) }
+	set, err := runtime.BindAutomationDispatchReferences(
+		request.Arguments,
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4, runtime.AutomationVTI4},
+	)
+	if err != nil { t.Fatalf("bind aliased Automation references: %v", err) }
+	if len(set.Bindings()) != 1 || set.ByArgument[0] != set.ByArgument[1] {
+		t.Fatalf("duplicate ByRef arguments did not share one binding: bindings=%d, slots=(%p,%p)",
+			len(set.Bindings()), set.ByArgument[0], set.ByArgument[1])
+	}
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{
+		VARTYPE: runtime.AutomationVTI4, Value: int32(88),
+	}); err != nil {
+		t.Fatalf("stage aliased Automation result: %v", err)
+	}
+	if err := set.WriteBack(); err != nil { t.Fatalf("write back aliased result: %v", err) }
+	stored, err := env.Get("counter")
+	if err != nil { t.Fatal(err) }
+	if got, _ := stored.Int64(); got != 88 {
+		t.Fatalf("aliased caller variable = %d, want 88", got)
+	}
+}
