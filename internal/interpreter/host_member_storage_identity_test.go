@@ -42,7 +42,20 @@ func TestExternalPropertyReferenceIdentityForIndexedHostMembers(t *testing.T) {
 	}
 }
 
-func TestExternalPropertyReferenceIdentityFallsBackForNonComparableReceivers(t *testing.T) {
+type sliceBackedHostObject []int
+
+func (sliceBackedHostObject) HostObjectIdentity() string { return "host-object-42" }
+
+func TestExternalPropertyReferenceIdentityUsesExplicitNonComparableHostIdentity(t *testing.T) {
+	receiver := runtime.Object(sliceBackedHostObject{1, 2, 3})
+	first := externalPropertyReferenceIdentity(receiver, nil, "Item", nil)
+	repeated := externalPropertyReferenceIdentity(receiver, nil, "item", nil)
+	if first == nil || first != repeated {
+		t.Fatalf("explicit non-comparable Host identity did not stabilize member identity: %#v / %#v", first, repeated)
+	}
+}
+
+func TestExternalPropertyReferenceIdentityFallsBackWithoutHostIdentity(t *testing.T) {
 	receiver := runtime.Object([]int{1, 2, 3})
 	if identity := externalPropertyReferenceIdentity(receiver, nil, "Item", nil); identity != nil {
 		t.Fatalf("non-comparable receiver identity = %#v, want nil fallback", identity)
