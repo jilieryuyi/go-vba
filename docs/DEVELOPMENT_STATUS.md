@@ -17484,3 +17484,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Code commit: `cdfe04a6febe5ede003fc77925d04e80f0f045e7`. Handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_CREATED_IN_TERMINATE.md`.
 - No local compilation, tests, or gofmt verification were performed; CI validation is pending.
 
+## 2026-12-08 continuation — module Static alias-safe reset
+
+- Updated `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` to process registry entries deterministically and close shared Environment pointers once per reset pass.
+- Cleanup failures retain every alias to the failed Environment; a later reset retries it and removes all aliases after success.
+- Added tests for duplicate aliases within one module and one shared Environment referenced by multiple modules, including failed cleanup and retry.
+- Runtime commit: `be44e4b052fbde13abff3c5f5e548340916ac531`; tests: `348767c44cf4bc57c4787d471de0f6fe75172c8a`.
+- Handoff: `docs/SESSION_HANDOFF_2026-12-08_MODULE_STATIC_ALIAS_RESET.md`.
+- No local Go compilation, tests, or gofmt were performed; CI validation remains pending.
+
