@@ -3548,8 +3548,6 @@ func TestHostDefaultMemberUDTByRefDispatchFailureAllowsContextReuse(t *testing.T
 }
 
 
-// UDT scalar fields and UDT array-field elements must remain live ByRef
-// locations when forwarded through a Host default-member invocation.
 // UDT l-values must keep their storage identity when forwarded through a
 // VBA procedure activation and then across the Host default-member boundary.
 func TestHostDefaultMemberUDTByRefReferencesSurviveProcedureForwarding(t *testing.T) {
@@ -3610,6 +3608,8 @@ func TestHostDefaultMemberUDTByRefReferencesSurviveProcedureForwarding(t *testin
 }
 
 
+// UDT scalar fields and UDT array-field elements must remain live ByRef
+// locations when forwarded through a Host default-member invocation.
 func TestHostDefaultMemberInvocationForwardsUDTFieldAndArrayElementByRefReferences(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(94)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
