@@ -36,6 +36,7 @@ const (
 	cleanupOwnerTransaction = "context:transaction"
 	cleanupOwnerEnvironment = "context:environment"
 	cleanupOwnerProcedureFrame = "context:procedure-frame"
+	cleanupOwnerCloneRollback = "context:clone-rollback"
 )
 
 // trackCleanupObligation binds a retry callback to one stable dependency token.
@@ -95,6 +96,24 @@ func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() 
 		token.Complete()
 		return nil
 	}
+}
+
+func (c *EvaluationContext) retainPendingCloneCleanup(cleanup *runtime.PendingObjectReferenceCleanup) {
+	if c == nil || cleanup == nil {
+		return
+	}
+	if c.cloneCleanupTokens == nil {
+		c.cloneCleanupTokens = make(map[*runtime.PendingObjectReferenceCleanup]*CleanupDependencyToken)
+	}
+	if c.cloneCleanupTokens[cleanup] == nil {
+		if c.cleanupDependencies == nil {
+			c.cleanupDependencies = NewCleanupDependencyRegistry()
+		}
+		if token, err := c.cleanupDependencies.Register(cleanupOwnerCloneRollback); err == nil {
+			c.cloneCleanupTokens[cleanup] = token
+		}
+	}
+	c.pendingCloneCleanup = append(c.pendingCloneCleanup, cleanup)
 }
 
 func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) {
@@ -292,7 +311,8 @@ func (c *EvaluationContext) hasPendingCleanupBeforeClone() bool {
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeVariant() bool {
-	return c != nil && (c.hasPendingExternalCleanup() || len(c.pendingCloneCleanup) > 0)
+	return c != nil && (c.hasPendingExternalCleanup() || len(c.pendingCloneCleanup) > 0 ||
+		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0))
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeFrame() bool {
@@ -443,6 +463,10 @@ func (c *EvaluationContext) Close() error {
 		}
 		if err := cleanup.Retry(); err != nil {
 			return fmt.Errorf("retry failed clone transaction cleanup: %w", err)
+		}
+		if token := c.cloneCleanupTokens[cleanup]; token != nil {
+			token.Complete()
+			delete(c.cloneCleanupTokens, cleanup)
 		}
 		return nil
 	})
