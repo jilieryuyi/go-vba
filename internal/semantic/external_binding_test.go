@@ -265,6 +265,39 @@ func TestBindArgumentsPreservesExplicitMissingForOptionalParameter(t *testing.T)
 	}
 }
 
+func TestBindArgumentsPreservesExplicitOptionalByRefAlias(t *testing.T) {
+	bound := &BoundExternalMember{Member: typelib.Member{
+		Name: "Mutate", InvokeKind: typelib.InvokeMethod,
+		Parameters: []typelib.Parameter{{Name: "value", Type: "Long", Optional: true, ByReference: true}},
+	}}
+	callerStorage := new(int)
+	*callerStorage = 42
+
+	slots, err := bound.BindArguments([]ExternalArgument{{
+		Value: int64(7), Reference: callerStorage,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(slots) != 1 || slots[0].Missing || slots[0].Value != int64(7) ||
+		slots[0].Reference != callerStorage {
+		t.Fatalf("explicit Optional ByRef alias was not preserved: %#v", slots)
+	}
+	*callerStorage = 99
+	if *slots[0].Reference.(*int) != 99 {
+		t.Fatal("bound explicit ByRef reference no longer aliases caller storage")
+	}
+
+	omitted, err := bound.BindArguments(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(omitted) != 1 || !omitted[0].Missing || omitted[0].Reference != nil ||
+		len(omitted[0].SourceIndices) != 0 {
+		t.Fatalf("omitted Optional ByRef slot should be local and unassigned: %#v", omitted)
+	}
+}
+
 func TestBindExternalMemberRejectsMultipleRetvalParameters(t *testing.T) {
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{DUPLICATE-RETVAL}", Version: "1.0", LCID: "0"},
