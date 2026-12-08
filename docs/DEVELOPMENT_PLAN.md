@@ -5789,3 +5789,20 @@ The coordinator is an execution-ordering foundation, not a claim of end-to-end e
 - [ ] Implement and validate a concrete Host adapter that durably stores and retrieves staged payloads by OperationID.
 
 This layer provides a restart-safe recovery entry point, but does not itself serialize arbitrary Host values or persist the staged payload. Those responsibilities remain with the Host adapter; the recovery callback must not rely on an in-memory closure or re-execute VBA.
+
+
+## 2026-12-08 — Durable Host staging payload store
+
+- [x] Define a HostArgumentTransactionStagingStore contract for opaque adapter-owned payload bytes.
+- [x] Implement a file-backed store with versioned envelopes, SHA-256 payload integrity, restrictive file permissions, temp-file sync, atomic no-replace publication, and directory sync on supported platforms.
+- [x] Hash domain/operation identity before deriving storage paths; do not expose caller-supplied IDs as filesystem paths.
+- [x] Make identical Save operations idempotent and reject conflicting bytes for an already-bound operation.
+- [x] Verify request fingerprint and operation identity on Load; return defensive payload copies.
+- [x] Integrate durable Save before CommitDecided through ExecuteWithStagingStore.
+- [x] Integrate stored-payload loading into recovery through RecoverStoredCommitDecision; recovery does not invoke VBA.
+- [x] Add binary payload, immutable binding, corruption, concurrent save, pre-publication persistence, and WAL restart recovery tests.
+- [ ] Run focused staging/coordinator/recovery tests, `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a usable Go runner.
+- [ ] Add Windows CI coverage for file-link no-replace semantics and platform durability behavior.
+- [ ] Define a versioned serialization contract for actual Host object/Variant/ByRef mutations; the store intentionally treats payload bytes as opaque.
+
+The store guarantees durable storage of opaque bytes, not semantic serialization of arbitrary Office objects. The Host adapter remains responsible for producing a complete, versioned, replayable payload and for idempotent publication keyed by OperationID.
