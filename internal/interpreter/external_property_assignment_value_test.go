@@ -1,6 +1,8 @@
 package interpreter
 
 import (
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -30,7 +32,7 @@ func TestValidateExternalPropertyAssignmentValueAcceptsObjectAndNothing(t *testi
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bound, slots := propertyPutRefAssignmentFixture(tc.value, false)
-			if err := validateExternalPropertyAssignmentValue(bound, slots); err != nil {
+			if err := NewEvaluationContext(semantic.ModuleOptions{}).validateExternalPropertyAssignmentValue(bound, slots); err != nil {
 				t.Fatalf("valid Property Set value rejected: %v", err)
 			}
 		})
@@ -62,7 +64,7 @@ func TestValidateExternalPropertyAssignmentValueRejectsMissingAndUnboundSlots(t 
 	if err := validateExternalPropertyAssignmentValue(bound, slots); err == nil {
 		t.Fatal("expected omitted Property Set value to be rejected")
 	}
-	if err := validateExternalPropertyAssignmentValue(bound, nil); err == nil {
+	if err := NewEvaluationContext(semantic.ModuleOptions{}).validateExternalPropertyAssignmentValue(bound, nil); err == nil {
 		t.Fatal("expected absent Property Set value slot to be rejected")
 	}
 }
@@ -79,10 +81,65 @@ func TestValidateExternalPropertyAssignmentValueDoesNotConstrainPropertyLet(t *t
 	for _, value := range []runtime.Variant{
 		runtime.String("text"), runtime.Long(42), runtime.ObjectValue(struct{}{}),
 	} {
-		if err := validateExternalPropertyAssignmentValue(bound, []semantic.BoundExternalArgument{{
+		if err := NewEvaluationContext(semantic.ModuleOptions{}).validateExternalPropertyAssignmentValue(bound, []semantic.BoundExternalArgument{{
 			Parameter: parameter, Value: value,
 		}}); err != nil {
 			t.Fatalf("Property Let value kind %v was unexpectedly constrained: %v", value.Kind(), err)
 		}
+	}
+}
+
+type propertySetTypedInterfaceHost struct{ supported bool }
+
+func (*propertySetTypedInterfaceHost) VBATypeName() string { return "PropertySetHost" }
+func (host *propertySetTypedInterfaceHost) ImplementsVBAType(name string) bool {
+	return strings.EqualFold(name, "IChild") && host.supported
+}
+func (*propertySetTypedInterfaceHost) InvokeDispatch(runtime.DispatchRequest) (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+
+func TestValidateExternalPropertyAssignmentValueChecksRegisteredInterface(t *testing.T) {
+	libraryIdentity := typelib.Identity{GUID: "{PROPERTY-SET-TYPED}", Version: "1.0", LCID: "0"}
+	library := &typelib.Library{
+		Identity: libraryIdentity,
+		Name: "PropertySetTyped",
+		Types: []typelib.Type{{Name: "IChild", GUID: "{PROPERTY-SET-IID}", Kind: typelib.KindDispatch}},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	parameter := typelib.Parameter{Name: "rhs", Type: "IChild", Direction: typelib.DirectionIn}
+	bound := &semantic.BoundExternalMember{
+		TypeName: "IParent",
+		TypeIdentity: typelib.TypeIdentity{
+			Library: libraryIdentity, GUID: "{PROPERTY-SET-PARENT}", Name: "IParent", Kind: typelib.KindDispatch,
+		},
+		Member: typelib.Member{
+			Name: "Child", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+			Parameters: []typelib.Parameter{parameter},
+		},
+	}
+	for _, tc := range []struct {
+		name string
+		supported bool
+		wantErr bool
+	}{
+		{name: "implements declared interface", supported: true},
+		{name: "does not implement declared interface", supported: false, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			value := runtime.ObjectValue(&propertySetTypedInterfaceHost{supported: tc.supported})
+			err := ctx.validateExternalPropertyAssignmentValue(bound, []semantic.BoundExternalArgument{{
+				Parameter: parameter, Value: value,
+			}})
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("validation error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if tc.wantErr && !errors.Is(err, ErrInvalidInterfaceImplementation) {
+				t.Fatalf("error = %v, want ErrInvalidInterfaceImplementation", err)
+			}
+		})
 	}
 }
