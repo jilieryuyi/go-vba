@@ -1,3 +1,13 @@
+## Latest continuation — Optional ByRef accessors and intermediate error handler
+
+- Added Property Get/Let/Set nested Optional Variant ByRef error-path coverage: omitted defaults remain accessor-local, while explicitly supplied variables retain caller aliasing across a nested mutation followed by error 721.
+- Added an intermediate procedure with its own `On Error GoTo` handler; the nested mutation/error 722 is handled at the intermediate frame, Resume Next continues after the failed call, and both omitted/supplied storage cases are asserted.
+- Test file: `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go`.
+- Test commits: `9cba6bbc3ea0629aa851dee19cc4e595423d16ca`, `857af90b0e31ca187dcf1c775a7d584dba4897f5`, `5ce8ec1828c9042bf4f148439efc2a44f1af9866`, `0d763871e4d9b41cb6f56c4277140c2691c57542`.
+- Not compiled or executed. Obtain a functioning Go 1.23 runner before claiming test coverage as validated; confirm reference behavior against Microsoft VBA.
+
+---
+
 ## Latest continuation — Optional ByRef accessor error unwinding
 
 - Added `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go` for Property Get/Let/Set nested ByRef mutation followed by error 721.
