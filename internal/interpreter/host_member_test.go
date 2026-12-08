@@ -15,7 +15,8 @@ import (
 )
 
 type testHostObject struct {
-	members map[string]runtime.Variant
+	members   map[string]runtime.Variant
+	revisions map[string]uint64
 }
 
 func (o *testHostObject) ReadMember(name string) (runtime.Variant, error) {
@@ -45,8 +46,16 @@ func (o *testHostObject) LetMember(name string, value runtime.Variant) error {
 	if o.members == nil {
 		o.members = make(map[string]runtime.Variant)
 	}
-	o.members[strings.ToLower(name)] = value.Clone()
+	key := strings.ToLower(name)
+	o.members[key] = value.Clone()
+	if o.revisions == nil { o.revisions = make(map[string]uint64) }
+	o.revisions[key]++
 	return nil
+}
+
+
+func (o *testHostObject) HostMemberRevision(name string) (uint64, error) {
+	return o.revisions[strings.ToLower(name)], nil
 }
 
 func (o *testHostObject) SetMember(name string, value runtime.Variant) error {
