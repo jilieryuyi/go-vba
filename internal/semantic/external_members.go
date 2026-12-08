@@ -121,7 +121,7 @@ func (p *ProjectScopes) ResolveExternalMemberByQuery(moduleName, typeName string
 	}
 	candidate, err := typelib.ResolveInterfaceMember(members, query)
 	if err != nil {
-		return nil, fmt.Errorf("external member resolution: %s.%s: %w", typeName, query.Name, err)
+		return nil, fmt.Errorf("external member resolution: %s (%s): %w", typeName, describeExternalMemberQuery(query), err)
 	}
 	declaringLibrary, declaringType, err := p.resolveQualifiedExternalType(&candidate.DeclaringType.Library, candidate.DeclaringType.Name)
 	if err != nil {
@@ -142,6 +142,23 @@ func (p *ProjectScopes) ResolveExternalMemberByQuery(moduleName, typeName string
 		ExternalLibrary: declaringLibrary, ExternalType: declaringType,
 		ExternalMember: member, ProjectIdentity: declaringLibrary.Identity.Key(),
 	}, nil
+}
+
+// describeExternalMemberQuery renders the selectors that participated in a
+// failed Type Library lookup. In particular, it keeps an empty name from
+// producing an unhelpful "Type." diagnostic for DISPID-only binding.
+func describeExternalMemberQuery(query typelib.InterfaceMemberQuery) string {
+	parts := make([]string, 0, 3)
+	if name := strings.TrimSpace(query.Name); name != "" {
+		parts = append(parts, fmt.Sprintf("name=%q", name))
+	}
+	if query.DISPID != nil {
+		parts = append(parts, fmt.Sprintf("DISPID=%d", *query.DISPID))
+	}
+	if query.InvokeKind != "" {
+		parts = append(parts, fmt.Sprintf("invoke=%s", query.InvokeKind))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // ResolveExternalMemberByDISPID resolves a unique declaration by COM DISPID.
