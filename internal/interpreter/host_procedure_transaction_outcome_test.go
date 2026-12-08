@@ -386,3 +386,67 @@ func TestClosePanicRetryPreservesUnknownCommitOutcome(t *testing.T) {
 			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestClosePanicRetryPreservesSuccessfulCommitOutcome(t *testing.T) {
+	closePanicCause := errors.New("Close panicked after successful Commit")
+	coordinator := &atomicHostTransactionCoordinator{
+		panicCloseCause: closePanicCause,
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: &atomicHostTransaction{owner: coordinator},
+		state: hostArgumentTransactionActive,
+	}
+
+	if err := scope.commit(); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if scope.state != hostArgumentTransactionCommitted || !scope.commitSucceeded ||
+		scope.commitOutcomeUnknown || scope.commitErr != nil {
+		t.Fatalf("Commit state before Close = state:%d succeeded:%t unknown:%t err:%v; want committed",
+			scope.state, scope.commitSucceeded, scope.commitOutcomeUnknown, scope.commitErr)
+	}
+
+	err := scope.finish(nil)
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	before := transactionErr.Outcome
+	if before.State != HostArgumentTransactionStateCommitted ||
+		!before.CommitAttempted || !before.CommitSucceeded || before.CommitOutcomeUnknown {
+		t.Fatalf("initial transaction outcome = %#v, want successful Commit", before)
+	}
+	if !before.CloseAttempted || before.CloseSucceeded ||
+		!errors.Is(before.CloseError, closePanicCause) {
+		t.Fatalf("initial Close outcome = %#v, want retained Close panic", before)
+	}
+	if before.RollbackAttempted || before.RollbackSucceeded || before.RollbackError != nil {
+		t.Fatalf("Rollback must not run after successful Commit: %#v", before)
+	}
+	if !errors.Is(err, closePanicCause) {
+		t.Fatalf("aggregate error lost Close panic cause: %v", err)
+	}
+
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("expected Close retry after panic")
+	}
+	coordinator.panicCloseCause = nil
+	if err := retry(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("completed Close retry should be idempotent: %v", err)
+	}
+	if scope.state != hostArgumentTransactionCommitted || !scope.commitSucceeded ||
+		scope.commitOutcomeUnknown || scope.commitErr != nil {
+		t.Fatalf("Close retry changed successful Commit outcome: state=%d succeeded=%t unknown=%t err=%v",
+			scope.state, scope.commitSucceeded, scope.commitOutcomeUnknown, scope.commitErr)
+	}
+	if coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 2 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 1/0/2",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
