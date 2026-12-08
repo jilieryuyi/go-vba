@@ -5,7 +5,7 @@
 - Property Get/Let/Set accessor matrix coverage remains in the same test file (error 721).
 - Latest test commits: `9cba6bbc3ea0629aa851dee19cc4e595423d16ca`, `857af90b0e31ca187dcf1c775a7d584dba4897f5`, `5ce8ec1828c9042bf4f148439efc2a44f1af9866`, `0d763871e4d9b41cb6f56c4277140c2691c57542`.
 - Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_ACCESSOR_NESTED_ERROR.md`.
-- Validation remains pending: no successful Go test execution is available. Actions run #16107 (run ID `48017270358`) failed both Go 1.23 jobs with no steps/logs; retrying the failed jobs did not expose logs either (BlobNotFound).
+- Validation remains pending: no successful Go test execution is available. Actions run #16107 (run ID `48017270358`) failed both jobs immediately. The API reports `runner_id: 0`, empty `steps`, and no runner name for both Ubuntu and Windows jobs; the retry (attempt 2) has the same state. Job-log retrieval returns `BlobNotFound`. This points to a runner-allocation/service-level failure before any workflow step executes, not a test assertion or compilation failure.
 
 ---
 
