@@ -1550,3 +1550,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Add source-level coverage that a mismatched accessor family is rejected before evaluating index expressions and before any Host invocation. Preserve ordinary Function-call values and read-only Property Get values as non-LValues.
 - Latest CI run #16499 failed both Go 1.23 jobs with no steps/logs exposed (steps=null, logs_url=null). Treat as runner/CI visibility failure, not a source pass/fail. Local clone failed because GitHub DNS could not resolve.
 - Checklist at handoff: 1909/3050 (62.59%) before adding the new open tasks; the percentage is not a language-compatibility estimate.
+
+
+## Latest code continuation — indexed Property Optional default expression parity (2026-12-08)
+
+- Added `defaultExpressionEquivalent` in `internal/interpreter/lvalue.go`; it compares AST structure without comparing source spans/Erl line metadata and never evaluates defaults. Unknown AST expression kinds are conservatively considered unequal.
+- `validateIndexedPropertyAccessorSignatures` now uses this comparator for corresponding Optional defaults.
+- Tests in `internal/interpreter/host_member_test.go` cover matching and differing identifier defaults; the matching pair intentionally has different ErlLine values.
+- Commits: `fde649d8eb5ffc9893753e6eb50b8ac85bcb2ae4`, `4beb4c239347e94266808fe112f1bd443e02cae1`, `63099e307b072e926c07e532c8d3f58a286680e8`, `377f636aef659b88fcd99fbd11378bca78b6253f`.
+- CI run #16508 for `4beb4c2` failed both Go 1.23 jobs without exposing steps/logs; the final test commit has no push run returned yet. Do not claim validation. Local Go toolchain execution was unavailable.
+- Next: add parsed VBA coverage that rejects an incompatible accessor family before index-expression side effects or Host callbacks; then obtain actual Linux/Windows Go 1.23, race, vet, and gofmt results.
+- Current plan checklist: 1914/3057 (62.61%), task completion only.
