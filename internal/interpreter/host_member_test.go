@@ -3086,6 +3086,21 @@ func (o *defaultMemberLValueHost) SetDefaultWithNamedArguments(arguments []runti
 	return nil
 }
 
+func TestHostDefaultMemberNamedInvocationPreservesArgumentNamesAndOrder(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(73)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("result = obj(column:=2, row:=3)")); err != nil { t.Fatal(err) }
+	if host.getCalls != 1 || len(host.namedIndices) != 2 { t.Fatalf("named default invocation calls/args = %d/%d, want 1/2", host.getCalls, len(host.namedIndices)) }
+	if host.namedIndices[0].Name != "column" || host.namedIndices[1].Name != "row" { t.Fatalf("named default invocation order = %#v", host.namedIndices) }
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if n, err := result.Int64(); err != nil || n != 73 { t.Fatalf("named default invocation result = %v, %v; want 73", n, err) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
+}
+
 func TestParsedHostDefaultMemberNamedPropertyLetPreservesArgumentNamesAndOrder(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(1)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
