@@ -2132,3 +2132,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `bf3d8216abc7f15223fdb39172a60d70ced453a6`; devlog: `431af49797026753ea03a57d3b7c415d14f70ce6`; status addendum: `0ce348258a5cce16d6f63900e629aaa95d33b1ff`.
 - CI Run #16992 (ID `48106507298`) failed both Go 1.23 jobs with `runner_id=0`, no runner name, and zero steps. A rerun of failed jobs was requested; inspect the new attempt. No source/test result is available yet.
 - Next: inspect CI retry, then examine whether the DispatchReference lifecycle interface should offer an atomic scoped operation/lease callback rather than a check-then-write pair. Any API change must preserve compatibility with existing adapters and should be justified by a concrete concurrent invalidation test.
+
+- Run #16992 attempt 2 also completed without allocating runners: both jobs still report `runner_id=0`, empty `runner_name`, and `steps=[]`. This CI result provides no evidence about compilation or test correctness.
