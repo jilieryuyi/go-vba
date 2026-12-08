@@ -222,3 +222,59 @@ func TestExternalPropertyReferenceIdentityRetainsHostPointer(t *testing.T) {
 		t.Fatal("different Host objects must not share property storage identity")
 	}
 }
+
+func TestExternalVariantArgumentIdentityCanonicalizesArraysAndUDTs(t *testing.T) {
+	arrayA, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: 0}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayA.SetArrayAt([]int64{-2}, runtime.Long(11)); err != nil { t.Fatal(err) }
+	if err := arrayA.SetArrayAt([]int64{-1}, runtime.Long(12)); err != nil { t.Fatal(err) }
+	if err := arrayA.SetArrayAt([]int64{0}, runtime.Long(13)); err != nil { t.Fatal(err) }
+	arrayClone := arrayA.Clone()
+	arrayIdentity, ok := externalVariantArgumentIdentity(arrayA)
+	if !ok { t.Fatal("array identity unexpectedly unavailable") }
+	cloneIdentity, ok := externalVariantArgumentIdentity(arrayClone)
+	if !ok || cloneIdentity != arrayIdentity {
+		t.Fatalf("cloned array identity = (%q, %v), want %q", cloneIdentity, ok, arrayIdentity)
+	}
+	otherBounds, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	otherIdentity, ok := externalVariantArgumentIdentity(otherBounds)
+	if !ok || otherIdentity == arrayIdentity {
+		t.Fatal("arrays with different lower bounds must have different identities")
+	}
+
+	udt := runtime.UserDefinedValueWithIdentity("Record", "ProjectA.Module.Record", map[string]runtime.Variant{
+		"Value": runtime.Long(42),
+		"Items": arrayA,
+	})
+	udtClone := udt.Clone()
+	udtIdentity, ok := externalVariantArgumentIdentity(udt)
+	if !ok { t.Fatal("UDT identity unexpectedly unavailable") }
+	udtCloneIdentity, ok := externalVariantArgumentIdentity(udtClone)
+	if !ok || udtCloneIdentity != udtIdentity {
+		t.Fatalf("cloned UDT identity = (%q, %v), want %q", udtCloneIdentity, ok, udtIdentity)
+	}
+	otherUDT := runtime.UserDefinedValueWithIdentity("Record", "ProjectB.Module.Record", map[string]runtime.Variant{
+		"Value": runtime.Long(42),
+		"Items": arrayA,
+	})
+	otherUDTIdentity, ok := externalVariantArgumentIdentity(otherUDT)
+	if !ok || otherUDTIdentity == udtIdentity {
+		t.Fatal("same-named UDT declarations from different projects must have different identities")
+	}
+}
+
+func TestExternalVariantArgumentIdentityRejectsNestedObjectValues(t *testing.T) {
+	host := &externalInterfaceIdentityHost{id: "nested-object"}
+	udt := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Child": runtime.ObjectValue(host),
+	})
+	if identity, ok := externalVariantArgumentIdentity(udt); ok || identity != "" {
+		t.Fatalf("UDT containing an object must not receive guessed value identity %q", identity)
+	}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 1}}, runtime.ObjectValue(host))
+	if err != nil { t.Fatal(err) }
+	if identity, ok := externalVariantArgumentIdentity(array); ok || identity != "" {
+		t.Fatalf("array containing an object must not receive guessed value identity %q", identity)
+	}
+}
