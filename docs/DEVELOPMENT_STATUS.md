@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Class disposal waits for Host ByRef recovery
+
+- Added `class_dispose_waits_for_byref_recovery_test.go` to verify the disposal barrier when an instance owns a retained Host ByRef compensation.
+- The first Dispose attempt must return `ErrClassInstanceByRefRecoveryPending` without closing the instance field environment or marking the instance disposed.
+- The test retries the stable recovery task ID, verifies the original Host value is restored, then confirms disposal succeeds and releases the field environment.
+- Test commit: `610c54a`.
+- This is a regression test for the existing lifecycle guard; no runtime behavior change was needed.
+- Test execution remains unverified until GitHub Actions provides actual Go test steps and logs.
+
+---
+
 ## 2026-12-09 continuation — Class_Terminate cleanup ownership handoff
 
 - Added an integration regression for Host cleanup obligations registered by `Class_Terminate`, after the context's initial Host cleanup phase has already completed.
