@@ -40,3 +40,42 @@ func TestSameCallerVariablePassedToTwoByRefParametersRemainsAliased(t *testing.T
 		t.Fatalf("caller value = %v (%v), want 12; both parameters must alias the same storage", got, numberErr)
 	}
 }
+
+
+// ReDim through one of two aliases must replace the caller's array storage,
+// not only the callee parameter cell. The other ByRef parameter must observe
+// the new rank and bounds immediately after the replacement.
+func TestSameDynamicArrayPassedTwiceByRefSharesRankChangingReDim(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := func(name string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name, Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByRef, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{}, {}},
+		}
+	}
+	module := &ast.Module{
+		Name: "ByRefDynamicArrayRankAlias",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("RebuildThroughSecond", ast.SubProcedure, []*ast.Parameter{
+				arrayParameter("first"), arrayParameter("second"),
+			}, nil, "Erase first\nReDim second(0 To 1, 0 To 1)\nsecond(1, 1) = 73\nfirst(0, 0) = second(1, 1) + 1"),
+			procedure("RunScenario", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Dim values() As Long\nReDim values(0 To 2)\nvalues(2) = 99\nRebuildThroughSecond values, values\nRunScenario = values(0, 0)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("RunScenario()"))
+	if err != nil {
+		t.Fatalf("invoke procedure with duplicate dynamic-array aliases: %v", err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 74 {
+		t.Fatalf("RunScenario() = %v (%v), want 74 after alias observes rank-changing ReDim", got, numberErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
