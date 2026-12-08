@@ -886,6 +886,7 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 		identity, identityErr := dispatchReferenceWriteBatchIdentity(provider)
 		if identityErr != nil { failure = identityErr; break }
 		domain := domainsByIdentity[identity]
+		if domain == nil { failure = errors.New("DispatchReference batch identity changed during commit"); break }
 		current, err := dispatchReferenceWriteBatchVersion(domain.lease, item.binding.Reference)
 		if err != nil || current != item.binding.initialVersion {
 			if err == nil { err = fmt.Errorf("revision %d, expected %d", current, item.binding.initialVersion) }
@@ -899,6 +900,7 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 			identity, identityErr := dispatchReferenceWriteBatchIdentity(item.binding.Reference.(DispatchReferenceWriteBatchProvider))
 			if identityErr != nil { failure = identityErr; break }
 			domain := domainsByIdentity[identity]
+			if domain == nil { failure = errors.New("DispatchReference batch identity changed during commit"); break }
 			written = append(written, item)
 			if err := writeDispatchReferenceBatchLease(domain.lease, item.binding.Reference, item.value); err != nil {
 				failure = fmt.Errorf("write back Automation ByRef argument %d: %w", item.binding.ArgumentIndex, err)
@@ -917,6 +919,11 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 				continue
 			}
 			domain := domainsByIdentity[identity]
+			if domain == nil {
+				s.compensationPending = append(s.compensationPending, item.binding)
+				failure = errors.Join(failure, errors.New("DispatchReference batch identity changed during compensation"))
+				continue
+			}
 			if err := writeDispatchReferenceBatchLease(domain.lease, item.binding.Reference, item.binding.initial.Clone()); err != nil {
 				s.compensationPending = append(s.compensationPending, item.binding)
 				failure = errors.Join(failure, fmt.Errorf("restore Automation ByRef argument %d: %w", item.binding.ArgumentIndex, err))
