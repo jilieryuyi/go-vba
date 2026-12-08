@@ -1797,3 +1797,76 @@ func TestPublicHostAdapterDoesNotAdvertiseMissingSetOutcome(t *testing.T) {
 		t.Fatal("legacy public HostObject unexpectedly advertises outcome-aware Property Set")
 	}
 }
+
+
+type indexedAndDefaultOutcomePublicHost struct {
+	*testPublicHostObject
+	indexedCommitted bool
+	defaultCommitted bool
+	writeErr error
+	indexedCalls int
+	defaultCalls int
+	lastIndexed []CallArgument
+	lastDefault []CallArgument
+}
+
+func (o *indexedAndDefaultOutcomePublicHost) SetMemberWithNamedArgumentsWithOutcome(name string, arguments []CallArgument, value Value) (bool, error) {
+	o.indexedCalls++
+	o.lastIndexed = append(append([]CallArgument(nil), arguments...), CallArgument{Value: value.Clone()})
+	return o.indexedCommitted, o.writeErr
+}
+
+func (o *indexedAndDefaultOutcomePublicHost) SetDefaultWithArgumentsWithOutcome(arguments []CallArgument, value Value) (bool, error) {
+	o.defaultCalls++
+	o.lastDefault = append(append([]CallArgument(nil), arguments...), CallArgument{Value: value.Clone()})
+	return o.defaultCommitted, o.writeErr
+}
+
+func TestPublicHostAdapterPreservesIndexedAndDefaultSetOutcomes(t *testing.T) {
+	writeErr := errors.New("indexed/default property published before failure")
+	host := &indexedAndDefaultOutcomePublicHost{
+		testPublicHostObject: &testPublicHostObject{},
+		indexedCommitted: true,
+		defaultCommitted: false,
+		writeErr: writeErr,
+	}
+	objectValue := Object(host)
+	object, err := objectValue.inner.Object()
+	if err != nil { t.Fatal(err) }
+
+	indexed, ok := object.(runtime.NamedIndexedMemberSetWriterWithOutcome)
+	if !ok { t.Fatal("public adapter masked indexed outcome capability") }
+	committed, err := indexed.SetMemberWithNamedArgumentsWithOutcome("Item", []runtime.NamedArgument{
+		{Name: "Index", Value: Long(3).inner},
+	}, String("child").inner)
+	if !committed || !errors.Is(err, writeErr) {
+		t.Fatalf("indexed outcome=(%v,%v), want (true, original error)", committed, err)
+	}
+	if host.indexedCalls != 1 || len(host.lastIndexed) != 2 ||
+		host.lastIndexed[0].Name != "Index" || host.lastIndexed[1].Value.Kind() != StringValueKind {
+		t.Fatalf("indexed arguments not preserved: calls=%d args=%#v", host.indexedCalls, host.lastIndexed)
+	}
+
+	defaultWriter, ok := object.(runtime.DefaultMemberSetWriterWithOutcome)
+	if !ok { t.Fatal("public adapter masked default-member outcome capability") }
+	committed, err = defaultWriter.SetDefaultWithArgumentsWithOutcome([]runtime.Variant{Long(4).inner}, Nothing().inner)
+	if committed || !errors.Is(err, writeErr) {
+		t.Fatalf("default outcome=(%v,%v), want (false, original error)", committed, err)
+	}
+	if host.defaultCalls != 1 || len(host.lastDefault) != 2 ||
+		host.lastDefault[0].Value.Kind() != LongValueKind || host.lastDefault[1].Value.Kind() != NothingValueKind {
+		t.Fatalf("default arguments not preserved: calls=%d args=%#v", host.defaultCalls, host.lastDefault)
+	}
+}
+
+func TestPublicHostAdapterDoesNotAdvertiseAbsentIndexedOrDefaultOutcome(t *testing.T) {
+	objectValue := Object(&testPublicHostObject{})
+	object, err := objectValue.inner.Object()
+	if err != nil { t.Fatal(err) }
+	if _, ok := object.(runtime.NamedIndexedMemberSetWriterWithOutcome); ok {
+		t.Fatal("legacy public HostObject unexpectedly advertises indexed outcome support")
+	}
+	if _, ok := object.(runtime.DefaultMemberSetWriterWithOutcome); ok {
+		t.Fatal("legacy public HostObject unexpectedly advertises default outcome support")
+	}
+}
