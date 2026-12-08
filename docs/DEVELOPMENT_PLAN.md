@@ -1,3 +1,8 @@
+## 2026-12-08 — Parenthesized ByRef boundary in nested Property Set
+
+- [x] Verify a parenthesized indexed actual remains a temporary through nested Property Set forwarding while an unparenthesized actual remains a caller alias; caller Resume Next must retain only the true ByRef write.
+- [ ] Obtain runner-backed formatting, compile, focused/full tests, race, vet, and Windows Automation results before declaring the nested setter binding matrix complete.
+
 ## 2026-12-08 — Nested duplicate ByRef aliases through Property Set
 
 - [x] Cover duplicate indexed ByRef actuals forwarded through an additional procedure frame, with caller Resume Next after a raised error.
