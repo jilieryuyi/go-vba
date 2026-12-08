@@ -987,3 +987,26 @@ func TestNativeAutomationVariantArgBufferAllowsReentrantCleanupWithoutDeadlock(t
 		t.Fatal("outer Clear did not complete after reentrant call returned")
 	}
 }
+
+func TestNativeAutomationVariantArgMarshalsMissingAsDISP_E_PARAMNOTFOUND(t *testing.T) {
+	missing, err := VariantToAutomationValue(Missing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationVariantArg(missing, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if native.VARTYPE() != uint16(AutomationVTError) {
+		t.Fatalf("native VARTYPE=%#x want VT_ERROR", native.VARTYPE())
+	}
+	got := int32(binary.LittleEndian.Uint32(native.layout.unionBytes()[:4]))
+	if got != AutomationDISP_E_PARAMNOTFOUND {
+		t.Fatalf("VT_ERROR payload=%d (%#x), want DISP_E_PARAMNOTFOUND %d (%#x)", got, uint32(got), AutomationDISP_E_PARAMNOTFOUND, uint32(AutomationDISP_E_PARAMNOTFOUND))
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
