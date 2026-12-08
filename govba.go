@@ -1235,6 +1235,19 @@ func NewSession() *Session {
 	}
 }
 
+// Close releases resources owned by this Session, including VBA class
+// instances, event subscriptions, Host leases, and pending cleanup obligations.
+// Close is idempotent. If Host cleanup fails, the Session remains in a closing
+// state; callers may inspect and retry Host ByRef recovery with the recovery
+// methods, then call Close again to retry teardown. A Session must not be closed
+// while any of its procedures or statements are executing.
+func (s *Session) Close() error {
+	if s == nil || s.context == nil {
+		return fmt.Errorf("govba: nil session")
+	}
+	return s.context.Close()
+}
+
 // HostByRefRecoveryStats returns a point-in-time aggregate of retained
 // compensation work across class instances owned by this Session. The Session
 // must not be executing concurrently; Session is not safe for concurrent use.
