@@ -2,8 +2,12 @@ package govba
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 )
 
 // HostArgumentTransactionMutationAdapter is the minimal durable-recovery
@@ -14,6 +18,39 @@ import (
 type HostArgumentTransactionMutationAdapter interface {
 	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
 	ApplyMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) error
+}
+
+
+// HostArgumentTransactionMutationIdempotencyKey returns the stable key that a
+// Host adapter should pass to its own mutation/idempotency facility. The key
+// is scoped to the domain, immutable operation identity, fingerprint, and
+// mutation sequence; it contains no raw Host object pointer or process-local ID.
+func HostArgumentTransactionMutationIdempotencyKey(
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+) (string, error) {
+	if err := request.Validate(); err != nil {
+		return "", err
+	}
+	if mutation.Sequence == 0 {
+		return "", fmt.Errorf("%w: mutation sequence must be positive", ErrInvalidHostArgumentTransaction)
+	}
+	h := sha256.New()
+	_, _ = h.Write([]byte("govba.host-mutation-idempotency.v1\\x00"))
+	writeMutationKeyField(h, request.DomainIdentity)
+	writeMutationKeyField(h, string(request.OperationID))
+	writeMutationKeyField(h, request.Fingerprint)
+	var sequence [8]byte
+	binary.BigEndian.PutUint64(sequence[:], mutation.Sequence)
+	_, _ = h.Write(sequence[:])
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+func writeMutationKeyField(h hash.Hash, value string) {
+	var length [8]byte
+	binary.BigEndian.PutUint64(length[:], uint64(len(value)))
+	_, _ = h.Write(length[:])
+	_, _ = h.Write([]byte(value))
 }
 
 // ReconcileHostArgumentTransactionMutation advances one mutation using its
