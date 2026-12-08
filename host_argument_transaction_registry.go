@@ -32,6 +32,7 @@ var ErrHostArgumentTransactionAbortEvidenceRequired = errors.New("govba: authori
  // recovery owner epoch with a state transition. Implementations must reject
  // epochs lower than the operation's persisted high-water mark.
  type HostArgumentTransactionFencedOperationRegistry interface {
+	AdvanceFencingEpoch(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, fencingEpoch uint64) (HostArgumentTransactionResolution, error)
  	CompareAndTransitionWithFencingEpoch(
  		domainIdentity string,
  		operationID HostArgumentTransactionOperationID,
