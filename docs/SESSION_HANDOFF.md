@@ -1,3 +1,14 @@
+## Latest continuation — preserve Err.Source and Err.Description across three-level Host calls
+
+- Extended `TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership` to capture and assert `Err.Source` and `Err.Description` at both Middle and Root handler boundaries.
+- The Middle-handled path verifies the original Leaf metadata (`leaf.origin` / `leaf failure`) reaches Middle, while a later independent Root error retains its own metadata (`root.after.middle` / `root handler remains enabled`).
+- The Root-handled path verifies the propagated Leaf metadata remains intact after unwinding through Middle and is visible at Root.
+- Test commit: `8e159f0c65fba27c240d526c6f87750f73b05eaf`.
+- No workflow run or status check is associated with the commit yet; no test execution is claimed.
+- Next: add the complementary host-boundary assertion for an unhandled three-level Leaf error, then run focused/full/race/vet and Windows Automation suites on a runner that actually executes jobs. Preserve the existing rule: do not interpret zero-step CI failures as source-level failures or successful validation.
+
+---
+
 ## Latest continuation — three-level unhandled error rollback
 
 - Added `TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack`.
