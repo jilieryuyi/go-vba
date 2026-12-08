@@ -1,3 +1,14 @@
+## 2026-12-08 safety refinement — read-only status lookup
+
+- Review identified that `ResolveHostArgumentTransaction` may advance CommitDecided and therefore must not be called from a read-only status query.
+- Added separate public `HostArgumentTransactionStatusLookup` capability and `HostArgumentTransactionOperationRequest.Lookup` API with validation, cancellation, panic conversion, and resolution validation.
+- Updated Runtime bridge to require the read-only capability only; added tests proving it never calls the mutating resolver.
+- Preserved CommitDecided as a distinct Runtime status.
+- Commits: `00c76dd`, `1d523c1`, `cc36125`, `c68ba2d`, `30410fb`, `84c30f0`, `49e30c7`, `b2454a9`.
+- No local Go validation is confirmed; latest changes require a new CI run.
+
+---
+
 ## 2026-12-08 continuation — public recovery bridge
 
 - Connected Runtime's optional read-only lookup capability to the existing public adapter `HostArgumentTransactionRecovery` contract.
