@@ -2241,3 +2241,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - CI follow-up for `b9ed8e3e442fc3655e056e5204e57893ffe652aa`: run `48110981168` failed in both Windows native Automation and general Go test jobs. Job-log downloads returned `BlobNotFound`; failure cause is unknown and must not be attributed to the new tests without logs.
+
+
+## P10-6 continuation — ByRef destination writability preflight (2026-12-09)
+
+- Added optional `runtime.DispatchReferenceWriteValidator` and runtime preflight across every unique Automation ByRef binding before the first caller-storage write.
+- `environmentDispatchReference` implements the capability and rejects VBA Const cells without attempting mutation.
+- Added `TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsConstBeforeAnyMutation`, verifying a preceding mutable cell remains unchanged and no compensation is needed when a later destination is Const.
+- Runtime commit: `b7fd166e83edc97fb79b3d20235822d7f13f6bb6`.
+- Interpreter adapter commit: `28a5c35c580bbbca152047410ea974f353dd45cc`.
+- Integration test commit: `b83c425cb3fda66460f6e893e8db20dde7eafdef`.
+- CI run `48110981168` showed both jobs fail in ~2 seconds with no steps and runner ID 0; logs were unavailable. Failed jobs were re-run. Do not treat the initial failure as a code regression without the retry result.
