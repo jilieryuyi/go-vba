@@ -2215,3 +2215,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: implementation `57ef121ce51c9c859ecfa143a2d0eab61dbad9ef`; tests `78b62af4e2cb0da0a27e441a9d04e57da961aab4`.
 - Explicit limitation: Environment is not concurrency-safe; this adapter intentionally does not advertise snapshot/version/lease capabilities. Do not add a superficial mutex only around this adapter because normal interpreter accesses and cleanup would bypass it.
 - No push workflow run was returned for the test commit; test status remains unverified.
+
+- Added a further regression proving the dispatch bridge cannot bypass Const protection (`3f9e966702dde65fd43eb81336d80741741bde81`). Latest commit has no Actions run or commit status; no test pass is claimed.
