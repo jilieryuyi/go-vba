@@ -224,8 +224,15 @@ func TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminateError(t
 	if ctx.closed || !ctx.closing {
 		t.Fatalf("context state after failed terminator: closed=%v closing=%v, want retryable", ctx.closed, ctx.closing)
 	}
-	if len(ctx.classInstances) != 1 || ctx.classInstances[0].className() != "ChildCreatedBeforeTerminateError" {
-		t.Fatalf("retained class instances after failed terminator = %d, want only spawned child", len(ctx.classInstances))
+	if len(ctx.classInstances) != 2 {
+		t.Fatalf("retained class instances after failed terminator = %d, want original instance and spawned child", len(ctx.classInstances))
+	}
+	seenClasses := map[string]int{}
+	for _, instance := range ctx.classInstances {
+		seenClasses[instance.className()]++
+	}
+	if seenClasses["SpawnerBeforeTerminateError"] != 1 || seenClasses["ChildCreatedBeforeTerminateError"] != 1 {
+		t.Fatalf("retained instance classes = %v, want one spawner and one child", seenClasses)
 	}
 	if terminationCalls != 0 {
 		t.Fatalf("child Class_Terminate ran during the original snapshot = %d, want 0", terminationCalls)
