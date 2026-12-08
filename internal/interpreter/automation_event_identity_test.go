@@ -49,7 +49,9 @@ func TestAutomationEventStagedReferenceIdentityDoesNotUseFormattedHostIdentity(t
 	}
 
 	staged, err := automationEventStagedReferences("Source", "Changed", parameters, source)
-	if err != nil { t.Fatalf("stage event references: %v", err) }
+	if err != nil {
+				t.Fatalf("stage event references: %v", err)
+			}
 	if staged[0] == nil || staged[1] == nil || staged[2] == nil {
 		t.Fatal("expected writable staged references for all arguments")
 	}
