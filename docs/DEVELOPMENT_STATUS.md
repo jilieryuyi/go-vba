@@ -16584,3 +16584,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Run gofmt and Windows/amd64 focused tests, then full cross-platform tests/race/vet. No test pass is claimed.
 
 ---
+
+## CI follow-up — native Invoke mapping and deferred EXCEPINFO
+
+- Workflow run `47959444894` for test commit `3633b8bce3e38cca5dcbc620dc108bb9a4de512d` completed with both Windows native Automation and Go 1.23 jobs marked failed.
+- The jobs endpoint returned no step summaries or downloadable log URL. This result cannot identify a source-level failure; no validation pass is claimed.
+- [ ] Restore actionable CI diagnostics or run the suite on a working Windows/amd64 and Linux Go 1.23 runner.
+
+---
