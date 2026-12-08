@@ -1,3 +1,14 @@
+## Latest continuation — named/reordered duplicate ByRef aliases in Property Set
+
+- Added `TestPropertySetNestedNamedReorderedDuplicateByRefAliasesResumeNext`.
+- Caller binds the same variable to both ByRef indexed parameters in reverse named order; the Property Set body forwards both in reverse named order again. The inner procedure mutates both aliases and raises error 786; caller Resume Next continues.
+- Expected final value 116 proves shared storage survives repeated name-based argument reordering. Err metadata, frame restoration, and handler cleanup are asserted.
+- Commit: `6f8a373f2a75b4d8110ddffda83d7ad8fba0ad76`; devlog: `41af4846a94a4eec725bc15b0d077671e7390504`.
+- Validation unverified: no local Go execution; recent Actions jobs have runner_id 0 and zero steps.
+- Next: inspect argument-binding plan, preflight, and slot implementation for actual semantic gaps; prioritize executable CI over more overlapping regression cases.
+
+---
+
 ## Latest continuation — parenthesized temporary boundary in nested Property Set
 
 - Added `TestPropertySetNestedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext`.
