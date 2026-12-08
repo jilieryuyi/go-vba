@@ -3083,3 +3083,19 @@ func TestParsedHostDefaultMemberPropertySetPreservesCommittedError(t *testing.T)
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
+
+
+func TestParsedHostDefaultMemberPropertySetRejectsUnknownNoErrorOutcome(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Nothing(), setCommitted: false}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	err := ctx.Execute(parseStatementsForContext("Set obj(5) = Nothing"))
+	if !errors.Is(err, ErrInvalidAssignment) {
+		t.Fatalf("default Set error = %v, want ErrInvalidAssignment for uncommitted nil outcome", err)
+	}
+	if host.getCalls != 1 || host.setCalls != 1 {
+		t.Fatalf("default Get/Set calls = %d/%d, want 1/1", host.getCalls, host.setCalls)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
+}
