@@ -6372,3 +6372,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify same-named Host properties reached through different receiver objects do not expose the same identity.
 - [ ] Add explicit coverage for non-comparable Host receiver fallback and mixed ByVal/ByRef argument isolation.
 - [ ] Run focused Host member tests and full Go 1.23 suites when GitHub Actions runners are available.
+
+
+## 2026-12-08 — Mixed Host ByVal and ByRef argument isolation
+
+- [x] Add a registered External Dispatch regression for the same Host Property supplied once ByVal and once ByRef.
+- [x] Assert the ByVal slot carries a detached value with no caller `DispatchReference`, while the ByRef slot carries the caller reference.
+- [x] Assert only the ByRef slot writes back to the Host Property; the ByVal slot cannot join the alias/write-back chain.
+- [ ] Add non-comparable receiver fallback coverage and execute focused/full Go 1.23 suites on functioning CI runners.
