@@ -5874,3 +5874,10 @@ The receipt interface is a persistence contract, not a concrete durable store. A
 - [ ] Run focused/full tests, race tests, vet, and Windows native CI with readable diagnostics.
 
 Journal versions are immutable append-only records. Competing writers for the same next version cannot replace each other: one publishes, and a different payload receives a receipt conflict. If a caller observes cancellation after publication, it must reload the journal because the durable transition may already have succeeded.
+
+
+### Receipt journal integrity refinement
+
+- [x] Validate every historical journal entry on Load and before Save, not only the newest record.
+- [x] Verify each historical checksum, request binding, sequence, and legal state transition.
+- [x] Reject a journal whose earlier version was altered even when its newest version remains intact.
