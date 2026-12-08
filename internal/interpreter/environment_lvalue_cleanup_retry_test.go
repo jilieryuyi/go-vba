@@ -233,3 +233,23 @@ func TestEvaluationContextSharesEnvironmentLValueCleanupRegistry(t *testing.T) {
 		t.Fatalf("context cleanup dependencies after successful Close = %d, want 0", ctx.cleanupDependencies.Pending())
 	}
 }
+
+func TestEnvironmentLValueSnapshotBatchRegistrationIsAtomic(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	registry.nextID = ^uint64(0) - 1
+	owner := NewEnvironment()
+
+	err := owner.retainLValueSnapshots([]runtime.Variant{
+		runtime.String("first"),
+		runtime.String("second"),
+	}, registry)
+	if err == nil {
+		t.Fatal("batch registration should fail when the dependency ID space is exhausted")
+	}
+	if len(owner.lvalueCleanup) != 0 || len(owner.lvalueCleanupTokens) != 0 {
+		t.Fatalf("partially attached snapshot batch: values=%d tokens=%d, want 0/0", len(owner.lvalueCleanup), len(owner.lvalueCleanupTokens))
+	}
+	if registry.Pending() != 0 {
+		t.Fatalf("registered dependencies after atomic rollback = %d, want 0", registry.Pending())
+	}
+}
