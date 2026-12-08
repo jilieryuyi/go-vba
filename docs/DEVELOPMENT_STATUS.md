@@ -18028,3 +18028,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added tests for success, terminal retry, stale epoch rejection, publisher failure, and lease release.
 - Devlog: `docs/DEVLOG_2026-12-08_LEASE_FENCED_RECOVERY.md`.
 - Go formatting and tests remain pending a functioning CI runner.
+
+
+## 2026-12-08 continuation — cross-handle recovery owner handoff
+
+- Added `TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles` using two independently opened WAL registry handles and two lease-store handles over shared durable paths.
+- Exercises owner epoch 1 blocked in Host publication, simulated stale-marker reclamation, owner epoch 2 durable commit, and delayed epoch-1 transition rejection. Asserts final WAL state/result and lease high-water mark remain epoch 2.
+- This is an adversarial test of premature owner reclamation, not a recommendation to reclaim a lease while its owner may still be live. Host adapters that accept writes outside this protocol still need Host-boundary fencing.
+- Devlog: `docs/DEVLOG_2026-12-08_WAL_RECOVERY_OWNER_HANDOFF.md`.
+- Formatting and test execution remain pending a functioning Go Actions runner.
