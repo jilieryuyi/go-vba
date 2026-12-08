@@ -2303,3 +2303,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Validation remains pending actual Go 1.23 runner execution. Do not mark the implementation or regression as passing without test logs.
 - Contract limitation: the recovery queue is in-memory and best-effort. It is not durable across process termination and does not make multi-location publication atomic.
 - Next: add failure/retry tests for multiple retained destinations and repeated retry failure; then define a host-facing recovery notification/inspection contract without exposing interpreter internals.
+
+
+## P10-3 continuation — multiple retained compensation retries (2026-12-09)
+
+- Added `TestHostClassByRefMultipleCompensationsRemainRetryableAcrossFailures`: two earlier destinations both fail restoration after a later destination rejects publication; the first retry fails again for both, and a second retry drains the retained queue.
+- Assertions verify original commit/restore causes, pending count transitions 2 → 2 → 0, and restoration of every caller location.
+- Devlog: `docs/DEVLOG_2026-12-09_MULTIPLE_BYREF_RECOVERY_RETRIES.md`.
+- Test commit: `26e4dabeb487adf7a0481271e47780bd78f9bd89`; devlog commit: `7803537402f22239dac916c4ae449ee2494023a0`.
+- Validation remains pending a successful Go 1.23 runner execution.
