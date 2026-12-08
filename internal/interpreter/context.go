@@ -2908,10 +2908,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					if isVariantParameter(parameter) && actualElementKind != runtime.EmptyKind {
 						return runtime.Variant{}, fmt.Errorf("%w: ByRef Variant array parameter %s requires Variant elements, got %s", ErrUnsupportedArgument, parameter.Name, actualElementKind)
 					}
-					if enumType, enumIdentity := c.declaredEnumType(parameter.Type); enumType != "" {
-						if !strings.EqualFold(argument.cell.declaredEnumType, enumType) || argument.cell.declaredEnumIdentity != enumIdentity {
-							return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires Enum %s (%s), got %s (%s)", ErrUnsupportedArgument, parameter.Name, enumType, enumIdentity, argument.cell.declaredEnumType, argument.cell.declaredEnumIdentity)
+					expectedEnumType, expectedEnumIdentity := c.declaredEnumType(parameter.Type)
+					if expectedEnumType != "" {
+						if !strings.EqualFold(argument.cell.declaredEnumType, expectedEnumType) || argument.cell.declaredEnumIdentity != expectedEnumIdentity {
+							return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires Enum %s (%s), got %s (%s)", ErrUnsupportedArgument, parameter.Name, expectedEnumType, expectedEnumIdentity, argument.cell.declaredEnumType, argument.cell.declaredEnumIdentity)
 						}
+					} else if argument.cell.declaredEnumType != "" {
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef array parameter %s requires %s elements, got Enum %s (%s)", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.declaredEnumType, argument.cell.declaredEnumIdentity)
 					}
 					if udtType := c.declaredUDTType(parameter.Type); udtType != "" {
 						actual, typeErr := argument.cell.arrayElementDefault.UserDefinedTypeName()
