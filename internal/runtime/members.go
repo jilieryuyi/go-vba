@@ -98,6 +98,13 @@ type NamedIndexedMemberSetWriter interface {
 	SetMemberWithNamedArguments(name string, arguments []NamedArgument, value Variant) error
 }
 
+// NamedIndexedMemberSetWriterWithOutcome is the outcome-aware equivalent.
+// The committed flag reports whether the indexed property value was published,
+// independently of the returned error.
+type NamedIndexedMemberSetWriterWithOutcome interface {
+	SetMemberWithNamedArgumentsWithOutcome(name string, arguments []NamedArgument, value Variant) (committed bool, err error)
+}
+
 // DefaultMemberInvoker exposes a VBA object's default member for call syntax
 // such as value(index), without requiring the member name at the call site.
 type DefaultMemberInvoker interface {
@@ -114,6 +121,13 @@ type DefaultMemberLetWriter interface {
 // member, for example value(index) = objectReference.
 type DefaultMemberSetWriter interface {
 	SetDefaultWithArguments(arguments []Variant, value Variant) error
+}
+
+// DefaultMemberSetWriterWithOutcome is the outcome-aware equivalent of
+// DefaultMemberSetWriter. A true committed result means the default property
+// has published the supplied object reference, even when err is non-nil.
+type DefaultMemberSetWriterWithOutcome interface {
+	SetDefaultWithArgumentsWithOutcome(arguments []Variant, value Variant) (committed bool, err error)
 }
 
 
