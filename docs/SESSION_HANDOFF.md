@@ -3069,3 +3069,10 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added the recursive identity comparability check directly inside `sharedProxyRevision`, not only at `attachProxyRevision`. This protects direct callers such as Host member cell construction from inserting an unsafe interface-containing path into `map[any]`.
 - Added direct-call regression tests for slice-backed and deeply map-backed identities, including assertions that the registry remains empty.
 - Updated the ByRef storage mutation inventory. Next: continue auditing direct shared-revision callers and identity construction/equivalence across arrays, UDT fields, and Host members.
+
+## P10-4.3 — Host receiver identity lifetime (2026-12-09)
+
+- Replaced the numeric-pointer-only payload in `externalPointerObjectIdentityKey` with the actual `runtime.Object` pointer. The context-scoped revision map now keeps pointer-backed Host receivers alive for as long as their identity key is retained, preventing address-reuse/ABA collisions with a later unrelated object.
+- Added `TestExternalPropertyReferenceIdentityRetainsHostPointer`: verifies the key retains the receiver, reconstructed member locations on the same receiver compare equal, and distinct receivers remain distinct.
+- Value-backed/non-comparable receivers still require `HostObjectIdentity`; this change does not weaken that explicit adapter contract.
+- Next: inspect the identity representation of array indices and UDT-valued external property arguments, especially clone-independent equality and unsupported object-valued index fallback.
