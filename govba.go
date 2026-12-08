@@ -451,8 +451,21 @@ type HostObject interface {
 // retained after a failed Host ByRef write-back without importing internal packages.
 type HostByRefRecoveryManager interface {
 	PendingHostByRefCompensations() int
+	HostByRefCompensationTasks() []HostByRefCompensationTask
 	RetryHostByRefCompensation() error
 }
+
+// HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
+type HostByRefCompensationTask = interpreter.HostByRefCompensationTask
+
+// HostByRefCompensationStatus identifies a retained restore's lifecycle state.
+type HostByRefCompensationStatus = interpreter.HostByRefCompensationStatus
+
+const (
+	HostByRefCompensationPending = interpreter.HostByRefCompensationPending
+	HostByRefCompensationRetrying = interpreter.HostByRefCompensationRetrying
+	HostByRefCompensationFailed = interpreter.HostByRefCompensationFailed
+)
 
 // HostByRefWritebackError reports a failed class-member ByRef publication and
 // any compensating restores that remain pending.
@@ -479,6 +492,20 @@ func (o *hostObject) PendingHostByRefCompensations() int {
 		return 0
 	}
 	return manager.PendingHostByRefCompensations()
+}
+
+// HostByRefCompensationTasks returns task IDs, argument indexes, and current
+// lifecycle states. The returned slice is a detached snapshot.
+func (o *hostObject) HostByRefCompensationTasks() []HostByRefCompensationTask {
+	if o == nil || o.inner == nil {
+		return nil
+	}
+	manager, ok := o.inner.(interface{ HostByRefCompensationTasks() []interpreter.HostByRefCompensationTask })
+	if !ok {
+		return nil
+	}
+	tasks := manager.HostByRefCompensationTasks()
+	return append([]interpreter.HostByRefCompensationTask(nil), tasks...)
 }
 
 // RetryHostByRefCompensation retries retained Host ByRef restores for this
