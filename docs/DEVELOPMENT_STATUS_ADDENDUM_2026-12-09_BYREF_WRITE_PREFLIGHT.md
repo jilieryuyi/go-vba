@@ -173,3 +173,13 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Workflow run `48124081238` reports both Go 1.23 jobs as failed, but the job records have `steps=null` and `logs_url=null`.
 - No Go compiler/test output is available; the implementation and regression tests remain unverified by CI. Do not infer a source failure or a pass from this run.
+
+
+## P10-8 — recovery lease acquisition retry
+
+- Fixed a lifecycle hole from P10-7: when initial Recovery Lease acquisition fails, the task now retains the optional acquisition capability and retries acquisition before any subsequent restore write. It no longer writes through an unpinned reference while the adapter says the lease is unavailable.
+- Added `acquire_error` failure classification and exported public constants for both acquisition and release failures.
+- Retry panic classification now tracks the callback phase (acquire/write/release). A release panic keeps `restoreCompleted`, so retry will not repeat the successful restore.
+- Tests: `TestHostByRefRecoveryLeaseAcquisitionFailureRetriesBeforeRestore`; updated `TestHostClassByRefFailedCompensationCanBeRetried` to exercise initial acquire failure, then successful reacquisition and restore.
+- Commits: interpreter `6d202d2`; tests `b7115ff`; public API `9833214`.
+- CI run `48125377388` pending job-log inspection; do not claim validation until logs are available.
