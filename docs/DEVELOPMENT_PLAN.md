@@ -5806,3 +5806,20 @@ This layer provides a restart-safe recovery entry point, but does not itself ser
 - [ ] Define a versioned serialization contract for actual Host object/Variant/ByRef mutations; the store intentionally treats payload bytes as opaque.
 
 The store guarantees durable storage of opaque bytes, not semantic serialization of arbitrary Office objects. The Host adapter remains responsible for producing a complete, versioned, replayable payload and for idempotent publication keyed by OperationID.
+
+
+## 2026-12-08 — Versioned structured Host mutation payload
+
+- [x] Define a versioned `HostArgumentTransactionPayload` envelope bound to AdapterIdentity, OperationID, and request Fingerprint.
+- [x] Define declarative mutation kinds for value writes, property writes/deletes, and method invocation.
+- [x] Define tagged Variant-like values for Empty, Null, Boolean, Integer, Float, Decimal, String, Date, Error, Array, UDT, and stable ObjectReference payloads.
+- [x] Require stable location identities; reject process pointers and unknown locations at the protocol boundary.
+- [x] Validate strictly increasing mutation sequence numbers and backward-only dependencies; reject missing/duplicate dependencies and invalid mutation/value combinations.
+- [x] Add strict JSON marshal/unmarshal with unknown-field, trailing-data, schema-version, and request-identity rejection.
+- [x] Add typed Save/Load helpers layered on the opaque durable staging store.
+- [x] Add round-trip, request binding, schema version, malformed JSON, mutation graph, and file-store integration tests.
+- [ ] Define canonical adapter-specific encodings for Decimal, Date, SAFEARRAY bounds, UDT layout/version, and object-reference lifetime/reacquisition.
+- [ ] Add transactional precondition/postcondition snapshots and conflict policy for each mutation kind.
+- [ ] Verify focused and full Go tests, race tests, vet, and Windows native CI on a runner with readable logs.
+
+This schema is a transport/recovery contract, not a claim that every VBA Variant or COM object can be serialized generically. Adapters must define stable encodings for their Host types and reacquire object references by durable identity after restart.
