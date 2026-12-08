@@ -756,3 +756,49 @@ func TestStringSearchAndReplaceInheritModuleCompare(t *testing.T) {
 		t.Fatal("Replace must reject more than six arguments")
 	}
 }
+
+
+func TestVBAIIfIntrinsicAndEagerEvaluation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cases := []struct {
+		expression string
+		wantText   string
+		wantNumber int64
+		text       bool
+	}{
+		{expression: `IIf(True, "selected", "other")`, wantText: "selected", text: true},
+		{expression: `IIf(False, "other", "selected")`, wantText: "selected", text: true},
+		{expression: `IIf(1 = 1, 42, 99)`, wantNumber: 42},
+		{expression: `IIf(1 = 2, 42, 99)`, wantNumber: 99},
+		{expression: `IIf(True, Null, Empty)`, wantText: ""},
+	}
+	for _, test := range cases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		if test.text {
+			got, err := value.Text()
+			if err != nil || got != test.wantText {
+				t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.wantText, err)
+			}
+			continue
+		}
+		got, err := value.Int64()
+		if err != nil || got != test.wantNumber {
+			t.Errorf("%s = %d, want %d (err %v)", test.expression, got, test.wantNumber, err)
+		}
+	}
+
+	// VBA IIf is not a short-circuit conditional: both result expressions
+	// are evaluated before the function chooses one of them.
+	if _, err := ctx.Evaluate(parseExpressionForContext(`IIf(True, 1, 1 / 0)`)); err == nil {
+		t.Fatal("IIf must evaluate the unselected result expression")
+	}
+	for _, expression := range []string{`IIf(True, 1)`, `IIf(True, 1, 2, 3)`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected arity error", expression)
+		}
+	}
+}
