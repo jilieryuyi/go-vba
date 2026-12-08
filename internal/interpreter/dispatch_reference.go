@@ -231,6 +231,11 @@ func (r *environmentDispatchReference) ReadDispatchReferenceSnapshot() (runtime.
 	if owner.closed {
 		return runtime.Variant{}, 0, ErrEnvironmentClosed
 	}
+	if r.cell.readDispatchSnapshot != nil {
+		value, revision, snapshotErr := r.cell.readDispatchSnapshot()
+		if snapshotErr != nil { return runtime.Variant{}, 0, snapshotErr }
+		return value, revision, nil
+	}
 	value, err := r.cell.currentValue()
 	if err != nil {
 		return runtime.Variant{}, 0, err
