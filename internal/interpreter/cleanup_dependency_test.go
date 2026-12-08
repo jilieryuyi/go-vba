@@ -4,6 +4,8 @@ import (
 	"errors"
 	"sync"
 	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestCleanupDependencyTokenRegistrationTransferAndCompletion(t *testing.T) {
