@@ -6274,7 +6274,6 @@ func TestHostByRefRetryCanTargetSingleTaskWithoutTouchingOthers(t *testing.T) {
 	firstFailure := errors.New("first task unavailable")
 	firstRef := &retryableHostByRefReference{
 		identity: "first", value: runtime.Long(10),
-		failures: map[int]error{1: firstFailure},
 	}
 	secondRef := &retryableHostByRefReference{identity: "second", value: runtime.Long(20)}
 	instance := &classInstance{}
