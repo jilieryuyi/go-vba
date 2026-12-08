@@ -16650,3 +16650,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Workflow `47961437380` failed both Go 1.23 and Windows native Automation jobs; both job records have `steps: null` and `logs_url: null`. The test has not been executed; no pass is claimed.
 
 ---
+
+## 2026-12-08 continuation — WithEvents source replacement lifecycle
+
+- Added `TestWithEventsSuccessfulReplacementDetachesOldSourceAndNothingDetachesNewSource` in `internal/interpreter/with_events_test.go`.
+- Exercises public VBA `Attach`/`Detach` methods: initial binding, successful replacement, old-source listener removal, dispatch exclusively from the current source, `Set ... = Nothing` detachment, and continued independent usability of caller-owned source objects.
+- Test commits: `9df6a3e92af199463be9fc757c7994edade9f727` and API-level fixture correction `3b3f1fa03f3d289fa4e87c7c67e310ac2e6883b7`; devlog: `38aa02b6bc5e5832d26705129af2523b5bee0af6`.
+- Workflow `47961883229` failed both Go 1.23 and Windows native Automation jobs; the job endpoint returned no steps/log URLs. Test execution remains unverified; no pass is claimed.
+
+---
+
