@@ -3635,6 +3635,40 @@ func (o *replacingParentDefaultMemberHost) InvokeDefaultWithArgumentReferences(a
 
 // A nested UDT field reference represents a storage path, not a snapshot of
 // the child UDT value present when the ByRef argument was captured.
+// The same storage-path rule applies when the captured leaf is an array
+// element inside a nested UDT that is replaced during Host dispatch.
+func TestHostDefaultMemberNestedUDTArrayElementByRefTracksParentReplacement(t *testing.T) {
+	host := &replacingParentDefaultMemberHost{
+		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(99)},
+		replacementName: "replacement",
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	host.context = ctx
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("root", runtime.UserDefinedValue("Root", map[string]runtime.Variant{
+		"Child": runtime.UserDefinedValue("Child", map[string]runtime.Variant{"Values": runtime.Array([]runtime.Variant{runtime.Long(1)})}),
+	})); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("replacement", runtime.UserDefinedValue("Child", map[string]runtime.Variant{
+		"Values": runtime.Array([]runtime.Variant{runtime.Long(100)}),
+	})); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("result = obj(root.Child.Values(0))")); err != nil {
+		t.Fatalf("invoke Host after replacing nested UDT array parent: %v", err)
+	}
+	current, err := ctx.Evaluate(parseExpressionForContext("root.Child.Values(0)"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := current.Int64(); valueErr != nil || got != 101 {
+		t.Fatalf("replacement parent's array element after Host write = %v (%v), want 101", current, valueErr)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("Host did not receive nested UDT array-element reference: %#v", host.namedIndices)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
+
+
 func TestHostDefaultMemberNestedUDTByRefTracksParentFieldReplacement(t *testing.T) {
 	host := &replacingParentDefaultMemberHost{
 		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(98)},
