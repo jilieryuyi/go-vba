@@ -6503,3 +6503,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Test reentrant reset callbacks and actual VBA object references crossing module and class Static storage.
 - [ ] Run focused/full tests, gofmt, race, vet, and Windows native Automation on allocated CI runners.
 
+## 2026-12-08 — cross-module Static alias reset
+
+- [x] Remove all registered module Static aliases when one shared Environment is successfully closed by per-module reset.
+- [x] Preserve aliases across modules when cleanup fails, allowing retry through another module.
+- [x] Add regression tests for successful cleanup and cross-module failure/retry.
+- [ ] Decide whether cross-registry Environment aliasing should be validated at registration time.
+- [ ] Cover standalone procedure Static aliases and real VBA object references between module Static and class-instance Static storage.
+- [ ] Run focused/full tests, gofmt, race, vet, and Windows native Automation on allocated CI runners.
+
