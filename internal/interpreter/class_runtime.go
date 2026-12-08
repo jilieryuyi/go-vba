@@ -141,6 +141,8 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 	}
 	o.byRefRecoveryMu.Unlock()
 	currentArgumentIndex := 0
+	var currentItem *hostByRefRecovery
+	completed := make(map[*hostByRefRecovery]bool, len(pending))
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			result = &HostByRefCompensationPanicError{
@@ -148,11 +150,25 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 				PanicValue: recovered,
 			}
 			o.byRefRecoveryMu.Lock()
+			// A callback that returned successfully is complete and must not be
+			// replayed. The callback active at panic time has an uncertain outcome;
+			// retain it as failed. Later entries were never attempted and remain pending.
+			retained := make([]*hostByRefRecovery, 0, len(o.pendingByRefRecovery))
 			for _, item := range pending {
-				if item != nil && item.status == HostByRefCompensationRetrying {
+				if item == nil || completed[item] { continue }
+				if item == currentItem {
 					item.status = HostByRefCompensationFailed
+				} else {
+					item.status = HostByRefCompensationPending
 				}
+				retained = append(retained, item)
 			}
+			pendingSet := make(map[*hostByRefRecovery]bool, len(pending))
+			for _, item := range pending { pendingSet[item] = true }
+			for _, item := range o.pendingByRefRecovery {
+				if item != nil && !pendingSet[item] { retained = append(retained, item) }
+			}
+			o.pendingByRefRecovery = retained
 			o.byRefRecoveryMu.Unlock()
 		}
 		o.byRefRecoveryMu.Lock()
@@ -164,6 +180,7 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 	failures := make([]error, 0)
 	for _, item := range pending {
 		if item == nil { continue }
+		currentItem = item
 		currentArgumentIndex = item.argumentIndex
 		if err := item.reference.Write(item.original.Clone()); err != nil {
 			o.byRefRecoveryMu.Lock()
@@ -171,6 +188,8 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 			o.byRefRecoveryMu.Unlock()
 			failed = append(failed, item)
 			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
+		} else {
+			completed[item] = true
 		}
 	}
 
