@@ -193,6 +193,8 @@ func TestResetAllModuleStaticLocalsRemovesSharedAliasesBeforeCleanupHandoff(t *t
 	}
 	ctx.modules["first"] = first
 	ctx.modules["second"] = second
+	sharedProcedure := &ast.ProcedureDeclaration{Name: "SharedProcedure"}
+	ctx.staticLocals[sharedProcedure] = shared
 
 	if err := ctx.ResetAllModuleStaticLocals(); !errors.Is(err, ErrHostCleanupPending) {
 		t.Fatalf("reset error = %v, want ErrHostCleanupPending", err)
@@ -203,6 +205,9 @@ func TestResetAllModuleStaticLocalsRemovesSharedAliasesBeforeCleanupHandoff(t *t
 	if len(first.staticLocals) != 0 || len(second.staticLocals) != 0 {
 		t.Fatalf("successful shared reset left aliases after callback handoff: first=%d second=%d",
 			len(first.staticLocals), len(second.staticLocals))
+	}
+	if _, exists := ctx.staticLocals[sharedProcedure]; exists {
+		t.Fatal("successful shared reset left a context-level Static alias")
 	}
 	if len(ctx.pendingHostLeaseCleanup) != 1 {
 		t.Fatalf("handed-off Host cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
