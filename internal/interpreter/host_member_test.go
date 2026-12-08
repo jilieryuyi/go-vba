@@ -3930,6 +3930,104 @@ func TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder(t *testing.
 	}
 }
 
+type indexedOptionalMiddleHost struct {
+	sequence []int64
+	requests []runtime.DispatchRequest
+}
+
+func (*indexedOptionalMiddleHost) VBATypeName() string { return "IIndexedOptionalMiddleHost" }
+
+func (host *indexedOptionalMiddleHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if strings.EqualFold(request.MemberName, "NextIndex") {
+		if len(request.Arguments) != 1 { return runtime.Variant{}, fmt.Errorf("NextIndex expects one argument") }
+		marker, err := request.Arguments[0].Value.Int64()
+		if err != nil { return runtime.Variant{}, err }
+		host.sequence = append(host.sequence, marker)
+		return runtime.Long(int32(marker * 10)), nil
+	}
+	if strings.EqualFold(request.MemberName, "Item") {
+		host.requests = append(host.requests, request)
+		if request.InvokeKind == runtime.DispatchInvokePropertyGet { return runtime.Long(71), nil }
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s", request.MemberName)
+}
+
+func TestIndexedPropertyOptionalMiddleArgumentMapsLaterNamedIndex(t *testing.T) {
+	host := &indexedOptionalMiddleHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INDEXED-OPTIONAL-MIDDLE}", Version: "1.0", LCID: "0"},
+		Name: "IndexedOptionalMiddle",
+		Types: []typelib.Type{{Name: "IIndexedOptionalMiddleHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "NextIndex", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				Parameters: []typelib.Parameter{{Name: "marker", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+				Parameters: []typelib.Parameter{
+					{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "layer", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(17)},
+					{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+				}, ReturnType: "Long"},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut,
+				Parameters: []typelib.Parameter{
+					{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "layer", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(17)},
+					{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+					{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+				}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v", member.Name, err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("host.Item(column:=host.NextIndex(2), row:=host.NextIndex(1)) = 99")); err != nil {
+		t.Fatalf("indexed Property Put with omitted middle Optional argument: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("result = host.Item(column:=host.NextIndex(4), row:=host.NextIndex(3))")); err != nil {
+		t.Fatalf("indexed Property Get with omitted middle Optional argument: %v", err)
+	}
+	if !equalInt64Values(host.sequence, []int64{2, 1, 4, 3}) {
+		t.Fatalf("named index expressions evaluated in order %v, want [2 1 4 3] exactly once", host.sequence)
+	}
+	if len(host.requests) != 2 { t.Fatalf("Item dispatch count = %d, want Property Put and Get", len(host.requests)) }
+	for i, request := range host.requests {
+		wantKind := runtime.DispatchInvokePropertyPut
+		wantNames := []string{"row", "layer", "column", "rhs"}
+		if i == 1 { wantKind = runtime.DispatchInvokePropertyGet; wantNames = []string{"row", "layer", "column"} }
+		if request.InvokeKind != wantKind { t.Fatalf("request %d kind = %v, want %v", i, request.InvokeKind, wantKind) }
+		if len(request.Arguments) != len(wantNames) { t.Fatalf("request %d arguments = %+v, want %d slots", i, request.Arguments, len(wantNames)) }
+		for slot, name := range wantNames {
+			if !strings.EqualFold(request.Arguments[slot].Name, name) { t.Fatalf("request %d slot %d name = %q, want %q", i, slot, request.Arguments[slot].Name, name) }
+		}
+		if !request.Arguments[1].Missing { t.Fatalf("request %d middle Optional slot = %+v, want Missing", i, request.Arguments[1]) }
+		if got, err := request.Arguments[1].Default.Int64(); err != nil || got != 17 {
+			t.Fatalf("request %d middle Optional default = %v (%v), want 17", i, request.Arguments[1].Default, err)
+		}
+	}
+	for i, want := range []int64{10, 20} {
+		if got, err := host.requests[0].Arguments[[]int{0, 2}[i]].Value.Int64(); err != nil || got != want {
+			t.Fatalf("Put slot %d = %v (%v), want %d", i, host.requests[0].Arguments[[]int{0, 2}[i]].Value, err, want)
+		}
+	}
+	for i, want := range []int64{30, 40} {
+		if got, err := host.requests[1].Arguments[[]int{0, 2}[i]].Value.Int64(); err != nil || got != want {
+			t.Fatalf("Get slot %d = %v (%v), want %d", i, host.requests[1].Arguments[[]int{0, 2}[i]].Value, err, want)
+		}
+	}
+	if got, err := host.requests[0].Arguments[3].Value.Int64(); err != nil || got != 99 {
+		t.Fatalf("Property Put value = %v (%v), want 99", host.requests[0].Arguments[3].Value, err)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, err := result.Int64(); err != nil || got != 71 { t.Fatalf("Property Get result = %v (%v), want 71", result, err) }
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
+
 func TestHostDefaultMemberForwardsExternalIndexedPropertyByRefWithoutReevaluation(t *testing.T) {
 	indexed := &indexedPropertyEvaluationOrderHost{}
 	outer := &defaultMemberLValueHost{value: runtime.Long(91)}
