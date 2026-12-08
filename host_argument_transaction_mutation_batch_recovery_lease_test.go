@@ -153,3 +153,23 @@ func TestFileMutationBatchRecoveryFencingEpochRejectsCorruptCounter(t *testing.T
 	if _, err := store.Acquire(context.Background(), request); err == nil { t.Fatal("Acquire accepted corrupt fencing epoch counter") }
 	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) { t.Fatalf("failed epoch allocation left lease marker: %v", err) }
 }
+
+func TestFileRecoveryLeaseValidatorRejectsReleasedOrReplacedOwner(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-validator-active-owner")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	if err := store.ValidateActiveRecoveryLease(context.Background(), request, token, epoch); err != nil {
+		t.Fatalf("active owner validation: %v", err)
+	}
+	if err := store.ValidateActiveRecoveryLease(context.Background(), request, "wrong-token", epoch); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("wrong token validation=%v; want stale epoch", err)
+	}
+	if err := lease.Release(); err != nil { t.Fatal(err) }
+	if err := store.ValidateActiveRecoveryLease(context.Background(), request, token, epoch); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("released owner validation=%v; want stale epoch", err)
+	}
+}
