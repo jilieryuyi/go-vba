@@ -26,7 +26,8 @@ func TestOptionalVariantMissingStorageSurvivesNestedByRefForwarding(t *testing.T
 			}, nil,
 				"missingBefore = IsMissing(value)\n"+
 					"ReplaceForwardedValue value\n"+
-					"missingAfter = IsMissing(value)"),
+					"missingAfter = IsMissing(value)\n"+
+					"forwardedValue = value"),
 			procedure("ObserveOptionalMissing", ast.FunctionProcedure, []*ast.Parameter{
 				{Name: "value", Type: variantType, Passing: ast.ByRef, Optional: true},
 			}, booleanType, "ObserveOptionalMissing = IsMissing(value)"),
@@ -39,6 +40,9 @@ func TestOptionalVariantMissingStorageSurvivesNestedByRefForwarding(t *testing.T
 		t.Fatal(err)
 	}
 	if err := ctx.DeclareVariable("missingAfter", runtime.Boolean(false)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("forwardedValue", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.DeclareVariable("callerValue", runtime.Long(30)); err != nil {
@@ -71,6 +75,13 @@ func TestOptionalVariantMissingStorageSurvivesNestedByRefForwarding(t *testing.T
 		if got, boolErr := value.Bool(); boolErr != nil || got != want {
 			t.Errorf("%s after named omission = %v (%v), want %v", name, got, boolErr, want)
 		}
+	}
+	forwarded, err := ctx.Evaluate(parseExpressionForContext("forwardedValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := forwarded.Int64(); valueErr != nil || got != 42 {
+		t.Fatalf("forwardedValue = %v (%v), want 42 after nested ByRef mutation", forwarded, valueErr)
 	}
 	callerValue, err := ctx.Evaluate(parseExpressionForContext("callerValue"))
 	if err != nil {
