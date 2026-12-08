@@ -2119,3 +2119,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `fc25fa620e175279a6a2b04b11a5853ee28eb5b6`; devlog: `ed4a0aea9636ed026e38456462d1b3eb618fb3da`; status addendum: `0085cb24402deac5216ef107d289b1523847c75a`.
 - CI Run #16987 (ID `48106166035`) failed both Go 1.23 jobs with no steps/logs; the failed jobs were rerun. Inspect attempt 2 before drawing conclusions. No Go test result is currently available.
 - Next: test lifecycle expiry between the set-wide preflight and an individual destination write, and during compensation retry. Keep the distinction clear: adapter owns invocation-scope validity; runtime only validates the adapter's capability at safe boundaries.
+
+- Run #16987 attempt 2 also failed before runner allocation: both jobs report `runner_id=0`, empty `runner_name`, and zero steps. This is infrastructure-level non-execution, not a code-level test outcome.
