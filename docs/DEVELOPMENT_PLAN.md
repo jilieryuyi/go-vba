@@ -6442,3 +6442,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify retry attempts only failed leases, still in LIFO order, and completed cleanup is idempotent.
 - [ ] Execute focused tests, full Go 1.23 Linux/Windows suites, race, and vet with readable runner logs.
 
+## 2026-12-08 — Context.Close cleanup registration ordering
+
+- [x] Verify cleanup callbacks can register additional Host lease cleanup obligations while Close is draining a detached batch.
+- [x] Verify failed obligations from the detached batch remain ahead of newly registered obligations on the next Close.
+- [x] Verify Close remains retryable and marks the context closed only after every queued obligation completes.
+- [ ] Execute focused lifecycle tests, full Go 1.23 Linux/Windows suites, race, and vet with readable runner logs.
+
