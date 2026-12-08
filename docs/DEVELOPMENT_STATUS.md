@@ -16452,3 +16452,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation: `internal/runtime/automation_dispatch_windows.go`.
 - Test: `internal/runtime/automation_dispatch_windows_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_NATIVE_MISSING_BYREF_PREFLIGHT.md`.
+
+## 2026-12-08 continuation — explicit COM Missing HRESULT
+
+- [x] Name the `DISP_E_PARAMNOTFOUND` payload as `AutomationDISP_E_PARAMNOTFOUND`.
+- [x] Assert portable VBA Missing → VT_ERROR → VBA Missing round-trip preserves the exact HRESULT payload.
+- [x] Add Windows/amd64 native VARIANTARG coverage for the exact VT_ERROR union payload.
+- [ ] Run gofmt, focused runtime tests, full `go test ./...`, race, vet, and Windows native Automation tests when runners are available.
+- Implementation: `internal/runtime/automation_value.go`.
+- Portable test: `internal/runtime/automation_value_test.go`.
+- Windows test: `internal/runtime/automation_variant_windows_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_COM_MISSING_HRESULT.md`.
+- CI validation remains pending; no test pass is claimed.
