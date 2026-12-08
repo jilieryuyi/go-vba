@@ -849,7 +849,7 @@ func TestEnvironmentDispatchReferencePreservesDuplicateByRefAliasesThroughWriteB
 }
 
 
-func TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesEarlierVariableOnConstantFailure(t *testing.T) {
+func TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsConstBeforeAnyMutation(t *testing.T) {
 	env := NewEnvironment()
 	if err := env.DeclareTyped("first", runtime.Long(1), runtime.LongKind, false); err != nil { t.Fatal(err) }
 	if err := env.DeclareTyped("locked", runtime.Long(2), runtime.LongKind, true); err != nil { t.Fatal(err) }
@@ -883,14 +883,14 @@ func TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesEarlierVariab
 	firstValue, err := env.Get("first")
 	if err != nil { t.Fatal(err) }
 	if got, _ := firstValue.Int64(); got != 1 {
-		t.Fatalf("first variable after compensation = %d, want original value 1", got)
+		t.Fatalf("first variable after rejected preflight = %d, want original value 1", got)
 	}
 	lockedValue, err := env.Get("locked")
 	if err != nil { t.Fatal(err) }
 	if got, _ := lockedValue.Int64(); got != 2 {
-		t.Fatalf("Const variable after rejected write = %d, want original value 2", got)
+		t.Fatalf("Const variable after rejected preflight = %d, want original value 2", got)
 	}
-	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetWriteBackFailed || !status.CompensationComplete {
-		t.Fatalf("write-back status = %+v, want failed with complete compensation", status)
+	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetBound || !status.CompensationComplete {
+		t.Fatalf("write-back status = %+v, want still bound with no compensation required", status)
 	}
 }
