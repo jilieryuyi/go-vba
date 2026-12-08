@@ -16403,3 +16403,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/interpreter/property_get_byref_forwarding_test.go`, `internal/interpreter/property_optional_byref_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_NAMED_OPTIONAL_BYREF_PROPERTIES.md`.
 - Verification remains pending actual runner execution.
+
+## 2026-12-08 continuation — reserved DISPID lookup diagnostics
+
+- DISPID-only external member lookup failures now report the supplied selector instead of an empty `Type.` member path. Diagnostics include the optional member name, signed DISPID, and invocation kind.
+- Added regression coverage for COM reserved negative DISPIDs (-1 through -4), DISPID zero, and metadata where the numeric field is populated but `HasDISPID` is false.
+- Implementation: `b139a148aa8aa64872e8093271a47ff5a5ee3b35`.
+- Tests: `876b6a336f10e724c2c396f886326339b5eeab7d`.
+- [ ] Run gofmt, focused semantic tests, full `go test ./...`, race, vet, and Windows/amd64 Automation validation. No pass is claimed until CI executes the test steps.
