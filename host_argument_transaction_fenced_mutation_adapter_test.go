@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 )
 
@@ -29,7 +30,7 @@ func TestFencedMutationAdapterRejectsStaleEpochBeforeApplying(t *testing.T) {
 	if err := adapter.ApplyMutationWithFencingEpoch(ctx, request, second, 1); !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
 		t.Fatalf("stale epoch apply error=%v; want stale fencing epoch", err)
 	}
-	if adapter.states[2] != *second.ExpectedBefore {
+	if !reflect.DeepEqual(adapter.states[2], *second.ExpectedBefore) {
 		t.Fatalf("stale epoch changed Host state: got %+v, want before state", adapter.states[2])
 	}
 	if adapter.attempts[2] != 0 {
@@ -55,7 +56,7 @@ func TestFencedMutationAdapterSameEpochRetryIsIdempotent(t *testing.T) {
 			t.Fatalf("attempt %d: %v", attempt+1, err)
 		}
 	}
-	if adapter.states[1] != *mutation.ExpectedAfter {
+	if !reflect.DeepEqual(adapter.states[1], *mutation.ExpectedAfter) {
 		t.Fatalf("final Host state=%+v; want ExpectedAfter", adapter.states[1])
 	}
 	if adapter.attempts[1] != 2 {
