@@ -3068,6 +3068,20 @@ func (o *defaultMemberLValueHost) SetDefaultWithArgumentsWithOutcome(arguments [
 }
 
 
+func (o *defaultMemberLValueHost) InvokeDefaultWithArgumentReferences(arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	o.getCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	for _, argument := range arguments {
+		if argument.Reference == nil { continue }
+		current, err := argument.Reference.Read()
+		if err != nil { return runtime.Variant{}, err }
+		n, err := current.Int64()
+		if err != nil { return runtime.Variant{}, err }
+		if err := argument.Reference.Write(runtime.Long(n + 1)); err != nil { return runtime.Variant{}, err }
+	}
+	return o.value.Clone(), nil
+}
+
 func (o *defaultMemberLValueHost) InvokeDefaultWithNamedArguments(arguments []runtime.NamedArgument) (runtime.Variant, error) {
 	o.getCalls++
 	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
@@ -3084,6 +3098,24 @@ func (o *defaultMemberLValueHost) SetDefaultWithNamedArguments(arguments []runti
 	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
 	o.value = value.Clone()
 	return nil
+}
+
+func TestHostDefaultMemberInvocationForwardsCallerByRefIndexReference(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(91)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(4)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("result = obj(indexValue)")); err != nil { t.Fatalf("invoke default member with ByRef index: %v", err) }
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil { t.Fatalf("default member argument reference = %#v; want caller reference", host.namedIndices) }
+	index, err := ctx.Resolve("indexValue")
+	if err != nil { t.Fatal(err) }
+	if got, err := index.Int64(); err != nil || got != 5 { t.Fatalf("indexValue after Host ByRef update = %v, %v; want 5", got, err) }
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, err := result.Int64(); err != nil || got != 91 { t.Fatalf("default invocation result = %v, %v; want 91", got, err) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
 
 func TestHostDefaultMemberNamedInvocationPreservesArgumentNamesAndOrder(t *testing.T) {
