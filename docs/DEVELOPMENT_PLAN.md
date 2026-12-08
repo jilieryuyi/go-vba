@@ -6720,7 +6720,7 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Validate indexed Property Get/Let/Set index parameter names, types, passing modes, Optional/ParamArray/array flags, dimension counts, and default-presence parity before exposing a writable ByRef LValue.
 - [x] Validate the trailing Property Let/Set value parameter type against the Property Get return type.
 - [x] Add regression cases for matching signatures and the implemented mismatch categories.
-- [ ] Define and implement a side-effect-free structural comparison policy for Optional default expressions; do not evaluate defaults during accessor-family validation.
-- [ ] Add regressions for structurally equal defaults, differing literal/expression defaults, and nil/default-presence mismatches across Get/Let/Set.
+- [x] Define and implement a side-effect-free structural comparison policy for Optional default expressions; compare AST structure while ignoring source spans/line metadata and never evaluate defaults during accessor-family validation.
+- [x] Add regressions for matching and differing Optional identifier defaults, including distinct source line metadata to prove source locations do not affect structural parity.
 - [ ] Add parsed VBA coverage proving invalid accessor families are rejected before any index expression or Host callback is evaluated.
 - [ ] Execute focused tests, full Go 1.23 Linux/Windows suites, race, vet, and gofmt on runners with readable logs.
