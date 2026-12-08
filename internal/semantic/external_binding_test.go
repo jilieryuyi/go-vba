@@ -244,12 +244,24 @@ func TestBindArgumentsRejectsMissingForRequiredParameter(t *testing.T) {
 func TestBindArgumentsPreservesExplicitMissingForOptionalParameter(t *testing.T) {
 	bound := &BoundExternalMember{Member: typelib.Member{
 		Name: "Open", InvokeKind: typelib.InvokeMethod,
-		Parameters: []typelib.Parameter{{Name: "mode", Type: "Long", Optional: true}},
+		Parameters: []typelib.Parameter{{Name: "mode", Type: "Long", Optional: true, ByReference: true}},
 	}}
-	slots, err := bound.BindArguments([]ExternalArgument{{Value: "ignored", Missing: true}})
-	if err != nil { t.Fatal(err) }
+	callerStorage := new(int)
+	*callerStorage = 42
+	slots, err := bound.BindArguments([]ExternalArgument{{
+		Value: "ignored", Missing: true, Reference: callerStorage,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(slots) != 1 || !slots[0].Missing {
 		t.Fatalf("optional Missing slot = %+v", slots)
+	}
+	if slots[0].Value != nil || slots[0].Reference != nil {
+		t.Fatalf("omitted Optional argument retained caller payload/reference: %+v", slots[0])
+	}
+	if *callerStorage != 42 {
+		t.Fatalf("caller storage changed during argument binding: %d", *callerStorage)
 	}
 }
 
