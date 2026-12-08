@@ -764,3 +764,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Fresh-process recovery must preserve Prepared, reject commit-decision recovery, and prevent duplicate Execute from invoking Stage.
 - This is deliberately fail-closed: Prepared cannot be safely retried without authoritative evidence that no side effect occurred.
 - Next: add an explicit reconciliation/abandonment path for stale Prepared, then address cross-process WAL writer ownership. CI diagnostics remain unresolved; prior jobs ended before runner allocation (runner_id=0, no steps), so their failure is not evidence of a source test failure.
+
+
+---
+
+## Latest continuation — WAL writer ownership
+
+- ADR commit: `41be21eb83e3d40574358791993fa3faf14f0b66`.
+- Read `docs/ADR_HOST_ARGUMENT_TRANSACTION_WAL_WRITER_OWNERSHIP.md` before implementing multi-process locking.
+- Current WAL locks are process-local. Cross-process writing remains unsupported. Implement a reference-counted in-process lease manager backed by exclusive-create sibling lock marker; fail closed on stale marker and require verified manual cleanup.
+- Do not claim exactly-once Host side effects from WAL locking; adapter idempotency and authoritative Host reconciliation remain mandatory.
+- CI run `47992070995` was retried (attempt 2) and again failed instantly with no runner allocation or steps. This is infrastructure-level evidence only, not a source-level test result.
