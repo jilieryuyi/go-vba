@@ -1815,3 +1815,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The regression passes an indexed class Property Get/Set target to a Host default member ByRef parameter. The Host writes a replacement object reference through the captured argument reference; the test verifies the class Property Set accessor updates the original indexed property and preserves object identity.
 - Commit: `36e8ecaaacb5a953c6f841163dd46f88609fe4f6`.
 - No workflow run was returned for this commit at handoff time. Validation is pending; do not claim the test passed until it executes on a functioning Go runner.
+
+
+## CI refresh — P10-3 default-expression and Property Set ByRef regressions (2026-12-08)
+
+- Actions run #16834 (ID `48089225568`) for the default-expression test commit and run #16837 (ID `48089345400`) for the Property Set ByRef test commit both failed on Go 1.23 Linux/Windows jobs before exposing any steps or logs.
+- Actions run #16838 (ID `48089376061`) for the handoff update also completed with both jobs failed and empty step arrays. The Linux job returned `steps=[]`; the Windows job exposed no steps. No source-level failure can be diagnosed from these results.
+- No Go compilation, focused/full test, gofmt, race, vet, or native Windows Automation pass is established. The next action is to obtain an allocated runner with readable logs and execute the focused tests before expanding this path further.
