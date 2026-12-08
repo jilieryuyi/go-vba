@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Procedure frame cleanup tokens
+
+- Added the distinct owner `context:procedure-frame` and routed retained procedure activation cleanup through `closeTrackedEnvironmentAs`. A frame keeps the same token across failed/panicking Close retries; successful close completes the token.
+- The LValue cleanup phase now explicitly checks pending procedure-frame tokens before releasing persistent snapshots. Existing queue barriers remain as defense in depth.
+- Extended `TestContextCloseContinuesAfterOnePendingActivationCleanupPanics` to assert token retention after the partial batch and token completion after retry.
+- Commits: `e6a7ad4` (frame token integration), `840a493` (token lifecycle assertions).
+- Validation: no successful CI result has been obtained for the preceding batches. The previous Actions run had failed jobs but no readable step summaries, logs, or artifacts. This batch is likewise not yet validated.
+
+---
+
 ## 2026-12-09 continuation — Static Environment cleanup token reuse
 
 - Centralized tracked Environment closure in `EvaluationContext.closeTrackedEnvironment`. The same Environment pointer reuses one token regardless of whether closure is initiated by module Static reset or full Context teardown.
