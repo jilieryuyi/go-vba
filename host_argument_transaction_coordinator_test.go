@@ -61,7 +61,7 @@ func TestOperationCoordinatorDuplicateBeginDoesNotExecuteOrPublishTwice(t *testi
 			ready.Done()
 			<-start
 			resolution, executeErr := coordinator.Execute(context.Background(),
-				request.DomainIdentity, request.OperationID, request.Fingerprint,
+				request,
 				func(context.Context) (HostArgumentTransactionPublishFunc, error) {
 					stageCalls.Add(1)
 					stageEntered <- struct{}{}
@@ -124,7 +124,7 @@ func TestOperationCoordinatorStageFailureBecomesUnknownAndCannotRetry(t *testing
 	stageCalls := 0
 	stageFailure := errors.New("VBA execution interrupted")
 	resolution, err := coordinator.Execute(context.Background(),
-		request.DomainIdentity, request.OperationID, request.Fingerprint,
+		request,
 		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
 			stageCalls++
 			return nil, stageFailure
