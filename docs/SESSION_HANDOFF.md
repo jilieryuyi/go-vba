@@ -1,3 +1,13 @@
+## Latest continuation — caller Resume Next after forwarded indexed Property ByRef error
+
+- Refined `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` in `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
+- The caller's `Run` procedure now wraps the nested `ForwardTarget box.Item(indexObject)` call in `On Error Resume Next`, records `Err.Number`, and sets `continued = 1` afterward. The test asserts the error is nonzero and execution continues, while retaining the checks for environment/call-stack restoration and retryable snapshot Release accounting.
+- Commits: `bb05c1ab` (Resume Next scenario), `fe8c9d2c` (statement separator correction), `50474c9f` (source formatting correction), `de3d08df` (devlog).
+- Validation: no local Go toolchain execution is confirmed. Do not claim gofmt, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: inspect latest CI and, when actionable runner logs are available, resolve any syntax/semantic issue. Also verify whether `Context.Close` aggregates the original handled runtime error with the independent cleanup error; these are separate phases, so do not assume they should be joined into one error.
+
+---
+
 ## CI result — returned-error indexed Property ByRef regression
 
 - Workflow #15944 for initial test commit `d22b8ed5` failed; workflow #15945 for fixture correction `b0d13bc6` also failed in both Go 1.23 and Windows native Automation jobs.
