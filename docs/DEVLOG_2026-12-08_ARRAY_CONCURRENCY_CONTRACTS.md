@@ -41,3 +41,16 @@ The push workflow for `11de6ffc35decd6ea5f9493d471887921439c1da`
 initially reported both jobs failed before exposing any steps or logs, and
 returned no artifacts. The failed jobs were re-queued with GitHub's rerun
 operation. The latest observed state is `queued`; validation remains pending.
+
+
+## Mixed-location atomicity follow-up
+
+Added `TestHostTransactionContractMixedScalarArrayConflictPublishesNeither`.
+The transaction stages one scalar replacement and one resized array+metadata
+replacement, then a concurrent writer changes the array location. Commit must
+report conflict without publishing the scalar or overwriting the concurrent
+array/metadata pair. The concurrent Commit test now also closes both terminal
+handles after collecting results.
+
+- Commit: `04a18b48c81fb55352280912f4dc538b7739abf8`.
+- Workflow lookup returned no push run for this commit; validation remains pending.
