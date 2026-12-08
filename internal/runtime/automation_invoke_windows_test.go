@@ -1218,3 +1218,74 @@ func TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("close native Invoke scope: %v", err) }
 }
+
+
+func TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr(t *testing.T) {
+	originalInvoke := nativeAutomationInvokeSyscallN
+	defer func() { nativeAutomationInvokeSyscallN = originalInvoke }()
+
+	allocate := func(value string) uintptr {
+		native, err := AllocNativeAutomationBSTR(NewAutomationBSTR(value))
+		if err != nil { t.Fatal(err) }
+		pointer, err := native.TransferToVariant()
+		if err != nil { t.Fatal(err) }
+		return pointer
+	}
+	parameters, err := BuildAutomationDispatchParameters(DispatchRequest{
+		MemberName: "Cells",
+		InvokeKind: DispatchInvokePropertyPut,
+		Arguments: []DispatchArgument{
+			{Name: "Row", Value: Long(4)},
+			{Name: "Column", Value: Long(2), Named: true, Direction: "in"},
+			{Name: "Value", Value: String("replacement"), IsPropertyValue: true},
+		},
+	}, map[string]int32{"Column": 9})
+	if err != nil { t.Fatal(err) }
+
+	nativeAutomationInvokeSyscallN = func(_ uintptr, args ...uintptr) (uintptr, uintptr, syscall.Errno) {
+		if len(args) != 9 { t.Fatalf("Invoke argument count=%d want=9", len(args)) }
+		dispparams := (*nativeDISPPARAMSLayout)(unsafe.Pointer(args[5]))
+		if dispparams.cArgs != 3 || dispparams.cNamedArgs != 2 {
+			t.Fatalf("native property-put DISPPARAMS counts args=%d named=%d", dispparams.cArgs, dispparams.cNamedArgs)
+		}
+		named := unsafe.Slice((*int32)(unsafe.Pointer(dispparams.rgdispidNamedArgs)), int(dispparams.cNamedArgs))
+		if named[0] != DispatchPropertyPutDISPID || named[1] != 9 {
+			t.Fatalf("native property-put named DISPIDs=%v want=[%d 9]", named, DispatchPropertyPutDISPID)
+		}
+		valueArg := (*nativeVARIANTARGLayout)(unsafe.Pointer(dispparams.rgvarg))
+		if AutomationVARTYPE(valueArg.vt) != AutomationVTBSTR {
+			t.Fatalf("native property value VARTYPE=%#x want VT_BSTR", valueArg.vt)
+		}
+		value, err := copyNativeBSTR(uintptr(binary.LittleEndian.Uint64(valueArg.unionBytes())))
+		if err != nil { t.Fatalf("copy native property value: %v", err) }
+		if value != "replacement" { t.Fatalf("native property value=%q want replacement", value) }
+		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
+		exception.scode = int32(uint32(0x80020005))
+		exception.bstrDescription = allocate("property value rejected")
+		*(*uint32)(unsafe.Pointer(args[8])) = 0
+		return uintptr(uint32(0x80020005)), 0, 0
+	}
+
+	var vtable [7]uintptr
+	vtable[6] = 0x1234
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	var scope AutomationResourceScope
+	_, invokeErr := InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+		DISPID: 0, Flags: AutomationDispatchPropertyPut, Parameters: parameters,
+	}, &scope)
+	if invokeErr == nil { t.Fatal("Invoke unexpectedly succeeded") }
+	var automationError *AutomationExceptionError
+	if !errors.As(invokeErr, &automationError) {
+		t.Fatalf("error chain does not expose AutomationExceptionError: %v", invokeErr)
+	}
+	detail := automationError.Info.ArgumentDetail
+	if detail == nil || detail.RawIndex != 0 || detail.Name != "Value" ||
+		!detail.PropertyValue || detail.Named {
+		t.Fatalf("native property-put puArgErr detail=%#v", detail)
+	}
+	if got, want := FormatAutomationArgumentError(invokeErr), "raw rgvarg index 0 (property value)"; got != want {
+		t.Fatalf("native property-put diagnostic=%q want=%q", got, want)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("close native property-put scope: %v", err) }
+}
