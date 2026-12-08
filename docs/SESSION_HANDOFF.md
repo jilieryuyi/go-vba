@@ -652,3 +652,12 @@
 - Commit: `38d0c37400829a079c978be569a7da6feb34a2b7`.
 - No Go test execution was available; treat the new tests as unverified until Go 1.23 CI runs gofmt, focused/full tests, race, and vet.
 - Next: child-process crash/restart tests at mutation state boundaries, then connect progress/recovery to interpreter Host mutation invocation.
+
+## Latest continuation — staged payload and immutable manifest binding
+
+- Added `StageHostArgumentTransactionPayloadWithManifest` to validate a typed payload, persist replayable bytes first, then persist the immutable mutation manifest. The order ensures recovery never sees a published manifest whose replay payload was never staged.
+- Added `LoadHostArgumentTransactionPayloadWithManifest` to load/strictly decode both artifacts and verify the exact ordered mutation set before handing it to an adapter.
+- Crash after payload publication but before manifest publication is retryable: the same staging call is idempotent and completes the missing manifest; a different payload remains rejected by the staging store.
+- Regression tests cover reopen, idempotent restaging, payload-only crash-gap repair, and manifest/payload mismatch rejection.
+- Commits: `7209ec6f1825626d16bed23f965cb998c5db6506`, `574aaae9c2ef7726cc9b5a3b5e8ad147350cf0d4`.
+- Validation is unverified; no Go runner was used. Next: crash injection at each publication boundary, subprocess recovery tests, then use the verified payload loader in a concrete Office adapter implementation.
