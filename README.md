@@ -56,6 +56,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Locked ByRef revision status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_LOCKED_BYREF_REVISION.md) | Runtime revision check under exclusive write lease |
+| [Locked ByRef revision plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_LOCKED_BYREF_REVISION.md) | Regression coverage and production adapter inventory |
+
 | [DispatchReference write-lease adapter contract](docs/DISPATCH_REFERENCE_WRITE_LEASE_ADAPTER_CONTRACT.md) | Production caller-storage lease requirements and COM apartment boundary |
 | [DispatchReference lease status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_DISPATCH_REFERENCE_LEASE.md) | Current evidence boundary and next adapter inventory |
 | [DispatchReference lease plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_DISPATCH_REFERENCE_LEASE.md) | P10-3 production adapter integration acceptance criteria |
