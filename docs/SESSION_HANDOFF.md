@@ -1,3 +1,14 @@
+## P10-3 continuation — Environment single/batch/Close lease convergence (2026-12-09)
+
+- Confirmed the Environment-backed single-reference lease and batch lease both acquire the declaring Environment's dispatchMu; Environment.Close uses TryLock on that same mutex and rejects teardown while either lease is active.
+- Added TestEnvironmentCloseRejectsActiveSingleAndBatchDispatchLeases. It checks both lease types block Close with ErrEnvironmentClosing, release permits Close, and closed scopes reject new lease acquisition.
+- Existing TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock covers mutual exclusion in both directions between single and batch leases, including a cross-domain batch containing the same Environment.
+- Commits: test bffb269; plan e96eaba; status addendum b22ee5b.
+- Validation is pending. The preceding Actions run failed both Go 1.23 jobs without step output or logs; no test or race pass is claimed.
+- Next: audit proxy-backed l-values and native Automation caller-storage adapters for single/batch lock identity and cross-set exclusion. Keep Environment's concurrency guarantee narrowly scoped to dispatch-reference lifecycle operations.
+
+---
+
 ## P10-3 continuation — indexed Property accessor signature validation (2026-12-08)
 
 - `classIndexedPropertyCell` now validates the Property Get/Let/Set accessor family before exposing a writable reference.
