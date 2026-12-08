@@ -32,3 +32,12 @@ This note supplements `DEVELOPMENT_STATUS.md`. It records the focused continuati
 
 - Push run #16662 for commit `52a81272b4ee7db6565dbc90ced1000522271edb` completed as failure.
 - Both jobs (`Windows native Automation (Go 1.23)` and `Test (Go 1.23)`) report `steps: null`; downloading either job log returns BlobNotFound. This is not evidence of a Go test failure and is not a passing validation result.
+
+## Batch recovery state refinement
+
+- Added an explicit `applying` batch status when one or more durable mutation receipts are in the Applying state.
+- Status precedence is now: `conflict` first; otherwise `applying` when any mutation has an unresolved Applying receipt; otherwise `applied` only when every manifest sequence has an Applied receipt; all other combinations remain `incomplete`.
+- This makes the critical crash-recovery distinction visible to callers: an Applying receipt is not proof of success or failure and requires fresh Host observation before retry.
+- Added a progress regression that verifies one Applying receipt plus one missing receipt reports `applying`, then transitions to `applied` only after both receipts are terminal Applied.
+- Commits: `2cc42618849d3023bbb963959d4c94f297b24e1e`, `b636bee6f3a1267535b6957add97587804769c53`.
+- Validation has not yet been run successfully; CI runner/log availability remains unresolved.
