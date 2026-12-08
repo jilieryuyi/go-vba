@@ -3040,3 +3040,10 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Next: add an end-to-end duplicate-ByRef class Host regression that observes revision changes through the real invocation path, then finish classifying remaining direct `variable.value` writes before introducing shared synchronization.
 
 - CI follow-up for the staged-alias revision regression: run #17909 initially failed in both jobs with no step summaries; both log downloads returned `BlobNotFound`. Individual job retries were requested; latest observed state was queued. Do not claim validation until actionable successful output is available.
+
+## P10-4 continuation — shared storage coordination audit (2026-12-09)
+
+- Audited `Environment.dispatchMu`, `variable.sharedDispatchRevision`, and class Host `stagedReferenceGroup`; documented their distinct guarantees and non-equivalences in `BYREF_STORAGE_MUTATION_INVENTORY.md`.
+- Important: do not turn `dispatchMu` into a global assignment lock. Arbitrary proxy/Host/COM cleanup callbacks can re-enter the interpreter; holding a broad lock across them risks deadlock.
+- Added status note `DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_SHARED_STORAGE_BOUNDARIES.md`.
+- This pass is an architecture/documentation checkpoint, not a concurrency implementation. Next: define a typed storage identity descriptor and validate comparable adapter identities before changing alias grouping; then design callback-free reservation tokens.
