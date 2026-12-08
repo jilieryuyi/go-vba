@@ -829,7 +829,7 @@ func (c *EvaluationContext) externalPropertyInterfaceIdentity(
 		// The registration-time index narrows lookup to one library/name pair.
 		// Merge the reference and promoted-definition indexes by canonical key:
 		// an Interface may appear in both, but it must count as one declaration.
-		nameIndex := c.externalTypeNamesByLibrary[library.Key()]
+		nameIndex, indexedLibrary := c.externalTypeNamesByLibrary[library.Key()]
 		candidateKeys := nameIndex[nameKey]
 		definitions := make(map[string]typelib.Type, len(candidateKeys))
 		for _, candidateKey := range candidateKeys {
@@ -838,6 +838,22 @@ func (c *EvaluationContext) externalPropertyInterfaceIdentity(
 			}
 			if definition, ok := c.externalTypeDefinitionsByIdentity[candidateKey]; ok {
 				definitions[candidateKey] = definition
+			}
+		}
+		// Compatibility for hand-built EvaluationContexts used by embedders
+		// and focused tests: normal registration always creates the index.
+		if !indexedLibrary {
+			for candidateKey, candidate := range c.externalTypeReferencesByIdentity {
+				if strings.HasPrefix(candidateKey, library.Key()+"|") &&
+					strings.EqualFold(strings.TrimSpace(candidate.Name), name) {
+					definitions[candidateKey] = candidate
+				}
+			}
+			for candidateKey, candidate := range c.externalTypeDefinitionsByIdentity {
+				if strings.HasPrefix(candidateKey, library.Key()+"|") &&
+					strings.EqualFold(strings.TrimSpace(candidate.Name), name) {
+					definitions[candidateKey] = candidate
+				}
 			}
 		}
 		if len(definitions) == 0 {
