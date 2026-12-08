@@ -76,3 +76,70 @@ func TestByRefDynamicArrayRefreshesAfterLaterArgumentSideEffect(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+// The first argument captures a one-dimensional dynamic-array cell. Evaluating
+// the later argument reallocates that same cell as a two-dimensional array.
+// The callee's ByRef rank validation must use the live storage at frame entry.
+func TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "ByRefArgumentRankRefresh",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "ReDimAndReturn",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{{
+					Name: "values", Type: longType, Passing: ast.ByRef,
+					IsArray: true, Dimensions: []*ast.ArrayBound{{}},
+				}},
+				Body: parseStatementsForContext(
+					"Erase values\n" +
+						"ReDim values(0 To 1, 0 To 1)\n" +
+						"values(1, 1) = 84\n" +
+						"ReDimAndReturn = 7",
+				),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "ConsumeTwoDimensional",
+				ReturnType: longType,
+				Parameters: []*ast.Parameter{
+					{
+						Name: "values", Type: longType, Passing: ast.ByRef,
+						IsArray: true, Dimensions: []*ast.ArrayBound{{}, {}},
+					},
+					{Name: "trigger", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("ConsumeTwoDimensional = values(1, 1) + trigger"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.FunctionProcedure,
+				Name: "RunScenario",
+				ReturnType: longType,
+				Body: parseStatementsForContext(
+					"Dim values() As Long\n" +
+						"ReDim values(0 To 3)\n" +
+						"values(3) = 99\n" +
+						"RunScenario = ConsumeTwoDimensional(values, ReDimAndReturn(values))",
+				),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("RunScenario()"))
+	if err != nil {
+		t.Fatalf("run scenario after later argument changes array rank: %v", err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 91 {
+		t.Fatalf("RunScenario() = %v (%v), want 91 after live ByRef rank refresh", got, numberErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
