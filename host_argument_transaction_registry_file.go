@@ -285,6 +285,23 @@ func (r *FileHostArgumentTransactionOperationRegistry) CompareAndTransition(doma
 	return resolution, nil
 }
 
+// CompareAndTransitionWithFencingEpoch persists the epoch and state in
+// one atomic registry snapshot publication.
+func (r *FileHostArgumentTransactionOperationRegistry) CompareAndTransitionWithFencingEpoch(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, expected, next HostArgumentTransactionResolutionState, resultToken string, fencingEpoch uint64) (HostArgumentTransactionResolution, error) {
+	if fencingEpoch == 0 { return HostArgumentTransactionResolution{}, fmt.Errorf("%w: positive fencing epoch is required", ErrInvalidHostArgumentTransaction) }
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	if err := r.load(); err != nil { return HostArgumentTransactionResolution{}, err }
+	var resolution HostArgumentTransactionResolution
+	err := r.withMutation(func() error {
+		var err error
+		resolution, err = r.memory.CompareAndTransitionWithFencingEpoch(domainIdentity, operationID, requestFingerprint, expected, next, resultToken, fencingEpoch)
+		return err
+	})
+	if err != nil { return resolution, err }
+	return resolution, nil
+}
+
 func (r *FileHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumentTransactionAsAborted(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, evidence HostArgumentTransactionAbortEvidence) (HostArgumentTransactionResolution, error) {
 	r.lock.Lock()
 	defer r.lock.Unlock()
