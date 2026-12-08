@@ -26,6 +26,16 @@ func (r *fencedHostArgumentTransactionOperationRegistry) CompareAndTransition(do
 	return r.fenced.CompareAndTransitionWithFencingEpoch(domain, id, fingerprint, expected, next, resultToken, r.epoch)
 }
 
+// HostArgumentTransactionFencedRecoveryPublishFunc must enforce the supplied
+// ownership token and epoch atomically at the Host mutation boundary. Checking
+// them only before or after the Host write is insufficient.
+type HostArgumentTransactionFencedRecoveryPublishFunc func(
+	context.Context,
+	HostArgumentTransactionOperationRequest,
+	string,
+	uint64,
+) (string, error)
+
 // RecoverCommitDecisionWithLease acquires the operation's cross-process lease,
 // publishes its fencing epoch, and only then performs Host recovery. The
 // publisher must remain idempotent by OperationID. The lease is held until
@@ -34,10 +44,15 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecis
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
 	leases HostArgumentTransactionMutationBatchRecoveryLeaseStore,
-	publish HostArgumentTransactionRecoveryPublishFunc,
+	publish HostArgumentTransactionFencedRecoveryPublishFunc,
 ) (resolution HostArgumentTransactionResolution, retErr error) {
 	if c == nil || isNilInterface(c.registry) || isNilInterface(leases) || publish == nil {
-		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: coordinator, lease store, and publisher are required", ErrInvalidHostArgumentTransaction)
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: coordinator, lease store, and fenced publisher are required", ErrInvalidHostArgumentTransaction)
+	}
+	validator, validatorOK := leases.(HostArgumentTransactionMutationRecoveryLeaseValidator)
+	highWater, highWaterOK := leases.(HostArgumentTransactionMutationFencingEpochHighWaterMark)
+	if !validatorOK || !highWaterOK {
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: lease store must validate active ownership and expose its durable epoch high-water mark", ErrInvalidHostArgumentTransaction)
 	}
 	if ctx == nil {
 		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
@@ -67,14 +82,24 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecis
 	}()
 
 	epochProvider, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
-	if !ok || epochProvider.FencingEpoch() == 0 {
-		return current, fmt.Errorf("%w: recovery lease must expose a positive fencing epoch", ErrInvalidHostArgumentTransaction)
+	tokenProvider, tokenOK := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
+	if !ok || epochProvider.FencingEpoch() == 0 || !tokenOK || tokenProvider.OwnershipToken() == "" {
+		return current, fmt.Errorf("%w: recovery lease must expose a positive fencing epoch and Host-verifiable ownership token", ErrInvalidHostArgumentTransaction)
 	}
 	fenced, ok := c.registry.(HostArgumentTransactionFencedOperationRegistry)
 	if !ok {
 		return current, fmt.Errorf("%w: operation registry does not support fenced recovery", ErrInvalidHostArgumentTransaction)
 	}
 	epoch := epochProvider.FencingEpoch()
+	token := tokenProvider.OwnershipToken()
+	if err := validator.ValidateActiveRecoveryLease(ctx, request, token, epoch); err != nil {
+		return current, err
+	}
+	currentEpoch, err := highWater.CurrentFencingEpoch(ctx, request)
+	if err != nil { return current, err }
+	if currentEpoch != epoch {
+		return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch
+	}
 	published, err := fenced.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, epoch)
 	if err != nil { return published, err }
 	if published.RecoveryFencingEpoch != epoch {
@@ -87,5 +112,5 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecis
 		epoch: epoch,
 	}
 	coordinator := &HostArgumentTransactionOperationRecoveryCoordinator{registry: guarded}
-	return coordinator.RecoverCommitDecision(ctx, request, publish)
+	return coordinator.RecoverCommitDecision(ctx, request, func(ctx context.Context, request HostArgumentTransactionOperationRequest) (string, error) { return publish(ctx, request, token, epoch) })
 }
