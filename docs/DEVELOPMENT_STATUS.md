@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Optional ByRef accessor error unwinding
+
+- Added `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go` covering Property Get, Property Let, and Property Set.
+- Each accessor forwards an Optional Variant ByRef argument to a nested procedure that mutates it and raises error 721. The caller handles the error with Resume Next.
+- The test independently asserts omitted-default storage remains accessor-local (captured 11; caller remains 30) and explicitly supplied storage writes through (captured/caller 31), plus Err metadata and frame restoration.
+- Test commit: `9cba6bbc3ea0629aa851dee19cc4e595423d16ca`; devlog commit: `179a5a7fc8fa0020acace0257bdb1b692988747b`.
+- Validation is pending. Latest Actions run #16097 (`48016546603`) failed both Go 1.23 jobs with no steps or logs; no compile/test pass or source failure can be inferred.
+
+---
+
 ## 2026-12-08 continuation — three-level Enum array ByRef forwarding
 
 - Added a three-procedure-frame regression that forwards a public Enum array ByRef through two intermediate procedure parameters before attempting to bind it to a plain Long() ByRef parameter.
