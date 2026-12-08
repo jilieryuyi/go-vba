@@ -1,3 +1,14 @@
+## Latest continuation — duplicate ByRef aliases as multi-target array destinations
+
+- Added `TestDuplicateByRefArrayAliasesAreRejectedAtomically` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
+- The same dynamic array is passed as two ByRef array parameters. The test attempts multi-target `ReDim first(...), second(...)` and `Erase first, second`, handles the expected duplicate-destination errors, and verifies the caller's original element and upper bound remain unchanged.
+- This specifically exercises transaction preflight identity: two parameter names must not be treated as independent destinations when they alias one caller storage cell.
+- Commits: `dcc5a280` (test), `937121e9` (devlog).
+- Validation: no local Go toolchain run is confirmed. Do not claim gofmt, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: run focused interpreter tests on a working runner; inspect duplicate-target identity for aliased l-values beyond simple variables (class fields, indexed properties, and forwarded ByRef references), then cover rollback after a later destination fails.
+
+---
+
 ## Validation update — rejected Preserve regression
 
 - Push workflow #15914 for commit `25890bef` completed with failure in both Go 1.23 and Windows native Automation jobs.
