@@ -6732,3 +6732,89 @@ func TestHostDefaultMemberPartialByRefFailureInsideHandlerDoesNotReenterAndPrese
 		t.Fatal(err)
 	}
 }
+
+func TestHostDefaultMemberHandlerFailurePropagatesToCallerHandlerAcrossProcedureFrames(t *testing.T) {
+	cause := errors.New("Office callback failed after first write")
+	hostFailure := runtime.NewHostError(4605, "Document is locked", "Office.Document.Update", "office-help.chm", 88, cause)
+	host := &partialWriteFailingDefaultMemberHost{
+		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(16)},
+		failure: hostFailure,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostDefaultMemberNestedHandlerFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("FailingHostCall", ast.SubProcedure, nil, nil,
+				"On Error GoTo LocalHandler\n"+
+					"obj(first, second)\n"+
+					"Exit Sub\n"+
+					"LocalHandler:\n"+
+					"Err.Raise 4606, \"LocalHandler\", \"secondary handler failure\"\n"),
+			procedure("Caller", ast.SubProcedure, nil, nil,
+				"On Error GoTo CallerHandler\n"+
+					"FailingHostCall\n"+
+					"afterCall = afterCall + 1\n"+
+					"GoTo Done\n"+
+					"CallerHandler:\n"+
+					"capturedNumber = Err.Number\n"+
+					"capturedDescription = Err.Description\n"+
+					"capturedSource = Err.Source\n"+
+					"Resume Next\n"+
+					"Done:"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{
+		"obj": runtime.ObjectValue(host),
+		"first": runtime.Long(7),
+		"second": runtime.Long(20),
+		"afterCall": runtime.Long(0),
+		"capturedNumber": runtime.Long(0),
+		"capturedDescription": runtime.String(""),
+		"capturedSource": runtime.String(""),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Caller")); err != nil {
+		t.Fatalf("caller handler did not recover the callee handler failure: %v", err)
+	}
+
+	for name, want := range map[string]int64{
+		"first": 17,
+		"second": 20,
+		"afterCall": 1,
+		"capturedNumber": 4606,
+	} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatal(resolveErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != want {
+			t.Errorf("%s = %v (%v), want %d", name, value, valueErr, want)
+		}
+	}
+	for name, want := range map[string]string{
+		"capturedDescription": "secondary handler failure",
+		"capturedSource": "LocalHandler",
+	} {
+		value, resolveErr := ctx.Resolve(name)
+		if resolveErr != nil {
+			t.Fatal(resolveErr)
+		}
+		if got, valueErr := value.Text(); valueErr != nil || got != want {
+			t.Errorf("%s = %q (%v), want %q", name, got, valueErr, want)
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil {
+		t.Fatal(err)
+	}
+}
