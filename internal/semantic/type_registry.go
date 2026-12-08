@@ -299,7 +299,7 @@ func buildTypeRegistry(scopes *ProjectScopes, references ...*ProjectReferenceRes
 			Identity: resolved.Identity(), Resolved: resolved, Symbol: symbol,
 		}
 		if declaration, ok := symbol.Node.(*ast.UserTypeDeclaration); ok {
-			fields, fieldErr := buildUDTFieldDescriptors(ownerScopes, symbol.ModuleName, declaration)
+			fields, fieldErr := buildUDTFieldDescriptors(ownerScopes, symbol.ModuleName, declaration, resolverForProjectScopes(ownerScopes, references...))
 			if fieldErr != nil {
 				return fmt.Errorf("UDT %q fields: %w", symbol.Name, fieldErr)
 			}
@@ -384,10 +384,33 @@ func (p *ProjectScopes) LookupTypesByName(name string) []TypeDescriptor {
 }
 
 
+// resolverForProjectScopes returns the resolver snapshot belonging to the
+// project that owns the supplied scopes. Registry construction may include
+// imported projects, so using the consumer resolver directly would resolve
+// aliases in the wrong namespace.
+func resolverForProjectScopes(scopes *ProjectScopes, candidates ...*ProjectReferenceResolver) *ProjectReferenceResolver {
+	if scopes == nil {
+		return nil
+	}
+	for _, candidate := range candidates {
+		if candidate == nil {
+			continue
+		}
+		if candidate.owner != nil && candidate.owner.Identity() == scopes.ProjectIdentity {
+			return candidate
+		}
+		if nested := candidate.nestedResolvers[scopes.ProjectIdentity]; nested != nil {
+			return nested
+		}
+	}
+	return nil
+}
+
 // buildUDTFieldDescriptors resolves each field in declaration context while
-// preserving source order. Array descriptors retain bounds/rank and their
-// resolved element type; this does not calculate native ABI offsets.
-func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declaration *ast.UserTypeDeclaration) ([]UDTFieldDescriptor, error) {
+// preserving source order. Qualified fields are resolved through the owning
+// project's reference graph; array bounds are validated separately so a
+// qualified element type is never collapsed to its short name.
+func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declaration *ast.UserTypeDeclaration, references ...*ProjectReferenceResolver) ([]UDTFieldDescriptor, error) {
 	if scopes == nil || declaration == nil {
 		return nil, fmt.Errorf("%w: missing UDT declaration context", ErrInvalidTypeIdentity)
 	}
@@ -401,7 +424,15 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 		var resolutionError string
 		if field.Type != nil {
 			var resolveErr error
-			resolved, resolveErr = scopes.ResolveTypeReference(moduleName, field.Type)
+			if len(field.Type.ProjectAliases) > 0 {
+				if len(references) == 0 || references[0] == nil {
+					resolveErr = ErrUnknownProjectReference
+				} else {
+					resolved, resolveErr = references[0].ResolveQualifiedTypeReference(field.Type)
+				}
+			} else {
+				resolved, resolveErr = scopes.ResolveTypeReference(moduleName, field.Type)
+			}
 			if resolveErr != nil {
 				typeResolved = false
 				resolutionError = resolveErr.Error()
@@ -416,7 +447,19 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 			descriptor.FixedLengthExpression = field.Type.FixedLength
 		}
 		if field.IsArray {
-			arrayType, arrayErr := scopes.ResolveArrayTypeDescriptor(moduleName, field)
+			var arrayType ArrayTypeDescriptor
+			var arrayErr error
+			if field.Type != nil && len(field.Type.ProjectAliases) > 0 {
+				shapeOnly := *field
+				shapeOnly.Type = nil
+				arrayType, arrayErr = scopes.ResolveArrayTypeDescriptor(moduleName, &shapeOnly)
+				if arrayErr == nil {
+					arrayType.Element = resolved
+					arrayErr = arrayType.Validate()
+				}
+			} else {
+				arrayType, arrayErr = scopes.ResolveArrayTypeDescriptor(moduleName, field)
+			}
 			if arrayErr != nil {
 				descriptor.StorageKind = UDTFieldStorageUnknown
 				if descriptor.ResolutionError == "" {
