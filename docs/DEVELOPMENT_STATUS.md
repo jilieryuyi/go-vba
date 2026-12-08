@@ -17049,3 +17049,16 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Proposed implementation uses an exclusive-create sibling ownership marker, shared by same-process handles through a reference-counted manager. Stale markers fail closed; no automatic PID-based lock stealing.
 - Cross-process WAL ownership is not yet implemented. The ADR lists required Linux/Windows tests and filesystem limitations.
 - Retried failed CI jobs (run `47992070995`, attempt 2); both again failed before runner allocation (`runner_id=0`, no steps). This still provides no Go compiler/test diagnostics.
+
+
+---
+
+## 2026-12-08 continuation — WAL writer lease implemented
+
+- Added `host_argument_transaction_registry_wal_writer_lease.go`: exclusive-create sibling lock marker, reference-counted same-process sharing, typed contention error, marker identity verification on release, and explicit stale cleanup API.
+- Integrated lease acquisition before WAL open/replay and release on final Close.
+- Added directory-entry sync using the existing platform abstraction.
+- Added `host_argument_transaction_registry_wal_writer_lease_test.go` for independent-process contention, same-process multi-handle lifetime, crash-left marker refusal, explicit stale cleanup, and required verification text.
+- Updated existing subprocess crash-recovery tests to clear stale writer markers only after confirming the child process has exited.
+- Implementation commits: `2dfa2a7`, `0b528ac`, `87cff4e`, `56f1c46`, `82136f1`, `8e4b5eb`, `d3d304a`.
+- Validation is pending; no claim of passing tests is made until Go 1.23 CI executes on actual runners.
