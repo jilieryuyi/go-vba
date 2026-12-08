@@ -223,3 +223,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - No cancellation API was added: silently removing a retained restore could abandon backing-store compensation or leak a held lease.
 - Commits: `cb15229`, `bbb38c0`, `093b48c`, `a0f8789`, `848cf15`.
 - Tests added: `TestHostByRefCompensationQueueStats`; verification pending CI logs.
+
+
+### CI observation — P10-10
+
+- Workflow run `48126916159` for test commit `848cf15df8990b41f908167b286361f8ed1f8d81` reports both Go 1.23 jobs failed.
+- Both job records returned `steps=null` and `logs_url=null`; there is no compiler or test output to diagnose. This is not a passing verification and does not establish a source-level failure.
