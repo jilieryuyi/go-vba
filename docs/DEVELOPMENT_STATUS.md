@@ -18462,3 +18462,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `0d196fd3567958ff5a06125b3d2c4121e0b7190a`.
 - Validation is pending. The push workflow query returned no run at the time of this update; no compile, test, vet, or race result is claimed.
 - Next: run the focused test and full suites when Actions allocates a usable runner, then extend the atomicity matrix to multi-library transactions and previously registered dependency targets.
+
+
+## 2026-12-09 continuation — Multi-library qualified alias atomicity
+
+- Added `TestRegisterExternalTypeLibrariesQualifiedAliasFailureIsAtomicAcrossLibraries` in `internal/interpreter/external_alias_registration_multi_library_atomicity_test.go`.
+- The test stages a valid target Type Library first, then fails on a qualified alias in a later source library whose declared dependency is unavailable. It retries registration of the first library and requires success, detecting partial publication across the transaction boundary.
+- Commit: `106ef0fb5ddf96ac4698bf5a6f4a009997cf424f`.
+- Initial workflow lookup returned no run. Validation remains pending; no compile/test/vet/race success is claimed.
+- Next: test aliases that target libraries registered in an earlier transaction and verify the source library's declared reference identity is checked against the registered identity index.
