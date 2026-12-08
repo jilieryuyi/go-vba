@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Session-wide Host ByRef recovery
+
+- Added `EvaluationContext.RetryHostByRefCompensations`, which retries pending compensation queues across all context-owned class instances in stable registration order and aggregates failures without stopping after the first instance.
+- Recovery remains available after a failed `Close` while the context is still closing, allowing the embedding application to repair Host storage and then retry teardown. It rejects completed contexts, active execution, and reentrant Close.
+- Exposed `Session.HostByRefRecoveryStats` and `Session.RetryHostByRefCompensations` in the public `govba` API, so applications do not need to retain every class-object handle merely to inspect/retry context-owned recovery.
+- Added interpreter lifecycle guard tests and public Session API tests.
+- Implementation commits: `76562b0`, `4889e0c`; test commits: `8c39866`, `0f0d791`.
+- Execution remains unverified until a functioning Go 1.23 runner provides actual steps and logs.
+
+---
+
 ## 2026-12-09 continuation — caller recovery across nested Host handler failure
 
 - Added `TestHostDefaultMemberHandlerFailurePropagatesToCallerHandlerAcrossProcedureFrames` in `internal/interpreter/host_member_test.go`.
