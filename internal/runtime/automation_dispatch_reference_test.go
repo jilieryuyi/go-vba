@@ -1225,6 +1225,7 @@ type batchDispatchReference struct {
 	value *Variant
 	revision uint64
 	failWriteAt int
+	panicWriteAt int
 	writeAttempts int
 	batchIdentityCalls int
 	driftBatchIdentity bool
@@ -1239,6 +1240,9 @@ func (r *batchDispatchReference) Write(value Variant) error {
 	}
 	*r.value = value.Clone()
 	r.revision++
+	if r.panicWriteAt > 0 && r.writeAttempts == r.panicWriteAt {
+		panic("injected batch reference write panic")
+	}
 	return nil
 }
 func (r *batchDispatchReference) DispatchReferenceIdentity() any { return r }
@@ -1537,4 +1541,68 @@ func TestAutomationDispatchReferenceBatchPinsResolvedDomainAcrossCommit(t *testi
 	}
 	if got, _ := firstValue.Int64(); got != 101 { t.Fatalf("first value=%d, want 101", got) }
 	if got, _ := secondValue.Int64(); got != 202 { t.Fatalf("second value=%d, want 202", got) }
+}
+
+
+func TestAutomationDispatchReferenceBatchWritePanicIsContainedAndCompensated(t *testing.T) {
+	firstDomain := &batchDispatchReferenceDomain{identity:"panic-write-first", order:10}
+	secondDomain := &batchDispatchReferenceDomain{identity:"panic-write-second", order:20}
+	firstValue, secondValue := Long(1), Long(2)
+	first := &batchDispatchReference{domain:firstDomain, value:&firstValue}
+	second := &batchDispatchReference{domain:secondDomain, value:&secondValue, panicWriteAt:1}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name:"first", ByReference:true, Reference:first},
+			{Name:"second", ByReference:true, Reference:second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{11, 22} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:value}); err != nil { t.Fatal(err) }
+	}
+	err = set.WriteBack()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference batch write" {
+		t.Fatalf("WriteBack error=%T %v, want contained batch write panic", err, err)
+	}
+	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 0 {
+		t.Fatalf("status after compensated write panic = %+v, want failed with complete compensation", status)
+	}
+	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value after rollback=%d, want 1", got) }
+	if got, _ := secondValue.Int64(); got != 2 { t.Fatalf("second value after rollback=%d, want 2", got) }
+	if firstDomain.closes != 1 || secondDomain.closes != 1 { t.Fatalf("lease closes=%d/%d, want 1/1", firstDomain.closes, secondDomain.closes) }
+}
+
+func TestAutomationDispatchReferenceBatchCompensationPanicRemainsRetryable(t *testing.T) {
+	firstDomain := &batchDispatchReferenceDomain{identity:"panic-comp-first", order:10}
+	secondDomain := &batchDispatchReferenceDomain{identity:"panic-comp-second", order:20}
+	firstValue, secondValue := Long(3), Long(4)
+	first := &batchDispatchReference{domain:firstDomain, value:&firstValue, panicWriteAt:2}
+	second := &batchDispatchReference{domain:secondDomain, value:&secondValue, failWriteAt:1}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name:"first", ByReference:true, Reference:first},
+			{Name:"second", ByReference:true, Reference:second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{33, 44} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:value}); err != nil { t.Fatal(err) }
+	}
+	err = set.WriteBack()
+	var panicErr *DispatchReferenceCallbackPanicError
+	if !errors.As(err, &panicErr) || panicErr.Operation != "DispatchReference batch write" {
+		t.Fatalf("WriteBack error=%T %v, want compensation write panic", err, err)
+	}
+	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 1 {
+		t.Fatalf("status after compensation panic = %+v, want one retryable compensation", status)
+	}
+	if err := set.RetryCompensation(); err != nil { t.Fatalf("RetryCompensation after panic: %v", err) }
+	if got, _ := firstValue.Int64(); got != 3 { t.Fatalf("first restored value=%d, want 3", got) }
+	if got, _ := secondValue.Int64(); got != 4 { t.Fatalf("second value=%d, want 4", got) }
+	if status := set.Status(); status.PendingCompensations != 0 || !status.CompensationComplete {
+		t.Fatalf("status after retry=%+v, want complete", status)
+	}
 }
