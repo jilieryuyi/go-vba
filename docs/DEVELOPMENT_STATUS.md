@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Optional Variant ByRef defaults in Property Let
+
+- Added `internal/interpreter/property_let_optional_byref_variant_default_test.go`.
+- Covers the semantic distinction between an omitted Optional Variant ByRef parameter with a declared default (callee-local, no caller alias) and an explicitly supplied variable (normal ByRef write-back).
+- Test commit: `141c9578e85b672bd81d8ef21f4e9ab283c7c9dc`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_LET_OPTIONAL_VARIANT_DEFAULT.md`.
+- Test execution remains pending a functioning CI runner.
+
+---
+
 ## 2026-12-08 continuation — Property Set Optional ByRef Variant Missing state
 
 - Added `internal/interpreter/property_set_optional_byref_variant_missing_test.go` for omitted, named-omitted, explicit Empty, and explicit Nothing arguments.
