@@ -13,6 +13,11 @@ import (
 // Host cleanup obligations and deferred class/environment teardown for a retry.
 var ErrHostCleanupPending = errors.New("VBA Host cleanup obligations remain; context teardown is retryable")
 
+// ErrClassInstanceCleanupPending indicates that one or more VBA Class instances
+// still own resources or pending recovery work and must be retried before the
+// EvaluationContext can release dependent environments.
+var ErrClassInstanceCleanupPending = errors.New("VBA class instance cleanup remains pending; context teardown is retryable")
+
 // ensureOpen prevents a context from being reused once teardown has started.
 // Close remains callable while closing so failed releases can be retried.
 func (c *EvaluationContext) ensureOpen() error {
@@ -256,12 +261,12 @@ func (c *EvaluationContext) Close() error {
 	// instance is still registered after the disposal pass, stop teardown here.
 	// A later Close takes a fresh instance snapshot and retries disposal before
 	// any dependent environments are closed.
-	if len(c.classInstances) > 0 {
-		return errors.Join(result, fmt.Errorf(
-			"%d class instance(s) remain registered; dependent context resources were retained for a later Close",
-			len(c.classInstances),
-		))
-	}
+\tif len(c.classInstances) > 0 {
+\t\treturn errors.Join(result, ErrClassInstanceCleanupPending, fmt.Errorf(
+\t\t\t"%d class instance(s) remain registered; dependent context resources were retained for a later Close",
+\t\t\tlen(c.classInstances),
+\t\t))
+\t}
 
 	if err := c.CloseAllFiles(); err != nil {
 		result = errors.Join(result, fmt.Errorf("close project files: %w", err))
@@ -421,12 +426,12 @@ func (c *EvaluationContext) Close() error {
 	// instance after the teardown snapshot was taken. Do not discard the
 	// registry and mark the context closed while such an instance is alive;
 	// a subsequent Close takes a fresh snapshot and disposes it.
-	if len(c.classInstances) > 0 {
-		result = errors.Join(result, fmt.Errorf(
-			"%d class instance(s) remain registered after context teardown; call Close again",
-			len(c.classInstances),
-		))
-	}
+\tif len(c.classInstances) > 0 {
+\t\tresult = errors.Join(result, ErrClassInstanceCleanupPending, fmt.Errorf(
+\t\t\t"%d class instance(s) remain registered after context teardown; call Close again",
+\t\t\tlen(c.classInstances),
+\t\t))
+\t}
 	if result != nil {
 		// Keep the context sealed against new work. A subsequent Close retries
 		// only the resources that remain attached after successful cleanup.
