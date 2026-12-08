@@ -94,6 +94,23 @@ type variable struct {
 	pendingCloneCleanup             []*runtime.PendingObjectReferenceCleanup
 }
 
+// variableStoragePath identifies proxy cells reconstructed for the same
+// underlying l-value. Parent identities are stable pointers or nested paths.
+type variableStoragePath struct {
+	parent  any
+	segment string
+}
+
+func (v *variable) storageIdentity() any {
+	if v == nil {
+		return nil
+	}
+	if v.referenceIdentity != nil {
+		return v.referenceIdentity
+	}
+	return v
+}
+
 func (v *variable) currentValue() (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
