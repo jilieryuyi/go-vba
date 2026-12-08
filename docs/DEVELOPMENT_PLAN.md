@@ -5903,3 +5903,11 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Verify a directory-sync failure is reported even though the receipt is already visible; callers must reload before deciding whether to retry a Host side effect.
 - [ ] Add process-kill tests around the receipt link and directory-sync boundaries on supported CI platforms.
 - [ ] Establish and document the supported-filesystem durability contract, especially Windows directory metadata persistence and filesystems without hard-link support.
+
+
+## 2026-12-08 — CI runner availability investigation
+
+- [x] Inspect the latest failed Actions run at the job level rather than assuming a Go test failure.
+- [x] Confirm both jobs report `runner_id: 0`, empty step lists, and a roughly one-second start-to-completion interval; the run produced no diagnostic artifacts.
+- [x] Record the CI result as infrastructure/runner-unavailable evidence, not as a source-code test failure and not as a passing validation.
+- [ ] Restore a functioning Actions runner or provide another authenticated build runner, then execute gofmt, `go test ./...`, race tests, and vet against the latest main commit.
