@@ -22,6 +22,10 @@ Added `internal/interpreter/class_static_instance_isolation_test.go`. Two instan
 
 Added `internal/interpreter/context_class_terminate_nested_release_test.go`. During `EvaluationContext.Close`, the newer instance's `Class_Terminate` explicitly releases an older instance that is also present in the teardown snapshot. The regression verifies that both terminators run exactly once, the live registry mutation does not skip the remaining snapshot entry, and the registry is empty after successful close.
 
+## Class_Terminate-created instance retention fix
+
+Added `internal/interpreter/context_class_terminate_new_instance_test.go` and updated `EvaluationContext.Close`. A `Class_Terminate` callback may construct a new class instance after Close has captured its initial teardown snapshot. Close now checks the live class-instance registry before marking the context closed. If instances remain, it returns a retryable error and preserves the registry; the next Close takes a fresh snapshot and disposes them. The regression verifies the spawned instance is not silently abandoned and its terminator runs exactly once on retry.
+
 ## Validation
 
 Authored and committed; not executed yet. The latest CI history has shown runner allocation failures (`runner_id=0`, empty steps). Do not treat the test as passing until a real Go runner executes it.
