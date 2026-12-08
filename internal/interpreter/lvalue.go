@@ -742,6 +742,49 @@ func defaultExpressionEquivalent(left, right ast.Expression) bool {
 	}
 }
 
+// indexedPropertyTypeEquivalent compares the complete declared VBA type
+// shape. Comparing only TypeReference.Name loses qualified project identity,
+// Object/Variant distinctions, and fixed-length String constraints.
+func indexedPropertyTypeEquivalent(left, right *ast.TypeReference) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	if normalizeIdentifier(left.Name) != normalizeIdentifier(right.Name) ||
+		normalizeIdentifier(left.ModuleName) != normalizeIdentifier(right.ModuleName) ||
+		left.IsObject != right.IsObject ||
+		left.IsVariant != right.IsVariant ||
+		!defaultExpressionEquivalent(left.FixedLength, right.FixedLength) ||
+		len(left.ProjectAliases) != len(right.ProjectAliases) {
+		return false
+	}
+	for i := range left.ProjectAliases {
+		if normalizeIdentifier(left.ProjectAliases[i]) != normalizeIdentifier(right.ProjectAliases[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func indexedPropertyArrayBoundsEquivalent(left, right []*ast.ArrayBound) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		lower, upper := left[i], right[i]
+		if lower == nil || upper == nil {
+			if lower != upper {
+				return false
+			}
+			continue
+		}
+		if !defaultExpressionEquivalent(lower.Lower, upper.Lower) ||
+			!defaultExpressionEquivalent(lower.Upper, upper.Upper) {
+			return false
+		}
+	}
+	return true
+}
+
 func validateIndexedPropertyAccessorSignatures(name string, getter, letter, setter *ast.ProcedureDeclaration) error {
 	if getter == nil {
 		return nil
@@ -757,14 +800,7 @@ func validateIndexedPropertyAccessorSignatures(name string, getter, letter, sett
 		if valueParameter == nil {
 			return fmt.Errorf("%w: Property %s accessor %s has a nil value parameter", ErrUnsupportedArgument, name, accessor.Name)
 		}
-		getReturnType, setValueType := "", ""
-		if getter.ReturnType != nil {
-			getReturnType = normalizeIdentifier(getter.ReturnType.Name)
-		}
-		if valueParameter.Type != nil {
-			setValueType = normalizeIdentifier(valueParameter.Type.Name)
-		}
-		if getReturnType != setValueType {
+		if !indexedPropertyTypeEquivalent(getter.ReturnType, valueParameter.Type) {
 			return fmt.Errorf("%w: Property %s value parameter type in %s does not match its Get return type", ErrUnsupportedArgument, name, accessor.Name)
 		}
 		for i, getParameter := range getter.Parameters {
@@ -772,20 +808,13 @@ func validateIndexedPropertyAccessorSignatures(name string, getter, letter, sett
 			if getParameter == nil || setParameter == nil {
 				return fmt.Errorf("%w: Property %s has a nil index parameter declaration", ErrUnsupportedArgument, name)
 			}
-			getType, setType := "", ""
-			if getParameter.Type != nil {
-				getType = normalizeIdentifier(getParameter.Type.Name)
-			}
-			if setParameter.Type != nil {
-				setType = normalizeIdentifier(setParameter.Type.Name)
-			}
 			if normalizeIdentifier(getParameter.Name) != normalizeIdentifier(setParameter.Name) ||
-				getType != setType ||
+				!indexedPropertyTypeEquivalent(getParameter.Type, setParameter.Type) ||
 				getParameter.Passing != setParameter.Passing ||
 				getParameter.Optional != setParameter.Optional ||
 				getParameter.ParamArray != setParameter.ParamArray ||
 				getParameter.IsArray != setParameter.IsArray ||
-				len(getParameter.Dimensions) != len(setParameter.Dimensions) ||
+				!indexedPropertyArrayBoundsEquivalent(getParameter.Dimensions, setParameter.Dimensions) ||
 				!defaultExpressionEquivalent(getParameter.Default, setParameter.Default) {
 				return fmt.Errorf("%w: Property %s index parameter %d differs between Get and %s", ErrUnsupportedArgument, name, i+1, accessor.Name)
 			}
