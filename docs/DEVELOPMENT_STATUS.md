@@ -17951,3 +17951,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `ca237ab534148fbfc41d7384897ffca4721c56bb`.
 - CI remains inconclusive: prior run #16562 failed both Go 1.23 jobs with empty step arrays and no readable logs. No compilation, test, race, vet, gofmt, or Windows Automation pass is claimed for this change.
 - Next: cover omitted middle Optional arguments with later named arguments, then implement/test nested receiver ByRef capture with exactly-once receiver evaluation.
+
+
+## 2026-12-08 continuation — omitted middle Optional external argument
+
+- Added a regression for an external Automation method whose signature has a required first parameter, an Optional middle parameter with default 17, and a required final parameter.
+- The call `obj.Probe(11, last:=33)` verifies the omitted middle slot remains represented as Missing with its declared default and the later named argument maps to the final signature slot.
+- Test commit: `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
+- Validation remains pending/inconclusive. No Go compilation or test pass is claimed.
+- Next: extend the same omitted-middle mapping guarantees to indexed Property Get/Let/Set, including source-order side effects for named arguments.
