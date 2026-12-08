@@ -499,3 +499,95 @@ func TestResolveExternalDefaultMemberDoesNotMixInheritedPropertyAccessors(t *tes
 		t.Fatal("must not combine a derived default getter with an inherited base setter")
 	}
 }
+
+
+func TestResolveExternalMemberFindsInheritedInterfaceMember(t *testing.T) {
+	model, _ := project.New("InheritedMemberConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INHERITED-MEMBER}", Version: "1.0", LCID: "0"},
+		Name: "InheritedMember",
+		Types: []typelib.Type{
+			{Name: "IBaseCollection", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+				Name: "Count", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+				DISPID: 5, HasDISPID: true, ReturnType: "Long",
+			}}},
+			{Name: "ICollection", Kind: typelib.KindDispatch, ImplementedInterfaces: []typelib.ImplementedInterface{{
+				Reference: typelib.TypeReference{Name: "IBaseCollection"},
+			}}},
+			{Name: "Collection", Kind: typelib.KindCoClass, DefaultInterface: "ICollection"},
+		},
+	}
+	if err := library.Validate(); err != nil { t.Fatal(err) }
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	got, err := scopes.ResolveExternalMemberForInvokeKind("Main", "Collection", "Count", typelib.InvokePropertyGet)
+	if err != nil { t.Fatalf("resolve inherited Count: %v", err) }
+	if got.ExternalType.Name != "IBaseCollection" || got.ExternalMember.Name != "Count" ||
+		got.ExternalMember.DISPID != 5 {
+		t.Fatalf("resolved inherited member = %#v, want IBaseCollection.Count DISPID 5", got)
+	}
+}
+
+func TestResolveExternalMemberPrefersDerivedRedeclaration(t *testing.T) {
+	model, _ := project.New("DerivedMemberConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DERIVED-MEMBER}", Version: "1.0", LCID: "0"},
+		Name: "DerivedMember",
+		Types: []typelib.Type{
+			{Name: "IBase", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+				Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				DISPID: 1, HasDISPID: true,
+			}}},
+			{Name: "IDerived", Kind: typelib.KindDispatch,
+				ImplementedInterfaces: []typelib.ImplementedInterface{{Reference: typelib.TypeReference{Name: "IBase"}}},
+				Members: []typelib.Member{{
+					Name: "Run", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+					DISPID: 9, HasDISPID: true,
+				}},
+			},
+			{Name: "Widget", Kind: typelib.KindCoClass, DefaultInterface: "IDerived"},
+		},
+	}
+	if err := library.Validate(); err != nil { t.Fatal(err) }
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	got, err := scopes.ResolveExternalMemberForInvokeKind("Main", "Widget", "Run", typelib.InvokeMethod)
+	if err != nil { t.Fatalf("resolve derived Run: %v", err) }
+	if got.ExternalType.Name != "IDerived" || got.ExternalMember.DISPID != 9 {
+		t.Fatalf("resolved member = %#v, want IDerived.Run DISPID 9", got)
+	}
+}
+
+func TestResolveExternalMemberDoesNotMixInheritedAccessors(t *testing.T) {
+	model, _ := project.New("InheritedAccessorConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INHERITED-ACCESSOR}", Version: "1.0", LCID: "0"},
+		Name: "InheritedAccessor",
+		Types: []typelib.Type{
+			{Name: "IBase", Kind: typelib.KindDispatch, Members: []typelib.Member{
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DISPID: 0, HasDISPID: true},
+				{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DISPID: 0, HasDISPID: true, Parameters: []typelib.Parameter{{Name: "rhs", Type: "Variant"}}},
+			}},
+			{Name: "IDerived", Kind: typelib.KindDispatch,
+				ImplementedInterfaces: []typelib.ImplementedInterface{{Reference: typelib.TypeReference{Name: "IBase"}}},
+				Members: []typelib.Member{{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DISPID: 0, HasDISPID: true}},
+			},
+			{Name: "Widget", Kind: typelib.KindCoClass, DefaultInterface: "IDerived"},
+		},
+	}
+	if err := library.Validate(); err != nil { t.Fatal(err) }
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+	if _, err := scopes.ResolveExternalMemberForInvokeKind("Main", "Widget", "Item", typelib.InvokePropertyGet); err != nil {
+		t.Fatalf("derived getter should resolve: %v", err)
+	}
+	if _, err := scopes.ResolveExternalMemberForInvokeKind("Main", "Widget", "Item", typelib.InvokePropertyPut); err == nil {
+		t.Fatal("must not borrow Property Put from base interface after derived redeclaration")
+	}
+}
