@@ -1,3 +1,9 @@
+## 2026-12-08 — Named Property Let temporary boundary
+
+- [x] Cover Property Let's distinct setter path with named/reordered arguments, a parenthesized ByRef temporary, a true caller ByRef slot, nested forwarding, and caller Resume Next.
+- [ ] Obtain runner-backed Go execution for the focused Property Let/Set ByRef integration tests.
+- [ ] Use actual test failures to drive any runtime changes; do not infer correctness from unexecuted tests.
+
 ## 2026-12-08 — Named/reordered nested Property Set aliases
 
 - [x] Add duplicate ByRef Property Set coverage with reverse named binding at both accessor and forwarding call boundaries.
