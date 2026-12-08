@@ -317,28 +317,38 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	if len(staged) > 1 {
 		firstProvider, supportsBatch := staged[0].binding.Reference.(DispatchReferenceWriteBatchProvider)
 		if supportsBatch {
-			groupIdentity := firstProvider.DispatchReferenceWriteBatchIdentity()
-			identityType := reflect.TypeOf(groupIdentity)
-			if groupIdentity != nil && identityType != nil && identityType.Comparable() {
+			groupIdentity, identityErr := dispatchReferenceWriteBatchIdentity(firstProvider)
+			if identityErr != nil {
+				return identityErr
+			}
+			if groupIdentity != nil {
 				batchProvidersMatch := true
 				references := make([]DispatchReference, len(staged))
 				for index, item := range staged {
 					references[index] = item.binding.Reference
 					provider, ok := item.binding.Reference.(DispatchReferenceWriteBatchProvider)
-					if !ok || provider.DispatchReferenceWriteBatchIdentity() != groupIdentity {
+					if !ok {
+						batchProvidersMatch = false
+						break
+					}
+					identity, identityErr := dispatchReferenceWriteBatchIdentity(provider)
+					if identityErr != nil {
+						return identityErr
+					}
+					if identity != groupIdentity {
 						batchProvidersMatch = false
 						break
 					}
 				}
 				if batchProvidersMatch {
-					lease, acquireErr := firstProvider.BeginDispatchReferenceWriteBatch(references)
+					lease, acquireErr := beginDispatchReferenceWriteBatch(firstProvider, references)
 					if acquireErr != nil {
-						if lease != nil {
-							return errors.Join(acquireErr, lease.Close())
+						if !isNilDispatchReferenceWriteBatchLease(lease) {
+							return errors.Join(acquireErr, closeDispatchReferenceWriteBatchLease(lease))
 						}
 						return acquireErr
 					}
-					if lease == nil {
+					if isNilDispatchReferenceWriteBatchLease(lease) {
 						return errors.New("DispatchReferenceWriteBatchProvider returned a nil lease")
 					}
 					s.closed = true
@@ -347,7 +357,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 					for index, item := range staged {
 						binding := item.binding
 						if binding.hasVersion {
-							current, versionErr := lease.DispatchReferenceVersion(binding.Reference)
+							current, versionErr := dispatchReferenceWriteBatchVersion(lease, binding.Reference)
 							if versionErr != nil || current != binding.initialVersion {
 								if versionErr == nil {
 									versionErr = fmt.Errorf("revision %d, expected %d", current, binding.initialVersion)
@@ -359,7 +369,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 						// Include the current destination before invoking Write: a
 						// callback may mutate it and then return an error.
 						written = append(written, index)
-						if writeErr := lease.WriteDispatchReference(binding.Reference, item.value); writeErr != nil {
+						if writeErr := writeDispatchReferenceBatchLease(lease, binding.Reference, item.value); writeErr != nil {
 							result = fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, writeErr)
 							break
 						}
@@ -368,7 +378,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 						s.outcome = AutomationDispatchReferenceSetWriteBackFailed
 						for i := len(written)-1; i >= 0; i-- {
 							item := staged[written[i]]
-							if restoreErr := lease.WriteDispatchReference(item.binding.Reference, item.binding.initial.Clone()); restoreErr != nil {
+							if restoreErr := writeDispatchReferenceBatchLease(lease, item.binding.Reference, item.binding.initial.Clone()); restoreErr != nil {
 								s.compensationPending = append(s.compensationPending, item.binding)
 								result = errors.Join(result, fmt.Errorf("restore Automation ByRef argument %d: %w", item.binding.ArgumentIndex, restoreErr))
 							}
@@ -376,7 +386,7 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 					} else {
 						s.outcome = AutomationDispatchReferenceSetWrittenBack
 					}
-					return errors.Join(result, lease.Close())
+					return errors.Join(result, closeDispatchReferenceWriteBatchLease(lease))
 				}
 			}
 		}
@@ -465,6 +475,89 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 	return fmt.Errorf("%w; compensation failures: %w", cause, errors.Join(rollbackErrors...))
 }
 
+
+
+func dispatchReferenceWriteBatchIdentity(provider DispatchReferenceWriteBatchProvider) (identity any, err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			identity = nil
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference batch identity", Value: recover()}
+		}
+	}()
+	identity = provider.DispatchReferenceWriteBatchIdentity()
+	if identity == nil {
+		return nil, errors.New("DispatchReferenceWriteBatchIdentity returned nil")
+	}
+	if !reflect.TypeOf(identity).Comparable() {
+		return nil, fmt.Errorf("DispatchReferenceWriteBatchIdentity returned non-comparable %T", identity)
+	}
+	completed = true
+	return identity, nil
+}
+
+func beginDispatchReferenceWriteBatch(provider DispatchReferenceWriteBatchProvider, references []DispatchReference) (lease DispatchReferenceWriteBatchLease, err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			lease = nil
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference.BeginBatchWrite", Value: recover()}
+		}
+	}()
+	lease, err = provider.BeginDispatchReferenceWriteBatch(references)
+	completed = true
+	return lease, err
+}
+
+func dispatchReferenceWriteBatchVersion(lease DispatchReferenceWriteBatchLease, reference DispatchReference) (version uint64, err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			version = 0
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference batch version", Value: recover()}
+		}
+	}()
+	version, err = lease.DispatchReferenceVersion(reference)
+	completed = true
+	return version, err
+}
+
+func writeDispatchReferenceBatchLease(lease DispatchReferenceWriteBatchLease, reference DispatchReference, value Variant) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference batch write", Value: recover()}
+		}
+	}()
+	err = lease.WriteDispatchReference(reference, value)
+	completed = true
+	return err
+}
+
+func closeDispatchReferenceWriteBatchLease(lease DispatchReferenceWriteBatchLease) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference batch lease Close", Value: recover()}
+		}
+	}()
+	err = lease.Close()
+	completed = true
+	return err
+}
+
+func isNilDispatchReferenceWriteBatchLease(lease DispatchReferenceWriteBatchLease) bool {
+	if lease == nil {
+		return true
+	}
+	value := reflect.ValueOf(lease)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
 
 // writeDispatchReferenceScoped performs one write under an adapter-provided
 // lease when available. The attempted result distinguishes lease acquisition
