@@ -348,9 +348,16 @@ func TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext(t *testing.
 				{Name: "first", Type: longType, Passing: ast.ByRef},
 				{Name: "second", Type: longType, Passing: ast.ByRef},
 			}, nil, "first = first + 1\nsecond = first + second"),
+			procedure("ForwardIndexedPropertyUDTFailure", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+				{Name: "depth", Type: longType, Passing: ast.ByVal},
+			}, nil,
+				"If depth > 1 Then ForwardIndexedPropertyUDTFailure first, second, depth - 1\n"+
+					"If depth = 1 Then MutateIndexedPropertyUDTForFailure first, second"),
 			procedure("RunIndexedPropertyUDTFailure", ast.SubProcedure, nil, nil,
 				"On Error Resume Next\n"+
-					"MutateIndexedPropertyUDTForFailure root.Child.Item(0).Payload.Value, root.Child.Item(0).Payload.Value\n"+
+					"ForwardIndexedPropertyUDTFailure root.Child.Item(0).Payload.Value, root.Child.Item(0).Payload.Value, 3\n"+
 					"capturedError = Err.Number\n"+
 					"continued = 1"),
 		},
