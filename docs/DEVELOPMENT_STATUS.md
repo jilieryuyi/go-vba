@@ -17402,3 +17402,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Latest CI for lease-retry test commit `d61debe89bdf5886413398b4499b97173d76ee89`: Actions run #16180 (`48026820506`) completed as failure; both Windows and Go 1.23 jobs returned zero steps and no logs. The test remains unverified; do not interpret this as a source-level test failure or a pass.
 - Updated task checklist after this continuation: 1790 completed / 2875 total = 62.26%. This remains a bookkeeping ratio, not a language compatibility score.
+
+## 2026-12-08 continuation — multi-lease LIFO cleanup retry
+
+- Added `internal/interpreter/host_argument_lease_batch_retry_test.go`. Three distinct leases are acquired in stable key order, released in LIFO order, and two transient failures are retried without replaying the successful release. The test also checks retry order and idempotence after completion.
+- Code/test commit: `f3949efdd960c506e31019147818c9a7836bc54d`.
+- The test is committed but not compiled or executed in this session.
