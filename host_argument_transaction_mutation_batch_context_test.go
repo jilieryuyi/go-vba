@@ -33,7 +33,7 @@ func TestLookupMutationBatchProgressHonorsPreCanceledContext(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("progress lookup error = %v; want context.Canceled", err)
 	}
-	if progress != (HostArgumentTransactionMutationBatchProgress{}) {
+	if progress.Status != "" || progress.Total != 0 || progress.Applied != 0 || progress.Applying != 0 || progress.Conflicts != 0 || progress.Missing != 0 || len(progress.Receipts) != 0 {
 		t.Fatalf("canceled lookup returned partial progress: %+v", progress)
 	}
 }
