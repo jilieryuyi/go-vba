@@ -674,3 +674,14 @@
 - Tests cover named indexed getter dispatch, legacy fallback, and rejection when the optional capability is absent.
 - Commits: `1d289691`, `5caa1f25`, `43f455b4`, `c192901c`, `f32aa23b`.
 - Validation has not been observed; run formatting, focused/full tests, race, vet, and Windows Automation on a functioning runner.
+
+
+## Latest continuation — ByRef reference bridge on public Host calls
+
+- Public `CallArgument` now carries optional `HostArgumentReference` storage. The field is additive; existing `Name`/`Value` call sites continue to compile without changes.
+- Public Host member calls receive wrappers over interpreter `runtime.ArgumentReference` slots. Returned arguments map back to the original caller storage so ByRef updates are not lost at the public API boundary.
+- Parameterized Property Get uses the same reference bridge and returns the original reference slot after the Host getter.
+- Tests cover conversion round-trips and Property Get reference preservation.
+- Commits: `aac43238`, `16a80045`, `c4395b51`, `dddc5ea6`.
+- Important limitation: optional identity/lease/versioned transaction capabilities are not yet preserved by this generic bridge. Do not treat it as complete transactional ByRef support until those capabilities are bridged and end-to-end tests run.
+- Validation remains pending: gofmt, focused/full Go tests, race, vet, and Windows Automation.
