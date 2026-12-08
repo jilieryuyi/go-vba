@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"context"
 	"fmt"
 	"math/big"
 	"strings"
@@ -582,6 +583,84 @@ func (r *internalHostArgumentAllCapabilitiesAdapter) CompareAndWrite(expected st
 	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
 }
 
+// internalHostTransactionReferenceAdapter exposes a runtime transaction
+// descriptor through the public Host API without leaking internal runtime types.
+type internalHostTransactionReferenceAdapter struct {
+	HostArgumentReference
+	reference runtime.HostArgumentTransactionReference
+}
+
+func (r *internalHostTransactionReferenceAdapter) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
+	descriptor, err := r.reference.HostArgumentTransactionDescriptor()
+	if err != nil { return nil, "", HostArgumentLocation{}, err }
+	if descriptor.Coordinator == nil {
+		return nil, "", HostArgumentLocation{}, fmt.Errorf("%w: runtime descriptor has nil coordinator", ErrInvalidHostArgumentTransaction)
+	}
+	location, err := NewHostArgumentLocation(descriptor.Location.Identity, descriptor.Location.Handle)
+	if err != nil { return nil, "", HostArgumentLocation{}, err }
+	coordinatorID := strings.TrimSpace(descriptor.CoordinatorID)
+	if coordinatorID == "" { coordinatorID = strings.TrimSpace(descriptor.Coordinator.Identity()) }
+	if coordinatorID == "" || strings.TrimSpace(descriptor.DomainIdentity) == "" {
+		return nil, "", HostArgumentLocation{}, fmt.Errorf("%w: runtime descriptor is missing coordinator or domain identity", ErrInvalidHostArgumentTransaction)
+	}
+	return &internalRuntimeTransactionCoordinatorAdapter{coordinator: descriptor.Coordinator, identity: coordinatorID}, descriptor.DomainIdentity, location, nil
+}
+
+type internalRuntimeTransactionCoordinatorAdapter struct {
+	coordinator runtime.HostArgumentTransactionCoordinator
+	identity string
+}
+func (c *internalRuntimeTransactionCoordinatorAdapter) Identity() string { return c.identity }
+func (c *internalRuntimeTransactionCoordinatorAdapter) Begin(ctx context.Context, domain string, locations []HostArgumentLocation) (HostArgumentTransaction, error) {
+	internal := make([]runtime.HostArgumentTransactionLocation, len(locations))
+	for i, location := range locations {
+		if location.Identity() == "" || isNilInterface(location.Handle()) {
+			return nil, fmt.Errorf("%w: invalid transaction location at index %d", ErrInvalidHostArgumentLocation, i)
+		}
+		internal[i] = runtime.HostArgumentTransactionLocation{Identity: location.Identity(), Handle: location.Handle()}
+	}
+	tx, err := c.coordinator.Begin(ctx, domain, internal)
+	if isNilInterface(tx) {
+		if err != nil { return nil, err }
+		return nil, fmt.Errorf("%w: runtime coordinator returned nil transaction", ErrInvalidHostArgumentTransaction)
+	}
+	base := &internalRuntimeTransactionAdapter{transaction: tx}
+	if arrayTx, ok := tx.(runtime.HostArgumentArrayTransaction); ok {
+		return &internalRuntimeArrayTransactionAdapter{internalRuntimeTransactionAdapter: base, array: arrayTx}, err
+	}
+	return base, err
+}
+
+type internalRuntimeTransactionAdapter struct { transaction runtime.HostArgumentTransaction }
+func (t *internalRuntimeTransactionAdapter) Read(ctx context.Context, location HostArgumentLocation) (Value, error) {
+	value, err := t.transaction.Read(ctx, runtime.HostArgumentTransactionLocation{Identity: location.Identity(), Handle: location.Handle()})
+	if err != nil { return Value{}, err }
+	return Value{inner: value.Clone()}, nil
+}
+func (t *internalRuntimeTransactionAdapter) Stage(ctx context.Context, location HostArgumentLocation, value Value) error {
+	return t.transaction.Stage(ctx, runtime.HostArgumentTransactionLocation{Identity: location.Identity(), Handle: location.Handle()}, value.inner.Clone())
+}
+func (t *internalRuntimeTransactionAdapter) Commit(ctx context.Context) error { return t.transaction.Commit(ctx) }
+func (t *internalRuntimeTransactionAdapter) Rollback(ctx context.Context) error { return t.transaction.Rollback(ctx) }
+func (t *internalRuntimeTransactionAdapter) Close() error { return t.transaction.Close() }
+
+type internalRuntimeArrayTransactionAdapter struct {
+	*internalRuntimeTransactionAdapter
+	array runtime.HostArgumentArrayTransaction
+}
+func (t *internalRuntimeArrayTransactionAdapter) ReadArray(ctx context.Context, location HostArgumentLocation) (Value, HostArrayArgumentMetadata, error) {
+	value, metadata, err := t.array.ReadArray(ctx, runtime.HostArgumentTransactionLocation{Identity: location.Identity(), Handle: location.Handle()})
+	if err != nil { return Value{}, HostArrayArgumentMetadata{}, err }
+	converted := hostArrayMetadataFromRuntime(metadata.Clone())
+	if err := converted.Validate(); err != nil { return Value{}, HostArrayArgumentMetadata{}, err }
+	return Value{inner: value.Clone()}, converted, nil
+}
+func (t *internalRuntimeArrayTransactionAdapter) StageArray(ctx context.Context, location HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
+	converted := metadata.toRuntime()
+	if err := converted.Validate(); err != nil { return err }
+	return t.array.StageArray(ctx, runtime.HostArgumentTransactionLocation{Identity: location.Identity(), Handle: location.Handle()}, value.inner.Clone(), converted.Clone())
+}
+
 // publicArgumentReference preserves every optional scalar capability subset.
 // Dedicated adapter types avoid nested interface wrappers masking capabilities
 // that were already exposed by an earlier wrapper.
@@ -590,24 +669,29 @@ func publicArgumentReference(reference runtime.ArgumentReference) HostArgumentRe
 	identity, hasIdentity := reference.(runtime.ArgumentReferenceIdentity)
 	lease, hasLease := reference.(runtime.ArgumentReferenceLease)
 	versioned, hasVersioned := reference.(runtime.VersionedArgumentReference)
+	var adapted HostArgumentReference
 	switch {
 	case hasIdentity && hasLease && hasVersioned:
-		return &internalHostArgumentAllCapabilitiesAdapter{HostArgumentReference: base, identity: identity, lease: lease, versioned: versioned}
+		adapted = &internalHostArgumentAllCapabilitiesAdapter{HostArgumentReference: base, identity: identity, lease: lease, versioned: versioned}
 	case hasIdentity && hasLease:
-		return &internalHostArgumentIdentityLeaseAdapter{HostArgumentReference: base, identity: identity, lease: lease}
+		adapted = &internalHostArgumentIdentityLeaseAdapter{HostArgumentReference: base, identity: identity, lease: lease}
 	case hasIdentity && hasVersioned:
-		return &internalHostArgumentIdentityVersionedAdapter{HostArgumentReference: base, identity: identity, versioned: versioned}
+		adapted = &internalHostArgumentIdentityVersionedAdapter{HostArgumentReference: base, identity: identity, versioned: versioned}
 	case hasLease && hasVersioned:
-		return &internalHostArgumentLeaseVersionedAdapter{HostArgumentReference: base, lease: lease, versioned: versioned}
+		adapted = &internalHostArgumentLeaseVersionedAdapter{HostArgumentReference: base, lease: lease, versioned: versioned}
 	case hasIdentity:
-		return &internalHostArgumentIdentityAdapter{HostArgumentReference: base, identity: identity}
+		adapted = &internalHostArgumentIdentityAdapter{HostArgumentReference: base, identity: identity}
 	case hasLease:
-		return &internalHostArgumentLeaseAdapter{HostArgumentReference: base, lease: lease}
+		adapted = &internalHostArgumentLeaseAdapter{HostArgumentReference: base, lease: lease}
 	case hasVersioned:
-		return &internalHostArgumentVersionedAdapter{HostArgumentReference: base, versioned: versioned}
+		adapted = &internalHostArgumentVersionedAdapter{HostArgumentReference: base, versioned: versioned}
 	default:
-		return base
+		adapted = base
 	}
+	if transactionReference, ok := reference.(runtime.HostArgumentTransactionReference); ok {
+		return &internalHostTransactionReferenceAdapter{HostArgumentReference: adapted, reference: transactionReference}
+	}
+	return adapted
 }
 
 func publicAssignmentKind(kind ast.AssignmentKind) (AssignmentKind, error) {
