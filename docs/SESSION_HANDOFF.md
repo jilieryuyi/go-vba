@@ -1,3 +1,15 @@
+## Registry-backed status lookup continuation
+
+- Added `HostArgumentTransactionRegistryStatusLookup` to adapt `HostArgumentTransactionOperationRegistry.Get` to the strictly read-only public status capability.
+- Validates the request and returned resolution; respects cancellation; converts registry panics; does not call Reserve or CompareAndTransition.
+- Tests prove CommitDecided status remains unchanged by lookup and cover not-found, fingerprint mismatch, and cancellation.
+- The memory registry is process-local; production crash recovery still requires a durable registry.
+- Commits: `4b9f1dd`, `d427ba0`, `fe9857c`.
+- No local Go validation is confirmed. A new CI run is needed.
+- Next: end-to-end Begin/Lookup/Resolve tests against one durable registry implementation.
+
+---
+
 ## Latest CI — recovery lookup bridge
 
 - Latest code commit inspected: `49e30c7`.
