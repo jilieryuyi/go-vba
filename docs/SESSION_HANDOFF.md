@@ -1,3 +1,10 @@
+## CI result — caller Resume Next indexed Property ByRef error coverage
+
+- Workflow #15949 for code commit `bb05c1ab` completed with failures in both Windows native Automation and Go 1.23 jobs.
+- Both jobs returned `steps: null` and `logs_url: null`; the failure cause remains unknown. The workflow cannot validate or disprove the new test.
+- Subsequent commits `fe8c9d2c` and `50474c9f` corrected the multiline statement separators and Go source formatting in the test fixture; these corrections have not been validated by a runner with actionable logs or local Go execution.
+
+---
 ## Latest continuation — caller Resume Next after forwarded indexed Property ByRef error
 
 - Refined `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` in `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
