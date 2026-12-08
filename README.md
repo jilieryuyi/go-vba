@@ -377,3 +377,5 @@ Every implementation task should have an ID from the development plan. A change 
 - [Targeted Static alias reset status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_TARGETED_STATIC_ALIAS_RESET.md) | Cross-module aliases retained on failure and removed after targeted reset retry |
 
 - [Staged ByRef alias revision status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_STAGED_BYREF_ALIAS_REVISION.md) | Shared staged snapshots now advance sibling alias revisions |
+
+- [Shared storage coordination boundaries](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_SHARED_STORAGE_BOUNDARIES.md) | Distinguishes Environment lifecycle locks, proxy revisions, and invocation-local ByRef staging |
