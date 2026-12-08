@@ -109,6 +109,11 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 func removeHostArgumentTransactionStagingWriterMarkerLocked(l *hostArgumentTransactionStagingWriterLease) error {
 	current, err := os.ReadFile(l.path)
 	if errors.Is(err, os.ErrNotExist) {
+		// The previous attempt may have removed the marker but failed to
+		// sync its directory. Retry the sync before treating cleanup as durable.
+		if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
+			return fmt.Errorf("govba: persist staging writer marker removal: %w", err)
+		}
 		return nil
 	}
 	if err != nil {
