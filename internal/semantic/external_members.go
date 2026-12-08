@@ -103,6 +103,105 @@ func (p *ProjectScopes) ResolveExternalMembers(moduleName, typeName, memberName 
 	return matches, nil
 }
 
+// ResolveExternalMemberByQuery resolves an external interface member using
+// any combination of its VBA name, COM DISPID, and Automation invocation kind.
+// DISPID lookup deliberately reports duplicate matches across inheritance as
+// ambiguous rather than applying name-based derived-interface shadowing.
+func (p *ProjectScopes) ResolveExternalMemberByQuery(moduleName, typeName string, query typelib.InterfaceMemberQuery) (*Symbol, error) {
+	library, target, err := p.resolveExternalInterface(moduleName, typeName)
+	if err != nil {
+		return nil, err
+	}
+	members, err := library.ResolveInterfaceMembersWithProvider(
+		context.Background(), projectTypeLibraryProvider{libraries: p.ExternalLibraries},
+		typelib.TypeReference{Name: target.Name},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("external member resolution: resolve interface inheritance for %s: %w", target.Name, err)
+	}
+	candidate, err := typelib.ResolveInterfaceMember(members, query)
+	if err != nil {
+		return nil, fmt.Errorf("external member resolution: %s.%s: %w", typeName, query.Name, err)
+	}
+	declaringLibrary, declaringType, err := p.resolveQualifiedExternalType(&candidate.DeclaringType.Library, candidate.DeclaringType.Name)
+	if err != nil {
+		return nil, fmt.Errorf("external member resolution: resolve declaring interface %s: %w", candidate.DeclaringType.Name, err)
+	}
+	var member *typelib.Member
+	var ok bool
+	if candidate.Member.InvokeKind == "" {
+		member, ok = declaringType.FindMember(candidate.Member.Name)
+	} else {
+		member, ok = declaringType.FindMemberByInvokeKind(candidate.Member.Name, candidate.Member.InvokeKind)
+	}
+	if !ok || (query.DISPID != nil && (!member.HasDISPID || member.DISPID != *query.DISPID)) {
+		return nil, fmt.Errorf("external member resolution: declaration %s.%s changed during resolution", candidate.DeclaringType.Name, candidate.Member.Name)
+	}
+	return &Symbol{
+		Name: member.Name, Kind: ExternalMemberSymbol,
+		ExternalLibrary: declaringLibrary, ExternalType: declaringType,
+		ExternalMember: member, ProjectIdentity: declaringLibrary.Identity.Key(),
+	}, nil
+}
+
+// ResolveExternalMemberByDISPID resolves a unique declaration by COM DISPID.
+// Duplicate DISPIDs on separate interface declarations are reported as ambiguous.
+func (p *ProjectScopes) ResolveExternalMemberByDISPID(moduleName, typeName string, dispid int32, invokeKind typelib.InvokeKind) (*Symbol, error) {
+	return p.ResolveExternalMemberByQuery(moduleName, typeName, typelib.InterfaceMemberQuery{
+		DISPID: &dispid, InvokeKind: invokeKind,
+	})
+}
+
+// resolveExternalInterface resolves a type to the interface exposed by its
+// CoClass default-interface relationship, if the requested type is a CoClass.
+func (p *ProjectScopes) resolveExternalInterface(moduleName, typeName string) (*typelib.Library, *typelib.Type, error) {
+	resolved, err := p.ResolveTypeReference(moduleName, &ast.TypeReference{Name: typeName})
+	if err != nil {
+		return nil, nil, err
+	}
+	if resolved.Kind != ExternalLibraryType || resolved.ExternalType == nil || resolved.ExternalLibrary == nil {
+		return nil, nil, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, typeName)
+	}
+	library, target := resolved.ExternalLibrary, resolved.ExternalType
+	if target.Kind == typelib.KindCoClass {
+		reference := target.DefaultInterfaceRef
+		if reference == nil && strings.TrimSpace(target.DefaultInterface) != "" {
+			reference = &typelib.TypeReference{Name: target.DefaultInterface}
+		}
+		if reference == nil {
+			for _, implemented := range target.ImplementedInterfaces {
+				if !implemented.Default {
+					continue
+				}
+				if reference != nil {
+					return nil, nil, fmt.Errorf("external member resolution: CoClass %s has multiple default interfaces", target.Name)
+				}
+				copy := implemented.Reference
+				reference = &copy
+			}
+		}
+		if reference == nil || strings.TrimSpace(reference.Name) == "" {
+			return nil, nil, fmt.Errorf("external member resolution: CoClass %s has no valid default interface", target.Name)
+		}
+		if reference.Library == nil {
+			var ok bool
+			target, ok = library.FindType(reference.Name)
+			if !ok {
+				return nil, nil, fmt.Errorf("external member resolution: CoClass %s references missing interface %s", resolved.ExternalType.Name, reference.Name)
+			}
+		} else {
+			library, target, err = p.resolveQualifiedExternalType(reference.Library, reference.Name)
+			if err != nil {
+				return nil, nil, fmt.Errorf("external member resolution: CoClass %s default interface: %w", resolved.ExternalType.Name, err)
+			}
+		}
+	}
+	if target.Kind != typelib.KindInterface && target.Kind != typelib.KindDispatch {
+		return nil, nil, fmt.Errorf("%w: %s is not an interface or dispatch type", ErrInvalidTypeTarget, target.Name)
+	}
+	return library, target, nil
+}
+
 // ResolveExternalMemberForInvokeKind resolves one exact Automation invocation
 // form. It never substitutes a getter for a setter or vice versa.
 func (p *ProjectScopes) ResolveExternalMemberForInvokeKind(
