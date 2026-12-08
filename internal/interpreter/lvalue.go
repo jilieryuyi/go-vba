@@ -3,7 +3,6 @@ package interpreter
 import (
 	"errors"
 	"fmt"
-	"reflect"
 	"strings"
 	"unicode/utf16"
 
@@ -666,6 +665,63 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 // only declarations of the Property Get kind make a CallExpression an indexed
 // property target.
 
+// defaultExpressionEquivalent compares Optional default-expression syntax while
+// deliberately ignoring source spans and parser line metadata. Defaults are
+// never evaluated during accessor-family validation.
+func defaultExpressionEquivalent(left, right ast.Expression) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	switch l := left.(type) {
+	case *ast.IdentifierExpression:
+		r, ok := right.(*ast.IdentifierExpression)
+		return ok && normalizeIdentifier(l.Name) == normalizeIdentifier(r.Name)
+	case *ast.LiteralExpression:
+		r, ok := right.(*ast.LiteralExpression)
+		return ok && l.Token.Kind == r.Token.Kind && l.Token.Lexeme == r.Token.Lexeme
+	case *ast.UnaryExpression:
+		r, ok := right.(*ast.UnaryExpression)
+		return ok && l.Operator.Kind == r.Operator.Kind && l.Operator.Lexeme == r.Operator.Lexeme && defaultExpressionEquivalent(l.Operand, r.Operand)
+	case *ast.BinaryExpression:
+		r, ok := right.(*ast.BinaryExpression)
+		return ok && l.Operator.Kind == r.Operator.Kind && l.Operator.Lexeme == r.Operator.Lexeme && defaultExpressionEquivalent(l.Left, r.Left) && defaultExpressionEquivalent(l.Right, r.Right)
+	case *ast.CallExpression:
+		r, ok := right.(*ast.CallExpression)
+		if !ok || !defaultExpressionEquivalent(l.Callee, r.Callee) || len(l.Arguments) != len(r.Arguments) { return false }
+		for i := range l.Arguments {
+			la, ra := l.Arguments[i], r.Arguments[i]
+			if la == nil || ra == nil {
+				if la != ra { return false }
+				continue
+			}
+			if normalizeIdentifier(la.Name) != normalizeIdentifier(ra.Name) || !defaultExpressionEquivalent(la.Value, ra.Value) { return false }
+		}
+		return true
+	case *ast.MemberExpression:
+		r, ok := right.(*ast.MemberExpression)
+		return ok && normalizeIdentifier(l.Name) == normalizeIdentifier(r.Name) && defaultExpressionEquivalent(l.Receiver, r.Receiver)
+	case *ast.IndexExpression:
+		r, ok := right.(*ast.IndexExpression)
+		if !ok || !defaultExpressionEquivalent(l.Target, r.Target) || len(l.Indices) != len(r.Indices) { return false }
+		for i := range l.Indices { if !defaultExpressionEquivalent(l.Indices[i], r.Indices[i]) { return false } }
+		return true
+	case *ast.NewExpression:
+		r, ok := right.(*ast.NewExpression)
+		return ok && normalizeIdentifier(l.TypeName) == normalizeIdentifier(r.TypeName) && l.ProjectIdentity == r.ProjectIdentity
+	case *ast.ParenthesizedExpression:
+		r, ok := right.(*ast.ParenthesizedExpression)
+		return ok && defaultExpressionEquivalent(l.Inner, r.Inner)
+	case *ast.MissingExpression:
+		_, ok := right.(*ast.MissingExpression)
+		return ok
+	case *ast.CaseTestExpression:
+		r, ok := right.(*ast.CaseTestExpression)
+		return ok && l.Kind == r.Kind && l.Operator.Kind == r.Operator.Kind && l.Operator.Lexeme == r.Operator.Lexeme && defaultExpressionEquivalent(l.Value, r.Value) && defaultExpressionEquivalent(l.Upper, r.Upper)
+	default:
+		return false
+	}
+}
+
 func validateIndexedPropertyAccessorSignatures(name string, getter, letter, setter *ast.ProcedureDeclaration) error {
 	if getter == nil {
 		return nil
@@ -710,7 +766,7 @@ func validateIndexedPropertyAccessorSignatures(name string, getter, letter, sett
 				getParameter.ParamArray != setParameter.ParamArray ||
 				getParameter.IsArray != setParameter.IsArray ||
 				len(getParameter.Dimensions) != len(setParameter.Dimensions) ||
-				!reflect.DeepEqual(getParameter.Default, setParameter.Default) {
+				!defaultExpressionEquivalent(getParameter.Default, setParameter.Default) {
 				return fmt.Errorf("%w: Property %s index parameter %d differs between Get and %s", ErrUnsupportedArgument, name, i+1, accessor.Name)
 			}
 		}
