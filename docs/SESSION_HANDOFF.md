@@ -156,3 +156,11 @@
 - The preceding native positional/named test's workflow run `47959097997` failed on both jobs; GitHub did not retain downloadable job logs (BlobNotFound), so this remains an infrastructure/diagnostic gap rather than evidence of a source-level failure.
 - No tests have been executed or claimed passing.
 - Next: inspect and test native EXCEPINFO deferred-fill behavior and cleanup on DISP_E_EXCEPTION, including partial BSTR population, callback failure, and preserving the primary Invoke HRESULT/metadata while releasing every allocated BSTR.
+
+## Latest continuation — deferred EXCEPINFO through native Invoke
+
+- Added `TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException` to the Windows/amd64 native Invoke test suite.
+- The test returns `DISP_E_EXCEPTION`, invokes the deferred-fill callback exactly once, verifies all populated EXCEPINFO fields survive into `AutomationExceptionError`, and checks cleanup scope closure.
+- Test commit: `3633b8bce3e38cca5dcbc620dc108bb9a4de512d`; devlog commit: `e92486e08eff12b5e9d02357e8367bf8e5fd8142`.
+- No tests have been executed or claimed passing. Latest observed CI for the prior native mapping fixture failed both jobs with logs unavailable; inspect current run status before drawing conclusions.
+- Next: add native failure-path coverage for deferred-fill callback failure after partial BSTR allocation and ensure the original Invoke HRESULT remains primary while cleanup errors remain discoverable.
