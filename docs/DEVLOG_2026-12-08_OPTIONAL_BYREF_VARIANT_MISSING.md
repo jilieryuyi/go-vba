@@ -14,7 +14,8 @@ Both omission forms must remain Missing. Explicit Empty and Nothing are supplied
 
 ## Commit
 
-- Regression test: `cbc7488d4110717399ca96cad20a8f8270b163f4`
+- Initial regression test: `cbc7488d4110717399ca96cad20a8f8270b163f4`
+- Follow-up correction: explicit Empty and Nothing cases now pass named Variant variables, ensuring the ByRef contract is exercised with real caller storage rather than invalid literal arguments. The test comment was clarified. Latest test-file commit: `533880d7d6db0e43881279309c3f3fa25195fae6`.
 
 ## Validation
 
