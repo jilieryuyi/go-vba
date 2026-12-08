@@ -741,16 +741,16 @@ func externalSlotTemporaryValues(slots []semantic.BoundExternalArgument) []runti
 // validateExternalPropertyAssignmentValue enforces the language-level object
 // requirement for Property Set at the last boundary before host dispatch.
 // Nothing is valid because VBA permits "Set member = Nothing".
-func validateExternalPropertyAssignmentValue(bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) error {
+func (c *EvaluationContext) validateExternalPropertyAssignmentValue(bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) error {
 	if bound == nil || bound.Member.InvokeKind != typelib.InvokePropertyPutRef {
 		return nil
 	}
-	valueParameter, err := externalPropertyValueParameter(bound)
+	valueParameterName, err := externalPropertyValueParameter(bound)
 	if err != nil {
 		return err
 	}
 	for _, slot := range slots {
-		if !strings.EqualFold(slot.Parameter.Name, valueParameter) {
+		if !strings.EqualFold(slot.Parameter.Name, valueParameterName) {
 			continue
 		}
 		if slot.Missing {
@@ -766,10 +766,69 @@ func validateExternalPropertyAssignmentValue(bound *semantic.BoundExternalMember
 			return fmt.Errorf("%w: Property Set %s.%s requires an object or Nothing, got %v",
 				ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, value.Kind())
 		}
+		if value.Kind() == runtime.NothingKind {
+			return nil
+		}
+		declaredType := strings.TrimSpace(slot.Parameter.Type)
+		if declaredType == "" || strings.EqualFold(declaredType, "Object") ||
+			strings.EqualFold(declaredType, "IDispatch") || strings.EqualFold(declaredType, "IUnknown") ||
+			strings.EqualFold(declaredType, "Variant") {
+			return nil
+		}
+		identity, found, resolveErr := c.externalPropertyInterfaceIdentity(bound, slot.Parameter)
+		if resolveErr != nil {
+			return resolveErr
+		}
+		if !found {
+			// Intrinsic, provider-specific, and unresolved aliases are left to
+			// the adapter; only a registered interface declaration is enforceable
+			// by the portable interpreter.
+			return nil
+		}
+		if _, err := c.QueryExternalInterfaceByIdentity(value, identity); err != nil {
+			return fmt.Errorf("%w: Property Set %s.%s requires interface %s: %v",
+				ErrInvalidInterfaceImplementation, bound.TypeName, bound.Member.Name, declaredType, err)
+		}
 		return nil
 	}
 	return fmt.Errorf("%w: Property Set %s.%s has no bound assigned-object slot",
 		ErrUnsupportedArgument, bound.TypeName, bound.Member.Name)
+}
+
+// externalPropertyInterfaceIdentity resolves a setter's declared object type
+// only when it names a registered interface/dispatch type. Explicit parameter
+// library identity wins; otherwise the interface is resolved in the declaring
+// member's Type Library. Ambiguous or missing declarations are not guessed.
+func (c *EvaluationContext) externalPropertyInterfaceIdentity(
+	bound *semantic.BoundExternalMember, parameter typelib.Parameter,
+) (string, bool, error) {
+	if c == nil || bound == nil || strings.TrimSpace(parameter.Type) == "" {
+		return "", false, nil
+	}
+	library := parameter.TypeLibrary
+	if library == nil && strings.TrimSpace(bound.TypeIdentity.Library.GUID) != "" {
+		identity := bound.TypeIdentity.Library
+		library = &identity
+	}
+	var match string
+	for key, definition := range c.externalTypeDefinitionsByIdentity {
+		if !strings.EqualFold(strings.TrimSpace(definition.Name), strings.TrimSpace(parameter.Type)) ||
+			(definition.Kind != typelib.KindInterface && definition.Kind != typelib.KindDispatch) {
+			continue
+		}
+		if library != nil && !strings.HasPrefix(key, library.Key()+"|") {
+			continue
+		}
+		if match != "" && match != key {
+			return "", false, fmt.Errorf("%w: setter interface type %q is ambiguous",
+				ErrInvalidInterfaceImplementation, parameter.Type)
+		}
+		match = key
+	}
+	if match == "" {
+		return "", false, nil
+	}
+	return match, true, nil
 }
 
 func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) (runtime.Variant, bool, error) {
@@ -791,7 +850,7 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 		}
 	}
 	value, err := c.invokeHostMemberCall(temporaryArguments, func() (runtime.Variant, error) {
-		if validationErr := validateExternalPropertyAssignmentValue(bound, slots); validationErr != nil {
+		if validationErr := c.validateExternalPropertyAssignmentValue(bound, slots); validationErr != nil {
 			return runtime.Variant{}, validationErr
 		}
 		request, buildErr := BuildExternalDispatchRequest(bound, slots)
