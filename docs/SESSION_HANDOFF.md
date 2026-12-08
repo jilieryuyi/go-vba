@@ -2256,3 +2256,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Follow-up runtime test commit `60df0cb6b78038c1bb31befe109b2bab98576628` covers optional validator rejection before any writes and panic containment. The optional capability preserves legacy adapters.
 
 - Added `TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesTypedAssignmentFailure` in commit `9056d1a8338197921d0fb99634b93ed227bbc0f1`: two real Long cells receive Variant ByRef outputs; a later nonnumeric BSTR fails the normal typed assignment path, and reverse compensation restores both original values.
+
+- CI run `48112254169` for the typed-assignment test commit also failed both jobs with no step summaries; no logs were retrievable. The runtime file formatting cleanup is commit `990648327a3394ab1a03ff1ec781951125a2d0b5`; no workflow run was returned for that commit when checked.
