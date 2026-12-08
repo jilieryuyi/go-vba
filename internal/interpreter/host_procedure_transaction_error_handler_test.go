@@ -788,3 +788,116 @@ func TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler(t *testi
 		})
 	}
 }
+
+
+func TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership(t *testing.T) {
+	tests := []struct {
+		name                  string
+		middleHandlesLeaf     bool
+		wantMiddleError       int64
+		wantRootError         int64
+		wantAfterLeaf         int64
+		wantAfterMiddle       int64
+	}{
+		{
+			name:              "MiddleHandlesLeaf",
+			middleHandlesLeaf: true,
+			wantMiddleError:   725,
+			wantRootError:     726,
+			wantAfterLeaf:     1,
+			wantAfterMiddle:   1,
+		},
+		{
+			name:            "RootHandlesPropagatedLeafError",
+			wantRootError:   725,
+			wantAfterLeaf:   0,
+			wantAfterMiddle: 0,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			middleBody := "value = value + 1\nLeafRaisesError\nafterLeaf = 1"
+			if test.middleHandlesLeaf {
+				middleBody = "On Error GoTo MiddleFailed\n" + middleBody +
+					"\nExit Sub\nMiddleFailed:\nmiddleErrorNumber = Err.Number\nResume Next"
+			}
+			rootBody := "On Error GoTo RootFailed\nMiddleCallsLeaf value\nafterMiddle = 1\n"
+			if test.middleHandlesLeaf {
+				rootBody += "Err.Raise 726, \"root.after.middle\", \"root handler remains enabled\"\n"
+			}
+			rootBody += "Exit Sub\nRootFailed:\nrootErrorNumber = Err.Number\nResume Next"
+
+			module := &ast.Module{
+				Name: "HostThreeLevel" + test.name,
+				Kind: ast.StandardModule,
+				Declarations: []ast.Declaration{
+					procedure("LeafRaisesError", ast.SubProcedure, nil, nil,
+						"Err.Raise 725, \"leaf.origin\", \"leaf failure\""),
+					procedure("MiddleCallsLeaf", ast.SubProcedure, []*ast.Parameter{
+						{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					}, nil, middleBody),
+					procedure("RootHandlesChain", ast.SubProcedure, []*ast.Parameter{
+						{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					}, nil, rootBody),
+				},
+			}
+			if err := evaluation.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+			for name, initial := range map[string]runtime.Variant{
+				"middleErrorNumber": runtime.Long(0),
+				"rootErrorNumber": runtime.Long(0),
+				"afterLeaf": runtime.Long(0),
+				"afterMiddle": runtime.Long(0),
+			} {
+				if err := evaluation.DeclareVariable(name, initial); err != nil {
+					t.Fatalf("declare %s: %v", name, err)
+				}
+			}
+			coordinator := &atomicHostTransactionCoordinator{
+				values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+			}
+			reference := &atomicHostTransactionReference{
+				coordinator: coordinator,
+				domain: "workbook-1",
+				location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+			}
+
+			_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+				"HostThreeLevel"+test.name,
+				"RootHandlesChain",
+				[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+			)
+			if err != nil {
+				t.Fatalf("three-level error recovery should complete: %v", err)
+			}
+			if got, _ := coordinator.values["cell-A1"].Int64(); got != 11 {
+				t.Errorf("Host ByRef value = %d, want 11; completed Middle mutation must not be replayed", got)
+			}
+			for name, want := range map[string]int64{
+				"middleErrorNumber": test.wantMiddleError,
+				"rootErrorNumber": test.wantRootError,
+				"afterLeaf": test.wantAfterLeaf,
+				"afterMiddle": test.wantAfterMiddle,
+			} {
+				value, resolveErr := evaluation.Resolve(name)
+				if resolveErr != nil {
+					t.Fatalf("resolve %s: %v", name, resolveErr)
+				}
+				if got, valueErr := value.Int64(); valueErr != nil || got != want {
+					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
+				}
+			}
+			if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+				coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+				t.Errorf("Host transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+					coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+			}
+			if evaluation.resumeState.handlerActive {
+				t.Error("handler-active state leaked after three-level recovery")
+			}
+		})
+	}
+}
