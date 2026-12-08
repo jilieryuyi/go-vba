@@ -2723,3 +2723,87 @@ func TestRegisteredExternalMixedByValByRefPropertyArgumentsRemainIsolated(t *tes
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+type partialCommitByRefPropertyHost struct {
+	value runtime.Variant
+	gets int
+	puts int
+	mutations int
+	putErr error
+}
+
+func (*partialCommitByRefPropertyHost) VBATypeName() string { return "IPartialCommitByRefPropertyHost" }
+
+func (host *partialCommitByRefPropertyHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	switch strings.ToLower(request.MemberName) {
+	case "value":
+		switch request.InvokeKind {
+		case runtime.DispatchInvokePropertyGet:
+			host.gets++
+			return host.value.Clone(), nil
+		case runtime.DispatchInvokePropertyPut:
+			host.puts++
+			if host.putErr != nil { return runtime.Variant{}, host.putErr }
+			if len(request.Arguments) == 0 { return runtime.Variant{}, fmt.Errorf("missing property value") }
+			host.value = request.Arguments[len(request.Arguments)-1].Value.Clone()
+			return runtime.Empty(), nil
+		}
+	case "mutate":
+		host.mutations++
+		if len(request.Arguments) != 2 || request.Arguments[0].Reference == nil || request.Arguments[1].Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("Mutate: expected two ByRef references")
+		}
+		if err := request.Arguments[0].Reference.Write(runtime.Long(20)); err != nil { return runtime.Variant{}, err }
+		if err := request.Arguments[1].Reference.Write(runtime.Long(30)); err != nil { return runtime.Variant{}, err }
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+// Host ByRef writes are immediate rather than transactional: if a later
+// property setter rejects its write, an earlier successful setter remains
+// committed and VBA error handling receives the later failure.
+func TestRegisteredExternalMultipleByRefPropertyWritesPreserveEarlierCommitOnLaterFailure(t *testing.T) {
+	putErr := fmt.Errorf("second Host property put rejected")
+	first := &partialCommitByRefPropertyHost{value: runtime.Long(4)}
+	second := &partialCommitByRefPropertyHost{value: runtime.Long(8), putErr: putErr}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID:"{BYREF-PARTIAL-COMMIT}",Version:"1.0",LCID:"0"},
+		Name:"ByRefPartialCommit",
+		Types: []typelib.Type{{Name:"IPartialCommitByRefPropertyHost",Kind:typelib.KindDispatch,Members:[]typelib.Member{
+			{Name:"Value",Kind:typelib.MemberProperty,InvokeKind:typelib.InvokePropertyGet},
+			{Name:"Value",Kind:typelib.MemberProperty,InvokeKind:typelib.InvokePropertyPut,Parameters:[]typelib.Parameter{{Name:"rhs",Type:"Long"}}},
+			{Name:"Mutate",Kind:typelib.MemberMethod,InvokeKind:typelib.InvokeMethod,Parameters:[]typelib.Parameter{
+				{Name:"first",Type:"Long",Direction:typelib.DirectionInOut,ByReference:true},
+				{Name:"second",Type:"Long",Direction:typelib.DirectionInOut,ByReference:true},
+			}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name:member.Name,Kind:semantic.ExternalMemberSymbol,ExternalLibrary:library,ExternalType:&library.Types[0],ExternalMember:member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v",member.Name,err) }
+	}
+	for name, value := range map[string]runtime.Variant{
+		"host":runtime.ObjectValue(first),"other":runtime.ObjectValue(second),
+		"capturedError":runtime.Long(0),"continued":runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name,value); err != nil { t.Fatalf("declare %s: %v",name,err) }
+	}
+	source := "On Error Resume Next\n" +
+		"host.Mutate(host.Value, other.Value)\n" +
+		"capturedError = Err.Number\n" +
+		"continued = 1"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil { t.Fatalf("execute partial-commit scenario: %v",err) }
+	for name, want := range map[string]int64{"capturedError":5,"continued":1} {
+		value, err := ctx.Resolve(name); if err != nil { t.Fatal(err) }
+		got, valueErr := value.Int64(); if valueErr != nil || got != want { t.Errorf("%s=%v (%v), want %d",name,value,valueErr,want) }
+	}
+	if got, _ := first.value.Int64(); got != 20 { t.Errorf("first Host property=%d, want committed value 20",got) }
+	if got, _ := second.value.Int64(); got != 8 { t.Errorf("second Host property=%d, want unchanged value 8",got) }
+	if first.gets != 1 || second.gets != 1 { t.Errorf("Property Get counts=%d/%d, want 1/1",first.gets,second.gets) }
+	if first.puts != 1 || second.puts != 1 { t.Errorf("Property Put counts=%d/%d, want 1/1",first.puts,second.puts) }
+	if first.mutations != 1 || second.mutations != 0 { t.Errorf("method calls=%d/%d, want 1/0",first.mutations,second.mutations) }
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v",err) }
+}
