@@ -1289,3 +1289,61 @@ func TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr(t *testi
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("close native property-put scope: %v", err) }
 }
+
+
+func TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException(t *testing.T) {
+	originalInvoke := nativeAutomationInvokeSyscallN
+	originalFill := deferredEXCEPInfoFillCall
+	defer func() {
+		nativeAutomationInvokeSyscallN = originalInvoke
+		deferredEXCEPInfoFillCall = originalFill
+	}()
+	allocate := func(value string) uintptr {
+		native, err := AllocNativeAutomationBSTR(NewAutomationBSTR(value))
+		if err != nil { t.Fatal(err) }
+		pointer, err := native.TransferToVariant()
+		if err != nil { t.Fatal(err) }
+		return pointer
+	}
+	fillCalls := 0
+	deferredEXCEPInfoFillCall = func(callback, pointer uintptr) uintptr {
+		fillCalls++
+		if callback != 0x4567 { t.Fatalf("deferred callback=%#x want=0x4567", callback) }
+		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(pointer))
+		info.wCode = 23
+		info.scode = int32(uint32(0x80020009))
+		info.bstrSource = allocate("Deferred.Server")
+		info.bstrDescription = allocate("deferred automation exception")
+		info.bstrHelpFile = allocate("deferred-help.chm")
+		info.dwHelpContext = 91
+		return 0
+	}
+	nativeAutomationInvokeSyscallN = func(_ uintptr, args ...uintptr) (uintptr, uintptr, syscall.Errno) {
+		if len(args) != 9 { t.Fatalf("Invoke argument count=%d want=9", len(args)) }
+		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
+		info.pfnDeferredFillIn = 0x4567
+		return uintptr(uint32(0x80020009)), 0, 0
+	}
+	var vtable [7]uintptr
+	vtable[6] = 0x1234
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	var scope AutomationResourceScope
+	_, invokeErr := InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+		DISPID: 7, Flags: AutomationDispatchMethod,
+	}, &scope)
+	if invokeErr == nil { t.Fatal("DISP_E_EXCEPTION unexpectedly succeeded") }
+	if fillCalls != 1 { t.Fatalf("deferred fill calls=%d want=1", fillCalls) }
+	var automationError *AutomationExceptionError
+	if !errors.As(invokeErr, &automationError) {
+		t.Fatalf("error chain does not expose AutomationExceptionError: %v", invokeErr)
+	}
+	info := automationError.Info
+	if info.InvokeHRESULT != int32(uint32(0x80020009)) || info.WCode != 23 ||
+		info.SCODE != int32(uint32(0x80020009)) || info.Source != "Deferred.Server" ||
+		info.Description != "deferred automation exception" ||
+		info.HelpFile != "deferred-help.chm" || info.HelpContext != 91 {
+		t.Fatalf("deferred EXCEPINFO was not preserved: %#v", info)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("close deferred EXCEPINFO scope: %v", err) }
+}
