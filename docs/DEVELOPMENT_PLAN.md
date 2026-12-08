@@ -6413,3 +6413,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Execute the focused test and full Go 1.23 Linux/Windows suites on functioning runners.
 - [ ] Verify retry ordering when several Host leases fail release and when cleanup callbacks enqueue additional obligations.
 
+## 2026-12-08 — Multi-lease LIFO cleanup retry
+
+- [x] Add a focused lease-batch regression with three distinct Host locations and deliberately out-of-order input requests.
+- [x] Inject transient release failures for two leases and assert all releases are attempted in LIFO order.
+- [x] Assert a retry invokes only failed release callbacks, preserves LIFO order, and becomes idempotent after all obligations are discharged.
+- [ ] Execute the focused lease tests and full Go 1.23 Linux/Windows suites on functioning runners.
+
