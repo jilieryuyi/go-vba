@@ -154,14 +154,39 @@ func BuildProjectScopes(model *project.Project) (*ProjectScopes, error) {
 // bindDeclaredTypes attaches successfully resolved declaration types to their symbols.
 // Unresolved names remain the responsibility of declaration diagnostics.
 func (p *ProjectScopes) bindDeclaredTypes() {
+	p.bindDeclaredTypesWithReferences(nil)
+}
+
+// bindDeclaredTypesWithReferences binds declaration metadata using the
+// project-reference graph when a declaration names an explicitly qualified
+// external type. Without a resolver, qualified references are deliberately
+// left unbound rather than being collapsed to their short local name.
+func (p *ProjectScopes) bindDeclaredTypesWithReferences(references *ProjectReferenceResolver) {
 	if p == nil {
 		return
 	}
 	bind := func(symbol *Symbol, reference *ast.TypeReference, isReturn bool) {
-		if symbol == nil || reference == nil {
+		if symbol == nil {
 			return
 		}
-		resolved, err := p.ResolveTypeReference(symbol.ModuleName, reference)
+		if isReturn {
+			symbol.ReturnType = nil
+		} else {
+			symbol.DeclaredType = nil
+		}
+		if reference == nil {
+			return
+		}
+		var resolved ResolvedType
+		var err error
+		if len(reference.ProjectAliases) > 0 {
+			if references == nil {
+				return
+			}
+			resolved, err = references.ResolveQualifiedTypeReference(reference)
+		} else {
+			resolved, err = p.ResolveTypeReference(symbol.ModuleName, reference)
+		}
 		if err != nil {
 			return
 		}
