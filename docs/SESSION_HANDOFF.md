@@ -3063,3 +3063,9 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added tests for slice-backed parent, deeply nested map-backed parent, and valid pointer-backed nested identity.
 - Added `DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_NESTED_STORAGE_IDENTITY.md` and updated the mutation inventory.
 - Next: audit identity constructors and their equivalence contracts across UDT fields, array elements, default-member cells, and external Host members.
+
+## P10-4.2 follow-up — registry boundary guard (2026-12-09)
+
+- Added the recursive identity comparability check directly inside `sharedProxyRevision`, not only at `attachProxyRevision`. This protects direct callers such as Host member cell construction from inserting an unsafe interface-containing path into `map[any]`.
+- Added direct-call regression tests for slice-backed and deeply map-backed identities, including assertions that the registry remains empty.
+- Updated the ByRef storage mutation inventory. Next: continue auditing direct shared-revision callers and identity construction/equivalence across arrays, UDT fields, and Host members.
