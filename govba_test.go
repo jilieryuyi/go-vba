@@ -122,6 +122,18 @@ func (o *testPublicHostObject) ReadMember(name string) (Value, error) {
 	if name == "Value" { return Long(int32(o.value)), nil }
 	return Value{}, fmt.Errorf("unknown member %s", name)
 }
+func (o *testPublicHostObject) ReadMemberWithNamedArguments(name string, arguments []CallArgument) (Value, []CallArgument, error) {
+	if name != "Item" || len(arguments) != 1 {
+		return Value{}, nil, fmt.Errorf("unsupported parameterized read %s", name)
+	}
+	if arguments[0].Name != "" && !strings.EqualFold(arguments[0].Name, "Index") {
+		return Value{}, nil, fmt.Errorf("unknown Item argument %q", arguments[0].Name)
+	}
+	index, err := arguments[0].Value.Int64()
+	if err != nil { return Value{}, nil, err }
+	return Long(int32(o.value + index)), arguments, nil
+}
+
 func (o *testPublicHostObject) LetMember(name string, value Value) error {
 	if name != "Value" { return fmt.Errorf("unknown member %s", name) }
 	number, err := value.Int64()
@@ -169,6 +181,31 @@ func (o *testPublicHostObject) AssignDefaultPropertyWithNamedArguments(arguments
 	o.value = value
 	return arguments, nil
 }
+
+func TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads(t *testing.T) {
+	object := &testPublicHostObject{value: 40}
+	adapter := &publicHostAdapter{object: object}
+
+	value, updated, err := adapter.ReadMemberWithNamedArguments("Item", []interpreter.HostCallArgument{{Name: "Index", Value: Long(2).inner}})
+	if err != nil { t.Fatalf("parameterized property read: %v", err) }
+	if got, err := value.Int64(); err != nil || got != 42 { t.Fatalf("Item(Index:=2) = %d, err=%v; want 42", got, err) }
+	if len(updated) != 1 || updated[0].Name != "Index" { t.Fatalf("updated arguments = %#v; want original named argument", updated) }
+
+	plain, _, err := adapter.ReadMemberWithNamedArguments("Value", nil)
+	if err != nil { t.Fatalf("legacy zero-argument property read: %v", err) }
+	if got, err := plain.Int64(); err != nil || got != 40 { t.Fatalf("Value = %d, err=%v; want 40", got, err) }
+}
+
+func TestPublicHostAdapterRejectsNamedGetterArgumentsWithoutCapability(t *testing.T) {
+	object := legacyPublicHostObject{testPublicHostObject: &testPublicHostObject{value: 7}}
+	adapter := &publicHostAdapter{object: object}
+	_, _, err := adapter.ReadMemberWithNamedArguments("Value", []interpreter.HostCallArgument{{Value: Long(1).inner}})
+	if !errors.Is(err, ErrHostMemberNamedArgumentsUnsupported) {
+		t.Fatalf("named getter error = %v; want ErrHostMemberNamedArgumentsUnsupported", err)
+	}
+}
+
+type legacyPublicHostObject struct { *testPublicHostObject }
 
 func TestPublicObjectFactoryBridgesHostObjectIntoVBA(t *testing.T) {
 	session := NewSession()
