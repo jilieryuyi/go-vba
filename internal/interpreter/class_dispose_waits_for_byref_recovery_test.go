@@ -2,7 +2,7 @@ package interpreter
 
 import (
 	"errors"
-	"testing"
+	"testing"\n\t"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -80,5 +80,88 @@ func TestClassDisposeWaitsForPendingHostByRefRecovery(t *testing.T) {
 	}
 	if reference.attempts != 2 {
 		t.Fatalf("Host restore attempts = %d, want 2 (one failed, one successful)", reference.attempts)
+	}
+}
+
+
+type blockingDisposeRecoveryReference struct {
+	entered chan struct{}
+	resume chan struct{}
+	value runtime.Variant
+}
+
+func (r *blockingDisposeRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *blockingDisposeRecoveryReference) Write(value runtime.Variant) error {
+	close(r.entered)
+	<-r.resume
+	r.value = value.Clone()
+	return nil
+}
+
+func TestClassDisposeDoesNotRaceActiveHostByRefRecovery(t *testing.T) {
+	reference := &blockingDisposeRecoveryReference{
+		entered: make(chan struct{}),
+		resume: make(chan struct{}),
+		value: runtime.Long(99),
+	}
+	fields := NewEnvironment()
+	if err := fields.Declare("sentinel", runtime.Long(42), false); err != nil {
+		t.Fatalf("declare field: %v", err)
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "ActiveRecoveryDisposeProbe"}},
+		fields: fields,
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 7,
+			argumentIndex: 0,
+			reference: reference,
+			original: runtime.Long(11),
+			status: HostByRefCompensationFailed,
+			lastError: "initial restore failed",
+			failureKind: HostByRefCompensationFailureWriteError,
+		}},
+		nextByRefRecoveryID: 7,
+	}
+
+	retryDone := make(chan error, 1)
+	go func() {
+		retryDone <- instance.RetryHostByRefCompensationTask(7)
+	}()
+	select {
+	case <-reference.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("ByRef recovery did not enter the blocking Host callback")
+	}
+
+	if err := instance.dispose(); !errors.Is(err, ErrClassInstanceByRefRecoveryInProgress) {
+		t.Fatalf("Dispose during active recovery = %v, want ErrClassInstanceByRefRecoveryInProgress", err)
+	}
+	if instance.disposed || instance.fields != fields {
+		t.Fatalf("Dispose crossed active recovery barrier: disposed=%v fieldsRetained=%v", instance.disposed, instance.fields == fields)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 1 {
+		t.Fatalf("pending recovery count during active callback = %d, want 1", got)
+	}
+
+	close(reference.resume)
+	select {
+	case err := <-retryDone:
+		if err != nil {
+			t.Fatalf("finish ByRef recovery: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("ByRef recovery did not finish after Host callback resumed")
+	}
+	if got, _ := reference.value.Int64(); got != 11 {
+		t.Fatalf("Host value after active recovery = %d, want 11", got)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("Dispose after active recovery: %v", err)
+	}
+	if !instance.disposed || instance.fields != nil {
+		t.Fatalf("final disposal state: disposed=%v fieldsNil=%v, want true/true", instance.disposed, instance.fields == nil)
 	}
 }
