@@ -52,6 +52,15 @@ type DispatchReferenceWriteLease interface {
 	Close() error
 }
 
+// DispatchReferenceWriteLeaseVersion exposes the revision observed while the
+// write lease is held. When a reference supports both DispatchReferenceVersion
+// and DispatchReferenceWriteLeaseProvider, the runtime requires this capability
+// and compares the captured revision under the lease before publishing. This
+// closes the check-to-lock race left by an unlocked optimistic preflight.
+type DispatchReferenceWriteLeaseVersion interface {
+	DispatchReferenceVersion() (uint64, error)
+}
+
 // DispatchReferenceVersion is an optional optimistic-concurrency capability.
 // Implementations must return a monotonically increasing revision for the
 // caller storage location. Bind captures the revision after reading the
@@ -272,10 +281,17 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	written := make([]*AutomationDispatchReferenceBinding, 0, len(staged))
 	for _, item := range staged {
 		binding := item.binding
+		// A versioned lease adapter rechecks the captured revision while its
+		// exclusive lease is held, closing the optimistic preflight race.
+		expectedVersion := binding.initialVersion
+		var expected *uint64
+		if binding.hasVersion {
+			expected = &expectedVersion
+		}
 		// A host write may mutate storage before reporting an error. The
 		// scoped helper reports whether a write callback was actually entered,
-		// so an acquisition failure does not create a false compensation task.
-		attempted, err := writeDispatchReferenceScoped(binding.Reference, item.value)
+		// so an acquisition or revision conflict creates no false compensation.
+		attempted, err := writeDispatchReferenceScopedAtVersion(binding.Reference, item.value, expected)
 		if attempted {
 			written = append(written, binding)
 		}
@@ -350,6 +366,14 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 // failure (no mutation possible) from a failed/partial write. Legacy adapters
 // retain the lifecycle-check-then-Write behavior.
 func writeDispatchReferenceScoped(reference DispatchReference, value Variant) (attempted bool, err error) {
+	return writeDispatchReferenceScopedAtVersion(reference, value, nil)
+}
+
+// writeDispatchReferenceScopedAtVersion optionally verifies an optimistic
+// revision while an exclusive lease is held. A versioned lease provider must
+// expose its locked revision; otherwise publication is rejected rather than
+// silently reintroducing the check-to-lock race.
+func writeDispatchReferenceScopedAtVersion(reference DispatchReference, value Variant, expectedVersion *uint64) (attempted bool, err error) {
 	if provider, ok := reference.(DispatchReferenceWriteLeaseProvider); ok {
 		lease, acquireErr := beginDispatchReferenceWrite(provider)
 		if acquireErr != nil {
@@ -364,6 +388,21 @@ func writeDispatchReferenceScoped(reference DispatchReference, value Variant) (a
 		if isNilDispatchReferenceWriteLease(lease) {
 			return false, errors.New("DispatchReferenceWriteLeaseProvider returned a nil lease")
 		}
+		if expectedVersion != nil {
+			if _, versioned := reference.(DispatchReferenceVersion); versioned {
+				leaseVersion, ok := lease.(DispatchReferenceWriteLeaseVersion)
+				if !ok {
+					return false, errors.Join(errors.New("versioned DispatchReference lease does not expose its locked revision"), closeDispatchReferenceWriteLease(lease))
+				}
+				current, versionErr := dispatchReferenceLeaseVersion(leaseVersion)
+				if versionErr != nil {
+					return false, errors.Join(fmt.Errorf("read locked DispatchReference revision: %w", versionErr), closeDispatchReferenceWriteLease(lease))
+				}
+				if current != *expectedVersion {
+					return false, errors.Join(fmt.Errorf("Automation ByRef destination changed before leased write (revision %d, expected %d)", current, *expectedVersion), closeDispatchReferenceWriteLease(lease))
+				}
+			}
+		}
 		writeErr := writeDispatchReferenceLease(lease, value)
 		closeErr := closeDispatchReferenceWriteLease(lease)
 		return true, errors.Join(writeErr, closeErr)
@@ -372,6 +411,19 @@ func writeDispatchReferenceScoped(reference DispatchReference, value Variant) (a
 		return false, fmt.Errorf("reference is no longer valid: %w", err)
 	}
 	return true, writeDispatchReference(reference, value)
+}
+
+func dispatchReferenceLeaseVersion(lease DispatchReferenceWriteLeaseVersion) (version uint64, err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			version = 0
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReferenceWriteLease.Version", Value: recover()}
+		}
+	}()
+	version, err = lease.DispatchReferenceVersion()
+	completed = true
+	return version, err
 }
 
 func beginDispatchReferenceWrite(provider DispatchReferenceWriteLeaseProvider) (lease DispatchReferenceWriteLease, err error) {
