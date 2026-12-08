@@ -27,22 +27,20 @@ type HostArgumentTransactionOperationCoordinator struct {
 // by a durable operation registry. In-memory registries are suitable only for
 // process-local tests and coordination.
 func NewHostArgumentTransactionOperationCoordinator(registry HostArgumentTransactionOperationRegistry) (*HostArgumentTransactionOperationCoordinator, error) {
-	if registry == nil {
+	if isNilInterface(registry) {
 		return nil, fmt.Errorf("%w: operation registry is required", ErrInvalidHostArgumentTransaction)
 	}
 	return &HostArgumentTransactionOperationCoordinator{registry: registry}, nil
 }
 
-// Execute stages and publishes one operation. If the operation was already
+// Execute stages and publishes one immutable request. If the operation was already
 // reserved, Execute returns its current resolution and
 // ErrHostArgumentTransactionOperationAlreadyReserved without re-running VBA.
 // Failures after reservation are marked Unknown, never automatically retried:
 // the caller must reconcile the Host's authoritative transaction log.
 func (c *HostArgumentTransactionOperationCoordinator) Execute(
 	ctx context.Context,
-	domainIdentity string,
-	operationID HostArgumentTransactionOperationID,
-	requestFingerprint string,
+	request HostArgumentTransactionOperationRequest,
 	stage HostArgumentTransactionStageFunc,
 ) (HostArgumentTransactionResolution, error) {
 	if c == nil || c.registry == nil || stage == nil {
@@ -51,9 +49,12 @@ func (c *HostArgumentTransactionOperationCoordinator) Execute(
 	if ctx == nil {
 		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
 	}
-	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil {
+	if err := request.Validate(); err != nil {
 		return HostArgumentTransactionResolution{}, err
 	}
+	domainIdentity := request.DomainIdentity
+	operationID := request.OperationID
+	requestFingerprint := request.Fingerprint
 	if err := ctx.Err(); err != nil {
 		return HostArgumentTransactionResolution{}, err
 	}
