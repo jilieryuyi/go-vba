@@ -4,8 +4,8 @@ Date: 2026-12-09
 
 ## Implemented
 
-- Added optional runtime capability `DispatchReferenceWriteValidator`.
-- `AutomationDispatchReferenceSet.WriteBack` now invokes read-only destination writability validation for every unique reference before publishing the first caller-storage write.
+- Added optional runtime capability `DispatchReferenceWriteValidator`, which receives each staged Variant value.
+- `AutomationDispatchReferenceSet.WriteBack` now validates every staged destination/value pair before publishing the first caller-storage write.
 - The interpreter Environment adapter implements the capability and rejects writes to VBA Const cells before any ByRef result is published.
 - Added `TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsConstBeforeAnyMutation`: the first variable remains unchanged when a later ByRef destination is Const; the write-back set remains Bound and no compensation is necessary.
 
@@ -15,7 +15,7 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 ## Compatibility and limitations
 
-- The capability is optional; existing DispatchReference implementations retain their prior behavior.
+- The capability is optional; existing DispatchReference implementations retain their prior behavior. Legacy adapters continue through the existing write/compensation path.
 - It is a preflight, not a lock or atomic transaction. A concurrent state change can still occur after validation unless the adapter supplies a shared write lease.
 - Environment remains non-concurrent; this implementation does not claim snapshot/version/lease support.
 - CI run `48110981168` failed both jobs within approximately two seconds, reported no job steps and had runner ID 0. This is consistent with runner provisioning/infrastructure failure rather than a test assertion, but the logs and root cause are unavailable. Failed jobs were re-run; inspect the new run before attributing a code failure.
@@ -58,3 +58,8 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Extended the Environment typed-assignment preflight test to repair the invalid staged Automation value and retry `WriteBack` on the same still-open binding set. The retry writes both intended Long values successfully and transitions the set from Bound to WrittenBack.
 - Extended the runtime validator test to assert that the validator receives the exact staged Variant value, rather than merely being called.
 - Latest code/test commits: `2e01502473f7e9e0b320b8a996c2197ff5891a7d`, `025899f97eb137ddcb1874e5c2cdcecc1d4dd08e`, `f1ab7a38efd9551612877f296c8a8ed585eb1b75`, `f585e1dea9aef43ca438105a110960197743c13d`, `fc4abaf9b88977b5979cc692ad80e2af181d3fd5`, `098eb640b0091c3ad6669c5d032e558f0893890d`, and `4e414812712ed303cf645280d984c54a61fa589f`.
+
+## Proxy side-effect boundary
+
+- Added `TestEnvironmentDispatchReferenceWritePreflightDoesNotInvokeProxyWriter`: value-aware preflight runs the shared assignment checks but does not invoke a variable's `writeValue` proxy callback. The callback is invoked exactly once when the actual reference write occurs.
+- This preserves the separation between deterministic validation/coercion and potentially side-effecting proxy/host mutation callbacks.
