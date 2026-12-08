@@ -603,8 +603,8 @@ func TestEnvironmentCloseRetainsCallbackEnqueuedLValueSnapshot(t *testing.T) {
 		t.Fatalf("retain initial l-value snapshot: %v", err)
 	}
 
-	if err := owner.Close(); err != nil {
-		t.Fatalf("first Close should release its detached batch: %v", err)
+	if err := owner.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first Close should report callback-enqueued cleanup as pending, got %v", err)
 	}
 	if firstState.releases != 1 {
 		t.Fatalf("initial snapshot Releases = %d, want 1", firstState.releases)
