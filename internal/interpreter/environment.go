@@ -71,6 +71,7 @@ type variable struct {
 	name                          string
 	value                         runtime.Variant
 	dispatchRevision              atomic.Uint64
+	sharedDispatchRevision        *atomic.Uint64
 	constant                      bool
 	declaredKind                  runtime.Kind
 	hasDeclaredKind               bool
@@ -116,6 +117,15 @@ func (v *variable) storageIdentity() any {
 		return v.referenceIdentity
 	}
 	return v
+}
+
+
+// revisionCounter selects the shared counter for proxy cells and the embedded
+// counter for ordinary Environment-owned variables.
+func (v *variable) revisionCounter() *atomic.Uint64 {
+	if v == nil { return nil }
+	if v.sharedDispatchRevision != nil { return v.sharedDispatchRevision }
+	return &v.dispatchRevision
 }
 
 func (v *variable) currentValue() (runtime.Variant, error) {
@@ -238,7 +248,7 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	// Revision advances for every accepted write attempt. Advancing before
 	// invoking proxy/Host callbacks is conservative: even a callback that
 	// partially mutates storage and then errors invalidates older snapshots.
-	v.dispatchRevision.Add(1)
+	v.revisionCounter().Add(1)
 	if v.writeValue != nil {
 		return v.writeValue(prepared.Clone(), kind)
 	}
