@@ -18125,3 +18125,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a Host default-member regression covering a scalar UDT field (`record.Count`) and an array element held by a UDT field (`record.Items(0)`). Duplicate references to the same array element must share identity and both writes must reach original storage.
 - Commit: `c6ed90a52143029503cad10a904013d46b145e2f`; devlog: `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_UDT_STORAGE.md`.
 - No workflow run was visible immediately after lookup; no local Go toolchain validation. Formatting/build/test/race/vet/Windows validation remains unconfirmed.
+
+
+## 2026-12-08 continuation — multi-level nested UDT array ByRef
+
+- Added a Host default-member regression for duplicate references to `invoice.Item.Values(0)`, covering a UDT field chain followed by an array-element projection. It checks alias identity and writeback through the full parent chain.
+- Commit: `7c8277f4f21ac1be18dd2a60d83dc3a850a257ec`; devlog: `docs/DEVLOG_2026-12-08_MULTILEVEL_UDT_DEFAULT_MEMBER_BYREF.md`.
+- Prior test commit `c6ed90a` Actions run #16907 failed with both jobs exposing null steps/logs; no local Go validation. New commit workflow result pending lookup.
