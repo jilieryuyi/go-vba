@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Property Set Optional ByRef Variant Missing state
+
+- Added `internal/interpreter/property_set_optional_byref_variant_missing_test.go` for omitted, named-omitted, explicit Empty, and explicit Nothing arguments.
+- This completes direct regression-test coverage for Missing-state distinction across Property Get, Property Let, and Property Set accessor paths.
+- Test commit: `9a82e92a78059d56c515a68ac290f36369e92534`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_SET_OPTIONAL_BYREF_VARIANT.md`.
+- The new test and the three-path matrix remain uncompiled/unexecuted pending a functioning CI runner.
+
+---
+
 ### CI observation after Property Let Optional Variant test
 
 - Push run `48008729365` for test commit `010e9c4b75ba83d49ff23a6581ba41b25a237bdf` failed on both Go 1.23 jobs.
