@@ -81,7 +81,13 @@ func (p *ProjectScopes) ResolveExternalMembers(moduleName, typeName, memberName 
 		if resolveErr != nil {
 			return nil, fmt.Errorf("external member resolution: resolve declaring interface %s: %w", candidate.DeclaringType.Name, resolveErr)
 		}
-		member, ok := declaringType.FindMemberByInvokeKind(candidate.Member.Name, candidate.Member.InvokeKind)
+		var member *typelib.Member
+		var ok bool
+		if candidate.Member.InvokeKind == "" {
+			member, ok = declaringType.FindMember(candidate.Member.Name)
+		} else {
+			member, ok = declaringType.FindMemberByInvokeKind(candidate.Member.Name, candidate.Member.InvokeKind)
+		}
 		if !ok {
 			return nil, fmt.Errorf("external member resolution: declaration %s.%s changed during resolution", candidate.DeclaringType.Name, candidate.Member.Name)
 		}
@@ -110,6 +116,7 @@ func (p *ProjectScopes) ResolveExternalMemberForInvokeKind(
 	if err != nil {
 		return nil, err
 	}
+	matches = nearestExternalMemberFamily(matches)
 	var selected *Symbol
 	for _, candidate := range matches {
 		if candidate.ExternalMember.InvokeKind != invokeKind {
@@ -134,11 +141,33 @@ func (p *ProjectScopes) ResolveExternalMember(moduleName, typeName, memberName s
 	if err != nil {
 		return nil, err
 	}
+	matches = nearestExternalMemberFamily(matches)
 	if len(matches) != 1 {
 		return nil, fmt.Errorf("%w: %s.%s has %d invocation forms; use ResolveExternalMemberForInvokeKind",
 			ErrAmbiguousExternalMember, typeName, memberName, len(matches))
 	}
 	return matches[0], nil
+}
+
+// nearestExternalMemberFamily keeps declarations from the first (most-derived)
+// interface in the root-first inheritance result. A derived declaration
+// replaces the inherited member family as a unit; accessors are never mixed.
+func nearestExternalMemberFamily(matches []*Symbol) []*Symbol {
+	if len(matches) == 0 || matches[0] == nil ||
+		matches[0].ExternalLibrary == nil || matches[0].ExternalType == nil {
+		return matches
+	}
+	identity := matches[0].ExternalType.Identity(matches[0].ExternalLibrary.Identity).Key()
+	selected := make([]*Symbol, 0, len(matches))
+	for _, candidate := range matches {
+		if candidate == nil || candidate.ExternalLibrary == nil || candidate.ExternalType == nil {
+			continue
+		}
+		if candidate.ExternalType.Identity(candidate.ExternalLibrary.Identity).Key() == identity {
+			selected = append(selected, candidate)
+		}
+	}
+	return selected
 }
 
 // ResolveExternalConstant resolves a library-level constant imported from a
