@@ -6376,3 +6376,56 @@ func TestHostByRefRetryPanicPreservesEarlierWriteErrors(t *testing.T) {
 		}
 	}
 }
+
+
+func TestClassInstanceDisposalWaitsForHostByRefCompensation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ByRefRecoveryLifetimeProbe", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New ByRefRecoveryLifetimeProbe"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("object = %T, want *classInstance", object) }
+
+	callback := &retryableHostByRefReference{identity: "lifetime", value: runtime.Long(7)}
+	item := &hostByRefRecovery{argumentIndex: 1, reference: callback, original: runtime.Long(7), status: HostByRefCompensationPending}
+	instance.byRefRecoveryMu.Lock()
+	item.id = instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	instance.byRefRecoveryMu.Unlock()
+
+	if err := ctx.ReleaseObject(value); !errors.Is(err, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("release with pending compensation = %v, want ErrClassInstanceByRefRecoveryPending", err)
+	}
+	instance.referenceMu.Lock()
+	disposed, terminating, fieldsPresent := instance.disposed, instance.terminationDone, instance.fields != nil
+	instance.referenceMu.Unlock()
+	if disposed || terminating || !fieldsPresent {
+		t.Fatalf("blocked disposal state: disposed=%t terminationDone=%t fieldsPresent=%t; want false/false/true", disposed, terminating, fieldsPresent)
+	}
+	if tasks := instance.HostByRefCompensationTasks(); len(tasks) != 1 || tasks[0].Status != HostByRefCompensationPending {
+		t.Fatalf("task after blocked disposal = %+v, want unchanged pending task", tasks)
+	}
+	if err := instance.RetryHostByRefCompensation(); err != nil { t.Fatalf("retry compensation: %v", err) }
+	if err := ctx.ReleaseObject(value); err != nil { t.Fatalf("release after compensation: %v", err) }
+	instance.referenceMu.Lock()
+	disposed, fieldsPresent = instance.disposed, instance.fields != nil
+	instance.referenceMu.Unlock()
+	if !disposed || fieldsPresent { t.Fatalf("final disposal: disposed=%t fieldsPresent=%t; want true/false", disposed, fieldsPresent) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestClassInstanceDisposalRejectsActiveHostByRefRetry(t *testing.T) {
+	instance := &classInstance{}
+	instance.byRefRecoveryMu.Lock()
+	instance.byRefRecoveryActive = true
+	instance.byRefRecoveryMu.Unlock()
+	if err := instance.beginHostByRefRecoveryShutdown(); !errors.Is(err, ErrClassInstanceByRefRecoveryInProgress) {
+		t.Fatalf("shutdown guard = %v, want ErrClassInstanceByRefRecoveryInProgress", err)
+	}
+	instance.byRefRecoveryMu.Lock()
+	instance.byRefRecoveryActive = false
+	instance.byRefRecoveryMu.Unlock()
+}
