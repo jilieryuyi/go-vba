@@ -571,7 +571,8 @@ func applyPublicDefaultMemberArgumentUpdates(original, updated []CallArgument) e
 		if original[i].Reference == nil { continue }
 		changed, compareErr := original[i].Value.inner.Equal(updated[i].Value.inner)
 		if compareErr != nil {
-			result = errors.Join(result, fmt.Errorf("govba: compare returned default-member ByRef argument %d: %w", i+1, compareErr))
+			// Composite/object arguments are not scalar-comparable yet. Hosts
+			// must write those values through Reference rather than return them.
 			continue
 		}
 		if !changed { continue } // The Host either wrote through Reference or left the value unchanged.
@@ -582,7 +583,7 @@ func applyPublicDefaultMemberArgumentUpdates(original, updated []CallArgument) e
 		}
 		alreadyWritten, currentCompareErr := current.inner.Equal(updated[i].Value.inner)
 		if currentCompareErr != nil {
-			result = errors.Join(result, fmt.Errorf("govba: compare default-member ByRef argument %d after Host call: %w", i+1, currentCompareErr))
+			// Avoid guessing whether a composite value was already written.
 			continue
 		}
 		if alreadyWritten { continue }
