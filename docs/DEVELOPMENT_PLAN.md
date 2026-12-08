@@ -5998,3 +5998,10 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [ ] Add child-process crash/restart and multi-process manifest publication/resume tests.
 - [ ] Verify Linux/Windows durability semantics for manifest no-replace publication and directory sync.
 - [ ] Run gofmt, focused tests, full `go test ./...`, race tests, vet, and Windows native Automation on an actual Go 1.23 runner. Do not infer success from source commits.
+
+
+## 2026-12-08 continuation — concurrent immutable manifest publication
+
+- [x] Add concurrent identical-publication regression using independent file-store instances.
+- [x] Add competing different-manifest publication regression: exactly one immutable manifest wins and the other writer receives the manifest-conflict sentinel.
+- [ ] Add subprocess crash/restart coverage and run race/full-suite validation on Go 1.23 CI.
