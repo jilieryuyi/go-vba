@@ -1,0 +1,139 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+func newFileReceiptForTest(t *testing.T, request HostArgumentTransactionOperationRequest, state HostArgumentTransactionMutationReceiptState, observed HostArgumentTransactionStateCondition) HostArgumentTransactionMutationReceipt {
+	t.Helper()
+	return HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Sequence: 1,
+		State: state,
+		ObservedState: &observed,
+	}
+}
+
+func TestFileMutationReceiptStorePersistsAcrossReopen(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	request := newCoordinatorTestRequest(t, "file-mutation-receipt-reopen")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	after, err := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	if err != nil { t.Fatal(err) }
+
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	applying := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := AdvanceHostArgumentTransactionMutationReceipt(context.Background(), store, request, applying); err != nil { t.Fatal(err) }
+	applied := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplied, after)
+	if err := AdvanceHostArgumentTransactionMutationReceipt(context.Background(), store, request, applied); err != nil { t.Fatal(err) }
+
+	reopened, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	got, err := reopened.Load(context.Background(), request, 1)
+	if err != nil { t.Fatal(err) }
+	if !sameHostArgumentTransactionMutationReceipt(got, applied) {
+		t.Fatalf("reopened receipt = %+v, want %+v", got, applied)
+	}
+	if err := reopened.Save(context.Background(), request, applied); err != nil {
+		t.Fatalf("saving identical terminal receipt should be idempotent: %v", err)
+	}
+}
+
+func TestFileMutationReceiptStoreRejectsRegressionAndIdentityMismatch(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "file-mutation-receipt-regression")
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	after, _ := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	applying := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := store.Save(context.Background(), request, applying); err != nil { t.Fatal(err) }
+	applied := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplied, after)
+	if err := store.Save(context.Background(), request, applied); err != nil { t.Fatal(err) }
+	if err := store.Save(context.Background(), request, applying); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptConflict) {
+		t.Fatalf("regression error = %v, want receipt conflict", err)
+	}
+	wrong := applied
+	wrong.Fingerprint = "not-the-request-fingerprint"
+	if err := store.Save(context.Background(), request, wrong); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("identity mismatch error = %v, want invalid transaction", err)
+	}
+}
+
+func TestFileMutationReceiptStoreDetectsJournalCorruption(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "file-mutation-receipt-corruption")
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := store.Save(context.Background(), request, receipt); err != nil { t.Fatal(err) }
+	prefix, err := store.journalPrefix(request, 1)
+	if err != nil { t.Fatal(err) }
+	path := receiptJournalPath(prefix, 1)
+	data, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	data[len(data)/2] ^= 0x01
+	if err := os.WriteFile(path, data, 0600); err != nil { t.Fatal(err) }
+	if _, err := store.Load(context.Background(), request, 1); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+		t.Fatalf("corrupt receipt Load error = %v, want receipt corrupt", err)
+	}
+}
+
+func TestFileMutationReceiptStoreConcurrentSameTransition(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	request := newCoordinatorTestRequest(t, "file-mutation-receipt-concurrent")
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	const workers = 20
+	start := make(chan struct{})
+	var wait sync.WaitGroup
+	var failures atomic.Int32
+	wait.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wait.Done()
+			<-start
+			store, openErr := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+			if openErr != nil { failures.Add(1); return }
+			if saveErr := store.Save(context.Background(), request, receipt); saveErr != nil { failures.Add(1) }
+		}()
+	}
+	close(start)
+	wait.Wait()
+	if failures.Load() != 0 { t.Fatalf("concurrent identical Save failures = %d", failures.Load()) }
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	got, err := store.Load(context.Background(), request, 1)
+	if err != nil { t.Fatal(err) }
+	if !sameHostArgumentTransactionMutationReceipt(got, receipt) {
+		t.Fatalf("concurrent persisted receipt = %+v, want %+v", got, receipt)
+	}
+}
+
+func TestFileMutationReceiptStoreRejectsMissingVersionInJournal(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "file-mutation-receipt-gap")
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	first := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := store.Save(context.Background(), request, first); err != nil { t.Fatal(err) }
+	prefix, _ := store.journalPrefix(request, 1)
+	second := first
+	second.ObservedState, _ = NewHostArgumentTransactionStateCondition(true, []byte("updated"))
+	if err := store.Save(context.Background(), request, second); err != nil { t.Fatal(err) }
+	if err := os.Remove(receiptJournalPath(prefix, 1)); err != nil { t.Fatal(err) }
+	if _, err := store.Load(context.Background(), request, 1); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptCorrupt) {
+		t.Fatalf("journal gap error = %v, want receipt corrupt", err)
+	}
+}
