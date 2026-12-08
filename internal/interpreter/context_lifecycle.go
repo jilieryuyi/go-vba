@@ -312,7 +312,8 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerVariant) > 0) ||
 		len(c.pendingFrameCleanup) > 0 ||
 		len(c.pendingLValueCleanup) > 0 ||
-		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0)
+		(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0 ||
+			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) > 0))
 }
 
 // Cleanup phase predicates encode the teardown dependency order. A later
