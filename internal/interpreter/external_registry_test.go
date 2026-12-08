@@ -1140,6 +1140,23 @@ func TestExternalDefaultMemberCallAndIndexedAssignment(t *testing.T) {
 		t.Fatalf("default getter index = %v, want 2", host.requests[0].Arguments[0].Value)
 	}
 
+	defaultCall, ok := parseExpressionForContext("items(2)").(*ast.CallExpression)
+	if !ok {
+		t.Fatal("default indexed expression did not parse as CallExpression")
+	}
+	firstCell, handled, err := ctx.registeredExternalDefaultPropertyCell(host, defaultCall.Arguments)
+	if err != nil || !handled {
+		t.Fatalf("resolve first default property proxy: handled=%v err=%v", handled, err)
+	}
+	secondCell, handled, err := ctx.registeredExternalDefaultPropertyCell(host, defaultCall.Arguments)
+	if err != nil || !handled {
+		t.Fatalf("resolve second default property proxy: handled=%v err=%v", handled, err)
+	}
+	if firstCell.referenceIdentity == nil || firstCell.referenceIdentity != secondCell.referenceIdentity {
+		t.Fatalf("equivalent default indexed property proxies should share ByRef identity: %#v / %#v",
+			firstCell.referenceIdentity, secondCell.referenceIdentity)
+	}
+
 	if err := ctx.Execute(parseStatementsForContext("items(3) = 99")); err != nil {
 		t.Fatalf("implicit default Property Let: %v", err)
 	}
