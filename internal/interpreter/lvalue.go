@@ -283,8 +283,9 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 func hostMemberCell(context *EvaluationContext, object runtime.Object, name string) (*variable, error) {
 	reader, canRead := object.(runtime.MemberReader)
 	letWriter, canLet := object.(runtime.MemberLetWriter)
+	letOutcomeWriter, canLetWithOutcome := object.(runtime.MemberLetWriterWithOutcome)
 	setWriter, canSet := object.(runtime.MemberSetWriter)
-	if !canRead || (!canLet && !canSet) {
+	if !canRead || (!canLet && !canLetWithOutcome && !canSet) {
 		return nil, fmt.Errorf("%w: member %s cannot be used ByRef", ErrUnsupportedMember, name)
 	}
 	return &variable{
@@ -302,6 +303,18 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 					return setWriter.SetMember(name, arguments[0])
 				})
 			}
+			if canLetWithOutcome {
+				return context.invokeHostMemberSetter([]runtime.Variant{value}, func(arguments []runtime.Variant) error {
+					committed, err := letOutcomeWriter.LetMemberWithOutcome(name, arguments[0])
+					if committed && err != nil {
+						return markAssignmentCommitted(err)
+					}
+					if !committed && err == nil {
+						return fmt.Errorf("%w: Host Let %s reported no commit without an error", runtime.ErrHostMemberWriteOutcomeUnknown, name)
+					}
+					return err
+				})
+			}
 			if !canLet {
 				return fmt.Errorf("%w: host member %s does not support Let", ErrUnsupportedMember, name)
 			}
@@ -315,8 +328,9 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 func indexedMemberCell(context *EvaluationContext, object runtime.Object, name string, indices []runtime.Variant) (*variable, error) {
 	invoker, canRead := object.(runtime.MemberInvoker)
 	letWriter, canLet := object.(runtime.IndexedMemberLetWriter)
+	letOutcomeWriter, canLetWithOutcome := object.(runtime.IndexedMemberLetWriterWithOutcome)
 	setWriter, canSet := object.(runtime.IndexedMemberSetWriter)
-	if !canRead || (!canLet && !canSet) {
+	if !canRead || (!canLet && !canLetWithOutcome && !canSet) {
 		return nil, fmt.Errorf("%w: indexed member %s cannot be used ByRef", ErrUnsupportedMember, name)
 	}
 	if context == nil {
@@ -344,6 +358,18 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 				}
 				return context.invokeHostMemberSetter(arguments, func(owned []runtime.Variant) error {
 					return setWriter.SetMemberWithArguments(name, owned[:len(owned)-1], owned[len(owned)-1])
+				})
+			}
+			if canLetWithOutcome {
+				return context.invokeHostMemberSetter(arguments, func(owned []runtime.Variant) error {
+					committed, err := letOutcomeWriter.LetMemberWithArgumentsWithOutcome(name, owned[:len(owned)-1], owned[len(owned)-1])
+					if committed && err != nil {
+						return markAssignmentCommitted(err)
+					}
+					if !committed && err == nil {
+						return fmt.Errorf("%w: indexed Host Let %s reported no commit without an error", runtime.ErrHostMemberWriteOutcomeUnknown, name)
+					}
+					return err
 				})
 			}
 			if !canLet {
