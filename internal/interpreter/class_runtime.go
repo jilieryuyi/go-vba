@@ -53,6 +53,20 @@ func (e *HostByRefWritebackError) Unwrap() []error {
 	return causes
 }
 
+// HostByRefCompensationPanicError converts a panic raised by a Host
+// reference during explicit compensation retry into an error. The recovery
+// queue is retained unchanged so the adapter may retry after reconciling the
+// callback failure.
+type HostByRefCompensationPanicError struct {
+	ArgumentIndex int
+	PanicValue any
+}
+
+func (e *HostByRefCompensationPanicError) Error() string {
+	if e == nil { return "Host ByRef compensation callback panicked" }
+	return fmt.Sprintf("retry restore ByRef argument %d panicked: %v", e.ArgumentIndex, e.PanicValue)
+}
+
 type hostByRefRecovery struct {
 	argumentIndex int
 	reference runtime.ArgumentReference
@@ -72,7 +86,7 @@ func (o *classInstance) PendingHostByRefCompensations() int {
 
 // RetryHostByRefCompensation retries retained restores in their original
 // reverse-publication order. Host callbacks run without the recovery mutex held.
-func (o *classInstance) RetryHostByRefCompensation() error {
+func (o *classInstance) RetryHostByRefCompensation() (result error) {
 	if o == nil { return ErrObjectDisposed }
 	o.byRefRecoveryMu.Lock()
 	if o.byRefRecoveryActive {
@@ -82,7 +96,14 @@ func (o *classInstance) RetryHostByRefCompensation() error {
 	o.byRefRecoveryActive = true
 	pending := append([]*hostByRefRecovery(nil), o.pendingByRefRecovery...)
 	o.byRefRecoveryMu.Unlock()
+	currentArgumentIndex := 0
 	defer func() {
+		if recovered := recover(); recovered != nil {
+			result = &HostByRefCompensationPanicError{
+				ArgumentIndex: currentArgumentIndex,
+				PanicValue: recovered,
+			}
+		}
 		o.byRefRecoveryMu.Lock()
 		o.byRefRecoveryActive = false
 		o.byRefRecoveryMu.Unlock()
@@ -92,6 +113,7 @@ func (o *classInstance) RetryHostByRefCompensation() error {
 	failures := make([]error, 0)
 	for _, item := range pending {
 		if item == nil { continue }
+		currentArgumentIndex = item.argumentIndex
 		if err := item.reference.Write(item.original.Clone()); err != nil {
 			failed = append(failed, item)
 			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
