@@ -192,7 +192,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) FencingEpoch() u
 }
 
 func hostArgumentTransactionMutationBatchRecoveryEpochPath(root string, request HostArgumentTransactionOperationRequest) string {
-	key := sha256.Sum256([]byte(request.DomainIdentity + "\\x00" + string(request.OperationID)))
+	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	return filepath.Join(root, hex.EncodeToString(key[:]) + ".recovery-epoch")
 }
 
