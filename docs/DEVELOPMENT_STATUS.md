@@ -16927,3 +16927,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Go formatting, compilation, and test execution remain unverified in this workflow; no CI run has been observed yet.
 
 - Tightened typed payload validation: `AdapterIdentity` must exactly match the request's `CoordinatorIdentity`; added a mismatch regression. Commits: `c87d0d26`, `671980ef`.
+
+- CI observation: push workflow `47987952311` for `fba57eca` is `failure` on both jobs, but both jobs report `runner_id: 0`, no steps, and the job-log endpoint returns BlobNotFound. This is a runner/job-start failure with no compiler/test diagnostics; it does not establish a source failure or a passing test result.
