@@ -15,6 +15,29 @@ func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	variantType := &ast.TypeReference{Name: "Variant"}
+	forwarders := &ast.Module{
+		Name: "PropertyLetSetResumeNextForwarders",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateLetArgumentsThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "index", Type: longType, Passing: ast.ByRef},
+				{Name: "newValue", Type: variantType, Passing: ast.ByRef},
+			}, nil,
+				"index = index + 1\n"+
+					"newValue = newValue + 2\n"+
+					"Err.Raise 781, \"property.let.resume.next\", \"Property Let failed\""),
+			procedure("MutateSetArgumentsThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "index", Type: longType, Passing: ast.ByRef},
+				{Name: "newValue", Type: variantType, Passing: ast.ByRef},
+			}, nil,
+				"index = index + 1\n"+
+					"Set newValue = Nothing\n"+
+					"Err.Raise 782, \"property.set.resume.next\", \"Property Set failed\""),
+		},
+	}
+	if err := ctx.RegisterModule(forwarders); err != nil {
+		t.Fatalf("register ByRef forwarders: %v", err)
+	}
 	module := &ast.Module{
 		Name: "PropertyLetSetResumeNextHolder",
 		Kind: ast.ClassModule,
@@ -26,11 +49,7 @@ func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
 					{Name: "index", Type: longType, Passing: ast.ByRef},
 					{Name: "newValue", Type: variantType, Passing: ast.ByRef},
 				},
-				Body: parseStatementsForContext(
-					"index = index + 1\n" +
-						"newValue = newValue + 2\n" +
-						"Err.Raise 781, \"property.let.resume.next\", \"Property Let failed\"",
-				),
+				Body: parseStatementsForContext("MutateLetArgumentsThenFail index, newValue"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.PropertySetProcedure,
@@ -39,11 +58,7 @@ func TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext(t *testing.T) {
 					{Name: "index", Type: longType, Passing: ast.ByRef},
 					{Name: "newValue", Type: variantType, Passing: ast.ByRef},
 				},
-				Body: parseStatementsForContext(
-					"index = index + 1\n" +
-						"Set newValue = Nothing\n" +
-						"Err.Raise 782, \"property.set.resume.next\", \"Property Set failed\"",
-				),
+				Body: parseStatementsForContext("MutateSetArgumentsThenFail index, newValue"),
 			},
 		},
 	}
