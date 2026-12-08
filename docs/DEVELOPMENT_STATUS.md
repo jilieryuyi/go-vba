@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Enum identity is distinct from Long for ByRef
+
+- Scalar typed ByRef validation now rejects passing a declared Enum variable to a plain Long parameter. Enum values use Long-compatible runtime representation, but their declared Enum identity is preserved and is not interchangeable with plain Long storage for ByRef aliasing.
+- Existing Enum-to-Enum declaration identity validation remains in place.
+- Added `TestEnumByRefRejectsPlainLongParameter`, including a no-writeback assertion after rejection.
+- Runtime commit: `ba4904eca097ae9fd2be76437132dc4b3bced6f1`; regression test commit: `eb2b04c7422eae641c42637a1a77619ff99767d4`.
+- Devlog: `docs/devlog/DEVLOG_2026-12-08_BYREF_ENUM_LONG_IDENTITY.md`.
+- Go tests remain unverified; do not treat CI failures as test failures without runner/step evidence.
+
+---
+
 ## 2026-12-08 continuation — typed ByRef rejects Variant storage
 
 - Fixed a scalar ByRef validation gap: a declared Variant cell previously bypassed the typed-parameter mismatch check because it has no concrete `declaredKind`. It is now rejected for typed scalar ByRef parameters.
