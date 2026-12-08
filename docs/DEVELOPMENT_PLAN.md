@@ -7047,3 +7047,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify the caller resumes after the failed procedure call, the first partial Host write remains visible, the second argument is unchanged, and the secondary Err metadata is preserved.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites on functioning runners; verify gofmt, race, and vet.
 
+
+
+## 2026-12-09 — Session-wide Host ByRef recovery API
+
+- [x] Add context-level retry over all registered class-instance compensation queues.
+- [x] Aggregate failures while continuing to attempt later instances in registration order.
+- [x] Permit recovery after failed context teardown while still rejecting execution-time, reentrant-Close, and completed-context calls.
+- [x] Expose context recovery stats and retry through the public Session API.
+- [x] Add interpreter and public API regression tests.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
+
