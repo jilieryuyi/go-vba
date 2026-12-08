@@ -332,9 +332,9 @@ func builtinArrayBound(name string, arguments []runtime.Variant, upper bool) (ru
 	}
 	bound := bounds[dimension-1]
 	if upper {
-		return runtime.LongLong(bound.Upper), nil
+		return runtime.Long(int32(bound.Upper)), nil
 	}
-	return runtime.LongLong(bound.Lower), nil
+	return runtime.Long(int32(bound.Lower)), nil
 }
 
 func requireBuiltinArity(name string, arguments []runtime.Variant, minimum, maximum int) error {
