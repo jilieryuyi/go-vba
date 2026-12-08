@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Array preflight early-exit ownership](docs/DEVLOG_2026-12-08_ARRAY_PREFLIGHT_EARLY_EXIT_OWNERSHIP.md) | Regression matrix for later-invalid and duplicate multi-target ReDim/Erase cleanup exits |
+
 | Document | Purpose |
 |---|---|
 | [Optional ByRef accessor error unwinding](docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_ACCESSOR_NESTED_ERROR.md) | Property Get/Let/Set nested Optional ByRef mutation, error propagation, and storage-boundary regressions |
