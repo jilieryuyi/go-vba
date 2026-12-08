@@ -71,3 +71,7 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Added `TestHostClassInvocationDuplicateByRefArgumentsShareEnvironmentStorage` in commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6`.
 - The test calls a real class method through `InvokeMemberWithNamedArguments`, passes the same Environment-backed reference to two typed Long ByRef parameters, mutates through the first parameter, then mutates through the second. It asserts the second observes the first update, the caller Environment ends with the shared final value, and both returned argument snapshots agree.
 - This specifically exercises the host-facing `stagedReferenceGroup` closure path, complementing the existing language-level duplicate-interface alias test.
+
+## CI result for host alias regression
+
+- Workflow run `48114391952` for commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6` completed with both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` failed. Both jobs again returned `steps: null`; no step logs are available through the run metadata. The new host alias test therefore remains unverified by CI, and the failure cannot be attributed to this test without logs.
