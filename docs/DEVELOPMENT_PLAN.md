@@ -1,3 +1,14 @@
+## 2026-12-08 — Explicit Host object identity
+
+- [x] Define optional stable object identity for non-comparable Host objects.
+- [x] Integrate explicit identity into ordinary and indexed Host member storage keys.
+- [x] Test comparable receiver behavior and non-comparable explicit/fallback behavior.
+- [x] Exercise explicit identity through ordinary Host member l-value construction.
+- [ ] Add full AST-level ReDim/Erase alias regressions for Host member targets.
+- [ ] Validate with functioning Linux and Windows Go test runners.
+
+---
+
 ## 2026-12-08 — Host member proxy storage identity
 
 - [x] Reuse comparable receiver/member identity for generic Host member l-values.
