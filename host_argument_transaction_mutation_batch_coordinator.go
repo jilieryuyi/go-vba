@@ -169,6 +169,7 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 			decisionErr = fmt.Errorf("%w: commit decision lease lacks verifiable fencing ownership", ErrInvalidHostArgumentTransaction)
 		} else {
 			resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, tokenProvider.OwnershipToken(), epochProvider.FencingEpoch())
+			audit.RecoveryFencingEpoch = epochProvider.FencingEpoch()
 		}
 	} else {
 		resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, nil, nil, "", 0)
