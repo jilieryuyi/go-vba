@@ -487,3 +487,87 @@ func TestPropertySetNestedNamedReorderedDuplicateByRefAliasesResumeNext(t *testi
 		t.Fatal("caller Resume Next handler state leaked after named-reordered Property Set failure")
 	}
 }
+
+
+// Property Let has a distinct setter dispatch path from Property Set. Keep
+// its parenthesized temporary separate from the true caller ByRef cell even
+// after named arguments are reordered through another procedure frame.
+func TestPropertyLetNestedNamedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	forwarders := &ast.Module{
+		Name: "NamedParenthesizedPropertyLetForwarders",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateNamedLetIndicesThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+			}, nil,
+				"first = first + 1\n"+
+					"second = second + 10\n"+
+					"Err.Raise 787, \"property.let.named.parenthesized\", \"Named parenthesized Let failed\""),
+		},
+	}
+	if err := ctx.RegisterModule(forwarders); err != nil {
+		t.Fatalf("register named Property Let forwarder: %v", err)
+	}
+	class := &ast.Module{
+		Name: "NamedParenthesizedPropertyLetHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyLetProcedure,
+				Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("MutateNamedLetIndicesThenFail(second:=second, first:=first)"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(class); err != nil {
+		t.Fatalf("register Property Let class: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New NamedParenthesizedPropertyLetHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sharedIndex", runtime.Long(5)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n"+
+			"holder.Item(second:=(sharedIndex), first:=sharedIndex) = 1\n"+
+			"capturedError = Err.Number\n"+
+			"sharedIndex = sharedIndex + 100",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle named Property Let failure: %v", err)
+	}
+	shared, err := ctx.Evaluate(parseExpressionForContext("sharedIndex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := shared.Int64(); valueErr != nil || got != 106 {
+		t.Fatalf("sharedIndex = %v (%v), want 106; parenthesized temporary must not write through", shared, valueErr)
+	}
+	captured, err := ctx.Evaluate(parseExpressionForContext("capturedError"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := captured.Int64(); valueErr != nil || got != 787 {
+		t.Fatalf("capturedError = %v (%v), want 787", captured, valueErr)
+	}
+	assertErrMetadata(t, ctx, 787, "Named parenthesized Let failed", "property.let.named.parenthesized")
+	assertProcedureFrameRestored(t, ctx)
+	if ctx.handlerActive || ctx.resumeState.handlerActive {
+		t.Fatal("caller Resume Next handler state leaked after named Property Let failure")
+	}
+}
