@@ -141,51 +141,55 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 	return value, nil
 }
 
-func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) error {
+// prepareAssignment performs the deterministic, side-effect-free portion of
+// VBA assignment validation and coercion. Proxy writes and object ownership
+// changes remain in assignValue so callers can preflight a value without
+// invoking host callbacks or mutating caller storage.
+func (v *variable) prepareAssignment(value runtime.Variant, kind ast.AssignmentKind) (runtime.Variant, error) {
 	if v == nil {
-		return ErrUnknownVariable
+		return runtime.Variant{}, ErrUnknownVariable
 	}
 	if v.constant {
-		return fmt.Errorf("%w: %s", ErrConstantAssignment, v.name)
+		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrConstantAssignment, v.name)
 	}
 	switch kind {
 	case ast.LetAssignment:
 		if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
-			return fmt.Errorf("%w: Let cannot store an object reference", ErrInvalidAssignment)
+			return runtime.Variant{}, fmt.Errorf("%w: Let cannot store an object reference", ErrInvalidAssignment)
 		}
 	case ast.SetAssignment:
 		if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
-			return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
+			return runtime.Variant{}, fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
 		}
 	default:
-		return ErrInvalidAssignment
+		return runtime.Variant{}, ErrInvalidAssignment
 	}
 	if v.declaredUDTType != "" {
 		if value.Kind() != runtime.UserDefinedKind {
-			return fmt.Errorf("%w: variable %s requires UDT %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTType, value.Kind())
+			return runtime.Variant{}, fmt.Errorf("%w: variable %s requires UDT %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTType, value.Kind())
 		}
 		actual, err := value.UserDefinedTypeName()
 		if err != nil || !strings.EqualFold(actual, v.declaredUDTType) {
-			return fmt.Errorf("%w: variable %s requires UDT %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTType, actual)
+			return runtime.Variant{}, fmt.Errorf("%w: variable %s requires UDT %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTType, actual)
 		}
 		if v.declaredUDTIdentity != "" {
 			identity, identityErr := value.UserDefinedTypeIdentity()
 			if identityErr != nil || (identity != v.declaredUDTIdentity && !(identity == "" && v.allowIdentitylessUDT)) {
-				return fmt.Errorf("%w: variable %s requires UDT declaration %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTIdentity, identity)
+				return runtime.Variant{}, fmt.Errorf("%w: variable %s requires UDT declaration %s, got %s", ErrUDTTypeMismatch, v.name, v.declaredUDTIdentity, identity)
 			}
 		}
 	}
 	if kind == ast.SetAssignment {
 		if err := validateObjectType(value, v.declaredObjectType); err != nil {
-			return fmt.Errorf("%w: variable %s: %v", err, v.name, err)
+			return runtime.Variant{}, fmt.Errorf("%w: variable %s: %v", err, v.name, err)
 		}
 		if err := validateObjectTypeIdentity(value, v.declaredObjectType, v.declaredObjectIdentity); err != nil {
-			return fmt.Errorf("%w: variable %s: %v", ErrObjectTypeMismatch, v.name, err)
+			return runtime.Variant{}, fmt.Errorf("%w: variable %s: %v", ErrObjectTypeMismatch, v.name, err)
 		}
 		if v.declaredObjectType != "" && value.Kind() == runtime.ObjectKind {
 			viewed, err := interfaceViewValue(value, v.declaredObjectType)
 			if err != nil {
-				return fmt.Errorf("%w: variable %s: %v", ErrObjectTypeMismatch, v.name, err)
+				return runtime.Variant{}, fmt.Errorf("%w: variable %s: %v", ErrObjectTypeMismatch, v.name, err)
 			}
 			value = viewed
 		}
@@ -193,33 +197,41 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	if v.fixedStringLength > 0 {
 		normalized, err := normalizeFixedLengthString(value, v.fixedStringLength)
 		if err != nil {
-			return err
+			return runtime.Variant{}, err
 		}
 		value = normalized
 	} else if v.arrayElementFixedStringLength > 0 && value.Kind() == runtime.ArrayKind {
 		normalized, err := normalizeFixedLengthStringArray(value, v.arrayElementFixedStringLength)
 		if err != nil {
-			return err
+			return runtime.Variant{}, err
 		}
 		value = normalized
 	} else if v.hasDeclaredKind {
 		converted, err := runtime.Convert(value, v.declaredKind)
 		if err != nil {
-			return err
+			return runtime.Variant{}, err
 		}
 		value = converted
 	}
 	if v.declaredEnumType != "" && value.Kind() == runtime.LongKind {
 		annotated, err := value.WithEnumType(v.declaredEnumType, v.declaredEnumIdentity)
 		if err != nil {
-			return err
+			return runtime.Variant{}, err
 		}
 		value = annotated
 	}
-	if v.writeValue != nil {
-		return v.writeValue(value.Clone(), kind)
+	return value, nil
+}
+
+func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) error {
+	prepared, err := v.prepareAssignment(value, kind)
+	if err != nil {
+		return err
 	}
-	return v.replaceOwnedValue(value)
+	if v.writeValue != nil {
+		return v.writeValue(prepared.Clone(), kind)
+	}
+	return v.replaceOwnedValue(prepared)
 }
 
 // replaceOwnedValue commits a new owned value before releasing the previous
