@@ -5907,14 +5907,14 @@ func TestHostClassByRefWritebackCompensatesFailingDestinationAndEarlierWrites(t 
 			t.Errorf("%s writes = %d, want %d", name, ref.writes, map[string]int{"first": 2, "second": 2, "third": 0}[name])
 		}
 	}
-	for name, ref, want := range []struct {
+	for _, item := range []struct {
 		name string
 		ref *failingHostArgumentReference
 		want int64
 	}{{"first", first, 10}, {"second", second, 20}, {"third", third, 30}} {
-		got, valueErr := ref.value.Int64()
-		if valueErr != nil || got != want {
-			t.Errorf("%s after compensation = %d (%v), want %d", name, got, valueErr, want)
+		got, valueErr := item.ref.value.Int64()
+		if valueErr != nil || got != item.want {
+			t.Errorf("%s after compensation = %d (%v), want %d", item.name, got, valueErr, item.want)
 		}
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
