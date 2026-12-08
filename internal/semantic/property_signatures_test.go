@@ -158,3 +158,67 @@ func TestAnalyzeProjectSemanticsIncludesPropertySignatureDiagnostics(t *testing.
 		t.Fatalf("diagnostics = %#v, want one SEM019", analysis.Diagnostics)
 	}
 }
+
+
+func TestDiagnosePropertySignaturesRejectsInvalidSetterValueParameters(t *testing.T) {
+	longType := &ast.TypeReference{Name: "Long"}
+	tests := []struct {
+		name string
+		parameter *ast.Parameter
+		wantCode string
+	}{
+		{
+			name: "Optional value",
+			parameter: &ast.Parameter{Name: "value", Type: longType, Passing: ast.ByVal, Optional: true},
+			wantCode: "SEM026",
+		},
+		{
+			name: "ParamArray value",
+			parameter: &ast.Parameter{Name: "value", Type: &ast.TypeReference{Name: "Variant", IsVariant: true}, Passing: ast.ByVal, ParamArray: true, IsArray: true},
+			wantCode: "SEM027",
+		},
+		{
+			name: "default value",
+			parameter: &ast.Parameter{Name: "value", Type: longType, Passing: ast.ByVal, Optional: true, Default: propertyLiteral("1")},
+			wantCode: "SEM026",
+		},
+		{
+			name: "ByVal array value",
+			parameter: &ast.Parameter{Name: "value", Type: longType, Passing: ast.ByVal, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+			wantCode: "SEM029",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			setter := &ast.ProcedureDeclaration{
+				Name: "Item", Kind: ast.PropertyLetProcedure,
+				Parameters: []*ast.Parameter{test.parameter},
+			}
+			diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{setter}})
+			found := false
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Code == test.wantCode {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("diagnostics = %#v, want %s", diagnostics, test.wantCode)
+			}
+		})
+	}
+}
+
+func TestDiagnosePropertySignaturesAcceptsByRefArraySetterValue(t *testing.T) {
+	setter := &ast.ProcedureDeclaration{
+		Name: "Items", Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{{
+			Name: "values", Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByRef, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{}},
+		}},
+	}
+	if diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{setter}}); len(diagnostics) != 0 {
+		t.Fatalf("valid ByRef array setter produced diagnostics: %#v", diagnostics)
+	}
+}
