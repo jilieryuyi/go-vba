@@ -6461,3 +6461,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Cover Persistent LValue cleanup obligations registered after the LValue teardown phase has drained.
 - [x] Cover partial Automation clone rollback retained as PendingObjectReferenceCleanup and retried by a subsequent Close.
 - [ ] Execute focused lifecycle tests, full Go 1.23 Linux/Windows suites, race, vet, and gofmt verification with readable runner logs.
+
+## 2026-12-08 — Recursive Class_Terminate generations
+
+- [x] Cover Class_Terminate creating a new instance during context teardown.
+- [x] Cover the newly created instance creating another generation during the next Close retry.
+- [x] Assert fresh snapshots, exact-once termination, retained live-instance registry, and final closure across three attempts.
+- [ ] Exercise spawn-plus-error/panic paths and verify disposal retries do not repeat successful termination side effects.
+- [ ] Audit Static-local creation/reset during Class_Terminate; execute focused/full Linux and Windows tests, race, vet, and gofmt.
