@@ -260,10 +260,26 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		staged.writeValue = nil
 		staged.value = current.Clone()
 		if err := staged.assignValue(cleared, ast.LetAssignment); err != nil {
-			return fmt.Errorf("Erase %s: %w", name, err)
+			cleanupErr := errors.Join(
+				runtime.CloseOwnedObjectReferences(cleared),
+				runtime.CloseOwnedObjectReferences(staged.value),
+			)
+			return fmt.Errorf("Erase %s: %w", name, errors.Join(err, cleanupErr))
+		}
+		// Keep only a borrowed snapshot for the commit phase. The freshly
+		// allocated Erase result and the staging cell each own their own
+		// object-reference graph and must be released before preflighting the
+		// next target, just as executeReDim does.
+		pendingValue := staged.value.Clone()
+		cleanupErr := errors.Join(
+			runtime.CloseOwnedObjectReferences(cleared),
+			runtime.CloseOwnedObjectReferences(staged.value),
+		)
+		if cleanupErr != nil {
+			return fmt.Errorf("Erase %s: release staged array references: %w", name, cleanupErr)
 		}
 		pending = append(pending, pendingErase{
-			cell: cell, name: name, previous: current, cleared: staged.value.Clone(),
+			cell: cell, name: name, previous: current, cleared: pendingValue,
 		})
 	}
 
