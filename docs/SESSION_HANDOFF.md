@@ -1,3 +1,13 @@
+## P10-3 follow-up — multi-module Static partial progress (2026-12-09)
+
+- Strengthened mixed-outcome Context.Close coverage: stable ordering now closes module A successfully before module B's injected Static failure.
+- The test asserts A's aliases are removed and its close is not repeated on retry, while B's aliases and both module parent environments remain retained until retry.
+- Commit: `47167e0f`.
+- CI lookup and local Go execution remain pending.
+- Next: add several aliases across multiple module registries and context-level Static storage, then verify every successful alias is removed globally while every failed alias remains.
+
+---
+
 ## P10-3 follow-up — parent lifetime assertions (2026-12-09)
 
 - Added explicit assertions that module parent Environments remain open while a Static cleanup failure is retained and close after the retry succeeds.
