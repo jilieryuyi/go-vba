@@ -248,6 +248,41 @@ func TestAutomationDispatchReferenceSetSerializesConcurrentWriteBack(t *testing.
 	if got, _ := value.Int64(); got != 9 { t.Fatalf("caller value = %d, want 9", got) }
 }
 
+
+func TestAutomationDispatchReferenceSetSerializesWriteBackAgainstDiscard(t *testing.T) {
+	value := Long(1)
+	ref := &blockingAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity: "writeback-discard", value: &value},
+		entered: make(chan struct{}, 1),
+		release: make(chan struct{}),
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(8)}); err != nil { t.Fatal(err) }
+
+	writeDone := make(chan error, 1)
+	go func() { writeDone <- set.WriteBack() }()
+	<-ref.entered
+
+	discardStarted := make(chan struct{})
+	discardDone := make(chan error, 1)
+	go func() { close(discardStarted); discardDone <- set.Discard() }()
+	<-discardStarted
+	close(ref.release)
+
+	if err := <-writeDone; err != nil { t.Fatalf("WriteBack: %v", err) }
+	if err := <-discardDone; err == nil || !strings.Contains(err.Error(), "set is closed") {
+		t.Fatalf("Discard error = %v, want closed-set error after WriteBack wins", err)
+	}
+	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetWrittenBack {
+		t.Fatalf("final outcome = %s, want written_back", status.Outcome)
+	}
+	if ref.writes != 1 { t.Fatalf("host writes = %d, want 1", ref.writes) }
+}
+
 func TestAutomationDispatchReferenceSetReportsCompensationFailure(t *testing.T) {
 	firstValue, secondValue := Long(1), Long(2)
 	// The first reference accepts its forward write but rejects the
