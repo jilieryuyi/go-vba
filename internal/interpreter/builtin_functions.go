@@ -73,6 +73,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			return value.Clone(), nil
 		},
 		"IIf": builtinIIf,
+		"Choose": builtinChoose,
 		"IsArray": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("IsArray", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
@@ -214,6 +215,27 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 	return value, true, err
 }
 
+
+// builtinChoose implements VBA Choose(index, choice-1, ...). The call
+// evaluator eagerly evaluates every argument before dispatching this function,
+// matching ordinary VBA function argument evaluation.
+func builtinChoose(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Choose", arguments, 2, int(^uint(0)>>1)); err != nil {
+		return runtime.Variant{}, err
+	}
+	indexValue, err := runtime.Convert(arguments[0], runtime.LongLongKind)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("Choose index: %w", err)
+	}
+	index, err := indexValue.Int64()
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("Choose index: %w", err)
+	}
+	if index < 1 || index >= int64(len(arguments)) {
+		return runtime.Null(), nil
+	}
+	return arguments[index].Clone(), nil
+}
 
 // builtinIIf implements VBA's IIf function. Its arguments have already been
 // evaluated, in source order, by evaluateBuiltinFunction. This deliberately
