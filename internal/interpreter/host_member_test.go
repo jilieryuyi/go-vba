@@ -3657,6 +3657,73 @@ func TestIndexedPropertyAccessorMismatchPreflightDoesNotEvaluateIndex(t *testing
 	}
 }
 
+func TestIndexedPropertyValidGetLetAcceptsPositionalAndNamedArguments(t *testing.T) {
+	cases := []struct {
+		name string
+		assignment string
+		read string
+	}{
+		{name: "explicit positional", assignment: "source.Item(2 + 3) = 10", read: "result = source.Item(2 + 3)"},
+		{name: "explicit named", assignment: "source.Item(row:=2 + 3) = 10", read: "result = source.Item(row:=2 + 3)"},
+		{name: "With positional", assignment: "With source\n.Item(2 + 3) = 10\nEnd With", read: "With source\nresult = .Item(2 + 3)\nEnd With"},
+		{name: "With named", assignment: "With source\n.Item(row:=2 + 3) = 10\nEnd With", read: "With source\nresult = .Item(row:=2 + 3)\nEnd With"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			longType := &ast.TypeReference{Name: "Long"}
+			sourceModule := &ast.Module{
+				Name: "ValidIndexedPropertySource",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{
+						Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+						Parameters: []*ast.Parameter{{Name: "row", Type: longType, Passing: ast.ByVal}},
+						ReturnType: longType, Body: parseStatementsForContext("Item = row"),
+					},
+					&ast.ProcedureDeclaration{
+						Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+						Parameters: []*ast.Parameter{
+							{Name: "row", Type: longType, Passing: ast.ByVal},
+							{Name: "newValue", Type: longType, Passing: ast.ByVal},
+						},
+						Body: parseStatementsForContext(""),
+					},
+				},
+			}
+			if err := ctx.RegisterClassModule(sourceModule); err != nil {
+				t.Fatalf("register valid indexed property class: %v", err)
+			}
+			source, err := ctx.Evaluate(parseExpressionForContext("New ValidIndexedPropertySource"))
+			if err != nil {
+				t.Fatalf("create indexed property object: %v", err)
+			}
+			if err := ctx.DeclareVariable("source", source); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(testCase.assignment)); err != nil {
+				t.Fatalf("valid indexed Property Let: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(testCase.read)); err != nil {
+				t.Fatalf("valid indexed Property Get: %v", err)
+			}
+			result, err := ctx.Resolve("result")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := result.Int64(); err != nil || got != 5 {
+				t.Fatalf("indexed Property Get result = %v (%v), want 5", result, err)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close context: %v", err)
+			}
+		})
+	}
+}
+
 func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
 	makeParameter := func(name, typeName string, passing ast.PassingMode, optional bool) *ast.Parameter {
 		return &ast.Parameter{Name: name, Type: &ast.TypeReference{Name: typeName}, Passing: passing, Optional: optional}
