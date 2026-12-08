@@ -3,7 +3,7 @@
 ## Changes
 
 - Runtime commit: `30bb8650c9ced8987a9ecf9776f18b68b8f91122`
-- Regression test commit: `fe47da3bdd05dd29874ddf88ff70d429d972695e`
+- Regression test commit: `b73f9b0939625c535b5b3abb7c27f8d5b795ff78`
 
 Added `EvaluationContext.moduleStaticResetActive` and sentinel `ErrModuleStaticResetInProgress`. Both `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` enter through `beginModuleStaticReset` and defer guard release.
 
