@@ -1,0 +1,27 @@
+# Development status addendum — ByRef destination writability preflight
+
+Date: 2026-12-09
+
+## Implemented
+
+- Added optional runtime capability `DispatchReferenceWriteValidator`.
+- `AutomationDispatchReferenceSet.WriteBack` now invokes read-only destination writability validation for every unique reference before publishing the first caller-storage write.
+- The interpreter Environment adapter implements the capability and rejects writes to VBA Const cells before any ByRef result is published.
+- Added `TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsConstBeforeAnyMutation`: the first variable remains unchanged when a later ByRef destination is Const; the write-back set remains Bound and no compensation is necessary.
+
+## Why this matters
+
+A Const assignment is known to fail before mutating the cell. Previously, the generic write coordinator could only discover this during sequential publication, after earlier arguments might already have been written. Because generic adapters may partially mutate before returning an error, the coordinator conservatively compensates attempted writes. A read-only capability lets adapters reject known-invalid destinations in advance without weakening that conservative behavior for unknown adapters.
+
+## Compatibility and limitations
+
+- The capability is optional; existing DispatchReference implementations retain their prior behavior.
+- It is a preflight, not a lock or atomic transaction. A concurrent state change can still occur after validation unless the adapter supplies a shared write lease.
+- Environment remains non-concurrent; this implementation does not claim snapshot/version/lease support.
+- CI run `48110981168` failed both jobs within approximately two seconds, reported no job steps and had runner ID 0. This is consistent with runner provisioning/infrastructure failure rather than a test assertion, but the logs and root cause are unavailable. Failed jobs were re-run; inspect the new run before attributing a code failure.
+
+## Next
+
+- Add validator panic/error containment tests and compatibility tests for references without the optional capability.
+- Verify typed assignment errors and partial-write compensation with real Environment cells.
+- Continue designing the common storage protocol only after all mutation and cleanup paths are inventoried.
