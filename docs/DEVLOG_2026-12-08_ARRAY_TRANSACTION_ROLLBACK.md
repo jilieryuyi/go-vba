@@ -18,3 +18,14 @@ Added `TestReDimReportsRollbackFailureAlongsideCommitFailure` and `TestEraseRepo
 ## Validation
 
 GitHub Actions is the authoritative verification path for this repository. No passing test result is claimed until the workflow completes successfully.
+
+
+## Committed replacement followed by cleanup failure
+
+A further transaction review found an important distinction in `variable.assignValue`: an interpreter-owned variable can publish its replacement and then return an error because releasing the previous object-reference graph failed. Treating every returned error as a rejected write left the current target out of the compensating rollback set. In a multi-target `ReDim` or `Erase`, this could report failure while leaving the target that raised the error mutated.
+
+The interpreter now tags this specific post-commit cleanup failure internally. Both array transaction commit loops include the current target in reverse-order compensation when that marker is present. Ordinary pre-commit validation/write failures retain the existing behavior. Host adapters still need to honor and document their own write atomicity contract; the interpreter cannot infer whether an arbitrary external setter mutated before returning an error.
+
+Added `TestArrayTransactionsRollbackCurrentTargetAfterCommittedCleanupFailure`, covering both multi-target `ReDim Preserve` and `Erase`. The test injects a Release failure while the second target's old object graph is being replaced and checks that both arrays return to their original bounds and object references balance after teardown.
+
+Validation note: GitHub Actions job-log retrieval for run `48001298198` returned a storage `BlobNotFound` response; job-step summaries were empty. CI conclusions remain failures and the underlying cause is not yet established.
