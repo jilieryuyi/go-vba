@@ -276,6 +276,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 | [Filter intrinsic](docs/DEVLOG_2026-12-08_FILTER_INTRINSIC.md) | One-dimensional string-array filtering, include/exclude behavior, compare modes, and zero-based result bounds |
 | [Earlier-phase cleanup enqueue handoff](docs/SESSION_HANDOFF_2026-12-08_EARLIER_PHASE_CLEANUP_ENQUEUE.md) | Retry-safe cleanup obligations registered after their teardown phase has drained |
+| [Late Clone, Variant, and LValue cleanup handoff](docs/SESSION_HANDOFF_2026-12-08_LATE_CLONE_VARIANT_LVALUE_CLEANUP.md) | Retryable cleanup registration after Clone, Variant, and persistent-lvalue teardown phases |
 
 ## Contributing
 
