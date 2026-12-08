@@ -243,3 +243,13 @@
 - Test commits: `3e95672efdb4e926f8d7c5ce2affa6b73b688513`, import correction: `a429e6779d34f6367977b40a1f727ccca770d8a7`; devlog: `c1a3b6e5cd2b40a0acbff9707c6fa8b20e926670`.
 - Validation is pending. Latest Actions jobs have runner_id=0 and no steps, so neither compilation nor tests are confirmed.
 - Next: inspect the final-reference release path for a WithEvents source while a sink remains bound; verify that subscription registration does not create an owning reference cycle and that source disposal invalidates delivery safely.
+
+
+## Latest continuation — WithEvents detachment before source termination
+
+- Added `TestWithEventsDetachmentInvalidatesOldSourceBeforeClassTerminateRaisesEvent` in `internal/interpreter/with_events_detach_termination_event_test.go`.
+- Reproduced a lifecycle ordering hazard: replacing/detaching a WithEvents field could release the old source's final owned reference before the sink advanced its event generation and unsubscribed. The old source's `Class_Terminate` could therefore raise an event into a sink that had already detached it.
+- Updated `bindWithEvents` to temporarily retain the previous source, commit the new field/generation, invalidate and unsubscribe the old generation, and only then release the temporary hold. Failed/panicking hold cleanup is preserved on the field variable for retry.
+- Commits: regression `cde1fcea63e6ecf23b1666d2729ec12dccb33c28`; implementation `1c9dc694cf4d1fd8311096dd4ca0a02bba8ca393`; panic-safe cleanup `95f6ee88cdfe6b74f6655aac8723139551858ebb`.
+- Validation remains unverified: Actions jobs continue to terminate with runner_id=0 and no execution steps/logs. No passing test claim is made.
+- Next: add coverage for failed temporary-hold release/retry and concurrent host event delivery during source replacement; then diagnose CI runner availability separately from code correctness.
