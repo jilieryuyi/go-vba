@@ -48,7 +48,8 @@ func TestAutomationEventStagedReferenceIdentityDoesNotUseFormattedHostIdentity(t
 		{Value: runtime.Long(1), ByReference: true, Direction: "inout", Reference: thirdAlias},
 	}
 
-	staged := automationEventStagedReferences(parameters, source)
+	staged, err := automationEventStagedReferences("Source", "Changed", parameters, source)
+	if err != nil { t.Fatalf("stage event references: %v", err) }
 	if staged[0] == nil || staged[1] == nil || staged[2] == nil {
 		t.Fatal("expected writable staged references for all arguments")
 	}
@@ -433,10 +434,33 @@ func TestAutomationEventStagingOnlyCreatesWritableReferencesForPresentByRefArgum
 				Name: "value", Value: runtime.Long(7), Missing: test.missing,
 				ByReference: test.byRef, Direction: test.direction, Reference: reference,
 			}}
-			staged := automationEventStagedReferences(parameters, source)
+			staged, err := automationEventStagedReferences("Source", "Changed", parameters, source)
+			if err != nil { t.Fatalf("stage event references: %v", err) }
 			if (staged[0] != nil) != test.want {
 				t.Fatalf("staged reference = %v, want present=%v", staged[0] != nil, test.want)
 			}
 		})
+	}
+}
+
+
+func TestAutomationEventStagingRejectsExpiredReferenceBeforeHandlerInvocation(t *testing.T) {
+	ref := &automationEventLifecycleReference{
+		value: runtime.Long(1), identity: "event-expired-before-handler", expireAt: 1,
+	}
+	parameters := []*ast.Parameter{{Name: "value", Passing: ast.ByRef}}
+	source := []runtime.AutomationEventArgument{{
+		Name: "value", Value: runtime.Long(1), ByReference: true,
+		Direction: "inout", Reference: ref,
+	}}
+	staged, err := automationEventStagedReferences("Widget", "Changed", parameters, source)
+	if err == nil || !strings.Contains(err.Error(), "before handler invocation") {
+		t.Fatalf("staging error = %v, want expired-reference preflight error", err)
+	}
+	if staged != nil {
+		t.Fatalf("staged references = %v, want nil on preflight failure", staged)
+	}
+	if ref.reads != 0 || ref.writes != 0 {
+		t.Fatalf("expired reference accessed: reads=%d writes=%d; want neither", ref.reads, ref.writes)
 	}
 }
