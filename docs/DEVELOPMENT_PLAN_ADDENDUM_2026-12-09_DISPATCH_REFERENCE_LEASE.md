@@ -72,7 +72,8 @@ Date: 2026-12-09
 - [x] Serialize WriteBack, Discard, RetryCompensation, Status, and Bindings through a per-set mutex so competing lifecycle operations cannot publish or compensate concurrently.
 - [x] Add deterministic regression coverage proving concurrent WriteBack calls perform at most one host publication.
 - [x] Document that callbacks run under the lifecycle lock and must not re-enter the same set; Cell editing must finish before WriteBack begins.
-- [ ] Extend concurrency tests to WriteBack versus Discard/RetryCompensation and run the race detector on a functioning runner.
+- [x] Add deterministic WriteBack-versus-RetryCompensation serialization coverage: a retry queued during an in-flight compensation runs only after WriteBack records the failed restoration.
+- [ ] Run the race detector and focused runtime tests on a functioning runner.
 
 - [x] Add deterministic WriteBack-versus-Discard serialization coverage.
 - [x] Add deterministic concurrent RetryCompensation coverage proving a pending restoration is published only once.
