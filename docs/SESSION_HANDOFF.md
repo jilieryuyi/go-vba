@@ -1610,3 +1610,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `56980e4c92c638171039948265904475b13f2220`.
 - No workflow run was returned for this commit at update time; do not claim validation passed. Next cover Optional/defaulted indexes and inspect any test failures with readable logs.
 - Latest checklist refresh: 1919/3062 (62.67%), task completion only.
+
+- CI follow-up for commit `56980e4c`: run #16534 failed both Go 1.23 jobs without readable steps/logs. Treat as inconclusive; do not infer a source failure or successful test execution.
