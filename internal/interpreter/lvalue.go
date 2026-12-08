@@ -475,7 +475,7 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 			callValues[len(copied)] = value
 			return context.invokeHostMemberSetter(callValues, func(ownedValues []runtime.Variant) error {
 				args := make([]runtime.NamedArgument, len(copied))
-				for i, argument := range copied { args[i] = runtime.NamedArgument{Name: argument.Name, Value: ownedValues[i]} }
+				for i, argument := range copied { args[i] = runtime.NamedArgument{Name: argument.Name, Value: ownedValues[i], Reference: argument.Reference} }
 				assigned := ownedValues[len(ownedValues)-1]
 				if kind == ast.SetAssignment {
 					if canSetOutcome {
