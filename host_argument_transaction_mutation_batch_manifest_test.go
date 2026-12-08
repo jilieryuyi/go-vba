@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -145,4 +147,80 @@ func TestLookupMutationBatchProgressDerivesIncompleteAppliedAndConflict(t *testi
 	if progress.Status != HostArgumentTransactionMutationBatchConflict || progress.Applied != 0 || progress.Conflicts != 1 {
 		t.Fatalf("conflict progress=%+v", progress)
 	}
+}
+
+func TestFileMutationBatchManifestStoreConcurrentIdenticalPublication(t *testing.T) {
+	ctx := context.Background()
+	root := filepath.Join(t.TempDir(), "manifests")
+	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-concurrent-identical")
+	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
+	const workers = 24
+	start := make(chan struct{})
+	var wait sync.WaitGroup
+	var failures atomic.Int32
+	wait.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wait.Done()
+			<-start
+			store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+			if err != nil { failures.Add(1); return }
+			if err := store.SaveBatchManifest(ctx, request, manifest); err != nil { failures.Add(1) }
+		}()
+	}
+	close(start)
+	wait.Wait()
+	if failures.Load() != 0 { t.Fatalf("identical concurrent publications failed: %d", failures.Load()) }
+	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+	if err != nil { t.Fatal(err) }
+	persisted, err := store.LoadBatchManifest(ctx, request)
+	if err != nil { t.Fatal(err) }
+	if !sameHostArgumentTransactionMutationBatchManifest(persisted, manifest) {
+		t.Fatalf("persisted manifest=%+v, want %+v", persisted, manifest)
+	}
+}
+
+func TestFileMutationBatchManifestStoreConcurrentDifferentPublicationHasSingleWinner(t *testing.T) {
+	ctx := context.Background()
+	root := filepath.Join(t.TempDir(), "manifests")
+	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-concurrent-conflict")
+	candidates := []HostArgumentTransactionMutationBatchManifest{
+		mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after-one")}),
+		mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after-two")}),
+	}
+	start := make(chan struct{})
+	results := make(chan error, len(candidates))
+	var wait sync.WaitGroup
+	for _, candidate := range candidates {
+		candidate := candidate
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			<-start
+			store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+			if err == nil { err = store.SaveBatchManifest(ctx, request, candidate) }
+			results <- err
+		}()
+	}
+	close(start)
+	wait.Wait()
+	close(results)
+	successes, conflicts := 0, 0
+	for err := range results {
+		switch {
+		case err == nil: successes++
+		case errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestConflict): conflicts++
+		default: t.Fatalf("unexpected concurrent publication error: %v", err)
+		}
+	}
+	if successes != 1 || conflicts != 1 { t.Fatalf("publication results: successes=%d conflicts=%d; want 1 each", successes, conflicts) }
+	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+	if err != nil { t.Fatal(err) }
+	persisted, err := store.LoadBatchManifest(ctx, request)
+	if err != nil { t.Fatal(err) }
+	matches := 0
+	for _, candidate := range candidates {
+		if sameHostArgumentTransactionMutationBatchManifest(persisted, candidate) { matches++ }
+	}
+	if matches != 1 { t.Fatalf("persisted manifest must equal exactly one submitted candidate; matches=%d", matches) }
 }
