@@ -6229,3 +6229,42 @@ func TestHostByRefRetryKeepsOlderFailuresAheadOfConcurrentEntries(t *testing.T) 
 		t.Fatalf("task IDs = %d/%d, want distinct non-zero IDs", oldItem.id, newItem.id)
 	}
 }
+
+
+func TestHostByRefRetryPanicPreservesCompletedAndUnattemptedTaskStates(t *testing.T) {
+	panicValue := errors.New("middle restore panicked")
+	completedRef := &retryableHostByRefReference{identity: "completed", value: runtime.Long(1)}
+	panicRef := &retryableHostByRefReference{
+		identity: "panicking", value: runtime.Long(2), panics: map[int]any{1: panicValue},
+	}
+	unattemptedRef := &retryableHostByRefReference{identity: "unattempted", value: runtime.Long(3)}
+	instance := &classInstance{}
+	for index, reference := range []runtime.ArgumentReference{completedRef, panicRef, unattemptedRef} {
+		item := &hostByRefRecovery{
+			argumentIndex: index + 1, reference: reference,
+			original: runtime.Long(int64(index + 1)),
+			status: HostByRefCompensationPending,
+		}
+		item.id = instance.nextHostByRefRecoveryIDLocked()
+		instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	}
+
+	err := instance.RetryHostByRefCompensation()
+	var panicErr *HostByRefCompensationPanicError
+	if !errors.As(err, &panicErr) || panicErr.ArgumentIndex != 2 || panicErr.PanicValue != panicValue {
+		t.Fatalf("retry error = %#v, want panic for argument 2", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 2 {
+		t.Fatalf("retained tasks = %+v, want panicking and unattempted only", tasks)
+	}
+	if tasks[0].ArgumentIndex != 2 || tasks[0].Status != HostByRefCompensationFailed {
+		t.Fatalf("panicking task = %+v, want failed argument 2", tasks[0])
+	}
+	if tasks[1].ArgumentIndex != 3 || tasks[1].Status != HostByRefCompensationPending {
+		t.Fatalf("unattempted task = %+v, want pending argument 3", tasks[1])
+	}
+	if completedRef.writes != 1 || panicRef.writes != 1 || unattemptedRef.writes != 0 {
+		t.Fatalf("callback writes = %d/%d/%d, want 1/1/0", completedRef.writes, panicRef.writes, unattemptedRef.writes)
+	}
+}
