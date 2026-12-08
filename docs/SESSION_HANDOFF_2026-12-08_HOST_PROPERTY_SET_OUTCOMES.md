@@ -9,6 +9,8 @@ Date: 2026-12-08
 - Post-publication errors now retain the committed-assignment marker.
 - Added direct tests for both setter forms.
 - Added regression tests rejecting the contradictory `(committed=false, err=nil)` result for ordinary and indexed Set writers; the error must not carry the committed-assignment marker.
+- Added outcome-matrix tests for ordinary and indexed Set: committed success, non-committed failure, and committed failure. The committed marker is asserted only for the last case.
+- Test commit: `b8a2d7cf041feb71b33e84818cc8d3b6b4871e20`.
 - Test commit: `62274e7d4db69cc504af4fdee091212b7f633d37`.
 
 Commits:
@@ -28,4 +30,4 @@ Commits:
 
 ## Validation
 
-No passing test result is currently available. Do not infer compilation status from workflow conclusions when no steps or logs are exposed.
+No passing test result is currently available. The latest Actions jobs terminate before runner allocation (`runner_id=0`, no steps/logs). Do not infer compilation status from workflow conclusions when no steps or logs are exposed.
