@@ -7088,3 +7088,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify Class_Terminate executes once while cleanup is retried independently.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
 
+
+
+## 2026-12-09 — Class disposal and ByRef recovery barrier
+
+- [x] Verify Dispose refuses to destroy an instance while Host ByRef compensation remains pending.
+- [x] Verify fields and disposed state remain intact while recovery is outstanding.
+- [x] Retry a stable task ID and verify the original Host value is restored.
+- [x] Verify Dispose completes after the recovery queue is empty.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
+
