@@ -205,16 +205,24 @@ func TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt(t *
 		token: handoff.second.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken(),
 		epoch: secondEpoch,
 	}
-	staleApplying.RecoveryFencingEpoch = secondEpoch
-	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, successor, request, staleApplying); err != nil {
-		t.Fatalf("successor could not upgrade stale Applying receipt: %v", err)
+	mutation := newBatchMutation(1, "before", "after")
+	adapter := &batchMutationTestAdapter{
+		states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore},
+	}
+	leaseBoundAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{
+		fenced: adapter, epoch: secondEpoch,
+	}
+	recovered, err := ReconcileHostArgumentTransactionMutation(ctx, successor, request, mutation, leaseBoundAdapter)
+	if err != nil { t.Fatalf("successor recovery from stale Applying receipt: %v", err) }
+	if recovered.State != HostArgumentTransactionMutationReceiptApplied || recovered.RecoveryFencingEpoch != secondEpoch {
+		t.Fatalf("recovered receipt=%+v; want Applied at successor epoch %d", recovered, secondEpoch)
+	}
+	if !reflect.DeepEqual(adapter.states[1], *mutation.ExpectedAfter) {
+		t.Fatalf("Host state=%+v; want ExpectedAfter", adapter.states[1])
 	}
 	persisted, err := receiptStore.Load(ctx, request, 1)
 	if err != nil { t.Fatal(err) }
-	if persisted.RecoveryFencingEpoch != secondEpoch {
-		t.Fatalf("persisted receipt epoch=%d; want successor epoch %d", persisted.RecoveryFencingEpoch, secondEpoch)
-	}
-	if persisted.State != HostArgumentTransactionMutationReceiptApplying {
-		t.Fatalf("persisted receipt state=%q; want Applying", persisted.State)
+	if persisted.RecoveryFencingEpoch != secondEpoch || persisted.State != HostArgumentTransactionMutationReceiptApplied {
+		t.Fatalf("persisted receipt=%+v; want Applied at successor epoch %d", persisted, secondEpoch)
 	}
 }
