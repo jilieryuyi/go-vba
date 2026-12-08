@@ -82,6 +82,11 @@ func (o *classInstance) RetryHostByRefCompensation() error {
 	o.byRefRecoveryActive = true
 	pending := append([]*hostByRefRecovery(nil), o.pendingByRefRecovery...)
 	o.byRefRecoveryMu.Unlock()
+	defer func() {
+		o.byRefRecoveryMu.Lock()
+		o.byRefRecoveryActive = false
+		o.byRefRecoveryMu.Unlock()
+	}()
 
 	failed := make([]*hostByRefRecovery, 0, len(pending))
 	failures := make([]error, 0)
@@ -104,7 +109,6 @@ func (o *classInstance) RetryHostByRefCompensation() error {
 	}
 	remaining = append(remaining, failed...)
 	o.pendingByRefRecovery = remaining
-	o.byRefRecoveryActive = false
 	o.byRefRecoveryMu.Unlock()
 	return errors.Join(failures...)
 }
