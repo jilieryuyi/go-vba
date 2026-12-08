@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Array expression shape preflight
+
+- Runtime change in `internal/interpreter/arrays.go`: `evaluateArrayIndexExpressions` now validates every subscript node before evaluating any subscript; `evaluateArrayBounds` similarly validates all dimensions before evaluating lower/upper bound expressions.
+- This prevents malformed later AST dimensions from triggering earlier user-code side effects before the operation is rejected.
+- Added `TestArrayIndexShapeIsValidatedBeforeEvaluatingAnySubscript` and `TestArrayBoundsShapeIsValidatedBeforeEvaluatingAnyBound` in `internal/interpreter/array_shape_preflight_test.go`.
+- Commits: `5e0230d8` (runtime preflight), `968825b4` (regressions).
+- Validation is pending; no Go test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — ParamArray evaluation-order regression
 
 - Added `TestProcedureParamArrayEvaluatesExpressionsOnceInSourceOrder` in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
