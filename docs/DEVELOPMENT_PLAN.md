@@ -5680,3 +5680,13 @@ Validation remains pending; authored regression tests are not treated as passing
 - [ ] Execute Windows/amd64 native Automation validation.
 
 Validation is pending; tests authored do not imply runtime acceptance.
+
+## 2026-12-08 — Recursive Static error-unwind acceptance
+
+- [x] Verify Static writes survive an error raised in the deepest recursive activation.
+- [x] Verify a later top-level invocation observes the completed recursive writes.
+- [ ] Execute recursive Static tests on an allocated Go runner.
+- [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Execute Windows/amd64 native Automation validation.
+
+The regression is authored; runtime validation remains pending.
