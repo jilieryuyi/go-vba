@@ -10,6 +10,28 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+func TestEvaluationContextAggregatesHostByRefRecoveryQueues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	first := &classInstance{}
+	second := &classInstance{}
+	ctx.registerClassInstance(first)
+	ctx.registerClassInstance(second)
+	first.pendingByRefRecovery = []*hostByRefRecovery{
+		{status: HostByRefCompensationPending, failureKind: HostByRefCompensationFailureAcquireError, recoveryLease: &recoveryLeaseHostByRefReference{retryableHostByRefReference: &retryableHostByRefReference{}}},
+		{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureReleaseError, restoreCompleted: true, recoveryLease: &recoveryLeaseHostByRefReference{retryableHostByRefReference: &retryableHostByRefReference{}}, recoveryLeaseRelease: func() error { return nil }},
+	}
+	second.pendingByRefRecovery = []*hostByRefRecovery{{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureWriteError}}
+	stats := ctx.HostByRefRecoveryStats()
+	want := HostByRefContextRecoveryStats{
+		RegisteredInstances: 2, InstancesWithPendingRecovery: 2,
+		Queue: HostByRefCompensationQueueStats{Total: 3, Pending: 1, Failed: 2, RecoveryLeaseSupported: 2, RecoveryLeaseHeld: 1, RestoreCompleted: 1, AcquireErrors: 1, WriteErrors: 1, ReleaseErrors: 1},
+	}
+	if stats != want { t.Fatalf("context recovery stats = %+v, want %+v", stats, want) }
+	ctx.unregisterClassInstance(first)
+	stats = ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 1 || stats.Queue.Total != 1 || stats.Queue.WriteErrors != 1 { t.Fatalf("after unregister stats = %+v, want only second instance", stats) }
+}
+
 func TestEvaluationContextCloseReleasesOwnedEnvironmentsOnce(t *testing.T) {
 	state := &environmentOwnedObjectState{}
 	root := newCleanupTestEnvironment(t, state)
