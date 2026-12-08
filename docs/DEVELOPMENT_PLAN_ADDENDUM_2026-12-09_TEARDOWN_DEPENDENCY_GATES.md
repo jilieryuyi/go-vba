@@ -123,3 +123,13 @@ Date: 2026-12-09
 - [x] Include pending clone tokens in the Variant-phase and overall teardown barriers.
 - [x] Extend Context clone rollback coverage to assert one pending token before retry and zero after successful retry.
 - [ ] Continue with Variant and LValue snapshot ownership; keep existing phase barriers until their handoffs are tokenized.
+
+
+## P10-20 continuation — Context Variant cleanup tokens
+
+- [x] Replace Context's bare pending Variant values with tracked cleanup entries that retain both the exact Variant graph and its dependency token.
+- [x] Register `context:variant` tokens when temporary Host Variant release fails.
+- [x] Complete each token only after the corresponding release retry succeeds; preserve the same entry/token across failed retries.
+- [x] Include pending Variant tokens in the Frame-phase and overall teardown barriers.
+- [x] Add regression coverage for one failed release, token retention, successful Context.Close retry, and token completion.
+- [ ] Tokenize Environment-owned LValue snapshots next; retain the Frame-before-LValue phase barrier until ownership handoff is explicit.
