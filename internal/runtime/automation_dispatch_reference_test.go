@@ -924,3 +924,71 @@ func TestBindAutomationDispatchReferencesIgnoresBaseTypeForByValArguments(t *tes
 		t.Fatalf("ByVal argument unexpectedly created reference bindings: %#v", set.Bindings())
 	}
 }
+
+
+type versionedLeaseAutomationDispatchReference struct {
+	*automationDispatchReferenceStub
+	revisionOnBegin *uint64
+	begins int
+	closes int
+}
+
+type versionedLeaseAutomationDispatchReferenceLease struct {
+	reference *versionedLeaseAutomationDispatchReference
+}
+
+func (r *versionedLeaseAutomationDispatchReference) BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error) {
+	r.begins++
+	// Simulate a concurrent writer winning after the unlocked preflight but
+	// before this adapter obtains its exclusive lease.
+	if r.revisionOnBegin != nil {
+		*r.revisionOnBegin++
+	}
+	return &versionedLeaseAutomationDispatchReferenceLease{reference:r}, nil
+}
+
+func (l *versionedLeaseAutomationDispatchReferenceLease) DispatchReferenceVersion() (uint64, error) {
+	return l.reference.revision, nil
+}
+
+func (l *versionedLeaseAutomationDispatchReferenceLease) WriteDispatchReference(value Variant) error {
+	return l.reference.Write(value)
+}
+
+func (l *versionedLeaseAutomationDispatchReferenceLease) Close() error {
+	l.reference.closes++
+	return nil
+}
+
+func TestAutomationDispatchReferenceSetChecksRevisionAfterLeaseAcquisition(t *testing.T) {
+	value := Long(5)
+	reference := &versionedLeaseAutomationDispatchReference{
+		automationDispatchReferenceStub:&automationDispatchReferenceStub{
+			identity:"versioned-lease-race", value:&value, revision:11,
+		},
+	}
+	reference.revisionOnBegin = &reference.revision
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name:"value", ByReference:true, Reference:reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:int32(99)}); err != nil { t.Fatal(err) }
+
+	err = set.WriteBack()
+	if err == nil || !strings.Contains(err.Error(), "changed before leased write") {
+		t.Fatalf("WriteBack error = %v, want locked revision conflict", err)
+	}
+	if reference.writes != 0 {
+		t.Fatalf("caller writes = %d, want zero after locked revision conflict", reference.writes)
+	}
+	if reference.begins != 1 || reference.closes != 1 {
+		t.Fatalf("lease begin/close = (%d, %d), want (1, 1)", reference.begins, reference.closes)
+	}
+	if got, _ := value.Int64(); got != 5 {
+		t.Fatalf("caller storage = %d, want concurrent value 5 preserved", got)
+	}
+	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetBound || status.PendingCompensations != 0 {
+		t.Fatalf("status after revision conflict = %+v", status)
+	}
+}
