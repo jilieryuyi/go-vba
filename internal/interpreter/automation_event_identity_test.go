@@ -553,3 +553,65 @@ func TestAutomationEventWriteBackPreflightsAllReferencesBeforeSnapshots(t *testi
 			first.reads, first.writes, second.reads, second.writes)
 	}
 }
+
+
+type automationEventLifecycleSharedReference struct {
+	identity string
+	storage *automationEventSharedStorage
+	checks int
+	expireAt int
+}
+
+func (r *automationEventLifecycleSharedReference) Read() (runtime.Variant, error) {
+	r.storage.reads++
+	return r.storage.value.Clone(), nil
+}
+
+func (r *automationEventLifecycleSharedReference) Write(value runtime.Variant) error {
+	r.storage.writes++
+	r.storage.value = value.Clone()
+	return nil
+}
+
+func (r *automationEventLifecycleSharedReference) AutomationEventReferenceIdentity() any {
+	return r.identity
+}
+
+func (r *automationEventLifecycleSharedReference) ValidateDispatchReference() error {
+	r.checks++
+	if r.expireAt > 0 && r.checks >= r.expireAt {
+		return fmt.Errorf("event reference scope expired")
+	}
+	return nil
+}
+
+func TestAutomationEventWriteBackPreflightsEveryAliasedWrapperBeforeSnapshot(t *testing.T) {
+	storage := &automationEventSharedStorage{value: runtime.Long(5)}
+	first := &automationEventLifecycleSharedReference{
+		identity: "same-lifecycle-location", storage: storage,
+	}
+	second := &automationEventLifecycleSharedReference{
+		identity: "same-lifecycle-location", storage: storage,
+		expireAt: 1,
+	}
+	parameters := []*ast.Parameter{
+		{Name: "first", Passing: ast.ByRef},
+		{Name: "second", Passing: ast.ByRef},
+	}
+	source := []runtime.AutomationEventArgument{
+		{Name: "first", Value: runtime.Long(5), ByReference: true, Direction: "inout", Reference: first},
+		{Name: "second", Value: runtime.Long(5), ByReference: true, Direction: "inout", Reference: second},
+	}
+	updated := []HostCallArgument{{Value: runtime.Long(10)}, {Value: runtime.Long(20)}}
+
+	err := writeBackAutomationEventArguments("Source", "Changed", parameters, source, updated)
+	if err == nil || !strings.Contains(err.Error(), "parameter second") {
+		t.Fatalf("write-back error = %v, want expired second wrapper", err)
+	}
+	if first.checks != 1 || second.checks != 1 {
+		t.Fatalf("lifecycle checks = (%d, %d), want both wrappers checked once", first.checks, second.checks)
+	}
+	if storage.reads != 0 || storage.writes != 0 {
+		t.Fatalf("shared storage accessed before all wrappers passed: reads=%d writes=%d", storage.reads, storage.writes)
+	}
+}
