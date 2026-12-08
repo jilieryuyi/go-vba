@@ -177,3 +177,48 @@ func TestBatchCommitDecisionDoesNotPublishAfterAuditCancellation(t *testing.T) {
 		t.Fatalf("resolution after cancelled audit = %+v; want unchanged Prepared", resolution)
 	}
 }
+
+
+type commitDecisionPublishedButReportedConflictRegistry struct {
+	HostArgumentTransactionOperationRegistry
+}
+
+func (r commitDecisionPublishedButReportedConflictRegistry) CompareAndTransition(domain string, id HostArgumentTransactionOperationID, fingerprint string, expected, next HostArgumentTransactionResolutionState, token string) (HostArgumentTransactionResolution, error) {
+	resolution, err := r.HostArgumentTransactionOperationRegistry.CompareAndTransition(domain, id, fingerprint, expected, next, token)
+	if err != nil {
+		return resolution, err
+	}
+	return resolution, ErrHostArgumentTransactionStateConflict
+}
+
+func TestBatchCommitDecisionReconcilesConcurrentCASWinner(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "batch-commit-decision-cas-winner")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutation := newBatchMutation(1, "before", "after")
+	adapter := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore}}
+	recovery, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(registry, manifestStore, receiptStore, adapter)
+	if err != nil { t.Fatal(err) }
+	if _, _, err := recovery.RecoverPreparedBatch(ctx, request, []HostArgumentTransactionMutation{mutation}); err != nil { t.Fatal(err) }
+
+	racingRegistry := commitDecisionPublishedButReportedConflictRegistry{HostArgumentTransactionOperationRegistry: registry}
+	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(racingRegistry, manifestStore, receiptStore, adapter)
+	if err != nil { t.Fatal(err) }
+	decided, audit, err := coordinator.RecordCommitDecision(ctx, request)
+	if err != nil {
+		t.Fatalf("RecordCommitDecision did not reconcile the already-published CAS winner: %v", err)
+	}
+	if decided.State != HostArgumentTransactionResolutionCommitDecided || !decided.CommitDecisionRecorded ||
+		audit.Resolution != decided || audit.Progress.Status != HostArgumentTransactionMutationBatchApplied ||
+		audit.Status != HostArgumentTransactionMutationBatchAuditConsistent {
+		t.Fatalf("resolution=%+v audit=%+v; want consistent committed decision", decided, audit)
+	}
+}
