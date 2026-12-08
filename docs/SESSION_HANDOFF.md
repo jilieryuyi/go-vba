@@ -3047,3 +3047,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Important: do not turn `dispatchMu` into a global assignment lock. Arbitrary proxy/Host/COM cleanup callbacks can re-enter the interpreter; holding a broad lock across them risks deadlock.
 - Added status note `DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_SHARED_STORAGE_BOUNDARIES.md`.
 - This pass is an architecture/documentation checkpoint, not a concurrency implementation. Next: define a typed storage identity descriptor and validate comparable adapter identities before changing alias grouping; then design callback-free reservation tokens.
+
+## P10-4.1 — typed Host ByRef storage identity (2026-12-09)
+
+- Replaced the `identity:<text>` / `argument:<index>` string-key convention in class Host invocation with comparable `hostArgumentStorageIdentity` descriptors.
+- One identity descriptor is captured per caller-owned ByRef parameter and reused by alias declaration preflight, reference snapshot deduplication, and staged group lookup.
+- Added focused tests for adapter-vs-position namespace separation, equal adapter identity grouping, distinct identity separation, and independent legacy references.
+- This is an invocation-local identity improvement only. It does not introduce shared cross-invocation locks or concurrent mutation guarantees.
+- Next: inspect and type the runtime-wide identity surfaces for Environment-owned cells, Host proxy paths, and UDT/array nested paths without breaking existing public adapter contracts.
