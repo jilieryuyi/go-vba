@@ -446,8 +446,52 @@ type HostObject interface {
 	AssignDefaultPropertyWithNamedArguments(arguments []CallArgument, kind AssignmentKind) ([]CallArgument, error)
 }
 
+// HostByRefRecoveryManager is an optional capability exposed by GoVBA class
+// objects. It lets an embedding Office kernel inspect and retry compensation
+// retained after a failed Host ByRef write-back without importing internal packages.
+type HostByRefRecoveryManager interface {
+	PendingHostByRefCompensations() int
+	RetryHostByRefCompensation() error
+}
+
+// HostByRefWritebackError reports a failed class-member ByRef publication and
+// any compensating restores that remain pending.
+type HostByRefWritebackError = interpreter.HostByRefWritebackError
+
+// HostByRefCompensationPanicError reports a panic from a Host callback during
+// an explicit compensation retry.
+type HostByRefCompensationPanicError = interpreter.HostByRefCompensationPanicError
+
+var ErrHostByRefRecoveryUnsupported = errors.New("govba: object does not support Host ByRef compensation recovery")
+
 type hostObject struct {
 	inner interpreter.HostObject
+}
+
+// PendingHostByRefCompensations reports retained compensation tasks for this
+// class object. Non-class HostObjects report zero.
+func (o *hostObject) PendingHostByRefCompensations() int {
+	if o == nil || o.inner == nil {
+		return 0
+	}
+	manager, ok := o.inner.(interface{ PendingHostByRefCompensations() int })
+	if !ok {
+		return 0
+	}
+	return manager.PendingHostByRefCompensations()
+}
+
+// RetryHostByRefCompensation retries retained Host ByRef restores for this
+// class object. Host callbacks are invoked by the underlying runtime.
+func (o *hostObject) RetryHostByRefCompensation() error {
+	if o == nil || o.inner == nil {
+		return fmt.Errorf("govba: nil HostObject")
+	}
+	manager, ok := o.inner.(interface{ RetryHostByRefCompensation() error })
+	if !ok {
+		return ErrHostByRefRecoveryUnsupported
+	}
+	return manager.RetryHostByRefCompensation()
 }
 
 // publicHostAdapter bridges a host implementation of the stable public API
