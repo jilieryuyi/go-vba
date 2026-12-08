@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Whole-statement ReDim preflight
+
+- Reworked `EvaluationContext.executeReDim` in `internal/interpreter/arrays.go` into two phases: resolve and validate every target (including duplicate identity, fixed-size status, array kind, declared rank, and all dimension node shapes) before evaluating any bound; then evaluate bounds, stage normalized replacement arrays, and use the existing commit/rollback phase.
+- Added `TestMultiTargetReDimPreflightsEveryTargetBeforeEvaluatingBounds` in `internal/interpreter/redim_statement_preflight_test.go`. Its first target bound calls a VBA function that increments a counter; the second target is fixed-size and invalid. The counter must remain zero and the first array must remain unallocated.
+- Commits: `38acf4ab` (runtime change), `1ac7b1f5` (regression test).
+- Validation is pending; source commits alone are not treated as compile/test evidence.
+
+---
+
 ## 2026-12-08 continuation — Array expression shape preflight
 
 - Runtime change in `internal/interpreter/arrays.go`: `evaluateArrayIndexExpressions` now validates every subscript node before evaluating any subscript; `evaluateArrayBounds` similarly validates all dimensions before evaluating lower/upper bound expressions.
