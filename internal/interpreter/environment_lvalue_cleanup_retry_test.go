@@ -629,3 +629,45 @@ func TestEnvironmentCloseRetainsCallbackEnqueuedLValueSnapshot(t *testing.T) {
 		t.Fatalf("cleanup queue/tokens remain after retry: queue=%d pending=%d", len(owner.lvalueCleanup), owner.cleanupDependencies.Pending())
 	}
 }
+
+// EvaluationContext must observe callback-enqueued Environment work as a
+// failed Environment close, retaining the root pointer and its dependency
+// token until a later context-level retry drains the new snapshot.
+func TestEvaluationContextRetainsRootAfterCallbackEnqueuesEnvironmentLValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	lateState := &lvalueCleanupRetryState{}
+	firstState := &lvalueCleanupRetryState{}
+	firstState.onClose = func() {
+		if err := root.retainLValueSnapshotFromCleanup(
+			runtime.ObjectValue(&lvalueCleanupRetryObject{state: lateState}),
+			ctx.cleanupDependencies,
+		); err != nil {
+			t.Errorf("enqueue root l-value snapshot from Release callback: %v", err)
+		}
+	}
+	if err := root.retainLValueSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: firstState}),
+	}, ctx.cleanupDependencies); err != nil {
+		t.Fatalf("retain initial root l-value snapshot: %v", err)
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first context Close must report callback-enqueued root cleanup")
+	}
+	if ctx.closed || ctx.rootVariables != root || root.closed {
+		t.Fatal("context detached or closed the root Environment with pending callback cleanup")
+	}
+	if lateState.releases != 0 || root.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) != 1 {
+		t.Fatalf("callback snapshot state: releases=%d pending=%d, want 0 and 1",
+			lateState.releases, root.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close should finish root cleanup: %v", err)
+	}
+	if !ctx.closed || ctx.rootVariables != nil || lateState.releases != 1 {
+		t.Fatalf("context retry result: closed=%v root=%p late releases=%d",
+			ctx.closed, ctx.rootVariables, lateState.releases)
+	}
+}
