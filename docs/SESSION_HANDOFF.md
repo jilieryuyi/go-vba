@@ -1,3 +1,14 @@
+## P10-3 continuation — accessor-specific setter argument mapping (2026-12-09)
+
+- Audited indexed external Property Get/Put/PutRef dispatch. The proxy previously evaluated and bound indices against the Get signature, then forwarded the source argument names unchanged to the selected setter. Type Library accessor parameter names are not guaranteed to match across Get, Put, and PutRef, so named index arguments could fail binding or target the wrong setter slot.
+- Added `externalPropertySetterIndexArguments`: bind the retained indices against the Get descriptor, remove hidden LCID/retval slots, pair visible index slots with the setter's visible parameters excluding its final assigned-value slot, validate arity/ParamArray shape/omitted-Optional compatibility, then dispatch indices positionally in setter declaration order. The assigned value is appended as the final positional argument. This avoids relying on cross-accessor parameter-name equality.
+- Both named and default indexed property proxy writers now use the mapping. Getter snapshots and ByRef index retention remain unchanged.
+- Regression fixtures deliberately use different accessor parameter names: Get `index`, Put `key`, and PutRef `slot`. Existing named/default indexed property write tests exercise the mismatch.
+- Commits: implementation `818ebb1`, cleanup `ca75cfa`, regression fixtures `40a7668`.
+- Validation pending; no local Go compile/test pass is claimed.
+
+---
+
 ## P10-3 continuation — default indexed property proxy identity (2026-12-09)
 
 - Found a gap in the default-member path: `registeredExternalDefaultPropertyCell` created a read/write proxy but did not populate `variable.referenceIdentity`. Named indexed external properties already did so. As a result, repeated `object(index)` references could bypass ByRef alias grouping.
