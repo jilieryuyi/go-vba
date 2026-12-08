@@ -52,6 +52,16 @@ func TestExternalPropertyValueParameterRejectsMalformedSetterSlots(t *testing.T)
 				typelib.Parameter{Name: "value", Direction: typelib.DirectionOut}),
 		},
 		{
+			name: "input-output",
+			bound: propertySetterForValueParameterTest(typelib.InvokePropertyPut,
+				typelib.Parameter{Name: "value", Direction: typelib.DirectionInOut, ByReference: true}),
+		},
+		{
+			name: "by-reference-input",
+			bound: propertySetterForValueParameterTest(typelib.InvokePropertyPutRef,
+				typelib.Parameter{Name: "value", Direction: typelib.DirectionIn, ByReference: true}),
+		},
+		{
 			name: "param-array",
 			bound: propertySetterForValueParameterTest(typelib.InvokePropertyPut,
 				typelib.Parameter{Name: "value", IsParamArray: true}),
