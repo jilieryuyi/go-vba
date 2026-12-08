@@ -5771,3 +5771,5 @@ The coordinator is an execution-ordering foundation, not a claim of end-to-end e
 
 
 - [x] Add a WAL-backed coordinator regression proving a committed operation remains terminal after registry close/reopen and duplicate execution does not call Stage or Publish again.
+
+- [x] Convert staging and publication panics into explicit errors and persist the corresponding Unknown state; preserve the commit-decision marker for publication panics.
