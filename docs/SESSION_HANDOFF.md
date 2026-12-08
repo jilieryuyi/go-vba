@@ -1841,3 +1841,8 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Follow-up formatting-only correction to the new fixture: commit `85c1c4924557d11da492d93136a770637193faea`. This does not replace a full gofmt run.
+
+
+## CI refresh — fixture formatting follow-up (2026-12-08)
+
+- Actions run #16845 (ID `48089859846`) for formatting-only commit `85c1c4924557d11da492d93136a770637193faea` also failed both Go 1.23 and Windows native Automation jobs with no step summaries. This continues the runner/log availability problem; it provides no source-level diagnosis.
