@@ -185,3 +185,19 @@ func TestEvaluationContextCloseStopsCloneRetryWhenReleaseRegistersHostLease(t *t
         t.Fatalf("final state: releases=%d Clone=%d Host=%d closed=%v, want 2/0/0/true", state.attempts, len(ctx.pendingCloneCleanup), len(ctx.pendingHostLeaseCleanup), ctx.closed)
     }
 }
+
+type lvalueToFrameHandoffObject struct { context *EvaluationContext; frame *Environment; closeRuns *int }
+func (o *lvalueToFrameHandoffObject) Close() error { *o.closeRuns++; o.context.pendingFrameCleanup = append(o.context.pendingFrameCleanup, o.frame); return nil }
+
+func TestEvaluationContextCloseDefersFrameRegisteredByLValueCleanup(t *testing.T) {
+ ctx := NewEvaluationContext(semantic.ModuleOptions{})
+ frame := NewEnvironment()
+ closeRuns := 0
+ value := runtime.ObjectValue(&lvalueToFrameHandoffObject{context:ctx, frame:frame, closeRuns:&closeRuns})
+ ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, value)
+ if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) { t.Fatalf("first Close error = %v, want ErrHostCleanupPending", err) }
+ if closeRuns != 1 || len(ctx.pendingFrameCleanup) != 1 || frame.closed { t.Fatalf("after first Close: callback=%d frame queue=%d frame.closed=%v, want 1/1/false", closeRuns, len(ctx.pendingFrameCleanup), frame.closed) }
+ if ctx.closed { t.Fatal("context closed while LValue callback handed off a Frame obligation") }
+ if err := ctx.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+ if closeRuns != 1 || len(ctx.pendingFrameCleanup) != 0 || !frame.closed || !ctx.closed { t.Fatalf("final state: callback=%d frame queue=%d frame.closed=%v context.closed=%v", closeRuns, len(ctx.pendingFrameCleanup), frame.closed, ctx.closed) }
+}
