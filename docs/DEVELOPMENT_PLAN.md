@@ -6325,3 +6325,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Preserve the original adapter error and stop before evaluating later argument expressions.
 - [x] Assert no Host Property Let occurs after failed argument capture.
 - [ ] Execute the focused regression and full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — ByRef getter-failure test signature correction
+
+- [x] Give the probe procedure a second ByVal parameter so the two-argument call is structurally valid and reaches argument evaluation.
+- [x] Keep the first parameter ByRef so the failing Host Property Get is the actual failure boundary under test.
+- [ ] Execute the focused test and full suites when GitHub Actions allocates runners.
