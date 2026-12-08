@@ -21,6 +21,12 @@ type activationAggregateCleanupObject struct {
 	closed bool
 }
 
+func (*activationAggregateCleanupObject) VBATypeName() string { return "ActivationAggregateCleanup" }
+
+func (o *activationAggregateCleanupObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &activationAggregateCleanupObject{state: o.state}, nil
+}
+
 func (o *activationAggregateCleanupObject) Close() error {
 	if o.closed {
 		return nil
