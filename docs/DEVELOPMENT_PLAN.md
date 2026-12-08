@@ -6862,3 +6862,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Pass the same nested UDT scalar field from two separately evaluated indexed-property expressions as ByRef arguments.
 - [x] Verify Host receiver evaluation, indexed Property Get/Put counts, and the final nested UDT field value.
 - [ ] Validate the regression on functioning Linux and Windows Go 1.23 runners; investigate any semantic mismatch rather than weakening alias assertions.
+
+
+## 2026-12-08 — indexed Property Put failure through nested UDT ByRef
+
+- [x] Add a failing Automation indexed Property Put fixture for a Property Get-returned UDT.
+- [x] Trigger the failure while writing through a nested UDT scalar passed as ByRef.
+- [x] Verify the original Automation error reaches `Err.Number` under `On Error Resume Next`.
+- [x] Verify no retry/second Put occurs, the stored UDT remains unchanged, subsequent VBA statements execute, and call/execution stacks are restored.
+- [ ] Run the focused regression and full Go 1.23 suites on functioning Linux and Windows runners.
