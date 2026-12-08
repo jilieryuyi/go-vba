@@ -189,6 +189,14 @@ func TestWALRegistryFencingEpochIsDurableAndMonotonic(t *testing.T) {
 	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
 	if err != nil { t.Fatal(err) }
 	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil { t.Fatal(err) }
+	published, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 12)
+	if err != nil { t.Fatal(err) }
+	if published.RecoveryFencingEpoch != 12 || published.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("published high-water resolution=%+v; want Prepared at epoch 12", published)
+	}
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 11); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("stale epoch publication error=%v; want stale epoch", err)
+	}
 	decided, err := registry.CompareAndTransitionWithFencingEpoch("workbook", id, registryTestFingerprint,
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "", 12)
 	if err != nil { t.Fatal(err) }
