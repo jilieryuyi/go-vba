@@ -2468,3 +2468,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Regression tests: failed writeback acquires/releases exactly once; release retry does not repeat restore.
 - Commits: `2024308`, `f6a598c`, `65396a1`, `26b91b7`, `5f13883`, `a75a6c9`.
 - CI must be checked for real Go 1.23 logs; do not mark tests passing based on a completed/failure status without steps.
+
+
+### CI observation — P10-7 retained recovery lease
+
+- Workflow run `48124081238` for interpreter commit `a75a6c99411f0be3d2794d9aef616b5d38e42018` completed with both Go 1.23 jobs marked failed.
+- Both job records returned `steps=null` and `logs_url=null`; no compiler or test output is available. The new recovery-lease behavior remains unverified by CI.
