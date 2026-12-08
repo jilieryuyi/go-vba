@@ -6075,3 +6075,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Add fresh-process reconciliation that consumes the durable staged payload and Host idempotency key without re-executing VBA.
 - [ ] Add cross-process contention around concurrent Execute/Resolve and competing terminal transitions.
 - [ ] Run focused/full Go 1.23 tests, race, vet, and Windows native Automation with readable runner diagnostics.
+
+## 2026-12-08 continuation — staged-payload process-crash recovery
+
+- [x] Exercise ExecuteWithStagingStore in a child process and terminate after the durable CommitDecided transition but before Host publication returns.
+- [x] Reopen WAL and staging stores after child termination; verify the exact adapter payload and commit decision survive.
+- [x] RecoverStoredCommitDecision from the reopened stores and verify the original request identity and payload are passed to the recovery publisher.
+- [x] Verify recovery commits the operation and a subsequent recovery pass does not republish.
+- [ ] Add a child-process crash boundary after Prepared reservation but before staged payload persistence / CommitDecided.
+- [ ] Specify and implement safe stale-Prepared recovery without blindly re-executing VBA.
+- [ ] Add cross-process writer locking or an explicit single-writer ownership contract for WAL-backed registry operations.
+- [ ] Run focused/full Go 1.23 tests, race, vet, and Windows native Automation with actionable runner diagnostics.
