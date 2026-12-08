@@ -18037,3 +18037,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This is an adversarial test of premature owner reclamation, not a recommendation to reclaim a lease while its owner may still be live. Host adapters that accept writes outside this protocol still need Host-boundary fencing.
 - Devlog: `docs/DEVLOG_2026-12-08_WAL_RECOVERY_OWNER_HANDOFF.md`.
 - Formatting and test execution remain pending a functioning Go Actions runner.
+
+
+## 2026-12-08 safety correction — Host-boundary fencing for commit recovery
+
+- Tightened `RecoverCommitDecisionWithLease` to require a `HostArgumentTransactionFencedRecoveryPublishFunc`; the callback receives the active ownership token and fencing epoch.
+- Require active lease validation and durable lease high-water interfaces, and verify both before invoking the Host callback. The registry still enforces exact-epoch state transitions.
+- Updated the stale-owner handoff test so the delayed epoch-1 Host write is rejected by active lease validation after epoch 2 takes ownership.
+- Critical contract: the Host callback must atomically enforce token/epoch at the actual Host mutation boundary; GoVBA preflight checks and registry fencing alone cannot prevent an already accepted external write.
+- Devlog: `docs/DEVLOG_2026-12-08_HOST_BOUNDARY_FENCING.md`.
+- Formatting and tests remain pending a functioning runner.
