@@ -1,3 +1,14 @@
+## P10-3 continuation — composite indexed-property identity (2026-12-09)
+
+- Found that indexed Host/registered-property proxy identity formatted cloned `runtime.Variant` values with `%#v`. Cloning Array and UDT Variants creates fresh cleanup bookkeeping, so equal logical index values could produce different identity strings and fail to group aliases.
+- Added canonical recursive identity formatting for Array and UDT index values that excludes ownership/cleanup state and includes array bounds, element values, default element value, UDT name/identity, and normalized field names.
+- Object-valued index arguments conservatively produce no shared proxy identity until a host-specific identity policy can be applied; the implementation does not infer identity from arbitrary Go object formatting.
+- Added equal/different array index and nested-array index regressions.
+- Commits: implementation `3789528`; tests `04fcc34`.
+- Validation pending; no local test or CI pass is claimed.
+
+---
+
 ## CI follow-up — receiver identity correction (2026-12-09)
 
 - Workflow run #17545 / ID `48156282857` for status commit `aeed0834` initially completed with failure in both Go 1.23 jobs, but GitHub returned no job steps and log retrieval failed with `BlobNotFound`.
