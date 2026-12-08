@@ -41,3 +41,12 @@ This is committed regression coverage, not a passing-test claim: Actions runners
 ## Assertion correction
 
 A review against the existing duplicate-alias regression showed that the expected scalar value must be **6**, not 8. Starting at 2, the first ByRef assignment changes the shared location to 3; the second statement then reads 3 through both aliases and stores 6. Corrected both one-dimensional and multidimensional mixed-chain assertions accordingly. Also removed an unused local type reference from the first test, which would otherwise prevent compilation. These corrections are committed; CI execution is still required.
+
+
+## Indexed external Property boundary
+
+Added `TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain` to cover a distinct adapter boundary: a registered Automation indexed Property Get returns a UDT, and the caller passes a nested scalar field from that UDT to two ByRef parameters. The matching indexed Property Put is responsible for committing the changed UDT back to the same indexed location.
+
+The test asserts two explicit receiver/Get evaluations, two write-through Property Puts for the two ByRef assignments, and a final nested scalar value of 6. The expected value follows the existing duplicate-alias semantics: starting at 2, the first assignment stores 3, then both aliases observe 3 and the second assignment stores 6.
+
+During review, the multidimensional Host/UDT test's expected value was also corrected from 8 to 6. No test-pass claim is made until Actions runs actual test steps.
