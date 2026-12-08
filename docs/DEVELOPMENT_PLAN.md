@@ -6769,3 +6769,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Add equivalent Optional middle index coverage for Property Set / PutRef.
 - [ ] Cover nested receiver chains and ByRef alias identity without receiver re-evaluation.
 - [ ] Obtain readable CI logs and execute focused/full Go 1.23 tests on Linux and Windows.
+
+
+## 2026-12-08 — indexed PropertyPutRef dispatch metadata
+
+- [x] Add external dispatch request-builder coverage for indexed PropertyPutRef with an omitted middle Optional index.
+- [x] Verify Missing/default metadata and final object assignment slot identity/PropertyPutRef value-slot marker.
+- [ ] Add interpreter-to-adapter end-to-end Property Set / PutRef coverage with Optional index slots.
+- [ ] Verify nested receiver chains evaluate exactly once while preserving lvalue/ByRef identity.
