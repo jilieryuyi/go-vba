@@ -45,6 +45,12 @@ func RecoverStagedHostArgumentTransactionCommit(
 	if err != nil {
 		return audit.Resolution, audit, err
 	}
+	// Loading the payload and manifest may involve slow durable I/O. Recheck
+	// cancellation after that boundary so an expired recovery request cannot
+	// proceed into the publication coordinator.
+	if err := ctx.Err(); err != nil {
+		return audit.Resolution, audit, err
+	}
 
 	coordinator, err := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
 	if err != nil {
