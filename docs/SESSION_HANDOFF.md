@@ -1,3 +1,15 @@
+## Latest continuation — Rollback clears partial scalar and array Stage mutations
+
+- Extended the atomic Host transaction test adapter to simulate a Stage implementation that mutates its private staging buffer before returning an error, and to target a panic on a later Stage call.
+- Added `TestHostTransactionRollbackClearsPrivateStageMutationBeforeError`: argument 1 stages, argument 2 mutates the private staging map and then fails; successful Rollback must empty the transaction staging map, leave Host values unchanged, and never Commit.
+- Added `TestHostTransactionLaterStagePanicRollsBackPrivateStageMutations`: a panic occurs on the second Stage after private staging mutation; the panic cause remains discoverable and Rollback clears the staged data.
+- Strengthened `TestHostProcedureRollsBackWhenTransactionalArrayStageFails`: the adapter now mutates both private array value and metadata staging maps before returning an error; the test verifies Rollback clears both maps and Host array value/metadata remain unchanged.
+- Commits: `bc3288204c8cfe6dfffced6af79c6ca77202961e`, `ba7201c424c46b76b0c8d26efc3989f74433a25e`, `961848e07b513bdec6233627ffd46b2415818797`, `3d20734d6977b05c507b600d2e36bde6e3d3c44e`.
+- Validation is not confirmed: no local Go test run or inspectable CI runner result is available. Do not report tests as passing until executed by a Go runner.
+- Next: inspect whether Rollback errors that leave private staging intact are sufficiently represented as a non-recoverable/unknown transaction state, then test array Stage panic parity and cleanup retry behavior.
+
+---
+
 ## Latest continuation — Stage failures retain parameter identity and cleanup outcomes
 
 - Added an end-to-end transactional Stage failure test where the adapter rejects a ByRef value and both Rollback and Close return errors. The structured `HostArgumentTransactionOutcome` retains the Stage failure as `PrimaryError`, identifies argument 1, and exposes both cleanup failures.
