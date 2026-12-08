@@ -3021,3 +3021,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: refactor 5a5b89fa, nil-safety 1d8e5682, predicate regression 8a21685b.
 - No workflow run was returned for the predicate test commit; Go test execution remains unverified.
 - Follow-up audit: inspect whether file closure and Environment.Close can register context cleanup work, and whether errors returned by Class_Terminate / CloseAllFiles should gate subsequent phases even when their registries are empty.
+
+## P10-3 follow-up — targeted Module Static reset across registry aliases (2026-12-09)
+
+- Added `TestResetModuleStaticLocalsRetainsAndRemovesCrossModuleAliasesAcrossRetry`.
+- The test aliases one Static Environment from the target module, a second module, and context-level procedure Static storage. The first targeted reset injects a release failure and asserts every alias remains available for retry; the second reset succeeds and asserts all aliases are removed globally.
+- Test commit: `c85fa25c`.
+- CI status for this test commit is pending. The preceding workflow retry for run #17901 again failed without downloadable job logs; do not infer a code failure or claim test success.
+- Next: continue the shared-storage protocol work only after the direct-mutation and cleanup ownership inventory is complete; prioritize alias identity, assignment/cleanup coordination, and reentrant callback lock ordering.
