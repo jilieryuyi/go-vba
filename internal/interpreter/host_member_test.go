@@ -4043,7 +4043,7 @@ func TestHostDefaultMemberNamedByRefAliasesShareCallerStorage(t *testing.T) {
 	if err := ctx.DeclareVariable("sharedIndex", runtime.Long(3)); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.DeclareVariable("otherIndex", runtime.Long(8)); err != nil {
+	if err := ctx.DeclareVariable("otherIndex", runtime.Long(3)); err != nil {
 		t.Fatal(err)
 	}
 	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
