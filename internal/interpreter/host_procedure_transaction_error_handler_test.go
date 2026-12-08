@@ -777,25 +777,6 @@ func TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler(t *testi
 					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 				}
 			}
-			wantMetadata := map[string]string{
-				"rootErrorSource": "leaf.origin", "rootErrorDescription": "leaf failure",
-			}
-			if test.middleHandlesLeaf {
-				wantMetadata["middleErrorSource"] = "leaf.origin"
-				wantMetadata["middleErrorDescription"] = "leaf failure"
-				wantMetadata["rootErrorSource"] = "root.after.middle"
-				wantMetadata["rootErrorDescription"] = "root handler remains enabled"
-			}
-			for name, want := range wantMetadata {
-				value, resolveErr := evaluation.Resolve(name)
-				if resolveErr != nil {
-					t.Fatalf("resolve %s: %v", name, resolveErr)
-				}
-				got, valueErr := value.Text()
-				if valueErr != nil || got != want {
-					t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
-				}
-			}
 			if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
 				coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
 				t.Errorf("Host transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
@@ -917,6 +898,25 @@ func TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership(t *testi
 				coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
 				t.Errorf("Host transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
 					coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+			}
+			wantMetadata := map[string]string{
+				"rootErrorSource": "leaf.origin", "rootErrorDescription": "leaf failure",
+			}
+			if test.middleHandlesLeaf {
+				wantMetadata["middleErrorSource"] = "leaf.origin"
+				wantMetadata["middleErrorDescription"] = "leaf failure"
+				wantMetadata["rootErrorSource"] = "root.after.middle"
+				wantMetadata["rootErrorDescription"] = "root handler remains enabled"
+			}
+			for name, want := range wantMetadata {
+				value, resolveErr := evaluation.Resolve(name)
+				if resolveErr != nil {
+					t.Fatalf("resolve %s: %v", name, resolveErr)
+				}
+				got, valueErr := value.Text()
+				if valueErr != nil || got != want {
+					t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+				}
 			}
 			if evaluation.resumeState.handlerActive {
 				t.Error("handler-active state leaked after three-level recovery")
