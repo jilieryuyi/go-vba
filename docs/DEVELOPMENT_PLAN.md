@@ -6428,3 +6428,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Transfer the exact failed cleanup obligation to EvaluationContext and retry it during Context.Close.
 - [ ] Execute focused lease tests, full Go 1.23 Linux/Windows suites, race, and vet on runners with readable logs.
 
+## 2026-12-08 — Lease release panic retry
+
+- [x] Convert a release callback panic into a discoverable cleanup error.
+- [x] Retain the exact failed lease callback after panic and retry it on the same cleanup handle.
+- [x] Verify successful retry discharges the lease and subsequent cleanup calls are idempotent.
+- [ ] Execute focused lease tests, full Go 1.23 Linux/Windows suites, race, and vet on runners with readable logs.
+
