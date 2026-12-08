@@ -12,6 +12,7 @@ type batchMutationTestAdapter struct {
 	applied []uint64
 	attempts map[uint64]int
 	failOnce map[uint64]bool
+	leaseTokens []string
 }
 
 func (a *batchMutationTestAdapter) ObserveMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
@@ -39,6 +40,7 @@ func (a *batchMutationTestAdapter) ApplyMutation(_ context.Context, _ HostArgume
 
 func (a *batchMutationTestAdapter) ApplyMutationWithLeaseToken(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, token string) error {
 	if token == "" { return ErrInvalidHostArgumentTransaction }
+	a.leaseTokens = append(a.leaseTokens, token)
 	return a.ApplyMutation(ctx, request, mutation)
 }
 
