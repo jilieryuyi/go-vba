@@ -88,7 +88,20 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecis
 	committed, err := c.registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
 		current.State, HostArgumentTransactionResolutionCommitted, resultToken)
 	if err != nil {
-		return committed, err
+		// Another recovery worker may have completed the same idempotent
+		// publication after our initial Get. Re-read the durable state and
+		// accept only the identical committed result.
+		latest, readErr := c.registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+		if readErr != nil {
+			return committed, errors.Join(err, readErr)
+		}
+		if validateErr := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, latest); validateErr != nil {
+			return latest, errors.Join(err, validateErr)
+		}
+		if latest.State == HostArgumentTransactionResolutionCommitted && latest.ResultToken == resultToken {
+			return latest, nil
+		}
+		return latest, err
 	}
 	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, committed); err != nil {
 		return committed, err
