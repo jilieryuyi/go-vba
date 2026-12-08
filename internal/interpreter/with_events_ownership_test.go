@@ -80,9 +80,12 @@ func TestWithEventsBindingOwnsSourceUntilDetachment(t *testing.T) {
 	if err := ctx.Execute(parseStatementsForContext(`
 Dim source As OwnedEventSource
 Dim sink As OwningEventSink
+Dim secondSink As OwningEventSink
 Set source = New OwnedEventSource
 Set sink = New OwningEventSink
+Set secondSink = New OwningEventSink
 sink.Attach source
+secondSink.Attach source
 `)); err != nil {
 		t.Fatalf("create and bind source: %v", err)
 	}
@@ -101,18 +104,33 @@ sink.Attach source
 	}
 	assertTerminationCount(0)
 
-	if err := ctx.Execute(parseStatementsForContext("sink.FireCurrent 64")); err != nil {
-		t.Fatalf("invoke source through WithEvents binding: %v", err)
+	if err := ctx.Execute(parseStatementsForContext("secondSink.FireCurrent 64")); err != nil {
+		t.Fatalf("invoke source through second WithEvents binding: %v", err)
 	}
-	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	last, err := ctx.Evaluate(parseExpressionForContext("secondSink.LastValue"))
 	if err != nil { t.Fatal(err) }
 	if got, err := last.Int64(); err != nil || got != 64 {
-		t.Fatalf("event handler value = %v, %v; want 64", got, err)
+		t.Fatalf("second event handler value = %v, %v; want 64", got, err)
 	}
 	assertTerminationCount(0)
 
+	// Releasing one subscriber must not invalidate the source while another
+	// WithEvents field still owns a reference to it.
 	if err := ctx.Execute(parseStatementsForContext("sink.Detach")); err != nil {
-		t.Fatalf("detach WithEvents source: %v", err)
+		t.Fatalf("detach first WithEvents source: %v", err)
+	}
+	assertTerminationCount(0)
+	if err := ctx.Execute(parseStatementsForContext("secondSink.FireCurrent 65")); err != nil {
+		t.Fatalf("remaining WithEvents binding lost its source: %v", err)
+	}
+	last, err = ctx.Evaluate(parseExpressionForContext("secondSink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, err := last.Int64(); err != nil || got != 65 {
+		t.Fatalf("remaining event handler value = %v, %v; want 65", got, err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("secondSink.Detach")); err != nil {
+		t.Fatalf("detach final WithEvents source: %v", err)
 	}
 	assertTerminationCount(1)
 	if err := ctx.Close(); err != nil {
