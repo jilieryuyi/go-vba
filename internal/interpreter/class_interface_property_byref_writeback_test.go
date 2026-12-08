@@ -72,12 +72,10 @@ func TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter(t *testing
 	}
 	caller := &ast.Module{
 		Name: "ByRefInterfacePropertyCaller", Kind: ast.StandardModule,
-		Declarations: []*ast.ProcedureDeclaration{
-			{
-				Kind: ast.SubProcedure, Name: "RunReplacement",
-				Body: parseStatementsForContext("On Error Resume Next\nForwardReplaceInterfaceChild holder.Child\ncapturedError = Err.Number\ncontinued = 1"),
-			},
-		},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure, Name: "RunReplacement",
+			Body: parseStatementsForContext("On Error Resume Next\nForwardReplaceInterfaceChild holder.Child\ncapturedError = Err.Number\ncontinued = 1"),
+		}},
 	}
 	if err := ctx.RegisterModule(caller); err != nil {
 		t.Fatalf("register caller: %v", err)
