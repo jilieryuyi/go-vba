@@ -1,3 +1,10 @@
+## 2026-12-08 — Property Let Optional ByRef Variant Missing semantics
+
+- [x] Add setter-path coverage for omitted and named-omitted Optional Variant ByRef arguments.
+- [x] Distinguish Missing from explicit Empty and Nothing in Property Let using IsMissing.
+- [ ] Run the focused test and the full Go 1.23 Linux/Windows suites on an allocated runner.
+- [ ] Add equivalent Property Set coverage after the Property Let test is executable and confirmed.
+
 ## 2026-12-08 — Optional ByRef test source hygiene
 
 - [x] Remove duplicate `internal/runtime` import from `property_optional_byref_test.go`.
