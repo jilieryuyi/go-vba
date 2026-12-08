@@ -7068,3 +7068,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Add failure-injection coverage proving failed Host cleanup retains a retryable Session and a subsequent Close completes teardown.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
 
+
+
+## 2026-12-09 — End-to-end retryable Session teardown
+
+- [x] Inject repeated Host lease-release failures across invocation unwind and the first Close attempt.
+- [x] Assert the failed Close retains the Host lease and keeps the context sealed but retryable.
+- [x] Assert new module registration is rejected while teardown is pending.
+- [x] Assert a later Close retries only the outstanding lease and completes teardown.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
+
