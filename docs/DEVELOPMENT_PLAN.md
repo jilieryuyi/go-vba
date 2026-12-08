@@ -7196,3 +7196,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover cleanup callbacks that register fresh obligations during Static reset and ensure remaining scopes are retained.
 - [ ] Add focused reentrancy/retry ordering coverage for clone, Variant, frame, and persistent l-value cleanup queues.
 - [ ] Run focused and full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-09 — P10-14 Static cleanup dependency matrix follow-up
+
+- [x] Cover context-level procedure Static environments with parent-preservation assertions.
+- [x] Cover a module Static release callback that registers a new Host cleanup obligation during teardown.
+- [x] Verify the Static reset stops before releasing subsequent scopes and retries newly registered Host work before continuing on the next Close.
+- [ ] Cover the same callback-handoff behavior for context-level Static environments.
+- [ ] Verify deterministic teardown order across multiple module Static registries when callbacks fail or enqueue new work.
+- [ ] Audit cross-phase reentrancy: a later cleanup phase registering work into an already-drained earlier phase must leave the context retryable without releasing dependent parents.
+- [ ] Run focused and full Go 1.23 Linux/Windows suites with actionable logs.
