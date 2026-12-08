@@ -203,8 +203,12 @@ type HostArgumentTransactionMutationBatchProgress struct {
 // receipts are not started; Applying receipts require fresh Host observation.
 func LookupHostArgumentTransactionMutationBatchProgress(ctx context.Context, manifestStore HostArgumentTransactionMutationBatchManifestStore, receiptStore HostArgumentTransactionMutationReceiptStore, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchProgress, error) {
 	if ctx == nil || isNilInterface(manifestStore) || isNilInterface(receiptStore) { return HostArgumentTransactionMutationBatchProgress{}, fmt.Errorf("%w: context and manifest/receipt stores are required", ErrInvalidHostArgumentTransaction) }
+	// Honor cancellation before invoking caller-supplied stores. In particular,
+	// a custom store may perform I/O even when it eventually returns ctx.Err().
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 	manifest, err := manifestStore.LoadBatchManifest(ctx, request)
 	if err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 	if err := manifest.Validate(request); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 	progress := HostArgumentTransactionMutationBatchProgress{Status: HostArgumentTransactionMutationBatchIncomplete, Total: len(manifest.Sequences), Receipts: make([]HostArgumentTransactionMutationReceipt, 0, len(manifest.Sequences))}
 	for _, sequence := range manifest.Sequences {
