@@ -227,6 +227,22 @@ func MapError(err error) *RuntimeError {
 		return nil
 	}
 
+	// Multi-error wrappers are ordered: the first branch is the primary
+	// failure, while later branches commonly contain cleanup diagnostics.
+	// errors.As searches the entire tree and can otherwise select a HostError
+	// from a later Rollback/Close branch before the primary RuntimeError.
+	// Find the first explicitly typed VBA/Host error in traversal order and
+	// map that branch first, retaining the complete outer tree as its cause.
+	if primary := firstTypedRuntimeOrHostError(err); primary != nil && primary != err {
+		mapped := MapError(primary)
+		if mapped != nil {
+			copy := *mapped
+			copy.CallStack = append([]ErrorFrame(nil), mapped.CallStack...)
+			copy.Cause = err
+			return &copy
+		}
+	}
+
 	// Host wrappers may be nested (for example, an Office adapter wrapping
 	// a transport adapter). Map the cause first so inner metadata is retained,
 	// then let each outer wrapper override only the fields it explicitly sets.
@@ -315,6 +331,29 @@ func MapError(err error) *RuntimeError {
 		description = definition.Description
 	}
 	return &RuntimeError{Number: number, Description: description, Cause: err}
+}
+
+
+func firstTypedRuntimeOrHostError(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch err.(type) {
+	case *HostError, *RuntimeError:
+		return err
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		for _, cause := range joined.Unwrap() {
+			if primary := firstTypedRuntimeOrHostError(cause); primary != nil {
+				return primary
+			}
+		}
+		return nil
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		return firstTypedRuntimeOrHostError(wrapped.Unwrap())
+	}
+	return nil
 }
 
 func classifyError(err error) int {
