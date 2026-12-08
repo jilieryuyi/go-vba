@@ -1,3 +1,13 @@
+## Latest continuation — Host transaction contract baseline
+
+- Added reference contract tests in `internal/runtime/host_argument_transaction_contract_test.go` for atomic multi-location Commit, optimistic conflict with no partial publication, and Rollback discard.
+- Added `docs/HOST_TRANSACTION_CONFORMANCE.md` and devlog `docs/DEVLOG_2026-12-08_HOST_TRANSACTION_CONFORMANCE.md`.
+- Commits: `256805ec7a62a2c0b04b7f40f751ff10505d4a75` (tests), `cfff774dbc54948d11733da1abe1205febfdd339` (contract doc).
+- No test execution is claimed; the push-workflow lookup returned no runs.
+- Next: add array value+metadata atomicity tests, partial Begin allocation cleanup tests, and independent transaction concurrency tests. Keep runtime tests independent from interpreter fixtures; test real adapters against this contract when adapter packages exist.
+
+---
+
 ## Latest continuation — Close panic retry preserves successful Commit outcome
 
 - Added `TestClosePanicRetryPreservesSuccessfulCommitOutcome` in `internal/interpreter/host_procedure_transaction_outcome_test.go`.
