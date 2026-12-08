@@ -1,3 +1,14 @@
+## Latest continuation — recoverable BeginOperation cleanup ownership
+
+- Added `TestRecoverableBeginOperationRetainsPartialHandleWhenClosePanics`: recoverable BeginOperation returns a transaction handle plus an error; first Close panics; EvaluationContext retains cleanup and retries Close during teardown. No Rollback occurs; both causes and unchanged Host state are asserted.
+- Added `TestRecoverableBeginOperationPanicLeavesUnreturnedResourcesAdapterOwned`: BeginOperation panics before returning a handle; GoVBA reports the panic but does not invent a Close callback for an unreturned handle. Adapter remains responsible for resources allocated before the panic.
+- Commits: `281c14084706ac270569d6a3b162fa84d432c07b`, `466045049bef035a6207f585a43e7e71005c30fb`.
+- Workflow lookup returned no push run. No gofmt/test/race/vet/Windows pass is claimed.
+- Devlog: `docs/DEVLOG_2026-12-08_RECOVERABLE_BEGIN_OPERATION_CLEANUP.md`.
+- Next: same OperationID/same fingerprint must not create a second execution owner; changed fingerprint must be rejected; ambiguous reservation response must not permit unsafe duplicate invocation.
+
+---
+
 ## Latest continuation — partial Begin handle Close panic
 
 - Added `TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics` in `internal/interpreter/host_procedure_transaction_test.go`.
