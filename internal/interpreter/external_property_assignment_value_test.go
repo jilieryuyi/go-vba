@@ -52,7 +52,7 @@ func TestValidateExternalPropertyAssignmentValueRejectsNonObjects(t *testing.T) 
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bound, slots := propertyPutRefAssignmentFixture(tc.value, false)
-			if err := validateExternalPropertyAssignmentValue(bound, slots); err == nil {
+			if err := NewEvaluationContext(semantic.ModuleOptions{}).validateExternalPropertyAssignmentValue(bound, slots); err == nil {
 				t.Fatal("expected Property Set to reject a non-object value")
 			}
 		})
@@ -61,7 +61,7 @@ func TestValidateExternalPropertyAssignmentValueRejectsNonObjects(t *testing.T) 
 
 func TestValidateExternalPropertyAssignmentValueRejectsMissingAndUnboundSlots(t *testing.T) {
 	bound, slots := propertyPutRefAssignmentFixture(runtime.Nothing(), true)
-	if err := validateExternalPropertyAssignmentValue(bound, slots); err == nil {
+	if err := NewEvaluationContext(semantic.ModuleOptions{}).validateExternalPropertyAssignmentValue(bound, slots); err == nil {
 		t.Fatal("expected omitted Property Set value to be rejected")
 	}
 	if err := NewEvaluationContext(semantic.ModuleOptions{}).validateExternalPropertyAssignmentValue(bound, nil); err == nil {
