@@ -520,6 +520,20 @@ type externalPropertyArgumentIdentity struct {
 // and already-evaluated index arguments. Comparable receivers use their Go
 // interface identity; non-comparable receivers may opt in through the explicit
 // runtime.HostObjectIdentity contract.
+// safeHostObjectIdentity contains panics from host identity providers. Identity
+// lookup is an optimization for alias grouping; if a provider is broken, do not
+// let its panic unwind the interpreter or invent an identity for that object.
+func safeHostObjectIdentity(provider runtime.HostObjectIdentity) (identity string, ok bool) {
+	defer func() {
+		if recover() != nil {
+			identity = ""
+			ok = false
+		}
+	}()
+	identity = provider.HostObjectIdentity()
+	return identity, identity != ""
+}
+
 func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.BoundExternalMember, memberName string, arguments []semantic.ExternalArgument) any {
 	if object == nil {
 		return nil
@@ -530,8 +544,8 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 		if !ok {
 			return nil
 		}
-		identity := identified.HostObjectIdentity()
-		if identity == "" {
+		identity, ok := safeHostObjectIdentity(identified)
+		if !ok {
 			return nil
 		}
 		receiver = externalObjectIdentityKey{identity: identity}
