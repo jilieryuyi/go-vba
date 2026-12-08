@@ -3490,3 +3490,52 @@ func TestClassDisposalContinuesAfterFieldCleanupFailureAndRetriesStaticLocals(t 
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+func TestMutuallyOwnedClassInstancesCanDisposeWithoutRecursiveReentry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"CycleNodeA", "CycleNodeB"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	valueA, err := ctx.Evaluate(parseExpressionForContext("New CycleNodeA"))
+	if err != nil { t.Fatal(err) }
+	valueB, err := ctx.Evaluate(parseExpressionForContext("New CycleNodeB"))
+	if err != nil { t.Fatal(err) }
+	objectA, err := valueA.Object()
+	if err != nil { t.Fatal(err) }
+	objectB, err := valueB.Object()
+	if err != nil { t.Fatal(err) }
+	instanceA := objectA.(*classInstance)
+	instanceB := objectB.(*classInstance)
+
+	// Each instance owns a reference to the other. Releasing A must let B's
+	// teardown release its back-reference without recursively disposing A.
+	if err := instanceA.fields.Declare("other", runtime.ObjectValue(instanceB), false); err != nil {
+		t.Fatalf("declare A -> B ownership: %v", err)
+	}
+	if err := instanceB.fields.Declare("other", runtime.ObjectValue(instanceA), false); err != nil {
+		t.Fatalf("declare B -> A ownership: %v", err)
+	}
+	if instanceA.references != 1 || instanceB.references != 1 {
+		t.Fatalf("cycle reference counts before disposal: A=%d B=%d; want 1 each",
+			instanceA.references, instanceB.references)
+	}
+
+	if err := ctx.ReleaseObject(valueA); err != nil {
+		t.Fatalf("release cyclic A/B graph: %v", err)
+	}
+	if !instanceA.disposed || !instanceB.disposed {
+		t.Fatalf("cycle disposal incomplete: A.disposed=%t B.disposed=%t",
+			instanceA.disposed, instanceB.disposed)
+	}
+	if instanceA.references != 0 || instanceB.references != 0 {
+		t.Fatalf("cycle reference counts after disposal: A=%d B=%d; want 0",
+			instanceA.references, instanceB.references)
+	}
+	if err := ctx.ReleaseObject(valueB); err != nil {
+		t.Fatalf("repeated release of B after cycle teardown: %v", err)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
