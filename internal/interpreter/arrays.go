@@ -122,7 +122,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(plan.current))
 		}
 	}()
-	seenCells := make(map[*variable]struct{}, len(statement.Targets))
+	seenCells := make(map[any]struct{}, len(statement.Targets))
 	for _, target := range statement.Targets {
 		if target == nil {
 			return ErrUnsupportedStatement
@@ -140,10 +140,11 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 		if cell == nil {
 			return ErrInvalidAssignment
 		}
-		if _, duplicate := seenCells[cell]; duplicate {
+		identity := cell.storageIdentity()
+		if _, duplicate := seenCells[identity]; duplicate {
 			return fmt.Errorf("%w: duplicate ReDim target %s", ErrInvalidAssignment, target.Name)
 		}
-		seenCells[cell] = struct{}{}
+		seenCells[identity] = struct{}{}
 		targetName := target.Name
 		if target.Target != nil && targetName == "" {
 			targetName = "array target"
@@ -284,7 +285,7 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(plan.previous))
 		}
 	}()
-	seenCells := make(map[*variable]struct{}, len(targets))
+	seenCells := make(map[any]struct{}, len(targets))
 	for index, target := range targets {
 		if target == nil {
 			return ErrInvalidAssignment
@@ -302,10 +303,11 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 		if cell == nil {
 			return ErrInvalidAssignment
 		}
-		if _, duplicate := seenCells[cell]; duplicate {
+		identity := cell.storageIdentity()
+		if _, duplicate := seenCells[identity]; duplicate {
 			return fmt.Errorf("%w: duplicate Erase target %s", ErrInvalidAssignment, name)
 		}
-		seenCells[cell] = struct{}{}
+		seenCells[identity] = struct{}{}
 		current, err := cell.currentValue()
 		if err != nil {
 			return err
