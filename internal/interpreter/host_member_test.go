@@ -2852,3 +2852,58 @@ func TestRegisteredExternalMultipleByRefPropertyWritesPreserveEarlierCommitOnLat
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+type committedErrorSetHostObject struct {
+	value runtime.Variant
+	calls int
+}
+
+func (o *committedErrorSetHostObject) ReadMember(name string) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Child") {
+		return runtime.Variant{}, fmt.Errorf("unknown host member %s", name)
+	}
+	return o.value.Clone(), nil
+}
+
+func (o *committedErrorSetHostObject) SetMemberWithOutcome(name string, value runtime.Variant) (bool, error) {
+	if !strings.EqualFold(name, "Child") {
+		return false, fmt.Errorf("unknown host member %s", name)
+	}
+	o.calls++
+	next := value.Clone()
+	if err := runtime.CloseOwnedObjectReferences(o.value); err != nil {
+		_ = runtime.CloseOwnedObjectReferences(next)
+		return false, err
+	}
+	o.value = next
+	return true, errors.New("Host Property Set failed after publishing Child")
+}
+
+func TestParsedHostPropertySetPreservesCommittedError(t *testing.T) {
+	host := &committedErrorSetHostObject{value: runtime.String("before")}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+
+	err := ctx.Execute(parseStatementsForContext("Set obj.Child = Nothing"))
+	if err == nil || !strings.Contains(err.Error(), "after publishing Child") {
+		t.Fatalf("parsed Property Set error = %v, want post-publication Host error", err)
+	}
+	if !errors.Is(err, errAssignmentCommitted) {
+		t.Fatalf("parsed Property Set error = %v, want committed-assignment marker", err)
+	}
+	if host.calls != 1 {
+		t.Fatalf("Host Set calls = %d, want 1", host.calls)
+	}
+	if host.value.Kind() != runtime.NothingKind {
+		t.Fatalf("published Child kind = %s, want Nothing", host.value.Kind())
+	}
+	if closeErr := ctx.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if closeErr := runtime.CloseOwnedObjectReferences(host.value); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+}
