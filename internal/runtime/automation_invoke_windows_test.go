@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -1070,6 +1071,57 @@ func TestInvokeNativeAutomationDispatchReleasesScopeLeaseWhenInvokePanics(t *tes
 	}
 	if clearCalls != 1 {
 		t.Fatalf("native result VARIANT cleared again: %d calls", clearCalls)
+	}
+}
+
+
+func TestCopyNativeEXCEPINFOPreservesReadableFieldsWhenOneBSTRFails(t *testing.T) {
+	originalLength := nativeBSTRLenCall
+	defer func() { nativeBSTRLenCall = originalLength }()
+	allocate := func(value string) uintptr {
+		native, err := AllocNativeAutomationBSTR(NewAutomationBSTR(value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pointer, err := native.TransferToVariant()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pointer
+	}
+	source := allocate("Example.Server")
+	description := allocate("unreadable description")
+	helpFile := allocate("server-help.chm")
+	var info nativeEXCEPINFOLayout
+	info.wCode = 91
+	info.bstrSource = source
+	info.bstrDescription = description
+	info.bstrHelpFile = helpFile
+	info.dwHelpContext = 42
+	info.scode = int32(uint32(0x80020005))
+
+	nativeBSTRLenCall = func(pointer uintptr) uintptr {
+		if pointer == description {
+			return ^uintptr(0)
+		}
+		return originalLength(pointer)
+	}
+	copied, err := copyNativeEXCEPINFO(&info)
+	if err == nil || !strings.Contains(err.Error(), "Description") {
+		t.Fatalf("copy error=%v, want Description field error", err)
+	}
+	if copied == nil {
+		t.Fatal("partial EXCEPINFO was discarded")
+	}
+	if copied.Source != "Example.Server" || copied.HelpFile != "server-help.chm" ||
+		copied.WCode != 91 || copied.HelpContext != 42 || uint32(copied.SCODE) != 0x80020005 {
+		t.Fatalf("readable EXCEPINFO fields were not preserved: %#v", copied)
+	}
+	if copied.Description != "" {
+		t.Fatalf("failed Description copy produced %q", copied.Description)
+	}
+	if cleanupErr := clearNativeEXCEPINFO(&info); cleanupErr != nil {
+		t.Fatalf("clear native EXCEPINFO after partial copy: %v", cleanupErr)
 	}
 }
 
