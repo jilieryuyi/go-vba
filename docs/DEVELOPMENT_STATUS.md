@@ -17869,3 +17869,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Current plan checklist after this batch: 1912/3057 (62.54%). This is registered-task completion only, not VBA compatibility.
 
 - Documentation CI run #16502 for status commit 207dbd47584d096439f2d5dce775aab4d7ed9519 also failed both Go 1.23 jobs before exposing steps/logs; the plan and handoff commits had no associated push run returned. No validation pass is claimed.
+
+
+## 2026-12-08 continuation — Optional default expression parity for indexed properties (P10-3)
+
+- Implemented side-effect-free AST structural comparison for Optional parameter defaults in class indexed Property Get/Let/Set accessor validation. Comparison ignores NodeBase source spans and Erl line metadata; it compares expression kinds and semantic syntax fields, including identifiers, literals, unary/binary expressions, calls and arguments, member/index expressions, New, parenthesized, Missing, and CaseTest expressions. Unsupported expression node kinds fail closed rather than being treated as equal.
+- Added regression coverage for matching and mismatched Optional identifier defaults. The matching case deliberately uses different ErlLine metadata to ensure source location does not affect the result.
+- Code commits: `fde649d` (initial parity comparison), `4beb4c2` (source-metadata-independent AST comparison), `63099e3` and `377f636` (regression coverage).
+- CI run #16508 (ID 48057419662) for code commit `4beb4c2` completed with both Go 1.23 jobs failed; GitHub exposed no job steps or logs (`steps=null`, `logs_url=null`). The final regression commit `377f636` has no associated push run returned yet. No compile/test pass is claimed; local Go execution remains unavailable because GitHub clone DNS resolution failed.
+- Current plan checklist after this batch: 1914/3057 (62.61%). This is registered-task completion only, not VBA or Office compatibility.
