@@ -36,3 +36,8 @@ Added two integration regressions in `internal/interpreter/external_dispatch_tes
 - Add duplicate-argument alias coverage through the complete Environment -> DispatchRequest -> Automation binding -> WriteBack path.
 - Add assignment-conversion failure and compensation-state coverage with typed variables.
 - Then evaluate a common cell synchronization/revision primitive; do not add per-adapter locking that ordinary assignments and proxy l-values can bypass.
+
+
+## CI observation
+
+For follow-up test commit `b9ed8e3e442fc3655e056e5204e57893ffe652aa`, GitHub Actions run `48110981168` completed with failure in both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)`. The job-log download endpoint returned `BlobNotFound` for both jobs, so the failing step and cause could not be established. This result must not be interpreted as evidence that the new tests themselves are the cause; local test execution is unavailable in this workflow.
