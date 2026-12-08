@@ -7011,3 +7011,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert the first write remains visible, later arguments remain untouched, and the original VBA error number/description/source/help metadata survives mapping.
 - [ ] Execute the focused test and the complete Go test matrix on a functioning runner.
 - [ ] Define an explicit opt-in transactional Host callback contract for adapters that require atomic multi-location updates; do not imply ordinary callback writes can be rolled back.
+
+
+## 2026-12-09 — VBA error-handler continuation after partial Host ByRef failure
+
+- [x] Add `On Error Resume Next` coverage around a Host callback that writes one ByRef target and fails before the next.
+- [x] Assert execution resumes at the following VBA statement, the committed first write remains visible, and the untouched second argument can still be modified by subsequent VBA code.
+- [x] Assert `Err.Number`, `Err.Description`, and `Err.Source` preserve the original Host error metadata after continuation.
+- [ ] Execute focused regressions and the complete Go test matrix on a functioning runner.
+- [ ] Extend the same scenario to `On Error GoTo` plus `Resume Next`, including preservation of the primary error when handler code itself fails.
