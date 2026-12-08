@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 type reentrantCloneCleanupLease struct {
@@ -104,5 +105,52 @@ func TestEnvironmentClosePreservesReentrantPendingCloneCleanup(t *testing.T) {
 	}
 	if want := []string{"outer-final", "nested-retry"}; fmt.Sprint(events) != fmt.Sprint(want) {
 		t.Fatalf("second Close events = %v, want %v", events, want)
+	}
+}
+
+func TestEvaluationContextRetainsRootForCallbackEnqueuedCloneRollback(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	outerCalls, nestedCalls := 0, 0
+	nestedRegistered := false
+
+	outerLease := &reentrantCloneCleanupLease{close: func() error {
+		outerCalls++
+		switch outerCalls {
+		case 1:
+			return errors.New("outer initial rollback failure")
+		case 2:
+			if !nestedRegistered {
+				nestedRegistered = true
+				nestedLease := &reentrantCloneCleanupLease{close: func() error {
+					nestedCalls++
+					if nestedCalls == 1 {
+						return errors.New("nested initial rollback failure")
+					}
+					return nil
+				}}
+				root.retainPendingCloneCleanup(pendingCloneCleanupForTest(t, nestedLease))
+			}
+			return errors.New("outer retry failure")
+		default:
+			return nil
+		}
+	}}
+	root.retainPendingCloneCleanup(pendingCloneCleanupForTest(t, outerLease))
+
+	if err := ctx.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first context Close error = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if ctx.closed || ctx.rootVariables != root || !root.closed || len(root.pendingCloneCleanup) != 2 {
+		t.Fatalf("first close state: closed=%v rootRetained=%v rootClosed=%v pending=%d",
+			ctx.closed, ctx.rootVariables == root, root.closed, len(root.pendingCloneCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close: %v", err)
+	}
+	if !ctx.closed || len(root.pendingCloneCleanup) != 0 || outerCalls != 3 || nestedCalls != 2 {
+		t.Fatalf("retry state: closed=%v pending=%d outer=%d nested=%d, want true/0/3/2",
+			ctx.closed, len(root.pendingCloneCleanup), outerCalls, nestedCalls)
 	}
 }
