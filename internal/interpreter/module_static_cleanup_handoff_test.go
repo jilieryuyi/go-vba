@@ -75,6 +75,8 @@ func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.
 		variables:    moduleVariables,
 		staticLocals: map[string]*Environment{"aFirst": firstStatic, "zLater": laterStatic},
 	}
+	sharedProcedure := &ast.ProcedureDeclaration{Name: "SharedProcedure"}
+	ctx.staticLocals[sharedProcedure] = firstStatic
 
 	if err := ctx.ResetModuleStaticLocals("Probe"); err == nil {
 		t.Fatal("reset should report callback handoff")
@@ -84,6 +86,9 @@ func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.
 	}
 	if ctx.modules["probe"].staticLocals["zLater"] != laterStatic {
 		t.Fatal("later Static environment was removed after callback handoff")
+	}
+	if ctx.staticLocals[sharedProcedure] != firstStatic {
+		t.Fatal("failed-to-visit context Static alias was removed during Module reset handoff")
 	}
 
 	pending := ctx.pendingHostLeaseCleanup
@@ -99,6 +104,9 @@ func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.
 
 	if err := ctx.ResetModuleStaticLocals("Probe"); err != nil {
 		t.Fatalf("second reset should close remaining Static scope: %v", err)
+	}
+	if _, exists := ctx.staticLocals[sharedProcedure]; exists {
+		t.Fatal("successfully closed shared Environment retained a context Static alias")
 	}
 	if laterState.closeCalls != 1 {
 		t.Fatalf("later Static close calls = %d, want 1", laterState.closeCalls)
@@ -126,6 +134,8 @@ func TestResetModuleStaticLocalsRetainsFailedScopeAfterCleanupHandoff(t *testing
 		variables:    moduleVariables,
 		staticLocals: map[string]*Environment{"aFirst": firstStatic, "zLater": laterStatic},
 	}
+	sharedProcedure := &ast.ProcedureDeclaration{Name: "SharedProcedure"}
+	ctx.staticLocals[sharedProcedure] = firstStatic
 
 	err := ctx.ResetModuleStaticLocals("Probe")
 	if !errors.Is(err, ErrHostCleanupPending) {
@@ -136,6 +146,9 @@ func TestResetModuleStaticLocalsRetainsFailedScopeAfterCleanupHandoff(t *testing
 	}
 	if ctx.modules["probe"].staticLocals["aFirst"] != firstStatic || ctx.modules["probe"].staticLocals["zLater"] != laterStatic {
 		t.Fatal("failed Static scope or unvisited Static scope was removed")
+	}
+	if ctx.staticLocals[sharedProcedure] != firstStatic {
+		t.Fatal("failed shared Environment lost its context Static alias")
 	}
 
 	pending := ctx.pendingHostLeaseCleanup
@@ -151,6 +164,9 @@ func TestResetModuleStaticLocalsRetainsFailedScopeAfterCleanupHandoff(t *testing
 
 	if err := ctx.ResetModuleStaticLocals("Probe"); err != nil {
 		t.Fatalf("retry reset should finish after failed Static release is retried: %v", err)
+	}
+	if _, exists := ctx.staticLocals[sharedProcedure]; exists {
+		t.Fatal("successful retry left a stale context Static alias")
 	}
 	if firstState.closeCalls != 2 || laterState.closeCalls != 1 {
 		t.Fatalf("retry close counts: failed=%d later=%d, want 2/1", firstState.closeCalls, laterState.closeCalls)
