@@ -135,3 +135,12 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Workflow run `48122446846` for test commit `63af33979d9e4281f66cc2810713cb5e48b6711b` completed with both Go 1.23 jobs marked failed.
 - Both job records again returned `steps=null` and `logs_url=null`; there is no compiler or test output. Keep this regression unverified rather than attributing the result to source code.
+
+
+## P10-6 — retained ByRef reference identity and lifetime contract
+
+- Clarified that `ArgumentReferenceIdentity` is invocation-scoped alias metadata, not a durable locator for compensation retries.
+- Clarified that a reference retained by a pending compensation task must remain bound to the same logical Host storage location until the task is resolved.
+- Added `TestHostByRefRecoveryUsesRetainedReferenceNotInvocationIdentity`, which changes the invocation identity after enqueue and proves retry continues through the exact retained reference object.
+- Regression: `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31`; contract: `34bcd474fd297204a1dd233c02f5c0f3689069df`.
+- CI validation is pending usable Go 1.23 runner steps and logs.
