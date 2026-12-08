@@ -2287,7 +2287,7 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 			c.removeModuleStaticEnvironmentAliases(environment)
 			continue
 		}
-		err := environment.Close()
+		err := c.closeTrackedEnvironment(environment)
 		seen[environment] = err
 		if err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
@@ -2356,7 +2356,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 				delete(moduleState.staticLocals, key)
 				continue
 			}
-			err := environment.Close()
+			err := c.closeTrackedEnvironment(environment)
 			seen[environment] = err
 			if err != nil {
 				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
