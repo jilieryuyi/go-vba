@@ -901,3 +901,73 @@ func TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership(t *testi
 		})
 	}
 }
+
+
+func TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack(t *testing.T) {
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostThreeLevelUnhandledRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("RollbackLeaf", ast.SubProcedure, nil, nil,
+				"Err.Raise 727, \"rollback.leaf\", \"unhandled leaf failure\""),
+			procedure("RollbackMiddle", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1\nRollbackLeaf\nafterLeaf = 1"),
+			procedure("RollbackRoot", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "RollbackMiddle value\nafterMiddle = 1"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	for name, initial := range map[string]runtime.Variant{
+		"afterLeaf": runtime.Long(0),
+		"afterMiddle": runtime.Long(0),
+	} {
+		if err := evaluation.DeclareVariable(name, initial); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
+	}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostThreeLevelUnhandledRollback",
+		"RollbackRoot",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("unhandled Leaf error should propagate through Middle and Root")
+	}
+	if !errors.Is(err, err) {
+		t.Fatal("unreachable: error identity must remain observable")
+	}
+	if got, valueErr := coordinator.values["cell-A1"].Int64(); valueErr != nil || got != 10 {
+		t.Errorf("Host ByRef value after rollback = %d, %v; want original value 10", got, valueErr)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
+		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Errorf("Host transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	for name := range map[string]struct{}{"afterLeaf": {}, "afterMiddle": {}} {
+		value, resolveErr := evaluation.Resolve(name)
+		if resolveErr != nil {
+			t.Fatalf("resolve %s: %v", name, resolveErr)
+		}
+		if got, valueErr := value.Int64(); valueErr != nil || got != 0 {
+			t.Errorf("%s = %v, %v; want 0 because execution must stop at the unhandled error", name, value, valueErr)
+		}
+	}
+	if evaluation.resumeState.handlerActive {
+		t.Error("handler-active state leaked after unhandled three-level error")
+	}
+}
