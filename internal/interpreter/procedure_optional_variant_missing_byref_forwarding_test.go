@@ -46,8 +46,7 @@ func TestOptionalVariantMissingStorageSurvivesNestedByRefForwarding(t *testing.T
 	}
 
 	if err := ctx.Execute(parseStatementsForContext(
-		"ForwardOptionalMissing\n"+
-			"ForwardOptionalMissing callerValue",
+		"ForwardOptionalMissing",
 	)); err != nil {
 		t.Fatalf("execute nested Optional ByRef calls: %v", err)
 	}
@@ -62,6 +61,16 @@ func TestOptionalVariantMissingStorageSurvivesNestedByRefForwarding(t *testing.T
 		}
 	}
 	callerValue, err := ctx.Evaluate(parseExpressionForContext("callerValue"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := callerValue.Int64(); valueErr != nil || got != 30 {
+		t.Fatalf("callerValue = %v (%v), want 30 after omitted Optional forwarding", callerValue, valueErr)
+	}
+	if err := ctx.Execute(parseStatementsForContext("ForwardOptionalMissing callerValue")); err != nil {
+		t.Fatalf("forward explicitly supplied ByRef variable: %v", err)
+	}
+	callerValue, err = ctx.Evaluate(parseExpressionForContext("callerValue"))
 	if err != nil {
 		t.Fatal(err)
 	}
