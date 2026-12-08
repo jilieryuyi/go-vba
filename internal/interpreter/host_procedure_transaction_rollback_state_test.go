@@ -126,3 +126,59 @@ func TestHostArgumentTransactionRollbackFailureRetainsUnknownPrivateStagingState
 			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation(t *testing.T) {
+	rollbackFailure := errors.New("rollback could not discard staging")
+	firstCloseFailure := errors.New("first Close failed")
+	coordinator := &atomicHostTransactionCoordinator{
+		rollbackErr: rollbackFailure,
+		rollbackPreserveStagingOnFailure: true,
+		closeErrs: []error{firstCloseFailure, nil},
+	}
+	tx := &atomicHostTransaction{
+		owner: coordinator,
+		staged: map[string]runtime.Variant{"cell-A1": runtime.Long(99)},
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: tx,
+		state: hostArgumentTransactionActive,
+	}
+
+	err := scope.finish(errors.New("execution aborted"))
+	if !errors.Is(err, rollbackFailure) || !errors.Is(err, firstCloseFailure) {
+		t.Fatalf("finish error = %v; want Rollback and initial Close failures", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
+	}
+	before := transactionErr.Outcome
+	if before.State != HostArgumentTransactionStateRollbackFailed ||
+		!before.RollbackAttempted || before.RollbackSucceeded ||
+		!before.CloseAttempted || before.CloseSucceeded {
+		t.Fatalf("initial outcome = %#v; want rollback-failed with pending Close", before)
+	}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("expected retry callback after failed Close")
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("completed Close retry must be idempotent: %v", err)
+	}
+	if scope.state != hostArgumentTransactionRollbackFailed ||
+		!errors.Is(scope.rollbackErr, rollbackFailure) {
+		t.Fatalf("Close retry changed Rollback outcome: state=%d rollbackErr=%v", scope.state, scope.rollbackErr)
+	}
+	if coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 2 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 0/1/2",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if len(tx.staged) != 1 {
+		t.Fatalf("Close retry altered unresolved adapter staging: %d entries, want 1", len(tx.staged))
+	}
+}
