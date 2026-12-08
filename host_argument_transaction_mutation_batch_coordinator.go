@@ -14,6 +14,7 @@ type HostArgumentTransactionMutationBatchRecoveryCoordinator struct {
 	manifestStore HostArgumentTransactionMutationBatchManifestStore
 	receiptStore HostArgumentTransactionMutationReceiptStore
 	adapter HostArgumentTransactionMutationAdapter
+	leaseStore HostArgumentTransactionMutationBatchRecoveryLeaseStore
 }
 
 func NewHostArgumentTransactionMutationBatchRecoveryCoordinator(
@@ -30,11 +31,52 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinator(
 	}, nil
 }
 
+// NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore creates a coordinator that
+// serializes recovery for each operation across processes. The lease store must
+// be durable and shared by every process that can mutate the same Host domain.
+func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
+	registry HostArgumentTransactionOperationRegistry,
+	manifestStore HostArgumentTransactionMutationBatchManifestStore,
+	receiptStore HostArgumentTransactionMutationReceiptStore,
+	adapter HostArgumentTransactionMutationAdapter,
+	leaseStore HostArgumentTransactionMutationBatchRecoveryLeaseStore,
+) (*HostArgumentTransactionMutationBatchRecoveryCoordinator, error) {
+	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(registry, manifestStore, receiptStore, adapter)
+	if err != nil { return nil, err }
+	if isNilInterface(leaseStore) { return nil, fmt.Errorf("%w: recovery lease store is required", ErrInvalidHostArgumentTransaction) }
+	coordinator.leaseStore = leaseStore
+	return coordinator, nil
+}
+
+func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) acquireRecoveryLease(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
+	if c.leaseStore == nil { return nil, nil }
+	if err := ctx.Err(); err != nil { return nil, err }
+	lease, err := c.leaseStore.Acquire(ctx, request)
+	if err != nil { return nil, err }
+	if err := ctx.Err(); err != nil {
+		return nil, errors.Join(err, lease.Release())
+	}
+	return lease, nil
+}
+
 // RecoverPreparedBatch resumes mutations in sequence order. The immutable
 // manifest is verified and made durable before any Host mutation is attempted.
 // Only Prepared operations are eligible; CommitDecided/Unknown/terminal
 // operations require their dedicated operation-level recovery path.
 func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPreparedBatch(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutations []HostArgumentTransactionMutation,
+) ([]HostArgumentTransactionMutationReceipt, HostArgumentTransactionMutationBatchAudit, error) {
+	if c == nil { return nil, HostArgumentTransactionMutationBatchAudit{}, fmt.Errorf("%w: batch recovery coordinator is required", ErrInvalidHostArgumentTransaction) }
+	lease, err := c.acquireRecoveryLease(ctx, request)
+	if err != nil { return nil, HostArgumentTransactionMutationBatchAudit{}, err }
+	receipts, audit, recoverErr := c.recoverPreparedBatch(ctx, request, mutations)
+	if lease != nil { recoverErr = errors.Join(recoverErr, lease.Release()) }
+	return receipts, audit, recoverErr
+}
+
+func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recoverPreparedBatch(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
 	mutations []HostArgumentTransactionMutation,
@@ -84,6 +126,18 @@ func joinHostArgumentTransactionMutationBatchErrors(first, second error) error {
 // RecoverPreparedBatch so callers cannot accidentally commit a partial batch.
 // The registry compare-and-transition is the final concurrency gate.
 func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDecision(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+) (HostArgumentTransactionResolution, HostArgumentTransactionMutationBatchAudit, error) {
+	if c == nil { return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, fmt.Errorf("%w: batch recovery coordinator is required", ErrInvalidHostArgumentTransaction) }
+	lease, err := c.acquireRecoveryLease(ctx, request)
+	if err != nil { return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, err }
+	resolution, audit, decisionErr := c.recordCommitDecision(ctx, request)
+	if lease != nil { decisionErr = errors.Join(decisionErr, lease.Release()) }
+	return resolution, audit, decisionErr
+}
+
+func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recordCommitDecision(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
 ) (HostArgumentTransactionResolution, HostArgumentTransactionMutationBatchAudit, error) {
