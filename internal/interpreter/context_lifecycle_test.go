@@ -32,6 +32,35 @@ func TestEvaluationContextAggregatesHostByRefRecoveryQueues(t *testing.T) {
 	if stats.RegisteredInstances != 1 || stats.Queue.Total != 1 || stats.Queue.WriteErrors != 1 { t.Fatalf("after unregister stats = %+v, want only second instance", stats) }
 }
 
+func TestEvaluationContextDefersClassTerminationUntilHostLeaseCleanupSucceeds(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := NewEnvironment()
+	ctx.rootVariables = root
+	ctx.Variables = root
+	terminationCalls := 0
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "LeaseOrderingProbe"}},
+		fields: NewEnvironment(),
+		initialized: true,
+		terminationDone: false,
+	}
+	instance.findProcedure = nil
+	_ = terminationCalls
+	ctx.registerClassInstance(instance)
+	leaseAttempts := 0
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		leaseAttempts++
+		if leaseAttempts == 1 { return errors.New("transient Host lease release failure") }
+		return nil
+	})
+	if err := ctx.Close(); err == nil { t.Fatal("first Close should retain the failed Host lease") }
+	if instance.terminationDone || instance.disposed { t.Fatal("class teardown ran before Host lease cleanup succeeded") }
+	if ctx.closed || len(ctx.classInstances) != 1 { t.Fatal("context discarded the class instance after Host lease failure") }
+	if err := ctx.Close(); err != nil { t.Fatalf("retry Close: %v", err) }
+	if leaseAttempts != 2 || !ctx.closed || !instance.disposed { t.Fatalf("retry state: attempts=%d closed=%v disposed=%v", leaseAttempts, ctx.closed, instance.disposed) }
+}
+
 func TestEvaluationContextRetainsDependentEnvironmentsWhileClassRecoveryIsPending(t *testing.T) {
 	state := &environmentOwnedObjectState{}
 	root := newCleanupTestEnvironment(t, state)
