@@ -1545,3 +1545,59 @@ func TestProjectReferenceResolverResolvesParsedQualifiedTypeReference(t *testing
 	}
 }
 
+
+
+func TestProjectAnalysisResolvesQualifiedTypeInsteadOfSameNamedLocalType(t *testing.T) {
+	library, err := project.New("Library")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = library.AddModule(&ast.Module{
+		Name: "API", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point"},
+		},
+	}, "API.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	consumer, err := project.New("Consumer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil {
+		t.Fatal(err)
+	}
+	_, err = consumer.AddModule(&ast.Module{
+		Name: "Main", Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "Point"},
+		},
+	}, "Main.bas")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, err := analysis.ResolveTypeReference("Main", &ast.TypeReference{Name: "Point"})
+	if err != nil {
+		t.Fatalf("resolve local Point: %v", err)
+	}
+	if local.ProjectIdentity != consumer.Identity() {
+		t.Fatalf("unqualified Point resolved to project %q, want consumer %q", local.ProjectIdentity, consumer.Identity())
+	}
+
+	qualified, err := analysis.ResolveTypeReference("Main", &ast.TypeReference{
+		Name: "Point", ProjectAliases: []string{"LibAlias"},
+	})
+	if err != nil {
+		t.Fatalf("resolve qualified LibAlias.Point: %v", err)
+	}
+	if qualified.ProjectIdentity != library.Identity() || qualified.ModuleName != "API" {
+		t.Fatalf("qualified Point = %#v, want Library.API.Point identity", qualified)
+	}
+}
