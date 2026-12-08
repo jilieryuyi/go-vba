@@ -3724,6 +3724,85 @@ func TestIndexedPropertyValidGetLetAcceptsPositionalAndNamedArguments(t *testing
 	}
 }
 
+type indexedPropertyEvaluationOrderHost struct {
+	sequence []int64
+	getIndices [][]int64
+	putIndices [][]int64
+	putValues []int64
+}
+
+func (*indexedPropertyEvaluationOrderHost) VBATypeName() string { return "IIndexedPropertyEvaluationOrderHost" }
+
+func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	switch strings.ToLower(request.MemberName) {
+	case "nextindex":
+		if request.InvokeKind != runtime.DispatchInvokeMethod || len(request.Arguments) != 1 {
+			return runtime.Variant{}, fmt.Errorf("NextIndex expects one marker argument")
+		}
+		marker, err := request.Arguments[0].Value.Int64()
+		if err != nil { return runtime.Variant{}, err }
+		host.sequence = append(host.sequence, marker)
+		return runtime.Long(marker * 10), nil
+	case "item":
+		indices := make([]int64, 0, 2)
+		for i := 0; i < len(request.Arguments) && i < 2; i++ {
+			value, err := request.Arguments[i].Value.Int64()
+			if err != nil { return runtime.Variant{}, err }
+			indices = append(indices, value)
+		}
+		switch request.InvokeKind {
+		case runtime.DispatchInvokePropertyGet:
+			host.getIndices = append(host.getIndices, indices)
+			return runtime.Long(77), nil
+		case runtime.DispatchInvokePropertyPut:
+			host.putIndices = append(host.putIndices, indices)
+			if len(request.Arguments) < 3 { return runtime.Variant{}, fmt.Errorf("Item Put requires index and value arguments") }
+			value, err := request.Arguments[len(request.Arguments)-1].Value.Int64()
+			if err != nil { return runtime.Variant{}, err }
+			host.putValues = append(host.putValues, value)
+			return runtime.Empty(), nil
+		}
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+func TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder(t *testing.T) {
+	host := &indexedPropertyEvaluationOrderHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INDEXED-PROPERTY-EVALUATION-ORDER}", Version: "1.0", LCID: "0"},
+		Name: "IndexedPropertyEvaluationOrder",
+		Types: []typelib.Type{{Name: "IIndexedPropertyEvaluationOrderHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "NextIndex", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "marker", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v", member.Name, err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("host.Item(host.NextIndex(1), host.NextIndex(2)) = 99")); err != nil {
+		t.Fatalf("assign indexed Property Put: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Item(host.NextIndex(3), host.NextIndex(4))")); err != nil {
+		t.Fatalf("read indexed Property Get: %v", err)
+	}
+	wantSequence := []int64{1, 2, 3, 4}
+	if len(host.sequence) != len(wantSequence) { t.Fatalf("index expression evaluations = %v, want %v", host.sequence, wantSequence) }
+	for i, want := range wantSequence { if host.sequence[i] != want { t.Fatalf("evaluation order = %v, want %v", host.sequence, wantSequence) } }
+	if len(host.putIndices) != 1 || len(host.putIndices[0]) != 2 || host.putIndices[0][0] != 10 || host.putIndices[0][1] != 20 {
+		t.Fatalf("Property Put index arguments = %v, want [[10 20]]", host.putIndices)
+	}
+	if len(host.getIndices) != 1 || len(host.getIndices[0]) != 2 || host.getIndices[0][0] != 30 || host.getIndices[0][1] != 40 {
+		t.Fatalf("Property Get index arguments = %v, want [[30 40]]", host.getIndices)
+	}
+	if len(host.putValues) != 1 || host.putValues[0] != 99 { t.Fatalf("Property Put values = %v, want [99]", host.putValues) }
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
+
 func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
 	makeParameter := func(name, typeName string, passing ast.PassingMode, optional bool) *ast.Parameter {
 		return &ast.Parameter{Name: name, Type: &ast.TypeReference{Name: typeName}, Passing: passing, Optional: optional}
