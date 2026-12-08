@@ -1,3 +1,10 @@
+## P10-3 scope clarification
+
+- Returned-value writeback currently supports scalar Variant subtypes that implement `Variant.Equal`. Composite/object values are intentionally not guessed or deep-compared; Hosts must write them directly through the supplied reference. Full composite and typed ByRef validation remains open.
+- Latest code commit: `16846d70aed4e04102fa6a054c2829a1c74546fb`.
+
+---
+
 ## 2026-12-08 continuation — Default-member ByRef index references (P10-3 first slice)
 
 - Added optional `runtime.DefaultMemberInvokerWithArgumentReferences`; the legacy invocation interfaces remain intact.
