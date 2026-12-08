@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — later Host ByRef getter failure under Resume Next
+
+- Added `TestByRefHostPropertyLaterGetterFailureRespectsCallerResumeNext` in `internal/interpreter/host_property_byref_later_getter_resume_next_test.go`.
+- The first ByRef Host property is captured successfully; evaluation of the second Host Property Get fails. The caller's `On Error Resume Next` must catch that failure at the call statement and continue.
+- The regression asserts the callee body never runs, the first captured Host property remains unchanged (no partial write-back), each getter executes exactly once, no setter executes, `Err.Number` is non-zero, and interpreter call/execution frames are restored.
+- Commits: `4ab483fd` (initial test), `c9fc8d9d` (avoid assuming a specific Host error number).
+- Validation is pending. No Go test result is claimed because the available GitHub Actions runs have failed before runner allocation and expose no step logs.
+
+---
 ## 2026-12-08 continuation — Host Property Get read count
 
 - Added `TestByRefHostPropertyGetterIsNotRepeatedDuringArgumentBinding` in `internal/interpreter/host_member_test.go`.
