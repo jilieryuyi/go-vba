@@ -56,6 +56,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Environment dispatch integration status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_DISPATCH_INTEGRATION.md) | Verify interpreter variable references reach external dispatch requests |
+| [Environment dispatch integration plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_ENVIRONMENT_DISPATCH_INTEGRATION.md) | Remaining end-to-end dispatch and lifecycle tests |
+
 | [Interpreter dispatch-reference status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_INTERPRETER_DISPATCH_REFERENCE.md) | Bridge interpreter variable cells into host-neutral ByRef dispatch |
 | [Interpreter dispatch-reference plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_INTERPRETER_DISPATCH_REFERENCE.md) | Remaining concurrency and native-adapter integration work |
 
