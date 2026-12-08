@@ -102,6 +102,14 @@ type HostByRefCompensationQueueStats struct {
 	Panics int
 }
 
+// HostByRefContextRecoveryStats aggregates recovery queues for instances still owned by an EvaluationContext.
+// Instance counts describe the context registry; Queue is the sum of retained task snapshots.
+type HostByRefContextRecoveryStats struct {
+	RegisteredInstances int
+	InstancesWithPendingRecovery int
+	Queue HostByRefCompensationQueueStats
+}
+
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
 // Task IDs are unique within one class instance's lifetime.
 type HostByRefCompensationTask struct {
