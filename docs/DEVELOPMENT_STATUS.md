@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Dispose versus active ByRef recovery
+
+- Extended `class_dispose_waits_for_byref_recovery_test.go` with a deterministic blocking Host reference.
+- The test holds a recovery callback in flight while Dispose runs concurrently; Dispose must return `ErrClassInstanceByRefRecoveryInProgress` and preserve the instance fields and lifecycle state.
+- After the callback resumes and recovery completes, Dispose must succeed.
+- Test commit: `2cc2c34`.
+- Runtime implementation unchanged: this adds regression coverage for the existing recovery-active shutdown guard.
+- Test execution remains unverified; recent Actions runs have not exposed Go test step logs.
+
+---
+
 ## 2026-12-09 continuation — Class disposal waits for Host ByRef recovery
 
 - Added `class_dispose_waits_for_byref_recovery_test.go` to verify the disposal barrier when an instance owns a retained Host ByRef compensation.
