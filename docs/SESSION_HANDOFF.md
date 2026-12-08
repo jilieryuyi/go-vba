@@ -1,3 +1,14 @@
+## Latest continuation — rejected ReDim Preserve with duplicate ByRef aliases
+
+- Added `TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
+- The test passes the same dynamic array to two ByRef parameters, attempts an invalid `ReDim Preserve` that changes the first dimension, handles the runtime error with `On Error Resume Next`, and checks through the surviving alias that the original element and upper bound remain intact.
+- Expected combined result: `141` (retained element value 41 plus original upper bound 1 multiplied by 100).
+- Commits: `0d344707` (test), `25890bef` (devlog).
+- Validation: no local Go execution is available in this repository-editing pass. No formatting, focused test, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: validate this regression on actual runners; then add a multi-target failed commit case where one target is an aliased array and a later target rejects the transaction, verifying reverse-order compensation and alias visibility.
+
+---
+
 ## Validation update — duplicate ByRef Preserve coverage
 
 - Push workflow #15911 for handoff commit `7bc9372c` completed with failure in both Go 1.23 and Windows native Automation jobs.
