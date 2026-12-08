@@ -1711,3 +1711,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `7af53d561601a22e2d89f638559d5e281f7a744b`; devlog `1eb921ca190f88562a121d12f3ee5736daec47c6`; status/plan/README updates `01038737c576c27351bace5f2af5dbbfffdf7896`, `fd4d3c79ac185973936e352d64e97bcfd351f1ea`, `8c50bd69950a88e21acc112a086e0885e005b435`.
 - Go formatting and test execution remain unverified; do not claim test success until Actions allocates a runner and executes the jobs.
 - Next: audit Host adapter fencing-token enforcement and the interaction between recovery lease epochs, mutation receipts, and registry epochs; add an integration test that proves a stale token is rejected at the Host boundary, not only at the registry.
+
+
+## Latest safety correction — Host-boundary fencing for commit recovery (2026-12-08)
+
+- Review found that registry fencing alone cannot prevent a stale publisher from performing an external Host write before its later registry transition is rejected. The lease-aware API was tightened rather than leaving this as a prose-only caveat.
+- Added `HostArgumentTransactionFencedRecoveryPublishFunc` to pass the ownership token and fencing epoch into the Host callback. `RecoverCommitDecisionWithLease` now requires active lease validation and durable high-water lookup, checks both before Host publication, publishes the epoch to the fenced registry, and keeps exact-epoch state transitions.
+- The Host callback must atomically enforce token/epoch at the actual Host mutation boundary and remain idempotent by OperationID. Preflight validation is not sufficient because ownership may change before the Host write.
+- Updated `host_argument_transaction_recovery_coordinator_lease_test.go` for the fenced callback contract. Updated the cross-handle handoff test so the delayed epoch-1 Host write checks its now-invalid token and is rejected after epoch 2 is active.
+- Commits: implementation `d931ac201b7372a1dee0ce765f41c5d450d823ce`; API test updates `44289d29462ede762ec54bf56ffe19e0705123b9`; Host-boundary handoff test `1d53233da1c2bf7aef315a3e174123e220bb7455`; updated original devlog `12f001c32892dd8096d2beb1db6805fb873a9034`; new safety devlog `37bfc9aea8649fe48bca416a645e1ab9bb1d178b`; status/plan/README `86cbdb9c245b814d2e7e6d3f1ad160ee0d7c87d1`, `3c4f2a0dc0eb35bf879afc51a4a53c4411656b54`, `85a172b60c5dfbc5a50fd7970611155293905d43`.
+- The previous owner-handoff CI run failed before runner allocation (runner_id 0, empty steps). Re-run the focused tests once Actions can allocate a runner; no test pass is claimed.
+- Next: review the actual Host adapter implementations and introduce a reusable fenced recovery adapter contract/test fixture so individual Host integrations cannot accidentally ignore the token/epoch arguments.
