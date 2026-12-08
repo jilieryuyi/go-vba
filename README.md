@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [WAL recovery owner handoff](docs/DEVLOG_2026-12-08_WAL_RECOVERY_OWNER_HANDOFF.md) | Cross-handle epoch handoff and delayed stale-worker rejection |
+
 | [Lease-fenced commit recovery](docs/DEVLOG_2026-12-08_LEASE_FENCED_RECOVERY.md) | Lease acquisition, fencing epoch publication, and guarded recovery transitions |
 
 | [Fencing epoch publication contract](docs/DEVLOG_2026-12-08_FENCING_EPOCH_PUBLICATION.md) | Monotonic epoch publication and exact published-owner validation across registry implementations |
