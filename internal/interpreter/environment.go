@@ -828,7 +828,7 @@ func (e *Environment) retainLValueSnapshots(values []runtime.Variant, registry *
 	}
 	tokens := make([]*CleanupDependencyToken, 0, len(values))
 	for range values {
-		token, err := e.cleanupDependencies.Register("environment:lvalue-snapshot")
+		token, err := e.cleanupDependencies.Register(cleanupOwnerEnvironmentLValue)
 		if err != nil {
 			for _, registered := range tokens {
 				registered.Complete()
