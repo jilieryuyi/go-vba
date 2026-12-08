@@ -121,3 +121,42 @@ func TestExternalPropertyReferenceIdentityForMultiArgumentNamedIndexedHostMember
 		t.Fatal("different named index argument names must not share storage identity")
 	}
 }
+
+type comparableValueHostObject struct {
+	Value int
+}
+
+type identifiedValueHostObject struct {
+	ID string
+}
+
+func (object identifiedValueHostObject) HostObjectIdentity() string {
+	return object.ID
+}
+
+func TestExternalPropertyReferenceIdentityDoesNotUseComparableValueEquality(t *testing.T) {
+	firstReceiver := runtime.Object(comparableValueHostObject{Value: 7})
+	secondReceiver := runtime.Object(comparableValueHostObject{Value: 7})
+	if identity := externalPropertyReferenceIdentity(firstReceiver, nil, "Value", nil); identity != nil {
+		t.Fatalf("value-backed comparable receiver identity = %#v, want nil without explicit identity", identity)
+	}
+	if identity := externalPropertyReferenceIdentity(secondReceiver, nil, "Value", nil); identity != nil {
+		t.Fatalf("second value-backed receiver identity = %#v, want nil without explicit identity", identity)
+	}
+}
+
+func TestExternalPropertyReferenceIdentityUsesExplicitIdentityForComparableValueReceiver(t *testing.T) {
+	firstReceiver := runtime.Object(identifiedValueHostObject{ID: "value-host-1"})
+	repeatedReceiver := runtime.Object(identifiedValueHostObject{ID: "value-host-1"})
+	otherReceiver := runtime.Object(identifiedValueHostObject{ID: "value-host-2"})
+
+	first := externalPropertyReferenceIdentity(firstReceiver, nil, "Value", nil)
+	repeated := externalPropertyReferenceIdentity(repeatedReceiver, nil, "value", nil)
+	other := externalPropertyReferenceIdentity(otherReceiver, nil, "Value", nil)
+	if first == nil || first != repeated {
+		t.Fatalf("same explicit value-backed Host identity should alias: %#v / %#v", first, repeated)
+	}
+	if first == other {
+		t.Fatal("distinct explicit value-backed Host identities must not alias")
+	}
+}
