@@ -95,3 +95,12 @@ Date: 2026-12-09
 - [ ] Extend explicit dependency edges to Static/frame/Variant/l-value prerequisites and independent branches.
 - [ ] Replace conservative ancestor/global barriers only after dependency graph coverage and race/reentrancy tests.
 - [ ] Run gofmt, focused tests, full suite, race, vet, and Windows Automation validation.
+
+
+## P10-18 continuation — Static Environment token reuse
+
+- [x] Centralize Context-owned Environment closure in `closeTrackedEnvironment`; one Environment pointer maps to one stable token across every teardown entry point.
+- [x] Route both module Static reset APIs through the tracked close helper, so a failed Static release retains the same token that Context.Close observes later.
+- [x] Add a regression test asserting token retention after failed Static reset and completion/removal after retry.
+- [ ] Add explicit typed edges for Frame → LValue and Variant → Host Lease; current Environment token is an ownership/liveness gate, not yet a complete dependency graph.
+- [ ] Obtain actionable CI diagnostics. The failed run currently exposes no job step summaries or uploaded artifacts through the GitHub Actions API.
