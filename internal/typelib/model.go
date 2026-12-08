@@ -381,11 +381,11 @@ func (l *Library) Validate() error {
 			}
 		}
 		if typ.BaseTypeLibrary != nil {
-			if typ.Kind != KindAlias {
-				return fmt.Errorf("type library %q type %q declares an external base library but is not an alias", l.Name, name)
+			if typ.Kind != KindAlias && typ.Kind != KindInterface && typ.Kind != KindDispatch {
+				return fmt.Errorf("type library %q type %q declares an external base library but kind %q cannot have an external base", l.Name, name, typ.Kind)
 			}
 			if _, declared := seenReferences[typ.BaseTypeLibrary.Key()]; !declared {
-				return fmt.Errorf("type library %q alias %q references undeclared type library %q", l.Name, name, typ.BaseTypeLibrary.Key())
+				return fmt.Errorf("type library %q type %q references undeclared base type library %q", l.Name, name, typ.BaseTypeLibrary.Key())
 			}
 		}
 		if typ.DefaultInterfaceRef != nil {
