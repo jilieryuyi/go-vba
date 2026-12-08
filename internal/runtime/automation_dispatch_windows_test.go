@@ -1316,3 +1316,27 @@ func TestNativeDISPPARAMSContainsExternalCellWritePanic(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBuildNativeDISPPARAMSRejectsMissingByRefBeforeNativeAllocation(t *testing.T) {
+	reference := &nativeDispatchByRefTestReference{value: Long(73)}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "optional", Value: Missing(), Missing: true, Optional: true,
+			ByReference: true, Reference: reference, AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	if _, err := BuildNativeAutomationDispatchParameters(call, &scope); err == nil {
+		t.Fatal("native DISPPARAMS accepted Missing Optional ByRef storage")
+	}
+	if reference.writes != 0 {
+		t.Fatalf("invalid Missing argument caused %d caller write(s)", reference.writes)
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 73 {
+		t.Fatalf("caller storage changed: value=%d err=%v", got, err)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatalf("empty scope cleanup: %v", err)
+	}
+}
+
