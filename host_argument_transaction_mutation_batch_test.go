@@ -13,6 +13,7 @@ type batchMutationTestAdapter struct {
 	attempts map[uint64]int
 	failOnce map[uint64]bool
 	leaseEpochs []uint64
+	acceptedEpochs map[string]uint64
 }
 
 func (a *batchMutationTestAdapter) ObserveMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
@@ -40,6 +41,10 @@ func (a *batchMutationTestAdapter) ApplyMutation(_ context.Context, _ HostArgume
 
 func (a *batchMutationTestAdapter) ApplyMutationWithFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, epoch uint64) error {
 	if epoch == 0 { return ErrInvalidHostArgumentTransaction }
+	key := request.DomainIdentity + "\x00" + string(request.OperationID)
+	if a.acceptedEpochs == nil { a.acceptedEpochs = make(map[string]uint64) }
+	if epoch < a.acceptedEpochs[key] { return ErrHostArgumentTransactionMutationStaleFencingEpoch }
+	if epoch > a.acceptedEpochs[key] { a.acceptedEpochs[key] = epoch }
 	a.leaseEpochs = append(a.leaseEpochs, epoch)
 	return a.ApplyMutation(ctx, request, mutation)
 }
@@ -174,4 +179,15 @@ func TestMutationBatchResumesAfterInterruptedStepWithoutReapplyingCompletedSteps
 			t.Fatalf("resumed receipt not Applied: %+v", receipt)
 		}
 	}
+}
+
+func TestBatchMutationHostAdapterRejectsDelayedStaleEpoch(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "host-rejects-stale-epoch")
+	mutation := newBatchMutation(1, "before", "after")
+	adapter := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore}}
+	if err := adapter.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 9); err != nil { t.Fatal(err) }
+	if err := adapter.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 8); !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("stale epoch apply error=%v; want stale fencing rejection", err)
+	}
+	if adapter.attempts[1] != 1 { t.Fatalf("stale epoch reached mutation body: attempts=%d", adapter.attempts[1]) }
 }
