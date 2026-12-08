@@ -1,3 +1,12 @@
+## 2026-12-08 follow-up — successful Rollback releases operation reservation
+
+- Refined the reference operation ledger with an explicit aborted state. Only a successful Rollback releases the reservation for a same-ID/same-fingerprint retry; unknown outcomes remain blocked.
+- Added `TestHostOperationContractSuccessfulRollbackReleasesReservationForRetry`.
+- Commit: `0d461e7bd7cf8c0efd9c130374ac9c5f6040121c`; conformance clarification: `52b3a1f534a605899efe00d019fdbed8d5f8c3ac`; devlog follow-up: `41754064c08f6a2d9969e22cf75d3caf1f6d2b24`.
+- CI run #15473 completed with both Go 1.23 and Windows native Automation jobs marked failed, but GitHub exposed no steps or logs. The cause is unknown; no test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — recoverable operation reservation
 
 - Added reference runtime contract tests for durable OperationID reservation: one execution owner, duplicate in-progress rejection, fingerprint mismatch rejection, completed-operation rejection, and unknown-outcome rejection.
