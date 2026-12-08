@@ -23,6 +23,15 @@ type HostArgumentTransactionMutationAdapter interface {
 	ApplyMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) error
 }
 
+// HostArgumentTransactionFencedMutationAdapter is an opt-in stronger Host
+// boundary. ApplyMutationWithLeaseToken must atomically verify that token is
+// still the active owner for this operation at the mutation target, then
+// perform the compare-and-apply. A coordinator-side check alone is insufficient.
+type HostArgumentTransactionFencedMutationAdapter interface {
+	HostArgumentTransactionMutationAdapter
+	ApplyMutationWithLeaseToken(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, string) error
+}
+
 
 // HostArgumentTransactionMutationIdempotencyKey returns the stable key that a
 // Host adapter should pass to its own mutation/idempotency facility. The key
