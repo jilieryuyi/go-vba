@@ -63,6 +63,9 @@ func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecis
 		return current, fmt.Errorf("%w: recovery requires CommitDecided or Unknown with a recorded commit decision; got %q", ErrInvalidHostArgumentTransactionState, current.State)
 	}
 
+	if err := ctx.Err(); err != nil {
+		return current, err
+	}
 	resultToken, publishErr := callHostArgumentTransactionRecoveryPublish(publish, ctx, request)
 	if publishErr != nil {
 		if current.State == HostArgumentTransactionResolutionCommitDecided {
