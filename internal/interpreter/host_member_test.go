@@ -5925,6 +5925,7 @@ type retryableHostByRefReference struct {
 	identity string
 	value runtime.Variant
 	failures map[int]error
+	panics map[int]any
 	writes int
 }
 
@@ -5933,6 +5934,7 @@ func (r *retryableHostByRefReference) Read() (runtime.Variant, error) {
 }
 func (r *retryableHostByRefReference) Write(value runtime.Variant) error {
 	r.writes++
+	if panicValue, ok := r.panics[r.writes]; ok { panic(panicValue) }
 	if err := r.failures[r.writes]; err != nil { return err }
 	r.value = value.Clone()
 	return nil
@@ -6083,6 +6085,73 @@ func TestHostClassByRefMultipleCompensationsRemainRetryableAcrossFailures(t *tes
 		if got, valueErr := item.ref.value.Int64(); valueErr != nil || got != item.want {
 			t.Errorf("%s after recovery = %d (%v), want %d", item.name, got, valueErr, item.want)
 		}
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
+
+
+func TestHostClassByRefCompensationRetryContainsCallbackPanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "PanicRetryHostByRef", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "UpdateBoth",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = second + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New PanicRetryHostByRef"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("class object = %T, want *classInstance", object) }
+
+	commitErr := errors.New("second commit rejected")
+	callbackPanic := errors.New("temporary Host callback panic")
+	first := &retryableHostByRefReference{
+		identity: "panic-retry-first", value: runtime.Long(10),
+		failures: map[int]error{2: errors.New("initial restore failed")},
+		panics: map[int]any{3: callbackPanic},
+	}
+	second := &retryableHostByRefReference{
+		identity: "panic-retry-second", value: runtime.Long(20),
+		failures: map[int]error{1: commitErr},
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("UpdateBoth", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if !errors.Is(err, commitErr) { t.Fatalf("initial writeback error = %v, want commit error", err) }
+	if got := instance.PendingHostByRefCompensations(); got != 1 {
+		t.Fatalf("pending before retry = %d, want 1", got)
+	}
+	retryErr := instance.RetryHostByRefCompensation()
+	var panicErr *HostByRefCompensationPanicError
+	if !errors.As(retryErr, &panicErr) {
+		t.Fatalf("retry error = %T (%v), want HostByRefCompensationPanicError", retryErr, retryErr)
+	}
+	if panicErr.ArgumentIndex != 1 || panicErr.PanicValue != callbackPanic {
+		t.Fatalf("panic error = %+v, want argument 1 and original panic value", panicErr)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 1 {
+		t.Fatalf("pending after callback panic = %d, want retained 1", got)
+	}
+	if retryErr := instance.RetryHostByRefCompensation(); retryErr != nil {
+		t.Fatalf("retry after callback panic: %v", retryErr)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending after successful retry = %d, want 0", got)
+	}
+	if got, valueErr := first.value.Int64(); valueErr != nil || got != 10 {
+		t.Fatalf("first destination after retry = %d (%v), want 10", got, valueErr)
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
