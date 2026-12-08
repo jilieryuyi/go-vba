@@ -308,19 +308,30 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 		if argument == nil || argument.Value == nil { return nil, nil, fmt.Errorf("%w: default-member argument %d is invalid", ErrUnsupportedArgument, i+1) }
 		var value runtime.Variant
 		var reference runtime.ArgumentReference
-		if identifier, ok := argument.Value.(*ast.IdentifierExpression); ok && identifier != nil {
-			if cell, err := c.findVisibleVariable(identifier.Name); err == nil {
+		switch node := argument.Value.(type) {
+		case *ast.IdentifierExpression:
+			if node == nil { return nil, nil, fmt.Errorf("%w: default-member argument %d is invalid", ErrUnsupportedArgument, i+1) }
+			if cell, lookupErr := c.findVisibleVariable(node.Name); lookupErr == nil {
 				value, err = cell.currentValue()
 				if err != nil { return nil, nil, err }
 				if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
-			} else if !errors.Is(err, ErrUnknownVariable) {
-				return nil, nil, err
+			} else if !errors.Is(lookupErr, ErrUnknownVariable) {
+				return nil, nil, lookupErr
 			} else {
 				value, err = c.Evaluate(argument.Value)
 				if err != nil { return nil, nil, err }
 			}
-		} else {
-			var err error
+		case *ast.MemberExpression, *ast.IndexExpression:
+			// Member and explicit index expressions are stable assignable
+			// locations. Resolve them once so a default-member ByRef argument
+			// can write through the original property/array storage instead
+			// of receiving a detached value snapshot.
+			cell, resolveErr := c.resolveLValue(argument.Value)
+			if resolveErr != nil { return nil, nil, resolveErr }
+			value, err = cell.currentValue()
+			if err != nil { return nil, nil, err }
+			if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
+		default:
 			value, err = c.Evaluate(argument.Value)
 			if err != nil { return nil, nil, err }
 		}
