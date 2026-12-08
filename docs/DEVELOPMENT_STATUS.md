@@ -18234,3 +18234,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Expected semantics: the Host's first write remains visible (7 → 17); the second argument is unchanged by the failed callback but later VBA code advances it (20 → 21); Err metadata remains 4605 / `Document is locked` / `Office.Document.Update`.
 - The repository already has an explicit opt-in `HostArgumentTransactionCoordinator` / `HostArgumentTransaction` contract with atomic Commit, Rollback, conflict, and unknown-outcome semantics. This batch deliberately adds no duplicate transaction abstraction; follow-up work should strengthen end-to-end interpreter tests of that existing capability.
 - Test is committed but not executed. Latest GitHub Actions jobs have no step/log payload, so no pass/fail conclusion about the Go source can be drawn.
+
+
+## 2026-12-09 continuation — GoTo handler recovery after partial Host default-member failure
+
+- Added `TestHostDefaultMemberPartialByRefFailureGoToHandlerResumesNextAndPreservesErr` in `internal/interpreter/host_member_test.go` (test commit `dc9d384db449b513ee9d288977d38e16d603edec`).
+- The Host callback writes the first ByRef argument (7 → 17), then returns HostError 4605 before touching the second. VBA catches it with `On Error GoTo Handler`, captures Err number/description/source, executes `Resume Next`, and increments the second argument (20 → 21).
+- The test also asserts the error-handler activation is cleared after recovery. This complements the earlier direct `On Error Resume Next` case with the label-handler path.
+- The test is committed but not executed; no successful Go runner output is available in this session. No build, gofmt, race, vet, or Windows Automation pass is claimed.
