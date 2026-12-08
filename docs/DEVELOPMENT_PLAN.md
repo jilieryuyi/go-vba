@@ -6296,3 +6296,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert omitted default storage remains local and explicit caller storage is updated.
 - [x] Assert Resume Next continuation, Err.Number, procedure-frame restoration, and handler-state isolation.
 - [ ] Execute focused tests and the full Go 1.23 Linux/Windows suites on a functioning runner.
+
+
+## 2026-12-08 — Property Get/Set accessor-owned handler coverage
+
+- [x] Add Property Get and Property Set tests with accessor-local `On Error GoTo` handlers around nested Optional Variant ByRef mutation followed by error 723.
+- [x] Verify Resume Next, default-local storage, explicit caller write-through, and handler/frame cleanup.
+- [ ] Execute focused tests and the complete Go 1.23 Linux/Windows suites on a functioning runner.
