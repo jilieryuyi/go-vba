@@ -886,3 +886,16 @@ func TestVBASwitchIntrinsic(t *testing.T) {
 		t.Fatal("Switch must evaluate later test/value arguments before selecting")
 	}
 }
+
+
+func TestRegisteredInterpreterBuiltinsAreInSemanticCatalog(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if len(ctx.builtinFunctions) == 0 {
+		t.Fatal("expected interpreter built-ins to be registered")
+	}
+	for name := range ctx.builtinFunctions {
+		if !semantic.IsVBABuiltin(name) {
+			t.Errorf("interpreter registers %q but semantic built-in catalog does not recognize it", name)
+		}
+	}
+}
