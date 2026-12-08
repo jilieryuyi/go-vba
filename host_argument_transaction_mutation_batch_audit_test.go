@@ -1,0 +1,78 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+)
+
+func TestAuditMutationBatchReportsCommittedWithMissingReceiptsAsInconsistent(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "batch-audit-committed-incomplete")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted, "published"); err != nil {
+		t.Fatal(err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutations := []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before-one", "after-one"),
+		newBatchMutation(2, "before-two", "after-two", 1),
+	}
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, mutations)
+	if err != nil { t.Fatal(err) }
+	if err := manifestStore.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
+
+	audit, err := AuditHostArgumentTransactionMutationBatch(ctx, registry, manifestStore, receiptStore, request)
+	if !errors.Is(err, ErrHostArgumentTransactionMutationBatchInconsistent) {
+		t.Fatalf("audit error=%v; want inconsistent batch", err)
+	}
+	if audit.Status != HostArgumentTransactionMutationBatchAuditInconsistent ||
+		audit.Resolution.State != HostArgumentTransactionResolutionCommitted ||
+		audit.Progress.Missing != 2 || len(audit.Findings) == 0 {
+		t.Fatalf("audit report=%+v", audit)
+	}
+}
+
+func TestAuditMutationBatchReportsIncompleteWithoutChangingState(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "batch-audit-incomplete")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutations := []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")}
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, mutations)
+	if err != nil { t.Fatal(err) }
+	if err := manifestStore.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
+
+	audit, err := AuditHostArgumentTransactionMutationBatch(ctx, registry, manifestStore, receiptStore, request)
+	if err != nil { t.Fatal(err) }
+	if audit.Status != HostArgumentTransactionMutationBatchAuditIncomplete ||
+		audit.Resolution.State != HostArgumentTransactionResolutionPrepared ||
+		audit.Progress.Missing != 1 {
+		t.Fatalf("audit report=%+v", audit)
+	}
+	after, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil { t.Fatal(err) }
+	if after.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("audit mutated registry state to %q", after.State)
+	}
+}
