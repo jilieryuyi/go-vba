@@ -1,3 +1,9 @@
+## 2026-12-08 — Named/reordered nested Property Set ByRef aliases
+
+- [x] Cover duplicate ByRef actuals supplied in reverse named order to an indexed Property Set and forwarded again in reverse named order through another procedure frame.
+- [ ] Inspect argument binding plan/preflight/slot implementation for gaps exposed by the accumulated matrix.
+- [ ] Obtain runner-backed formatting, compile, focused/full tests, race, vet, and Windows Automation results.
+
 ## 2026-12-08 — Parenthesized ByRef boundary in nested Property Set
 
 - [x] Verify a parenthesized indexed actual remains a temporary through nested Property Set forwarding while an unparenthesized actual remains a caller alias; caller Resume Next must retain only the true ByRef write.
