@@ -1101,9 +1101,14 @@ func TestHostTransactionReturnedCleanupErrorsPreserveOriginalVBAMetadata(t *test
 		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
 	}
 	outcome := transactionErr.Outcome
-	if outcome.State != HostArgumentTransactionStateRollbackFailed ||
-		!errors.Is(outcome.PrimaryError, err) && outcome.PrimaryError == nil {
+	if outcome.State != HostArgumentTransactionStateRollbackFailed || outcome.PrimaryError == nil {
 		t.Errorf("transaction outcome = %#v; want primary error and failed rollback", outcome)
+	}
+	primary := MapExecutionError(outcome.PrimaryError)
+	if primary == nil || primary.Number != 729 ||
+		primary.Source != "vba.returned.cleanup" ||
+		primary.Description != "primary returned-cleanup failure" {
+		t.Errorf("structured primary error metadata = %#v", primary)
 	}
 	if !errors.Is(outcome.RollbackError, rollbackFailure) ||
 		!errors.Is(outcome.CloseError, closeFailure) ||
