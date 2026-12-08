@@ -58,7 +58,12 @@ func TestFileMutationReceiptStoreDirectorySyncFailureIsObservableAfterPublicatio
 	}
 	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
 	injected := errors.New("injected directory sync failure")
-	store.syncDirectory = func(string) error { return injected }
+	syncCalls := 0
+	store.syncDirectory = func(string) error {
+		syncCalls++
+		if syncCalls == 1 { return injected }
+		return nil
+	}
 
 	if err := store.Save(context.Background(), request, receipt); !errors.Is(err, injected) {
 		t.Fatalf("Save error = %v, want injected directory sync error", err)
@@ -73,6 +78,9 @@ func TestFileMutationReceiptStoreDirectorySyncFailureIsObservableAfterPublicatio
 		t.Fatalf("published receipt = %+v, want %+v", got, receipt)
 	}
 	if err := store.Save(context.Background(), request, receipt); err != nil {
-		t.Fatalf("identical retry should be idempotent after reload: %v", err)
+		t.Fatalf("identical retry should complete directory sync: %v", err)
+	}
+	if syncCalls != 2 {
+		t.Fatalf("directory sync calls = %d, want 2 (initial failure and retry)", syncCalls)
 	}
 }
