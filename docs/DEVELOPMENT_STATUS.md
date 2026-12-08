@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Class_Terminate cleanup ownership handoff
+
+- Added an integration regression for Host cleanup obligations registered by `Class_Terminate`, after the context's initial Host cleanup phase has already completed.
+- The test verifies that Close does not discard newly transferred cleanup work, that a failed subsequent release remains retryable, and that `Class_Terminate` is not replayed while the Host cleanup is retried.
+- Three Close attempts model the handoff, the injected release failure, and final successful teardown.
+- Test commit: `13e5ec6`.
+- Go test execution remains unverified because the current Actions jobs complete without step details (`steps=null`).
+
+---
+
 ## 2026-12-09 continuation — End-to-end retryable Session teardown
 
 - Extended `TestHostArgumentLeaseReleaseIsRetriedDuringContextClose` to inject two consecutive Host lease-release failures: one at invocation unwind and one during the first `EvaluationContext.Close`.
