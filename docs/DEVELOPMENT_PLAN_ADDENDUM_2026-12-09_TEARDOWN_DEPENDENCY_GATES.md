@@ -51,3 +51,5 @@ Date: 2026-12-09
 - [ ] Define explicit ownership/dependency tokens where a callback can outlive its source Environment.
 - [ ] Replace conservative global phase barriers with precise dependency-aware scheduling where safe.
 - [ ] Add invariant tests proving no dependent owner is released while a token remains outstanding.
+
+- [x] Add LValue -> Frame back-edge regression to verify the final all-queue barrier.
