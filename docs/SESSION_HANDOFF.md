@@ -2520,3 +2520,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Workflow run `48126255725` for test commit `d3f420ace446340f3d199414eb631519b6b480d2` completed with both Go 1.23 jobs marked failed.
 - Job records returned `steps=null` and `logs_url=null`; no compiler/test output is available. This is not enough to attribute the failure to the source changes, and it is not a passing verification.
+
+
+## P10-10 continuation — Recovery Queue stats and synchronization (2026-12-09)
+
+- New public `HostByRefCompensationQueueStats` reports Total, Pending, Retrying, Failed, RecoveryLeaseSupported, RecoveryLeaseHeld, RestoreCompleted, AcquireErrors, WriteErrors, ReleaseErrors, and Panics.
+- `HostByRefRecoveryManager` includes the stats method; public type alias is exported from `govba.go`.
+- Stats are an atomic point-in-time view under `byRefRecoveryMu`; no Host callback or retained reference escapes.
+- Retry reads `restoreCompleted`, recovery lease, and release callback under the same mutex used by snapshot methods; writes of release callback and restore-completed state are also synchronized. Callbacks remain outside the lock.
+- No cancel/drop API: pending restore cancellation can abandon compensation; lease release without restore is unsafe.
+- Tests: `TestHostByRefCompensationQueueStats`, plus existing lease retry/snapshot tests.
+- Commits: `cb15229`, `bbb38c0`, `093b48c`, `a0f8789`, `848cf15`.
+- CI must be checked for test commit `848cf15`; prior CI jobs have repeatedly been reported failed without logs, so do not infer source correctness from status alone.
