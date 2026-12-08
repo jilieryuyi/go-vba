@@ -1,3 +1,12 @@
+## P10-3 follow-up — parent lifetime assertions (2026-12-09)
+
+- Added explicit assertions that module parent Environments remain open while a Static cleanup failure is retained and close after the retry succeeds.
+- Latest test commit: `78df5de3`.
+- The preceding test commit's GitHub Actions run #17879 failed both jobs; job logs were unavailable. The latest assertion commit has no workflow/status result yet.
+- Parent lifetime acceptance criterion is now covered; next focus is multi-module partial progress with later failure and accessible test diagnostics.
+
+---
+
 ## P10-3 follow-up — Context.Close Static failure boundaries (2026-12-09)
 
 - Context.Close now returns immediately when ResetAllModuleStaticLocals reports an error. This avoids a second same-pass close through context-level Static aliases and retains parent scopes until retry.
