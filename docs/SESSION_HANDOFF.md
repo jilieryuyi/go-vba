@@ -1,3 +1,14 @@
+## Typed operation recovery lookup follow-up
+
+- Recovery query now takes `runtime.HostArgumentOperationLookup` (Domain, OperationID, Fingerprint), not positional strings.
+- Stable sentinels: `ErrHostArgumentOperationNotFound` and `ErrHostArgumentOperationFingerprintMismatch`.
+- The reference fixture and tests were updated; documentation now explicitly distinguishes Completed status from result replay.
+- Commits: `8e0dc9f`, `5820a9b`, `673b1e4`, `399ac40`, `6f23b72`.
+- No local gofmt/test/race/vet/Windows Automation validation is confirmed.
+- Next: expose a public read-only recovery method and define a versioned complete result envelope before replay.
+
+---
+
 ## Latest continuation — read-only OperationID status lookup
 
 - Added `HostArgumentOperationStatus`, `HostArgumentOperationRecord`, and optional `HostArgumentOperationRecoveryCoordinator.LookupOperation` to Runtime. Lookup is read-only and scoped by domain, OperationID, and exact Fingerprint.
