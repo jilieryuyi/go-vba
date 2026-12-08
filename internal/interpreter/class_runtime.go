@@ -273,7 +273,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				}
 				item.recoveryLeaseRelease = release
 			}
-			currentFailureKind = HostByRefCompensationFailureWriteError
+			currentFailureKind = HostByRefCompensationFailurePanic
 			if err := item.reference.Write(item.original.Clone()); err != nil {
 				o.byRefRecoveryMu.Lock()
 				item.status = HostByRefCompensationFailed
