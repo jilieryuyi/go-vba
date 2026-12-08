@@ -7,10 +7,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 )
+
+const hostArgumentTransactionMutationBatchManifestEnvelopeVersion uint32 = 1
+
+type hostArgumentTransactionMutationBatchManifestEnvelope struct {
+	Version uint32 `json:"version"`
+	Manifest HostArgumentTransactionMutationBatchManifest `json:"manifest"`
+	Checksum string `json:"checksum"`
+}
 
 type HostArgumentTransactionMutationBatchManifest struct {
 	DomainIdentity string
@@ -23,6 +32,7 @@ type HostArgumentTransactionMutationBatchManifest struct {
 var (
 	ErrHostArgumentTransactionMutationBatchManifestNotFound = errors.New("govba: mutation batch manifest not found")
 	ErrHostArgumentTransactionMutationBatchManifestConflict = errors.New("govba: mutation batch manifest conflicts with existing manifest")
+	ErrHostArgumentTransactionMutationBatchManifestCorrupt = errors.New("govba: mutation batch manifest is corrupt")
 )
 
 type HostArgumentTransactionMutationBatchManifestStore interface {
@@ -88,9 +98,8 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) LoadBatchManifes
 	data,err := os.ReadFile(path)
 	if errors.Is(err,os.ErrNotExist) { return HostArgumentTransactionMutationBatchManifest{},ErrHostArgumentTransactionMutationBatchManifestNotFound }
 	if err != nil { return HostArgumentTransactionMutationBatchManifest{},err }
-	var manifest HostArgumentTransactionMutationBatchManifest
-	if err:=json.Unmarshal(data,&manifest); err!=nil { return manifest,fmt.Errorf("%w: decode manifest: %v",ErrHostArgumentTransactionMutationBatchManifestConflict,err) }
-	if err:=manifest.Validate(request); err!=nil { return manifest,err }
+	manifest, decodeErr := decodeHostArgumentTransactionMutationBatchManifest(data, request)
+	if decodeErr != nil { return HostArgumentTransactionMutationBatchManifest{}, decodeErr }
 	if err:=ctx.Err(); err!=nil { return HostArgumentTransactionMutationBatchManifest{},err }
 	return manifest,nil
 }
@@ -100,7 +109,7 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) SaveBatchManifes
 	if err:=ctx.Err(); err!=nil { return err }
 	if err:=manifest.Validate(request); err!=nil { return err }
 	path,err:=s.path(request); if err!=nil { return err }
-	encoded,err:=json.Marshal(manifest); if err!=nil { return err }
+	encoded,err:=encodeHostArgumentTransactionMutationBatchManifest(manifest); if err!=nil { return err }
 	temp,err:=os.CreateTemp(s.root,".govba-batch-manifest-*.tmp"); if err!=nil { return err }
 	tempName:=temp.Name()
 	defer os.Remove(tempName)
@@ -125,6 +134,80 @@ func sameHostArgumentTransactionMutationBatchManifest(a,b HostArgumentTransactio
 	if a.DomainIdentity!=b.DomainIdentity || a.OperationID!=b.OperationID || a.Fingerprint!=b.Fingerprint || a.MutationDigest!=b.MutationDigest || len(a.Sequences)!=len(b.Sequences) { return false }
 	for i:=range a.Sequences { if a.Sequences[i]!=b.Sequences[i] { return false } }
 	return true
+}
+
+
+func encodeHostArgumentTransactionMutationBatchManifest(manifest HostArgumentTransactionMutationBatchManifest) ([]byte, error) {
+	body, err := json.Marshal(manifest)
+	if err != nil { return nil, err }
+	sum := sha256.Sum256(body)
+	envelope := hostArgumentTransactionMutationBatchManifestEnvelope{Version: hostArgumentTransactionMutationBatchManifestEnvelopeVersion, Manifest: manifest, Checksum: hex.EncodeToString(sum[:])}
+	return json.Marshal(envelope)
+}
+
+func decodeHostArgumentTransactionMutationBatchManifest(data []byte, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchManifest, error) {
+	var envelope hostArgumentTransactionMutationBatchManifestEnvelope
+	decoder := json.NewDecoder(strings.NewReader(string(data)))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&envelope); err != nil { return HostArgumentTransactionMutationBatchManifest{}, fmt.Errorf("%w: decode envelope: %v", ErrHostArgumentTransactionMutationBatchManifestCorrupt, err) }
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF { return HostArgumentTransactionMutationBatchManifest{}, fmt.Errorf("%w: trailing envelope data", ErrHostArgumentTransactionMutationBatchManifestCorrupt) }
+	if envelope.Version != hostArgumentTransactionMutationBatchManifestEnvelopeVersion { return HostArgumentTransactionMutationBatchManifest{}, fmt.Errorf("%w: unsupported envelope version %d", ErrHostArgumentTransactionMutationBatchManifestCorrupt, envelope.Version) }
+	body, err := json.Marshal(envelope.Manifest)
+	if err != nil { return HostArgumentTransactionMutationBatchManifest{}, fmt.Errorf("%w: encode manifest body: %v", ErrHostArgumentTransactionMutationBatchManifestCorrupt, err) }
+	sum := sha256.Sum256(body)
+	if envelope.Checksum != hex.EncodeToString(sum[:]) { return HostArgumentTransactionMutationBatchManifest{}, ErrHostArgumentTransactionMutationBatchManifestCorrupt }
+	if err := envelope.Manifest.Validate(request); err != nil { return HostArgumentTransactionMutationBatchManifest{}, fmt.Errorf("%w: invalid manifest: %v", ErrHostArgumentTransactionMutationBatchManifestCorrupt, err) }
+	return envelope.Manifest, nil
+}
+
+// HostArgumentTransactionMutationBatchStatus is derived from the immutable
+// manifest and durable per-mutation receipts; it does not imply cross-mutation
+// atomic rollback.
+type HostArgumentTransactionMutationBatchStatus string
+
+const (
+	HostArgumentTransactionMutationBatchIncomplete HostArgumentTransactionMutationBatchStatus = "incomplete"
+	HostArgumentTransactionMutationBatchApplied HostArgumentTransactionMutationBatchStatus = "applied"
+	HostArgumentTransactionMutationBatchConflict HostArgumentTransactionMutationBatchStatus = "conflict"
+)
+
+type HostArgumentTransactionMutationBatchProgress struct {
+	Status HostArgumentTransactionMutationBatchStatus
+	Total int
+	Applied int
+	Applying int
+	Conflicts int
+	Missing int
+	Receipts []HostArgumentTransactionMutationReceipt
+}
+
+// LookupHostArgumentTransactionMutationBatchProgress is read-only. Missing
+// receipts are not started; Applying receipts require fresh Host observation.
+func LookupHostArgumentTransactionMutationBatchProgress(ctx context.Context, manifestStore HostArgumentTransactionMutationBatchManifestStore, receiptStore HostArgumentTransactionMutationReceiptStore, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchProgress, error) {
+	if ctx == nil || isNilInterface(manifestStore) || isNilInterface(receiptStore) { return HostArgumentTransactionMutationBatchProgress{}, fmt.Errorf("%w: context and manifest/receipt stores are required", ErrInvalidHostArgumentTransaction) }
+	manifest, err := manifestStore.LoadBatchManifest(ctx, request)
+	if err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
+	if err := manifest.Validate(request); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
+	progress := HostArgumentTransactionMutationBatchProgress{Status: HostArgumentTransactionMutationBatchIncomplete, Total: len(manifest.Sequences), Receipts: make([]HostArgumentTransactionMutationReceipt, 0, len(manifest.Sequences))}
+	for _, sequence := range manifest.Sequences {
+		if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
+		receipt, loadErr := receiptStore.Load(ctx, request, sequence)
+		if errors.Is(loadErr, ErrHostArgumentTransactionMutationReceiptNotFound) { progress.Missing++; continue }
+		if loadErr != nil { return HostArgumentTransactionMutationBatchProgress{}, loadErr }
+		if err := ValidateHostArgumentTransactionMutationReceipt(request, receipt); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
+		if receipt.Sequence != sequence { return HostArgumentTransactionMutationBatchProgress{}, fmt.Errorf("%w: receipt sequence does not match manifest", ErrHostArgumentTransactionMutationReceiptConflict) }
+		progress.Receipts = append(progress.Receipts, receipt)
+		switch receipt.State {
+		case HostArgumentTransactionMutationReceiptApplied: progress.Applied++
+		case HostArgumentTransactionMutationReceiptApplying: progress.Applying++
+		case HostArgumentTransactionMutationReceiptConflictState: progress.Conflicts++
+		default: return HostArgumentTransactionMutationBatchProgress{}, fmt.Errorf("%w: unknown receipt state %q", ErrInvalidHostArgumentTransactionState, receipt.State)
+		}
+	}
+	if progress.Conflicts > 0 { progress.Status = HostArgumentTransactionMutationBatchConflict
+	} else if progress.Applied == progress.Total { progress.Status = HostArgumentTransactionMutationBatchApplied }
+	return progress, nil
 }
 
 func ReconcileHostArgumentTransactionMutationsWithManifest(ctx context.Context, manifestStore HostArgumentTransactionMutationBatchManifestStore, receiptStore HostArgumentTransactionMutationReceiptStore, request HostArgumentTransactionOperationRequest, mutations []HostArgumentTransactionMutation, adapter HostArgumentTransactionMutationAdapter) ([]HostArgumentTransactionMutationReceipt,error) {
