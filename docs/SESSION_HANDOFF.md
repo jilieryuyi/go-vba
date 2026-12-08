@@ -124,3 +124,12 @@
 - Workflow run 47958469542 initially failed both Linux and Windows jobs without step summaries/logs; failed-job rerun was requested and latest observed state is queued.
 - Do not claim validation until the rerun exposes executable steps and results.
 - Next engineering work after validation: trace puArgErr/raw DISPPARAMS slot identity end-to-end through named-argument reordering and property-put value argument construction.
+
+## Latest continuation — end-to-end COM argument index mapping
+
+- Added `internal/runtime/automation_argument_mapping_integration_test.go` covering the path from source DispatchRequest through DISPPARAMS reordering, raw puArgErr enrichment, and wrapped diagnostic formatting.
+- Named-argument case asserts rgvarg order is named-first then reverse positional order and that every raw index resolves to the exact slot.
+- Property Put case asserts the property value is rgvarg[0], paired with DISPID_PROPERTYPUT (-3), and that puArgErr=0 resolves to a property-value diagnostic.
+- Test commit: `9ab08d53f1b502ea59ed46c1272388e0df436b17`; devlog commit: `7e5c4a702c30b41d7883a9411a965c155bca8930`.
+- Tests are not executed; no local or CI pass is claimed.
+- Next: check CI execution and then add native Windows fixture coverage that passes the actual prepared DISPPARAMS argument order into EXCEPINFO/puArgErr conversion, including error cleanup paths.
