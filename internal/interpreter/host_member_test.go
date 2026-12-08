@@ -3440,3 +3440,35 @@ func TestHostDefaultMemberInvocationForwardsArrayElementByRefReference(t *testin
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+func TestHostDefaultMemberInvocationForwardsAliasedArrayElementReferences(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(7)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("items", runtime.Array([]runtime.Variant{runtime.Long(12)})); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("result = obj(items(0), items(0))")); err != nil {
+		t.Fatalf("invoke default member with aliased array-element arguments: %v", err)
+	}
+	if len(host.namedIndices) != 2 {
+		t.Fatalf("Host received %d default-member arguments, want 2", len(host.namedIndices))
+	}
+	first, firstOK := host.namedIndices[0].Reference.(interface{ ArgumentReferenceIdentity() string })
+	second, secondOK := host.namedIndices[1].Reference.(interface{ ArgumentReferenceIdentity() string })
+	if !firstOK || !secondOK {
+		t.Fatalf("array-element references do not expose identity: %#v", host.namedIndices)
+	}
+	if first.ArgumentReferenceIdentity() == "" || first.ArgumentReferenceIdentity() != second.ArgumentReferenceIdentity() {
+		t.Fatalf("same array element produced different reference identities: %q vs %q", first.ArgumentReferenceIdentity(), second.ArgumentReferenceIdentity())
+	}
+	items, err := ctx.Resolve("items")
+	if err != nil { t.Fatal(err) }
+	element, err := items.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := element.Int64(); valueErr != nil || got != 14 {
+		t.Fatalf("aliased array element after two Host ByRef writes = %v (%v), want 14", element, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
