@@ -395,8 +395,12 @@ func TestEnvironmentAutomationBatchRejectsStaleDestinationBeforeAnyWrite(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = set.ByArgument[0].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(10)})
-	_ = set.ByArgument[1].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(20)})
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(10)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[1].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(20)}); err != nil {
+		t.Fatal(err)
+	}
 	if err := right.Write(runtime.Long(99)); err != nil {
 		t.Fatal(err)
 	}
