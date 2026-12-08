@@ -235,7 +235,7 @@ func (r *WALHostArgumentTransactionOperationRegistry) AdvanceFencingEpoch(domain
 	current, ok := r.operations[key]
 	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
 	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
-	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	if fencingEpoch == current.RecoveryFencingEpoch { return current, nil }
 	current.RecoveryFencingEpoch = fencingEpoch
 	record, err := NewHostArgumentTransactionRegistryRecord(key.domainIdentity, current)
