@@ -6674,7 +6674,7 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add an outcome-aware default-member Property Let contract and route committed post-publication errors through the shared assignment-committed marker.
 - [x] Add parsed default-member Let regressions for committed-error propagation and contradictory uncommitted/no-error outcomes.
 - [ ] Add end-to-end multi-target ReDim/Erase compensation regressions for default-member Let adapters, if the grammar exposes those targets as supported l-values.
-- [ ] Preserve named arguments end-to-end for Host default-member Get/Let/Set; define the matching named invoker/writer capability contracts and public adapter bridge.
+- [x] Preserve named arguments end-to-end for Host default-member Get/Let/Set; define the matching named invoker/writer capability contracts and public adapter bridge.
 - [ ] Define ByRef index-argument behavior for default-member l-values; ensure argument capture is single-evaluation and write-back targets the original caller storage.
 - [ ] Execute focused default-member tests and full Go 1.23 Linux/Windows suites on runners with actual steps and logs.
 
@@ -6688,3 +6688,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add parsed VBA regressions for committed-error propagation and no-commit/no-error rejection.
 - [ ] Add end-to-end ReDim/Erase compensation coverage for default-member Let l-values where supported by the grammar.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites on runners with readable steps and logs.
+
+
+## 2026-12-08 — Named default-member arguments (P10-2)
+
+- [x] Add named default-member Get/Let/Set Runtime capability contracts, including optional Set outcome reporting.
+- [x] Route named default-member LValues through named argument snapshots while preserving source order and argument names.
+- [x] Support named default-member invocation in ordinary expression evaluation, not only assignment targets.
+- [x] Bridge named default-member Get/Let/Set through the public `govba.HostObject` adapter.
+- [x] Add parsed interpreter regressions for named default Get/Let/Set and ordinary named invocation; add public adapter bridge regression coverage.
+- [ ] Add ByRef index-argument reference capture and write-back semantics; this remains the next distinct workstream.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites with readable runner steps and logs.
