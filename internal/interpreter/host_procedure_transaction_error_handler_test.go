@@ -1279,3 +1279,124 @@ func TestHostTransactionSecondByRefStageFailureReportsParameterAndDiscardsEarlie
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionRollbackClearsPrivateStageMutationBeforeError(t *testing.T) {
+	stageFailure := errors.New("adapter mutated staging buffer then rejected argument")
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostTransactionPartialStageMutation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateTwoValues", ast.SubProcedure, []*ast.Parameter{
+				{Name: "firstValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "secondValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "firstValue = firstValue + 1\nsecondValue = secondValue + 2"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10), "cell-B1": runtime.Long(20)},
+		stageErr: stageFailure,
+		stageErrAt: 2,
+		stageMutateBeforeFailure: true,
+	}
+	firstReference := &atomicHostTransactionReference{coordinator: coordinator, domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"}}
+	secondReference := &atomicHostTransactionReference{coordinator: coordinator, domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-B1", Handle: "opaque:cell-B1"}}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments("HostTransactionPartialStageMutation", "MutateTwoValues", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: firstReference},
+		{Value: runtime.Empty(), Reference: secondReference},
+	})
+	if err == nil || !errors.Is(err, stageFailure) {
+		t.Fatalf("invocation error = %v, want Stage failure", err)
+	}
+	if coordinator.lastTransaction == nil {
+		t.Fatal("coordinator did not retain the transaction handle for inspection")
+	}
+	if len(coordinator.lastTransaction.staged) != 0 {
+		t.Errorf("private staged values after Rollback = %#v, want empty staging buffer", coordinator.lastTransaction.staged)
+	}
+	for identity, want := range map[string]int64{"cell-A1": 10, "cell-B1": 20} {
+		if got, _ := coordinator.values[identity].Int64(); got != want {
+			t.Errorf("published Host value %s = %d, want %d", identity, got, want)
+		}
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateRolledBack ||
+		!transactionErr.Outcome.RollbackAttempted || !transactionErr.Outcome.RollbackSucceeded ||
+		transactionErr.Outcome.CommitAttempted {
+		t.Errorf("transaction outcome = %#v; want successful rollback and no Commit", transactionErr.Outcome)
+	}
+	if coordinator.stageCalls != 2 || coordinator.rollbackCalls != 1 || coordinator.commitCalls != 0 {
+		t.Errorf("Stage/Rollback/Commit calls = %d/%d/%d, want 2/1/0",
+			coordinator.stageCalls, coordinator.rollbackCalls, coordinator.commitCalls)
+	}
+}
+
+func TestHostTransactionLaterStagePanicRollsBackPrivateStageMutations(t *testing.T) {
+	panicCause := errors.New("adapter panicked after mutating staging buffer")
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostTransactionLaterStagePanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateTwoValues", ast.SubProcedure, []*ast.Parameter{
+				{Name: "firstValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "secondValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "firstValue = firstValue + 1\nsecondValue = secondValue + 2"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10), "cell-B1": runtime.Long(20)},
+		panicStageCause: panicCause,
+		stagePanicAt: 2,
+		stageMutateBeforeFailure: true,
+	}
+	firstReference := &atomicHostTransactionReference{coordinator: coordinator, domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"}}
+	secondReference := &atomicHostTransactionReference{coordinator: coordinator, domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-B1", Handle: "opaque:cell-B1"}}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments("HostTransactionLaterStagePanic", "MutateTwoValues", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: firstReference},
+		{Value: runtime.Empty(), Reference: secondReference},
+	})
+	if err == nil || !errors.Is(err, panicCause) {
+		t.Fatalf("invocation error = %v, want wrapped Stage panic cause", err)
+	}
+	if coordinator.lastTransaction == nil {
+		t.Fatal("coordinator did not retain the transaction handle for inspection")
+	}
+	if len(coordinator.lastTransaction.staged) != 0 {
+		t.Errorf("private staged values after panic rollback = %#v, want empty staging buffer", coordinator.lastTransaction.staged)
+	}
+	for identity, want := range map[string]int64{"cell-A1": 10, "cell-B1": 20} {
+		if got, _ := coordinator.values[identity].Int64(); got != want {
+			t.Errorf("published Host value %s = %d, want %d", identity, got, want)
+		}
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateRolledBack ||
+		!transactionErr.Outcome.RollbackAttempted || !transactionErr.Outcome.RollbackSucceeded ||
+		transactionErr.Outcome.CommitAttempted {
+		t.Errorf("transaction outcome = %#v; want successful rollback and no Commit", transactionErr.Outcome)
+	}
+	if coordinator.stageCalls != 2 || coordinator.rollbackCalls != 1 || coordinator.commitCalls != 0 {
+		t.Errorf("Stage/Rollback/Commit calls = %d/%d/%d, want 2/1/0",
+			coordinator.stageCalls, coordinator.rollbackCalls, coordinator.commitCalls)
+	}
+}
