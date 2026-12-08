@@ -1,3 +1,15 @@
+## Read-only recovery lookup safety refinement
+
+- Critical distinction: public `HostArgumentTransactionRecovery.ResolveHostArgumentTransaction` may advance CommitDecided and publish the durable staged result. It must never be used for status-only reads.
+- Added `HostArgumentTransactionStatusLookup.LookupHostArgumentTransaction`, explicitly read-only, and `HostArgumentTransactionOperationRequest.Lookup` with request/result validation, cancellation, and panic safety.
+- Runtime's lookup bridge now requires this separate capability and never invokes Resolve. Runtime preserves CommitDecided separately from Prepared.
+- Added tests for non-mutating lookup, panic/cancellation, and all state mappings.
+- Commits: `00c76dd`, `1d523c1`, `cc36125`, `c68ba2d`, `30410fb`, `84c30f0`, `49e30c7`, `b2454a9`.
+- No local gofmt/test/race/vet/Windows Automation validation is confirmed. New CI run pending inspection.
+- Next: test Lookup and Resolve against the same durable registry, ensuring observation and reconciliation remain separate.
+
+---
+
 ## Runtime recovery bridge continuation
 
 - Added `LookupOperation` to the public-to-Runtime coordinator adapter, delegating to the public `HostArgumentTransactionRecovery` capability.
