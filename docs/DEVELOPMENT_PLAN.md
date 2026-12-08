@@ -6953,3 +6953,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify successor re-observes Host state and completes receipt without replaying the effect.
 - [ ] Add restart tests for earlier crash points (before Host apply and ambiguous/unknown Host outcome) and for manifest/WAL/receipt reconstruction together.
 - [ ] Run focused and full Go suites on functioning CI runners.
+
+
+## 2026-12-08 — Recovery before Host effect and Conflict terminality
+
+- [x] Cover crash after Applying receipt but before Host apply; successor performs one fenced effect.
+- [x] Cover terminal Conflict across lease handoff; successor must not silently clear it or write Host state.
+- [x] Document terminal Conflict as fail-closed pending explicit repair workflow.
+- [ ] Add combined WAL + manifest + receipt restart/reconstruction tests.
+- [ ] Run focused and full Go suites on functioning runners.
