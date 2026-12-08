@@ -1907,3 +1907,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Actions run #16864 (ID `48091736599`) for implementation commit `107d35d72e9ddb7ad955cdb260068680cf9c555a` failed both Windows native Automation and Go 1.23 jobs.
 - Both jobs again expose `steps=null` and `logs_url=null`; no diagnostic output is available and it is not possible to determine whether tests started. Validation remains pending.
+
+
+## P10-5 continuation — qualified declaration metadata binding (2026-12-08)
+
+- Followed the new analysis-aware resolver into declaration binding and found a remaining identity-loss path: `ProjectScopes.bindDeclaredTypes` resolved qualified references by short name before project references were available.
+- Added `bindDeclaredTypesWithReferences`. Scope-only binding now leaves explicitly project-qualified references unbound; integrated analysis rebinds them through `ProjectReferenceResolver.ResolveQualifiedTypeReference`.
+- Binding clears stale metadata before resolution, preventing an incorrect short-name result from surviving a failed qualified lookup.
+- Extended the same-name collision regression test to include `RemotePoint As LibAlias.Point` and assert the bound symbol's `DeclaredType` points to the referenced project's `API.Point`.
+- Commits: scope behavior `042f0e09c233c249277aea6c3f4bccaa1efa6028`; analysis integration `64c7753fbf040f870dc1bb4d02addca512441a62`; regression `33ccc2033e6e15914d0c416c50966e3b03448f75`; devlog `b32de959539a51ddaa2f85c1acfe5e409d535354`.
+- Validation not yet run; no test/build success is claimed.
