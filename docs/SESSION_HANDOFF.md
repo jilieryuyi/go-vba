@@ -1,3 +1,10 @@
+## CI result — nested rejected Preserve regression
+
+- Workflow #15926 for test commit `4fac8637` completed with failures in both Go 1.23 and Windows native Automation jobs.
+- GitHub exposed no job step summaries and no job log URLs. The failure cause remains unknown; this result does not establish that the new regression failed.
+- No local Go toolchain execution is confirmed. Keep the new test marked unverified until a runner provides actionable logs or a local run is performed.
+
+---
 ## Latest continuation — rejected Preserve through nested ByRef forwarding
 
 - Added `TestForwardedDuplicateByRefArrayAliasesKeepOriginalAfterRejectedPreserve` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
