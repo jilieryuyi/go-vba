@@ -1,3 +1,12 @@
+## 2026-12-09 continuation — Module and context Static cleanup handoff regressions
+
+- Added `context_cleanup_owner_handoff_test.go` with two end-to-end teardown regressions: module-variable Release registering a Host lease, and context-level procedure Static Release registering a Host lease.
+- Both tests assert that root-owned resources are not released while the newly transferred Host lease remains pending, that the context remains retryable, and that a subsequent Close drains the lease exactly once before releasing the root.
+- This closes two explicit P10-17/P10-18 regression gaps. It does not yet implement dependency tokens; the current conservative queue barriers remain the safety mechanism.
+- Test execution is unverified in this environment. Do not claim gofmt, compilation, focused tests, full tests, race tests, vet, or Windows Automation passed until runner output is available.
+
+---
+
 ## 2026-12-09 continuation — Cross-domain rollback and retry regression
 
 - Added a two-domain failure-injection test in which the second destination mutates and then reports an error, and its first restoration attempt also reports an error after restoring the original value.
