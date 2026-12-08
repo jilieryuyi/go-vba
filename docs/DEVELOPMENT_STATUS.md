@@ -17461,3 +17461,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Assertions cover fresh teardown snapshots, one retained live instance after each non-final Close, exactly-once termination/spawn callbacks, and final empty registry/closed state.
 - Code commit: `3842e49733a7ee7d3ee41b5f66a26b13f8ad9283`. Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_RECURSIVE_CLASS_TERMINATE_GENERATIONS.md`.
 - No local compilation, tests, or gofmt verification were performed. CI validation remains pending until a runner executes the exact commit's jobs.
+
+## 2026-12-08 continuation — Class_Terminate spawn-and-error path
+
+- Added `TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminateError` to `internal/interpreter/context_class_terminate_new_instance_test.go`.
+- The test creates a child from the terminating instance and then returns an injected error. It asserts both instances remain registered, the context remains retryable, the child is not terminated within the original snapshot, and the retry completes without duplicate spawn/termination callbacks.
+- Code commit: `9f26440a796e95a618abc9a12d5d35418cf0357d`. Handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_SPAWN_ERROR.md`.
+- No local compilation, tests, or gofmt verification were performed; CI validation is pending.
+
