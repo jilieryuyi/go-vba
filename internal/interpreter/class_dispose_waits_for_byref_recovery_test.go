@@ -2,7 +2,8 @@ package interpreter
 
 import (
 	"errors"
-	"testing"\n\t"time"
+	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
