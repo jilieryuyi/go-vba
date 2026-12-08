@@ -1,0 +1,33 @@
+# Development status addendum — cleanup queue phase back-edges
+
+Date: 2026-12-09
+
+## P10-18 investigation: callbacks can enqueue earlier-phase obligations
+
+EvaluationContext.Close drains context-owned cleanup queues in dependency order:
+
+1. Host ByRef leases
+2. Host enumerators
+3. rejected Host argument transactions
+4. class disposal and file closure
+5. clone/Variant/frame/l-value cleanup
+6. Static and Environment teardown
+
+A callback in a later queue can register work in an earlier queue. For example, an enumerator release can enqueue a Host lease release; a transaction cleanup can enqueue an enumerator release. The earlier queue has already been detached and drained for the current Close pass. The existing pre-class barrier must therefore prevent the current pass from crossing into class disposal while any such back-edge remains pending.
+
+Added internal/interpreter/context_cleanup_queue_handoff_test.go with table-driven regression coverage for:
+
+- Enumerator callback -> Host lease cleanup
+- Transaction callback -> Enumerator cleanup
+
+Each case verifies that the later-phase callback runs once, the newly registered earlier-phase callback does not run in the same pass, Close reports ErrHostCleanupPending and leaves the context open, and a second Close drains the earlier-phase callback before completing teardown.
+
+## Validation
+
+The test and this record are committed. The available GitHub Actions run for the preceding commit reported failures for both Linux and Windows jobs, but the connector did not expose step summaries or downloadable job logs (the log endpoint returned 404). The current commit has not yet produced a confirmed passing run. Do not treat this regression test as executed until CI reports a successful run.
+
+## Next
+
+- Extend back-edge coverage to Clone, Variant, Frame, and LValue queues.
+- Audit callback reentrancy and ownership transfer semantics for each queue.
+- Determine whether dependency tokens can express cross-queue prerequisites without weakening retry safety.
