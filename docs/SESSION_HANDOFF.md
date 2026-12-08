@@ -1,3 +1,13 @@
+## P10-3 follow-up — callback-enqueued variable cleanup (2026-12-09)
+
+- Added variable-level pending cleanup accounting. Environment.Close now detects cleanup entries registered by Release callbacks during detached variable cleanup retries and reports `ErrEnvironmentCleanupPending`.
+- Added `TestEvaluationContextRetainsEnvironmentForCallbackEnqueuedVariableCleanup`, proving the owner and root Environments remain attached until a second context Close drains the new entry.
+- Commits: `0f2048c1`, `fbffe26f`.
+- No workflow run is available yet for the latest test commit; local test execution is unavailable, so validation remains unverified.
+- Next: audit clone rollback callback paths and add Module/Static scope callback coverage.
+
+---
+
 ## P10-3 follow-up — callback-enqueued Environment l-value cleanup (2026-12-09)
 
 - Added a cleanup-only Environment registration path for l-value snapshots transferred by Release callbacks during Close; ordinary execution remains blocked from registering into a closing scope.
