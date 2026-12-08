@@ -76,3 +76,43 @@ func TestAuditMutationBatchReportsIncompleteWithoutChangingState(t *testing.T) {
 		t.Fatalf("audit mutated registry state to %q", after.State)
 	}
 }
+
+
+type cancelAfterRegistryAuditGet struct {
+	HostArgumentTransactionOperationRegistry
+	cancel context.CancelFunc
+}
+
+func (r cancelAfterRegistryAuditGet) Get(domain string, id HostArgumentTransactionOperationID, fingerprint string) (HostArgumentTransactionResolution, error) {
+	resolution, err := r.HostArgumentTransactionOperationRegistry.Get(domain, id, fingerprint)
+	r.cancel()
+	return resolution, err
+}
+
+func TestAuditMutationBatchDiscardsRegistrySnapshotWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "batch-audit-cancel-after-registry-read")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutation := newBatchMutation(1, "before", "after")
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{mutation})
+	if err != nil { t.Fatal(err) }
+	if err := manifestStore.SaveBatchManifest(context.Background(), request, manifest); err != nil { t.Fatal(err) }
+
+	cancellingRegistry := cancelAfterRegistryAuditGet{HostArgumentTransactionOperationRegistry: registry, cancel: cancel}
+	audit, err := AuditHostArgumentTransactionMutationBatch(ctx, cancellingRegistry, manifestStore, receiptStore, request)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("audit error=%v; want context.Canceled", err)
+	}
+	if audit != (HostArgumentTransactionMutationBatchAudit{}) {
+		t.Fatalf("audit returned partial registry snapshot after cancellation: %+v", audit)
+	}
+}
