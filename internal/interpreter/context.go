@@ -2155,6 +2155,26 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	return nil
 }
 
+// removeModuleStaticEnvironmentAliases removes every registry entry that
+// points at an Environment after that Environment has been successfully closed.
+// Environments are treated as one owned cleanup unit even if registry aliases
+// span multiple standard modules.
+func (c *EvaluationContext) removeModuleStaticEnvironmentAliases(environment *Environment) {
+	if c == nil || environment == nil {
+		return
+	}
+	for _, moduleState := range c.modules {
+		if moduleState == nil {
+			continue
+		}
+		for key, candidate := range moduleState.staticLocals {
+			if candidate == environment {
+				delete(moduleState.staticLocals, key)
+			}
+		}
+	}
+}
+
 // ResetModuleStaticLocals discards the persistent local storage of procedures
 // declared by a registered standard module. The storage is recreated lazily
 // when each procedure is next invoked; module-level variables are unaffected.
@@ -2190,7 +2210,7 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, previousErr))
 				continue
 			}
-			delete(moduleState.staticLocals, key)
+			c.removeModuleStaticEnvironmentAliases(environment)
 			continue
 		}
 		err := environment.Close()
@@ -2199,7 +2219,7 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
 			continue
 		}
-		delete(moduleState.staticLocals, key)
+		c.removeModuleStaticEnvironmentAliases(environment)
 	}
 	return cleanupErr
 }
