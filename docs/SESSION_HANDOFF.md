@@ -2144,3 +2144,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Tests cover successful begin/write/close order and expiry at lease acquisition after set-wide preflight. This is per-destination atomicity, not multi-argument transaction atomicity; host adapters must implement the lock/lease correctly.
 - Commits: implementation `dcd14016bd9f2c9b489c045f7446cf5b4653d3eb`; final lease tests `bb85358fc40e8592abb5004188330fcac27c16d4`; devlog `c9a193a3ca2294886f7fe42e05040a1b21ad43e8`; status `2be59b89b29806f2aa78109d3fade6d11854ffde`.
 - CI validation pending. Next: test lease close failures/panics and compensation behavior, then evaluate a real adapter implementation path.
+
+
+## P10-3 continuation — DispatchReference lease failure-path hardening (2026-12-09)
+
+- Runtime now attempts to Close a non-nil lease returned together with a BeginDispatchReferenceWrite error; acquisition remains unattempted for compensation purposes.
+- Added lease tests for close error (forward publication is compensated), lease Write panic (Close still runs and compensation restores the original), lease Close panic (panic contained and compensation attempted), and partial acquisition cleanup (Close called, no Write, no false compensation).
+- Commits: runtime cleanup `684cba59726df038d1033a3fccc65c0cc2efc5f4`; tests `3e222b163589c9e6e1a394cb16af1f71aea2e7f7`, `b420857bac8164c0eea49b5981015e0de046cff3`; devlog `2204d8c6241e9f8584acdcc2f36159beaafd7feb`; status `b4ea380567cfdd6ad4cf383334e50dbaf57bad2f`.
+- CI Run #17006 (ID `48107458412`) again failed both Go 1.23 jobs before runner allocation (`runner_id=0`, no runner name, zero steps). Failed-job rerun requested; no code-level test result is available yet.
+- Native resource cleanup after a lease callback panic remains adapter-owned; runtime contains the panic and attempts Close, but cannot guarantee OS/COM cleanup if the adapter's own Close implementation panics before releasing resources.
+- Next: inspect rerun, then evaluate actual native Automation adapter integration points and add a contract test using the adapter's real reference wrapper rather than only stubs.
