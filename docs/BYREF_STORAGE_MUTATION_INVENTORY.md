@@ -56,3 +56,15 @@ Class host invocation commits distinct reference groups sequentially. On a later
 - Every other alias cell advances its own revision when its local snapshot is mirrored from the shared staged value.
 - Regression: `TestVariablePublishStagedAliasSnapshotAdvancesOnlyChangedAliasRevision`.
 - This closes a local revision-accounting gap only. It does not make the closure-backed group concurrency-safe or make sequential host write-back atomic.
+
+## P10-4 storage protocol boundary (updated 2026-12-09)
+
+The current code has three distinct coordination domains; they must not be conflated:
+
+1. **Environment dispatch lifecycle lock** (`Environment.dispatchMu`): protects dispatch-reference acquisition/read snapshots, serializes dispatch write leases and write batches, and prevents teardown from racing a leased dispatch write. It does not serialize ordinary interpreter assignments or make every Environment operation concurrent-safe.
+2. **Proxy revision identity** (`sharedDispatchRevision`): lets independently reconstructed Host proxy cells observe one revision counter for a Host location. It is version coordination, not a value lock or a Host callback lease.
+3. **Class Host ByRef staging group** (`stagedReferenceGroup` in `class_runtime.go`): gives one invocation shared staged-value semantics for repeated references. The alias cells' local snapshots and revisions are updated by `publishStagedAliasSnapshot`; the group itself is not shared across invocations.
+
+Do not solve the remaining gap by holding `dispatchMu` around all `assignValue` callbacks: proxy writes, object AddRef/Release, and Host setters may re-enter interpreter code. A broad lock held across those callbacks can deadlock nested operations. The next implementation must separate callback-free state reservation/publication from callback execution and explicitly represent an in-flight write/cleanup obligation.
+
+The existing Environment batch lease provides an atomic validation/write boundary only for references participating in that dispatch batch. It is not a global transaction over arbitrary VBA assignments, array metadata, class fields, or Host proxy callbacks.
