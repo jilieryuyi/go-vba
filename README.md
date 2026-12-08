@@ -61,6 +61,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [On Error automatic Err.Clear](docs/DEVLOG_2026-12-08_ON_ERROR_AUTOMATIC_ERR_CLEAR.md) | Verify Err properties clear on each On Error form |
 | [Close retry after successful Commit](docs/DEVLOG_2026-12-08_CLOSE_RETRY_SUCCESSFUL_COMMIT.md) | Preserve committed transaction outcome when adapter Close panics and is retried |
+| [Host transaction array/concurrency contracts](docs/DEVLOG_2026-12-08_ARRAY_CONCURRENCY_CONTRACTS.md) | Test array value+metadata atomicity, snapshot isolation, mixed writes, and concurrent Commit conflicts |
+| [Host transaction adapter conformance](docs/HOST_TRANSACTION_CONFORMANCE.md) | Public Runtime adapter contract and validation requirements |
 | [Complete Err metadata reset assertions](docs/DEVLOG_2026-12-08_ON_ERROR_COMPLETE_ERR_METADATA_RESET.md) | Verify HelpFile and HelpContext are also reset by each On Error form |
 | [Err.Erl nested procedure propagation](docs/DEVLOG_2026-12-08_ERR_ERL_NESTED_PROCEDURE_PROPAGATION.md) | Preserve the original failing callee line at a caller handler |
 | [Err.Source project identity fallback](docs/DEVLOG_2026-12-08_ERR_SOURCE_PROJECT_IDENTITY_FALLBACK.md) | Distinguish omitted Source from explicit empty Source |
