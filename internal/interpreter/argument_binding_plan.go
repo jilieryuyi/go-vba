@@ -81,17 +81,15 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 	if paramArrayIndex >= 0 && paramArrayIndex != len(parameters)-1 {
 		return nil, fmt.Errorf("%w: ParamArray must be the final parameter in %s", ErrUnsupportedArgument, procedureName)
 	}
+	if err := validateArgumentOrdering(supplied); err != nil {
+		return nil, err
+	}
 	positions := make([]int, len(supplied))
 	assigned := make([]bool, len(parameters))
 	nextPosition := 0
-	seenNamed := false
 	for i, input := range supplied {
-		if !input.HasValue {
-			return nil, fmt.Errorf("%w: missing argument at position %d", ErrUnsupportedArgument, i+1)
-		}
 		position := -1
 		if input.Name != "" {
-			seenNamed = true
 			position = findNamedParameterIndex(parameters, input.Name, len(parameters))
 			if position < 0 {
 				return nil, fmt.Errorf("%w: %w: %s has no parameter named %q", ErrUnsupportedArgument, runtime.ErrNamedArgumentNotFound, procedureName, input.Name)
@@ -100,9 +98,6 @@ func planArgumentPositions(parameters []*ast.Parameter, supplied []argumentPosit
 				return nil, fmt.Errorf("%w: ParamArray %s cannot be supplied by name", ErrUnsupportedArgument, parameters[position].Name)
 			}
 		} else {
-			if seenNamed {
-				return nil, fmt.Errorf("%w: %w: positional argument follows named argument", ErrUnsupportedArgument, runtime.ErrWrongNumberOfArguments)
-			}
 			nextPosition = nextUnassignedParameterIndex(assigned, nextPosition, len(parameters))
 			if paramArrayIndex >= 0 && nextPosition >= paramArrayIndex {
 				if input.Missing {
