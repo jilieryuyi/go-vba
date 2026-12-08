@@ -170,3 +170,12 @@
 - Workflow run `47959444894` completed with both Windows native Automation and Go 1.23 jobs marked failed; the jobs endpoint provided no step summaries/log URLs.
 - No test pass is claimed and no source-level diagnosis can be made from the current CI response.
 - Next: restore readable CI logs or run locally on a working Go 1.23 runner; then address actual compiler/test failures before expanding the COM lifecycle suite.
+
+## Latest continuation — Invoke exception survives deferred-fill failure
+
+- Added `TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFails` in the Windows/amd64 native Invoke tests.
+- It injects `DISP_E_EXCEPTION`; the deferred callback fills partial Source/Description/WCode/SCODE metadata and then fails. The test asserts the original Invoke HRESULT and partial EXCEPINFO remain inspectable, the callback failure remains discoverable, and the resource scope closes.
+- Test commit: `9746e7f84d5e60a77f4b2f8712c1fcf5373bd5f8`; devlog commit: `c0dca96219aa00f0a0b881bf4dfca694793486e2`.
+- Existing lower-level `TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned` already covers partial BSTR cleanup ownership; this new test crosses the full Invoke boundary rather than duplicating that unit test.
+- No tests were executed or claimed passing. Prior CI failures have no downloadable logs; verify the latest workflow before claiming validation.
+- Next: audit `clearNativeEXCEPINFO` and BSTR free error semantics, then exercise cleanup retry when SysFreeString cannot be resolved or the EXCEPINFO cleanup callback fails. Preserve the original Invoke failure while making cleanup debt retryable.
