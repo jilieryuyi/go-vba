@@ -32,3 +32,12 @@ This lock protects the dispatch-reference read/write and Environment-close bound
 Implementation: `f2612cd`, `4f57e23`, `63fba21`. Tests: `bb0bfea`.
 
 No Go test, race, vet, or Windows native Automation pass is claimed until a runner returns actual step output.
+
+## Revision and snapshot follow-up
+
+- Each variable now carries an atomic monotonic dispatch revision. A validated assignment attempt increments it before invoking storage callbacks, which errs on the safe side when a callback may have partially mutated storage before returning an error.
+- Environment DispatchReference implements the atomic snapshot and version interfaces. The snapshot pairs value and revision under the Environment dispatch read lock.
+- A dispatch write lease now holds the Environment dispatch lock exclusively and exposes the revision observed under that lease. Runtime WriteBack already compares this locked revision against the bind-time snapshot, so stale ByRef results are rejected before writing.
+- Regression tests cover revision increments, stale WriteBack rejection, and locked revision reads.
+- This does not make the entire Environment concurrency-safe; ordinary Environment operations remain subject to the existing single-threaded interpreter contract.
+- Implementation commits: `f600058`, `3058629`; tests: `110130a`.
