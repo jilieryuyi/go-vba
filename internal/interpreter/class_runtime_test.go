@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -3692,4 +3693,87 @@ func TestClassInstanceTerminationStateIsReadUnderLifecycleLock(t *testing.T) {
 		t.Fatalf("release probe: %v", err)
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
+
+
+type blockingClassDisposalProbe struct {
+	entered chan struct{}
+	resume  chan struct{}
+	calls   int
+}
+
+type blockingClassDisposalProbeLease struct {
+	probe *blockingClassDisposalProbe
+}
+
+func (probe *blockingClassDisposalProbe) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &blockingClassDisposalProbeLease{probe: probe}, nil
+}
+
+func (lease *blockingClassDisposalProbeLease) Close() error {
+	lease.probe.calls++
+	close(lease.probe.entered)
+	<-lease.probe.resume
+	return nil
+}
+
+func TestConcurrentReferenceLeaseCloseDoesNotEnterDisposalTwice(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "ConcurrentLeaseCloseProbe", Kind: ast.ClassModule}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ConcurrentLeaseCloseProbe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	probe := &blockingClassDisposalProbe{entered: make(chan struct{}), resume: make(chan struct{})}
+	if err := instance.fields.Declare("blockingOwner", runtime.ObjectValue(probe), false); err != nil {
+		t.Fatal(err)
+	}
+	lease, err := instance.RetainObjectReference()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	firstResult := make(chan error, 1)
+	go func() { firstResult <- lease.Close() }()
+	select {
+	case <-probe.entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("first lease close did not enter resource cleanup")
+	}
+
+	if err := lease.Close(); !errors.Is(err, ErrClassInstanceReleaseInProgress) {
+		t.Fatalf("concurrent lease close = %v, want ErrClassInstanceReleaseInProgress", err)
+	}
+	if probe.calls != 1 {
+		t.Fatalf("resource cleanup entered %d times while first close was blocked, want 1", probe.calls)
+	}
+
+	close(probe.resume)
+	select {
+	case err := <-firstResult:
+		if err != nil {
+			t.Fatalf("first lease close: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("first lease close did not finish after resource cleanup resumed")
+	}
+	if probe.calls != 1 {
+		t.Fatalf("resource cleanup called %d times after both close attempts, want 1", probe.calls)
+	}
+	if !instance.disposed {
+		t.Fatal("instance was not disposed after the first lease close completed")
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("idempotent close after completion: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
 }
