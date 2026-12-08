@@ -1,3 +1,14 @@
+## P10-3 continuation — registration-time Alias graph validation (2026-12-09)
+
+- Implemented transaction-local Alias graph construction in `registerExternalTypeLibraries` across the libraries participating in one registration transaction.
+- Unqualified Alias targets resolve in the declaring library; explicit `BaseTypeLibrary` targets resolve in the named library. Ambiguous targets are rejected. Cross-library cycles are rejected before the registry commit phase.
+- Added `internal/interpreter/external_alias_registration_cycle_test.go`: `TestRegisterExternalTypeLibrariesRejectsCrossLibraryAliasCycleAtomically` checks cycle rejection, absence of leaked reference/name-index entries, and successful retry with the first identity.
+- Commits: `f46c3c54`, `942cec7d`.
+- CI run #17629 failed in both jobs, but GitHub returned no job steps and log download returned BlobNotFound. Treat validation as unknown, not a confirmed source failure or pass.
+- Next: review graph validation for compatibility with aliases to intrinsic Automation types and duplicate names, add targeted tests for same-library cycles and unresolved intrinsic aliases, then improve CI observability / run focused and full tests.
+
+---
+
 ## P10-3 continuation — indexed Type Library Alias resolution (2026-12-09)
 
 - Added `EvaluationContext.externalTypeNamesByLibrary`: library identity -> normalized type name -> canonical TypeIdentity keys.
