@@ -797,8 +797,18 @@ func (e *Environment) Close() error {
 // The token and Variant are appended together so a later Close retry preserves
 // the exact obligation identity rather than manufacturing it during teardown.
 func (e *Environment) retainLValueSnapshot(value runtime.Variant) error {
+	return e.retainLValueSnapshots([]runtime.Variant{value}, nil)
+}
+
+// retainLValueSnapshots atomically attaches a batch of persistent indexed
+// l-value snapshots. When registry is supplied, its tokens are visible to the
+// owning EvaluationContext while Environment remains responsible for release.
+func (e *Environment) retainLValueSnapshots(values []runtime.Variant, registry *CleanupDependencyRegistry) error {
 	if e == nil {
 		return ErrEnvironmentClosing
+	}
+	if len(values) == 0 {
+		return nil
 	}
 	// Hold a read lease while registering and attaching the obligation. Close
 	// uses TryLock, so it rejects teardown rather than racing a partially
@@ -809,14 +819,27 @@ func (e *Environment) retainLValueSnapshot(value runtime.Variant) error {
 		return ErrEnvironmentClosing
 	}
 	if e.cleanupDependencies == nil {
-		e.cleanupDependencies = NewCleanupDependencyRegistry()
+		if registry != nil {
+			e.cleanupDependencies = registry
+		} else {
+			e.cleanupDependencies = NewCleanupDependencyRegistry()
+		}
+	} else if registry != nil && e.cleanupDependencies != registry {
+		return fmt.Errorf("Environment cleanup dependencies are already owned by another registry")
 	}
-	token, err := e.cleanupDependencies.Register("environment:lvalue-snapshot")
-	if err != nil {
-		return fmt.Errorf("register indexed l-value cleanup dependency: %w", err)
+	tokens := make([]*CleanupDependencyToken, 0, len(values))
+	for range values {
+		token, err := e.cleanupDependencies.Register("environment:lvalue-snapshot")
+		if err != nil {
+			for _, registered := range tokens {
+				registered.Complete()
+			}
+			return fmt.Errorf("register indexed l-value cleanup dependency: %w", err)
+		}
+		tokens = append(tokens, token)
 	}
-	e.lvalueCleanup = append(e.lvalueCleanup, value)
-	e.lvalueCleanupTokens = append(e.lvalueCleanupTokens, token)
+	e.lvalueCleanup = append(e.lvalueCleanup, values...)
+	e.lvalueCleanupTokens = append(e.lvalueCleanupTokens, tokens...)
 	return nil
 }
 
