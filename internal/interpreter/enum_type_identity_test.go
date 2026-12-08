@@ -368,6 +368,14 @@ func TestEnumArrayIdentitySurvivesThreeProcedureByRefForwarding(t *testing.T) {
 		Declarations: []ast.Declaration{
 			procedure("ForwardEnumArray", ast.SubProcedure,
 				[]*ast.Parameter{{Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}},
+				nil, "EnumForwardRelay.ForwardAgain values"),
+		},
+	}
+	relay := &ast.Module{
+		Name: "EnumForwardRelay",
+		Declarations: []ast.Declaration{
+			procedure("ForwardAgain", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}},
 				nil, "EnumForwardSink.AcceptLongArray values"),
 		},
 	}
@@ -379,7 +387,7 @@ func TestEnumArrayIdentitySurvivesThreeProcedureByRefForwarding(t *testing.T) {
 				nil, "values(0) = 99"),
 		},
 	}
-	for _, module := range []*ast.Module{caller, middle, sink} {
+	for _, module := range []*ast.Module{caller, middle, relay, sink} {
 		if err := ctx.RegisterModule(module); err != nil {
 			t.Fatalf("register %s: %v", module.Name, err)
 		}
