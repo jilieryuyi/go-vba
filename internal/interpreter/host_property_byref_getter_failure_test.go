@@ -57,6 +57,7 @@ func TestByRefHostPropertyGetterFailureIsNotRetriedDuringArgumentBinding(t *test
 				Name: "NoOp",
 				Parameters: []*ast.Parameter{{
 					Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef,
+					{Name: "trigger", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
 				}},
 			},
 			&ast.ProcedureDeclaration{
