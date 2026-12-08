@@ -75,6 +75,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Static alias handoff plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_STATIC_ALIAS_HANDOFF.md) | Cross-registry aliases and mixed cleanup failure coverage |
 | [Cross-registry Static alias status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CROSS_REGISTRY_STATIC_ALIASES.md) | Module and context-level Procedure Static alias cleanup |
 | [Cross-registry Static alias plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_CROSS_REGISTRY_STATIC_ALIASES.md) | Context.Close ordering and mixed cleanup outcomes |
+| [Context.Close Static failure status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CONTEXT_CLOSE_STATIC_FAILURES.md) | Retry boundaries and mixed Static cleanup outcomes |
+| [Context.Close Static failure plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_CONTEXT_CLOSE_STATIC_FAILURES.md) | Parent lifetime and multi-module partial progress |
 | [ByRef write preflight plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_BYREF_WRITE_PREFLIGHT.md) | Remaining validation and shared-storage work |
 
 | [Environment Automation write-back status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_AUTOMATION_WRITEBACK.md) | Real Environment variable through Automation ByRef staging and write-back |
