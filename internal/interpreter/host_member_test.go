@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -15,11 +16,14 @@ import (
 )
 
 type testHostObject struct {
+	mu        sync.RWMutex
 	members   map[string]runtime.Variant
 	revisions map[string]uint64
 }
 
 func (o *testHostObject) ReadMember(name string) (runtime.Variant, error) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
 	value, ok := o.members[strings.ToLower(name)]
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("unknown host member %s", name)
@@ -43,6 +47,8 @@ func (o *testHostObject) InvokeMember(name string, arguments []runtime.Variant) 
 }
 
 func (o *testHostObject) LetMember(name string, value runtime.Variant) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	if o.members == nil {
 		o.members = make(map[string]runtime.Variant)
 	}
@@ -56,6 +62,8 @@ func (o *testHostObject) LetMember(name string, value runtime.Variant) error {
 
 
 func (o *testHostObject) HostMemberLocationRevision(name string, arguments []runtime.NamedArgument) (uint64, error) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
 	key := strings.ToLower(name)
 	for _, argument := range arguments {
 		value, err := argument.Value.Int64()
@@ -66,6 +74,8 @@ func (o *testHostObject) HostMemberLocationRevision(name string, arguments []run
 }
 
 func (o *testHostObject) HostMemberRevision(name string) (uint64, error) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
 	return o.revisions[strings.ToLower(name)], nil
 }
 
@@ -6837,4 +6847,48 @@ func TestHostDefaultMemberHandlerFailurePropagatesToCallerHandlerAcrossProcedure
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil {
 		t.Fatal(err)
 	}
+}
+
+
+func TestHostMemberRevisionProviderConcurrentMutationAndSnapshotReads(t *testing.T) {
+	host := &testHostObject{members: map[string]runtime.Variant{"value": runtime.Long(0)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cell, err := hostMemberCell(ctx, host, "Value")
+	if err != nil { t.Fatal(err) }
+
+	const writes = 500
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 1; i <= writes; i++ {
+			if err := host.LetMember("value", runtime.Long(i)); err != nil {
+				t.Errorf("Host mutation %d: %v", i, err)
+				return
+			}
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		var previous uint64
+		for i := 0; i < writes; i++ {
+			revision, err := cell.currentDispatchRevision()
+			if err != nil {
+				t.Errorf("read Host revision: %v", err)
+				return
+			}
+			if revision < previous {
+				t.Errorf("Host revision moved backwards: %d after %d", revision, previous)
+				return
+			}
+			previous = revision
+		}
+	}()
+	wg.Wait()
+	final, err := cell.currentDispatchRevision()
+	if err != nil { t.Fatalf("read final Host revision: %v", err) }
+	if final != writes {
+		t.Fatalf("final Host revision = %d, want %d", final, writes)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
