@@ -338,3 +338,46 @@ func TestEnvironmentCloseRejectsActiveSingleAndBatchDispatchLeases(t *testing.T)
 		if _, err := provider.BeginDispatchReferenceWriteBatch([]runtime.DispatchReference{reference}); !errors.Is(err, ErrEnvironmentClosed) { t.Fatalf("begin batch lease after Close = %v, want ErrEnvironmentClosed", err) }
 	})
 }
+
+func TestEnvironmentDispatchReferenceRevisionTracksAcceptedAssignments(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("counter", runtime.Long(3), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := env.Close(); err != nil {
+			t.Errorf("close environment: %v", err)
+		}
+	}()
+
+	reference, err := env.DispatchReference("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	versioned := reference.(runtime.DispatchReferenceVersion)
+	snapshot := reference.(runtime.DispatchReferenceSnapshot)
+
+	if version, err := versioned.DispatchReferenceVersion(); err != nil || version != 0 {
+		t.Fatalf("initial revision = %d, error = %v; want 0, nil", version, err)
+	}
+	if err := reference.Write(runtime.String("not a number")); err == nil {
+		t.Fatal("Write with an invalid Long value succeeded")
+	}
+	if version, err := versioned.DispatchReferenceVersion(); err != nil || version != 0 {
+		t.Fatalf("revision after rejected assignment = %d, error = %v; want 0, nil", version, err)
+	}
+
+	if err := reference.Write(runtime.Long(9)); err != nil {
+		t.Fatalf("Write accepted value: %v", err)
+	}
+	value, revision, err := snapshot.ReadDispatchReferenceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 9 {
+		t.Fatalf("snapshot value = %d, want 9", got)
+	}
+	if revision != 1 {
+		t.Fatalf("snapshot revision = %d, want 1", revision)
+	}
+}
