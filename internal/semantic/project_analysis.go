@@ -63,7 +63,7 @@ func AnalyzeProjectSemantics(model *project.Project) (*ProjectAnalysis, error) {
 			moduleScope.Parent = importScope
 		}
 	}
-	scopes.bindDeclaredTypes()
+	scopes.bindDeclaredTypesWithReferences(references)
 	registry, err := buildTypeRegistry(scopes, references)
 	if err != nil {
 		return nil, err
