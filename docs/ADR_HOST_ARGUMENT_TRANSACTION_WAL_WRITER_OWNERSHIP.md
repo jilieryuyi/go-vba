@@ -1,6 +1,6 @@
 # ADR: Host Argument Transaction WAL Writer Ownership
 
-- Status: Proposed, not implemented
+- Status: Partially implemented; platform CI validation pending
 - Date: 2026-12-08
 - Scope: `HostArgumentTransactionRegistryWAL` and `WALHostArgumentTransactionOperationRegistry`
 
@@ -43,3 +43,17 @@ Even with exclusive WAL ownership, the library cannot guarantee exactly-once ext
 ## Decision gate
 
 Do not enable multi-process WAL support until the independent-process tests pass on Linux and Windows CI. Until then, keep the current API documentation explicit: one process owns a WAL path for writing.
+
+## Implementation update — 2026-12-08
+
+Implemented in commits `2dfa2a7`, `0b528ac`, `87cff4e` and follow-up crash-test adaptations:
+
+- A sibling `.writer-lock` marker is created with `O_CREATE|O_EXCL` before the WAL file is opened or replayed.
+- Same-process handles share a reference-counted lease.
+- The final handle removes only the exact marker bytes it originally created.
+- A competing process receives `ErrHostArgumentTransactionWALWriterOwned` with marker details.
+- A crash-left marker is not auto-stolen. `RemoveVerifiedStaleHostArgumentTransactionWALWriterLease` requires a non-empty caller verification record and deliberately does not guess process liveness.
+- Added subprocess contention, shared-handle lifecycle, crash-left marker and explicit cleanup tests.
+- Existing process-crash recovery tests now explicitly clear the stale marker only after observing the child process exit.
+
+Validation remains pending. In particular, independent-process behavior and marker durability must be exercised on supported Windows and Unix CI runners before this can be considered fully validated. Network filesystems and distributed multi-host writers remain unsupported.
