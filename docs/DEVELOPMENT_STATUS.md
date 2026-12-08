@@ -1,3 +1,11 @@
+## 2026-12-08 continuation — three-level unhandled error rollback
+
+- Added `TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Root → Middle → Leaf has no active handler. Middle tentatively increments Host ByRef, then Leaf raises error 727; execution must stop while unwinding.
+- Assertions require Host value restored to 10, Begin/Commit/Rollback/Close = 1/0/1/1, skipped post-error statements, and no leaked active handler state.
+- Commits: `5c80456965d61ab4cb6bb4ed9c7e91c18eca8ee7` (test), `865475b34ad0726db9a2bc0abb6f6dcaac10e1cd` (assertion cleanup).
+- Tests have not been executed; formatting/runtime behavior remains unverified.
+
 ## 2026-12-08 continuation — three-level Root/Middle/Leaf error recovery
 
 - Added `TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
