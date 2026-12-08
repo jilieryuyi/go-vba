@@ -6921,3 +6921,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Require active lease validation and durable lease high-water lookup before Host publication.
 - [x] Verify delayed stale-owner Host publication is rejected after owner handoff.
 - [ ] Run focused recovery lease tests and full Go 1.23 Linux/Windows suites.
+
+
+## 2026-12-08 — fenced Host adapter contract
+
+- [x] Separate lease-backed fenced adapter requirements from the legacy unfenced adapter interface.
+- [x] Add stale-epoch rejection and same-epoch idempotency contract regressions.
+- [ ] Validate the contract against concrete Office/Host adapters when integration implementations are introduced.
+- [ ] Run focused and full Go test suites on functioning CI runners.
