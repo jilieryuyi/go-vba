@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Property Let accessor-owned error handler
+
+- Added `internal/interpreter/property_let_optional_byref_accessor_handler_test.go`, test `TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage`.
+- Covers accessor-local `On Error GoTo`, nested Optional Variant ByRef mutation then error 723, Resume Next, omitted-default local storage, explicit caller write-through, frame restoration, and handler-state isolation.
+- Commit: `1a249d028863ede2d64cdcfe36b47e974f7fa654` (GitHub commit API confirms one added file, 118 lines).
+- Actions run #16124 (`48019302064`) failed both jobs with empty steps and null log URLs; no compile/test result is available.
+
+---
+
 ## 2026-12-08 continuation — accessor-local handlers
 
 - Added `TestOptionalByRefAccessorOwnHandlerResumesAfterNestedMutation` in `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go`.
