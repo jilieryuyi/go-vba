@@ -18018,3 +18018,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Extended the shared Memory/File/WAL conformance test with same-epoch idempotency and stale-epoch publication assertions.
 - Devlog: `docs/DEVLOG_2026-12-08_FENCING_EPOCH_PUBLICATION.md`.
 - Source and test changes were inspected through GitHub. Formatting and Go test execution remain pending; do not claim a test pass until a functioning Go 1.23 runner executes the focused and full suites.
+
+
+## 2026-12-08 continuation — lease-fenced commit decision recovery
+
+- Added `RecoverCommitDecisionWithLease` without removing the compatibility API.
+- Commit-decision recovery now acquires the operation-scoped lease, publishes the lease epoch, and routes all state transitions through exact-epoch fenced registry calls.
+- Terminal Committed retries do not allocate a new epoch; stale lease epochs fail before Host publication.
+- Added tests for success, terminal retry, stale epoch rejection, publisher failure, and lease release.
+- Devlog: `docs/DEVLOG_2026-12-08_LEASE_FENCED_RECOVERY.md`.
+- Go formatting and tests remain pending a functioning CI runner.
