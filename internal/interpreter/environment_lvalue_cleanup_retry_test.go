@@ -82,9 +82,9 @@ func TestEnvironmentCloseDoesNotOverwriteUnvisitedLValueSnapshots(t *testing.T) 
 		t.Fatalf("pending snapshot cleanup tokens after initial Close = %d, want 1", owner.cleanupDependencies.PendingFor("environment:lvalue-snapshot"))
 	}
 	if len(owner.lvalueCleanup) != 1 || owner.lvalueCleanup[0].token == nil {
-		t.Fatalf("retained snapshot token entries = %d, want one stable token", len(owner.lvalueCleanupTokens))
+		t.Fatalf("retained snapshot records = %d, want one stable token", len(owner.lvalueCleanup))
 	}
-	failedTokenID := owner.lvalueCleanupTokens[0].ID()
+	failedTokenID := owner.lvalueCleanup[0].token.ID()
 
 	if err := owner.Close(); err != nil {
 		t.Fatalf("second Close should retry the failed snapshot: %v", err)
