@@ -3606,7 +3606,7 @@ func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
 		return &ast.Parameter{Name: name, Type: &ast.TypeReference{Name: typeName}, Passing: passing, Optional: optional}
 	}
 	getter := &ast.ProcedureDeclaration{
-		Kind: ast.PropertyGetProcedure, Name: "Item",
+		Kind: ast.PropertyGetProcedure, Name: "Item", ReturnType: &ast.TypeReference{Name: "Long"},
 		Parameters: []*ast.Parameter{makeParameter("row", "Long", ast.ByVal, false)},
 	}
 	validLet := &ast.ProcedureDeclaration{
@@ -3639,5 +3639,9 @@ func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
 	shortSetter := &ast.ProcedureDeclaration{Kind: ast.PropertySetProcedure, Name: "Item", Parameters: []*ast.Parameter{makeParameter("row", "Long", ast.ByVal, false)}}
 	if err := validateIndexedPropertyAccessorSignatures("Item", getter, nil, shortSetter); err == nil {
 		t.Fatal("Property Set without its trailing value parameter was accepted")
+	}
+	wrongValueType := &ast.ProcedureDeclaration{Kind: ast.PropertyLetProcedure, Name: "Item", Parameters: []*ast.Parameter{makeParameter("row", "Long", ast.ByVal, false), makeParameter("value", "String", ast.ByRef, false)}}
+	if err := validateIndexedPropertyAccessorSignatures("Item", getter, wrongValueType, nil); err == nil {
+		t.Fatal("Property Let value type differing from Property Get return type was accepted")
 	}
 }
