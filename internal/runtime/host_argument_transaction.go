@@ -1,6 +1,6 @@
 package runtime
 
-import "context"
+import (\n\t"context"\n\t"errors"\n)
 
 // HostArgumentTransactionLocation is an opaque Host storage location. Identity
 // is stable within one coordinator/domain for the duration of an invocation.
@@ -78,14 +78,28 @@ type HostArgumentOperationRecord struct {
 	Status      HostArgumentOperationStatus
 }
 
+// HostArgumentOperationLookup identifies one operation without exposing
+// adapter-specific storage keys. Domain, OperationID, and Fingerprint are all
+// required; the fingerprint binds the query to the original invocation shape.
+type HostArgumentOperationLookup struct {
+	Domain      string
+	OperationID string
+	Fingerprint string
+}
+
+var (
+	ErrHostArgumentOperationNotFound = errors.New("Host argument operation not found")
+	ErrHostArgumentOperationFingerprintMismatch = errors.New("Host argument operation fingerprint mismatch")
+)
+
 // HostArgumentOperationRecoveryCoordinator is an optional query capability
 // for adapters implementing HostArgumentOperationCoordinator. Lookup must be
 // side-effect-free and must never create or reacquire an execution reservation.
-// A fingerprint mismatch must be rejected rather than returning another
-// invocation's state. A missing operation should return a stable not-found
-// error; an unknown outcome must remain distinguishable from an aborted one.
+// Implementations should wrap ErrHostArgumentOperationNotFound for an unknown
+// operation/domain and ErrHostArgumentOperationFingerprintMismatch when the
+// ID exists but is bound to another fingerprint.
 type HostArgumentOperationRecoveryCoordinator interface {
-	LookupOperation(context.Context, string, string, string) (HostArgumentOperationRecord, error)
+	LookupOperation(context.Context, HostArgumentOperationLookup) (HostArgumentOperationRecord, error)
 }
 
 // HostArgumentTransactionCoordinator begins one transaction over the complete
