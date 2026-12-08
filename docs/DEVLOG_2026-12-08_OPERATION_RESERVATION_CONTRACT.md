@@ -38,3 +38,14 @@ Design a public operation-status/reconciliation capability that can report
 reserved, completed, and unknown states without permitting duplicate execution.
 Before adding it, decide how the adapter returns the original terminal result
 and how unknown commits are reconciled against the Office Host.
+
+## Follow-up refinement
+
+The reference ledger now distinguishes a successfully rolled-back reservation
+from an unknown outcome. A successful Rollback releases the reservation and
+allows the same OperationID/fingerprint to acquire a fresh execution owner;
+failed or panicking Rollback must remain unresolved and must not be treated as
+safe to retry. Added
+`TestHostOperationContractSuccessfulRollbackReleasesReservationForRetry`.
+
+Follow-up test commit: `0d461e7bd7cf8c0efd9c130374ac9c5f6040121c`.
