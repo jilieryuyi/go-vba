@@ -1939,3 +1939,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run #16875 (ID `48092648643`) for production commit `10c3479dd0c4acd8b609fc745af919a94734412e` failed both Go 1.23 and Windows native Automation jobs.
 - Both jobs returned `steps=null` and `logs_url=null`; there is no diagnostic output to establish whether tests started or why the jobs failed.
 - Validation remains unconfirmed; do not treat this as a source-code test failure or a passing test run.
+
+
+## P10-7 continuation — qualified UDT field identity (2026-12-08)
+
+- Fixed the next identity-loss boundary in UDT registration: field descriptors previously resolved all fields through local scopes, even when the AST carried explicit project aliases.
+- UDT descriptor building now chooses the resolver belonging to the project that owns the declaration. This matters for imported UDTs whose own aliases differ from the consumer's aliases.
+- Qualified scalar and array fields resolve their actual element type through the project reference graph. Array rank/bounds are validated separately, then the qualified element identity is attached to the descriptor.
+- Reference graph finalization now calls `bindDeclaredTypesWithReferences(resolver)` for each owning project.
+- UDT dependency graph edges now resolve explicit qualified field references through the owning project's resolver; array storage classification does not use the qualified short name.
+- Added regression coverage for consumer scalar/array fields, correct dependency edges, and an imported UDT whose field refers to a second project through its own alias namespace.
+- Commits: `73ceed8`, `a68452d`, `6dc348c`, `06033e3`, `3551f60`; devlog `d666e7a393334d833fefdb171dd0f44e1c9f425f`.
+- Validation not run locally; no build/test success is claimed.
