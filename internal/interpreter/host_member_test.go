@@ -3637,6 +3637,58 @@ func (o *replacingParentDefaultMemberHost) InvokeDefaultWithArgumentReferences(a
 // the child UDT value present when the ByRef argument was captured.
 // The same storage-path rule applies when the captured leaf is an array
 // element inside a nested UDT that is replaced during Host dispatch.
+// Parent replacement must still follow the original caller storage path
+// when the nested l-value crosses a VBA procedure ByRef activation first.
+func TestHostDefaultMemberNestedUDTByRefTracksParentReplacementThroughProcedure(t *testing.T) {
+	host := &replacingParentDefaultMemberHost{
+		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(102)},
+		replacementName: "replacement",
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	host.context = ctx
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("root", runtime.UserDefinedValue("Root", map[string]runtime.Variant{
+		"Child": runtime.UserDefinedValue("Child", map[string]runtime.Variant{"Count": runtime.Long(1)}),
+	})); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("replacement", runtime.UserDefinedValue("Child", map[string]runtime.Variant{
+		"Count": runtime.Long(100),
+	})); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	module := &ast.Module{
+		Name: "NestedUDTParentReplacementForwarding",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardNestedLocation",
+				Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("result = obj(value)"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register forwarding module: %v", err) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardNestedLocation root.Child.Count")); err != nil {
+		t.Fatalf("forward nested UDT ByRef through procedure and Host: %v", err)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("Host did not receive forwarded nested UDT ByRef reference: %#v", host.namedIndices)
+	}
+	current, err := ctx.Evaluate(parseExpressionForContext("root.Child.Count"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := current.Int64(); valueErr != nil || got != 101 {
+		t.Fatalf("replacement child Count after forwarded Host write = %v (%v), want 101", current, valueErr)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := result.Int64(); valueErr != nil || got != 102 {
+		t.Fatalf("Host result after procedure forwarding = %v (%v), want 102", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
+
+
 func TestHostDefaultMemberNestedUDTArrayElementByRefTracksParentReplacement(t *testing.T) {
 	host := &replacingParentDefaultMemberHost{
 		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(99)},
