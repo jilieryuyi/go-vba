@@ -18577,3 +18577,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Both cases assert the context/project environment remain alive and the next Close retries the new Host obligation before final teardown.
 - Commit: `0a003b46`.
 - No CI run was returned yet; tests are not verified.
+
+ 
+## 2026-12-09 — P10-15 Class_Terminate phase boundary
+
+- Added an immediate early-queue gate after class disposal. `Class_Terminate` callbacks can enqueue Host Lease, Enumerator, or Transaction cleanup after those queues have already drained; teardown now stops before file/Clone/Variant phases when that happens.
+- Added `TestEvaluationContextClassTerminateDefersLaterCleanupAfterRequeuingHostWork` to prove the Class instance is disposed once while pending Variant cleanup and parent context resources remain untouched until the next Close drains Host work.
+- Commits: implementation `cd19855a`; test `0c93efd1`.
+- CI has not returned a workflow run for the test commit. Do not report execution as passing.
