@@ -1,3 +1,14 @@
+## Latest continuation — read-only OperationID status lookup
+
+- Added `HostArgumentOperationStatus`, `HostArgumentOperationRecord`, and optional `HostArgumentOperationRecoveryCoordinator.LookupOperation` to Runtime. Lookup is read-only and scoped by domain, OperationID, and exact Fingerprint.
+- Added reference tests for reserved/completed/aborted/unknown states, wrong fingerprint, wrong domain, and context cancellation.
+- Status lookup intentionally does not replay a completed invocation result: the full result must include the VBA return value and all observable ByRef outputs.
+- Commits: `8e85d95860b52a11be590eabb28fac2533da9366`, `61f28bc4e604db0e42632daec991a10235b800d1`, `c8e0cb761dc222f596b412c713286106bcd345e7`, `8fbd79ca46e4777aef74a371a175b2b90a6efe4f`.
+- No local gofmt/test/race/vet/Windows Automation validation is confirmed.
+- Next: design a caller-facing read-only recovery API and a versioned complete result envelope before implementing transparent replay.
+
+---
+
 ## Latest continuation — OperationID reservation state machine
 
 - Added reference runtime tests for duplicate execution prevention, fingerprint mismatch, concurrent single-owner reservation, completed-operation rejection, and unknown-outcome rejection.
