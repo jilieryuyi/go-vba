@@ -1563,6 +1563,9 @@ type atomicHostTransactionCoordinator struct {
 	stageErr error
 	stageErrAt int
 	stageCalls int
+	stagePanicAt int
+	stageMutateBeforeFailure bool
+	lastTransaction *atomicHostTransaction
 	rollbackErr error
 	closeErr error
 	closeErrs []error
@@ -1620,6 +1623,7 @@ func (c *atomicHostTransactionCoordinator) Begin(ctx context.Context, domain str
 		if metadata, ok := c.arrayMetadata[identity]; ok { snapshotMetadata[identity] = metadata.Clone() }
 	}
 	tx := &atomicHostTransaction{owner:c, allowed:allowed, staged:staged, stagedArrays:make(map[string]runtime.Variant), stagedArrayMetadata:make(map[string]runtime.ArrayArgumentMetadata), snapshotVersions:snapshotVersions, snapshotValues:snapshotValues, snapshotArrays:snapshotArrays, snapshotMetadata:snapshotMetadata}
+	c.lastTransaction = tx
 	if c.panicBeginAfterAllocation {
 		// Simulate adapter-owned partial resources whose transaction handle
 		// cannot be returned because Begin panics.
@@ -1659,9 +1663,14 @@ func (tx *atomicHostTransaction) Read(ctx context.Context, location runtime.Host
 func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
 	tx.owner.stageCalls++
-	if tx.owner.panicStageCause != nil { panic(tx.owner.panicStageCause) }
-	if tx.owner.stageErr != nil && (tx.owner.stageErrAt == 0 || tx.owner.stageCalls == tx.owner.stageErrAt) { return tx.owner.stageErr }
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
+	failAt := tx.owner.stageErr != nil && (tx.owner.stageErrAt == 0 || tx.owner.stageCalls == tx.owner.stageErrAt)
+	panicAt := tx.owner.panicStageCause != nil && (tx.owner.stagePanicAt == 0 || tx.owner.stageCalls == tx.owner.stagePanicAt)
+	if tx.owner.stageMutateBeforeFailure && (failAt || panicAt) {
+		tx.staged[location.Identity] = value.Clone()
+	}
+	if panicAt { panic(tx.owner.panicStageCause) }
+	if failAt { return tx.owner.stageErr }
 	tx.staged[location.Identity] = value.Clone()
 	if tx.owner.cancelAfterStage != nil { tx.owner.cancelAfterStage(); tx.owner.cancelAfterStage = nil }
 	return nil
