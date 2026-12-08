@@ -29,3 +29,10 @@ Extended `TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds` in `in
 The existing ownership assertions remain in place: all retained snapshots except the deliberately failing lease must be released during unwind; the failed Release is retried by `Context.Close`; the source object slot remains owned until context teardown; and the original panic payload and interpreter frame restoration are preserved. This exercises the cleanup obligation across one additional ByRef activation without changing the expected ownership contract.
 
 Validation remains unconfirmed: no local Go toolchain execution is available in this editing pass.
+## Returned-error unwind for forwarded indexed Property ByRef leases
+
+Added `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` alongside the existing panic-unwind regression. It reuses the object-valued indexed Property Get l-value and the intermediate `ForwardTarget` ByRef activation, but the deepest callee now returns a normal error after mutating the target.
+
+The test checks that the original error remains discoverable with `errors.Is`, the caller environment and call frames are restored, the deliberately failed snapshot Release remains pending after unwind, `Context.Close` reports and retries it, and final object-reference accounting balances. This complements the panic path without conflating callback panic conversion with ordinary error propagation.
+
+Validation is not yet confirmed: no local Go execution is available in this pass.
