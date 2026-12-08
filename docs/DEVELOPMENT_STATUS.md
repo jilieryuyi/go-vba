@@ -17933,3 +17933,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Checklist refresh after latest plan update: 1919/3062 (62.67%), registered task completion only.
 
 - CI follow-up: run #16534 (ID 48060104682) for test commit `56980e4c` completed with both Go 1.23 jobs failed. GitHub returned no job steps or logs (`steps=null`, `logs_url=null`); cause is unknown and no test pass is claimed.
+
+
+## 2026-12-08 continuation — external indexed ByRef Get failure under Resume Next
+
+- Extended the source-level integration regression for external indexed Property ByRef forwarding to cover both setter failure and getter failure under `On Error Resume Next`.
+- The new Get-failure path asserts non-zero `Err.Number`, execution of the following statement, and no Property Put after a failed Get. This complements the existing Put-failure path and normal error propagation checks.
+- Test commit: `bc713ede092cb6c3f488c1e92365331a9e1e14d8`.
+- Actions run #16562 was queued at the time of this status update. Latest completed run #16561 failed both Go 1.23 jobs with empty step arrays; cause is not classifiable. No test, gofmt, race, or vet pass is claimed.
+- Next: verify #16562 with readable logs; add Optional/defaulted indexed argument cases and a safe design for chained receiver ByRef forwarding that guarantees single receiver evaluation.
