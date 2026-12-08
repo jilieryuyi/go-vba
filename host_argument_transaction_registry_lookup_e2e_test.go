@@ -1,0 +1,130 @@
+package govba
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+)
+
+func TestWALRegistryBeginLookupAndResolveAcrossReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "operations.wal")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	id, err := NewHostArgumentTransactionOperationID("wal-e2e-operation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	location, err := NewHostArgumentLocation("sheet1!A1", "opaque-cell-A1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := NewHostArgumentTransactionOperationRequest(id, HostArgumentTransactionFingerprintInput{
+		CoordinatorIdentity: "excel-adapter",
+		DomainIdentity:      "workbook-1",
+		OperationKind:       "invoke",
+		Locations:           []HostArgumentLocation{location},
+		Metadata:            []byte("module=Module1;procedure=UpdateCell"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prepared, created, err := request.Reserve(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !created || prepared.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("reserve = (%+v, created=%t), want newly created Prepared", prepared, created)
+	}
+	decided, err := registry.CompareAndTransition(
+		request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared,
+		HostArgumentTransactionResolutionCommitDecided,
+		"",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !decided.CommitDecisionRecorded {
+		t.Fatal("CommitDecided transition did not persist its monotonic decision marker")
+	}
+
+	lookup, err := NewHostArgumentTransactionRegistryStatusLookup(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := request.Lookup(lookup, context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != decided {
+		t.Fatalf("lookup = %+v, want exact durable state %+v", got, decided)
+	}
+
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+	registry, err = OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer registry.Close()
+
+	lookup, err = NewHostArgumentTransactionRegistryStatusLookup(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	afterReopen, err := request.Lookup(lookup, context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterReopen != decided {
+		t.Fatalf("lookup after reopen = %+v, want %+v", afterReopen, decided)
+	}
+
+	resolver, err := NewHostArgumentTransactionRegistryResolver(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := request.Resolve(resolver, context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved != decided {
+		t.Fatalf("explicit Resolve = %+v, want %+v", resolved, decided)
+	}
+
+	// Both read APIs must remain observational: neither may advance the
+	// CommitDecided operation or publish a result token.
+	stillDecided, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stillDecided != decided {
+		t.Fatalf("read APIs mutated registry: before=%+v after=%+v", decided, stillDecided)
+	}
+
+	committed, err := registry.CompareAndTransition(
+		request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted,
+		"result-token-1",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted ||
+		!committed.CommitDecisionRecorded || committed.ResultToken != "result-token-1" {
+		t.Fatalf("committed state = %+v", committed)
+	}
+	terminal, err := request.Lookup(lookup, context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if terminal != committed {
+		t.Fatalf("terminal lookup = %+v, want %+v", terminal, committed)
+	}
+}
