@@ -549,3 +549,87 @@ func TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry(t *test
 	}
 }
 
+
+
+type sharedClassHostReferenceState struct {
+	clones int
+	releaseAttempts int
+	successfulReleases int
+	failNext int
+}
+
+type sharedClassHostReference struct {
+	state *sharedClassHostReferenceState
+}
+
+func (r *sharedClassHostReference) CloneAutomationObjectReference() (runtime.Object, error) {
+	r.state.clones++
+	return &sharedClassHostReference{state: r.state}, nil
+}
+
+func (r *sharedClassHostReference) Close() error {
+	r.state.releaseAttempts++
+	if r.state.failNext > 0 {
+		r.state.failNext--
+		return errors.New("shared Host reference release temporarily failed")
+	}
+	r.state.successfulReleases++
+	return nil
+}
+
+func TestMultipleClassInstancesReleaseIndependentLeasesForSharedHostObject(t *testing.T) {
+	state := &sharedClassHostReferenceState{failNext: 1}
+	hostValue := runtime.ObjectValue(&sharedClassHostReference{state: state})
+
+	firstFields := NewEnvironment()
+	if err := firstFields.Declare("shared", hostValue, false); err != nil {
+		t.Fatalf("declare first Class reference: %v", err)
+	}
+	secondFields := NewEnvironment()
+	if err := secondFields.Declare("shared", hostValue, false); err != nil {
+		t.Fatalf("declare second Class reference: %v", err)
+	}
+	if state.clones != 2 {
+		t.Fatalf("independent Host references acquired = %d, want 2", state.clones)
+	}
+
+	first := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "FirstSharedOwner"}},
+		fields: firstFields,
+	}
+	second := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "SecondSharedOwner"}},
+		fields: secondFields,
+	}
+
+	if err := first.dispose(); err == nil {
+		t.Fatal("first Class disposal should retain its failed Host release for retry")
+	}
+	if first.disposed || first.fields == nil {
+		t.Fatal("first Class discarded its field environment after failed Host release")
+	}
+	if second.disposed || second.fields != secondFields {
+		t.Fatal("first Class release failure affected the second Class owner")
+	}
+
+	if err := second.dispose(); err != nil {
+		t.Fatalf("dispose second independent Host lease: %v", err)
+	}
+	if !second.disposed || second.fields != nil {
+		t.Fatal("second Class did not release its independent Host lease")
+	}
+	if state.successfulReleases != 1 {
+		t.Fatalf("successful shared Host releases after second disposal = %d, want 1", state.successfulReleases)
+	}
+
+	if err := first.dispose(); err != nil {
+		t.Fatalf("retry first Class disposal: %v", err)
+	}
+	if !first.disposed || first.fields != nil {
+		t.Fatal("first Class did not complete disposal after Host release retry")
+	}
+	if state.clones != 2 || state.releaseAttempts != 3 || state.successfulReleases != 2 {
+		t.Fatalf("shared Host ownership totals: clones=%d releaseAttempts=%d successfulReleases=%d; want 2/3/2",
+			state.clones, state.releaseAttempts, state.successfulReleases)
+	}
+}
