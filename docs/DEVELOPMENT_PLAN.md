@@ -6819,3 +6819,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert the indexed Property Get and Property Put use the same evaluated index vector and the Host mutation is written back to that location.
 - [ ] Extend the same invariant to array-element and UDT-field receivers, including duplicate aliases through separately reconstructed l-value proxies.
 - [ ] Execute focused Host ByRef tests and full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — nested Host receiver alias identity
+
+- [x] Cover two separately reconstructed external indexed-property l-values reached through a nested Host member receiver and passed to the same external ByRef method.
+- [x] Verify reordered named index arguments resolve to one storage identity and preserve alias-visible writes.
+- [x] Verify the nested receiver getter runs exactly once per explicit source occurrence, not again during ByRef write-back.
+- [ ] Extend identity coverage to a mixed chain combining Host member, UDT field, and array element in one l-value.
+- [ ] Execute focused Host member tests and the full Go 1.23 Linux/Windows suites on functioning runners.
