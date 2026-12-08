@@ -661,3 +661,5 @@
 - Regression tests cover reopen, idempotent restaging, payload-only crash-gap repair, and manifest/payload mismatch rejection.
 - Commits: `7209ec6f1825626d16bed23f965cb998c5db6506`, `574aaae9c2ef7726cc9b5a3b5e8ad147350cf0d4`.
 - Validation is unverified; no Go runner was used. Next: crash injection at each publication boundary, subprocess recovery tests, then use the verified payload loader in a concrete Office adapter implementation.
+
+- Additional integrity check: typed payload `AdapterIdentity` must exactly equal the immutable request `CoordinatorIdentity`; a regression rejects mismatches. Commits: `c87d0d263fe7b35c8278f878fd2feb5bd9889c94`, `671980efa2e4bc1b5754eab7616e0d0a20ef9693`.
