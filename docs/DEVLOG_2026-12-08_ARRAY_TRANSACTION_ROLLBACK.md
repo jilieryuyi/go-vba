@@ -43,3 +43,7 @@ Added an integration regression for passing the same dynamic array to two ByRef 
 ## Duplicate ByRef aliases across ReDim Preserve
 
 Added an interpreter integration regression that passes the same two-dimensional dynamic array to two ByRef array parameters, expands the final dimension with ReDim Preserve through the first alias, and then reads the preserved element and writes through the second alias. The assertion verifies both preservation of existing data and visibility of the new upper bound through the second alias. This complements the Erase plus rank-changing ReDim case.
+
+## Rejected ReDim Preserve with duplicate ByRef aliases
+
+Added `TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve`. The same dynamic array is passed to two ByRef parameters; the callee attempts an invalid Preserve operation that changes the first dimension, suppresses the expected VBA runtime error with `On Error Resume Next`, and then mutates/reads the original array through the other alias. The expected result checks both the retained element value and the original upper bound, guarding against partially published descriptor changes on validation failure.
