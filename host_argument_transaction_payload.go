@@ -103,7 +103,7 @@ func (p HostArgumentTransactionPayload) Validate(request HostArgumentTransaction
 	if p.SchemaVersion != HostArgumentTransactionPayloadSchemaVersion {
 		return fmt.Errorf("%w: got %d, supported %d", ErrHostArgumentTransactionPayloadVersion, p.SchemaVersion, HostArgumentTransactionPayloadSchemaVersion)
 	}
-	if strings.TrimSpace(p.AdapterIdentity) == "" || p.OperationID != string(request.OperationID) || p.Fingerprint != request.Fingerprint {
+	if strings.TrimSpace(p.AdapterIdentity) == "" || p.AdapterIdentity != request.CoordinatorIdentity || p.OperationID != string(request.OperationID) || p.Fingerprint != request.Fingerprint {
 		return fmt.Errorf("%w: adapter or operation identity does not match request", ErrHostArgumentTransactionPayloadInvalid)
 	}
 	if len(p.Mutations) == 0 { return fmt.Errorf("%w: at least one mutation is required", ErrHostArgumentTransactionPayloadInvalid) }
