@@ -7107,3 +7107,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Resume recovery, verify Host restoration, and then dispose successfully.
 - [ ] Run focused and race-enabled interpreter tests on a functioning Go runner.
 
+
+
+## 2026-12-09 — Shared Host reference ownership across Class instances
+
+- [x] Retain one shared Host object in two independent Class field environments.
+- [x] Inject a release failure for one owner and ensure the other owner remains unaffected.
+- [x] Release the second owner's independent lease while the first remains retryable.
+- [x] Retry the failed owner and assert each acquired Host reference is successfully released exactly once.
+- [ ] Validate with focused interpreter tests and race-enabled suite on a functioning runner.
+
