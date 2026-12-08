@@ -202,6 +202,32 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 		len(c.pendingLValueCleanup) > 0
 }
 
+// Cleanup phase predicates encode the teardown dependency order. A later
+// phase may only run when every earlier phase has no outstanding obligation.
+// Keep these predicates explicit so adding a new cleanup queue requires
+// updating the dependency boundary in one place.
+func (c *EvaluationContext) hasPendingExternalCleanup() bool {
+	return c != nil && (len(c.pendingHostLeaseCleanup) > 0 ||
+		len(c.pendingEnumeratorCleanup) > 0 ||
+		len(c.pendingTransactionCleanup) > 0)
+}
+
+func (c *EvaluationContext) hasPendingCleanupBeforeClone() bool {
+	return c.hasPendingExternalCleanup()
+}
+
+func (c *EvaluationContext) hasPendingCleanupBeforeVariant() bool {
+	return c.hasPendingExternalCleanup() || len(c.pendingCloneCleanup) > 0
+}
+
+func (c *EvaluationContext) hasPendingCleanupBeforeFrame() bool {
+	return c.hasPendingCleanupBeforeVariant() || len(c.pendingVariantCleanup) > 0
+}
+
+func (c *EvaluationContext) hasPendingCleanupBeforeLValue() bool {
+	return c.hasPendingCleanupBeforeFrame() || len(c.pendingFrameCleanup) > 0
+}
+
 // Close deterministically releases resources owned by this EvaluationContext.
 // It is safe to call repeatedly: successfully released resources are detached,
 // while resources whose cleanup failed remain attached for a later retry.
@@ -280,8 +306,7 @@ func (c *EvaluationContext) Close() error {
 	// A failed callback, or a callback that transfers fresh work into any
 	// pre-class queue, must stop this Close pass before Class_Terminate runs.
 	// The next Close retries the retained older work before touching objects.
-	if result != nil || len(c.pendingHostLeaseCleanup) > 0 ||
-		len(c.pendingEnumeratorCleanup) > 0 || len(c.pendingTransactionCleanup) > 0 {
+	if result != nil || c.hasPendingExternalCleanup() {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -318,9 +343,7 @@ func (c *EvaluationContext) Close() error {
 	// Class_Terminate is user code and may transfer cleanup work into a phase
 	// that has already drained. Do not advance to file/Clone/Variant teardown
 	// until those earlier obligations have been retried on a fresh Close pass.
-	if len(c.pendingHostLeaseCleanup) > 0 ||
-		len(c.pendingEnumeratorCleanup) > 0 ||
-		len(c.pendingTransactionCleanup) > 0 {
+	if c.hasPendingExternalCleanup() {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -350,7 +373,7 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingCloneCleanup = prependContextCleanupRetries(remainingClones, c.pendingCloneCleanup)
 	result = errors.Join(result, cleanupErr)
-	if len(c.pendingHostLeaseCleanup)+len(c.pendingEnumeratorCleanup)+len(c.pendingTransactionCleanup)+len(c.pendingCloneCleanup) > 0 {
+	if c.hasPendingCleanupBeforeVariant() {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -367,7 +390,7 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingVariantCleanup = prependContextCleanupRetries(remainingVariants, c.pendingVariantCleanup)
 	result = errors.Join(result, cleanupErr)
-	if len(c.pendingHostLeaseCleanup)+len(c.pendingEnumeratorCleanup)+len(c.pendingTransactionCleanup)+len(c.pendingCloneCleanup)+len(c.pendingVariantCleanup) > 0 {
+	if c.hasPendingCleanupBeforeFrame() {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -387,7 +410,7 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingFrameCleanup = prependContextCleanupRetries(remainingFrames, c.pendingFrameCleanup)
 	result = errors.Join(result, cleanupErr)
-	if len(c.pendingHostLeaseCleanup)+len(c.pendingEnumeratorCleanup)+len(c.pendingTransactionCleanup)+len(c.pendingCloneCleanup)+len(c.pendingVariantCleanup)+len(c.pendingFrameCleanup) > 0 {
+	if c.hasPendingCleanupBeforeLValue() {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
