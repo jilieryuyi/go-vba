@@ -16718,3 +16718,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added regression test proving count mismatch has no reference reads or writes.
 - Commits: `7be163a03f98071ef65b68d398d3dde3457c2699`, `b43ca1a3b3ed3bc8c042362d6a71ed0fcddd7a32`.
 - CI run `47967951310`: both jobs failed before runner assignment (`runner_id=0`, no steps); validation remains pending.
+
+
+## 2026-12-08 — two-phase Automation event reference staging
+
+- Automation event ByRef staging now preflights all eligible references before allocating any staged alias cells. The eligibility predicate is shared across both phases to prevent semantic drift.
+- Regression coverage: a valid first reference followed by an expired second reference must fail before any reference read/write and return no staged references.
+- Commits: `6b1b0012fd965bc8541ccdc2f46cf24131a7d711`, `9d2aeb46b75bead5d3ae0b5bc7ba81408028c355`.
+- Validation has not run locally; CI status requires a fresh runner-backed execution.
