@@ -87,3 +87,91 @@ func TestMultiTargetHostArrayTransactionsCompensateCommittedErrorOutcome(t *test
 		})
 	}
 }
+
+
+type outcomeIndexedHostArrayProperties struct {
+	values map[int64]runtime.Variant
+	writes map[int64]int
+	events []string
+}
+
+func (h *outcomeIndexedHostArrayProperties) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Item") || len(arguments) != 1 {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	index, err := arguments[0].Int64()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	value, ok := h.values[index]
+	if !ok {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	return value.Clone(), nil
+}
+
+func (h *outcomeIndexedHostArrayProperties) LetMemberWithArgumentsWithOutcome(name string, arguments []runtime.Variant, value runtime.Variant) (bool, error) {
+	if !strings.EqualFold(name, "Item") || len(arguments) != 1 {
+		return false, ErrUnsupportedMember
+	}
+	index, err := arguments[0].Int64()
+	if err != nil {
+		return false, err
+	}
+	h.writes[index]++
+	h.events = append(h.events, fmt.Sprintf("%d#%d", index, h.writes[index]))
+	next := value.Clone()
+	if err := runtime.CloseOwnedObjectReferences(h.values[index]); err != nil {
+		_ = runtime.CloseOwnedObjectReferences(next)
+		return false, err
+	}
+	h.values[index] = next
+	if index == 1 && h.writes[index] == 1 {
+		return true, errors.New("indexed Host setter reported failure after publishing Item(1)")
+	}
+	return true, nil
+}
+
+func TestIndexedHostArrayTransactionsCompensateCommittedErrorOutcome(t *testing.T) {
+	for _, statement := range []string{
+		"ReDim obj.Item(0)(0 To 2), obj.Item(1)(0 To 2)",
+		"Erase obj.Item(0), obj.Item(1)",
+	} {
+		t.Run(statement, func(t *testing.T) {
+			values := make(map[int64]runtime.Variant, 2)
+			for index := int64(0); index < 2; index++ {
+				value, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := value.SetArrayAt([]int64{0}, runtime.Long(29)); err != nil {
+					t.Fatal(err)
+				}
+				values[index] = value
+			}
+			host := &outcomeIndexedHostArrayProperties{values: values, writes: make(map[int64]int)}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+				t.Fatal(err)
+			}
+			err := ctx.Execute(parseStatementsForContext(statement))
+			if err == nil || !strings.Contains(err.Error(), "after publishing Item(1)") {
+				t.Fatalf("execution error = %v, want indexed post-publication Host error", err)
+			}
+			if got, want := strings.Join(host.events, ","), "0#1,1#1,1#2,0#2"; got != want {
+				t.Fatalf("indexed Host write/compensation order = %q, want %q", got, want)
+			}
+			for index, value := range host.values {
+				assertHostArrayPropertyRestored(t, value, fmt.Sprintf("Item(%d)", index))
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatal(err)
+			}
+			for _, value := range host.values {
+				if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
