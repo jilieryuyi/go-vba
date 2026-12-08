@@ -150,7 +150,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"StrComp": func(args []runtime.Variant) (runtime.Variant, error) { return builtinStrComp(args, c.Options.Compare) },
 		"Replace": func(args []runtime.Variant) (runtime.Variant, error) { return builtinReplace(args, c.Options.Compare) },
 		"Split":       builtinSplit,
-		"Filter":      builtinFilter,
+		"Filter": func(args []runtime.Variant) (runtime.Variant, error) { return builtinFilter(args, c.Options.Compare) },
 		"Join":        builtinJoin,
 		"StrReverse":  builtinStrReverse,
 		"Space":       builtinSpace,
@@ -889,7 +889,7 @@ func builtinSplit(arguments []runtime.Variant) (runtime.Variant, error) {
 
 // builtinFilter implements VBA Filter for one-dimensional arrays of strings.
 // The result is always a zero-based Variant array, independent of Option Base.
-func builtinFilter(arguments []runtime.Variant) (runtime.Variant, error) {
+func builtinFilter(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
 	if err := requireBuiltinArity("Filter", arguments, 2, 4); err != nil {
 		return runtime.Variant{}, err
 	}
@@ -924,6 +924,12 @@ func builtinFilter(arguments []runtime.Variant) (runtime.Variant, error) {
 		if err != nil {
 			return runtime.Variant{}, err
 		}
+	}
+	if compare == -1 {
+		compare = int64(moduleMode)
+	}
+	if compare == 2 {
+		return runtime.Variant{}, ErrUnsupportedCompare
 	}
 	if compare != 0 && compare != 1 {
 		return runtime.Variant{}, fmt.Errorf("Filter: unsupported compare mode %d", compare)
