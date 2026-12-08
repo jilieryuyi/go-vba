@@ -13,6 +13,10 @@ type leasedAutomationDispatchReference struct {
 	failLease bool
 	expireAtLeaseAcquisition bool
 	order []string
+	beginCalls int
+	closeCalls int
+	panicWriteAt int
+	closeErrorAt int
 }
 
 func (r *leasedAutomationDispatchReference) ValidateDispatchReference() error {
@@ -24,6 +28,7 @@ func (r *leasedAutomationDispatchReference) ValidateDispatchReference() error {
 }
 
 func (r *leasedAutomationDispatchReference) BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error) {
+	r.beginCalls++
 	r.order = append(r.order, "begin")
 	if r.expireAtLeaseAcquisition {
 		// The lease provider observes invalidation at the atomic acquisition
@@ -44,6 +49,7 @@ type leasedAutomationDispatchWriteLease struct {
 func (l *leasedAutomationDispatchWriteLease) WriteDispatchReference(value Variant) error {
 	if l.closed { return errors.New("lease already closed") }
 	l.owner.order = append(l.owner.order, "write")
+	if l.owner.panicWriteAt == l.owner.automationDispatchReferenceStub.writes+1 { panic("lease write panic") }
 	return l.owner.automationDispatchReferenceStub.Write(value)
 }
 
@@ -51,6 +57,8 @@ func (l *leasedAutomationDispatchWriteLease) Close() error {
 	if l.closed { return errors.New("lease closed twice") }
 	l.closed = true
 	l.owner.order = append(l.owner.order, "close")
+	l.owner.closeCalls++
+	if l.owner.closeErrorAt == l.owner.closeCalls { return errors.New("lease close failed") }
 	return nil
 }
 
@@ -96,4 +104,47 @@ func TestAutomationDispatchReferenceSetLeaseAcquisitionFailureDoesNotCreateCompe
 	if !reflect.DeepEqual(reference.order,[]string{"begin"}){
 		t.Fatalf("lease operation order=%v, want [begin]",reference.order)
 	}
+}
+
+func TestAutomationDispatchReferenceSetCompensatesWhenLeaseCloseFails(t *testing.T) {
+	storage := Long(31)
+	reference := &leasedAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity:"lease-close-error", value:&storage},
+		closeErrorAt: 1,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name:"value", ByReference:true, Reference:reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:int32(84)}); err != nil { t.Fatal(err) }
+	err = set.WriteBack()
+	if err == nil || !strings.Contains(err.Error(), "lease close failed") {
+		t.Fatalf("WriteBack error=%v, want close failure", err)
+	}
+	if got,_ := storage.Int64(); got != 31 { t.Fatalf("storage=%d, want compensated value 31",got) }
+	if reference.writes != 2 { t.Fatalf("writes=%d, want forward and compensation",reference.writes) }
+	if status:=set.Status(); status.PendingCompensations != 0 { t.Fatalf("status=%+v, want completed compensation",status) }
+	if reference.closeCalls != 2 { t.Fatalf("close calls=%d, want 2",reference.closeCalls) }
+}
+
+func TestAutomationDispatchReferenceSetClosesLeaseAfterWritePanicAndCompensates(t *testing.T) {
+	storage := Long(41)
+	reference := &leasedAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity:"lease-write-panic", value:&storage},
+		panicWriteAt: 1,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name:"value", ByReference:true, Reference:reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:int32(95)}); err != nil { t.Fatal(err) }
+	err = set.WriteBack()
+	if err == nil || !strings.Contains(err.Error(), "DispatchReferenceWriteLease.Write panicked") {
+		t.Fatalf("WriteBack error=%v, want contained lease-write panic",err)
+	}
+	if got,_ := storage.Int64(); got != 41 { t.Fatalf("storage=%d, want original 41",got) }
+	if reference.closeCalls != 2 { t.Fatalf("close calls=%d, want failed write lease and compensation lease",reference.closeCalls) }
+	if reference.writes != 1 { t.Fatalf("underlying writes=%d, want only compensation write",reference.writes) }
 }
