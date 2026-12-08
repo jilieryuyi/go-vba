@@ -1247,3 +1247,63 @@ func TestEventDispatchUsesStableSnapshotWhenHandlersMutateSubscriptions(t *testi
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+// Class_Terminate may call into another object and synchronously dispatch its
+// event. The terminating instance must not poison the shared EvaluationContext
+// frame or suppress unrelated event delivery.
+func TestClassTerminateCanDispatchAnotherObjectsEvent(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "TerminateDispatchSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+		},
+	}
+	terminatorClass := &ast.Module{
+		Name: "TerminateDispatchOwner",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Body: parseStatementsForContext("terminateDispatchSource.Fire 73")},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(terminatorClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New TerminateDispatchSource"))
+	if err != nil { t.Fatal(err) }
+	owner, err := ctx.Evaluate(parseExpressionForContext("New TerminateDispatchOwner"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("terminateDispatchSource", source); err != nil { t.Fatal(err) }
+
+	var received []int64
+	unsubscribe, err := ctx.SubscribeEvent(source, "Changed", func(arguments []runtime.Variant) error {
+		if len(arguments) != 1 { t.Fatalf("event arguments = %d, want 1", len(arguments)) }
+		value, valueErr := arguments[0].Int64()
+		if valueErr != nil { return valueErr }
+		received = append(received, value)
+		return nil
+	})
+	if err != nil { t.Fatalf("subscribe source event: %v", err) }
+
+	if err := ctx.ReleaseObject(owner); err != nil {
+		t.Fatalf("release owner with event dispatch in Class_Terminate: %v", err)
+	}
+	if len(received) != 1 || received[0] != 73 {
+		t.Fatalf("events received during termination = %v, want [73]", received)
+	}
+	if err := ctx.Execute(parseStatementsForContext("terminateDispatchSource.Fire 91")); err != nil {
+		t.Fatalf("source dispatch after owner termination: %v", err)
+	}
+	if len(received) != 2 || received[1] != 91 {
+		t.Fatalf("events received after termination = %v, want [73 91]", received)
+	}
+	unsubscribe()
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
