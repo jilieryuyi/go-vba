@@ -2645,3 +2645,81 @@ func TestRegisteredExternalPropertyByRefArgumentsOnDifferentReceiversDoNotShareI
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+type mixedHostByValByRefDispatch struct {
+	value runtime.Variant
+	gets int
+	puts int
+	byValDetached bool
+	byRefPresent bool
+}
+
+func (*mixedHostByValByRefDispatch) VBATypeName() string { return "IMixedHostByValByRefDispatch" }
+
+func (host *mixedHostByValByRefDispatch) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	switch strings.ToLower(request.MemberName) {
+	case "value":
+		if request.InvokeKind == runtime.DispatchInvokePropertyGet {
+			host.gets++
+			return host.value.Clone(), nil
+		}
+		if request.InvokeKind == runtime.DispatchInvokePropertyPut {
+			host.puts++
+			host.value = request.Arguments[len(request.Arguments)-1].Value.Clone()
+			return runtime.Empty(), nil
+		}
+	case "mutate":
+		if len(request.Arguments) != 2 {
+			return runtime.Variant{}, fmt.Errorf("Mutate expects two arguments")
+		}
+		host.byValDetached = !request.Arguments[0].ByReference && request.Arguments[0].Reference == nil
+		host.byRefPresent = request.Arguments[1].ByReference && request.Arguments[1].Reference != nil
+		if !host.byValDetached || !host.byRefPresent {
+			return runtime.Variant{}, fmt.Errorf("unexpected ByVal/ByRef dispatch metadata")
+		}
+		// A ByVal argument is only a value snapshot. The second argument is
+		// the sole caller-storage reference and must be the only write-back path.
+		request.Arguments[0].Value = runtime.Long(99)
+		if err := request.Arguments[1].Reference.Write(runtime.Long(25)); err != nil {
+			return runtime.Variant{}, err
+		}
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+func TestRegisteredExternalMixedByValByRefPropertyArgumentsRemainIsolated(t *testing.T) {
+	host := &mixedHostByValByRefDispatch{value: runtime.Long(10)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{MIXED-BYVAL-BYREF-PROPERTY}", Version: "1.0", LCID: "0"},
+		Name: "MixedByValByRefProperty",
+		Types: []typelib.Type{{Name: "IMixedHostByValByRefDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "rhs", Type: "Long"}}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+				{Name: "snapshot", Type: "Long", Direction: typelib.DirectionIn, ByReference: false},
+				{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+			}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v", member.Name, err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(host.Value, host.Value)")); err != nil {
+		t.Fatalf("invoke mixed ByVal/ByRef Host method: %v", err)
+	}
+	if !host.byValDetached || !host.byRefPresent {
+		t.Fatalf("dispatch argument modes: ByVal detached=%v, ByRef present=%v", host.byValDetached, host.byRefPresent)
+	}
+	if host.gets != 2 || host.puts != 1 {
+		t.Fatalf("Host getter/setter calls = %d/%d, want 2/1", host.gets, host.puts)
+	}
+	if got, err := host.value.Int64(); err != nil || got != 25 {
+		t.Fatalf("Host property after mixed call = %v (%v), want 25", host.value, err)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
