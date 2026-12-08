@@ -1,3 +1,14 @@
+## 2026-12-08 — Outcome-aware Host Property Set
+
+- [x] Add backward-compatible ordinary and indexed Property Set outcome contracts.
+- [x] Integrate outcome-aware Set writes into Host member l-values.
+- [x] Preserve committed markers for Set callbacks that publish then fail.
+- [x] Add ordinary and indexed Set post-publication regression tests.
+- [ ] Execute focused and full Go tests on a runner that emits job steps and logs.
+- [ ] Extend explicit outcome handling to named-indexed and default-member Set adapters where supported.
+
+---
+
 ## 2026-12-08 follow-up — Indexed Host outcome regressions
 
 - [x] Add indexed Property Let post-commit error regressions for ReDim and Erase.
