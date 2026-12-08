@@ -224,6 +224,28 @@ func diagnoseArrayDeclarator(moduleName string, declaration *ast.VariableDeclara
 	if declaration == nil || !declaration.IsArray || scopes == nil {
 		return nil
 	}
+	if declaration.Type != nil && len(declaration.Type.ProjectAliases) > 0 {
+		// The local scope resolver cannot resolve a project-qualified element
+		// type without losing its owner identity. Validate it through the
+		// reference graph, then validate array rank/bounds independently with
+		// a Variant placeholder so the short name is never rebound locally.
+		if references == nil {
+			return nil // The type diagnostic reports the unavailable resolver.
+		}
+		if _, err := references.ResolveQualifiedTypeReference(declaration.Type); err != nil {
+			return nil // The type diagnostic reports the qualified resolution error.
+		}
+		shapeOnly := *declaration
+		shapeOnly.Type = nil
+		if _, err := scopes.ResolveArrayTypeDescriptor(moduleName, &shapeOnly); err != nil {
+			return []source.Diagnostic{{
+				Code: "SEM018", Severity: source.SeverityError,
+				Message: fmt.Sprintf("invalid array declaration %q: %v", declaration.Name, err),
+				Span: declaration.GetSpan(),
+			}}
+		}
+		return nil
+	}
 	if declaration.Type != nil {
 		if _, err := scopes.ResolveTypeReference(moduleName, declaration.Type); err != nil && errors.Is(err, ErrUnknownType) && references != nil {
 			if _, _, referenceErr := references.ResolveUnqualifiedType(declaration.Type.Name); referenceErr == nil {
