@@ -6793,3 +6793,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify named indices, omitted middle Optional slot, declaration-order Dispatch slots, PropertyPutRef, and object identity.
 - [ ] Verify nested receiver chains evaluate exactly once when resolving external indexed property lvalues.
 - [ ] Verify ByRef alias identity is preserved through nested external property/index chains.
+
+
+## 2026-12-08 — nested receiver evaluation guard
+
+- [x] Add interpreter regression for a two-level nested Host receiver ending in external PropertyPutRef.
+- [x] Assert each intermediate getter is evaluated exactly once.
+- [x] Assert one PropertyPutRef request and assigned object identity preservation.
+- [ ] Execute focused and full Go test suites on a functioning runner.
