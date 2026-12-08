@@ -16476,3 +16476,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/runtime/automation_exception_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_PUARGERR_RESOLUTION.md`.
 - CI validation remains pending; no test pass is claimed.
+
+## 2026-12-08 continuation — partial EXCEPINFO preservation
+
+- [x] Preserve readable Source/Description/HelpFile fields when a sibling BSTR copy fails.
+- [x] Preserve scalar WCode, SCODE, and HelpContext regardless of individual BSTR copy failures.
+- [x] Report field-specific BSTR copy errors without discarding partial metadata.
+- [x] Add Windows/amd64 regression coverage and verify original native BSTR cleanup.
+- [ ] Run gofmt, focused Windows runtime tests, full `go test ./...`, race, and vet when runners are available.
+- Implementation: `internal/runtime/automation_invoke_windows.go`.
+- Test: `internal/runtime/automation_invoke_windows_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_EXCEPINFO_PARTIAL_COPY.md`.
+- CI validation pending; no test pass is claimed.
