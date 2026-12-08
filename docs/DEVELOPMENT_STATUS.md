@@ -17410,3 +17410,8 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test is committed but not compiled or executed in this session.
 - CI for multi-lease test commit `f3949efdd960c506e31019147818c9a7836bc54d`: Actions run #16185 (`48027243754`) completed as failure; Linux and Windows jobs again returned no steps and no logs. This is an infrastructure/runner visibility blocker; no test outcome is available.
 - Current checklist ratio after this continuation: 1793/2879 = 62.28%. This is task inventory bookkeeping, not a VBA compatibility score.
+
+## 2026-12-08 continuation — partial lease acquisition error cleanup
+
+- Added `internal/interpreter/host_argument_lease_acquire_error_retry_test.go` (test commits `c893955`, `5529da8`). The test acquires one lease, fails a later acquisition, injects a transient release failure during unwind, checks both causes remain discoverable, confirms the procedure body/write-back did not run, and verifies `EvaluationContext.Close` retries the retained cleanup.
+- This is committed source-level coverage only; no local Go execution was available in this session.
