@@ -6995,3 +6995,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert the captured reference follows the replacement storage and Host mutation updates the rebuilt array element.
 - [ ] Execute focused and full Go suites on functioning CI; verify no stale-storage write or runtime panic.
 - [ ] Extend to parent UDT element replacement and Host failure after partial reference writes.
+
+
+## 2026-12-09 — Host ByRef across parent UDT array-element replacement
+
+- [x] Add regression capturing `records(0).Value` before a later argument assigns a replacement UDT to `records(0)`.
+- [x] Assert Host's write through the captured reference reaches the replacement UDT field.
+- [ ] Execute the focused regression and full interpreter suite; validate UDT ByRef assignment and argument evaluation order on CI.
+- [ ] Add partial multi-reference Host write followed by failure, and document the adapter's partial-effect contract.
