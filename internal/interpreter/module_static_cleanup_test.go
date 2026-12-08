@@ -256,3 +256,42 @@ func TestModuleStaticResetRejectsReentrantResetFromReleaseCallback(t *testing.T)
 	}
 }
 
+
+
+func TestModuleStaticResetRetainsEnvironmentDependencyTokenAcrossRetry(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	environment := newCleanupTestEnvironment(t, state)
+	module := &moduleRuntime{
+		module:       &ast.Module{Name: "StaticTokenProbe"},
+		staticLocals: map[string]*Environment{"worker": environment},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.modules["statictokenprobe"] = module
+
+	if err := ctx.ResetModuleStaticLocals("StaticTokenProbe"); err == nil {
+		t.Fatal("first Static reset should report injected Release failure")
+	}
+	token := ctx.environmentCleanupTokens[environment]
+	if token == nil {
+		t.Fatal("failed Static Environment has no retained cleanup token")
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment); got != 1 {
+		t.Fatalf("pending Environment tokens=%d, want 1", got)
+	}
+	if module.staticLocals["worker"] != environment {
+		t.Fatal("failed Static Environment was removed from its owner registry")
+	}
+
+	if err := ctx.ResetModuleStaticLocals("StaticTokenProbe"); err != nil {
+		t.Fatalf("retry Static reset: %v", err)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment); got != 0 {
+		t.Fatalf("pending Environment tokens after retry=%d, want 0", got)
+	}
+	if _, exists := ctx.environmentCleanupTokens[environment]; exists {
+		t.Fatal("completed Environment token remains in context ownership map")
+	}
+	if len(module.staticLocals) != 0 || state.releases != 1 {
+		t.Fatalf("Static retry result: environments=%d releases=%d, want 0/1", len(module.staticLocals), state.releases)
+	}
+}
