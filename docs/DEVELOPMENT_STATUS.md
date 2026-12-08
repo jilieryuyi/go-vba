@@ -17081,3 +17081,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Added `host_argument_transaction_staging_cross_store_crash_test.go`: a child process exits immediately after the staging payload is durably saved but before the coordinator records CommitDecided. The parent verifies Prepared remains non-committable, the payload is durable, and recovery does not publish it.
+
+- Staging lease hardening: same-process concurrent Save calls now share a reference-counted root lease; stale cleanup refuses to remove a lease active in the current process. Added a multi-handle lifetime test.
