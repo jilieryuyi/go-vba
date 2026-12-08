@@ -234,6 +234,19 @@ func TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads(t *testing.
 	if got, err := plain.Int64(); err != nil || got != 40 { t.Fatalf("Value = %d, err=%v; want 40", got, err) }
 }
 
+func TestPublicHostAdapterParameterizedGetterPreservesByRefReference(t *testing.T) {
+	object := &testPublicHostObject{value: 40}
+	adapter := &publicHostAdapter{object: object}
+	reference := &testRuntimeArgumentReference{value: Long(3).inner}
+	_, updated, err := adapter.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{{
+		Name: "Index", Value: Long(2).inner, Reference: reference,
+	}})
+	if err != nil { t.Fatalf("parameterized getter with ByRef: %v", err) }
+	if len(updated) != 1 || updated[0].Reference != reference {
+		t.Fatalf("updated getter arguments did not preserve reference: %#v", updated)
+	}
+}
+
 func TestPublicHostAdapterRejectsNamedGetterArgumentsWithoutCapability(t *testing.T) {
 	object := legacyPublicHostObject{HostObject: &testPublicHostObject{value: 7}}
 	adapter := &publicHostAdapter{object: object}
