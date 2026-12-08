@@ -181,10 +181,20 @@ func BuildUDTDependencyGraph(root *project.Project) (*UDTDependencyGraph, error)
 				if field == nil || field.Type == nil {
 					continue
 				}
-				resolved, resolveErr := item.scopes.ResolveTypeReference(from.ModuleName, field.Type)
-				if resolveErr != nil && item.references != nil {
-					if imported, _, importedErr := item.references.ResolveUnqualifiedType(field.Type.Name); importedErr == nil {
-						resolved, resolveErr = imported, nil
+				var resolved ResolvedType
+				var resolveErr error
+				if len(field.Type.ProjectAliases) > 0 {
+					if item.references == nil {
+						resolveErr = ErrUnknownProjectReference
+					} else {
+						resolved, resolveErr = item.references.ResolveQualifiedTypeReference(field.Type)
+					}
+				} else {
+					resolved, resolveErr = item.scopes.ResolveTypeReference(from.ModuleName, field.Type)
+					if resolveErr != nil && item.references != nil {
+						if imported, _, importedErr := item.references.ResolveUnqualifiedType(field.Type.Name); importedErr == nil {
+							resolved, resolveErr = imported, nil
+						}
 					}
 				}
 				if resolveErr != nil || resolved.Kind != UserDefinedType {
@@ -203,7 +213,11 @@ func BuildUDTDependencyGraph(root *project.Project) (*UDTDependencyGraph, error)
 				}
 				storageKind := UDTFieldStorageInline
 				if field.IsArray {
-					descriptor, arrayErr := item.scopes.ResolveArrayTypeDescriptor(from.ModuleName, field)
+					shapeOnly := *field
+					if len(field.Type.ProjectAliases) > 0 {
+						shapeOnly.Type = nil
+					}
+					descriptor, arrayErr := item.scopes.ResolveArrayTypeDescriptor(from.ModuleName, &shapeOnly)
 					switch {
 					case arrayErr != nil:
 						storageKind = UDTFieldStorageUnknown
