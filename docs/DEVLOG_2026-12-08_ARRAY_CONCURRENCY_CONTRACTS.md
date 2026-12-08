@@ -34,3 +34,10 @@ No pass is claimed until the workflow has completed with inspectable logs.
 
 Add Begin partial-handle cleanup and panic contract coverage, plus concurrent
 snapshot conflict tests mixing scalar and array writes in one transaction.
+
+## CI follow-up
+
+The push workflow for `11de6ffc35decd6ea5f9493d471887921439c1da`
+initially reported both jobs failed before exposing any steps or logs, and
+returned no artifacts. The failed jobs were re-queued with GitHub's rerun
+operation. The latest observed state is `queued`; validation remains pending.
