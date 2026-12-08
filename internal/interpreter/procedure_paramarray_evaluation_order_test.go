@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/semantic"\n\t"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // ParamArray expressions are ordinary call arguments: each must be evaluated
@@ -13,7 +13,7 @@ func TestProcedureParamArrayEvaluatesExpressionsOnceInSourceOrder(t *testing.T) 
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
 	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
-	if err := ctx.DeclareVariable("counter", runtimeLong(0)); err != nil {
+	if err := ctx.DeclareVariable("counter", runtime.Long(0)); err != nil {
 		t.Fatal(err)
 	}
 	module := &ast.Module{
