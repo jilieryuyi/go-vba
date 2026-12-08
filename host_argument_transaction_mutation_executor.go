@@ -34,6 +34,10 @@ type HostArgumentTransactionFencedMutationAdapter interface {
 	ApplyMutationWithFencingEpoch(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, uint64) error
 }
 
+// ErrHostArgumentTransactionMutationStaleFencingEpoch is returned by a Host
+// adapter when a delayed owner attempts to publish with an older epoch.
+var ErrHostArgumentTransactionMutationStaleFencingEpoch = errors.New("govba: stale Host mutation fencing epoch")
+
 
 // HostArgumentTransactionMutationIdempotencyKey returns the stable key that a
 // Host adapter should pass to its own mutation/idempotency facility. The key
