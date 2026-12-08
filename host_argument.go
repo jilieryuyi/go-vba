@@ -247,6 +247,79 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) Identity() string {
 	return c.identity
 }
 
+// LookupOperation bridges the Runtime's read-only status query to the
+// public adapter recovery contract. It never reserves or begins an operation.
+func (c *publicHostArgumentTransactionCoordinatorAdapter) LookupOperation(
+	ctx context.Context,
+	lookup runtime.HostArgumentOperationLookup,
+) (runtime.HostArgumentOperationRecord, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return runtime.HostArgumentOperationRecord{}, err
+	}
+	if err := ValidateHostArgumentTransactionRecoveryRequest(
+		lookup.Domain,
+		HostArgumentTransactionOperationID(lookup.OperationID),
+		lookup.Fingerprint,
+	); err != nil {
+		return runtime.HostArgumentOperationRecord{}, err
+	}
+	recovery, ok := c.coordinator.(HostArgumentTransactionRecovery)
+	if !ok {
+		return runtime.HostArgumentOperationRecord{}, fmt.Errorf(
+			"%w: coordinator does not support operation recovery lookup",
+			ErrInvalidHostArgumentTransaction,
+		)
+	}
+	resolution, err := callHostArgumentTransactionRecovery(
+		ctx, recovery, lookup.Domain,
+		HostArgumentTransactionOperationID(lookup.OperationID),
+		lookup.Fingerprint,
+	)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrHostArgumentTransactionOperationNotFound):
+			return runtime.HostArgumentOperationRecord{}, fmt.Errorf("%w: %w", runtime.ErrHostArgumentOperationNotFound, err)
+		case errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch):
+			return runtime.HostArgumentOperationRecord{}, fmt.Errorf("%w: %w", runtime.ErrHostArgumentOperationFingerprintMismatch, err)
+		default:
+			return runtime.HostArgumentOperationRecord{}, err
+		}
+	}
+	if err := validateHostArgumentTransactionResolution(
+		lookup.Domain,
+		HostArgumentTransactionOperationID(lookup.OperationID),
+		lookup.Fingerprint,
+		resolution,
+	); err != nil {
+		return runtime.HostArgumentOperationRecord{}, err
+	}
+	var status runtime.HostArgumentOperationStatus
+	switch resolution.State {
+	case HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided:
+		status = runtime.HostArgumentOperationStatusReserved
+	case HostArgumentTransactionResolutionCommitted:
+		status = runtime.HostArgumentOperationStatusCompleted
+	case HostArgumentTransactionResolutionAborted:
+		status = runtime.HostArgumentOperationStatusAborted
+	case HostArgumentTransactionResolutionUnknown:
+		status = runtime.HostArgumentOperationStatusUnknown
+	default:
+		return runtime.HostArgumentOperationRecord{}, fmt.Errorf(
+			"%w: unsupported recovery state %q",
+			ErrInvalidHostArgumentTransactionState,
+			resolution.State,
+		)
+	}
+	return runtime.HostArgumentOperationRecord{
+		OperationID: lookup.OperationID,
+		Fingerprint: resolution.Fingerprint,
+		Status: status,
+	}, nil
+}
+
 func (c *publicHostArgumentTransactionCoordinatorAdapter) BeginOperation(
 	ctx context.Context,
 	domain string,
