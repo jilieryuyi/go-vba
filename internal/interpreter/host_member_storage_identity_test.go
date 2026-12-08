@@ -381,3 +381,33 @@ func TestResolveLValueReconstructedHostMemberCellsShareStorageIdentity(t *testin
 		t.Fatal(err)
 	}
 }
+
+
+func TestHostMemberRevisionProviderDetectsOutOfBandMutation(t *testing.T) {
+	host := &testHostObject{members: map[string]runtime.Variant{"value": runtime.Long(1)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cell, err := hostMemberCell(ctx, host, "Value")
+	if err != nil { t.Fatal(err) }
+
+	initial, err := cell.currentDispatchRevision()
+	if err != nil { t.Fatalf("read initial Host revision: %v", err) }
+	if initial != 0 { t.Fatalf("initial Host revision = %d, want 0", initial) }
+
+	// Simulate a Host-side update that does not pass through variable.assignValue.
+	if err := host.LetMember("value", runtime.Long(99)); err != nil { t.Fatal(err) }
+	current, err := cell.currentDispatchRevision()
+	if err != nil { t.Fatalf("read Host revision after out-of-band mutation: %v", err) }
+	if current != initial+1 {
+		t.Fatalf("Host revision after external mutation = %d, want %d", current, initial+1)
+	}
+
+	// Writes made through the interpreter must also be reflected by the same
+	// Host-owned revision contract, not just by the interpreter-local counter.
+	if err := cell.assignValue(runtime.Long(100), ast.LetAssignment); err != nil { t.Fatal(err) }
+	afterInterpreterWrite, err := cell.currentDispatchRevision()
+	if err != nil { t.Fatalf("read Host revision after interpreter write: %v", err) }
+	if afterInterpreterWrite != current+1 {
+		t.Fatalf("Host revision after interpreter write = %d, want %d", afterInterpreterWrite, current+1)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
