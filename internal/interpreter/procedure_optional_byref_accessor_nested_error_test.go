@@ -79,7 +79,9 @@ func TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary(t
 			if err != nil { t.Fatal(err) }
 			if err := ctx.DeclareVariable("item", instance); err != nil { t.Fatal(err) }
 			if err := ctx.DeclareVariable("callerValue", runtime.Long(30)); err != nil { t.Fatal(err) }
-			if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil { t.Fatal(err) }
+			for _, name := range []string{"observed", "omittedCaptured", "callerAfterOmitted", "suppliedCaptured"} {
+				if err := ctx.DeclareVariable(name, runtime.Long(0)); err != nil { t.Fatal(err) }
+			}
 			if err := ctx.DeclareVariable("child", runtime.ObjectValue(&testHostObject{})); err != nil { t.Fatal(err) }
 
 			source := "On Error Resume Next\n" + tt.callOmit + "\nobserved = item.Captured\n" +
@@ -96,7 +98,9 @@ func TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary(t
 					t.Errorf("%s = %v (%v), want %d", name, value, convErr, want)
 				}
 			}
-			assertLong("item.Captured", 31)
+			assertLong("omittedCaptured", 11)
+			assertLong("callerAfterOmitted", 30)
+			assertLong("suppliedCaptured", 31)
 			assertLong("callerValue", 31)
 			assertErrMetadata(t, ctx, 721, "nested mutation then failure", "nested.optional.byref.accessor")
 			assertProcedureFrameRestored(t, ctx)
