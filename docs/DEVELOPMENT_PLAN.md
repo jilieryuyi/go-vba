@@ -6364,3 +6364,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Exercise writes through both aliases in sequence and assert each reference observes the other's update, with exactly one Host method call and two Property Put calls.
 - [x] Add the equivalent regression for repeated indexed Property Get expressions with the same evaluated index, including verification that write-back retains the original index.
 - [ ] Extend coverage to distinct indexed locations and non-comparable Host receivers to ensure identity separation; run focused and full suites when Actions runners are available.
+
+
+## 2026-12-08 — Host Property ByRef identity separation
+
+- [x] Verify two indexed Host properties with different evaluated indices do not expose the same `DispatchReferenceIdentity`.
+- [x] Verify same-named Host properties reached through different receiver objects do not expose the same identity.
+- [ ] Add explicit coverage for non-comparable Host receiver fallback and mixed ByVal/ByRef argument isolation.
+- [ ] Run focused Host member tests and full Go 1.23 suites when GitHub Actions runners are available.
