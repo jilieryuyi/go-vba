@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Host-boundary recovery fencing](docs/DEVLOG_2026-12-08_HOST_BOUNDARY_FENCING.md) | Pass lease token and epoch to the Host mutation boundary |
+
 | [WAL recovery owner handoff](docs/DEVLOG_2026-12-08_WAL_RECOVERY_OWNER_HANDOFF.md) | Cross-handle epoch handoff and delayed stale-worker rejection |
 
 | [Lease-fenced commit recovery](docs/DEVLOG_2026-12-08_LEASE_FENCED_RECOVERY.md) | Lease acquisition, fencing epoch publication, and guarded recovery transitions |
