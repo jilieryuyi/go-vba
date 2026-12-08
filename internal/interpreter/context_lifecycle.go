@@ -40,6 +40,36 @@ const (
 // trackCleanupObligation binds a retry callback to one stable dependency token.
 // The token is completed only after the callback succeeds; failures retain both
 // the callback and its original obligation for the next Close pass.
+func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) error {
+	if environment == nil {
+		return nil
+	}
+	if c == nil {
+		return environment.Close()
+	}
+	if c.environmentCleanupTokens == nil {
+		c.environmentCleanupTokens = make(map[*Environment]*CleanupDependencyToken)
+	}
+	token := c.environmentCleanupTokens[environment]
+	if token == nil {
+		if c.cleanupDependencies == nil {
+			c.cleanupDependencies = NewCleanupDependencyRegistry()
+		}
+		var err error
+		token, err = c.cleanupDependencies.Register(cleanupOwnerEnvironment)
+		if err != nil {
+			return fmt.Errorf("register Environment cleanup dependency: %w", err)
+		}
+		c.environmentCleanupTokens[environment] = token
+	}
+	if err := environment.Close(); err != nil {
+		return err
+	}
+	token.Complete()
+	delete(c.environmentCleanupTokens, environment)
+	return nil
+}
+
 func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() error) func() error {
 	if c == nil || cleanup == nil {
 		return cleanup
@@ -504,25 +534,11 @@ func (c *EvaluationContext) Close() error {
 			return nil
 		}
 		seen[environment] = struct{}{}
-		if c.environmentCleanupTokens == nil {
-			c.environmentCleanupTokens = make(map[*Environment]*CleanupDependencyToken)
-		}
-		token := c.environmentCleanupTokens[environment]
-		if token == nil {
-			var registerErr error
-			token, registerErr = c.cleanupDependencies.Register(cleanupOwnerEnvironment)
-			if registerErr != nil {
-				return fmt.Errorf("%s: register cleanup dependency: %w", label, registerErr)
-			}
-			c.environmentCleanupTokens[environment] = token
-		}
-		if err := environment.Close(); err != nil {
+		if err := c.closeTrackedEnvironment(environment); err != nil {
 			failedEnvironments[environment] = err
 			blockEnvironmentAncestors(environment)
 			return fmt.Errorf("%s: %w", label, err)
 		}
-		token.Complete()
-		delete(c.environmentCleanupTokens, environment)
 		return nil
 	}
 
