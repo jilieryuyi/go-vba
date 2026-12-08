@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — typed ByRef rejects Variant storage
+
+- Fixed a scalar ByRef validation gap: a declared Variant cell previously bypassed the typed-parameter mismatch check because it has no concrete `declaredKind`. It is now rejected for typed scalar ByRef parameters.
+- Preserved the explicit-parentheses path, which evaluates and converts a temporary rather than aliasing caller storage.
+- Added regression coverage for direct Variant-to-Integer rejection, no callee execution/no caller mutation, and parenthesized conversion with no writeback.
+- Runtime commit: `03ce0ca8b95f0489166655a67f74a12dfe04b943`; test commit: `83aaf9a388bc09c7fb01a4ac753fba749bfc4f7f`.
+- Compatibility note: `docs/compatibility/BYREF_ARGUMENT_TYPE_COMPATIBILITY.md`; devlog: `docs/devlog/DEVLOG_2026-12-08_BYREF_VARIANT_STORAGE.md`.
+- Go test execution remains unverified in this environment; check Actions before treating the change as validated.
+
+---
+
 ## 2026-12-08 continuation — ByRef type compatibility contract
 
 - Added `docs/compatibility/BYREF_ARGUMENT_TYPE_COMPATIBILITY.md` to record the VBA-specific ByRef type identity contract before changing runtime binding.
