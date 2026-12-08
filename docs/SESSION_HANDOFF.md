@@ -3,7 +3,7 @@
 - Extended `internal/interpreter/host_member_explicit_identity_transaction_test.go` with a non-comparable slice-backed indexed Host adapter.
 - The AST-level tests cover duplicate `ReDim obj.Item(0)` and `Erase obj.Item(0)` targets. They assert that the stable receiver identity plus evaluated index is recognized before any Host write, and that original array bounds/content remain intact.
 - Test commit: `9ccf3d3fc8bea54410baf4204f365ea4c25b95e1`; devlog refinement: `d0fc0673864c305b7541449cc9fde98d7c62558e`.
-- Validation remains pending; do not claim compilation or test success without an actual runner log.
+- CI run #16457 (ID `48053541552`) failed both Go 1.23 jobs before runner allocation: `runner_id=0`, no runner name, and empty step arrays. This is infrastructure failure, not evidence of a compile/test failure or pass. Validation remains pending.
 
 ## Latest continuation — explicit identity for non-comparable Host transaction targets
 
