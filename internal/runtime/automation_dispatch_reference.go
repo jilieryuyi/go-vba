@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sort"
 )
 
 // AutomationDispatchReferenceBinding connects one dispatch ByRef argument to
@@ -320,91 +321,13 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		}
 	}
 
-	// References sharing one advertised storage domain can be committed
-	// under a single lease. This prevents other dispatch operations in that
-	// domain from interleaving between argument writes.
+	// When every destination advertises batch leases, coordinate all
+	// storage domains as one ordered transaction. Domains are acquired by
+	// their stable order key and released in reverse order.
 	if len(staged) > 1 {
-		firstProvider, supportsBatch := staged[0].binding.Reference.(DispatchReferenceWriteBatchProvider)
-		if supportsBatch {
-			groupIdentity, identityErr := dispatchReferenceWriteBatchIdentity(firstProvider)
-			if identityErr != nil {
-				return identityErr
-			}
-			if groupIdentity != nil {
-				batchProvidersMatch := true
-				references := make([]DispatchReference, len(staged))
-				for index, item := range staged {
-					references[index] = item.binding.Reference
-					provider, ok := item.binding.Reference.(DispatchReferenceWriteBatchProvider)
-					if !ok {
-						batchProvidersMatch = false
-						break
-					}
-					identity, identityErr := dispatchReferenceWriteBatchIdentity(provider)
-					if identityErr != nil {
-						return identityErr
-					}
-					if identity != groupIdentity {
-						batchProvidersMatch = false
-						break
-					}
-				}
-				if batchProvidersMatch {
-					lease, acquireErr := beginDispatchReferenceWriteBatch(firstProvider, references)
-					if acquireErr != nil {
-						if !isNilDispatchReferenceWriteBatchLease(lease) {
-							return errors.Join(acquireErr, closeDispatchReferenceWriteBatchLease(lease))
-						}
-						return acquireErr
-					}
-					if isNilDispatchReferenceWriteBatchLease(lease) {
-						return errors.New("DispatchReferenceWriteBatchProvider returned a nil lease")
-					}
-					s.closed = true
-					var result error
-					// Validate every locked revision before the first mutation.
-					for _, item := range staged {
-						binding := item.binding
-						if !binding.hasVersion {
-							continue
-						}
-						current, versionErr := dispatchReferenceWriteBatchVersion(lease, binding.Reference)
-						if versionErr != nil || current != binding.initialVersion {
-							if versionErr == nil {
-								versionErr = fmt.Errorf("revision %d, expected %d", current, binding.initialVersion)
-							}
-							result = fmt.Errorf("Automation ByRef argument %d changed before batch commit: %w", binding.ArgumentIndex, versionErr)
-							break
-						}
-					}
-					written := make([]int, 0, len(staged))
-					if result == nil {
-						for index, item := range staged {
-							binding := item.binding
-							// Include the current destination before invoking Write: a
-							// callback may mutate it and then return an error.
-							written = append(written, index)
-							if writeErr := writeDispatchReferenceBatchLease(lease, binding.Reference, item.value); writeErr != nil {
-								result = fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, writeErr)
-								break
-							}
-						}
-					}
-					if result != nil {
-						s.outcome = AutomationDispatchReferenceSetWriteBackFailed
-						for i := len(written) - 1; i >= 0; i-- {
-							item := staged[written[i]]
-							if restoreErr := writeDispatchReferenceBatchLease(lease, item.binding.Reference, item.binding.initial.Clone()); restoreErr != nil {
-								s.compensationPending = append(s.compensationPending, item.binding)
-								result = errors.Join(result, fmt.Errorf("restore Automation ByRef argument %d: %w", item.binding.ArgumentIndex, restoreErr))
-							}
-						}
-					} else {
-						s.outcome = AutomationDispatchReferenceSetWrittenBack
-					}
-					return errors.Join(result, closeDispatchReferenceWriteBatchLease(lease))
-				}
-			}
+		handled, batchErr := s.writeBackBatchDomains(staged)
+		if handled {
+			return batchErr
 		}
 	}
 
@@ -880,4 +803,130 @@ func validateDispatchReferenceLifecycle(reference DispatchReference) (err error)
 	err = lifecycle.ValidateDispatchReference()
 	completed = true
 	return err
+}
+
+
+type automationDispatchStagedWrite struct {
+	binding *AutomationDispatchReferenceBinding
+	value   Variant
+}
+
+type automationDispatchWriteBatchDomain struct {
+	identity any
+	order uint64
+	provider DispatchReferenceWriteBatchProvider
+	references []DispatchReference
+	lease DispatchReferenceWriteBatchLease
+}
+
+// writeBackBatchDomains returns handled=false when one or more references do
+// not implement the complete multi-domain contract; the caller then uses the
+// compatibility per-reference path. Once all domains are acquired, every
+// revision is checked before the first write and compensation runs globally
+// in reverse publication order while all leases remain held.
+func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automationDispatchStagedWrite) (handled bool, result error) {
+	domainsByIdentity := make(map[any]*automationDispatchWriteBatchDomain)
+	domains := make([]*automationDispatchWriteBatchDomain, 0, len(staged))
+	for _, item := range staged {
+		provider, ok := item.binding.Reference.(DispatchReferenceWriteBatchProvider)
+		if !ok { return false, nil }
+		orderProvider, ok := item.binding.Reference.(DispatchReferenceWriteBatchOrderProvider)
+		if !ok { return false, nil }
+		identity, err := dispatchReferenceWriteBatchIdentity(provider)
+		if err != nil { return true, err }
+		order, err := dispatchReferenceWriteBatchOrder(orderProvider)
+		if err != nil { return true, err }
+		domain := domainsByIdentity[identity]
+		if domain == nil {
+			domain = &automationDispatchWriteBatchDomain{identity: identity, order: order, provider: provider}
+			domainsByIdentity[identity] = domain
+			domains = append(domains, domain)
+		} else if domain.order != order {
+			return true, fmt.Errorf("DispatchReference batch domain %v advertised inconsistent lock orders %d and %d", identity, domain.order, order)
+		}
+		domain.references = append(domain.references, item.binding.Reference)
+	}
+	if len(domains) < 2 {
+		// Preserve the existing single-domain implementation and its mature
+		// diagnostics/compensation behavior.
+		return false, nil
+	}
+	orders := make(map[uint64]any, len(domains))
+	for _, domain := range domains {
+		if domain.order == 0 { return true, errors.New("DispatchReference batch lock order must be non-zero") }
+		if previous, exists := orders[domain.order]; exists && previous != domain.identity {
+			return true, fmt.Errorf("DispatchReference batch lock order %d is shared by distinct storage domains", domain.order)
+		}
+		orders[domain.order] = domain.identity
+	}
+	sort.Slice(domains, func(i, j int) bool { return domains[i].order < domains[j].order })
+	acquired := make([]*automationDispatchWriteBatchDomain, 0, len(domains))
+	closeAcquired := func() error {
+		var closeErr error
+		for index := len(acquired)-1; index >= 0; index-- {
+			closeErr = errors.Join(closeErr, closeDispatchReferenceWriteBatchLease(acquired[index].lease))
+		}
+		return closeErr
+	}
+	for _, domain := range domains {
+		lease, err := beginDispatchReferenceWriteBatch(domain.provider, domain.references)
+		if !isNilDispatchReferenceWriteBatchLease(lease) {
+			domain.lease = lease
+			acquired = append(acquired, domain)
+		}
+		if err != nil {
+			return true, errors.Join(fmt.Errorf("acquire ByRef batch domain lock %d: %w", domain.order, err), closeAcquired())
+		}
+		if isNilDispatchReferenceWriteBatchLease(lease) {
+			return true, errors.Join(fmt.Errorf("ByRef batch domain %d returned a nil lease", domain.order), closeAcquired())
+		}
+	}
+	s.closed = true
+	var failure error
+	// Complete the global revision preflight before publishing any value.
+	for _, item := range staged {
+		if !item.binding.hasVersion { continue }
+		domain := domainsByIdentity[item.binding.Reference.(DispatchReferenceWriteBatchProvider).DispatchReferenceWriteBatchIdentity()]
+		current, err := dispatchReferenceWriteBatchVersion(domain.lease, item.binding.Reference)
+		if err != nil || current != item.binding.initialVersion {
+			if err == nil { err = fmt.Errorf("revision %d, expected %d", current, item.binding.initialVersion) }
+			failure = fmt.Errorf("Automation ByRef argument %d changed before cross-domain commit: %w", item.binding.ArgumentIndex, err)
+			break
+		}
+	}
+	written := make([]automationDispatchStagedWrite, 0, len(staged))
+	if failure == nil {
+		for _, item := range staged {
+			domain := domainsByIdentity[item.binding.Reference.(DispatchReferenceWriteBatchProvider).DispatchReferenceWriteBatchIdentity()]
+			written = append(written, item)
+			if err := writeDispatchReferenceBatchLease(domain.lease, item.binding.Reference, item.value); err != nil {
+				failure = fmt.Errorf("write back Automation ByRef argument %d: %w", item.binding.ArgumentIndex, err)
+				break
+			}
+		}
+	}
+	if failure != nil {
+		s.outcome = AutomationDispatchReferenceSetWriteBackFailed
+		for index := len(written)-1; index >= 0; index-- {
+			item := written[index]
+			domain := domainsByIdentity[item.binding.Reference.(DispatchReferenceWriteBatchProvider).DispatchReferenceWriteBatchIdentity()]
+			if err := writeDispatchReferenceBatchLease(domain.lease, item.binding.Reference, item.binding.initial.Clone()); err != nil {
+				s.compensationPending = append(s.compensationPending, item.binding)
+				failure = errors.Join(failure, fmt.Errorf("restore Automation ByRef argument %d: %w", item.binding.ArgumentIndex, err))
+			}
+		}
+	} else {
+		s.outcome = AutomationDispatchReferenceSetWrittenBack
+	}
+	return true, errors.Join(failure, closeAcquired())
+}
+
+func dispatchReferenceWriteBatchOrder(provider DispatchReferenceWriteBatchOrderProvider) (order uint64, err error) {
+	completed := false
+	defer func() {
+		if !completed { order = 0; err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference batch lock order", Value: recover()} }
+	}()
+	order = provider.DispatchReferenceWriteBatchOrder()
+	completed = true
+	return order, nil
 }
