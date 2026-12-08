@@ -6512,3 +6512,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover standalone procedure Static aliases and real VBA object references between module Static and class-instance Static storage.
 - [ ] Run focused/full tests, gofmt, race, vet, and Windows native Automation on allocated CI runners.
 
+## 2026-12-08 — Static reset reentrancy
+
+- [x] Reject nested module Static reset calls made from Host Release callbacks while an outer reset is mutating registries.
+- [x] Share one guard across per-module and all-module reset APIs; release it on every return path.
+- [x] Add regression coverage for reentrant ResetAll from Environment-owned object Close.
+- [ ] Cover reentrant EvaluationContext.Close attempts and interactions with teardown.
+- [ ] Cover alias relationships among module Static, standalone procedure Static, and class-instance Static registries.
+- [ ] Add VBA-level cross-scope object graph tests and run the Go/Windows CI suites on allocated runners.
+
