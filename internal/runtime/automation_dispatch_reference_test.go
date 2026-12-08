@@ -1139,7 +1139,7 @@ type validatingAutomationDispatchReference struct {
 	validations int
 }
 
-func (r *validatingAutomationDispatchReference) ValidateDispatchReferenceWrite() error {
+func (r *validatingAutomationDispatchReference) ValidateDispatchReferenceWrite(_ Variant) error {
 	r.validations++
 	if r.panicValidation { panic("validator panic") }
 	return r.validationErr
@@ -1163,7 +1163,7 @@ func TestAutomationDispatchReferenceWriteValidatorPreflightsAllDestinations(t *t
 	for index, binding := range set.Bindings() {
 		if err := binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(10 + index)}); err != nil { t.Fatal(err) }
 	}
-	if err := set.WriteBack(); err == nil || !strings.Contains(err.Error(), "destination is not writable") {
+	if err := set.WriteBack(); err == nil || !strings.Contains(err.Error(), "destination rejected value") {
 		t.Fatalf("WriteBack error = %v, want destination preflight rejection", err)
 	}
 	if first.writes != 0 || second.writes != 0 {
