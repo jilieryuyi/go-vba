@@ -2272,3 +2272,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestEnvironmentDispatchReferenceWritePreflightDoesNotInvokeProxyWriter` in commit `9041bcf76a705c40369aa7b34af1d87e6500ef56`: deterministic preflight does not invoke `variable.writeValue`; the actual reference write invokes it exactly once.
 
 - CI run `48113325805` for proxy side-effect test commit `9041bcf76a705c40369aa7b34af1d87e6500ef56` again failed both jobs without step summaries or retrievable logs. Test-message cleanup commit `856f0a1fcf6212dcbb9e09da3785cbbd5196681d` had no workflow run returned when checked.
+
+- Added `docs/BYREF_STORAGE_MUTATION_INVENTORY.md` (commit `a37a9ec05344ff74c2a5e8153ac980dea9487f78`) to record verified Environment, proxy-lvalue, array transaction, class-host ByRef, and cleanup mutation surfaces. It explicitly blocks introducing isolated mutexes until shared assignment/teardown/alias/cleanup synchronization and callback lock ordering are designed. README index commit: `fa173bdf38c6776b8fc17b292c0c70d321685a3b`.
