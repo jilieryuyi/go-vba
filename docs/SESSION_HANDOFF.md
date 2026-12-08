@@ -1,3 +1,15 @@
+## Latest continuation — nested Resume Next and Resume label isolation
+
+- Added `TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Two subtests cover Callee `Resume Next` (skip only the failing statement) and `Resume Recovery` (transfer to a named label).
+- Caller then continues and independently handles Err.Raise 724, proving its error handler remains enabled after Callee recovery.
+- Checks Host ByRef remains 11, Callee recovery assignment and Caller continuation are correct, exactly one Commit/no Rollback, and no handler-active state leaks.
+- Commit: `7b42117f3cf5714378d17f4b75b8c3710b4cbab2`.
+- Tests have not been executed; no CI pass is claimed.
+- Next: cover a three-level Root/Middle/Leaf call chain with errors handled at different stack levels, including a propagated error that the Root recovers and commits.
+
+---
+
 ## Latest continuation — nested Callee Resume isolation
 
 - Added `TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
