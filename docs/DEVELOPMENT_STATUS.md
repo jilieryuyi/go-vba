@@ -16623,3 +16623,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Run gofmt and Windows/amd64 focused tests, then full Linux/Windows suites, race, and vet. No validation pass is claimed.
 
 ---
+
+## CI follow-up — retryable BSTR cleanup
+
+- Workflow run `47960310004` for test commit `27cfc27bc36176904f10fffc64fb01b064d717ca` completed with both Go 1.23 and Windows native Automation jobs failed.
+- Both jobs again expose no step summaries or downloadable logs. This does not establish a source-level failure; no tests are claimed passing.
+- [ ] Restore actionable CI diagnostics or run on a working Go 1.23 runner.
+
+---
