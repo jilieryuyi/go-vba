@@ -47,3 +47,78 @@ func TestEvaluationContextCloseRetainsFrameEnqueuedByRootEnvironmentCleanup(t *t
 			lateCalls, len(ctx.pendingFrameCleanup), ctx.closed)
 	}
 }
+
+func TestEvaluationContextCloseRetainsEarlierPhaseObligationsEnqueuedByRootCleanup(t *testing.T) {
+	tests := []struct {
+		name string
+		enqueue func(*EvaluationContext, *int)
+		pending func(*EvaluationContext) int
+	}{
+		{
+			name: "Host lease",
+			enqueue: func(ctx *EvaluationContext, calls *int) {
+				ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, func() error {
+					(*calls)++
+					return nil
+				})
+			},
+			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingHostLeaseCleanup) },
+		},
+		{
+			name: "enumerator",
+			enqueue: func(ctx *EvaluationContext, calls *int) {
+				ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, func() error {
+					(*calls)++
+					return nil
+				})
+			},
+			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingEnumeratorCleanup) },
+		},
+		{
+			name: "rejected transaction",
+			enqueue: func(ctx *EvaluationContext, calls *int) {
+				ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+					(*calls)++
+					return nil
+				})
+			},
+			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingTransactionCleanup) },
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			cleanupCalls := 0
+			if err := ctx.Variables.Declare("trigger", runtime.ObjectValue(&teardownReentrantObject{
+				onClose: func() { test.enqueue(ctx, &cleanupCalls) },
+			}), false); err != nil {
+				t.Fatalf("declare root cleanup trigger: %v", err)
+			}
+
+			// Root environment cleanup runs after these queues have already
+			// been drained. The newly registered obligation must survive the
+			// first Close and execute on a later retry, never inline.
+			err := ctx.Close()
+			if err == nil || !strings.Contains(err.Error(), "registered during context teardown") {
+				t.Fatalf("first Close error = %v, want deferred teardown obligation", err)
+			}
+			if got := test.pending(ctx); got != 1 {
+				t.Fatalf("pending obligations after first Close = %d, want 1", got)
+			}
+			if cleanupCalls != 0 || ctx.closed || !ctx.closing {
+				t.Fatalf("after first Close: cleanup calls=%d closed=%v closing=%v",
+					cleanupCalls, ctx.closed, ctx.closing)
+			}
+
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("second Close should drain deferred obligation: %v", err)
+			}
+			if cleanupCalls != 1 || test.pending(ctx) != 0 || !ctx.closed {
+				t.Fatalf("after retry: cleanup calls=%d pending=%d closed=%v",
+					cleanupCalls, test.pending(ctx), ctx.closed)
+			}
+		})
+	}
+}
+
