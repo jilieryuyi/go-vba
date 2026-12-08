@@ -256,3 +256,12 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Added `TestEvaluationContextRetainsDependentEnvironmentsWhileClassRecoveryIsPending`, which verifies a pending instance blocks context closure and preserves project-owned references, then clears the simulated recovery obligation and verifies a later Close disposes the instance and context.
 - Commits: implementation `d1a1b76`; test `bafb338`.
 - CI run `48128412559`: both Go 1.23 jobs marked failed; job records have `steps=null` and `logs_url=null`. No test/compiler output is available, so verification remains inconclusive.
+
+
+## P10-13 — Gate class teardown on pre-class Host cleanup
+
+- `EvaluationContext.Close` now stops after draining Host ByRef lease, Host enumerator, and rejected transaction cleanup queues if any callback failed or any of these queues received newly registered work.
+- These resources protect external storage/adapter state that Class_Terminate and environment teardown may depend on. Continuing into class disposal after a failed release could invalidate dependencies while the lease remains held.
+- Added `TestEvaluationContextDefersClassTerminationUntilHostLeaseCleanupSucceeds`: first lease release fails and the registered class instance remains untouched; the second Close retries the lease before disposing the class and completing context shutdown.
+- Commits: guard `debac725`; regression test `77f2ebc`; fixture correction `f4ff716`.
+- CI run `48128916382`: both Go 1.23 jobs failed; job records expose `steps=null` and `logs_url=null`, so no source-level diagnosis or passing verification is available.
