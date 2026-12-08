@@ -1269,6 +1269,10 @@ func (s *Session) RetryHostByRefCompensations() error {
 	return s.context.RetryHostByRefCompensations()
 }
 
+// ErrSessionClosed indicates that an operation was attempted after Session
+// teardown completed or while the Session is no longer available for execution.
+var ErrSessionClosed = interpreter.ErrEvaluationContextClosed
+
 // RecordLastDllError records the native last-error value from the most recent
 // host DLL invocation. Call it immediately after the native call so another
 // operating-system call cannot overwrite the thread-local error value. VBA
