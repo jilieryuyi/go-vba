@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -66,6 +67,7 @@ func markAssignmentCommitted(err error) error {
 type variable struct {
 	name                          string
 	value                         runtime.Variant
+	dispatchRevision              atomic.Uint64
 	constant                      bool
 	declaredKind                  runtime.Kind
 	hasDeclaredKind               bool
@@ -230,6 +232,10 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	if err != nil {
 		return err
 	}
+	// Revision advances for every accepted write attempt. Advancing before
+	// invoking proxy/Host callbacks is conservative: even a callback that
+	// partially mutates storage and then errors invalidates older snapshots.
+	v.dispatchRevision.Add(1)
 	if v.writeValue != nil {
 		return v.writeValue(prepared.Clone(), kind)
 	}
