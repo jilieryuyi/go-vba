@@ -2,6 +2,18 @@
 
 - Added an end-to-end transactional Stage failure test where the adapter rejects a ByRef value and both Rollback and Close return errors. The structured `HostArgumentTransactionOutcome` retains the Stage failure as `PrimaryError`, identifies argument 1, and exposes both cleanup failures.
 - Extended the atomic transaction test coordinator with deterministic `stageErrAt` / `stageCalls` controls so regressions can target a later Stage call rather than failing the first one.
+- Added a two-ByRef regression: argument 1 stages successfully, argument 2 is rejected, and the transaction must not publish either value. The structured outcome identifies argument 2 and retains Rollback/Close failures; Commit is never called.
+- Added nil guards in the structured-error assertions so a missing PrimaryError produces a useful test failure instead of a secondary test panic.
+- Commits: `3c43087133ae1c9757bd7db0dbe78b920b8fc390`, `cb14d258775ab9a8ecd750a1a0f4885147f53ec9`, `ab5b5a5f8d97c528a8583fa545c4b1186b7293a2`, `0f8070ed70eed035398901c6ec94d6cdd2e789c7`.
+- Validation is not yet confirmed. No actual Go runner steps/logs are available for this batch; no test pass is claimed.
+- Next: test Stage that mutates its private transaction buffer before returning an error, then verify Rollback discards it; separately cover Stage panic on a later argument and array Stage parity.
+
+---
+
+## Latest continuation — Stage failures retain parameter identity and cleanup outcomes
+
+- Added an end-to-end transactional Stage failure test where the adapter rejects a ByRef value and both Rollback and Close return errors. The structured `HostArgumentTransactionOutcome` retains the Stage failure as `PrimaryError`, identifies argument 1, and exposes both cleanup failures.
+- Extended the atomic transaction test coordinator with deterministic `stageErrAt` / `stageCalls` controls so regressions can target a later Stage call rather than failing the first one.
 - Added a two-ByRef regression: argument 1 stages successfully, argument 2 is rejected, and the transaction must not publish either value. The returned structured outcome identifies argument 2 and retains Rollback/Close failures; Commit is never called.
 - Commits: `3c43087133ae1c9757bd7db0dbe78b920b8fc390` (single-argument Stage + cleanup diagnostics), `cb14d258775ab9a8ecd750a1a0f4885147f53ec9` (targeted Stage failure fixture), `ab5b5a5f8d97c528a8583fa545c4b1186b7293a2` (second-argument partial-stage regression).
 - Validation is not yet confirmed. GitHub Actions has previously reported failed jobs with no steps/logs; no test pass is claimed until an actual Go runner result is available.
