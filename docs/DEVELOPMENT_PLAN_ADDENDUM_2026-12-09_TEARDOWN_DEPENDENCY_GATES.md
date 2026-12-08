@@ -72,3 +72,15 @@ Date: 2026-12-09
 - [ ] Make teardown phase scheduling consult dependency tokens, preserving current conservative barriers as fallback.
 - [ ] Add token-aware failure/retry and reentrant callback integration tests before removing any existing queue barrier.
 - [ ] Run gofmt, focused tests, full suite, race, vet, and Windows Automation validation.
+
+
+## P10-18 continuation — context external-cleanup token integration
+
+- [x] Attach a dependency registry to each EvaluationContext.
+- [x] Register stable tokens when Host lease, enumerator, and rejected-transaction cleanup callbacks are handed to the context.
+- [x] Complete tokens only after the associated callback succeeds; failed callbacks retain the same token across Close retries.
+- [x] Make the external-cleanup phase predicate consult token ownership, retaining queue-length checks as a compatibility/fail-safe guard.
+- [x] Add Close retry tests proving Host lease tokens survive a failed release and complete exactly after a successful retry; cover enumerator/transaction registration.
+- [ ] Extend token ownership to Environment cell, Static, frame, Variant, and l-value cleanup obligations.
+- [ ] Replace phase barriers only after every dependent queue has token-backed ownership and equivalent regression coverage.
+- [ ] Run gofmt, focused tests, full suite, race, vet, and Windows Automation validation.
