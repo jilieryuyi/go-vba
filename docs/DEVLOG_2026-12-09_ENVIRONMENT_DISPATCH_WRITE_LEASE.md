@@ -25,6 +25,7 @@ This lock protects the dispatch-reference read/write and Environment-close bound
 - A write succeeds while its lease is active.
 - After lease release, Environment.Close succeeds and the old reference becomes invalid.
 - Lease Close is idempotent.
+- A Host object Release callback that re-enters Environment.Close during a leased replacement receives ErrEnvironmentClosing immediately; the write completes and teardown can proceed after the lease is released.
 
 ## Verification
 
