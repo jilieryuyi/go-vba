@@ -180,7 +180,7 @@ func TestDiagnosePropertySignaturesRejectsInvalidSetterValueParameters(t *testin
 		{
 			name: "default value",
 			parameter: &ast.Parameter{Name: "value", Type: longType, Passing: ast.ByVal, Optional: true, Default: propertyLiteral("1")},
-			wantCode: "SEM026",
+			wantCode: "SEM028",
 		},
 		{
 			name: "ByVal array value",
