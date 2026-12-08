@@ -1,3 +1,10 @@
+## 2026-12-08 — Nested ByRef forwarding
+
+- [x] Add Property Let nested forwarding test for omitted default versus supplied caller variable.
+- [ ] Add corresponding nested forwarding tests for Property Get and Property Set.
+- [ ] Verify declaration-default side-effect evaluation order and module scope.
+- [ ] Verify cleanup and write-back behavior on nested callee errors.
+
 ## 2026-12-08 — Optional Variant ByRef default accessor matrix
 
 - [x] Property Let: omitted default remains local; supplied variable aliases caller storage.
