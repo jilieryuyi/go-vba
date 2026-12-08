@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Array transaction snapshot cleanup
+
+- Changed `executeReDim` and `executeErase` to named-error returns with deferred cleanup of all resolved previous-value snapshots and all pending replacement snapshots. This covers successful commit, compensating rollback, and early exits while evaluating/staging later targets.
+- If staged cleanup fails after a pending replacement clone has been created, that clone is now explicitly closed too; cleanup failures are joined with the primary error rather than silently discarded.
+- Added `TestReDimReleasesEarlierStagedSnapshotsWhenLaterBoundEvaluationFails` in `internal/interpreter/array_transaction_snapshot_cleanup_test.go`. It stages a Preserve resize of an object array, forces a later target's bound evaluation to fail, verifies both arrays retain their original bounds, and checks reference balance after context close.
+- Commits: `ab62d337` (transaction snapshot cleanup), `6685edf7` (regression test), `94e3b50c` (staging cleanup edge case).
+- Validation remains pending until CI obtains actual runners.
+
+---
+
 ## 2026-12-08 continuation — Whole-statement Erase preflight
 
 - Refactored `EvaluationContext.executeErase` in `internal/interpreter/arrays.go`: it now resolves every target, rejects duplicate cells, reads each current value, and verifies every target is an array before calling `EraseArray` or staging any replacement.
