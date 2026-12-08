@@ -84,3 +84,14 @@ Date: 2026-12-09
 - [ ] Extend token ownership to Environment cell, Static, frame, Variant, and l-value cleanup obligations.
 - [ ] Replace phase barriers only after every dependent queue has token-backed ownership and equivalent regression coverage.
 - [ ] Run gofmt, focused tests, full suite, race, vet, and Windows Automation validation.
+
+
+## P10-18 continuation — Environment dependency ownership
+
+- [x] Give each Environment close attempt a stable context-owned cleanup token, reused across retries.
+- [x] Complete/remove the token only after `Environment.Close()` succeeds; preserve it when any owned cell, clone rollback, or l-value release fails.
+- [x] Gate project/root Environment teardown on outstanding child-Environment tokens in addition to the existing ancestor-blocking barrier.
+- [x] Add a regression test where a module cell Release fails once: its token remains outstanding, the root cell is not released, and the next Close retries the child before releasing the parent.
+- [ ] Extend explicit dependency edges to Static/frame/Variant/l-value prerequisites and independent branches.
+- [ ] Replace conservative ancestor/global barriers only after dependency graph coverage and race/reentrancy tests.
+- [ ] Run gofmt, focused tests, full suite, race, vet, and Windows Automation validation.
