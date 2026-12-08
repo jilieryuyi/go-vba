@@ -123,3 +123,62 @@ func TestEnvironmentDispatchReferencePreservesConstantProtection(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestEnvironmentDispatchReferenceWriteLeasePinsScopeUntilReleased(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("count", runtime.Long(3), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := env.DispatchReference("count")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, ok := ref.(runtime.DispatchReferenceWriteLeaseProvider)
+	if !ok {
+		t.Fatal("Environment dispatch reference does not provide a write lease")
+	}
+	lease, err := provider.BeginDispatchReferenceWrite()
+	if err != nil {
+		t.Fatalf("begin write lease: %v", err)
+	}
+	if err := env.Close(); !errors.Is(err, ErrEnvironmentClosing) {
+		t.Fatalf("Close while write lease is active = %v, want ErrEnvironmentClosing", err)
+	}
+	if err := lease.WriteDispatchReference(runtime.Long(8)); err != nil {
+		t.Fatalf("write under active lease: %v", err)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("release write lease: %v", err)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close after lease release: %v", err)
+	}
+	if _, err := ref.Read(); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("read after scope close = %v, want ErrEnvironmentClosed", err)
+	}
+}
+
+func TestEnvironmentDispatchReferenceWriteLeaseCloseIsIdempotent(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.Declare("value", runtime.Long(1), false); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := env.DispatchReference("value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease, err := ref.(runtime.DispatchReferenceWriteLeaseProvider).BeginDispatchReferenceWrite()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("second lease Close: %v", err)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close after idempotent lease release: %v", err)
+	}
+}
