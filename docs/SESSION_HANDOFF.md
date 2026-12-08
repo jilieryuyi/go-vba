@@ -1846,3 +1846,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 ## CI refresh — fixture formatting follow-up (2026-12-08)
 
 - Actions run #16845 (ID `48089859846`) for formatting-only commit `85c1c4924557d11da492d93136a770637193faea` also failed both Go 1.23 and Windows native Automation jobs with no step summaries. This continues the runner/log availability problem; it provides no source-level diagnosis.
+
+
+## P10-3 continuation — indexed Property ByRef identity boundaries (2026-12-08)
+
+- Extended `TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferences` to pass two aliases of `source.Item(2)` and one distinct `source.Item(3)` to a Host default member.
+- Asserts same-slot references share a non-empty identity, while a different index on the same receiver/property has a distinct non-empty identity. Sequential writes continue through Property Let.
+- Devlog: `docs/DEVLOG_2026-12-08_INDEXED_PROPERTY_IDENTITY_BOUNDARIES.md`.
+- Test commit: `6b4a82b570cb5d86cd7ddff76d00a146ef89960b`; devlog commit: `0baae1f248e6d4f62d14aa50453a2a9b1b3767da`.
+- Validation pending; do not claim compilation or test success until a runner executes the focused test.
