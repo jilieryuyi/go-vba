@@ -5857,3 +5857,20 @@ The current planner is deliberately read-only. It does not apply mutations and d
 - [ ] Run focused/full tests, race tests, vet, and Windows native CI with readable diagnostics.
 
 The receipt interface is a persistence contract, not a concrete durable store. Adapter implementations must make Save atomic across processes; the generic helper's read/validate/save sequence alone is not a substitute for that atomicity. An Applying receipt is intentionally inconclusive after a crash and always requires a fresh Host observation.
+
+
+## 2026-12-08 — Append-only file-backed mutation receipt journal
+
+- [x] Implement FileHostArgumentTransactionMutationReceiptStore with per-operation/per-mutation journal identity.
+- [x] Persist each receipt transition as a separate versioned file; never overwrite an earlier receipt version.
+- [x] Publish each version with atomic no-replace hard-link creation to prevent independent processes from overwriting the same transition.
+- [x] Bind receipt identity and fingerprint, validate state transitions, and checksum the canonical receipt body.
+- [x] Reject unknown JSON fields, trailing data, unsupported journal versions, malformed entries, and version gaps.
+- [x] Use restrictive directory/file permissions where supported and sync the journal directory on non-Windows systems.
+- [x] Add reopen/restart, idempotent save, terminal regression, identity mismatch, corruption, concurrent identical transition, and missing-version tests.
+- [ ] Verify hard-link and directory durability semantics on supported Windows filesystems; provide a documented fallback if hard links are unavailable.
+- [ ] Add multi-process stress tests (not only goroutines) and crash-injection tests around temp write, link publication, and directory sync.
+- [ ] Connect the receipt journal to the Host mutation executor and add durable per-mutation Invoke idempotency receipts.
+- [ ] Run focused/full tests, race tests, vet, and Windows native CI with readable diagnostics.
+
+Journal versions are immutable append-only records. Competing writers for the same next version cannot replace each other: one publishes, and a different payload receives a receipt conflict. If a caller observes cancellation after publication, it must reload the journal because the durable transition may already have succeeded.
