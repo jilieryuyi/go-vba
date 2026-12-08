@@ -158,3 +158,66 @@ func TestResetAllModuleStaticLocalsRetainsEveryAliasAfterSharedFailure(t *testin
 	}
 }
 
+func TestResetModuleStaticLocalsRemovesCrossModuleAliases(t *testing.T) {
+	state := &environmentOwnedObjectState{}
+	shared := newCleanupTestEnvironment(t, state)
+	firstModule := &moduleRuntime{
+		module: &ast.Module{Name: "First"},
+		staticLocals: map[string]*Environment{"worker": shared},
+	}
+	secondModule := &moduleRuntime{
+		module: &ast.Module{Name: "Second"},
+		staticLocals: map[string]*Environment{"alias": shared},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.modules["first"] = firstModule
+	ctx.modules["second"] = secondModule
+
+	if err := ctx.ResetModuleStaticLocals("First"); err != nil {
+		t.Fatalf("reset first module Static locals: %v", err)
+	}
+	if len(firstModule.staticLocals) != 0 || len(secondModule.staticLocals) != 0 {
+		t.Fatalf("successful reset left stale aliases: first=%d second=%d",
+			len(firstModule.staticLocals), len(secondModule.staticLocals))
+	}
+	if state.releases != 1 {
+		t.Fatalf("shared environment releases = %d, want exactly 1", state.releases)
+	}
+}
+
+func TestResetModuleStaticLocalsFailureRetainsCrossModuleAliases(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	shared := newCleanupTestEnvironment(t, state)
+	firstModule := &moduleRuntime{
+		module: &ast.Module{Name: "First"},
+		staticLocals: map[string]*Environment{"worker": shared},
+	}
+	secondModule := &moduleRuntime{
+		module: &ast.Module{Name: "Second"},
+		staticLocals: map[string]*Environment{"alias": shared},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.modules["first"] = firstModule
+	ctx.modules["second"] = secondModule
+
+	if err := ctx.ResetModuleStaticLocals("First"); err == nil {
+		t.Fatal("expected transient shared Environment cleanup failure")
+	}
+	if firstModule.staticLocals["worker"] != shared || secondModule.staticLocals["alias"] != shared {
+		t.Fatal("failed reset discarded one or more cross-module aliases")
+	}
+	if state.releases != 0 {
+		t.Fatalf("successful releases before retry = %d, want 0", state.releases)
+	}
+
+	if err := ctx.ResetModuleStaticLocals("Second"); err != nil {
+		t.Fatalf("retry reset through second module alias: %v", err)
+	}
+	if len(firstModule.staticLocals) != 0 || len(secondModule.staticLocals) != 0 {
+		t.Fatal("successful retry did not remove every cross-module alias")
+	}
+	if state.releases != 1 {
+		t.Fatalf("shared environment releases after retry = %d, want exactly 1", state.releases)
+	}
+}
+
