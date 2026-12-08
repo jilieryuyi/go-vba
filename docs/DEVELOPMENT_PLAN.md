@@ -1,3 +1,13 @@
+## 2026-12-08 — Array transaction snapshot cleanup
+
+- [x] Release `currentValue` snapshots held for ReDim/Erase rollback after commit or rollback completes.
+- [x] Release pending replacement snapshots after commit, rollback, or a later staging/evaluation failure.
+- [x] Preserve cleanup errors by joining them with the primary transaction error.
+- [x] Add an object-array regression where a later ReDim bound fails after an earlier target has been staged.
+- [ ] Run focused and full Go suites on functioning Linux and Windows runners.
+
+---
+
 ## 2026-12-08 — Whole-statement Erase preflight
 
 - [x] Resolve all Erase targets and validate array kinds / duplicate cell identities before creating replacement arrays.
