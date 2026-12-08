@@ -108,3 +108,10 @@ A second cancellation boundary existed in the initial-receipt race path. If a wo
 Added `TestMutationExecutorDoesNotApplyWhenCancelledDuringReceiptRaceReobservation`. The test store simulates another process winning the initial durable receipt publication; the adapter cancels the context during the required second observation. The executor must return `context.Canceled`, issue no Host apply, and leave the durable receipt in `Applying`.
 
 The cross-process write-safety boundary remains the adapter's conditional `ApplyMutation` contract: the Host itself must atomically compare ExpectedBefore/ExpectedAfter and make the mutation idempotent. Receipt publication alone is not a distributed lock and does not serialize external Host side effects.
+
+
+## Host mutation compare-and-apply contract
+
+Clarified the adapter boundary in `HostArgumentTransactionMutationAdapter`: `ApplyMutation` must implement atomic compare-and-apply against authoritative Host state, not a separate Observe-then-write sequence. It may publish only from `ExpectedBefore`, must treat `ExpectedAfter` as an idempotent no-op, and must reject every third state. Adapters should derive `HostArgumentTransactionMutationIdempotencyKey` and use it with their durable Host-side deduplication facility. The receipt journal is a recovery record, not a distributed lock.
+
+Expanded idempotency-key regression coverage to verify that the key changes across transaction domains and request fingerprints, in addition to operation identity and mutation sequence. This ensures the adapter's durable deduplication scope cannot accidentally collapse semantically distinct Host operations.
