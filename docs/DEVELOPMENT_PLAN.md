@@ -1,3 +1,11 @@
+## 2026-12-09 — Registration-time Alias graph validation
+
+- [x] Build a transaction-local canonical Alias target graph across all libraries in the registration batch.
+- [x] Resolve unqualified Alias targets within their declaring library and qualified targets within their referenced library.
+- [x] Reject ambiguous registered Alias targets and cross-library Alias cycles before any registry mutation.
+- [x] Add an atomicity regression for a two-library Alias cycle.
+- [ ] Obtain actionable Go 1.23 and Windows Automation CI diagnostics and confirm focused/full test results.
+
 ## 2026-12-09 — Indexed Type Library Alias resolution
 
 - [x] Add a per-library, case-insensitive type-name index keyed to canonical TypeIdentity keys.
