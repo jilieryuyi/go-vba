@@ -5630,3 +5630,47 @@ func TestHostDefaultMemberByRefRefreshesAfterLaterArgumentReplacesNestedArray(t 
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+// A ByRef field reference captured before a later argument replaces the
+// containing UDT array element must resolve against the replacement element.
+func TestHostDefaultMemberByRefRefreshesAfterParentUDTArrayElementReplacement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	udtType := &ast.TypeReference{Name: "Record"}
+	module := &ast.Module{
+		Name: "DefaultMemberParentUDTReplacementRefresh",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: longType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "records", Type: udtType, IsArray: true, Dimensions: []*ast.ArrayBound{{}}},
+				{Name: "replacement", Type: udtType},
+			}},
+			procedure("ReplaceRecordAndReturn", ast.FunctionProcedure, []*ast.Parameter{{
+				Name: "target", Type: udtType, Passing: ast.ByRef,
+			}}, longType, "target = replacement\nReplaceRecordAndReturn = 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	host := &defaultMemberLValueHost{value: runtime.Long(12)}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim records(0 To 0)\nrecords(0).Value = 7\nreplacement.Value = 40")); err != nil {
+		t.Fatalf("initialize parent and replacement UDT: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"obj(records(0).Value, ReplaceRecordAndReturn(records(0)))")); err != nil {
+		t.Fatalf("invoke Host default member after parent UDT replacement: %v", err)
+	}
+	if len(host.namedIndices) != 2 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("Host did not receive captured field reference: %#v", host.namedIndices)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("records(0).Value"))
+	if err != nil { t.Fatalf("read replacement UDT field: %v", err) }
+	if got, valueErr := value.Int64(); valueErr != nil || got != 41 {
+		t.Fatalf("records(0).Value = %v (%v), want 41 after replacement and Host ByRef write", value, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
