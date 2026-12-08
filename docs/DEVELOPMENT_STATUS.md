@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Enum array identity in ByRef binding
+
+- Extended Enum-vs-Long declared-type identity checks to arrays. A Long-compatible Enum array can no longer alias a plain Long() ByRef parameter.
+- Existing Enum array declaration identity validation still requires the same Enum declaration; plain Long arrays and Enum arrays are distinct.
+- Added `TestEnumArrayByRefRejectsPlainLongArrayParameter`; it verifies rejection before callee mutation and confirms the caller's array element remains unchanged.
+- Runtime commit: `5079366bc9914fa7aae8843662d8beac799f9b2e`; test follow-up: `606d2805c12f9b138b8dd29c25873bb74ef9a4f3` (test initially added in `edd4d01`).
+- Devlog: `docs/devlog/DEVLOG_2026-12-08_BYREF_ENUM_ARRAY_IDENTITY.md`.
+- Go tests remain unverified; check CI results and run the suite in a working Go environment before marking this complete.
+
+---
+
 ## 2026-12-08 continuation — Enum identity is distinct from Long for ByRef
 
 - Scalar typed ByRef validation now rejects passing a declared Enum variable to a plain Long parameter. Enum values use Long-compatible runtime representation, but their declared Enum identity is preserved and is not interchangeable with plain Long storage for ByRef aliasing.
