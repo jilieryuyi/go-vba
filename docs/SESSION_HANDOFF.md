@@ -698,3 +698,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 ### CI observation (2026-12-08)
 
 GitHub Actions run `47989569154` for the latest documentation head failed before runner allocation: both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` report `runner_id: 0` and have no execution steps. This is infrastructure/runner evidence only; it neither confirms nor disproves compilation or test correctness. No local Go test execution was available in this work session.
+
+
+## Latest handoff — arbitrary ByRef capability subsets
+
+The public wrapper now uses seven dedicated adapter shapes to preserve any non-empty subset of runtime `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. The tests exercise all seven subsets. Commits: `d403a97d`, `1efd6d6b`, `ddc1bc7a`.
+
+Do not mark transaction integration complete: reverse conversion of `runtime.HostArgumentTransactionReference` to the public `HostArgumentTransactionReference` is still missing, including coordinator/transaction and recoverable operation contracts. Next work should implement and test that reverse adapter rather than adding more scalar wrappers.
