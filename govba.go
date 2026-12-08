@@ -456,6 +456,15 @@ type HostByRefRecoveryManager interface {
 	RetryHostByRefCompensationTask(id uint64) error
 }
 
+// HostByRefCompensationFailureKind classifies the latest unsuccessful callback outcome.
+type HostByRefCompensationFailureKind = interpreter.HostByRefCompensationFailureKind
+
+const (
+	HostByRefCompensationFailureNone = interpreter.HostByRefCompensationFailureNone
+	HostByRefCompensationFailureWriteError = interpreter.HostByRefCompensationFailureWriteError
+	HostByRefCompensationFailurePanic = interpreter.HostByRefCompensationFailurePanic
+)
+
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
 type HostByRefCompensationTask = interpreter.HostByRefCompensationTask
 
