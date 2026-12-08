@@ -87,6 +87,21 @@ const (
 	HostByRefCompensationFailureAcquireError HostByRefCompensationFailureKind = "acquire_error"
 )
 
+// HostByRefCompensationQueueStats is an immutable point-in-time summary of a class instance's recovery queue.
+type HostByRefCompensationQueueStats struct {
+	Total int
+	Pending int
+	Retrying int
+	Failed int
+	RecoveryLeaseSupported int
+	RecoveryLeaseHeld int
+	RestoreCompleted int
+	AcquireErrors int
+	WriteErrors int
+	ReleaseErrors int
+	Panics int
+}
+
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
 // Task IDs are unique within one class instance's lifetime.
 type HostByRefCompensationTask struct {
@@ -151,6 +166,34 @@ func (o *classInstance) PendingHostByRefCompensations() int {
 	o.byRefRecoveryMu.Lock()
 	defer o.byRefRecoveryMu.Unlock()
 	return len(o.pendingByRefRecovery)
+}
+
+// HostByRefCompensationQueueStats returns an atomic point-in-time summary.
+// It never invokes adapter callbacks or exposes retained references.
+func (o *classInstance) HostByRefCompensationQueueStats() HostByRefCompensationQueueStats {
+	var stats HostByRefCompensationQueueStats
+	if o == nil { return stats }
+	o.byRefRecoveryMu.Lock()
+	defer o.byRefRecoveryMu.Unlock()
+	for _, item := range o.pendingByRefRecovery {
+		if item == nil { continue }
+		stats.Total++
+		switch item.status {
+		case HostByRefCompensationPending: stats.Pending++
+		case HostByRefCompensationRetrying: stats.Retrying++
+		case HostByRefCompensationFailed: stats.Failed++
+		}
+		if item.recoveryLease != nil { stats.RecoveryLeaseSupported++ }
+		if item.recoveryLeaseRelease != nil { stats.RecoveryLeaseHeld++ }
+		if item.restoreCompleted { stats.RestoreCompleted++ }
+		switch item.failureKind {
+		case HostByRefCompensationFailureAcquireError: stats.AcquireErrors++
+		case HostByRefCompensationFailureWriteError: stats.WriteErrors++
+		case HostByRefCompensationFailureReleaseError: stats.ReleaseErrors++
+		case HostByRefCompensationFailurePanic: stats.Panics++
+		}
+	}
+	return stats
 }
 
 // HostByRefCompensationTasks returns stable task identifiers and lifecycle
