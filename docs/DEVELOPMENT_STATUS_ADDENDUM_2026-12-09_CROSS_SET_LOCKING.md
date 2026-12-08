@@ -34,6 +34,7 @@ The fixture intentionally isolates lock behavior from revision tracking. Revisio
 - Cross-set regression test: `82b8cf9516bc1db19d4b28f29c0aaf2fcc5b798c`
 - Cross-set lock contract: `01a50d1f8590fd255cb1acb25173d77be7b6b192`
 - Fixture isolation correction: `6ac02ee84434ce9dd5fcdd54e7ff522da4ea1b5d`
+- Removed unsupported per-wrapper revision field from lock-only fixture: `8f47ad0a45acdd17268094f65afd3c841c289370`
 - Plan update: `2500275eef21d961bf09731f49379fd7a4b2be89`
 
 ## Validation boundary
