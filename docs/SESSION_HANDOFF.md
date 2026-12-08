@@ -1,8 +1,15 @@
+## P10-3 scope clarification
+
+- Returned-value writeback currently supports scalar Variant subtypes that implement `Variant.Equal`. Composite/object values are intentionally not guessed or deep-compared; Hosts must write them directly through the supplied reference. Full composite and typed ByRef validation remains open.
+- Latest code commit: `16846d70aed4e04102fa6a054c2829a1c74546fb`.
+
+---
+
 ## Latest continuation — Default-member ByRef index references (P10-3 first slice)
 
 - Runtime: optional `DefaultMemberInvokerWithArgumentReferences` capability; legacy interfaces preserved.
 - Interpreter: simple identifier index expressions capture the live caller cell once and carry its reference with positional or named arguments. This is used for ordinary default-member invocation and default-member getter LValues. Constants/compound expressions are not exposed as references.
-- Public adapter: forwards references to HostObject; if the Host returns updated argument values, the adapter writes them back. It first detects unchanged returned snapshots so direct writes through the reference are not reverted.
+- Public adapter: forwards references to HostObject; if the Host returns changed scalar argument values, the adapter writes them back. It first detects unchanged returned snapshots so direct writes through the reference are not reverted. Composite/object return-value writeback is deferred; Host must write those directly through Reference.
 - Tests: positional and named interpreter forwarding; public bridge direct-reference write and returned-value writeback.
 - Latest code commit: `d912b3966f6817c7a6128696885904b412a3832a`; documentation to follow.
 - Remaining P10-3: member/array/nested LValues, one-time evaluation and proxy alias identity; Let/Set setter-side ByRef; duplicate alias tests; typed validation and cleanup/failure behavior.
