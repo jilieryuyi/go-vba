@@ -2857,3 +2857,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `0a003b46145b90fa051d6624cd5a9dd09005357d`.
 - No workflow run was returned for this commit at the time of recording; verification remains pending.
 - Next: cover Clone cleanup reentrancy (including callbacks registering Host/Enumerator/Transaction work), then Frame and persistent LValue queues. After the matrix is complete, consolidate phase gates only if the tests establish a stable dependency rule.
+
+ 
+## P10-15 continuation — Class_Terminate cross-phase handoff (2026-12-09)
+
+- Identified a missing phase boundary: `Class_Terminate` is user code and can enqueue Host/Enumerator/Transaction cleanup after those initial queues have drained. Without an immediate gate, `Close` could continue into file, Clone, and Variant teardown before noticing the new earlier-phase obligation.
+- Added an early-cleanup queue gate immediately after the class-disposal pass and after confirming no class instances remain. If Terminate registered Host Lease, Enumerator, or Transaction work, `Close` now returns `ErrHostCleanupPending` before closing files or later cleanup phases.
+- Added `TestEvaluationContextClassTerminateDefersLaterCleanupAfterRequeuingHostWork`: a Class_Terminate builtin registers Host cleanup while a Variant cleanup is pending. The first Close must dispose the class but leave Variant cleanup untouched; the second Close drains Host work before Variant release.
+- Implementation commit: `cd19855ab7acd10396d3aacf660bd60090a05101`; regression commit: `0c93efd13fd65600116f4486d17b34732109f805`.
+- No workflow run was returned for the regression commit; execution remains unverified.
+- Next: cover Clone cleanup callbacks that register Host/Enumerator/Transaction work, then Frame and persistent LValue callbacks. Continue to distinguish proven phase dependencies from merely non-empty queues.
