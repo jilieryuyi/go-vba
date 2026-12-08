@@ -79,3 +79,41 @@ func TestSameDynamicArrayPassedTwiceByRefSharesRankChangingReDim(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+// ReDim Preserve through one alias must publish the resized descriptor and
+// retained elements to every other parameter that refers to the same caller
+// array. This guards against alias cells retaining a stale array header.
+func TestSameDynamicArrayPassedTwiceByRefSharesPreserveResize(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := func(name string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name, Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByRef, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{}, {}},
+		}
+	}
+	module := &ast.Module{
+		Name: "ByRefDynamicArrayPreserveAlias",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ResizeThroughFirst", ast.SubProcedure, []*ast.Parameter{
+				arrayParameter("first"), arrayParameter("second"),
+			}, nil, "ReDim Preserve first(0 To 1, 0 To 3)\nsecond(1, 3) = second(0, 1) + 5"),
+			procedure("RunPreserveScenario", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Dim values() As Long\nReDim values(0 To 1, 0 To 1)\nvalues(0, 1) = 37\nResizeThroughFirst values, values\nRunPreserveScenario = values(1, 3)"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("RunPreserveScenario()"))
+	if err != nil {
+		t.Fatalf("invoke procedure with duplicate dynamic-array aliases: %v", err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 42 {
+		t.Fatalf("RunPreserveScenario() = %v (%v), want 42 after alias observes preserved data and expanded bound", got, numberErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
