@@ -847,3 +847,50 @@ func TestEnvironmentDispatchReferencePreservesDuplicateByRefAliasesThroughWriteB
 		t.Fatalf("aliased caller variable = %d, want 88", got)
 	}
 }
+
+
+func TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesEarlierVariableOnConstantFailure(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("first", runtime.Long(1), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	if err := env.DeclareTyped("locked", runtime.Long(2), runtime.LongKind, true); err != nil { t.Fatal(err) }
+	defer func() { if err := env.Close(); err != nil { t.Errorf("close environment: %v", err) } }()
+	first, err := env.DispatchReference("first")
+	if err != nil { t.Fatal(err) }
+	locked, err := env.DispatchReference("locked")
+	if err != nil { t.Fatal(err) }
+	parameters := []typelib.Parameter{
+		{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+		{Name: "locked", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+	}
+	member := typelib.Member{Name: "Update", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: parameters}
+	request, err := BuildExternalDispatchRequest(&semantic.BoundExternalMember{Member: member}, []semantic.BoundExternalArgument{
+		{Parameter: parameters[0], Value: runtime.Long(1), Reference: first},
+		{Parameter: parameters[1], Value: runtime.Long(2), Reference: locked},
+	})
+	if err != nil { t.Fatalf("build request: %v", err) }
+	set, err := runtime.BindAutomationDispatchReferences(request.Arguments, []runtime.AutomationVARTYPE{
+		runtime.AutomationVTI4, runtime.AutomationVTI4,
+	})
+	if err != nil { t.Fatalf("bind Automation references: %v", err) }
+	for index, binding := range set.Bindings() {
+		if err := binding.Cell.Write(runtime.AutomationValue{
+			VARTYPE: runtime.AutomationVTI4, Value: int32(100 + index),
+		}); err != nil { t.Fatalf("stage argument %d: %v", index, err) }
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("write-back unexpectedly succeeded when a later caller variable is Const")
+	}
+	firstValue, err := env.Get("first")
+	if err != nil { t.Fatal(err) }
+	if got, _ := firstValue.Int64(); got != 1 {
+		t.Fatalf("first variable after compensation = %d, want original value 1", got)
+	}
+	lockedValue, err := env.Get("locked")
+	if err != nil { t.Fatal(err) }
+	if got, _ := lockedValue.Int64(); got != 2 {
+		t.Fatalf("Const variable after rejected write = %d, want original value 2", got)
+	}
+	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetWriteBackFailed || !status.CompensationComplete {
+		t.Fatalf("write-back status = %+v, want failed with complete compensation", status)
+	}
+}
