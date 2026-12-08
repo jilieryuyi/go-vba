@@ -980,8 +980,11 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		if err != nil {
 			return err
 		}
-		setterArguments := append([]semantic.ExternalArgument(nil), supplied...)
-		setterArguments = append(setterArguments, semantic.ExternalArgument{Name: valueParameter, Value: value.Clone()})
+		indexArguments, err := externalPropertySetterIndexArguments(getBound, bound, supplied)
+		if err != nil {
+			return err
+		}
+		setterArguments := append(indexArguments, semantic.ExternalArgument{Value: value.Clone()})
 		_, handled, err := c.invokeBoundExternalMember(object, bound, setterArguments)
 		if !handled && err == nil {
 			return fmt.Errorf("%w: external indexed property %s has no matching setter", ErrUnsupportedMember, memberName)
@@ -997,6 +1000,59 @@ func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, 
 		return runtime.Variant{}, false, nil
 	}
 	return c.invokeBoundExternalMember(object, bound, nil)
+}
+
+func externalPropertySetterIndexArguments(
+	getBound, setterBound *semantic.BoundExternalMember,
+	supplied []semantic.ExternalArgument,
+) ([]semantic.ExternalArgument, error) {
+	if getBound == nil || setterBound == nil {
+		return nil, fmt.Errorf("%w: property accessor signature is unavailable", ErrUnsupportedArgument)
+	}
+	getSlots, err := getBound.BindArguments(supplied)
+	if err != nil {
+		return nil, err
+	}
+	getIndices := make([]semantic.BoundExternalArgument, 0, len(getSlots))
+	for _, slot := range getSlots {
+		if slot.Parameter.IsLCID || slot.Parameter.IsRetval {
+			continue
+		}
+		getIndices = append(getIndices, slot)
+	}
+	setterParameters := make([]typelib.Parameter, 0, len(setterBound.Member.Parameters))
+	for _, parameter := range setterBound.Member.Parameters {
+		if parameter.IsLCID || parameter.IsRetval {
+			continue
+		}
+		setterParameters = append(setterParameters, parameter)
+	}
+	if len(setterParameters) == 0 {
+		return nil, fmt.Errorf("%w: property setter %s.%s has no value parameter", ErrUnsupportedArgument, setterBound.TypeName, setterBound.Member.Name)
+	}
+	setterIndices := setterParameters[:len(setterParameters)-1]
+	if len(getIndices) != len(setterIndices) {
+		return nil, fmt.Errorf("%w: Property Get %s.%s exposes %d index parameters but setter exposes %d",
+			ErrUnsupportedArgument, getBound.TypeName, getBound.Member.Name, len(getIndices), len(setterIndices))
+	}
+	result := make([]semantic.ExternalArgument, 0, len(supplied)+1)
+	for i, source := range getIndices {
+		target := setterIndices[i]
+		if source.Parameter.IsParamArray != target.IsParamArray {
+			return nil, fmt.Errorf("%w: property accessor index parameter %d has incompatible ParamArray shape", ErrUnsupportedArgument, i+1)
+		}
+		if source.Missing && !target.Optional {
+			return nil, fmt.Errorf("%w: setter index parameter %q is required but the getter index was omitted", ErrUnsupportedArgument, target.Name)
+		}
+		if source.Parameter.IsParamArray {
+			for _, value := range source.Variadic {
+				result = append(result, semantic.ExternalArgument{Value: value})
+			}
+			continue
+		}
+		result = append(result, semantic.ExternalArgument{Value: source.Value, Missing: source.Missing})
+	}
+	return result, nil
 }
 
 func externalPropertyValueParameter(bound *semantic.BoundExternalMember) (string, error) {
@@ -2218,8 +2274,11 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 		if err != nil {
 			return err
 		}
-		setterArguments := append([]semantic.ExternalArgument(nil), supplied...)
-		setterArguments = append(setterArguments, semantic.ExternalArgument{Name: valueParameter, Value: value.Clone()})
+		indexArguments, err := externalPropertySetterIndexArguments(getBound, bound, supplied)
+		if err != nil {
+			return err
+		}
+		setterArguments := append(indexArguments, semantic.ExternalArgument{Value: value.Clone()})
 		_, handled, err := c.invokeBoundExternalMember(object, bound, setterArguments)
 		if !handled && err == nil {
 			return fmt.Errorf("%w: default external property %s has no matching setter", ErrUnsupportedMember, memberName)
