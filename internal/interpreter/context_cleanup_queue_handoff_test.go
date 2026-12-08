@@ -108,3 +108,49 @@ func TestEvaluationContextCloseStopsAfterFrameCallbackRegistersHostLease(t *test
         t.Fatal("context did not close after Host lease cleanup")
     }
 }
+
+func TestEvaluationContextCloseStopsVariantAndLValueBackEdges(t *testing.T) {
+    tests := []struct {
+        name string
+        enqueue func(*EvaluationContext, runtime.Variant)
+    }{
+        {
+            name: "Variant callback registers Host lease",
+            enqueue: func(ctx *EvaluationContext, value runtime.Variant) {
+                ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, value)
+            },
+        },
+        {
+            name: "LValue callback registers Host lease",
+            enqueue: func(ctx *EvaluationContext, value runtime.Variant) {
+                ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, value)
+            },
+        },
+    }
+
+    for _, test := range tests {
+        t.Run(test.name, func(t *testing.T) {
+            ctx := NewEvaluationContext(semantic.ModuleOptions{})
+            state := &cleanupHandoffState{context: ctx}
+            test.enqueue(ctx, runtime.ObjectValue(&cleanupHandoffObject{state: state}))
+
+            err := ctx.Close()
+            if !errors.Is(err, ErrHostCleanupPending) {
+                t.Fatalf("first Close error = %v, want ErrHostCleanupPending", err)
+            }
+            if state.closeRuns != 1 || state.callbackRuns != 0 {
+                t.Fatalf("first Close counts: object release=%d lease=%d, want 1/0", state.closeRuns, state.callbackRuns)
+            }
+            if len(ctx.pendingHostLeaseCleanup) != 1 || ctx.closed {
+                t.Fatalf("Host lease queue=%d context.closed=%v; want 1/false", len(ctx.pendingHostLeaseCleanup), ctx.closed)
+            }
+
+            if err := ctx.Close(); err != nil {
+                t.Fatalf("second Close should drain Host lease and finish: %v", err)
+            }
+            if state.closeRuns != 1 || state.callbackRuns != 1 || !ctx.closed {
+                t.Fatalf("final state: release=%d lease=%d closed=%v, want 1/1/true", state.closeRuns, state.callbackRuns, ctx.closed)
+            }
+        })
+    }
+}
