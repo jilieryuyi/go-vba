@@ -93,3 +93,5 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Added an end-to-end regression proving a one-time restore failure is retained and later successfully retried.
 - This remains in-memory, best-effort recovery. It is not durable across process termination and does not make multi-target Host publication atomic.
 - CI validation is pending an allocated Go 1.23 runner with usable test logs.
+
+- Added multi-target retry regression: two retained restores survive a failed retry pass and are both completed by a later retry. Pending queue assertions cover 2 → 2 → 0.
