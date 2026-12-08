@@ -27,3 +27,8 @@ This note supplements `DEVELOPMENT_STATUS.md`. It records the focused continuati
 4. Continue the language runtime work in parallel only after the recovery protocol's invariants are pinned down; do not rebuild the existing Go Office kernel. Office integration remains behind the Host Adapter.
 
 - Follow-up test assertion cleanup: compare the progress counters and receipt length explicitly (the progress struct contains a slice and is not comparable). Commits: `3ee9a690113721422076ae9a3aefda928b7a2421`, `52a81272b4ee7db6565dbc90ced1000522271edb`.
+
+## Latest CI observation
+
+- Push run #16662 for commit `52a81272b4ee7db6565dbc90ced1000522271edb` completed as failure.
+- Both jobs (`Windows native Automation (Go 1.23)` and `Test (Go 1.23)`) report `steps: null`; downloading either job log returns BlobNotFound. This is not evidence of a Go test failure and is not a passing validation result.
