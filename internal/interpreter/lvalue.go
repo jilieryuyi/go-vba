@@ -101,6 +101,21 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 				if objectErr != nil {
 					return nil, objectErr
 				}
+				if instance, ok := object.(*classInstance); ok {
+					var indexed []runtime.NamedArgument
+					if hasNamedIndexedArgument(node.Arguments) {
+						indexed, objectErr = c.evaluateNamedIndexedArguments(node.Arguments)
+					} else {
+						var values []runtime.Variant
+						values, objectErr = c.evaluateIndexedArguments(node.Arguments)
+						indexed = make([]runtime.NamedArgument, len(values))
+						for i, value := range values { indexed[i] = runtime.NamedArgument{Value: value} }
+					}
+					if objectErr != nil { return nil, objectErr }
+					if cell, handled, cellErr := classIndexedPropertyCell(c, instance, member.Name, indexed); handled {
+						return cell, cellErr
+					}
+				}
 				if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
 					return cell, cellErr
 				}
@@ -140,6 +155,21 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			object, err := receiver.Object()
 			if err != nil {
 				return nil, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
+			}
+			if instance, ok := object.(*classInstance); ok {
+				var indexed []runtime.NamedArgument
+				if hasNamedIndexedArgument(node.Arguments) {
+					indexed, err = c.evaluateNamedIndexedArguments(node.Arguments)
+				} else {
+					var values []runtime.Variant
+					values, err = c.evaluateIndexedArguments(node.Arguments)
+					indexed = make([]runtime.NamedArgument, len(values))
+					for i, value := range values { indexed[i] = runtime.NamedArgument{Value: value} }
+				}
+				if err != nil { return nil, err }
+				if cell, handled, cellErr := classIndexedPropertyCell(c, instance, member.Name, indexed); handled {
+					return cell, cellErr
+				}
 			}
 			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
 				return cell, cellErr
@@ -601,6 +631,61 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 			})
 		},
 	}, nil
+}
+
+// classIndexedPropertyCell creates a live LValue for a class Property Get
+// with matching Let/Set accessors. Ordinary methods are deliberately excluded:
+// only declarations of the Property Get kind make a CallExpression an indexed
+// property target.
+func classIndexedPropertyCell(context *EvaluationContext, instance *classInstance, name string, arguments []runtime.NamedArgument) (*variable, bool, error) {
+	if context == nil || instance == nil || instance.class == nil {
+		return nil, false, ErrInvalidAssignment
+	}
+	getter := instance.findProcedure(name, ast.PropertyGetProcedure)
+	if getter == nil {
+		return nil, false, nil
+	}
+	letter := instance.findProcedure(name, ast.PropertyLetProcedure)
+	setter := instance.findProcedure(name, ast.PropertySetProcedure)
+	if letter == nil && setter == nil {
+		return nil, true, fmt.Errorf("%w: indexed Property Get %s has no matching Let or Set accessor", ErrUnsupportedMember, name)
+	}
+	// A property setter has one additional value parameter. Reject an
+	// obviously incompatible overload before constructing a writable cell;
+	// the normal binder remains responsible for Optional/named argument rules.
+	indexCount := len(arguments)
+	if len(getter.Parameters) > 0 && indexCount > len(getter.Parameters) {
+		return nil, true, fmt.Errorf("%w: too many indexes for Property Get %s", ErrUnsupportedArgument, name)
+	}
+	if letter != nil && len(letter.Parameters) != 0 && indexCount+1 > len(letter.Parameters) {
+		return nil, true, fmt.Errorf("%w: too many indexes for Property Let %s", ErrUnsupportedArgument, name)
+	}
+	if setter != nil && len(setter.Parameters) != 0 && indexCount+1 > len(setter.Parameters) {
+		return nil, true, fmt.Errorf("%w: too many indexes for Property Set %s", ErrUnsupportedArgument, name)
+	}
+	copied := make([]runtime.NamedArgument, len(arguments))
+	identityArguments := make([]semantic.ExternalArgument, len(arguments))
+	for i, argument := range arguments {
+		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone()}
+		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: argument.Value}
+	}
+	return &variable{
+		name: name,
+		referenceIdentity: externalPropertyReferenceIdentity(instance, nil, name, identityArguments),
+		readValue: func() (runtime.Variant, error) {
+			value, _, err := instance.ReadMemberWithNamedArguments(name, copied)
+			return value, err
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			supplied := make([]HostCallArgument, len(copied)+1)
+			for i, argument := range copied {
+				supplied[i] = HostCallArgument{Name: argument.Name, Value: argument.Value.Clone()}
+			}
+			supplied[len(copied)] = HostCallArgument{Value: value.Clone()}
+			_, err := instance.AssignPropertyWithNamedArguments(name, supplied, kind)
+			return err
+		},
+	}, true, nil
 }
 
 func indexedMemberCell(context *EvaluationContext, object runtime.Object, name string, indices []runtime.Variant) (*variable, error) {
