@@ -307,3 +307,69 @@ Set second = first
 	}
 	assertTerminationCount(1)
 }
+
+
+func TestClassTerminateFailureIsIdentifiableAndOneShot(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	terminationFailure := errors.New("injected Class_Terminate failure")
+	if err := ctx.RegisterBuiltinFunction("FailClassTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), terminationFailure
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "TerminateFailureProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("FailClassTermination()"),
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("New TerminateFailureProbe"))
+	if err != nil {
+		t.Fatalf("construct class instance: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object has type %T, want *classInstance", object)
+	}
+
+	firstErr := ctx.ReleaseObject(value)
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first ReleaseObject error = %v, want ErrClassTerminateFailed", firstErr)
+	}
+	if !errors.Is(firstErr, terminationFailure) {
+		t.Fatalf("first ReleaseObject error = %v, want original callback error", firstErr)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after first release = %d, want 1", terminationCalls)
+	}
+	if !instance.disposed {
+		t.Fatal("Class_Terminate failure prevented instance resource cleanup")
+	}
+	if len(ctx.classInstances) != 0 {
+		t.Fatalf("disposed instance remains registered: %d", len(ctx.classInstances))
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("repeated ReleaseObject after one-shot termination failure: %v", err)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate was retried %d times, want exactly once", terminationCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after completed disposal: %v", err)
+	}
+}
