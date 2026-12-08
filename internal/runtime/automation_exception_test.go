@@ -95,3 +95,46 @@ func TestNewAutomationExceptionHostErrorPrefersSCODEOverWCode(t *testing.T) {
 		t.Fatalf("SCODE mapping = %d, want type mismatch (13)", mapped.Number)
 	}
 }
+
+func TestResolveAutomationArgumentErrorUsesRawDISPPARAMSOrder(t *testing.T) {
+	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
+		InvokeHRESULT: int32(uint32(0x80020009)),
+		ArgumentIndex: 1,
+		HasArgumentIndex: true,
+	})
+	parameters := AutomationDispatchParameters{Arguments: []DispatchArgument{
+		{Name: "namedFirst", Named: true, Optional: true},
+		{Name: "secondPositional", Direction: "in"},
+		{Name: "propertyValue", IsPropertyValue: true},
+	}}
+	detail, present, err := ResolveAutomationArgumentError(invokeErr, parameters)
+	if err != nil || !present {
+		t.Fatalf("resolve argument error: detail=%#v present=%v err=%v", detail, present, err)
+	}
+	if detail.RawIndex != 1 || detail.Name != "secondPositional" || detail.Direction != "in" || detail.Named || detail.PropertyValue {
+		t.Fatalf("resolved detail = %#v", detail)
+	}
+}
+
+func TestResolveAutomationArgumentErrorRejectsOutOfRangeRawIndex(t *testing.T) {
+	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
+		InvokeHRESULT: int32(uint32(0x80020009)),
+		ArgumentIndex: 4,
+		HasArgumentIndex: true,
+	})
+	_, present, err := ResolveAutomationArgumentError(invokeErr, AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{Name: "onlyArgument"}},
+	})
+	if !present || err == nil || !strings.Contains(err.Error(), "outside 1 supplied arguments") {
+		t.Fatalf("out-of-range puArgErr: present=%v err=%v", present, err)
+	}
+}
+
+func TestResolveAutomationArgumentErrorWithoutPUArgErr(t *testing.T) {
+	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{InvokeHRESULT: int32(uint32(0x80020009))})
+	_, present, err := ResolveAutomationArgumentError(invokeErr, AutomationDispatchParameters{})
+	if present || err != nil {
+		t.Fatalf("no puArgErr: present=%v err=%v", present, err)
+	}
+}
+
