@@ -672,16 +672,40 @@ func namedValuesFromVariants(values []runtime.Variant) []runtime.NamedArgument {
 // bindHostMemberLocationRevision connects a proxy to the Host's authoritative
 // version for its exact member/index location. Argument snapshots are detached
 // from caller-owned values before they are captured by the callback.
+
+// externalRevisionArguments converts already-bound Type Library indices into
+// stable runtime arguments for Host location revision queries.
+func externalRevisionArguments(arguments []semantic.ExternalArgument) []runtime.NamedArgument {
+	result := make([]runtime.NamedArgument, len(arguments))
+	for i, argument := range arguments {
+		value := runtime.Missing()
+		if supplied, ok := argument.Value.(runtime.Variant); ok {
+			value = supplied.Clone()
+		}
+		result[i] = runtime.NamedArgument{Name: argument.Name, Value: value}
+	}
+	return result
+}
+
 func bindHostMemberLocationRevision(object runtime.Object, memberName string, arguments []runtime.NamedArgument, cell *variable) *variable {
 	if cell == nil { return nil }
-	provider, ok := object.(runtime.HostMemberLocationRevisionProvider)
-	if !ok { return cell }
 	copied := make([]runtime.NamedArgument, len(arguments))
 	for i, argument := range arguments {
 		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone()}
 	}
-	cell.externalDispatchRevision = func() (uint64, error) {
-		return provider.HostMemberLocationRevision(memberName, copied)
+	if provider, ok := object.(runtime.HostMemberLocationRevisionProvider); ok {
+		cell.externalDispatchRevision = func() (uint64, error) {
+			return provider.HostMemberLocationRevision(memberName, copied)
+		}
+		return cell
+	}
+	// The legacy contract is safe only for scalar properties with no indices.
+	if len(copied) == 0 {
+		if provider, ok := object.(runtime.HostMemberRevisionProvider); ok {
+			cell.externalDispatchRevision = func() (uint64, error) {
+				return provider.HostMemberRevision(memberName)
+			}
+		}
 	}
 	return cell
 }
