@@ -51,6 +51,14 @@ func TestValidateProcedureParametersSharedRules(t *testing.T) {
 			wantParamArray: -1, wantErr: true,
 		},
 		{
+			name: "Optional parameter followed by final ParamArray",
+			parameters: []*ast.Parameter{
+				{Name: "offset", Type: longType, Optional: true, Default: parseExpressionForContext("7"), Passing: ast.ByVal},
+				{Name: "rest", Type: variantType, ParamArray: true, Passing: ast.ByVal, IsArray: true},
+			},
+			allowParamArray: true, wantRequired: 0, wantParamArray: 1,
+		},
+		{
 			name: "final ParamArray Variant",
 			parameters: []*ast.Parameter{
 				{Name: "first", Type: longType},
