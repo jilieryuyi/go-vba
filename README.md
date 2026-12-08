@@ -59,6 +59,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [ByRef storage mutation inventory](docs/BYREF_STORAGE_MUTATION_INVENTORY.md) | Confirmed variable, proxy, array, class ByRef, and cleanup mutation paths before synchronization design |
 
 | [ByRef write preflight status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_BYREF_WRITE_PREFLIGHT.md) | Reject known non-writable destinations before publishing ByRef results |
+| [Environment l-value dependency gate status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_LVALUE_DEPENDENCY_GATE.md) | Keep dependent Environment graphs alive while l-value cleanup tokens remain pending |
+| [Environment l-value dependency gate plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_ENVIRONMENT_LVALUE_DEPENDENCY_GATE.md) | Remaining module/static/nested Environment regression and validation work |
 | [ByRef write preflight plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_BYREF_WRITE_PREFLIGHT.md) | Remaining validation and shared-storage work |
 
 | [Environment Automation write-back status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_AUTOMATION_WRITEBACK.md) | Real Environment variable through Automation ByRef staging and write-back |
