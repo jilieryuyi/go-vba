@@ -104,3 +104,41 @@ func TestContextVariantCleanupRetainsDependencyTokenAcrossRetry(t *testing.T) {
 		t.Fatalf("Variant dependency tokens after retry=%d, want 0", got)
 	}
 }
+
+
+func TestContextLValueSnapshotCleanupRetainsDependencyTokenAcrossRetry(t *testing.T) {
+	attempts := 0
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.Variables = nil
+	value := ownedCleanupVariant(t, &reentrantVariableCleanupLease{close: func() error {
+		attempts++
+		if attempts == 1 {
+			return errors.New("transient LValue snapshot Release failure")
+		}
+		return nil
+	}})
+	if _, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{value}); err != nil {
+		t.Fatalf("retainLValueVariantSnapshots: %v", err)
+	}
+	if got := len(ctx.pendingLValueCleanup); got != 1 {
+		t.Fatalf("pending LValue cleanups=%d, want 1", got)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerLValue); got != 1 {
+		t.Fatalf("pending LValue dependency tokens=%d, want 1", got)
+	}
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Context.Close error = nil, want transient Release failure")
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerLValue); got != 1 {
+		t.Fatalf("LValue dependency tokens after failed Close=%d, want 1", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Context.Close: %v", err)
+	}
+	if attempts != 2 || len(ctx.pendingLValueCleanup) != 0 {
+		t.Fatalf("after retry: Release attempts=%d pending=%d, want 2 and 0", attempts, len(ctx.pendingLValueCleanup))
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerLValue); got != 0 {
+		t.Fatalf("LValue dependency tokens after retry=%d, want 0", got)
+	}
+}
