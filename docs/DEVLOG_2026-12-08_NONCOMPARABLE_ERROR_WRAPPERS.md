@@ -22,3 +22,7 @@ The previous primary-error selection logic compared two `error` interface values
 ## Validation
 
 No local test execution has been confirmed. Check CI runner execution before treating these tests as passing.
+
+## CI observation
+
+GitHub Actions run `47974644500` was created for the documentation commit. Both Go 1.23 jobs completed with `failure`, but the jobs API reports `steps: null` and no log URL. This indicates no inspectable test execution; it does not establish a compile or source-level failure. No passing test claim is made.
