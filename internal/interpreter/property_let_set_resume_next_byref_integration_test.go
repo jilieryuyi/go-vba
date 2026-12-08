@@ -182,6 +182,9 @@ func TestPropertyLetNestedForwardingPreservesDuplicateByRefAliasOnResumeNext(t *
 	if err := ctx.DeclareVariable("sharedIndex", runtime.Long(5)); err != nil {
 		t.Fatal(err)
 	}
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
 	if err := ctx.Execute(parseStatementsForContext(
 		"On Error Resume Next\n"+
 			"holder.Item(sharedIndex, sharedIndex) = 1\n"+
