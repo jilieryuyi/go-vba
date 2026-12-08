@@ -82,6 +82,8 @@ type HostByRefCompensationTask struct {
 	ID uint64
 	ArgumentIndex int
 	Status HostByRefCompensationStatus
+	// LastError is the most recent failed compensation attempt, if any.
+	LastError string
 }
 
 type hostByRefRecovery struct {
@@ -90,6 +92,7 @@ type hostByRefRecovery struct {
 	reference runtime.ArgumentReference
 	original runtime.Variant
 	status HostByRefCompensationStatus
+	lastError string
 }
 
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
@@ -113,7 +116,7 @@ func (o *classInstance) HostByRefCompensationTasks() []HostByRefCompensationTask
 	for _, item := range o.pendingByRefRecovery {
 		if item == nil { continue }
 		tasks = append(tasks, HostByRefCompensationTask{
-			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status,
+			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status, LastError: item.lastError,
 		})
 	}
 	return tasks
@@ -158,6 +161,7 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 				if item == nil || completed[item] { continue }
 				if item == currentItem {
 					item.status = HostByRefCompensationFailed
+					item.lastError = fmt.Sprintf("Host ByRef compensation callback panicked: %v", recovered)
 				} else {
 					item.status = HostByRefCompensationPending
 				}
@@ -185,6 +189,7 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 		if err := item.reference.Write(item.original.Clone()); err != nil {
 			o.byRefRecoveryMu.Lock()
 			item.status = HostByRefCompensationFailed
+			item.lastError = err.Error()
 			o.byRefRecoveryMu.Unlock()
 			failed = append(failed, item)
 			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
@@ -2378,6 +2383,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						argumentIndex: target.inputIndex+1,
 						reference: target.reference,
 						original: target.original.Clone(),
+						lastError: restoreErr.Error(),
 					})
 				}
 			}
