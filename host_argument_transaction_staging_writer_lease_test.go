@@ -158,3 +158,39 @@ func TestStagingWriterLeaseSharedAcrossSameProcessHandles(t *testing.T) {
 		t.Fatalf("last release did not remove marker: %v", err)
 	}
 }
+
+func TestStagingWriterLeaseReleaseCleanupFailureCanBeRetried(t *testing.T) {
+	root := t.TempDir()
+	lease, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	original, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(marker, []byte("replaced marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.release(); err == nil {
+		t.Fatal("release unexpectedly removed a marker owned by another writer")
+	}
+	if err := os.WriteFile(marker, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.release(); err != nil {
+		t.Fatalf("retry release after restoring owned marker: %v", err)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker remains after successful retry: %v", err)
+	}
+
+	replacement, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		t.Fatalf("new lease after successful cleanup retry: %v", err)
+	}
+	if err := replacement.release(); err != nil {
+		t.Fatalf("release replacement lease: %v", err)
+	}
+}
