@@ -30,3 +30,10 @@ P10-7 retained the optional recovery-lease capability, but if the initial lease 
 ## Verification
 
 The associated GitHub Actions run is recorded separately in the development status. A failed workflow conclusion without job steps/logs is not evidence of a source-level failure and is not a passing test result.
+
+
+## Final review
+
+- Added release-panic regression coverage (`38346a5`).
+- Preserved the historical `panic` classification for a panicking restore Write callback while keeping acquire/release phase-specific classifications (`c714426`).
+- Latest workflow lookup returned no run; earlier run `48125377388` exposed no steps/logs, so CI verification remains unavailable.
