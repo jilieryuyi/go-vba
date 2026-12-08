@@ -95,6 +95,7 @@ func Object(v HostObject) Value {
 		return Value{inner: runtime.ObjectValue(&publicHostAllSetOutcomeAdapter{
 			publicHostAdapter: adapter,
 			MemberSetWriterWithOutcome: &publicHostSetOutcomeAdapter{publicHostAdapter: adapter},
+			IndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
 			NamedIndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
 			DefaultMemberSetWriterWithOutcome: &publicHostDefaultSetOutcomeAdapter{publicHostAdapter: adapter},
 		})}
@@ -102,6 +103,7 @@ func Object(v HostObject) Value {
 		return Value{inner: runtime.ObjectValue(&publicHostOrdinaryIndexedSetOutcomeAdapter{
 			publicHostAdapter: adapter,
 			MemberSetWriterWithOutcome: &publicHostSetOutcomeAdapter{publicHostAdapter: adapter},
+			IndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
 			NamedIndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
 		})}
 	case ordinary && defaultSet:
@@ -113,6 +115,7 @@ func Object(v HostObject) Value {
 	case indexed && defaultSet:
 		return Value{inner: runtime.ObjectValue(&publicHostIndexedDefaultSetOutcomeAdapter{
 			publicHostAdapter: adapter,
+			IndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
 			NamedIndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
 			DefaultMemberSetWriterWithOutcome: &publicHostDefaultSetOutcomeAdapter{publicHostAdapter: adapter},
 		})}
@@ -397,6 +400,7 @@ func (a *publicHostDefaultSetOutcomeAdapter) SetDefaultWithArgumentsWithOutcome(
 type publicHostOrdinaryIndexedSetOutcomeAdapter struct {
 	*publicHostAdapter
 	runtime.MemberSetWriterWithOutcome
+	runtime.IndexedMemberSetWriterWithOutcome
 	runtime.NamedIndexedMemberSetWriterWithOutcome
 }
 type publicHostOrdinaryDefaultSetOutcomeAdapter struct {
@@ -406,12 +410,14 @@ type publicHostOrdinaryDefaultSetOutcomeAdapter struct {
 }
 type publicHostIndexedDefaultSetOutcomeAdapter struct {
 	*publicHostAdapter
+	runtime.IndexedMemberSetWriterWithOutcome
 	runtime.NamedIndexedMemberSetWriterWithOutcome
 	runtime.DefaultMemberSetWriterWithOutcome
 }
 type publicHostAllSetOutcomeAdapter struct {
 	*publicHostAdapter
 	runtime.MemberSetWriterWithOutcome
+	runtime.IndexedMemberSetWriterWithOutcome
 	runtime.NamedIndexedMemberSetWriterWithOutcome
 	runtime.DefaultMemberSetWriterWithOutcome
 }
