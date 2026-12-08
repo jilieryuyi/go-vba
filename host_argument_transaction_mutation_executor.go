@@ -36,7 +36,7 @@ func HostArgumentTransactionMutationIdempotencyKey(
 		return "", fmt.Errorf("%w: mutation sequence must be positive", ErrInvalidHostArgumentTransaction)
 	}
 	h := sha256.New()
-	_, _ = h.Write([]byte("govba.host-mutation-idempotency.v1\\x00"))
+	_, _ = h.Write([]byte("govba.host-mutation-idempotency.v1\x00"))
 	writeMutationKeyField(h, request.DomainIdentity)
 	writeMutationKeyField(h, string(request.OperationID))
 	writeMutationKeyField(h, request.Fingerprint)
