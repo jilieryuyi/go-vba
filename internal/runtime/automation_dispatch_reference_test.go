@@ -1236,6 +1236,7 @@ func (r *batchDispatchReference) BeginDispatchReferenceWriteBatch(references []D
 	r.domain.acquires++
 	if r.domain.bumpRevisionOnAcquire != nil {
 		r.domain.bumpRevisionOnAcquire.revision++
+		*r.domain.bumpRevisionOnAcquire.value = Long(99)
 		r.domain.bumpRevisionOnAcquire = nil
 	}
 	for _, reference := range references {
@@ -1317,5 +1318,5 @@ func TestAutomationDispatchReferenceSetRejectsStaleBatchBeforeAnyWrite(t *testin
 	if domain.versionReads != 2 { t.Fatalf("locked revision reads = %d, want all 2 destinations checked", domain.versionReads) }
 	if domain.writes != 0 { t.Fatalf("writes before stale revision rejection = %d, want 0", domain.writes) }
 	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first value changed before complete revision validation: %d", got) }
-	if got, _ := secondValue.Int64(); got != 2 { t.Fatalf("second value unexpectedly changed: %d", got) }
+	if got, _ := secondValue.Int64(); got != 99 { t.Fatalf("intervening second value = %d, want 99", got) }
 }
