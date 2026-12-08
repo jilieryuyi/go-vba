@@ -95,6 +95,12 @@ strictly read-only and must never publish data or transition registry state.
 Runtime's `HostArgumentOperationRecoveryCoordinator.LookupOperation` bridge
 must use only the latter capability; it must never call the mutating resolver.
 
+The reusable `HostArgumentTransactionRegistryStatusLookup` adapter wraps any
+`HostArgumentTransactionOperationRegistry` and implements the read-only
+capability through its `Get` method. `Get` must remain observational and must
+not reconcile or transition records. The in-memory registry is process-local
+and is not crash-durable; production recovery requires a durable registry.
+
 Adapters may additionally implement `HostArgumentOperationRecoveryCoordinator`. Its lookup accepts a typed `HostArgumentOperationLookup` containing Domain, OperationID, and Fingerprint.
 Its `LookupOperation` capability is read-only: it must not create a reservation,
 start execution, or change an operation's state. It returns `reserved`, `commit-decided`, `completed`, `aborted`, or
