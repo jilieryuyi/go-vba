@@ -1360,3 +1360,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_CREATED_IN_TERMINATE.md`.
 - Validation pending; no local Go tests or gofmt were run.
 
+## Latest continuation — deterministic, alias-safe module Static reset (2026-12-08)
+
+- Runtime commit: `be44e4b052fbde13abff3c5f5e548340916ac531`; regression tests: `348767c44cf4bc57c4787d471de0f6fe75172c8a`.
+- Module Static reset now visits modules and procedure keys in sorted order and closes aliased Environment pointers only once per reset pass.
+- Failed shared environments retain all registry aliases for retry; successful cleanup removes every alias.
+- Added `TestResetModuleStaticLocalsClosesSharedEnvironmentOnce` and `TestResetAllModuleStaticLocalsRetainsEveryAliasAfterSharedFailure`.
+- Handoff: `docs/SESSION_HANDOFF_2026-12-08_MODULE_STATIC_ALIAS_RESET.md`.
+- No local Go tests or gofmt were run; CI must be checked on the exact test commit.
+
