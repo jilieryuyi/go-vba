@@ -19,31 +19,8 @@ func ReconcileHostArgumentTransactionMutations(
 	mutations []HostArgumentTransactionMutation,
 	adapter HostArgumentTransactionMutationAdapter,
 ) ([]HostArgumentTransactionMutationReceipt, error) {
-	if len(mutations) == 0 {
-		return nil, fmt.Errorf("%w: mutation batch must not be empty", ErrHostArgumentTransactionPayloadInvalid)
-	}
-	known := make(map[uint64]struct{}, len(mutations))
-	for i, mutation := range mutations {
-		if err := validateReconciliationMutation(mutation); err != nil {
-			return nil, fmt.Errorf("mutation %d: %w", i, err)
-		}
-		if i > 0 && mutation.Sequence <= mutations[i-1].Sequence {
-			return nil, fmt.Errorf("%w: mutation sequence must be strictly increasing", ErrHostArgumentTransactionPayloadInvalid)
-		}
-		dependencies := make(map[uint64]struct{}, len(mutation.DependsOn))
-		for _, dependency := range mutation.DependsOn {
-			if dependency >= mutation.Sequence {
-				return nil, fmt.Errorf("%w: dependency %d must precede mutation %d", ErrHostArgumentTransactionPayloadInvalid, dependency, mutation.Sequence)
-			}
-			if _, duplicate := dependencies[dependency]; duplicate {
-				return nil, fmt.Errorf("%w: duplicate dependency %d", ErrHostArgumentTransactionPayloadInvalid, dependency)
-			}
-			dependencies[dependency] = struct{}{}
-			if _, exists := known[dependency]; !exists {
-				return nil, fmt.Errorf("%w: dependency %d is absent from the preceding batch", ErrHostArgumentTransactionPayloadInvalid, dependency)
-			}
-		}
-		known[mutation.Sequence] = struct{}{}
+	if err := validateHostArgumentTransactionMutationBatch(mutations); err != nil {
+		return nil, err
 	}
 
 	receipts := make([]HostArgumentTransactionMutationReceipt, 0, len(mutations))
@@ -68,4 +45,34 @@ func ReconcileHostArgumentTransactionMutations(
 		}
 	}
 	return receipts, nil
+}
+
+func validateHostArgumentTransactionMutationBatch(mutations []HostArgumentTransactionMutation) error {
+	if len(mutations) == 0 {
+		return fmt.Errorf("%w: mutation batch must not be empty", ErrHostArgumentTransactionPayloadInvalid)
+	}
+	known := make(map[uint64]struct{}, len(mutations))
+	for i, mutation := range mutations {
+		if err := validateReconciliationMutation(mutation); err != nil {
+			return fmt.Errorf("mutation %d: %w", i, err)
+		}
+		if i > 0 && mutation.Sequence <= mutations[i-1].Sequence {
+			return fmt.Errorf("%w: mutation sequence must be strictly increasing", ErrHostArgumentTransactionPayloadInvalid)
+		}
+		dependencies := make(map[uint64]struct{}, len(mutation.DependsOn))
+		for _, dependency := range mutation.DependsOn {
+			if dependency >= mutation.Sequence {
+				return fmt.Errorf("%w: dependency %d must precede mutation %d", ErrHostArgumentTransactionPayloadInvalid, dependency, mutation.Sequence)
+			}
+			if _, duplicate := dependencies[dependency]; duplicate {
+				return fmt.Errorf("%w: duplicate dependency %d", ErrHostArgumentTransactionPayloadInvalid, dependency)
+			}
+			dependencies[dependency] = struct{}{}
+			if _, exists := known[dependency]; !exists {
+				return fmt.Errorf("%w: dependency %d is absent from the preceding batch", ErrHostArgumentTransactionPayloadInvalid, dependency)
+			}
+		}
+		known[mutation.Sequence] = struct{}{}
+	}
+	return nil
 }
