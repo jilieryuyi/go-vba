@@ -6013,3 +6013,12 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Add a recovery loader that strictly decodes the payload and verifies its exact ordered mutation set against the persisted manifest before returning either to the Host adapter.
 - [x] Cover identical restaging, recovery after a payload-only crash gap, and rejection of payload/manifest mutation-set mismatch.
 - [ ] Add crash-injection around each durable publication boundary and run the Go 1.23 suite/race detector on CI.
+
+
+## 2026-12-08 continuation — public Host parameterized Property Get bridge
+
+- [x] Add an optional `HostMemberReaderWithNamedArguments` capability for public HostObject implementations, without expanding the required HostObject interface and breaking existing adapters.
+- [x] Bridge interpreter `runtime.NamedArgument` getter slots to public `CallArgument` values and return updated values while preserving caller reference slots.
+- [x] Keep legacy zero-argument property reads working; return a typed sentinel when an older HostObject receives an argument-bearing Property Get without implementing the optional capability.
+- [x] Add tests for named indexed getter, legacy zero-argument fallback, and explicit unsupported-capability behavior.
+- [ ] Run gofmt, focused tests, full tests, race, vet, and Windows Automation on a runner that actually starts.
