@@ -435,6 +435,35 @@ func TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext(t *testing.
 	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
+
+	// The same EvaluationContext must remain usable after the failed nested
+	// Property Put has unwound through all recursive ByRef forwarding frames.
+	// Make the Host writable and repeat the call to detect stale error/frame
+	// state or references retained from the failed invocation.
+	host.putErr = nil
+	if err := ctx.Execute(parseStatementsForContext("RunIndexedPropertyUDTFailure")); err != nil {
+		t.Fatalf("reuse context after handled indexed Property Put failure: %v", err)
+	}
+	if root.reads["child"] != 4 || host.gets != 4 {
+		t.Fatalf("receiver/Get counts after context reuse = Child:%d Get:%d, want 4/4", root.reads["child"], host.gets)
+	}
+	if host.puts != 3 {
+		t.Fatalf("indexed Property Put calls after context reuse = %d, want 3 (one failed plus two successful)", host.puts)
+	}
+	storedPayload, err = host.record.Field("Payload")
+	if err != nil {
+		t.Fatalf("read stored Payload after context reuse: %v", err)
+	}
+	storedValue, err = storedPayload.Field("Value")
+	if err != nil {
+		t.Fatalf("read stored Value after context reuse: %v", err)
+	}
+	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 6 {
+		t.Fatalf("stored Item(0).Payload.Value after context reuse = %v (%v), want 6", storedValue, valueErr)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution state leaked after context reuse: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
 	}
