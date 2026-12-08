@@ -157,7 +157,22 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 	if c == nil { return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, fmt.Errorf("%w: batch recovery coordinator is required", ErrInvalidHostArgumentTransaction) }
 	lease, err := c.acquireRecoveryLease(ctx, request)
 	if err != nil { return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, err }
-	resolution, audit, decisionErr := c.recordCommitDecision(ctx, request)
+	var decisionErr error
+	var resolution HostArgumentTransactionResolution
+	var audit HostArgumentTransactionMutationBatchAudit
+	if lease != nil {
+		epochProvider, epochOK := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+		tokenProvider, tokenOK := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
+		validator, validatorOK := c.leaseStore.(HostArgumentTransactionMutationRecoveryLeaseValidator)
+		highWater, highWaterOK := c.leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark)
+		if !epochOK || !tokenOK || !validatorOK || !highWaterOK || epochProvider.FencingEpoch() == 0 || tokenProvider.OwnershipToken() == "" {
+			decisionErr = fmt.Errorf("%w: commit decision lease lacks verifiable fencing ownership", ErrInvalidHostArgumentTransaction)
+		} else {
+			resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, tokenProvider.OwnershipToken(), epochProvider.FencingEpoch())
+		}
+	} else {
+		resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, nil, nil, "", 0)
+	}
 	if lease != nil { decisionErr = errors.Join(decisionErr, lease.Release()) }
 	return resolution, audit, decisionErr
 }
@@ -165,6 +180,10 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recordCommitDecision(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
+	leaseValidator HostArgumentTransactionMutationRecoveryLeaseValidator,
+	highWater HostArgumentTransactionMutationFencingEpochHighWaterMark,
+	leaseToken string,
+	leaseEpoch uint64,
 ) (HostArgumentTransactionResolution, HostArgumentTransactionMutationBatchAudit, error) {
 	if c == nil || isNilInterface(c.registry) || isNilInterface(c.manifestStore) || isNilInterface(c.receiptStore) {
 		return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{}, fmt.Errorf("%w: batch recovery coordinator is required", ErrInvalidHostArgumentTransaction)
@@ -194,6 +213,13 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recordCommitDe
 	// CommitDecided based on an audit it no longer owns.
 	if err := ctx.Err(); err != nil {
 		return audit.Resolution, audit, err
+	}
+	if leaseValidator != nil {
+		if leaseEpoch == 0 || leaseToken == "" || highWater == nil { return audit.Resolution, audit, fmt.Errorf("%w: incomplete commit decision fencing capability", ErrInvalidHostArgumentTransaction) }
+		if err := leaseValidator.ValidateActiveRecoveryLease(ctx, request, leaseToken, leaseEpoch); err != nil { return audit.Resolution, audit, err }
+		currentEpoch, err := highWater.CurrentFencingEpoch(ctx, request)
+		if err != nil { return audit.Resolution, audit, err }
+		if currentEpoch != leaseEpoch { return audit.Resolution, audit, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	}
 	decided, err := c.registry.CompareAndTransition(
 		request.DomainIdentity, request.OperationID, request.Fingerprint,
