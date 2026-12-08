@@ -3484,8 +3484,6 @@ func TestHostDefaultMemberInvocationForwardsMemberPropertyByRefReference(t *test
 }
 
 
-// UDT scalar fields and UDT array-field elements must remain live ByRef
-// locations when forwarded through a Host default-member invocation.
 // A Host dispatch error after ByRef argument capture must unwind the
 // invocation cleanly; the same EvaluationContext must remain reusable.
 func TestHostDefaultMemberUDTByRefDispatchFailureAllowsContextReuse(t *testing.T) {
@@ -3550,6 +3548,8 @@ func TestHostDefaultMemberUDTByRefDispatchFailureAllowsContextReuse(t *testing.T
 }
 
 
+// UDT scalar fields and UDT array-field elements must remain live ByRef
+// locations when forwarded through a Host default-member invocation.
 func TestHostDefaultMemberInvocationForwardsUDTFieldAndArrayElementByRefReferences(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(94)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
