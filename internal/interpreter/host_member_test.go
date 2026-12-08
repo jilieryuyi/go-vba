@@ -3731,6 +3731,7 @@ type indexedPropertyEvaluationOrderHost struct {
 	putIndices [][]int64
 	putValues []int64
 	putErr error
+	getErr error
 }
 
 func (*indexedPropertyEvaluationOrderHost) VBATypeName() string { return "IIndexedPropertyEvaluationOrderHost" }
