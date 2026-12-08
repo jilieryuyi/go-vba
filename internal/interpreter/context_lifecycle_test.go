@@ -1739,3 +1739,52 @@ func TestEvaluationContextCloneCleanupRequeuesEnumeratorAndTransaction(t *testin
 	}
 }
 
+
+func TestEvaluationContextCleanupPhasePredicatesFollowDependencyOrder(t *testing.T) {
+	var nilContext *EvaluationContext
+	if nilContext.hasPendingExternalCleanup() || nilContext.hasPendingCleanupBeforeClone() ||
+		nilContext.hasPendingCleanupBeforeVariant() || nilContext.hasPendingCleanupBeforeFrame() ||
+		nilContext.hasPendingCleanupBeforeLValue() {
+		t.Fatal("nil context must not report pending cleanup")
+	}
+
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	assert := func(stage string, clone, variant, frame, lvalue bool) {
+		t.Helper()
+		if got := ctx.hasPendingCleanupBeforeClone(); got != clone {
+			t.Errorf("%s: before Clone = %v, want %v", stage, got, clone)
+		}
+		if got := ctx.hasPendingCleanupBeforeVariant(); got != variant {
+			t.Errorf("%s: before Variant = %v, want %v", stage, got, variant)
+		}
+		if got := ctx.hasPendingCleanupBeforeFrame(); got != frame {
+			t.Errorf("%s: before Frame = %v, want %v", stage, got, frame)
+		}
+		if got := ctx.hasPendingCleanupBeforeLValue(); got != lvalue {
+			t.Errorf("%s: before LValue = %v, want %v", stage, got, lvalue)
+		}
+	}
+	assert("empty", false, false, false, false)
+
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, func() error { return nil })
+	assert("Host", true, true, true, true)
+	ctx.pendingHostLeaseCleanup = nil
+	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, func() error { return nil })
+	assert("Enumerator", true, true, true, true)
+	ctx.pendingEnumeratorCleanup = nil
+	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error { return nil })
+	assert("Transaction", true, true, true, true)
+	ctx.pendingTransactionCleanup = nil
+	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, nil)
+	assert("Clone", false, true, true, true)
+	ctx.pendingCloneCleanup = nil
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, runtime.Empty())
+	assert("Variant", false, false, true, true)
+	ctx.pendingVariantCleanup = nil
+	ctx.pendingFrameCleanup = append(ctx.pendingFrameCleanup, NewEnvironment())
+	assert("Frame", false, false, false, true)
+	ctx.pendingFrameCleanup = nil
+	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, runtime.Empty())
+	assert("LValue", false, false, false, false)
+}
+
