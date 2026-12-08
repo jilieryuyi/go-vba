@@ -846,3 +846,43 @@ func TestVBAChooseIntrinsic(t *testing.T) {
 		t.Fatal("Choose must evaluate the unselected choice expression")
 	}
 }
+
+
+func TestVBASwitchIntrinsic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cases := []struct {
+		expression string
+		want       string
+		kind       runtime.Kind
+	}{
+		{expression: `Switch(True, "first", True, "second")`, want: "first", kind: runtime.StringKind},
+		{expression: `Switch(False, "first", 1 = 1, "second")`, want: "second", kind: runtime.StringKind},
+		{expression: `Switch(False, "first", False, "second")`, kind: runtime.NullKind},
+		{expression: `Switch(True, Null)`, kind: runtime.NullKind},
+	}
+	for _, test := range cases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		if value.Kind() != test.kind {
+			t.Errorf("%s kind = %v, want %v", test.expression, value.Kind(), test.kind)
+			continue
+		}
+		if test.kind == runtime.StringKind {
+			got, err := value.Text()
+			if err != nil || got != test.want {
+				t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.want, err)
+			}
+		}
+	}
+	for _, expression := range []string{`Switch()`, `Switch(True)`, `Switch(True, 1, False)`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected pair/arity error", expression)
+		}
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Switch(True, "selected", False, 1 / 0)`)); err == nil {
+		t.Fatal("Switch must evaluate later test/value arguments before selecting")
+	}
+}
