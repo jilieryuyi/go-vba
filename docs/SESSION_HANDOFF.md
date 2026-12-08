@@ -1,3 +1,11 @@
+## Latest CI — registry status lookup
+
+- Code test commit `d427ba0` is associated with run `47981086340` (#15523).
+- Go 1.23 and Windows Native Automation jobs both failed, but GitHub returned no steps or log URLs. Root cause remains unknown.
+- No local Go validation has been performed or confirmed.
+
+---
+
 ## Registry-backed status lookup continuation
 
 - Added `HostArgumentTransactionRegistryStatusLookup` to adapt `HostArgumentTransactionOperationRegistry.Get` to the strictly read-only public status capability.
