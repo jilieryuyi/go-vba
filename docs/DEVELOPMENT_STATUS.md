@@ -16641,3 +16641,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Workflow `47960969548` failed both Go 1.23 and Windows native Automation jobs; both job records again had `steps: null` and `logs_url: null`. Test execution remains unverified; no pass is claimed.
 
 ---
+
+## 2026-12-08 continuation — interface projection lifetime
+
+- Added `TestInterfaceProjectionKeepsObjectAliveAfterConcreteAliasSetNothing` in `internal/interpreter/class_interface_identity_projection_test.go`.
+- The test assigns one class instance to both a concrete-class variable and an implemented interface variable, clears the concrete alias, verifies the interface alias remains non-Nothing and callable, then clears the final interface alias and verifies the underlying class instance is disposed.
+- Test commit: `9d70c30e9c105e79308a8db5b8751fa44005441f`; devlog: `f7a1d9462d5ddeffc81e0d6a2aa3442f35577ab4`.
+- Workflow `47961437380` failed both Go 1.23 and Windows native Automation jobs; both job records have `steps: null` and `logs_url: null`. The test has not been executed; no pass is claimed.
+
+---
