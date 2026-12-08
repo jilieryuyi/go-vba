@@ -1,3 +1,13 @@
+## Latest continuation — rejected Preserve through nested ByRef forwarding
+
+- Added `TestForwardedDuplicateByRefArrayAliasesKeepOriginalAfterRejectedPreserve` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
+- The same two-dimensional dynamic array is passed as two ByRef arguments, forwarded through an outer procedure, and subjected to an invalid `ReDim Preserve` in the inner procedure. After `On Error Resume Next`, the second alias mutates the original element; the caller checks the retained element and original upper bound. Expected result: 141.
+- This extends the successful nested Preserve test with the rejected-operation path and verifies descriptor integrity across both ByRef frames.
+- Commits: `4fac8637` (test), `a9d8a686` (devlog).
+- Validation: no local Go toolchain execution is confirmed. No gofmt, focused tests, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: inspect and test nested ByRef forwarding when the forwarded argument is itself a property/field reference, only where the repository's reference model and VBA semantics define the behavior; then obtain actionable CI diagnostics.
+
+---
 ## CI retry result — forwarded ByRef Preserve regression
 
 - Retry of workflow #15921 completed; both Go 1.23 jobs again failed before exposing any steps or log URLs.
