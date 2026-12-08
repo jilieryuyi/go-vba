@@ -22,8 +22,9 @@ func TestRecoveryCoordinatorWithLeasePublishesEpochBeforeHostRecovery(t *testing
 
 	publishCalls := 0
 	resolution, err := coordinator.RecoverCommitDecisionWithLease(context.Background(), request, leases,
-		func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+		func(_ context.Context, _ HostArgumentTransactionOperationRequest, token string, epoch uint64) (string, error) {
 			publishCalls++
+			if token == "" || epoch != 1 { t.Fatalf("publisher ownership token=%q epoch=%d; want token and epoch 1", token, epoch) }
 			current, getErr := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
 			if getErr != nil { t.Fatal(getErr) }
 			if current.RecoveryFencingEpoch != 1 {
@@ -43,7 +44,7 @@ func TestRecoveryCoordinatorWithLeasePublishesEpochBeforeHostRecovery(t *testing
 
 	// A terminal retry is observational: it must not allocate or publish epoch 2.
 	again, err := coordinator.RecoverCommitDecisionWithLease(context.Background(), request, leases,
-		func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+		func(context.Context, HostArgumentTransactionOperationRequest, string, uint64) (string, error) {
 			publishCalls++
 			return "unexpected", nil
 		})
@@ -70,7 +71,7 @@ func TestRecoveryCoordinatorWithLeaseRejectsStaleEpochBeforePublishing(t *testin
 
 	calls := 0
 	resolution, err := coordinator.RecoverCommitDecisionWithLease(context.Background(), request, leases,
-		func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+		func(context.Context, HostArgumentTransactionOperationRequest, string, uint64) (string, error) {
 			calls++
 			return "must-not-publish", nil
 		})
@@ -97,7 +98,7 @@ func TestRecoveryCoordinatorWithLeaseReleasesLeaseAfterPublishFailure(t *testing
 	if err != nil { t.Fatal(err) }
 	publishFailure := errors.New("temporary Host outage")
 	resolution, err := coordinator.RecoverCommitDecisionWithLease(context.Background(), request, leases,
-		func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+		func(context.Context, HostArgumentTransactionOperationRequest, string, uint64) (string, error) {
 			return "", publishFailure
 		})
 	if !errors.Is(err, publishFailure) { t.Fatalf("recovery error=%v; want publisher failure", err) }
