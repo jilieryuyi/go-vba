@@ -104,3 +104,12 @@ Date: 2026-12-09
 - [x] Add a regression test asserting token retention after failed Static reset and completion/removal after retry.
 - [ ] Add explicit typed edges for Frame → LValue and Variant → Host Lease; current Environment token is an ownership/liveness gate, not yet a complete dependency graph.
 - [ ] Obtain actionable CI diagnostics. The failed run currently exposes no job step summaries or uploaded artifacts through the GitHub Actions API.
+
+
+## P10-18 continuation — Procedure activation dependency tokens
+
+- [x] Reuse the Context's stable Environment-token map for retained procedure activation frames, with a distinct `context:procedure-frame` owner.
+- [x] Complete a frame token only after `closeProcedureActivation`/Environment release succeeds; failed and panicking releases retain the token for the next Close.
+- [x] Add a frame-token prerequisite check before persistent LValue cleanup.
+- [x] Extend the partial-batch regression test to assert exactly one pending frame token after a partial failure and zero after retry.
+- [ ] Add explicit LValue snapshot tokens and Variant-to-Host-Lease edges; current phase barriers remain in place.
