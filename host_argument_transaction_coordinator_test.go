@@ -281,3 +281,44 @@ func TestOperationCoordinatorDoesNotReexecuteCommittedWALOperationAfterReopen(t 
 		t.Fatalf("calls after reopen: Stage=%d Publish=%d, want 1 each", stageCalls, publishCalls)
 	}
 }
+
+
+func TestOperationCoordinatorStagePanicBecomesUnknown(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	coordinator, err := NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "coordinator-stage-panic")
+	resolution, err := coordinator.Execute(context.Background(), request,
+		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+			panic("stage panic")
+		})
+	if err == nil {
+		t.Fatal("Execute error = nil, want recovered stage panic")
+	}
+	if resolution.State != HostArgumentTransactionResolutionUnknown || resolution.CommitDecisionRecorded {
+		t.Fatalf("resolution = %+v, want pre-decision Unknown", resolution)
+	}
+}
+
+func TestOperationCoordinatorPublishPanicPreservesCommitDecision(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	coordinator, err := NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "coordinator-publish-panic")
+	resolution, err := coordinator.Execute(context.Background(), request,
+		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+			return func(context.Context) (string, error) {
+				panic("publish panic")
+			}, nil
+		})
+	if err == nil {
+		t.Fatal("Execute error = nil, want recovered publication panic")
+	}
+	if resolution.State != HostArgumentTransactionResolutionUnknown || !resolution.CommitDecisionRecorded {
+		t.Fatalf("resolution = %+v, want post-decision Unknown", resolution)
+	}
+}
