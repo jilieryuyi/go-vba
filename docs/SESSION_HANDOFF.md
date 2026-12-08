@@ -1,3 +1,13 @@
+## Latest continuation — partial side effects before later default failure
+
+- Added `internal/interpreter/procedure_optional_default_partial_failure_test.go` (commit `a748256c13987b25bea191801dc6b34bcf3e9990`).
+- A side-effecting explicit argument and first default complete before a later default raises. The test expects sequence=2 to remain, the callee body not to run, the explicit ByRef target to remain unchanged, and caller Resume Next/frame cleanup to work.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_DEFAULT_PARTIAL_FAILURE.md`.
+- Not compiled/run; Actions jobs have no steps/logs.
+- Next: test nested ByRef mutation followed by an error in the nested callee; determine whether mutation is visible at caller storage.
+
+---
+
 ## Latest continuation — default evaluation order
 
 - Added `internal/interpreter/procedure_optional_default_evaluation_order_test.go` (commit `f187e05ba265379a1403d9e950c09daf6c302a5f`).
