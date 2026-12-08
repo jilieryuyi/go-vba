@@ -1,3 +1,13 @@
+## P10-3 continuation — cross-library setter Alias resolution (2026-12-09)
+
+- Added `internal/interpreter/external_property_alias_resolution_test.go`.
+- Regression coverage: multi-hop Alias resolution across three Type Library identities; cross-library cycle rejection; ambiguous same-name interface rejection within one library.
+- Commit: `8545adb7cf2b56b3506ec355eb3771541ad6b18b`.
+- Validation pending; no push workflow was returned by the initial lookup. Do not claim the new tests compile or pass until a runner provides results.
+- Next: implement a canonical per-library type-name index/resolver to avoid scanning all registered type declarations for every Alias hop, while preserving identity scoping, cycle detection, and ambiguity errors. Then run focused/full Linux and Windows suites.
+
+---
+
 ## P10-3 continuation — alias to previously registered Type Library (2026-12-09)
 
 - Added `TestRegisterExternalTypeLibraryAcceptsQualifiedAliasToPreviouslyRegisteredLibrary` in `internal/interpreter/external_alias_registration_prior_library_test.go`.
