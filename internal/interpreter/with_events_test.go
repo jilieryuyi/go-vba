@@ -1307,3 +1307,52 @@ func TestClassTerminateCanDispatchAnotherObjectsEvent(t *testing.T) {
 	unsubscribe()
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+// Releasing an event source from one of its own host callbacks must close
+// dispatch immediately: later entries in the already captured listener
+// snapshot must not run against an object that is being torn down.
+func TestEventHandlerCanReleaseItsSourceAndStopRemainingSnapshot(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "SelfReleasingEventSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New SelfReleasingEventSource"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("selfReleasingSource", source); err != nil { t.Fatal(err) }
+
+	var calls []string
+	first, err := ctx.SubscribeEvent(source, "Changed", func(arguments []runtime.Variant) error {
+		calls = append(calls, "first")
+		return ctx.ReleaseObject(source)
+	})
+	if err != nil { t.Fatalf("subscribe first listener: %v", err) }
+	defer first()
+	second, err := ctx.SubscribeEvent(source, "Changed", func(arguments []runtime.Variant) error {
+		calls = append(calls, "second")
+		return nil
+	})
+	if err != nil { t.Fatalf("subscribe second listener: %v", err) }
+	defer second()
+
+	if err := ctx.Execute(parseStatementsForContext("selfReleasingSource.Fire(5)")); err != nil {
+		t.Fatalf("event invocation after source release from callback: %v", err)
+	}
+	if len(calls) != 1 || calls[0] != "first" {
+		t.Fatalf("callbacks after source release = %v, want [first]", calls)
+	}
+	if err := ctx.ReleaseObject(source); err != nil {
+		t.Fatalf("releasing already disposed source should be idempotent: %v", err)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
