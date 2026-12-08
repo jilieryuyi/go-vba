@@ -5624,3 +5624,14 @@ Detailed scope: [development plan addendum](DEVELOPMENT_PLAN_ADDENDUM_ON_ERROR_A
 - [ ] Windows/amd64 integration matrix passes.
 
 Test committed; execution pending.
+
+## 2026-12-08 — Procedure activation cleanup aggregation
+
+- [x] Add a regression covering independent ordinary-error and error-valued-panic failures across retained procedure activation frames.
+- [x] Require cleanup to continue across the detached activation batch and preserve both causes in the aggregate error.
+- [x] Require failed activation obligations to remain retryable and successful cleanup not to repeat.
+- [ ] Execute the focused interpreter regression on a Go-enabled runner.
+- [ ] Execute gofmt, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Execute Windows/amd64 native Automation validation.
+
+Validation is pending until the workflow allocates runners and reports actual test steps.
