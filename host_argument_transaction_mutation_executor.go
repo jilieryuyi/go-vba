@@ -125,6 +125,16 @@ func ReconcileHostArgumentTransactionMutation(
 			if receipt.State != HostArgumentTransactionMutationReceiptApplying {
 				return receipt, nil
 			}
+			// The observation above predates the winning receipt publication.
+			// Another process may have observed a different Host state, so
+			// discard the stale snapshot and read the authoritative Host again.
+			observed, err = callHostArgumentTransactionMutationObserve(adapter, ctx, request, mutation)
+			if err != nil {
+				return receipt, err
+			}
+			if err := validateHostArgumentTransactionStateCondition(observed); err != nil {
+				return receipt, err
+			}
 		} else {
 			receipt = initial
 		}
@@ -190,8 +200,13 @@ func persistMutationReceiptState(
 		// A competing worker may already have committed the same terminal
 		// transition. Reload and accept only the exact same durable receipt.
 		got, loadErr := store.Load(ctx, request, current.Sequence)
-		if loadErr == nil && sameHostArgumentTransactionMutationReceipt(got, next) {
-			return got, nil
+		if loadErr == nil {
+			if sameHostArgumentTransactionMutationReceipt(got, next) {
+				return got, nil
+			}
+			if got.State == HostArgumentTransactionMutationReceiptApplied || got.State == HostArgumentTransactionMutationReceiptConflictState {
+				return got, errors.Join(err, ErrHostArgumentTransactionMutationReceiptConflict)
+			}
 		}
 		return current, errors.Join(err, loadErr)
 	}
