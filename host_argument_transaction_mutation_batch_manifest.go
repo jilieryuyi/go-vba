@@ -73,7 +73,11 @@ func (m HostArgumentTransactionMutationBatchManifest) Verify(request HostArgumen
 	return nil
 }
 
-type FileHostArgumentTransactionMutationBatchManifestStore struct { root string }
+type FileHostArgumentTransactionMutationBatchManifestStore struct {
+	root string
+	publishLink func(oldPath, newPath string) error
+	syncDirectory func(root string) error
+}
 
 func OpenFileHostArgumentTransactionMutationBatchManifestStore(root string) (*FileHostArgumentTransactionMutationBatchManifestStore, error) {
 	root = strings.TrimSpace(root)
@@ -118,16 +122,24 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) SaveBatchManifes
 	if err:=temp.Sync(); err!=nil { _=temp.Close(); return err }
 	if err:=temp.Close(); err!=nil { return err }
 	if err:=ctx.Err(); err!=nil { return err }
-	if err:=os.Link(tempName,path); err!=nil {
+	publishLink := s.publishLink
+	if publishLink == nil { publishLink = os.Link }
+	if err:=publishLink(tempName,path); err!=nil {
 		if errors.Is(err,os.ErrExist) {
 			existing,readErr:=s.LoadBatchManifest(ctx,request)
 			if readErr!=nil { return readErr }
-			if sameHostArgumentTransactionMutationBatchManifest(existing,manifest) { return nil }
+			if sameHostArgumentTransactionMutationBatchManifest(existing,manifest) { return s.syncRoot() }
 			return ErrHostArgumentTransactionMutationBatchManifestConflict
 		}
 		return err
 	}
-	return syncHostArgumentTransactionReceiptDirectory(s.root)
+	return s.syncRoot()
+}
+
+func (s *FileHostArgumentTransactionMutationBatchManifestStore) syncRoot() error {
+	syncDirectory := s.syncDirectory
+	if syncDirectory == nil { syncDirectory = syncHostArgumentTransactionReceiptDirectory }
+	return syncDirectory(s.root)
 }
 
 func sameHostArgumentTransactionMutationBatchManifest(a,b HostArgumentTransactionMutationBatchManifest) bool {
