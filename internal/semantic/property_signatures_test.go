@@ -281,3 +281,25 @@ func TestDiagnosePropertySignaturesRejectsDuplicateAccessors(t *testing.T) {
 		})
 	}
 }
+
+
+func TestDiagnosePropertySignaturesKeepsFirstAccessorAfterDuplicate(t *testing.T) {
+	getter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyGetProcedure,
+		ReturnType: &ast.TypeReference{Name: "String"},
+	}
+	duplicateGetter := &ast.ProcedureDeclaration{
+		Name: "item", Kind: ast.PropertyGetProcedure,
+		ReturnType: &ast.TypeReference{Name: "Long"},
+	}
+	setter := &ast.ProcedureDeclaration{
+		Name: "ITEM", Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{propertyParameter("value", "String")},
+	}
+	diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{
+		getter, duplicateGetter, setter,
+	}})
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM030" {
+		t.Fatalf("diagnostics = %#v, want only duplicate-accessor SEM030; first accessor must remain authoritative", diagnostics)
+	}
+}
