@@ -18530,3 +18530,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `internal/interpreter/external_interface_inheritance_cycle_test.go` in the preceding step for same-library cycle atomicity.
 - Commits: model validation `a150269a`; cross-library tests `f8f13d22`; local cycle test `3e09f143`.
 - CI: no push workflow run was returned for the latest test commit at lookup time; tests remain unverified.
+
+
+## 2026-12-09 continuation — Inherited member identity coverage
+
+- Added `internal/interpreter/external_inherited_member_identity_test.go`.
+- The positive case constructs a derived-interface identity edge and verifies that member lookup reaches the base binding by canonical identity, while an unrelated interface with the same member name remains unreachable.
+- The negative case verifies that an object exposing an unknown explicit canonical identity does not fall back to a legacy name-based binding.
+- Commit: `e2468fb7`.
+- CI: no push workflow run was returned for this commit at lookup time; tests remain unverified.
