@@ -705,3 +705,10 @@ GitHub Actions run `47989569154` for the latest documentation head failed before
 The public wrapper now uses seven dedicated adapter shapes to preserve any non-empty subset of runtime `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. The tests exercise all seven subsets. Commits: `d403a97d`, `1efd6d6b`, `ddc1bc7a`.
 
 Do not mark transaction integration complete: reverse conversion of `runtime.HostArgumentTransactionReference` to the public `HostArgumentTransactionReference` is still missing, including coordinator/transaction and recoverable operation contracts. Next work should implement and test that reverse adapter rather than adding more scalar wrappers.
+
+
+## Latest handoff — runtime transaction descriptor bridge
+
+The runtime-to-public adapter now exposes `HostArgumentTransactionReference`, maps its coordinator/domain/location into public types, preserves the opaque handle, and forwards coordinator Begin plus transaction lifecycle methods. Array transactions are forwarded conditionally with metadata validation. The regression test `TestPublicArgumentReferenceBridgesRuntimeTransactionDescriptorAndLifecycle` covers descriptor and lifecycle forwarding.
+
+Next: implement optional recoverable operation Begin/Resolve and read-only lookup in the runtime-to-public direction, then add end-to-end callback tests. Do not claim Go tests pass; they were not run in this workflow.
