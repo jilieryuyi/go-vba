@@ -6405,3 +6405,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Confirm the expected Automation error/writeback behavior against a real Host implementation.
 - [ ] Confirm the expected Automation error/writeback behavior against a real Host implementation.
 
+## 2026-12-08 — Host ByRef lease cleanup retry at context teardown
+
+- [x] Add a Host reference fixture whose first lease release fails transiently while preserving the lease obligation.
+- [x] Verify the VBA procedure's Host write remains committed even though invocation cleanup reports the release failure.
+- [x] Verify EvaluationContext.Close retries the retained release callback and discharges the lease exactly once after the transient failure.
+- [ ] Execute the focused test and full Go 1.23 Linux/Windows suites on functioning runners.
+- [ ] Verify retry ordering when several Host leases fail release and when cleanup callbacks enqueue additional obligations.
+
