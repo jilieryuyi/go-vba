@@ -67,6 +67,15 @@ func TestHostArgumentTransactionPayloadRoundTripAndStrictIdentity(t *testing.T) 
 	}
 }
 
+func TestHostArgumentTransactionPayloadRejectsCoordinatorIdentityMismatch(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "typed-payload-adapter-identity")
+	payload := validCoordinatorPayload(request)
+	payload.AdapterIdentity = "different-adapter"
+	if _, err := MarshalHostArgumentTransactionPayload(request, payload); !errors.Is(err, ErrHostArgumentTransactionPayloadInvalid) {
+		t.Fatalf("adapter identity mismatch error=%v; want invalid payload", err)
+	}
+}
+
 func TestHostArgumentTransactionPayloadRejectsInvalidMutationGraph(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "typed-payload-invalid-graph")
 	tests := []struct {
