@@ -738,6 +738,40 @@ func externalSlotTemporaryValues(slots []semantic.BoundExternalArgument) []runti
 	return values
 }
 
+// validateExternalPropertyAssignmentValue enforces the language-level object
+// requirement for Property Set at the last boundary before host dispatch.
+// Nothing is valid because VBA permits "Set member = Nothing".
+func validateExternalPropertyAssignmentValue(bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) error {
+	if bound == nil || bound.Member.InvokeKind != typelib.InvokePropertyPutRef {
+		return nil
+	}
+	valueParameter, err := externalPropertyValueParameter(bound)
+	if err != nil {
+		return err
+	}
+	for _, slot := range slots {
+		if !strings.EqualFold(slot.Parameter.Name, valueParameter) {
+			continue
+		}
+		if slot.Missing {
+			return fmt.Errorf("%w: Property Set %s.%s cannot omit its assigned object",
+				ErrUnsupportedArgument, bound.TypeName, bound.Member.Name)
+		}
+		value, ok := slot.Value.(runtime.Variant)
+		if !ok {
+			return fmt.Errorf("%w: Property Set %s.%s assigned value is not a VBA Variant",
+				ErrUnsupportedArgument, bound.TypeName, bound.Member.Name)
+		}
+		if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
+			return fmt.Errorf("%w: Property Set %s.%s requires an object or Nothing, got %v",
+				ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, value.Kind())
+		}
+		return nil
+	}
+	return fmt.Errorf("%w: Property Set %s.%s has no bound assigned-object slot",
+		ErrUnsupportedArgument, bound.TypeName, bound.Member.Name)
+}
+
 func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) (runtime.Variant, bool, error) {
 	invoker, ok := object.(runtime.DispatchMemberInvoker)
 	if !ok {
@@ -757,6 +791,9 @@ func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, boun
 		}
 	}
 	value, err := c.invokeHostMemberCall(temporaryArguments, func() (runtime.Variant, error) {
+		if validationErr := validateExternalPropertyAssignmentValue(bound, slots); validationErr != nil {
+			return runtime.Variant{}, validationErr
+		}
 		request, buildErr := BuildExternalDispatchRequest(bound, slots)
 		if buildErr != nil {
 			return runtime.Variant{}, buildErr
