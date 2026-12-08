@@ -3,6 +3,8 @@ package govba
 import (
 	"context"
 	"errors"
+	"os"
+	"strings"
 	"path/filepath"
 	"testing"
 )
@@ -63,4 +65,68 @@ func mustBatchManifest(t *testing.T, request HostArgumentTransactionOperationReq
 	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, mutations)
 	if err != nil { t.Fatal(err) }
 	return manifest
+}
+
+func TestMutationBatchManifestRejectsChecksumCorruption(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-corrupt")
+	root := filepath.Join(t.TempDir(), "manifests")
+	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+	if err != nil { t.Fatal(err) }
+	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
+	if err := store.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
+	matches, err := filepath.Glob(filepath.Join(root, "*.manifest"))
+	if err != nil || len(matches) != 1 { t.Fatalf("manifest files=%v err=%v", matches, err) }
+	data, err := os.ReadFile(matches[0])
+	if err != nil { t.Fatal(err) }
+	encoded := string(data)
+	if !strings.Contains(encoded, "checksum") { t.Fatalf("manifest is not stored in a checksummed envelope: %s", encoded) }
+	encoded = strings.Replace(encoded, "checksum", "checksuMx", 1)
+	if err := os.WriteFile(matches[0], []byte(encoded), 0600); err != nil { t.Fatal(err) }
+	if _, err := store.LoadBatchManifest(ctx, request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestCorrupt) {
+		t.Fatalf("corrupt manifest error=%v; want corruption sentinel", err)
+	}
+}
+
+func TestLookupMutationBatchProgressDerivesIncompleteAppliedAndConflict(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "mutation-batch-progress")
+	root := t.TempDir()
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutations := []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before-one", "after-one"),
+		newBatchMutation(2, "before-two", "after-two", 1),
+	}
+	manifest := mustBatchManifest(t, request, mutations)
+	if err := manifestStore.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
+
+	progress, err := LookupHostArgumentTransactionMutationBatchProgress(ctx, manifestStore, receiptStore, request)
+	if err != nil { t.Fatal(err) }
+	if progress.Status != HostArgumentTransactionMutationBatchIncomplete || progress.Total != 2 || progress.Missing != 2 {
+		t.Fatalf("initial progress=%+v", progress)
+	}
+
+	applied := HostArgumentTransactionMutationReceipt{DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID), Fingerprint: request.Fingerprint, Sequence: 1, State: HostArgumentTransactionMutationReceiptApplying}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, applied); err != nil { t.Fatal(err) }
+	applied.State = HostArgumentTransactionMutationReceiptApplied
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, applied); err != nil { t.Fatal(err) }
+
+	progress, err = LookupHostArgumentTransactionMutationBatchProgress(ctx, manifestStore, receiptStore, request)
+	if err != nil { t.Fatal(err) }
+	if progress.Status != HostArgumentTransactionMutationBatchIncomplete || progress.Applied != 1 || progress.Missing != 1 {
+		t.Fatalf("partial progress=%+v", progress)
+	}
+
+	conflict := HostArgumentTransactionMutationReceipt{DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID), Fingerprint: request.Fingerprint, Sequence: 2, State: HostArgumentTransactionMutationReceiptApplying}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, conflict); err != nil { t.Fatal(err) }
+	conflict.State = HostArgumentTransactionMutationReceiptConflictState
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, conflict); err != nil { t.Fatal(err) }
+	progress, err = LookupHostArgumentTransactionMutationBatchProgress(ctx, manifestStore, receiptStore, request)
+	if err != nil { t.Fatal(err) }
+	if progress.Status != HostArgumentTransactionMutationBatchConflict || progress.Applied != 1 || progress.Conflicts != 1 {
+		t.Fatalf("conflict progress=%+v", progress)
+	}
 }
