@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — three-level Root/Middle/Leaf error recovery
+
+- Added `TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- `MiddleHandlesLeaf`: Middle catches Leaf Err.Raise 725 and resumes next; Root subsequently catches its own Err.Raise 726, proving Root's handler remains independently enabled.
+- `RootHandlesPropagatedLeafError`: Middle has no handler; Leaf's error propagates through Middle to Root, which catches 725 and resumes next past the failed call.
+- Both scenarios verify Host ByRef is incremented once to 11, transaction commits once without rollback, and no handler-active state leaks.
+- Test commit: `8ce6a2f9407f0a3d43bd59197c1f9cf75d6e241d`.
+- Test execution and formatting remain unverified; no pass is claimed.
+
 ## 2026-12-08 continuation — nested Resume Next and Resume label isolation
 
 - Added `TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`, with separate Resume Next and Resume label subtests.
