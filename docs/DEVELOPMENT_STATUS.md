@@ -16602,3 +16602,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Run gofmt and Windows/amd64 focused tests, then full cross-platform suite/race/vet. No test pass is claimed.
 
 ---
+
+## CI follow-up — deferred-fill failure integration
+
+- Workflow run `47959814281` for test commit `9746e7f84d5e60a77f4b2f8712c1fcf5373bd5f8` completed with both Go 1.23 and Windows native Automation jobs marked failed.
+- The jobs endpoint returned no step summaries or downloadable job logs. This is not enough to diagnose a source-level failure; no test pass is claimed.
+- [ ] Restore actionable CI output or execute on a working Go 1.23 runner.
+
+---
