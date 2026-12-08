@@ -1593,6 +1593,77 @@ func (c *EvaluationContext) registerExternalTypeLibraries(libraries []*typelib.L
 			}
 		}
 	}
+
+	// Validate the complete Alias graph before publishing any declaration.
+	// Intrinsic aliases (for example, aliases to Long) intentionally have no
+	// graph edge; registered type targets are resolved within their declaring
+	// Type Library unless the Alias explicitly names another library.
+	typeAliasTargets := make(map[string]string)
+	typeNames := make(map[string]map[string][]string, len(registeredLibraries))
+	for libraryKey, registeredLibrary := range registeredLibraries {
+		if registeredLibrary == nil {
+			continue
+		}
+		byName := make(map[string][]string, len(registeredLibrary.Types))
+		for typeIndex := range registeredLibrary.Types {
+			definition := &registeredLibrary.Types[typeIndex]
+			identity := (typelib.TypeIdentity{Library: registeredLibrary.Identity, GUID: definition.GUID, Name: definition.Name, Kind: definition.Kind}).Key()
+			byName[strings.ToLower(strings.TrimSpace(definition.Name))] = append(byName[strings.ToLower(strings.TrimSpace(definition.Name))], identity)
+		}
+		for name := range byName {
+			sort.Strings(byName[name])
+		}
+		typeNames[libraryKey] = byName
+	}
+	for libraryKey, registeredLibrary := range registeredLibraries {
+		if registeredLibrary == nil {
+			continue
+		}
+		for typeIndex := range registeredLibrary.Types {
+			alias := &registeredLibrary.Types[typeIndex]
+			if alias.Kind != typelib.KindAlias || strings.TrimSpace(alias.BaseType) == "" {
+				continue
+			}
+			targetLibraryKey := libraryKey
+			if alias.BaseTypeLibrary != nil {
+				targetLibraryKey = alias.BaseTypeLibrary.Key()
+			}
+			candidates := typeNames[targetLibraryKey][strings.ToLower(strings.TrimSpace(alias.BaseType))]
+			if len(candidates) > 1 {
+				return fmt.Errorf("external type library registration: alias %s.%s target %q is ambiguous in library %q",
+					registeredLibrary.Name, alias.Name, alias.BaseType, targetLibraryKey)
+			}
+			if len(candidates) == 1 {
+				identity := (typelib.TypeIdentity{Library: registeredLibrary.Identity, GUID: alias.GUID, Name: alias.Name, Kind: alias.Kind}).Key()
+				typeAliasTargets[identity] = candidates[0]
+			}
+		}
+	}
+	aliasState := make(map[string]uint8, len(typeAliasTargets))
+	var visitAlias func(string) error
+	visitAlias = func(identity string) error {
+		switch aliasState[identity] {
+		case 1:
+			return fmt.Errorf("external type library registration: cyclic Type Library Alias involving identity %s", identity)
+		case 2:
+			return nil
+		}
+		aliasState[identity] = 1
+		if target := typeAliasTargets[identity]; target != "" {
+			if _, isAlias := typeAliasTargets[target]; isAlias {
+				if err := visitAlias(target); err != nil {
+					return err
+				}
+			}
+		}
+		aliasState[identity] = 2
+		return nil
+	}
+	for identity := range typeAliasTargets {
+		if err := visitAlias(identity); err != nil {
+			return err
+		}
+	}
 	for _, library := range libraries {
 		for typeIndex := range library.Types {
 			externalType := &library.Types[typeIndex]
