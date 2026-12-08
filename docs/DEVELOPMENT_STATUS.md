@@ -1,3 +1,15 @@
+## 2026-12-08 continuation — Indexed outcome bridge reaches lvalue writer contract
+
+- Connected the public indexed Host outcome adapter to the existing runtime `IndexedMemberSetWriterWithOutcome` contract, which is the capability queried by `indexedMemberCell`.
+- The bridge converts positional indices to public `CallArgument` values and delegates to `HostIndexedMemberSetOutcome`, while retaining the named-argument bridge for consumers that use `NamedIndexedMemberSetWriterWithOutcome`.
+- Updated capability-composition wrappers so combined ordinary/indexed/default implementations also expose the positional indexed writer contract. This is important: embedding only the named interface would leave the normal indexed lvalue execution path unaware of the capability.
+- Extended the adapter regression test to call the positional lvalue interface and verify argument shape, commit state, and original error preservation.
+- Commits: `9e0dd0b442bf4d3f40d773b1023c0d3876fa56ba`; `7ad84adcf30159a8c9739130d66eaf9047ede78c`; `00b96b98c2f9cb92c0e7ab1f884001ddf5620005`.
+- Remaining: parsed VBA integration coverage for indexed assignment and the actual default-member assignment path; named source arguments still need to be preserved end-to-end from AST argument evaluation.
+- CI remains unverified because Actions jobs continue to fail before runner steps/logs are created. No test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — Indexed and default Property Set outcome bridge
 
 - Added runtime optional contracts `NamedIndexedMemberSetWriterWithOutcome` and `DefaultMemberSetWriterWithOutcome`.
