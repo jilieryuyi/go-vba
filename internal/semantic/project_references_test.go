@@ -1623,3 +1623,54 @@ func TestProjectAnalysisResolvesQualifiedTypeInsteadOfSameNamedLocalType(t *test
 		t.Fatalf("qualified declaration lost referenced type identity: %#v", remote.DeclaredType)
 	}
 }
+
+
+func TestQualifiedUDTFieldsRetainReferencedTypeIdentity(t *testing.T) {
+	library, err := project.New("UDTFieldLibrary")
+	if err != nil { t.Fatal(err) }
+	addUDTModule(t, library, "API",
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point"},
+	)
+	consumer, err := project.New("UDTFieldConsumer")
+	if err != nil { t.Fatal(err) }
+	if err := consumer.AddProjectReference("LibAlias", library); err != nil { t.Fatal(err) }
+	addUDTModule(t, consumer, "Models",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess,
+			Name: "Record",
+			Fields: []*ast.VariableDeclarator{
+				{Name: "Position", Type: &ast.TypeReference{Name: "Point", ModuleName: "API", ProjectAliases: []string{"LibAlias"}}},
+				{Name: "Positions", Type: &ast.TypeReference{Name: "Point", ModuleName: "API", ProjectAliases: []string{"LibAlias"}}, IsArray: true},
+			},
+		},
+	)
+	analysis, err := AnalyzeProjectSemantics(consumer)
+	if err != nil { t.Fatal(err) }
+	if len(analysis.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics: %#v", analysis.Diagnostics)
+	}
+	recordType, err := analysis.ResolveTypeReference("Models", &ast.TypeReference{Name: "Record"})
+	if err != nil { t.Fatal(err) }
+	descriptor, ok := analysis.Scopes.LookupType(recordType.Identity())
+	if !ok { t.Fatal("Record descriptor missing from type registry") }
+	if len(descriptor.Fields) != 2 { t.Fatalf("field count = %d, want 2", len(descriptor.Fields)) }
+	for _, field := range descriptor.Fields {
+		if !field.TypeResolved || field.Type.ProjectIdentity != library.Identity() || field.Type.ModuleName != "API" || field.Type.Name != "Point" {
+			t.Errorf("field %s lost referenced type identity: resolved=%v type=%#v error=%q", field.Name, field.TypeResolved, field.Type, field.ResolutionError)
+		}
+	}
+	arrayField := descriptor.Fields[1]
+	if arrayField.Array == nil || arrayField.Array.Element.ProjectIdentity != library.Identity() {
+		t.Fatalf("array field descriptor lost external element identity: %#v", arrayField.Array)
+	}
+	graph, err := BuildUDTDependencyGraph(consumer)
+	if err != nil { t.Fatal(err) }
+	found := false
+	for _, edge := range graph.Edges {
+		if edge.From.ProjectIdentity == consumer.Identity() && edge.From.TypeName == "Record" &&
+			edge.To.ProjectIdentity == library.Identity() && edge.To.ModuleName == "API" && edge.To.TypeName == "Point" {
+			found = true
+		}
+	}
+	if !found { t.Fatalf("UDT dependency graph omitted qualified field edge: %#v", graph.Edges) }
+}
