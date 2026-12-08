@@ -3767,40 +3767,89 @@ func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.D
 }
 
 func TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder(t *testing.T) {
-	host := &indexedPropertyEvaluationOrderHost{}
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	library := &typelib.Library{
-		Identity: typelib.Identity{GUID: "{INDEXED-PROPERTY-EVALUATION-ORDER}", Version: "1.0", LCID: "0"},
-		Name: "IndexedPropertyEvaluationOrder",
-		Types: []typelib.Type{{Name: "IIndexedPropertyEvaluationOrderHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
-			{Name: "NextIndex", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "marker", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
-			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
-			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
-		}}},
+	cases := []struct {
+		name string
+		assignment string
+		read string
+		wantSequence []int64
+		wantPutIndices []int64
+		wantGetIndices []int64
+	}{
+		{
+			name: "explicit positional",
+			assignment: "host.Item(host.NextIndex(1), host.NextIndex(2)) = 99",
+			read: "result = host.Item(host.NextIndex(3), host.NextIndex(4))",
+			wantSequence: []int64{1, 2, 3, 4},
+			wantPutIndices: []int64{10, 20}, wantGetIndices: []int64{30, 40},
+		},
+		{
+			name: "explicit named reversed source order",
+			assignment: "host.Item(column:=host.NextIndex(2), row:=host.NextIndex(1)) = 99",
+			read: "result = host.Item(column:=host.NextIndex(4), row:=host.NextIndex(3))",
+			wantSequence: []int64{2, 1, 4, 3},
+			wantPutIndices: []int64{10, 20}, wantGetIndices: []int64{30, 40},
+		},
+		{
+			name: "With positional",
+			assignment: "With host\n.Item(.NextIndex(1), .NextIndex(2)) = 99\nEnd With",
+			read: "With host\nresult = .Item(.NextIndex(3), .NextIndex(4))\nEnd With",
+			wantSequence: []int64{1, 2, 3, 4},
+			wantPutIndices: []int64{10, 20}, wantGetIndices: []int64{30, 40},
+		},
+		{
+			name: "With named reversed source order",
+			assignment: "With host\n.Item(column:=.NextIndex(2), row:=.NextIndex(1)) = 99\nEnd With",
+			read: "With host\nresult = .Item(column:=.NextIndex(4), row:=.NextIndex(3))\nEnd With",
+			wantSequence: []int64{2, 1, 4, 3},
+			wantPutIndices: []int64{10, 20}, wantGetIndices: []int64{30, 40},
+		},
 	}
-	for i := range library.Types[0].Members {
-		member := &library.Types[0].Members[i]
-		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
-		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v", member.Name, err) }
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			host := &indexedPropertyEvaluationOrderHost{}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			library := &typelib.Library{
+				Identity: typelib.Identity{GUID: "{INDEXED-PROPERTY-EVALUATION-ORDER}", Version: "1.0", LCID: "0"},
+				Name: "IndexedPropertyEvaluationOrder",
+				Types: []typelib.Type{{Name: "IIndexedPropertyEvaluationOrderHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+					{Name: "NextIndex", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "marker", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+					{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+				}}},
+			}
+			for i := range library.Types[0].Members {
+				member := &library.Types[0].Members[i]
+				symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+				if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v", member.Name, err) }
+			}
+			if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+			if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+			if err := ctx.Execute(parseStatementsForContext(testCase.assignment)); err != nil {
+				t.Fatalf("assign indexed Property Put: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext(testCase.read)); err != nil {
+				t.Fatalf("read indexed Property Get: %v", err)
+			}
+			if len(host.sequence) != len(testCase.wantSequence) { t.Fatalf("index expression evaluations = %v, want %v", host.sequence, testCase.wantSequence) }
+			for i, want := range testCase.wantSequence {
+				if host.sequence[i] != want { t.Fatalf("evaluation order = %v, want %v", host.sequence, testCase.wantSequence) }
+			}
+			if len(host.putIndices) != 1 || !equalInt64Values(host.putIndices[0], testCase.wantPutIndices) {
+				t.Fatalf("Property Put index arguments = %v, want %v", host.putIndices, testCase.wantPutIndices)
+			}
+			if len(host.getIndices) != 1 || !equalInt64Values(host.getIndices[0], testCase.wantGetIndices) {
+				t.Fatalf("Property Get index arguments = %v, want %v", host.getIndices, testCase.wantGetIndices)
+			}
+			if len(host.putValues) != 1 || host.putValues[0] != 99 { t.Fatalf("Property Put values = %v, want [99]", host.putValues) }
+			if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+		})
 	}
-	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
-	if err := ctx.Execute(parseStatementsForContext("host.Item(host.NextIndex(1), host.NextIndex(2)) = 99")); err != nil {
-		t.Fatalf("assign indexed Property Put: %v", err)
-	}
-	if _, err := ctx.Evaluate(parseExpressionForContext("host.Item(host.NextIndex(3), host.NextIndex(4))")); err != nil {
-		t.Fatalf("read indexed Property Get: %v", err)
-	}
-	wantSequence := []int64{1, 2, 3, 4}
-	if len(host.sequence) != len(wantSequence) { t.Fatalf("index expression evaluations = %v, want %v", host.sequence, wantSequence) }
-	for i, want := range wantSequence { if host.sequence[i] != want { t.Fatalf("evaluation order = %v, want %v", host.sequence, wantSequence) } }
-	if len(host.putIndices) != 1 || len(host.putIndices[0]) != 2 || host.putIndices[0][0] != 10 || host.putIndices[0][1] != 20 {
-		t.Fatalf("Property Put index arguments = %v, want [[10 20]]", host.putIndices)
-	}
-	if len(host.getIndices) != 1 || len(host.getIndices[0]) != 2 || host.getIndices[0][0] != 30 || host.getIndices[0][1] != 40 {
-		t.Fatalf("Property Get index arguments = %v, want [[30 40]]", host.getIndices)
-	}
-	if len(host.putValues) != 1 || host.putValues[0] != 99 { t.Fatalf("Property Put values = %v, want [99]", host.putValues) }
-	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
+
+func equalInt64Values(got, want []int64) bool {
+	if len(got) != len(want) { return false }
+	for i := range want { if got[i] != want[i] { return false } }
+	return true
 }
 
 func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
