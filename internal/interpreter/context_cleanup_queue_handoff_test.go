@@ -154,3 +154,34 @@ func TestEvaluationContextCloseStopsVariantAndLValueBackEdges(t *testing.T) {
         })
     }
 }
+
+func TestEvaluationContextCloseStopsCloneRetryWhenReleaseRegistersHostLease(t *testing.T) {
+    ctx := NewEvaluationContext(semantic.ModuleOptions{})
+    state, source := newPartialCloneCleanupSource()
+    state.context = ctx
+
+    if _, err := ctx.cloneOwnedObjectReferences(source); !errors.Is(err, errPartialCloneForEnvironment) || !errors.Is(err, errPartialCloneRelease) {
+        t.Fatalf("initial clone error = %v, want clone and rollback Release errors", err)
+    }
+    if len(ctx.pendingCloneCleanup) != 1 {
+        t.Fatalf("pending Clone cleanup handles = %d, want 1", len(ctx.pendingCloneCleanup))
+    }
+
+    err := ctx.Close()
+    if !errors.Is(err, ErrHostCleanupPending) {
+        t.Fatalf("first Close error = %v, want ErrHostCleanupPending", err)
+    }
+    if state.attempts != 2 || len(ctx.pendingHostLeaseCleanup) != 1 {
+        t.Fatalf("after Clone retry: Release attempts=%d pending Host leases=%d, want 2/1", state.attempts, len(ctx.pendingHostLeaseCleanup))
+    }
+    if ctx.closed {
+        t.Fatal("context closed while Clone retry had registered a Host lease")
+    }
+
+    if err := ctx.Close(); err != nil {
+        t.Fatalf("second Close should drain Host lease and finish: %v", err)
+    }
+    if state.attempts != 2 || len(ctx.pendingCloneCleanup) != 0 || len(ctx.pendingHostLeaseCleanup) != 0 || !ctx.closed {
+        t.Fatalf("final state: releases=%d Clone=%d Host=%d closed=%v, want 2/0/0/true", state.attempts, len(ctx.pendingCloneCleanup), len(ctx.pendingHostLeaseCleanup), ctx.closed)
+    }
+}
