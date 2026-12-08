@@ -70,6 +70,8 @@ func OpenFileHostArgumentTransactionStagingStore(root string) (*FileHostArgument
 	absolute, err := filepath.Abs(root)
 	if err != nil { return nil, fmt.Errorf("govba: resolve staging directory: %w", err) }
 	if err := os.MkdirAll(absolute, 0700); err != nil { return nil, fmt.Errorf("govba: create staging directory: %w", err) }
+	absolute, err = filepath.EvalSymlinks(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: canonicalize staging directory: %w", err) }
 	return &FileHostArgumentTransactionStagingStore{root: absolute}, nil
 }
 
@@ -80,7 +82,7 @@ func (s *FileHostArgumentTransactionStagingStore) operationPath(request HostArgu
 	return filepath.Join(s.root, hex.EncodeToString(key[:])+".stage"), nil
 }
 
-func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, request HostArgumentTransactionOperationRequest, payload []byte) error {
+func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, request HostArgumentTransactionOperationRequest, payload []byte) (saveErr error) {
 	if ctx == nil { return fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
 	if err := ctx.Err(); err != nil { return err }
 	path, err := s.operationPath(request)
@@ -88,6 +90,13 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	lock := hostArgumentTransactionStagingLock(path)
 	lock.Lock()
 	defer lock.Unlock()
+	lease, err := acquireHostArgumentTransactionStagingWriterLease(s.root)
+	if err != nil { return err }
+	defer func() {
+		if releaseErr := lease.release(); saveErr == nil && releaseErr != nil {
+			saveErr = releaseErr
+		}
+	}()
 
 	sum := sha256.Sum256(payload)
 	envelope := hostArgumentTransactionStagingEnvelope{
