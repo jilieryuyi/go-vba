@@ -150,6 +150,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"StrComp": func(args []runtime.Variant) (runtime.Variant, error) { return builtinStrComp(args, c.Options.Compare) },
 		"Replace": func(args []runtime.Variant) (runtime.Variant, error) { return builtinReplace(args, c.Options.Compare) },
 		"Split":       builtinSplit,
+		"Filter":      builtinFilter,
 		"Join":        builtinJoin,
 		"StrReverse":  builtinStrReverse,
 		"Space":       builtinSpace,
@@ -884,6 +885,76 @@ func builtinSplit(arguments []runtime.Variant) (runtime.Variant, error) {
 		values[i] = runtime.String(part)
 	}
 	return runtime.Array(values), nil
+}
+
+// builtinFilter implements VBA Filter for one-dimensional arrays of strings.
+// The result is always a zero-based Variant array, independent of Option Base.
+func builtinFilter(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("Filter", arguments, 2, 4); err != nil {
+		return runtime.Variant{}, err
+	}
+	if arguments[0].Kind() != runtime.ArrayKind {
+		return runtime.Variant{}, fmt.Errorf("Filter: %w", runtime.ErrTypeMismatch)
+	}
+	bounds, err := arguments[0].ArrayBounds()
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("Filter: %w", err)
+	}
+	if len(bounds) != 1 {
+		return runtime.Variant{}, fmt.Errorf("Filter: %w", runtime.ErrTypeMismatch)
+	}
+	match, err := builtinStringArgument("Filter", arguments[1])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	include := true
+	if len(arguments) > 2 {
+		converted, convertErr := runtime.Convert(arguments[2], runtime.BooleanKind)
+		if convertErr != nil {
+			return runtime.Variant{}, fmt.Errorf("Filter include: %w", convertErr)
+		}
+		include, err = converted.Bool()
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("Filter include: %w", err)
+		}
+	}
+	compare := int64(0)
+	if len(arguments) > 3 {
+		compare, err = builtinIntegerArgument("Filter", arguments[3])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+	}
+	if compare != 0 && compare != 1 {
+		return runtime.Variant{}, fmt.Errorf("Filter: unsupported compare mode %d", compare)
+	}
+	needle := match
+	if compare == 1 {
+		needle = strings.ToLower(needle)
+	}
+	filtered := make([]runtime.Variant, 0)
+	for index := bounds[0].Lower; index <= bounds[0].Upper; index++ {
+		value, atErr := arguments[0].ArrayAt([]int64{index})
+		if atErr != nil {
+			return runtime.Variant{}, fmt.Errorf("Filter element %d: %w", index, atErr)
+		}
+		if value.Kind() != runtime.StringKind {
+			return runtime.Variant{}, fmt.Errorf("Filter: %w (element %d is not String)", runtime.ErrTypeMismatch, index)
+		}
+		text, textErr := value.Text()
+		if textErr != nil {
+			return runtime.Variant{}, fmt.Errorf("Filter element %d: %w", index, textErr)
+		}
+		candidate := text
+		if compare == 1 {
+			candidate = strings.ToLower(candidate)
+		}
+		matched := strings.Contains(candidate, needle)
+		if matched == include {
+			filtered = append(filtered, runtime.String(text))
+		}
+	}
+	return runtime.Array(filtered), nil
 }
 
 func builtinJoin(arguments []runtime.Variant) (runtime.Variant, error) {
