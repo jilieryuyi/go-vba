@@ -12,9 +12,12 @@ import (
 
 // HostArgumentTransactionMutationAdapter is the minimal durable-recovery
 // boundary for one declarative mutation. Observe must read authoritative Host
-// state. Apply must be conditional and idempotent: it may apply only when the
-// current state equals ExpectedBefore, must treat ExpectedAfter as a no-op,
-// and must reject every third state without publishing.
+// state. Apply must perform an atomic compare-and-apply at the Host boundary:
+// it may apply only when the current state equals ExpectedBefore, must treat
+// ExpectedAfter as a no-op, and must reject every third state without
+// publishing. Implementations should derive HostArgumentTransactionMutationIdempotencyKey
+// and pass it to their durable Host-side deduplication facility. The receipt
+// journal coordinates recovery metadata; it does not serialize Host writes.
 type HostArgumentTransactionMutationAdapter interface {
 	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
 	ApplyMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) error
