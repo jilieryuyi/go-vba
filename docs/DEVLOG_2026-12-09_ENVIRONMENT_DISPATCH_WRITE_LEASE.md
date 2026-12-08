@@ -41,3 +41,9 @@ No Go test, race, vet, or Windows native Automation pass is claimed until a runn
 - Regression tests cover revision increments, stale WriteBack rejection, and locked revision reads.
 - This does not make the entire Environment concurrency-safe; ordinary Environment operations remain subject to the existing single-threaded interpreter contract.
 - Implementation commits: `f600058`, `3058629`; tests: `110130a`.
+
+
+## Lease panic-safety follow-up
+
+- Direct DispatchReference.Write now defers lease release, ensuring the exclusive Environment dispatch lock is released even if a Host/proxy callback panics. Runtime-managed writes already guard callbacks and close acquired leases on their error path.
+- Fix commit: `59ab4db`.
