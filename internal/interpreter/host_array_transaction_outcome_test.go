@@ -283,3 +283,114 @@ func TestIndexedHostPropertySetRejectsNoCommitWithoutError(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+type outcomeSetResultHost struct {
+	committed bool
+	writeErr  error
+	calls     int
+}
+
+func (h *outcomeSetResultHost) ReadMember(name string) (runtime.Variant, error) {
+	return runtime.Nothing(), nil
+}
+
+func (h *outcomeSetResultHost) SetMemberWithOutcome(name string, value runtime.Variant) (bool, error) {
+	h.calls++
+	return h.committed, h.writeErr
+}
+
+type outcomeIndexedSetResultHost struct {
+	committed bool
+	writeErr  error
+	calls     int
+}
+
+func (h *outcomeIndexedSetResultHost) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	return runtime.Nothing(), nil
+}
+
+func (h *outcomeIndexedSetResultHost) SetMemberWithArgumentsWithOutcome(name string, arguments []runtime.Variant, value runtime.Variant) (bool, error) {
+	h.calls++
+	return h.committed, h.writeErr
+}
+
+func TestHostMemberPropertySetOutcomeMatrix(t *testing.T) {
+	writeErr := errors.New("Host rejected Set without publishing")
+	for _, test := range []struct {
+		name      string
+		committed bool
+		writeErr  error
+		wantErr   error
+		wantMark  bool
+	}{
+		{name: "committed", committed: true},
+		{name: "not committed", writeErr: writeErr, wantErr: writeErr},
+		{name: "committed with error", committed: true, writeErr: writeErr, wantErr: writeErr, wantMark: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			host := &outcomeSetResultHost{committed: test.committed, writeErr: test.writeErr}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			cell, err := hostMemberCell(ctx, host, "Value")
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = cell.writeValue(runtime.Long(11), ast.SetAssignment)
+			if test.wantErr == nil && err != nil {
+				t.Fatalf("Set error = %v, want nil", err)
+			}
+			if test.wantErr != nil && !errors.Is(err, test.wantErr) {
+				t.Fatalf("Set error = %v, want %v", err, test.wantErr)
+			}
+			if got := errors.Is(err, errAssignmentCommitted); got != test.wantMark {
+				t.Fatalf("committed marker = %v, want %v (error %v)", got, test.wantMark, err)
+			}
+			if host.calls != 1 {
+				t.Fatalf("Set calls = %d, want 1", host.calls)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestIndexedHostPropertySetOutcomeMatrix(t *testing.T) {
+	writeErr := errors.New("indexed Host rejected Set without publishing")
+	for _, test := range []struct {
+		name      string
+		committed bool
+		writeErr  error
+		wantErr   error
+		wantMark  bool
+	}{
+		{name: "committed", committed: true},
+		{name: "not committed", writeErr: writeErr, wantErr: writeErr},
+		{name: "committed with error", committed: true, writeErr: writeErr, wantErr: writeErr, wantMark: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			host := &outcomeIndexedSetResultHost{committed: test.committed, writeErr: test.writeErr}
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			cell, err := indexedMemberCell(ctx, host, "Item", []runtime.Variant{runtime.Long(4)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = cell.writeValue(runtime.Long(12), ast.SetAssignment)
+			if test.wantErr == nil && err != nil {
+				t.Fatalf("indexed Set error = %v, want nil", err)
+			}
+			if test.wantErr != nil && !errors.Is(err, test.wantErr) {
+				t.Fatalf("indexed Set error = %v, want %v", err, test.wantErr)
+			}
+			if got := errors.Is(err, errAssignmentCommitted); got != test.wantMark {
+				t.Fatalf("indexed committed marker = %v, want %v (error %v)", got, test.wantMark, err)
+			}
+			if host.calls != 1 {
+				t.Fatalf("indexed Set calls = %d, want 1", host.calls)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
