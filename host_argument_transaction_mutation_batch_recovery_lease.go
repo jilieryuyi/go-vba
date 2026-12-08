@@ -196,6 +196,19 @@ func hostArgumentTransactionMutationBatchRecoveryEpochPath(root string, request 
 	return filepath.Join(root, hex.EncodeToString(key[:]) + ".recovery-epoch")
 }
 
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest) (uint64, error) {
+	if s == nil || s.root == "" || ctx == nil { return 0, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction) }
+	if err := request.Validate(); err != nil { return 0, err }
+	if err := ctx.Err(); err != nil { return 0, err }
+	data, err := os.ReadFile(hostArgumentTransactionMutationBatchRecoveryEpochPath(s.root, request))
+	if errors.Is(err, os.ErrNotExist) { return 0, nil }
+	if err != nil { return 0, fmt.Errorf("govba: read current recovery fencing epoch: %w", err) }
+	if len(data) != 8 { return 0, fmt.Errorf("govba: corrupt recovery fencing epoch counter") }
+	epoch := binary.BigEndian.Uint64(data)
+	if err := ctx.Err(); err != nil { return 0, err }
+	return epoch, nil
+}
+
 func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, request HostArgumentTransactionOperationRequest) (uint64, error) {
 	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
 	var current uint64
