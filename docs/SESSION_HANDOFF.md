@@ -1,3 +1,13 @@
+## Latest continuation — recoverable operation reservation contracts
+
+- Added reference operation-ledger tests in `internal/runtime/host_argument_transaction_contract_test.go`: active duplicate rejected, same OperationID with changed fingerprint rejected, concurrent reservation has one owner, completed operations cannot be re-executed, and unknown outcomes remain non-retryable.
+- Updated `docs/HOST_TRANSACTION_CONFORMANCE.md` to define the durable ledger states and record the API gap: BeginOperation can reject unsafe duplicate execution but cannot replay a prior result or query/reconcile an unknown outcome.
+- Commits: `acab677043a8c8e57a562f9b07135970382d2200`, `7a2a5423e24316db84420c7c46f183ad0e682d7e`, `98eb01a751d1de8b43d64d0cc03ac8f0d700d932`.
+- No local Go test execution is confirmed; no pass is claimed.
+- Next: design a durable operation status/result capability, including how an adapter returns the original result and reconciles unknown Commit outcomes without duplicate execution.
+
+---
+
 ## Latest continuation — recoverable BeginOperation cleanup ownership
 
 - Added `TestRecoverableBeginOperationRetainsPartialHandleWhenClosePanics`: recoverable BeginOperation returns a transaction handle plus an error; first Close panics; EvaluationContext retains cleanup and retries Close during teardown. No Rollback occurs; both causes and unchanged Host state are asserted.
