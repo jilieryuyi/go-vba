@@ -590,6 +590,13 @@ type internalHostTransactionReferenceAdapter struct {
 	reference runtime.HostArgumentTransactionReference
 }
 
+// ArgumentReferenceIdentity aligns the public alias key with the transaction location.
+func (r *internalHostTransactionReferenceAdapter) ArgumentReferenceIdentity() string {
+	_, _, location, err := r.HostArgumentTransactionDescriptor()
+	if err != nil { return "" }
+	return location.Identity()
+}
+
 func (r *internalHostTransactionReferenceAdapter) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
 	descriptor, err := r.reference.HostArgumentTransactionDescriptor()
 	if err != nil { return nil, "", HostArgumentLocation{}, err }
