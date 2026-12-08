@@ -411,7 +411,6 @@ func TestEvaluationContextCloseReportsClassTerminateFailureWithoutRetryingCallba
 func TestInvokeClassTerminateContainsPanicAndRestoresTeardownDepth(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.closing = true
-	var gotPanic any
 	err := invokeClassTerminate(ctx, func() error {
 		panic("injected Class_Terminate panic")
 	})
@@ -424,6 +423,5 @@ func TestInvokeClassTerminateContainsPanicAndRestoresTeardownDepth(t *testing.T)
 	if ctx.closed {
 		t.Fatal("callback panic unexpectedly marked context closed")
 	}
-	_ = gotPanic
 }
 
