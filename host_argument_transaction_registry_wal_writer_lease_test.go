@@ -1,0 +1,103 @@
+package govba
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
+
+func TestWALWriterLeaseCompetingProcessFailsClosed(t *testing.T) {
+	if path := os.Getenv("GOVBA_WAL_LEASE_COMPETITION_PATH"); path != "" {
+		_, err := OpenHostArgumentTransactionRegistryWAL(path)
+		if errors.Is(err, ErrHostArgumentTransactionWALWriterOwned) {
+			os.Exit(0)
+		}
+		os.Exit(1)
+	}
+
+	path := filepath.Join(t.TempDir(), "writer.wal")
+	owner, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close()
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestWALWriterLeaseCompetingProcessFailsClosed$")
+	cmd.Env = append(os.Environ(), "GOVBA_WAL_LEASE_COMPETITION_PATH="+path)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("competing process did not fail closed (output %q): %v", output, err)
+	}
+}
+
+func TestWALWriterLeaseIsSharedBySameProcessHandles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared.wal")
+	first, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lockPath := path + ".writer-lock"
+	if _, err := os.Stat(lockPath); err != nil {
+		t.Fatalf("shared writer marker missing: %v", err)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(lockPath); err != nil {
+		t.Fatalf("first close removed lease still used by second handle: %v", err)
+	}
+	if err := second.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(lockPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("last close did not release writer marker: %v", err)
+	}
+}
+
+func TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup(t *testing.T) {
+	if path := os.Getenv("GOVBA_WAL_LEASE_CRASH_PATH"); path != "" {
+		wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+		if err != nil {
+			os.Exit(2)
+		}
+		_ = wal
+		os.Exit(73)
+	}
+
+	path := filepath.Join(t.TempDir(), "crashed.wal")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestWALWriterLeaseCrashRequiresVerifiedStaleCleanup$")
+	cmd.Env = append(os.Environ(), "GOVBA_WAL_LEASE_CRASH_PATH="+path)
+	runErr := cmd.Run()
+	exitErr, ok := runErr.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 73 {
+		t.Fatalf("crash helper error = %v, want exit 73", runErr)
+	}
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); !errors.Is(err, ErrHostArgumentTransactionWALWriterOwned) {
+		t.Fatalf("open with stale marker error = %v, want writer-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(path, "test harness confirmed child process exited"); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("open after verified stale cleanup: %v", err)
+	}
+	if err := reopened.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRemoveVerifiedStaleWALWriterLeaseRequiresEvidence(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "evidence.wal")
+	if err := os.WriteFile(path+".writer-lock", []byte("marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(path, ""); err == nil {
+		t.Fatal("stale marker removal unexpectedly accepted empty verification")
+	}
+}
