@@ -1,3 +1,10 @@
+## 2026-12-08 continuation — CI result for Host ByRef Optional default failure
+
+- Actions run #16283 (`48034553636`) was created for commit `ad0a5a3c` and completed with failure before any job step started.
+- Both Linux and Windows jobs report `runner_id: 0`, empty runner names, and empty step lists. This is runner-allocation/infrastructure failure, not a Go compile or test failure; the new regression remains unexecuted.
+- CI run: https://github.com/jilieryuyi/go-vba/actions/runs/48034553636
+
+---
 ## 2026-12-08 continuation — Host ByRef capture followed by Optional default failure\n\n- Added `TestHostByRefCaptureIsNotWrittenBackWhenOptionalDefaultFails` in `internal/interpreter/host_byref_capture_optional_default_failure_test.go`.\n- The call captures `obj.First` as an explicit ByRef Host property, then evaluates an omitted Optional ByRef default whose function raises error 724.\n- The regression asserts caller `On Error Resume Next` continues, the callee does not start, the captured Host property remains unchanged, the getter runs once, no setter runs, Err remains non-zero, and execution frames are restored.\n- Commit: `bcc3cf90`.\n- Validation is pending; this commit has not yet been executed by Go test or CI.\n\n---\n\n## 2026-12-08 continuation — later Host ByRef getter failure under Resume Next
 
 - Added `TestByRefHostPropertyLaterGetterFailureRespectsCallerResumeNext` in `internal/interpreter/host_property_byref_later_getter_resume_next_test.go`.
