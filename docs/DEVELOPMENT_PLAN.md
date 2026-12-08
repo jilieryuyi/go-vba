@@ -6986,3 +6986,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Exercise non-zero and negative lower bounds (`records(2, 0).Items(-2)`) and assert the parent bounds survive the write.
 - [ ] Execute focused and full Go suites; validate syntax and runtime behavior on a functioning runner.
 - [ ] Add receiver replacement and erase/reallocation during Host argument evaluation, including stale-reference detection.
+
+
+## 2026-12-09 — Host default-member ByRef across nested array replacement
+
+- [x] Add a regression where the first Host default-member argument captures `records(0).Items(0)` by reference.
+- [x] Make a later argument `Erase` and `ReDim` the same nested field before Host dispatch.
+- [x] Assert the captured reference follows the replacement storage and Host mutation updates the rebuilt array element.
+- [ ] Execute focused and full Go suites on functioning CI; verify no stale-storage write or runtime panic.
+- [ ] Extend to parent UDT element replacement and Host failure after partial reference writes.
