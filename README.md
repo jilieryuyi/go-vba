@@ -56,6 +56,9 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Snapshot-only ByRef status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_SNAPSHOT_ONLY_BYREF.md) | Atomic snapshot revision support without a duplicate version callback |
+| [Snapshot-only ByRef plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_SNAPSHOT_ONLY_BYREF.md) | Remaining regression and production adapter work |
+
 | [Locked ByRef revision status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_LOCKED_BYREF_REVISION.md) | Runtime revision check under exclusive write lease |
 | [Locked ByRef revision plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_LOCKED_BYREF_REVISION.md) | Regression coverage and production adapter inventory |
 
