@@ -1,3 +1,13 @@
+## Latest continuation — independent Resume Next and context teardown errors
+
+- Extended `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` to assert that the later `Context.Close` cleanup failure does not wrap or re-expose the already handled procedure error.
+- This records the boundary between VBA's caller-side `On Error Resume Next` handling and the separate Go-side resource teardown phase; the retained indexed-l-value snapshot still has its own retryable Release obligation.
+- Commit: `8181d0938ae3`.
+- Validation: not executed locally. The latest GitHub Actions jobs are failing before runner assignment (`runner_id: 0`, empty `steps`); this is infrastructure evidence, not a source-level test result. Do not claim formatting, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: obtain actionable CI execution, then continue indexed Property Get/Let/Set ByRef forwarding coverage for cleanup failures across nested activation frames.
+
+---
+
 ## CI result — caller Resume Next indexed Property ByRef error coverage
 
 - Workflow #15949 for code commit `bb05c1ab` completed with failures in both Windows native Automation and Go 1.23 jobs.
