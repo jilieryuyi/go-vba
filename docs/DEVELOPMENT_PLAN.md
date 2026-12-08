@@ -6044,3 +6044,12 @@ Journal versions are immutable append-only records. Competing writers for the sa
 
 
 Correction: the interpreter runtime exposes transaction descriptors through `runtime.HostArgumentTransactionReference`, not a standalone `runtime.HostArgumentTransactionIdentity` interface. The public bridge in this slice therefore forwards only the actual runtime scalar capability contracts: `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. Transaction descriptor/coordinator conversion remains a separate pending task. The wrapper exposes these three optional capabilities together only when all are implemented, to avoid masking capabilities through nested interface embedding.
+
+
+### Arbitrary ByRef scalar capability subsets
+
+- [x] Preserve each of the seven non-empty combinations of identity, lease, and versioned reference capabilities.
+- [x] Add interface-surface tests for all seven combinations.
+- [ ] Bridge `runtime.HostArgumentTransactionReference` descriptors and coordinator/transaction operations back into the public API.
+- [ ] Bridge recoverable operation reservation and status lookup in both directions.
+- [ ] Add end-to-end VBA procedure tests for transactional ByRef write-back, conflict, and rollback.
