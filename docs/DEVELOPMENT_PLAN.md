@@ -5985,3 +5985,16 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [ ] Add checksum/envelope versioning and corruption-focused manifest journal tests.
 - [ ] Add batch-level status lookup that derives progress from the immutable sequence manifest and per-mutation receipts; distinguish incomplete, applied, and conflict without claiming cross-mutation atomic rollback.
 - [ ] Add process-kill and multi-process races for manifest publication and batch resume.
+
+
+## 2026-12-08 continuation — checksummed manifest and batch progress lookup
+
+- [x] Wrap immutable batch manifests in a versioned envelope with a SHA-256 checksum over the canonical JSON manifest body.
+- [x] Reject malformed envelopes, unknown fields, trailing JSON, unsupported versions, checksum mismatch, and invalid embedded manifests with a stable corruption sentinel.
+- [x] Add a read-only batch progress query derived from the manifest's ordered sequence list and durable per-mutation receipts.
+- [x] Distinguish `incomplete`, `applied`, and `conflict`; report Applied/Applying/Conflict/Missing counts and return receipts in manifest order.
+- [x] Document that batch-level Applied means every listed mutation receipt is Applied; it does not promise cross-mutation atomic rollback.
+- [x] Add regressions for checksum tampering and all three batch progress classifications.
+- [ ] Add child-process crash/restart and multi-process manifest publication/resume tests.
+- [ ] Verify Linux/Windows durability semantics for manifest no-replace publication and directory sync.
+- [ ] Run gofmt, focused tests, full `go test ./...`, race tests, vet, and Windows native Automation on an actual Go 1.23 runner. Do not infer success from source commits.
