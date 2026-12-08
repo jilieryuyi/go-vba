@@ -411,3 +411,32 @@ func TestHostMemberRevisionProviderDetectsOutOfBandMutation(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestHostMemberLocationRevisionUsesArgumentSpecificSnapshot(t *testing.T) {
+	host := &testHostObject{revisions: map[string]uint64{
+		"item|row=1|column=4": 7,
+		"item|row=2|column=4": 12,
+	}}
+	arguments := []runtime.NamedArgument{
+		{Name: "Row", Value: runtime.Long(1)},
+		{Name: "Column", Value: runtime.Long(4)},
+	}
+	cell := bindHostMemberLocationRevision(host, "Item", arguments, &variable{})
+	// Mutating the caller's slice after binding must not change the location
+	// represented by the already-created proxy.
+	arguments[0].Value = runtime.Long(2)
+
+	first, err := cell.currentDispatchRevision()
+	if err != nil { t.Fatalf("read first indexed revision: %v", err) }
+	if first != 7 { t.Fatalf("revision for Item(Row:=1, Column:=4) = %d, want 7", first) }
+
+	other := bindHostMemberLocationRevision(host, "Item", []runtime.NamedArgument{
+		{Name: "Row", Value: runtime.Long(2)},
+		{Name: "Column", Value: runtime.Long(4)},
+	}, &variable{})
+	second, err := other.currentDispatchRevision()
+	if err != nil { t.Fatalf("read second indexed revision: %v", err) }
+	if second != 12 { t.Fatalf("revision for Item(Row:=2, Column:=4) = %d, want 12", second) }
+	if first == second { t.Fatal("different indexed locations unexpectedly share a Host revision") }
+}
