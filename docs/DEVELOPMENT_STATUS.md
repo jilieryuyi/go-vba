@@ -16464,3 +16464,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Windows test: `internal/runtime/automation_variant_windows_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_COM_MISSING_HRESULT.md`.
 - CI validation remains pending; no test pass is claimed.
+
+## 2026-12-08 continuation — puArgErr resolution
+
+- [x] Resolve COM `puArgErr` against the exact `DISPPARAMS.rgvarg` argument order.
+- [x] Return argument name and metadata without misrepresenting raw index as source/formal position.
+- [x] Reject out-of-range COM argument indices explicitly.
+- [x] Cover present, absent, reordered, and out-of-range argument-error metadata.
+- [ ] Run gofmt, focused runtime tests, full `go test ./...`, race, vet, and Windows native Automation tests when runners are available.
+- Implementation: `internal/runtime/automation_exception.go`.
+- Tests: `internal/runtime/automation_exception_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_PUARGERR_RESOLUTION.md`.
+- CI validation remains pending; no test pass is claimed.
