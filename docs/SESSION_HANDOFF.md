@@ -1783,3 +1783,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: 4b2f20075ba69c1c91c0b8600dd01fb97fbb76c4; devlog: fa971eef6c059b90f786603b4d542ac79a85f069; status/plan/README: 109a2cd5cedd372c642ae72758187e5d8915dae1, 2549458e75cfc8eaa02d1a4734d264b37e578201, d980a703cc329f1bf134c6ca6dc23e328aef259b.
 - This specifically covers the crash window after Host effect and before terminal receipt. Earlier crash windows and combined WAL+manifest+receipt reconstruction remain open.
 - Go formatting and tests remain unverified; wait for runner execution.
+
+- Actions run 48087873102 for the latest test change was queued but then both Go 1.23 and Windows native Automation jobs failed before runner allocation (runner_id=0, steps=[]). No source-level test execution occurred.
