@@ -6356,3 +6356,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert the Property Get, Host method, and Property Put each execute once; rejected write-back leaves Host storage unchanged.
 - [x] Assert caller `On Error Resume Next` receives a non-zero `Err.Number`, continues execution, and leaves no procedure-frame state behind.
 - [ ] Run focused interpreter tests and full Go 1.23 suites when Actions runners are available.
+
+
+## 2026-12-08 — Repeated Host Property ByRef alias identity
+
+- [x] Add a registered External Dispatch test proving repeated references to the same scalar Host Property Get expose one stable `DispatchReferenceIdentity` to the adapter.
+- [x] Exercise writes through both aliases in sequence and assert each reference observes the other's update, with exactly one Host method call and two Property Put calls.
+- [x] Add the equivalent regression for repeated indexed Property Get expressions with the same evaluated index, including verification that write-back retains the original index.
+- [ ] Extend coverage to distinct indexed locations and non-comparable Host receivers to ensure identity separation; run focused and full suites when Actions runners are available.
