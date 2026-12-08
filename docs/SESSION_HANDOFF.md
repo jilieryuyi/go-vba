@@ -2110,3 +2110,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Follow-up rerun for Run #16982 reached attempt 2 but still did not allocate runners: GitHub jobs API reports `runner_id=0`, empty `runner_name`, and `steps=[]` for both `ubuntu-latest` and `windows-latest`; this confirms no source steps ran. Rerun did not provide a code-level result.
 - Handoff update commit: `f0fb9a61004643b29cf6aaa8e65d00af3826578c`.
+
+
+## P10-3 continuation — DispatchReference expiry before WriteBack (2026-12-09)
+
+- Inspected the runtime's `DispatchReferenceLifecycle` contract and `AutomationDispatchReferenceSet.WriteBack`: lifecycle validation occurs at Bind, at the all-reference preflight before publication, and again immediately before each individual write. Compensation retry also validates before invoking a destination.
+- Added `internal/runtime/automation_dispatch_reference_lifecycle_test.go`: bind a live invocation-scoped reference, stage a new value, expire the adapter scope before WriteBack, then assert rejection before any caller-storage write, unchanged caller value, zero Write callbacks, and a still-Bound set with no compensation obligation.
+- Test commit: `fc25fa620e175279a6a2b04b11a5853ee28eb5b6`; devlog: `ed4a0aea9636ed026e38456462d1b3eb618fb3da`; status addendum: `0085cb24402deac5216ef107d289b1523847c75a`.
+- CI Run #16987 (ID `48106166035`) failed both Go 1.23 jobs with no steps/logs; the failed jobs were rerun. Inspect attempt 2 before drawing conclusions. No Go test result is currently available.
+- Next: test lifecycle expiry between the set-wide preflight and an individual destination write, and during compensation retry. Keep the distinction clear: adapter owns invocation-scope validity; runtime only validates the adapter's capability at safe boundaries.
