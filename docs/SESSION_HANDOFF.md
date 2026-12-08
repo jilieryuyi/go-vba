@@ -1,3 +1,13 @@
+## Latest continuation — nested ByRef forwarding
+
+- Added `internal/interpreter/property_let_optional_byref_nested_forwarding_test.go`.
+- It verifies nested ByRef forwarding preserves the boundary between an omitted default (local storage) and an explicitly supplied caller variable (true alias).
+- It also checks that execution/call frames are restored after success.
+- Commit: `4e575b2b0d8e4e69a07b523dde5cdc8c8f155e5c`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_NESTED_FORWARDING.md`.
+- Not compiled or run. Next add equivalent Get/Set forwarding tests and inspect default-expression side effects and error cleanup.
+
+---
+
 ## Latest continuation — Optional Variant ByRef defaults across Get/Let/Set
 
 - Added `property_set_optional_byref_variant_default_test.go` and `property_get_optional_byref_variant_default_test.go`; Property Let coverage was added in the immediately preceding batch.
