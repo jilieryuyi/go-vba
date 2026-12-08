@@ -31,7 +31,7 @@ func (c *EvaluationContext) cloneOwnedObjectReferences(value runtime.Variant) (r
 	}
 	var pending *runtime.PendingObjectReferenceCleanup
 	if errors.As(err, &pending) {
-		c.pendingCloneCleanup = append(c.pendingCloneCleanup, pending)
+		c.retainPendingCloneCleanup(pending)
 	}
 	return runtime.Variant{}, err
 }
