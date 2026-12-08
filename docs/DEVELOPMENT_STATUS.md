@@ -16563,3 +16563,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Run gofmt and Windows/amd64 focused test; then full Windows and Linux tests, race, and vet. No validation pass is claimed.
 
 ---
+
+## 2026-12-08 continuation — native property-put puArgErr mapping
+
+- [x] Added Windows/amd64 native Invoke test `TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr`.
+- The fixture inspects actual DISPPARAMS counts, named DISPIDs (including `DISPID_PROPERTYPUT`), and `rgvarg[0]` BSTR value; injects `DISP_E_TYPEMISMATCH` with `puArgErr=0`; and asserts the resulting error identifies the property-value slot.
+- Test commit: `e4d9215a0d3397a70a4c97616305d4a59dc67489`.
+- Devlog commit: `bf3bf4516ab9f18ed73a9a3cf3f03e57a186135f`.
+- Prior native positional/named fixture commit `68ef21807f12e47a9cc7b992c949cba040cc7bf7` produced workflow run `47959097997`; both jobs reported failure and job logs were unavailable (log download returned BlobNotFound). This is not actionable test feedback.
+- [ ] Run gofmt and Windows/amd64 focused tests, then full cross-platform suite/race/vet. No pass is claimed.
+
+---
