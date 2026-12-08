@@ -130,6 +130,15 @@ type HostMemberLocationRevisionProvider interface {
 	HostMemberLocationRevision(memberName string, arguments []NamedArgument) (uint64, error)
 }
 
+// HostMemberLocationSnapshotProvider optionally returns a member value and its
+// revision from one Host-side critical section. It prevents Automation ByRef
+// snapshots from pairing a value from before a concurrent Host mutation with
+// a revision from after that mutation. The returned Variant is borrowed; the
+// interpreter clones it before exposing the snapshot.
+type HostMemberLocationSnapshotProvider interface {
+	HostMemberLocationSnapshot(memberName string, arguments []NamedArgument) (Variant, uint64, error)
+}
+
 // ObjectInterfaceProvider reports whether an object exposes a VBA Implements
 // contract. It is deliberately optional so existing host objects remain valid.
 type ObjectInterfaceProvider interface {
