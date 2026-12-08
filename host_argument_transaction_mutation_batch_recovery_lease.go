@@ -92,18 +92,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	}
 	if err := request.Validate(); err != nil { return nil, err }
 	if err := ctx.Err(); err != nil { return nil, err }
-	token := make([]byte, 24)
-	if _, err := rand.Read(token); err != nil { return nil, fmt.Errorf("govba: create recovery lease token: %w", err) }
-	hostname, _ := os.Hostname()
-	epoch, err := incrementHostArgumentTransactionMutationBatchRecoveryEpoch(s.root, request)
-	if err != nil { _ = file.Close(); _ = os.Remove(path); return nil, err }
-	record := hostArgumentTransactionMutationBatchRecoveryLeaseRecord{
-		Version: 2, Domain: request.DomainIdentity, OperationID: string(request.OperationID),
-		Fingerprint: request.Fingerprint, PID: os.Getpid(), Hostname: hostname,
-		Token: hex.EncodeToString(token), Epoch: epoch, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
-	}
-	data, err := json.Marshal(record)
-	if err != nil { return nil, fmt.Errorf("govba: encode recovery lease: %w", err) }
+
 	path := s.leasePath(request)
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
@@ -114,16 +103,26 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 		}
 		return nil, fmt.Errorf("govba: create mutation batch recovery lease: %w", err)
 	}
-	cleanup := func() { _ = file.Close(); _ = os.Remove(path) }
+	cleanup := func() { _ = file.Close(); _ = os.Remove(path); _ = syncWALSnapshotDirectory(s.root) }
+	token := make([]byte, 24)
+	if _, err := rand.Read(token); err != nil { cleanup(); return nil, fmt.Errorf("govba: create recovery lease token: %w", err) }
+	epoch, err := incrementHostArgumentTransactionMutationBatchRecoveryEpoch(s.root, request)
+	if err != nil { cleanup(); return nil, err }
+	hostname, _ := os.Hostname()
+	record := hostArgumentTransactionMutationBatchRecoveryLeaseRecord{
+		Version: 2, Domain: request.DomainIdentity, OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint, PID: os.Getpid(), Hostname: hostname,
+		Token: hex.EncodeToString(token), Epoch: epoch, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	data, err := json.Marshal(record)
+	if err != nil { cleanup(); return nil, fmt.Errorf("govba: encode recovery lease: %w", err) }
 	if err := writeAll(file, data); err != nil { cleanup(); return nil, fmt.Errorf("govba: write recovery lease: %w", err) }
 	if err := file.Sync(); err != nil { cleanup(); return nil, fmt.Errorf("govba: sync recovery lease: %w", err) }
-	if err := file.Close(); err != nil { _ = os.Remove(path); return nil, fmt.Errorf("govba: close recovery lease: %w", err) }
-	if err := syncWALSnapshotDirectory(s.root); err != nil { _ = os.Remove(path); return nil, fmt.Errorf("govba: persist recovery lease directory entry: %w", err) }
-	if err := ctx.Err(); err != nil {
-		lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token), epoch:epoch}
-		return nil, errors.Join(err, lease.Release())
-	}
-	return &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token)}, nil
+	if err := file.Close(); err != nil { _ = os.Remove(path); _ = syncWALSnapshotDirectory(s.root); return nil, fmt.Errorf("govba: close recovery lease: %w", err) }
+	if err := syncWALSnapshotDirectory(s.root); err != nil { _ = os.Remove(path); _ = syncWALSnapshotDirectory(s.root); return nil, fmt.Errorf("govba: persist recovery lease directory entry: %w", err) }
+	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token), epoch:epoch}
+	if err := ctx.Err(); err != nil { return nil, errors.Join(err, lease.Release()) }
+	return lease, nil
 }
 
 func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error {
