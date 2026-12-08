@@ -7029,3 +7029,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert the first Host write remains visible, the second argument is updated by the resumed VBA statement, and the handler is no longer active after recovery.
 - [ ] Execute focused tests and the full interpreter/runtime suites on a functioning Go runner.
 - [ ] Add a dedicated nested-handler case for a second failure raised inside the active handler and specify which error metadata is observable at the caller boundary.
+
+
+## 2026-12-09 — second failure inside active Host ByRef error handler
+
+- [x] Add a partial Host ByRef callback failure that enters an `On Error GoTo` handler.
+- [x] Capture the primary Host Err number, description, and source before raising a second error inside the active handler.
+- [x] Assert the second error escapes without recursive handler entry, while the first partial Host write and captured primary Err metadata remain observable.
+- [ ] Execute the focused regression and full Go 1.23 Linux/Windows suites on functioning runners; verify gofmt, race, and vet.
+
