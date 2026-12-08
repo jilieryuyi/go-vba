@@ -17,6 +17,7 @@ var (
 type partialCloneCleanupState struct {
 	attempts int
 	cloneAttempts int
+	context *EvaluationContext
 }
 
 type partialCloneCleanupObject struct {
@@ -27,6 +28,9 @@ func (o *partialCloneCleanupObject) Close() error {
 	o.state.attempts++
 	if o.state.attempts == 1 {
 		return errPartialCloneRelease
+	}
+	if o.state.attempts == 2 && o.state.context != nil {
+		o.state.context.retainPendingHostLeaseCleanup(func() error { return nil })
 	}
 	return nil
 }
