@@ -40,6 +40,10 @@ const (
 
 const maxAutomationVariantDepth = 128
 
+// AutomationDISP_E_PARAMNOTFOUND is the HRESULT payload used by COM to
+// represent an omitted optional argument in a VT_ERROR VARIANT.
+const AutomationDISP_E_PARAMNOTFOUND int32 = -2147352572
+
 // AutomationOwnedObjectReference is an explicit ownership contract for native
 // object references carried by AutomationValue. CloneAutomationObjectReference
 // must return a distinct wrapper owning one independent native reference.
@@ -487,7 +491,7 @@ func variantToAutomationValue(value Variant, depth int) (AutomationValue, error)
 	case NullKind:
 		out.VARTYPE = AutomationVTNull
 	case MissingKind:
-		out.VARTYPE, out.Value = AutomationVTError, int32(-2147352572)
+		out.VARTYPE, out.Value = AutomationVTError, AutomationDISP_E_PARAMNOTFOUND
 	case ErrorKind:
 		code, _ := value.ErrorCode()
 		out.VARTYPE, out.Value = AutomationVTError, code
