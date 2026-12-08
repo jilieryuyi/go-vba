@@ -1984,6 +1984,9 @@ End Sub`
 	if got := manager.PendingHostByRefCompensations(); got != 0 {
 		t.Fatalf("initial pending compensation count = %d, want 0", got)
 	}
+	if tasks := manager.HostByRefCompensationTasks(); len(tasks) != 0 {
+		t.Fatalf("initial task snapshot = %+v, want empty", tasks)
+	}
 	if err := manager.RetryHostByRefCompensation(); err != nil {
 		t.Fatalf("retry with empty queue: %v", err)
 	}
