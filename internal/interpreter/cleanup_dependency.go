@@ -1,0 +1,173 @@
+package interpreter
+
+import (
+	"errors"
+	"fmt"
+	"sync"
+)
+
+var (
+	ErrCleanupDependencyCompleted = errors.New("cleanup dependency is already completed")
+	ErrCleanupDependencyUnknown   = errors.New("cleanup dependency is not registered")
+	ErrCleanupDependencyOwner     = errors.New("cleanup dependency owner is required")
+)
+
+// CleanupDependencyRegistry tracks teardown prerequisites independently of
+// queue lengths. A token represents one outstanding obligation; transferring
+// it changes ownership without changing the number of prerequisites.
+//
+// The registry is concurrency-safe even though EvaluationContext lifecycle
+// operations are currently serialized. This permits callbacks and future host
+// adapters to hand off obligations without relying on slice length snapshots.
+type CleanupDependencyRegistry struct {
+	mu      sync.Mutex
+	nextID  uint64
+	pending map[uint64]*CleanupDependencyToken
+}
+
+// CleanupDependencyToken is a stable handle for one cleanup obligation.
+// Tokens must be passed by pointer; copying a token value is unsupported.
+type CleanupDependencyToken struct {
+	registry  *CleanupDependencyRegistry
+	id        uint64
+	owner     string
+	completed bool
+}
+
+// NewCleanupDependencyRegistry creates an empty dependency registry.
+func NewCleanupDependencyRegistry() *CleanupDependencyRegistry {
+	return &CleanupDependencyRegistry{pending: make(map[uint64]*CleanupDependencyToken)}
+}
+
+// Register creates one outstanding obligation owned by owner.
+func (r *CleanupDependencyRegistry) Register(owner string) (*CleanupDependencyToken, error) {
+	if r == nil {
+		return nil, fmt.Errorf("%w: registry is nil", ErrCleanupDependencyOwner)
+	}
+	if owner == "" {
+		return nil, ErrCleanupDependencyOwner
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.pending == nil {
+		r.pending = make(map[uint64]*CleanupDependencyToken)
+	}
+	r.nextID++
+	if r.nextID == 0 {
+		// uint64 wraparound is practically unreachable, but never reuse an ID
+		// that could still identify a live obligation.
+		return nil, errors.New("cleanup dependency identifier space exhausted")
+	}
+	token := &CleanupDependencyToken{registry: r, id: r.nextID, owner: owner}
+	r.pending[token.id] = token
+	return token, nil
+}
+
+// ID returns the stable identity assigned at registration.
+func (t *CleanupDependencyToken) ID() uint64 {
+	if t == nil {
+		return 0
+	}
+	return t.id
+}
+
+// Owner returns the current owner. An empty string is returned after completion.
+func (t *CleanupDependencyToken) Owner() string {
+	if t == nil || t.registry == nil {
+		return ""
+	}
+	r := t.registry
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if t.completed {
+		return ""
+	}
+	return t.owner
+}
+
+// Transfer moves the obligation to newOwner without completing or duplicating it.
+func (t *CleanupDependencyToken) Transfer(newOwner string) error {
+	if t == nil || t.registry == nil {
+		return ErrCleanupDependencyUnknown
+	}
+	if newOwner == "" {
+		return ErrCleanupDependencyOwner
+	}
+	r := t.registry
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if t.completed {
+		return ErrCleanupDependencyCompleted
+	}
+	if r.pending[t.id] != t {
+		return ErrCleanupDependencyUnknown
+	}
+	t.owner = newOwner
+	return nil
+}
+
+// Complete discharges the obligation. Repeated completion is intentionally
+// idempotent so deferred cleanup paths can safely converge after retries.
+func (t *CleanupDependencyToken) Complete() bool {
+	if t == nil || t.registry == nil {
+		return false
+	}
+	r := t.registry
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if t.completed {
+		return false
+	}
+	if r.pending[t.id] != t {
+		return false
+	}
+	t.completed = true
+	t.owner = ""
+	delete(r.pending, t.id)
+	return true
+}
+
+// Pending reports the number of outstanding obligations.
+func (r *CleanupDependencyRegistry) Pending() int {
+	if r == nil {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.pending)
+}
+
+// PendingFor reports how many outstanding obligations currently belong to owner.
+func (r *CleanupDependencyRegistry) PendingFor(owner string) int {
+	if r == nil || owner == "" {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	count := 0
+	for _, token := range r.pending {
+		if token.owner == owner && !token.completed {
+			count++
+		}
+	}
+	return count
+}
+
+// HasPendingBefore reports whether any outstanding obligation belongs to one
+// of the supplied prerequisite owners. Owner names are exact, stable keys;
+// callers should use constants rather than display labels.
+func (r *CleanupDependencyRegistry) HasPendingBefore(owners ...string) bool {
+	if r == nil || len(owners) == 0 {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, token := range r.pending {
+		for _, owner := range owners {
+			if token.owner == owner {
+				return true
+			}
+		}
+	}
+	return false
+}
