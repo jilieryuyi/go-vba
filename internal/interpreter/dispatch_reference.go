@@ -257,7 +257,7 @@ func (l *environmentDispatchReferenceWriteLease) DispatchReferenceVersion() (uin
 	if l == nil || l.closed || l.reference == nil || l.owner == nil {
 		return 0, ErrEnvironmentClosed
 	}
-	return l.reference.cell.revisionCounter().Load(), nil
+	return l.reference.cell.currentDispatchRevision()
 }
 
 func (r *environmentDispatchReference) Write(value runtime.Variant) (result error) {
