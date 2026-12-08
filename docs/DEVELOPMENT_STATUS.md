@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — End-to-end Host array target alias tests
+
+- Added interpreter execution tests for duplicate ordinary Host member targets in both `ReDim` and `Erase`.
+- Added corresponding tests for indexed Host properties (same receiver, member, and index tuple).
+- Tests assert that the duplicate-target transaction is rejected before any Host property write and that original array bounds and sentinel element remain unchanged.
+- Test commits: `1b951237` (ordinary member), `0ee15012` (indexed member).
+- Tests are committed but not executed; GitHub Actions still provides no job steps/logs.
+
+---
+
 ## 2026-12-08 continuation — Explicit identity for non-comparable Host objects
 
 - Added optional `runtime.HostObjectIdentity` contract. Implementations return a non-empty identifier stable for an object lifetime and unique across distinct live objects.
