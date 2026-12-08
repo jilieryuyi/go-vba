@@ -137,7 +137,7 @@ func TestOperationCoordinatorStageFailureBecomesUnknownAndCannotRetry(t *testing
 	}
 
 	_, retryErr := coordinator.Execute(context.Background(),
-		request.DomainIdentity, request.OperationID, request.Fingerprint,
+		request,
 		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
 			stageCalls++
 			return func(context.Context) (string, error) { return "unexpected", nil }, nil
