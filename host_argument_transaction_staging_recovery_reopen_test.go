@@ -180,6 +180,9 @@ func TestStoredPayloadRecoveryAfterActualProcessCrash(t *testing.T) {
 		t.Fatalf("crash helper error = %v, want process exit 84", runErr)
 	}
 
+	// The child is confirmed exited; explicitly clear its crash-left writer lease.
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, "test harness observed child process exit 84"); err != nil { t.Fatal(err) }
+
 	// Reopen both durable stores after the child process has terminated.
 	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
 	if err != nil { t.Fatal(err) }
