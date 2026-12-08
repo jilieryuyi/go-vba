@@ -102,7 +102,7 @@ func (c *EvaluationContext) evaluateArrayBounds(dimensions []*ast.ArrayBound) ([
 	return bounds, nil
 }
 
-func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
+func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultErr error) {
 	if statement == nil || len(statement.Targets) == 0 {
 		return ErrUnsupportedStatement
 	}
@@ -117,6 +117,11 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		dimensions []*ast.ArrayBound
 	}
 	plans := make([]targetPlan, 0, len(statement.Targets))
+	defer func() {
+		for _, plan := range plans {
+			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(plan.current))
+		}
+	}()
 	seenCells := make(map[*variable]struct{}, len(statement.Targets))
 	for _, target := range statement.Targets {
 		if target == nil {
@@ -179,6 +184,11 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 		rank     int
 	}
 	pending := make([]pendingResize, 0, len(plans))
+	defer func() {
+		for _, item := range pending {
+			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(item.resized))
+		}
+	}()
 	for _, plan := range plans {
 		bounds, err := c.evaluateArrayBounds(plan.dimensions)
 		if err != nil {
@@ -245,7 +255,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 	return nil
 }
 
-func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
+func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultErr error) {
 	if statement == nil || (len(statement.Names) == 0 && len(statement.Targets) == 0) {
 		return ErrUnsupportedStatement
 	}
@@ -265,6 +275,11 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		previous runtime.Variant
 	}
 	plans := make([]erasePlan, 0, len(targets))
+	defer func() {
+		for _, plan := range plans {
+			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(plan.previous))
+		}
+	}()
 	seenCells := make(map[*variable]struct{}, len(targets))
 	for index, target := range targets {
 		if target == nil {
@@ -304,6 +319,11 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		cleared  runtime.Variant
 	}
 	pending := make([]pendingErase, 0, len(plans))
+	defer func() {
+		for _, item := range pending {
+			resultErr = errors.Join(resultErr, runtime.CloseOwnedObjectReferences(item.cleared))
+		}
+	}()
 	for _, plan := range plans {
 		cleared, err := plan.previous.EraseArray(plan.cell.arrayFixed)
 		if err != nil {
