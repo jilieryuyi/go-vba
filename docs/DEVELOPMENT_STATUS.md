@@ -17866,4 +17866,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Regression coverage includes matching signatures and mismatched names, types, passing modes, Optional flags, setter arity, and setter value type.
 - Current explicit limitation: default expressions are checked only for presence, not structural equivalence. The next code slice should establish a safe AST-level comparison policy and test differing defaults without evaluating either expression.
 - CI run #16499 (ID 48056852544) for the latest code commit completed with both Go 1.23 jobs failed; GitHub returned steps=null and logs_url=null. This does not establish a compile/test failure or a pass. No local test/gofmt run is available because cloning GitHub failed with DNS resolution error.
-- Plan checklist at this refresh: 1909/3050 (62.59%). This is registered-task completion only, not VBA compatibility.
+- Current plan checklist after this batch: 1912/3057 (62.54%). This is registered-task completion only, not VBA compatibility.
+
+- Documentation CI run #16502 for status commit 207dbd47584d096439f2d5dce775aab4d7ed9519 also failed both Go 1.23 jobs before exposing steps/logs; the plan and handoff commits had no associated push run returned. No validation pass is claimed.
