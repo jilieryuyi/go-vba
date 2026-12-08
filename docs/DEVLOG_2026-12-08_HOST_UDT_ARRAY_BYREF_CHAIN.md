@@ -92,3 +92,10 @@ The second invocation asserts fresh receiver/Get evaluation counts, exactly thre
 Added a table-driven regression for the Host invocation fingerprint. In addition to the existing metadata and target-location checks, it independently changes the coordinator identity, transaction domain, operation kind, module name, and procedure name; every change must produce a distinct non-empty fingerprint.
 
 This protects the idempotency key boundary: a coordinator must not treat the same caller-supplied OperationID as the same logical operation when its execution namespace or target procedure differs. The fingerprint intentionally does not include opaque adapter handles or mutable ByRef values; callers supply deterministic metadata for semantic request inputs outside the invocation identity envelope.
+
+
+## Mutation recovery cancellation boundary
+
+Fixed a write-side cancellation gap in `ReconcileHostArgumentTransactionMutation`. When a durable `Applying` receipt already exists, the Host observation can block or outlive the caller's cancellation. The executor now rechecks `ctx.Err()` immediately after the observation and before any subsequent receipt publication or `ApplyMutation` call. Cancellation leaves the durable receipt in `Applying`; a later recovery attempt must re-observe Host state before deciding whether to retry.
+
+Added `TestMutationExecutorDoesNotApplyWhenContextIsCancelledDuringObservation`, which cancels the context from inside `ObserveMutation` and verifies that no Host write is attempted and the durable receipt remains recoverable.
