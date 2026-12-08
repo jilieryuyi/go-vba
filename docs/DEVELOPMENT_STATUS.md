@@ -16533,3 +16533,15 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Inspect the rerun after jobs start; require actual `gofmt`, focused/full Go tests, race, vet, and Windows native Automation evidence before marking validation complete.
 
 ---
+
+## 2026-12-08 continuation — end-to-end COM argument index mapping
+
+- [x] Added platform-neutral integration coverage from source DispatchRequest through BuildAutomationDispatchParameters, raw puArgErr resolution, error enrichment, and wrapped diagnostic formatting.
+- [x] Covered named-argument reordering: named arguments occupy leading rgvarg slots and positional arguments follow in reverse source order.
+- [x] Covered Property Put: the assigned value is rgvarg[0] and maps to DISPID_PROPERTYPUT (-3); puArgErr=0 resolves to the property-value slot.
+- Tests: `internal/runtime/automation_argument_mapping_integration_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_COM_ARGUMENT_MAPPING_INTEGRATION.md`.
+- Commits: tests `9ab08d53f1b502ea59ed46c1272388e0df436b17`; devlog `7e5c4a702c30b41d7883a9411a965c155bca8930`.
+- [ ] Run gofmt, focused runtime tests, full `go test ./...`, race, vet, and Windows/amd64 native Automation tests. No pass is claimed.
+
+---
