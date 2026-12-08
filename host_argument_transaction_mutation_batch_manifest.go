@@ -228,7 +228,10 @@ func LookupHostArgumentTransactionMutationBatchProgress(ctx context.Context, man
 }
 
 func ReconcileHostArgumentTransactionMutationsWithManifest(ctx context.Context, manifestStore HostArgumentTransactionMutationBatchManifestStore, receiptStore HostArgumentTransactionMutationReceiptStore, request HostArgumentTransactionOperationRequest, mutations []HostArgumentTransactionMutation, adapter HostArgumentTransactionMutationAdapter) ([]HostArgumentTransactionMutationReceipt,error) {
-	if ctx==nil || isNilInterface(manifestStore) { return nil,fmt.Errorf("%w: context and batch manifest store are required",ErrInvalidHostArgumentTransaction) }
+	if ctx==nil || isNilInterface(manifestStore) || isNilInterface(receiptStore) || isNilInterface(adapter) {
+		return nil,fmt.Errorf("%w: context, manifest store, receipt store, and mutation adapter are required",ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil { return nil, err }
 	manifest,err:=NewHostArgumentTransactionMutationBatchManifest(request,mutations)
 	if err!=nil { return nil,err }
 	existing,loadErr:=manifestStore.LoadBatchManifest(ctx,request)
