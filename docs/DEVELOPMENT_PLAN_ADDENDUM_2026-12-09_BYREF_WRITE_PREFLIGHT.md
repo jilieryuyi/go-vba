@@ -7,5 +7,7 @@ Date: 2026-12-09
 - [x] Reject Environment Const cells before publication.
 - [x] Test that an earlier mutable variable remains unchanged when a later destination is Const.
 - [x] Add panic containment and validator rejection tests; legacy adapters remain compatible because the capability is optional.
-- [x] Add typed conversion failure and compensation tests through real Environment cells.
+- [x] Add typed conversion failure preflight tests through real Environment cells; retain generic runtime compensation coverage.
 - [ ] Audit all variable/proxy mutation and cleanup paths before introducing shared synchronization/revisions.
+
+- [x] Make the optional write validator value-aware and reuse the Environment's pure assignment preparation path.
