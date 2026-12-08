@@ -6929,3 +6929,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add stale-epoch rejection and same-epoch idempotency contract regressions.
 - [ ] Validate the contract against concrete Office/Host adapters when integration implementations are introduced.
 - [ ] Run focused and full Go test suites on functioning CI runners.
+
+
+## 2026-12-08 — mutation/receipt handoff regressions
+
+- [x] Verify delayed epoch-1 Host mutation is rejected after epoch 2 has been accepted.
+- [x] Verify delayed epoch-1 receipt publication is rejected when it starts after epoch-2 lease acquisition.
+- [ ] Design cross-store serialization if receipt publication itself must be linearizable with lease acquisition; current preflight validation does not close that TOCTOU window.
+- [ ] Run focused and full Go suites on functioning CI runners.
