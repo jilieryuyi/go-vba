@@ -63,3 +63,5 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Added `TestEnvironmentDispatchReferenceWritePreflightDoesNotInvokeProxyWriter`: value-aware preflight runs the shared assignment checks but does not invoke a variable's `writeValue` proxy callback. The callback is invoked exactly once when the actual reference write occurs.
 - This preserves the separation between deterministic validation/coercion and potentially side-effecting proxy/host mutation callbacks.
+
+- Workflow run `48113325805`, associated with the proxy side-effect test commit `9041bcf76a705c40369aa7b34af1d87e6500ef56`, again reports both Linux and Windows jobs failed with no step summaries. This continues the same runner-startup failure pattern; logs and actual test outcomes remain unavailable. The final test-message cleanup is commit `856f0a1fcf6212dcbb9e09da3785cbbd5196681d`; no run was returned for that commit when queried.
