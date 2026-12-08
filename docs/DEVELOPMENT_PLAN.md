@@ -7220,3 +7220,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover Frame and persistent LValue cleanup callbacks registering earlier-phase work.
 - [ ] Consider replacing repeated queue-length gates with an explicit teardown phase/dependency epoch if tests expose gaps.
 - [ ] Run focused and full Go 1.23 Linux/Windows suites with actionable logs.
+
+
+## 2026-12-09 — P10-15 Enumerator/Transaction callback handoff
+
+- [x] Cover Enumerator cleanup callback registering new Host Lease work after the Host phase drained.
+- [x] Cover rejected Host transaction cleanup callback registering new Host Lease work.
+- [x] Verify both callbacks preserve the project environment and context until the next Close drains Host work.
+- [ ] Cover Clone cleanup callbacks registering Host/Enumerator/Transaction work.
+- [ ] Cover Frame and persistent LValue cleanup callbacks registering earlier-phase work.
+- [ ] Obtain actionable Go 1.23 Linux/Windows test results.
