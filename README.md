@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Mutation and receipt handoff fencing](docs/DEVLOG_2026-12-08_MUTATION_RECEIPT_HANDOFF_FENCING.md) | Delayed Host mutation and receipt rejection after owner handoff |
+
 | [Fenced Host adapter contract](docs/DEVLOG_2026-12-08_FENCED_ADAPTER_CONTRACT.md) | Lease-backed Host writes without an unfenced ApplyMutation requirement |
 
 | [Host-boundary recovery fencing](docs/DEVLOG_2026-12-08_HOST_BOUNDARY_FENCING.md) | Pass lease token and epoch to the Host mutation boundary |
