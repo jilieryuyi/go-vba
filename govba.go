@@ -1235,6 +1235,27 @@ func NewSession() *Session {
 	}
 }
 
+// HostByRefRecoveryStats returns a point-in-time aggregate of retained
+// compensation work across class instances owned by this Session. The Session
+// must not be executing concurrently; Session is not safe for concurrent use.
+func (s *Session) HostByRefRecoveryStats() HostByRefContextRecoveryStats {
+	if s == nil || s.context == nil {
+		return HostByRefContextRecoveryStats{}
+	}
+	return s.context.HostByRefRecoveryStats()
+}
+
+// RetryHostByRefCompensations retries retained Host ByRef restores across all
+// class instances owned by this Session. It may be called after a failed Close
+// to complete recovery before retrying Session teardown. The Session must not
+// be executing or closing concurrently.
+func (s *Session) RetryHostByRefCompensations() error {
+	if s == nil || s.context == nil {
+		return fmt.Errorf("govba: nil session")
+	}
+	return s.context.RetryHostByRefCompensations()
+}
+
 // RecordLastDllError records the native last-error value from the most recent
 // host DLL invocation. Call it immediately after the native call so another
 // operating-system call cannot overwrite the thread-local error value. VBA
