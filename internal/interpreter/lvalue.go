@@ -294,7 +294,7 @@ func (r *defaultMemberCellArgumentReference) Write(value runtime.Variant) error 
 
 func (r *defaultMemberCellArgumentReference) ArgumentReferenceIdentity() string {
 	if r == nil || r.cell == nil { return "" }
-	return fmt.Sprintf("default-member-cell:%p", r.cell.storageIdentity())
+	return fmt.Sprintf("default-member-cell:%T:%#v", r.cell.storageIdentity(), r.cell.storageIdentity())
 }
 
 // evaluateDefaultMemberArguments evaluates each index exactly once and keeps a
@@ -342,12 +342,12 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 	if context == nil {
 		return nil, ErrEvaluationContextClosed
 	}
-	evaluated, values, err := context.evaluateDefaultMemberArguments(arguments)
+	evaluated, _, err := context.evaluateDefaultMemberArguments(arguments)
 	if err != nil {
 		return nil, err
 	}
 	for i := range evaluated { if evaluated[i].Name == "" && arguments[i] != nil { evaluated[i].Name = arguments[i].Name } }
-	values = make([]runtime.Variant, len(evaluated))
+	values := make([]runtime.Variant, len(evaluated))
 	identityArguments := make([]semantic.ExternalArgument, len(evaluated))
 	for i, argument := range evaluated {
 		values[i] = argument.Value
