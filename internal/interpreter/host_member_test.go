@@ -5674,3 +5674,70 @@ func TestHostDefaultMemberByRefRefreshesAfterParentUDTArrayElementReplacement(t 
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+// partialWriteFailingDefaultMemberHost models a Host callback that performs
+// an externally visible ByRef write and then fails before processing the
+// remaining arguments. Such callback effects are not implicitly reversible.
+type partialWriteFailingDefaultMemberHost struct {
+	defaultMemberLValueHost
+	failure error
+}
+
+func (o *partialWriteFailingDefaultMemberHost) InvokeDefaultWithArgumentReferences(arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	o.getCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	if len(arguments) < 2 || arguments[0].Reference == nil || arguments[1].Reference == nil {
+		return runtime.Variant{}, fmt.Errorf("expected two live ByRef arguments")
+	}
+	first, err := arguments[0].Reference.Read()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	number, err := first.Int64()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if err := arguments[0].Reference.Write(runtime.Long(number + 10)); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Variant{}, o.failure
+}
+
+func TestHostDefaultMemberPartialByRefWritesRemainVisibleAfterHostFailure(t *testing.T) {
+	cause := errors.New("Office callback failed after first write")
+	hostFailure := runtime.NewHostError(4605, "Document is locked", "Office.Document.Update", "office-help.chm", 88, cause)
+	host := &partialWriteFailingDefaultMemberHost{
+		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(12)},
+		failure: hostFailure,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("first", runtime.Long(7)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("second", runtime.Long(20)); err != nil { t.Fatal(err) }
+
+	err := ctx.Execute(parseStatementsForContext("obj(first, second)"))
+	if !errors.Is(err, cause) {
+		t.Fatalf("Host invocation error = %v, want original callback cause", err)
+	}
+	var mapped *runtime.RuntimeError
+	if !errors.As(err, &mapped) || mapped == nil {
+		t.Fatalf("Host failure did not retain mapped VBA error metadata: %v", err)
+	}
+	if mapped.Number != 4605 || mapped.Description != "Document is locked" ||
+		mapped.Source != "Office.Document.Update" || mapped.HelpFile != "office-help.chm" || mapped.HelpContext != 88 {
+		t.Fatalf("mapped Host error metadata = %#v, want original Host metadata", mapped)
+	}
+	first, err := ctx.Resolve("first")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := first.Int64(); valueErr != nil || got != 17 {
+		t.Fatalf("first argument after partial Host write = %v (%v), want 17", first, valueErr)
+	}
+	second, err := ctx.Resolve("second")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := second.Int64(); valueErr != nil || got != 20 {
+		t.Fatalf("second argument after Host failure = %v (%v), want unchanged 20", second, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
+}
