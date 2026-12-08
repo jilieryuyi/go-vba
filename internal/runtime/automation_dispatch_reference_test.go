@@ -1049,6 +1049,7 @@ type snapshotOnlyLeaseDispatchReference struct {
 	revision uint64
 	writes int
 	closes int
+	bumpRevisionOnBegin bool
 }
 
 type snapshotOnlyLeaseDispatchReferenceLease struct {
@@ -1071,6 +1072,10 @@ func (r *snapshotOnlyLeaseDispatchReference) ReadDispatchReferenceSnapshot() (Va
 	return r.value.Clone(), r.revision, nil
 }
 func (r *snapshotOnlyLeaseDispatchReference) BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error) {
+	if r.bumpRevisionOnBegin {
+		r.revision++
+		r.value = Long(33)
+	}
 	return &snapshotOnlyLeaseDispatchReferenceLease{reference:r}, nil
 }
 func (l *snapshotOnlyLeaseDispatchReferenceLease) DispatchReferenceVersion() (uint64, error) {
