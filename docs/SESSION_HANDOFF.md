@@ -2000,3 +2000,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `8fea0792d6fa2c32e70fb8edd0077c6335e9d3fa`; devlog `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF_FAILURE.md`.
 - No workflow run was visible immediately after the commit lookup; no local toolchain validation. Do not claim formatting/build/test/race/vet/Windows suite passed.
 - Next: verify Actions and add reference/snapshot cleanup coverage on dispatch failure; then UDT field and array-element ByRef capture; then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — default-member ByRef UDT storage (2026-12-08)
+
+- Added regression for forwarding `record.Count` and repeated `record.Items(0)` through a Host default-member call. It checks live references, duplicate array-element identity, scalar UDT writeback, and aliased UDT array-field element writeback.
+- Commit: `c6ed90a52143029503cad10a904013d46b145e2f`; devlog `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_UDT_STORAGE.md`.
+- No workflow run was visible immediately after commit lookup; no local Go toolchain validation. Do not claim formatting/build/tests passed.
+- Next: cover multi-level nested UDT parent writeback (e.g. `invoice.Item.Values(0)`), Host invocation failure cleanup after captured references, then combined WAL/manifest/receipt recovery.
