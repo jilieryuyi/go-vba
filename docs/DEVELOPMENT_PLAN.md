@@ -6962,3 +6962,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Document terminal Conflict as fail-closed pending explicit repair workflow.
 - [ ] Add combined WAL + manifest + receipt restart/reconstruction tests.
 - [ ] Run focused and full Go suites on functioning runners.
+
+
+## 2026-12-08 — UDT array element receiver in Host default-member ByRef
+
+- [x] Resolve a visible UDT array element used as a member receiver as one stable l-value when capturing Host default-member ByRef arguments.
+- [x] Add a source-level regression proving `obj(records(0).Value)` forwards a live reference and mutates the original UDT array element.
+- [ ] Execute the focused interpreter regression and full Go 1.23 Linux/Windows suites on functioning runners; inspect formatting, test, and vet results.
+- [ ] Extend coverage to multidimensional UDT array receivers, nested array fields, and receiver replacement during Host dispatch.
