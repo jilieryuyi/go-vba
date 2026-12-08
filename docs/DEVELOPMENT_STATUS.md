@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — caller recovery across nested Host handler failure
+
+- Added `TestHostDefaultMemberHandlerFailurePropagatesToCallerHandlerAcrossProcedureFrames` in `internal/interpreter/host_member_test.go`.
+- The Host default-member callback partially writes the first ByRef argument and then returns a typed Host error.
+- The callee's `On Error GoTo` handler raises a second typed VBA error; the caller's independent handler catches that secondary error and resumes at the statement following the failed call.
+- Assertions cover the visible partial write, untouched second argument, caller continuation, and secondary Err number/description/source.
+- Test commit: `1db95c26a7b71352dcb7deb914ed3d515130a2b1`.
+- Execution remains unverified until a Go 1.23 runner executes the job steps; recent Actions jobs have failed before producing any steps/logs.
+
+---
+
 ## 2026-12-09 continuation — Failure inside active handler after partial Host ByRef write
 
 - Added `TestHostDefaultMemberPartialByRefFailureInsideHandlerDoesNotReenterAndPreservesPrimaryErr` in `internal/interpreter/host_member_test.go`.
