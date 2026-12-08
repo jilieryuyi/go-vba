@@ -29,6 +29,7 @@ var nextEnvironmentDispatchOrder atomic.Uint64
 type Environment struct {
 	dispatchOrder       uint64
 	dispatchMu          sync.RWMutex
+	lvalueCleanupMu     sync.Mutex
 	values              map[string]*variable
 	order               []*variable
 	parent              *Environment
@@ -747,6 +748,7 @@ func (e *Environment) Close() error {
 	// iterating it backwards can overwrite entries that have not yet been
 	// visited, causing successful snapshots to be skipped or failed ones
 	// to be retried twice in the same Close call.
+	e.lvalueCleanupMu.Lock()
 	lvalueBatch := e.lvalueCleanup
 	lvalueTokenBatch := e.lvalueCleanupTokens
 	e.lvalueCleanup = nil
@@ -754,6 +756,7 @@ func (e *Environment) Close() error {
 	if e.cleanupDependencies == nil {
 		e.cleanupDependencies = NewCleanupDependencyRegistry()
 	}
+	e.lvalueCleanupMu.Unlock()
 	// Older producers still append Variants directly. Assign stable tokens
 	// before detaching the batch so each individual snapshot has an identity
 	// throughout failure and retry, without changing those producer APIs.
@@ -787,8 +790,10 @@ func (e *Environment) Close() error {
 		pendingLValues[left], pendingLValues[right] = pendingLValues[right], pendingLValues[left]
 		pendingLValueTokens[left], pendingLValueTokens[right] = pendingLValueTokens[right], pendingLValueTokens[left]
 	}
+	e.lvalueCleanupMu.Lock()
 	e.lvalueCleanup = append(pendingLValues, e.lvalueCleanup...)
 	e.lvalueCleanupTokens = append(pendingLValueTokens, e.lvalueCleanupTokens...)
+	e.lvalueCleanupMu.Unlock()
 	return result
 }
 
@@ -818,6 +823,8 @@ func (e *Environment) retainLValueSnapshots(values []runtime.Variant, registry *
 	if e.closed || e.closing {
 		return ErrEnvironmentClosing
 	}
+	e.lvalueCleanupMu.Lock()
+	defer e.lvalueCleanupMu.Unlock()
 	if e.cleanupDependencies == nil {
 		if registry != nil {
 			e.cleanupDependencies = registry
