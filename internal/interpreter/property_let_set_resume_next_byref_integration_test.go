@@ -311,3 +311,91 @@ func TestPropertySetNestedDuplicateByRefIndicesResumeNextKeepsAssignedObjectIsol
 		t.Fatal("caller Resume Next handler state leaked after duplicate-alias Property Set failure")
 	}
 }
+
+
+// Parentheses around the first indexed actual force a temporary slot. The
+// second actual remains a true ByRef alias; nested forwarding must preserve
+// that distinction rather than accidentally merging the two locations.
+func TestPropertySetNestedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	forwarders := &ast.Module{
+		Name: "ParenthesizedPropertySetForwarders",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateParenthesizedAndAliasedThenFail", ast.SubProcedure, []*ast.Parameter{
+				{Name: "temporary", Type: longType, Passing: ast.ByRef},
+				{Name: "actual", Type: longType, Passing: ast.ByRef},
+			}, nil,
+				"temporary = temporary + 1\n"+
+					"actual = actual + 10\n"+
+					"Err.Raise 785, \"property.set.parenthesized.alias\", \"Parenthesized alias boundary failed\""),
+		},
+	}
+	if err := ctx.RegisterModule(forwarders); err != nil {
+		t.Fatalf("register parenthesized Property Set forwarder: %v", err)
+	}
+	class := &ast.Module{
+		Name: "ParenthesizedPropertySetHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{
+					{Name: "temporary", Type: longType, Passing: ast.ByRef},
+					{Name: "actual", Type: longType, Passing: ast.ByRef},
+					{Name: "newValue", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("MutateParenthesizedAndAliasedThenFail temporary, actual"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(class); err != nil {
+		t.Fatalf("register Property Set class: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New ParenthesizedPropertySetHolder"))
+	if err != nil {
+		t.Fatalf("create Property Set holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sharedIndex", runtime.Long(5)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sourceObject", runtime.ObjectValue(&testHostObject{})); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n"+
+			"Set holder.Child((sharedIndex), sharedIndex) = sourceObject\n"+
+			"capturedError = Err.Number\n"+
+			"sharedIndex = sharedIndex + 100",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle parenthesized Property Set error: %v", err)
+	}
+	shared, err := ctx.Evaluate(parseExpressionForContext("sharedIndex"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := shared.Int64(); valueErr != nil || got != 115 {
+		t.Fatalf("sharedIndex = %v (%v), want 115; only the unparenthesized second actual may write through", shared, valueErr)
+	}
+	captured, err := ctx.Evaluate(parseExpressionForContext("capturedError"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := captured.Int64(); valueErr != nil || got != 785 {
+		t.Fatalf("capturedError = %v (%v), want 785", captured, valueErr)
+	}
+	assertErrMetadata(t, ctx, 785, "Parenthesized alias boundary failed", "property.set.parenthesized.alias")
+	assertProcedureFrameRestored(t, ctx)
+	if ctx.handlerActive || ctx.resumeState.handlerActive {
+		t.Fatal("caller Resume Next handler state leaked after parenthesized Property Set failure")
+	}
+}
