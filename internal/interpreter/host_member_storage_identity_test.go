@@ -62,6 +62,19 @@ func TestExternalPropertyReferenceIdentityFallsBackWithoutHostIdentity(t *testin
 	}
 }
 
+type panickingHostIdentityObject []int
+
+func (panickingHostIdentityObject) HostObjectIdentity() string {
+	panic("host identity callback failed")
+}
+
+func TestExternalPropertyReferenceIdentityContainsHostIdentityPanic(t *testing.T) {
+	receiver := runtime.Object(panickingHostIdentityObject{1, 2, 3})
+	if identity := externalPropertyReferenceIdentity(receiver, nil, "Item", nil); identity != nil {
+		t.Fatalf("identity after HostObjectIdentity panic = %#v, want nil fallback", identity)
+	}
+}
+
 type sliceHostMember []int
 
 func (sliceHostMember) HostObjectIdentity() string { return "slice-host-member-unique" }
