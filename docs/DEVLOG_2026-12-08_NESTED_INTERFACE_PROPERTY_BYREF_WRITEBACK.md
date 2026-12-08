@@ -22,3 +22,10 @@ Extend this coverage to accessor error/unwind paths only after checking existing
 Extended the integration regression to exercise a completed interface replacement followed by a later nested procedure error. `ForwardReplaceInterfaceChild` forwards the Property Get-backed ByRef reference to `ReplaceThenFailInterfaceChild`; that procedure performs the replacement and then raises an unresolved-call error. The caller handles the error with `On Error Resume Next`, captures `Err.Number`, and continues. The test then checks that `holder.Child` still resolves to `SecondByRefPropertyChild`, the error was observable, execution continued, and procedure frames were restored.
 
 This is intentionally an error-after-mutation scenario, not a binding failure. Existing ByRef error-semantics tests establish that completed writes are not rolled back merely because a later statement fails. This regression checks that the property write-back location survives the additional forwarding/unwind layers.
+## Indexed Property ByRef lease across an intermediate frame
+
+Extended `TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds` in `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`. The indexed property expression is now passed to an intermediate `ForwardTarget` procedure as ByRef, then forwarded to the deepest `MutateThenPanic` procedure. The deepest procedure mutates the property and panics.
+
+The existing ownership assertions remain in place: all retained snapshots except the deliberately failing lease must be released during unwind; the failed Release is retried by `Context.Close`; the source object slot remains owned until context teardown; and the original panic payload and interpreter frame restoration are preserved. This exercises the cleanup obligation across one additional ByRef activation without changing the expected ownership contract.
+
+Validation remains unconfirmed: no local Go toolchain execution is available in this editing pass.
