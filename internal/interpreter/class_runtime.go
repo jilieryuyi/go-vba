@@ -84,6 +84,8 @@ type HostByRefCompensationTask struct {
 	Status HostByRefCompensationStatus
 	// LastError is the most recent failed compensation attempt, if any.
 	LastError string
+	// Attempts counts compensation callback invocations, including the initial rollback.
+	Attempts uint64
 }
 
 type hostByRefRecovery struct {
@@ -93,6 +95,7 @@ type hostByRefRecovery struct {
 	original runtime.Variant
 	status HostByRefCompensationStatus
 	lastError string
+	attempts uint64
 }
 
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
@@ -117,7 +120,7 @@ func (o *classInstance) HostByRefCompensationTasks() []HostByRefCompensationTask
 	for _, item := range o.pendingByRefRecovery {
 		if item == nil { continue }
 		tasks = append(tasks, HostByRefCompensationTask{
-			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status, LastError: item.lastError,
+			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status, LastError: item.lastError, Attempts: item.attempts,
 		})
 	}
 	return tasks
@@ -204,6 +207,9 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		if item == nil { continue }
 		currentItem = item
 		currentArgumentIndex = item.argumentIndex
+		o.byRefRecoveryMu.Lock()
+		item.attempts++
+		o.byRefRecoveryMu.Unlock()
 		if err := item.reference.Write(item.original.Clone()); err != nil {
 			o.byRefRecoveryMu.Lock()
 			item.status = HostByRefCompensationFailed
@@ -2405,6 +2411,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						reference: target.reference,
 						original: target.original.Clone(),
 						lastError: restoreErr.Error(),
+						attempts: 1,
 					})
 				}
 			}
