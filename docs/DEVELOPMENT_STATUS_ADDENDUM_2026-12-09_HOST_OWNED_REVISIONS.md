@@ -28,8 +28,22 @@ The test Host object now implements the provider. A regression test mutates a pr
 
 The Automation reference snapshot/version and write-lease version paths use the Host-owned revision through the variable's unified revision reader.
 
+## Argument-aware member locations
+
+Added the optional `runtime.HostMemberLocationRevisionProvider` contract:
+
+```go
+type HostMemberLocationRevisionProvider interface {
+    HostMemberLocationRevision(memberName string, arguments []NamedArgument) (uint64, error)
+}
+```
+
+The interpreter binds detached, evaluated argument snapshots to indexed and default-member proxy cells. Named argument names are preserved, so distinct indexed locations can expose independent versions. This provider takes precedence over the simpler member-name-only provider. Existing adapters remain source-compatible.
+
+The new regression test verifies that two named indexed locations return distinct revisions and that mutating the caller argument slice after proxy creation does not alter the captured location.
+
 ## Limits
 
-This initial contract covers simple Host member properties. Indexed/default member providers need an argument-aware storage identity/revision contract; they are not covered by this member-name-only interface. Host adapters must opt in explicitly. Existing adapters remain source-compatible.
+The provider is an opt-in contract. Host implementations must synchronize their revision reads with Host mutations; GoVBA cannot make an unsynchronized Host object safe. External Type Library property proxies and nested host proxy chains still need explicit coverage against this argument-aware contract.
 
 No local Go test, race-detector, or Windows Automation execution is available in this session. CI must be inspected before claiming verification.
