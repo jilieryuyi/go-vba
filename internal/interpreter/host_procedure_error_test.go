@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestHostArgumentWriteErrorExposesPrimaryAndRollbackCauses(t *testing.T) {
@@ -89,5 +90,38 @@ func TestHostProcedureUsesSharedDeclarationValidation(t *testing.T) {
 	)
 	if !errors.Is(err, ErrUnsupportedArgument) {
 		t.Fatalf("Host invocation error = %v, want ErrUnsupportedArgument", err)
+	}
+}
+
+
+func TestMapExecutionErrorKeepsTransactionPrimaryVBAErrorAheadOfCleanupHostError(t *testing.T) {
+	primaryCause := errors.New("VBA procedure evaluation failed")
+	cleanupCause := errors.New("Office Close failed")
+	primary := &runtime.RuntimeError{
+		Number: 728,
+		Description: "primary VBA failure",
+		Cause: primaryCause,
+	}
+	cleanup := runtime.NewHostError(91, "cleanup Host failure", "Office.Workbook.Close", "", 0, cleanupCause)
+	transactionErr := &HostArgumentTransactionError{
+		Outcome: HostArgumentTransactionOutcome{
+			PrimaryError: primary,
+			RollbackError: cleanup,
+		},
+	}
+
+	mapped := MapExecutionError(transactionErr)
+	if mapped == nil || mapped.Number != 728 || mapped.Description != "primary VBA failure" {
+		t.Fatalf("mapped transaction error = %#v; want primary VBA metadata", mapped)
+	}
+	for _, cause := range []error{primaryCause, cleanupCause, primary, cleanup} {
+		if !errors.Is(mapped, cause) {
+			t.Errorf("mapped transaction error lost cause %v", cause)
+		}
+	}
+	var cleanupHost *runtime.HostError
+	if !errors.As(mapped, &cleanupHost) || cleanupHost == nil ||
+		cleanupHost.Source != "Office.Workbook.Close" {
+		t.Fatalf("cleanup HostError should remain discoverable: %#v", cleanupHost)
 	}
 }
