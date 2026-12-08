@@ -5942,3 +5942,12 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [ ] Add a true child-process executor race (not only goroutine contention) and exercise divergent Host observations / external writers.
 - [ ] Define and test the Host adapter idempotency key contract using the stable tuple (DomainIdentity, OperationID, Fingerprint, Sequence); exactly-once external effects still require Host-side conditional/idempotent support.
 - [ ] Obtain actual Go 1.23 Linux and Windows test, race, vet, and native Automation results; recent Actions jobs complete without executable step details.
+
+
+## 2026-12-08 continuation — stable Host idempotency identity
+
+- [x] Expose a deterministic, domain-separated SHA-256 idempotency key derived from DomainIdentity, OperationID, request Fingerprint, and mutation Sequence.
+- [x] Use length-prefixed identity fields and a fixed-width big-endian sequence to avoid ambiguous concatenation.
+- [x] Add regressions for determinism, operation/sequence scoping, and rejection of sequence zero.
+- [ ] Require Host adapters to pass this key to a Host-side deduplication/conditional mutation mechanism; the key alone cannot guarantee exactly-once effects.
+- [ ] Execute focused and full tests, race tests, vet, and Windows native Automation on actual Go 1.23 runners.
