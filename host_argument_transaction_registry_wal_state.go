@@ -56,6 +56,11 @@ func validateHostArgumentTransactionWALTransition(previous, next HostArgumentTra
 		return nil
 	}
 	if previous.State == next.State {
+		withoutEpoch := next
+		withoutEpoch.RecoveryFencingEpoch = previous.RecoveryFencingEpoch
+		if withoutEpoch == previous && next.RecoveryFencingEpoch > previous.RecoveryFencingEpoch {
+			return nil // The only permitted same-state metadata update is a monotonic owner-epoch advance.
+		}
 		return fmt.Errorf("state %q changed metadata without a state transition", previous.State)
 	}
 	if !validHostArgumentTransactionTransition(previous.State, next.State) &&
