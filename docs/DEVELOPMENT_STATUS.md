@@ -1,3 +1,11 @@
+## 2026-12-08 continuation — Public outcome API compile fix
+
+- Added the missing standard-library `errors` import required by the newly exported `ErrHostMemberWriteOutcomeUnknown` sentinel.
+- Fix commit: `675da7e7ac1dbf413632a28d0f9be6031d9da865`.
+- The preceding Actions runs still fail before runner steps are available, so the source and tests remain unverified by CI.
+
+---
+
 ## 2026-12-08 continuation — Public Host Property Set outcome capability
 
 - Added the optional public API interface `govba.HostMemberSetOutcome`; existing `HostObject` implementations remain source-compatible.
