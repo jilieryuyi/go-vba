@@ -1,3 +1,16 @@
+## 2026-12-09 continuation — Same-Environment multi-argument ByRef batch lease
+
+- Added optional Runtime capabilities `DispatchReferenceWriteBatchProvider` and `DispatchReferenceWriteBatchLease`. References that share one comparable storage-domain identity can now acquire one exclusive lease for the complete write set.
+- Environment-backed references use the declaring Environment pointer as the storage-domain identity. The batch lease validates that every destination belongs to that Environment, then holds its dispatch lock once for the full operation.
+- Runtime stages and validates all final values first, acquires the shared batch lease, checks every captured revision under that lease before the first mutation, then publishes each distinct storage binding.
+- If a write fails after publication begins, the batch path restores attempted destinations in reverse order while the lease is still held. Failed restorations remain in the existing retryable compensation queue.
+- Added interpreter regressions for multi-variable batch writeback, stale destination rejection before any mutation, and failed batch write compensation/retry.
+- This is a storage-domain transaction boundary for references that opt into the batch capability; it is not a global transaction across different Environments or arbitrary legacy Host references. General Environment operations remain outside this concurrency guarantee.
+- Runtime implementation: `d5acf66`, `ba15765`, `043cbe0`, `d30c77d`; interpreter implementation: `85487db`; tests: `44ad485`, `c80b056`, `ac5f87e`, `830239b`.
+- Formatting, compilation, focused/full tests, race tests, and native Windows Automation remain unverified.
+
+---
+
 ## 2026-12-09 continuation — Environment dispatch Revision / Snapshot
 
 - Added a monotonic atomic dispatch revision to each interpreter variable storage cell. The revision advances after assignment validation and before invoking storage/proxy callbacks, conservatively invalidating earlier snapshots even when a callback reports an error after a possible partial mutation.
