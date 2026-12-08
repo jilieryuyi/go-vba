@@ -2395,3 +2395,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This is live task metadata, not a durable audit log: successful tasks leave the queue, and counts are not persisted across process restarts.
 - Implementation: `d7ccd72c1f31ad17cbe4b93e0f3655f028ba48ee`; tests: `f2312f104d3e8130647ba8cf672c6094a988cf5c`, `b4be82ae5ac30ac23d81712438a9155703cb069f`; devlog: `eeeb3bdcc1fecc1551c9c05a8f8d702e02ab19df`.
 - Validation remains pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — ByRef failure classification (2026-12-09)
+
+- Added `HostByRefCompensationFailureKind` to task snapshots, with zero-value `none`, `write_error`, and `panic` classifications.
+- Initial rollback callback errors and explicit retry callback errors are classified as `write_error`; a panic during explicit retry is classified as `panic`, indicating an uncertain external outcome that may require reconciliation before retry.
+- The public package re-exports the type and constants. Consumers should branch on the typed classification, not parse `LastError`.
+- Existing failure classification remains visible while a task is pending/retrying; the latest unsuccessful attempt replaces it. Successful tasks leave the live queue. This is not a durable audit log and does not replace the existing WAL/Operation Registry.
+- Implementation: `35ee9cc7e0f92660711bfaec7548c249375c0346`; public API: `d43603962efd7dbf8bad1652ff6b99922c8cdc07`; tests: `b3987e14c0c0849691f1ac6d18072a47f326a38c`; devlog: `5bcf8deba46f4ed8d7c31ee8757811e91be1edf2`.
+- Validation remains pending a functioning Go 1.23 CI runner.
