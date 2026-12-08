@@ -800,6 +800,11 @@ func (e *Environment) retainLValueSnapshot(value runtime.Variant) error {
 	if e == nil {
 		return ErrEnvironmentClosing
 	}
+	// Hold a read lease while registering and attaching the obligation. Close
+	// uses TryLock, so it rejects teardown rather than racing a partially
+	// appended Variant/token pair or deadlocking a reentrant Host callback.
+	e.dispatchMu.RLock()
+	defer e.dispatchMu.RUnlock()
 	if e.closed || e.closing {
 		return ErrEnvironmentClosing
 	}
