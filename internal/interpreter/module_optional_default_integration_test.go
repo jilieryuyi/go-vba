@@ -330,3 +330,55 @@ func TestNamedOmittedOptionalDefaultBindsAfterExplicitArgumentEvaluation(t *test
 		t.Fatalf("explicit argument side effect = %v, %v; want 1", sequence, convErr)
 	}
 }
+
+
+// A named omission follows the same local-default rule as an empty
+// positional slot: an Optional ByRef parameter with a declared default has
+// no caller storage to alias. Supplying the same parameter by name must,
+ // however, retain normal ByRef write-back.
+func TestNamedOmittedOptionalByRefDefaultIsLocalAndNamedSupplyAliases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{Declarations: []ast.Declaration{
+		procedure("IncrementOptionalNamed", ast.FunctionProcedure, []*ast.Parameter{{
+			Name: "value", Type: longType, Passing: ast.ByRef,
+			Optional: true, Default: parseExpressionForContext("5"),
+		}}, longType, "value = value + 1\nIncrementOptionalNamed = value"),
+	}}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(20)); err != nil {
+		t.Fatal(err)
+	}
+
+	omitted, err := ctx.Evaluate(parseExpressionForContext("IncrementOptionalNamed(value:=)"))
+	if err != nil {
+		t.Fatalf("call with named omitted Optional ByRef: %v", err)
+	}
+	if got, convErr := omitted.Int64(); convErr != nil || got != 6 {
+		t.Fatalf("named omitted result = %v (%v), want local default incremented to 6", omitted, convErr)
+	}
+	counter, err := ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := counter.Int64(); convErr != nil || got != 20 {
+		t.Fatalf("caller counter after named omission = %v (%v), want unchanged 20", counter, convErr)
+	}
+
+	supplied, err := ctx.Evaluate(parseExpressionForContext("IncrementOptionalNamed(value:=counter)"))
+	if err != nil {
+		t.Fatalf("call with named supplied Optional ByRef: %v", err)
+	}
+	if got, convErr := supplied.Int64(); convErr != nil || got != 21 {
+		t.Fatalf("named supplied result = %v (%v), want 21", supplied, convErr)
+	}
+	counter, err = ctx.Resolve("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, convErr := counter.Int64(); convErr != nil || got != 21 {
+		t.Fatalf("caller counter after named ByRef supply = %v (%v), want 21", counter, convErr)
+	}
+}
