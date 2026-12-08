@@ -137,3 +137,27 @@ func TestFileMutationReceiptStoreRejectsMissingVersionInJournal(t *testing.T) {
 		t.Fatalf("journal gap error = %v, want receipt corrupt", err)
 	}
 }
+
+func TestFileMutationReceiptStoreRejectsFencingEpochRegression(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "receipt-fencing-epoch-regression")
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	after, _ := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	first := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	first.RecoveryFencingEpoch = 7
+	if err := store.Save(context.Background(), request, first); err != nil { t.Fatal(err) }
+	stale := first
+	stale.RecoveryFencingEpoch = 6
+	stale.ObservedState = &after
+	if err := store.Save(context.Background(), request, stale); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptConflict) {
+		t.Fatalf("lower epoch Save error=%v; want receipt conflict", err)
+	}
+	newOwner := first
+	newOwner.RecoveryFencingEpoch = 8
+	newOwner.ObservedState = &after
+	if err := store.Save(context.Background(), request, newOwner); err != nil { t.Fatalf("higher epoch should advance Applying receipt: %v", err) }
+	got, err := store.Load(context.Background(), request, 1)
+	if err != nil { t.Fatal(err) }
+	if got.RecoveryFencingEpoch != 8 { t.Fatalf("persisted epoch=%d; want 8", got.RecoveryFencingEpoch) }
+}
