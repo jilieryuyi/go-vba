@@ -17436,3 +17436,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Added `internal/interpreter/context_close_new_cleanup_order_test.go` (final test-source commit `a9403e8d34972f26e7815e9d9b399e7416a8a9c4`). A cleanup callback registers a new Host cleanup while Close processes a detached batch, while an older obligation fails. The test checks that the older failed callback is retried before the newly registered callback, that neither is lost, and that the context closes only after both complete.
 - Test source is committed but has not been compiled or executed in this session.
+- CI for Context.Close cleanup-order regression commit `a9403e8d34972f26e7815e9d9b399e7416a8a9c4`: Actions run #16208 (`48028964311`) completed with failure; both Go 1.23 and Windows Automation jobs expose no steps or logs. No source-level test outcome is available.
+- Current checklist ratio: 1806/2896 = 62.36%; checklist bookkeeping only, not VBA compatibility.
