@@ -61,3 +61,20 @@ func TestExternalPropertyReferenceIdentityFallsBackWithoutHostIdentity(t *testin
 		t.Fatalf("non-comparable receiver identity = %#v, want nil fallback", identity)
 	}
 }
+
+type sliceHostMember []int
+
+func (sliceHostMember) HostObjectIdentity() string { return "slice-host-member-unique" }
+func (sliceHostMember) ReadMember(string) (runtime.Variant, error) { return runtime.Variant{}, nil }
+func (sliceHostMember) LetMember(string, runtime.Variant) error { return nil }
+
+func TestHostMemberCellUsesExplicitNonComparableObjectIdentity(t *testing.T) {
+	object := runtime.Object(sliceHostMember{1, 2})
+	first, err := hostMemberCell(nil, object, "Value")
+	if err != nil { t.Fatal(err) }
+	repeated, err := hostMemberCell(nil, object, "value")
+	if err != nil { t.Fatal(err) }
+	if first.referenceIdentity == nil || first.referenceIdentity != repeated.referenceIdentity {
+		t.Fatalf("Host member cells did not reuse explicit object identity: %#v / %#v", first.referenceIdentity, repeated.referenceIdentity)
+	}
+}
