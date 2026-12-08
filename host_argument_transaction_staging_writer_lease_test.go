@@ -130,3 +130,31 @@ func TestRemoveVerifiedStaleStagingWriterLeaseRequiresEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStagingWriterLeaseSharedAcrossSameProcessHandles(t *testing.T) {
+	root := t.TempDir()
+	first, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := first.release(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("first release removed marker still owned by second lease: %v", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "test"); err == nil {
+		t.Fatal("stale cleanup unexpectedly removed an active same-process lease")
+	}
+	if err := second.release(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("last release did not remove marker: %v", err)
+	}
+}
