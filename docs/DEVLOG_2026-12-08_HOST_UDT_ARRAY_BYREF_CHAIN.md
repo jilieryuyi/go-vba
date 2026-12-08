@@ -78,3 +78,10 @@ This combines recursion with the external indexed Property Get → UDT → neste
 Extended `TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext` with a recursive forwarding procedure. Both nested UDT-field aliases cross three recursive activations before reaching the mutator; the caller's `On Error Resume Next` remains the handler for the failed indexed Property Put.
 
 The existing assertions continue to require exactly one failed Put, preservation of the original stored UDT, delivery of the Host error number to `Err.Number`, continuation at the next caller statement, and clean execution/call stacks. This is committed regression coverage only. The latest Actions run still reports failed jobs with no executed steps, so no test-pass claim is made.
+
+
+## Reuse the EvaluationContext after recursive ByRef failure
+
+Extended the indexed UDT Property Put failure regression to reuse the same `EvaluationContext` after the first invocation is handled by `On Error Resume Next`. The test then makes the Host Property Put succeed and repeats the same recursive ByRef call.
+
+The second invocation asserts fresh receiver/Get evaluation counts, exactly three total Property Put attempts (one rejected write followed by two successful writes), the expected final nested scalar value, and clean execution/call stacks again. This guards against stale frame, error-handler, or invocation-local reference state leaking across calls. Test execution is still pending a GitHub Actions runner that actually starts job steps.
