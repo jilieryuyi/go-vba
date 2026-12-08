@@ -218,6 +218,8 @@ type hostArgumentTransactionLeaseBoundMutationAdapter struct {
 	epoch uint64
 }
 
+func (a hostArgumentTransactionLeaseBoundMutationAdapter) FencingEpoch() uint64 { return a.epoch }
+
 func (a hostArgumentTransactionLeaseBoundMutationAdapter) ObserveMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
 	return a.fenced.ObserveMutation(ctx, request, mutation)
 }
