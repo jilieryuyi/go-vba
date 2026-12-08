@@ -3350,3 +3350,65 @@ func TestClassInstanceStaticLocalsAreIsolatedPerInstance(t *testing.T) {
 			ctx.callDepth, len(ctx.callStack), ctx.projectExecution.depth())
 	}
 }
+
+
+func TestClassDisposalRetriesOwnedChildAfterTerminateFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	childModule := &ast.Module{
+		Name: "FailingTerminateChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("Err.Raise 777, \"FailingTerminateChild\", \"expected teardown failure\""),
+			},
+		},
+	}
+	parentModule := &ast.Module{Name: "OwningParent", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(childModule); err != nil { t.Fatal(err) }
+	if err := ctx.RegisterClassModule(parentModule); err != nil { t.Fatal(err) }
+
+	childValue, err := ctx.Evaluate(parseExpressionForContext("New FailingTerminateChild"))
+	if err != nil { t.Fatal(err) }
+	childObject, err := childValue.Object()
+	if err != nil { t.Fatal(err) }
+	child, ok := childObject.(*classInstance)
+	if !ok { t.Fatalf("child object type = %T, want *classInstance", childObject) }
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New OwningParent"))
+	if err != nil { t.Fatal(err) }
+	parentObject, err := parentValue.Object()
+	if err != nil { t.Fatal(err) }
+	parent, ok := parentObject.(*classInstance)
+	if !ok { t.Fatalf("parent object type = %T, want *classInstance", parentObject) }
+	// The parent's field owns the child's only retained reference. This drives
+	// child disposal from Environment.Close rather than explicit ReleaseObject.
+	if err := parent.fields.Declare("child", runtime.ObjectValue(child), false); err != nil {
+		t.Fatalf("declare owned child field: %v", err)
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err == nil {
+		t.Fatal("first parent release should report the child's Class_Terminate failure")
+	}
+	if parent.disposed {
+		t.Fatal("parent was marked disposed while its owned child release remained retryable")
+	}
+	if !child.terminationDone {
+		t.Fatal("child Class_Terminate was not marked as one-shot")
+	}
+	if !child.disposed {
+		t.Fatal("child cleanup did not complete despite its Class_Terminate error")
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("retry parent release after child cleanup: %v", err)
+	}
+	if !parent.disposed {
+		t.Fatal("parent was not marked disposed after the owned child lease retry")
+	}
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("repeated parent release: %v", err)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
