@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -135,6 +136,60 @@ func TestResolveAutomationArgumentErrorWithoutPUArgErr(t *testing.T) {
 	_, present, err := ResolveAutomationArgumentError(invokeErr, AutomationDispatchParameters{})
 	if present || err != nil {
 		t.Fatalf("no puArgErr: present=%v err=%v", present, err)
+	}
+}
+
+
+func TestEnrichAutomationArgumentErrorInfoAttachesRawDISPPARAMSMetadata(t *testing.T) {
+	parameters := AutomationDispatchParameters{Arguments: []DispatchArgument{
+		{Name: "namedArgument", Named: true, Optional: true, Direction: "in"},
+		{Name: "propertyValue", IsPropertyValue: true, Direction: "inout"},
+		{Name: "thirdArgument", Direction: "out"},
+	}}
+	info := AutomationExceptionInfo{
+		InvokeHRESULT: int32(uint32(0x80020005)),
+		ArgumentIndex: 1,
+		HasArgumentIndex: true,
+		Description: "Server rejected an argument",
+	}
+	enriched, err := EnrichAutomationArgumentErrorInfo(info, parameters)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if enriched.ArgumentDetail == nil {
+		t.Fatal("argument detail was not attached")
+	}
+	got := enriched.ArgumentDetail
+	if got.RawIndex != 1 || got.Name != "propertyValue" || !got.PropertyValue ||
+		got.Named || got.Direction != "inout" || got.Optional {
+		t.Fatalf("argument detail = %#v", got)
+	}
+	mapped := MapError(NewAutomationExceptionHostError(enriched))
+	if mapped.Description != info.Description || mapped.Number != 13 {
+		t.Fatalf("enrichment changed VBA error classification: %#v", mapped)
+	}
+	var automationError *AutomationExceptionError
+	if !errors.As(mapped, &automationError) || automationError.Info.ArgumentDetail == nil ||
+		automationError.Info.ArgumentDetail.Name != "propertyValue" {
+		t.Fatalf("mapped error lost argument metadata: %#v", automationError)
+	}
+}
+
+func TestEnrichAutomationArgumentErrorInfoRejectsInvalidRawIndex(t *testing.T) {
+	info := AutomationExceptionInfo{ArgumentIndex: 2, HasArgumentIndex: true}
+	_, err := EnrichAutomationArgumentErrorInfo(info, AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{Name: "only"}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "outside 1 supplied arguments") {
+		t.Fatalf("invalid raw index error = %v", err)
+	}
+}
+
+func TestEnrichAutomationArgumentErrorInfoLeavesNonArgumentErrorsUnchanged(t *testing.T) {
+	info := AutomationExceptionInfo{Description: "server failure"}
+	got, err := EnrichAutomationArgumentErrorInfo(info, AutomationDispatchParameters{})
+	if err != nil || got.ArgumentDetail != nil || got.Description != info.Description {
+		t.Fatalf("non-argument exception changed: info=%#v err=%v", got, err)
 	}
 }
 
