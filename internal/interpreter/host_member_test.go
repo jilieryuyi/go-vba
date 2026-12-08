@@ -3031,7 +3031,6 @@ type defaultMemberLValueHost struct {
 	indices []runtime.Variant
 	setCommitted bool
 	setErr error
-	letCommitted bool
 	letNoCommit bool
 	letErr error
 }
@@ -3082,7 +3081,7 @@ func TestParsedHostDefaultMemberPropertyLet(t *testing.T) {
 
 func TestParsedHostDefaultMemberPropertyLetPreservesCommittedError(t *testing.T) {
 	writeErr := errors.New("default member Let published before failure")
-	host := &defaultMemberLValueHost{value: runtime.Long(1), letCommitted: true, letErr: writeErr}
+	host := &defaultMemberLValueHost{value: runtime.Long(1), letErr: writeErr}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
 		t.Fatal(err)
