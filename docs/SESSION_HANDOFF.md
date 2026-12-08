@@ -1,3 +1,11 @@
+## P10-3 continuation — multi-argument named Host identity
+
+- Extended `internal/interpreter/host_member_storage_identity_test.go` to cover indexed Host properties with two named index arguments.
+- Assertions cover case-insensitive member names, stable identity for the same receiver/member/named values, distinct identity when either index value changes, and distinct identity when an argument name changes.
+- Devlog: `docs/DEVLOG_2026-12-08_NAMED_INDEXED_HOST_IDENTITY.md`.
+- Test commit: `ab4dcf745cfb2666d16cacb574580a9d3dc01a98`; devlog commit: `fb250f9834ba815e4cb88349e97962d2650ed7e9`.
+- Validation pending. Previous CI failure was runner allocation failure (runner ID 0, empty steps); no compile/test conclusion can be drawn.
+
 ## P10-3 continuation — indexed explicit Host identity regression
 
 - Extended `internal/interpreter/host_member_explicit_identity_transaction_test.go` with a non-comparable slice-backed indexed Host adapter.
