@@ -2190,3 +2190,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Follow-up regression: a versioned reference whose lease omits `DispatchReferenceWriteLeaseVersion` is rejected before Write, and the lease is closed exactly once (`c17ad58fb412c13605e0176e900d7a5334cdc034`).
 - Status/plan addenda: `1796e42a94de82364c9e6f8c42303542e73d3b67`, `6eb02ed9b60b6c4dba54f730be2e1882be09ed70`.
+
+
+## P10-3 continuation — snapshot-only revision capability (2026-12-09)
+
+- Corrected revision preflight to support `DispatchReferenceSnapshot` without requiring a duplicate `DispatchReferenceVersion` implementation.
+- Locked revision verification is now required whenever Bind captured a revision, regardless of whether it came from the snapshot or standalone version capability.
+- Added `TestAutomationDispatchReferenceSetSupportsSnapshotOnlyRevisionLease`, proving a snapshot-only reference can complete a lease-verified write-back.
+- Commits: runtime correction `ae0c89962be48d235793ca16867b473dc8aa03cb`, compile cleanup `3027b180068cef399b8af2af5f4885455e177da1`, test `afd73f4ba796eeca5743a0eee2fd272b0a6f7088`.
+- Latest commit has no associated push workflow run; compile/test status remains unverified.
+- This remains generic reference-adapter behavior; no production COM caller-storage adapter has been identified or claimed.
