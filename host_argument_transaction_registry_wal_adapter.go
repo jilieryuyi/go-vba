@@ -31,8 +31,9 @@ func hostArgumentTransactionWALRegistryLock(path string) *sync.Mutex {
 // The registry refreshes from the journal before each operation so multiple
 // instances in the same process observe one another's completed transitions.
 //
-// The WAL itself uses process-local path coordination. This type does not
-// provide cross-process locking or atomic coupling with external Host writes.
+// The WAL acquires an exclusive cross-process writer lease and uses
+// process-local path coordination for handles in the same process. It does
+// not atomically couple journal transitions with external Host writes.
 type WALHostArgumentTransactionOperationRegistry struct {
 	lock       *sync.Mutex
 	mu         sync.Mutex
