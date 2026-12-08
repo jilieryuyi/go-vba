@@ -1219,11 +1219,16 @@ func (lease *classInstanceReferenceLease) Close() error {
 		if instance.references == 0 {
 			instance.referenceDisposing = true
 		}
-		shouldDispose = instance.referenceDisposing
+		// A disposal already in progress owns the teardown. In particular,
+		// this is what lets mutually-owned class instances unwind a reference
+		// cycle: a nested lease release commits its decrement without trying
+		// to recursively enter dispose on the object whose fields are already
+		// being closed by the outer disposal.
+		shouldDispose = instance.referenceDisposing && !instance.disposing
 		instance.referenceMu.Unlock()
 	} else {
 		instance.referenceMu.Lock()
-		shouldDispose = instance.referenceDisposing && instance.references == 0
+		shouldDispose = instance.referenceDisposing && instance.references == 0 && !instance.disposing
 		instance.referenceMu.Unlock()
 	}
 	lease.mu.Unlock()
