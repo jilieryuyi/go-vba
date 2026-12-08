@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — successful Commit Close retry isolation
+
+- Added `TestClosePanicRetryPreservesSuccessfulCommitOutcome`: a successful Commit followed by a panicking Close and successful explicit Close retry.
+- The structured outcome remains `committed`; Commit is attempted/successful, CommitOutcomeUnknown remains false, Rollback is never attempted, and the retry callback is idempotent. The original Close panic remains inspectable in the initial structured error.
+- Commit: `70885ab748c2823fe522315b25d2a8efc37bfbfd`.
+- Added devlog: `docs/DEVLOG_2026-12-08_CLOSE_RETRY_SUCCESSFUL_COMMIT.md`.
+- [ ] Run gofmt, focused interpreter regression, full `go test ./...`, race, vet, and Windows/amd64 Automation validation. No test pass is claimed.
+- Next: extract a reusable Host transaction adapter conformance suite without coupling the public runtime package to interpreter fixtures.
+
+---
+
 ## Follow-up — default property accessor family coherence
 
 - Tightened inheritance precedence: resolution first selects the nearest interface that declares any default accessor, then resolves the requested invocation kind only within that interface.
