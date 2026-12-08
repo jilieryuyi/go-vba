@@ -6879,3 +6879,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Declare every forwarding parameter ByRef and forward both aliases through two procedure frames before mutation.
 - [x] Retain the assertions for receiver/Get/Put counts and shared final value, ensuring forwarding does not reconstruct or detach the l-value.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — recursive external indexed UDT ByRef forwarding
+
+- [x] Change the nested external indexed Property → UDT field alias regression to recurse through three activations of the forwarding procedure.
+- [x] Keep both aliases ByRef across every recursive frame and forward them into a separate intermediate procedure before mutation.
+- [x] Preserve dispatch-count and final shared-value assertions to detect receiver reevaluation or alias detachment.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites on functioning runners.
