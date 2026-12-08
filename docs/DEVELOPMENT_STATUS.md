@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — partial side effects on later default failure
+
+- Added `internal/interpreter/procedure_optional_default_partial_failure_test.go`.
+- It checks that a side-effecting explicit argument and an earlier Optional default remain observable when a later default raises an error (sequence = 2).
+- The callee body must not run, the explicit ByRef target must remain unchanged, Resume Next must continue, and procedure frames/error metadata must be restored.
+- Commit: `a748256c13987b25bea191801dc6b34bcf3e9990`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_DEFAULT_PARTIAL_FAILURE.md`.
+- Test execution remains unverified; Actions jobs expose no steps/logs.
+
+---
+
 ## 2026-12-08 continuation — Optional default evaluation order
 
 - Added `internal/interpreter/procedure_optional_default_evaluation_order_test.go`.
