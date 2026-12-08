@@ -123,9 +123,6 @@ type DefaultMemberSetWriter interface {
 	SetDefaultWithArguments(arguments []Variant, value Variant) error
 }
 
-// DefaultMemberSetWriterWithOutcome is the outcome-aware equivalent of
-// DefaultMemberSetWriter. A true committed result means the default property
-// has published the supplied object reference, even when err is non-nil.
 // DefaultMemberLetWriterWithOutcome is the outcome-aware equivalent of
 // DefaultMemberLetWriter. The committed flag reports whether the default
 // property published the supplied value, independently of err. When false,
@@ -137,6 +134,9 @@ type DefaultMemberLetWriterWithOutcome interface {
 	LetDefaultWithArgumentsWithOutcome(arguments []Variant, value Variant) (committed bool, err error)
 }
 
+// DefaultMemberSetWriterWithOutcome is the outcome-aware equivalent of
+// DefaultMemberSetWriter. A true committed result means the default property
+// has published the supplied object reference, even when err is non-nil.
 type DefaultMemberSetWriterWithOutcome interface {
 	SetDefaultWithArgumentsWithOutcome(arguments []Variant, value Variant) (committed bool, err error)
 }
