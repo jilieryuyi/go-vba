@@ -899,3 +899,50 @@ func TestRegisteredInterpreterBuiltinsAreInSemanticCatalog(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAByteStringIntrinsics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, test := range []struct {
+		expression string
+		want       int64
+	}{
+		{expression: "AscB(\"A\")", want: 65},
+		{expression: "AscB(\"中\")", want: 45},
+		{expression: "AscB(\"ÿ\")", want: 255},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		got, err := value.Int64()
+		if err != nil || got != test.want {
+			t.Errorf("%s = %d, want %d (err %v)", test.expression, got, test.want, err)
+		}
+	}
+
+	for _, test := range []struct {
+		expression string
+		want       string
+	}{
+		{expression: "ChrB(0)", want: "\x00"},
+		{expression: "ChrB(65)", want: "A"},
+		{expression: "ChrB(255)", want: "ÿ"},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		got, err := value.Text()
+		if err != nil || got != test.want {
+			t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.want, err)
+		}
+	}
+	for _, expression := range []string{`AscB("")`, "ChrB(-1)", "ChrB(256)"} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s should fail", expression)
+		}
+	}
+}
