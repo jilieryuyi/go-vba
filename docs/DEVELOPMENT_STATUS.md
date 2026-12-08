@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — ParamArray evaluation-order regression
+
+- Added `TestProcedureParamArrayEvaluatesExpressionsOnceInSourceOrder` in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
+- Side-effecting argument expressions must be evaluated exactly once in lexical order before ParamArray packing; the test encodes the values 1, 2, 3 and verifies the counter is exactly 3.
+- Commits: `72e4a726` (initial regression), `3d9c200c` (runtime value setup), `676b2e63` (correct imports).
+- CI run #16287 (`48035019224`) was created for `676b2e63`; the Ubuntu job failed before any steps with `runner_id: 0`, while the Windows job had not completed at inspection time. No compile or test result is available.
+- Also repaired literal `\\n` sequences in the preceding Host ByRef status entry so the document renders as normal Markdown.
+
+---
 ## 2026-12-08 continuation — ParamArray expression evaluation order
 
 - Added `TestProcedureParamArrayEvaluatesExpressionsOnceInSourceOrder` in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
