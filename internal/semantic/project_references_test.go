@@ -1626,10 +1626,22 @@ func TestProjectAnalysisResolvesQualifiedTypeInsteadOfSameNamedLocalType(t *test
 
 
 func TestQualifiedUDTFieldsRetainReferencedTypeIdentity(t *testing.T) {
+	pointProject, err := project.New("UDTFieldPointLibrary")
+	if err != nil { t.Fatal(err) }
+	addUDTModule(t, pointProject, "API",
+		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point"},
+	)
 	library, err := project.New("UDTFieldLibrary")
 	if err != nil { t.Fatal(err) }
-	addUDTModule(t, library, "API",
-		&ast.UserTypeDeclaration{Access: ast.PublicAccess, Name: "Point"},
+	if err := library.AddProjectReference("PointAlias", pointProject); err != nil { t.Fatal(err) }
+	addUDTModule(t, library, "LibraryModels",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess, Name: "RemoteRecord",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Position",
+				Type: &ast.TypeReference{Name: "Point", ModuleName: "API", ProjectAliases: []string{"PointAlias"}},
+			}},
+		},
 	)
 	consumer, err := project.New("UDTFieldConsumer")
 	if err != nil { t.Fatal(err) }
@@ -1663,6 +1675,19 @@ func TestQualifiedUDTFieldsRetainReferencedTypeIdentity(t *testing.T) {
 	if arrayField.Array == nil || arrayField.Array.Element.ProjectIdentity != library.Identity() {
 		t.Fatalf("array field descriptor lost external element identity: %#v", arrayField.Array)
 	}
+	// The consumer's registry also indexes imported declarations. Their
+	// qualified fields must be resolved in the imported project's own alias
+	// namespace, not in the consumer's namespace.
+	remoteRecord, err := analysis.ResolveTypeReference("Models", &ast.TypeReference{Name: "RemoteRecord", ModuleName: "LibraryModels", ProjectAliases: []string{"LibAlias"}})
+	if err != nil { t.Fatal(err) }
+	remoteDescriptor, ok := analysis.Scopes.LookupType(remoteRecord.Identity())
+	if !ok { t.Fatal("imported RemoteRecord descriptor missing from consumer registry") }
+	if len(remoteDescriptor.Fields) != 1 || !remoteDescriptor.Fields[0].TypeResolved ||
+		remoteDescriptor.Fields[0].Type.ProjectIdentity != pointProject.Identity() ||
+		remoteDescriptor.Fields[0].Type.ModuleName != "API" {
+		t.Fatalf("imported UDT field was not resolved in its owner's reference namespace: %#v", remoteDescriptor.Fields)
+	}
+
 	graph, err := BuildUDTDependencyGraph(consumer)
 	if err != nil { t.Fatal(err) }
 	found := false
