@@ -2033,3 +2033,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: test `4bf34496d54ace42398316c55f7692a3562936aa`; comment cleanup `a8d3f68fef183737f37c0093a7d988a4a273695c`; devlog `docs/DEVLOG_2026-12-08_PROCEDURE_TO_HOST_UDT_BYREF.md`.
 - No run visible for the comment-only commit. Previous run #16916 failed before exposing steps/logs; local clone/test was blocked by DNS/network. Do not claim any tests passed.
 - Next: executable CI, then nested UDT parent replacement/activation-unwind alias lifetime, then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — nested UDT ByRef parent replacement (2026-12-08)
+
+- Added `TestHostDefaultMemberNestedUDTByRefTracksParentFieldReplacement`: Host captures `root.Child.Count`, replaces `root.Child` while the invocation is active, and writes through the captured reference. Expected: reference tracks the caller storage path and updates the replacement child's field.
+- Commit: `da8c61183bbffc3f318a76334ae72aed78695135`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
+- Run #16925 was queued at handoff. No test output yet. Check its jobs/logs; if no runner steps, do not infer a source failure or claim validation.
+- Next: nested UDT array-element parent replacement, activation unwind lifetime, then combined WAL/manifest/receipt recovery once executable CI is restored.
