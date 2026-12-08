@@ -804,3 +804,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - New cross-store boundary test: `host_argument_transaction_staging_cross_store_crash_test.go` kills a child after payload Save completes but before CommitDecided. Expected invariant: durable payload may exist while WAL is Prepared, but recovery must not publish it. This closes the important "payload saved, decision not recorded" window.
 
 - Staging writer lease manager now reference-counts concurrent same-process Save calls for the same canonical root. Cleanup checks this manager and refuses to remove a live in-process marker.
+
+
+---
+
+## Latest continuation — Staging persistence crash matrix
+
+- `FileHostArgumentTransactionStagingStore` now has a private test-only crash hook at six durability boundaries: temp create, envelope write, file Sync, file Close, atomic Link, and directory Sync.
+- `host_argument_transaction_staging_crash_boundaries_test.go` runs a fresh child process for each boundary, terminates it with `os.Exit`, clears stale writer markers only after observing exit, then reopens WAL + Staging Store.
+- The test asserts Prepared/no CommitDecided at every boundary, payload absence before Link and presence after Link, and zero recovery Publisher calls.
+- This models abrupt process termination; it does not simulate storage-device power loss. Windows skips directory Sync in the current implementation, so native Windows validation and durability contract review remain necessary.
+- Follow-up: decide how to safely garbage-collect temp files left by a crash before Link. Do not delete them during ordinary Save while another Save may be writing under the shared directory lease.
