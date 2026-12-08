@@ -20,6 +20,7 @@ type AutomationExceptionInfo struct {
 	InvokeHRESULT   int32
 	ArgumentIndex   uint32
 	HasArgumentIndex bool
+	ArgumentDetail   *AutomationArgumentErrorDetail
 }
 
 // AutomationExceptionError preserves the complete COM exception payload while
@@ -150,6 +151,25 @@ func ResolveAutomationArgumentError(err error, parameters AutomationDispatchPara
 		Direction: argument.Direction,
 		Optional: argument.Optional,
 	}, true, nil
+}
+
+// EnrichAutomationArgumentErrorInfo resolves puArgErr against the exact
+// DISPPARAMS argument slice and stores the result alongside the original raw
+// index. The returned metadata is safe to expose in diagnostics without
+// changing VBA's server-provided error number or description.
+func EnrichAutomationArgumentErrorInfo(info AutomationExceptionInfo, parameters AutomationDispatchParameters) (AutomationExceptionInfo, error) {
+	if !info.HasArgumentIndex {
+		return info, nil
+	}
+	err := NewAutomationExceptionHostError(info)
+	detail, present, resolveErr := ResolveAutomationArgumentError(err, parameters)
+	if resolveErr != nil {
+		return info, resolveErr
+	}
+	if present {
+		info.ArgumentDetail = &detail
+	}
+	return info, nil
 }
 
 // FormatAutomationArgumentError formats the raw COM argument index without
