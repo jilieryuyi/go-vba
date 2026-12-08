@@ -68,6 +68,15 @@ type DispatchReferenceWriteBatchProvider interface {
 	BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error)
 }
 
+// DispatchReferenceWriteBatchOrderProvider exposes a process-local, stable
+// total-order key for a batch storage domain. Providers that participate in
+// cross-domain transactions must return a non-zero key unique among live
+// domains. The runtime uses this key to acquire domain leases in the same
+// order and avoid lock-order cycles. It is not a persistent identifier.
+type DispatchReferenceWriteBatchOrderProvider interface {
+	DispatchReferenceWriteBatchOrder() uint64
+}
+
 // DispatchReferenceWriteBatchLease pins one storage domain while validating
 // revisions and publishing multiple distinct caller locations.
 type DispatchReferenceWriteBatchLease interface {
