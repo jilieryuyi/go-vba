@@ -993,3 +993,49 @@ func TestAutomationDispatchReferenceSetChecksRevisionAfterLeaseAcquisition(t *te
 		t.Fatalf("status after revision conflict = %+v", status)
 	}
 }
+
+
+type unversionedLeaseAutomationDispatchReference struct {
+	*automationDispatchReferenceStub
+	closes int
+}
+
+type unversionedLeaseAutomationDispatchReferenceLease struct {
+	reference *unversionedLeaseAutomationDispatchReference
+}
+
+func (r *unversionedLeaseAutomationDispatchReference) BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error) {
+	return &unversionedLeaseAutomationDispatchReferenceLease{reference:r}, nil
+}
+func (l *unversionedLeaseAutomationDispatchReferenceLease) WriteDispatchReference(value Variant) error {
+	return l.reference.Write(value)
+}
+func (l *unversionedLeaseAutomationDispatchReferenceLease) Close() error {
+	l.reference.closes++
+	return nil
+}
+
+func TestAutomationDispatchReferenceSetRejectsVersionedLeaseWithoutLockedRevision(t *testing.T) {
+	value := Long(6)
+	reference := &unversionedLeaseAutomationDispatchReference{
+		automationDispatchReferenceStub:&automationDispatchReferenceStub{
+			identity:"missing-locked-revision", value:&value, revision:4,
+		},
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name:"value", ByReference:true, Reference:reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:int32(88)}); err != nil { t.Fatal(err) }
+	err = set.WriteBack()
+	if err == nil || !strings.Contains(err.Error(), "does not expose its locked revision") {
+		t.Fatalf("WriteBack error = %v, want missing locked revision diagnostic", err)
+	}
+	if reference.writes != 0 || reference.closes != 1 {
+		t.Fatalf("writes/closes = (%d, %d), want (0, 1)", reference.writes, reference.closes)
+	}
+	if got, _ := value.Int64(); got != 6 {
+		t.Fatalf("caller storage = %d, want unchanged value 6", got)
+	}
+}
