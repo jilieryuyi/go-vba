@@ -34,6 +34,10 @@ type HostArgumentTransactionFencedMutationAdapter interface {
 	ApplyMutationWithFencingEpoch(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, uint64) error
 }
 
+type hostArgumentTransactionMutationFencingEpochProvider interface {
+	FencingEpoch() uint64
+}
+
 // ErrHostArgumentTransactionMutationStaleFencingEpoch is returned by a Host
 // adapter when a delayed owner attempts to publish with an older epoch.
 var ErrHostArgumentTransactionMutationStaleFencingEpoch = errors.New("govba: stale Host mutation fencing epoch")
@@ -99,6 +103,8 @@ func ReconcileHostArgumentTransactionMutation(
 	if loadErr != nil && !errors.Is(loadErr, ErrHostArgumentTransactionMutationReceiptNotFound) {
 		return HostArgumentTransactionMutationReceipt{}, loadErr
 	}
+	fencingEpoch := uint64(0)
+	if provider, ok := adapter.(hostArgumentTransactionMutationFencingEpochProvider); ok { fencingEpoch = provider.FencingEpoch() }
 	if loadErr == nil {
 		if err := ValidateHostArgumentTransactionMutationReceipt(request, receipt); err != nil {
 			return HostArgumentTransactionMutationReceipt{}, err
@@ -107,6 +113,13 @@ func ReconcileHostArgumentTransactionMutation(
 		case HostArgumentTransactionMutationReceiptApplied, HostArgumentTransactionMutationReceiptConflictState:
 			return receipt, nil
 		case HostArgumentTransactionMutationReceiptApplying:
+			// A new recovery owner upgrades the in-flight receipt before it
+			// observes or mutates Host state. The journal rejects any delayed
+			// lower-epoch receipt transition that races this publication.
+			if fencingEpoch > receipt.RecoveryFencingEpoch {
+				receipt.RecoveryFencingEpoch = fencingEpoch
+				if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, receipt); err != nil { return receipt, err }
+			}
 			// Continue only after a fresh authoritative Host observation.
 		default:
 			return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: unsupported receipt state %q", ErrInvalidHostArgumentTransactionState, receipt.State)
@@ -133,6 +146,7 @@ func ReconcileHostArgumentTransactionMutation(
 			OperationID: string(request.OperationID),
 			Fingerprint: request.Fingerprint,
 			Sequence: mutation.Sequence,
+			RecoveryFencingEpoch: fencingEpoch,
 			State: HostArgumentTransactionMutationReceiptApplying,
 			ObservedState: cloneHostArgumentTransactionStateCondition(&observed),
 		}
