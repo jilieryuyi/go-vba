@@ -1722,3 +1722,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: implementation `d931ac201b7372a1dee0ce765f41c5d450d823ce`; API test updates `44289d29462ede762ec54bf56ffe19e0705123b9`; Host-boundary handoff test `1d53233da1c2bf7aef315a3e174123e220bb7455`; updated original devlog `12f001c32892dd8096d2beb1db6805fb873a9034`; new safety devlog `37bfc9aea8649fe48bca416a645e1ab9bb1d178b`; status/plan/README `86cbdb9c245b814d2e7e6d3f1ad160ee0d7c87d1`, `3c4f2a0dc0eb35bf879afc51a4a53c4411656b54`, `85a172b60c5dfbc5a50fd7970611155293905d43`.
 - The previous owner-handoff CI run failed before runner allocation (runner_id 0, empty steps). Re-run the focused tests once Actions can allocate a runner; no test pass is claimed.
 - Next: review the actual Host adapter implementations and introduce a reusable fenced recovery adapter contract/test fixture so individual Host integrations cannot accidentally ignore the token/epoch arguments.
+
+
+### Follow-up implementation and test hardening
+
+- The fenced recovery callback was changed from a plain publisher function to the explicit HostArgumentTransactionFencedRecoveryPublishFunc contract; it receives (context, request, ownershipToken, fencingEpoch).
+- RecoverCommitDecisionWithLease now requires both HostArgumentTransactionMutationRecoveryLeaseValidator and HostArgumentTransactionMutationFencingEpochHighWaterMark, validates the active token and exact lease-store epoch before publication, and still uses the exact-epoch registry adapter for the durable transition.
+- Success test now validates the active lease at the Host callback boundary. The WAL owner-handoff test has the delayed epoch-1 callback attempt active-lease validation after epoch 2 is active and asserts the Host write is rejected. The callback reports through a channel rather than calling t.Fatalf from the worker goroutine.
+- Follow-up commits: fenced API d931ac201b7372a1dee0ce765f41c5d450d823ce; callback tests 44289d29462ede762ec54bf56ffe19e0705123b9; handoff Host-boundary test 1d53233da1c2bf7aef315a3e174123e220bb7455; active-lease assertion c151f90a9a13aa5cb15398c5d0009cabfe406eaf; goroutine-safe stale-write assertion 7f0d465acb4e5f438f7121e70772d69dc78ef01e.
+- Latest Actions run 48084350998 again failed both Linux and Windows jobs before runner allocation (runner_id=0, empty steps); no source-level test result is available.
