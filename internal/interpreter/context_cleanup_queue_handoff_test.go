@@ -1,0 +1,75 @@
+package interpreter
+
+import (
+    "errors"
+    "testing"
+
+    "github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestEvaluationContextCloseDefersEarlierQueueWorkRegisteredByLaterPhase(t *testing.T) {
+    tests := []struct {
+        name string
+        seed func(*EvaluationContext, *int, *int)
+        wantEarlier string
+    }{
+        {
+            name: "enumerator callback registers Host lease cleanup",
+            seed: func(ctx *EvaluationContext, enumeratorRuns, earlierRuns *int) {
+                ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, func() error {
+                    *enumeratorRuns++
+                    ctx.retainPendingHostLeaseCleanup(func() error {
+                        *earlierRuns++
+                        return nil
+                    })
+                    return nil
+                })
+            },
+            wantEarlier: "Host lease",
+        },
+        {
+            name: "transaction callback registers enumerator cleanup",
+            seed: func(ctx *EvaluationContext, transactionRuns, earlierRuns *int) {
+                ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+                    *transactionRuns++
+                    ctx.retainPendingEnumeratorCleanup(func() error {
+                        *earlierRuns++
+                        return nil
+                    })
+                    return nil
+                })
+            },
+            wantEarlier: "enumerator",
+        },
+    }
+
+    for _, test := range tests {
+        t.Run(test.name, func(t *testing.T) {
+            ctx := NewEvaluationContext(semantic.ModuleOptions{})
+            laterRuns := 0
+            earlierRuns := 0
+            test.seed(ctx, &laterRuns, &earlierRuns)
+
+            err := ctx.Close()
+            if !errors.Is(err, ErrHostCleanupPending) {
+                t.Fatalf("first Close error = %v, want ErrHostCleanupPending", err)
+            }
+            if laterRuns != 1 || earlierRuns != 0 {
+                t.Fatalf("first Close callback counts: later=%d earlier=%d, want 1/0", laterRuns, earlierRuns)
+            }
+            if ctx.closed {
+                t.Fatal("context closed while an earlier-phase obligation remained pending")
+            }
+
+            if err := ctx.Close(); err != nil {
+                t.Fatalf("second Close should drain earlier-phase work and finish: %v", err)
+            }
+            if laterRuns != 1 || earlierRuns != 1 {
+                t.Fatalf("final callback counts: later=%d earlier=%d, want 1/1", laterRuns, earlierRuns)
+            }
+            if !ctx.closed {
+                t.Fatal("context did not close after the handed-off earlier-phase work drained")
+            }
+        })
+    }
+}
