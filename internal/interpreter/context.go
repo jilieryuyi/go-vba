@@ -2939,8 +2939,12 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 					if err != nil {
 						return runtime.Variant{}, err
 					}
-					if typed && argument.cell.hasDeclaredKind && argument.cell.declaredKind != expectedKind {
-						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, argument.cell.declaredKind)
+					if typed && (argument.cell.declaredVariant || argument.cell.hasDeclaredKind && argument.cell.declaredKind != expectedKind) {
+						actualKind := "Variant"
+						if argument.cell.hasDeclaredKind {
+							actualKind = argument.cell.declaredKind.String()
+						}
+						return runtime.Variant{}, fmt.Errorf("%w: ByRef parameter %s requires %s, got %s", ErrUnsupportedArgument, parameter.Name, expectedKind, actualKind)
 					}
 					if objectType := c.declaredObjectType(parameter.Type); objectType != "" {
 						if !strings.EqualFold(argument.cell.declaredObjectType, objectType) {
