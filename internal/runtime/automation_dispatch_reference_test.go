@@ -1226,6 +1226,8 @@ type batchDispatchReference struct {
 	revision uint64
 	failWriteAt int
 	writeAttempts int
+	batchIdentityCalls int
+	driftBatchIdentity bool
 }
 
 func (r *batchDispatchReference) Read() (Variant, error) { return r.value.Clone(), nil }
@@ -1245,6 +1247,10 @@ func (r *batchDispatchReference) ReadDispatchReferenceSnapshot() (Variant, uint6
 	return r.value.Clone(), r.revision, nil
 }
 func (r *batchDispatchReference) DispatchReferenceWriteBatchIdentity() any {
+	r.batchIdentityCalls++
+	if r.driftBatchIdentity && r.batchIdentityCalls > 1 {
+		return fmt.Sprintf("drifted-domain-%d", r.batchIdentityCalls)
+	}
 	return r.domain.identity
 }
 func (r *batchDispatchReference) DispatchReferenceWriteBatchOrder() uint64 {
@@ -1505,4 +1511,30 @@ func TestAutomationDispatchReferenceBatchClosePanicRetainsCompensations(t *testi
 	if err := set.RetryCompensation(); err != nil { t.Fatalf("RetryCompensation: %v", err) }
 	if got, _ := firstValue.Int64(); got != 3 { t.Fatalf("first restored value=%d, want 3", got) }
 	if got, _ := secondValue.Int64(); got != 4 { t.Fatalf("second restored value=%d, want 4", got) }
+}
+
+
+func TestAutomationDispatchReferenceBatchPinsResolvedDomainAcrossCommit(t *testing.T) {
+	firstDomain := &batchDispatchReferenceDomain{identity:"pinned-first", order:10}
+	secondDomain := &batchDispatchReferenceDomain{identity:"pinned-second", order:20}
+	firstValue, secondValue := Long(1), Long(2)
+	first := &batchDispatchReference{domain:firstDomain, value:&firstValue, driftBatchIdentity:true}
+	second := &batchDispatchReference{domain:secondDomain, value:&secondValue, driftBatchIdentity:true}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name:"first", ByReference:true, Reference:first},
+			{Name:"second", ByReference:true, Reference:second},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for index, value := range []int32{101, 202} {
+		if err := set.ByArgument[index].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:value}); err != nil { t.Fatal(err) }
+	}
+	if err := set.WriteBack(); err != nil { t.Fatalf("WriteBack with stable domain snapshot: %v", err) }
+	if first.batchIdentityCalls != 1 || second.batchIdentityCalls != 1 {
+		t.Fatalf("batch identity callbacks = %d/%d, want exactly one discovery call per reference", first.batchIdentityCalls, second.batchIdentityCalls)
+	}
+	if got, _ := firstValue.Int64(); got != 101 { t.Fatalf("first value=%d, want 101", got) }
+	if got, _ := secondValue.Int64(); got != 202 { t.Fatalf("second value=%d, want 202", got) }
 }
