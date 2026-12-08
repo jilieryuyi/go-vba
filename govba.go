@@ -600,7 +600,7 @@ func (r *internalHostTransactionReferenceAdapter) ArgumentReferenceIdentity() st
 func (r *internalHostTransactionReferenceAdapter) HostArgumentTransactionDescriptor() (HostArgumentTransactionCoordinator, string, HostArgumentLocation, error) {
 	descriptor, err := r.reference.HostArgumentTransactionDescriptor()
 	if err != nil { return nil, "", HostArgumentLocation{}, err }
-	if descriptor.Coordinator == nil {
+	if isNilInterface(descriptor.Coordinator) {
 		return nil, "", HostArgumentLocation{}, fmt.Errorf("%w: runtime descriptor has nil coordinator", ErrInvalidHostArgumentTransaction)
 	}
 	location, err := NewHostArgumentLocation(descriptor.Location.Identity, descriptor.Location.Handle)
