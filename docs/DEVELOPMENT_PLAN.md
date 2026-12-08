@@ -6435,3 +6435,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify successful retry discharges the lease and subsequent cleanup calls are idempotent.
 - [ ] Execute focused lease tests, full Go 1.23 Linux/Windows suites, race, and vet on runners with readable logs.
 
+## 2026-12-08 — Mixed Host Lease release failures
+
+- [x] Exercise a batch containing a successful release, an error-returning release, and a panic-throwing release.
+- [x] Verify the first cleanup pass attempts every lease in LIFO order and preserves both failure causes.
+- [x] Verify retry attempts only failed leases, still in LIFO order, and completed cleanup is idempotent.
+- [ ] Execute focused tests, full Go 1.23 Linux/Windows suites, race, and vet with readable runner logs.
+
