@@ -26,6 +26,11 @@ var (
 
 var nextEnvironmentDispatchOrder atomic.Uint64
 
+type environmentLValueCleanup struct {
+	value runtime.Variant
+	token *CleanupDependencyToken
+}
+
 type Environment struct {
 	dispatchOrder       uint64
 	dispatchMu          sync.RWMutex
@@ -35,8 +40,7 @@ type Environment struct {
 	parent              *Environment
 	closed              bool
 	closing             bool
-	lvalueCleanup       []runtime.Variant
-	lvalueCleanupTokens []*CleanupDependencyToken
+	lvalueCleanup       []environmentLValueCleanup
 	cleanupDependencies *CleanupDependencyRegistry
 	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
 }
@@ -750,61 +754,31 @@ func (e *Environment) Close() error {
 	// to be retried twice in the same Close call.
 	e.lvalueCleanupMu.Lock()
 	lvalueBatch := e.lvalueCleanup
-	lvalueTokenBatch := e.lvalueCleanupTokens
 	e.lvalueCleanup = nil
-	e.lvalueCleanupTokens = nil
-	if e.cleanupDependencies == nil {
-		e.cleanupDependencies = NewCleanupDependencyRegistry()
-	}
 	e.lvalueCleanupMu.Unlock()
-	// Every production producer must register its token at acquisition time.
-	// Do not manufacture dependencies during teardown: a missing token is an
-	// invariant violation, but the Variant still needs its best-effort Release.
-	if len(lvalueTokenBatch) < len(lvalueBatch) {
-		result = errors.Join(result, fmt.Errorf(
-			"indexed l-value cleanup queue is inconsistent: %d token(s) for %d snapshot(s)",
-			len(lvalueTokenBatch), len(lvalueBatch),
-		))
-		for len(lvalueTokenBatch) < len(lvalueBatch) {
-			lvalueTokenBatch = append(lvalueTokenBatch, nil)
-		}
-	}
-	if len(lvalueTokenBatch) > len(lvalueBatch) {
-		// A token without a matching Variant cannot be discharged by a
-		// Release callback. Complete these orphaned obligations explicitly
-		// instead of silently truncating the slice and leaking registry state.
-		for _, token := range lvalueTokenBatch[len(lvalueBatch):] {
-			if token != nil {
-				token.Complete()
-			}
-		}
-		result = errors.Join(result, fmt.Errorf(
-			"indexed l-value cleanup queue is inconsistent: %d token(s) for %d snapshot(s)",
-			len(lvalueTokenBatch), len(lvalueBatch),
-		))
-		lvalueTokenBatch = lvalueTokenBatch[:len(lvalueBatch)]
-	}
-	pendingLValues := make([]runtime.Variant, 0, len(lvalueBatch))
-	pendingLValueTokens := make([]*CleanupDependencyToken, 0, len(lvalueBatch))
+
+	pendingLValues := make([]environmentLValueCleanup, 0, len(lvalueBatch))
 	for i := len(lvalueBatch) - 1; i >= 0; i-- {
-		value := lvalueBatch[i]
-		if err := closeOwnedObjectReferencesSafely(value); err != nil {
-			pendingLValues = append(pendingLValues, value)
-			pendingLValueTokens = append(pendingLValueTokens, lvalueTokenBatch[i])
+		entry := lvalueBatch[i]
+		if entry.token == nil {
+			result = errors.Join(result, fmt.Errorf(
+				"indexed l-value cleanup entry %d has no acquisition-time dependency token", i,
+			))
+		}
+		if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
+			pendingLValues = append(pendingLValues, entry)
 			result = errors.Join(result, fmt.Errorf("release indexed l-value snapshot: %w", err))
-		} else if lvalueTokenBatch[i] != nil {
-			lvalueTokenBatch[i].Complete()
+		} else if entry.token != nil {
+			entry.token.Complete()
 		}
 	}
-	// Restore acquisition order in both parallel slices. Entries added by a
-	// reentrant Release callback remain in the live queue and are not consumed.
+	// Restore acquisition order while keeping each Variant and its exact
+	// dependency token inseparable across retries and callback reentrancy.
 	for left, right := 0, len(pendingLValues)-1; left < right; left, right = left+1, right-1 {
 		pendingLValues[left], pendingLValues[right] = pendingLValues[right], pendingLValues[left]
-		pendingLValueTokens[left], pendingLValueTokens[right] = pendingLValueTokens[right], pendingLValueTokens[left]
 	}
 	e.lvalueCleanupMu.Lock()
 	e.lvalueCleanup = append(pendingLValues, e.lvalueCleanup...)
-	e.lvalueCleanupTokens = append(pendingLValueTokens, e.lvalueCleanupTokens...)
 	e.lvalueCleanupMu.Unlock()
 	return result
 }
@@ -857,8 +831,12 @@ func (e *Environment) retainLValueSnapshots(values []runtime.Variant, registry *
 		}
 		tokens = append(tokens, token)
 	}
-	e.lvalueCleanup = append(e.lvalueCleanup, values...)
-	e.lvalueCleanupTokens = append(e.lvalueCleanupTokens, tokens...)
+	for i, value := range values {
+		e.lvalueCleanup = append(e.lvalueCleanup, environmentLValueCleanup{
+			value: value,
+			token: tokens[i],
+		})
+	}
 	return nil
 }
 
