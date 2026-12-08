@@ -5700,3 +5700,12 @@ The regression is authored; runtime validation remains pending.
 - [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 
 The regression tests are authored; runtime validation remains pending.
+
+## 2026-12-08 — Class-instance Static ownership
+
+- [x] Verify Static locals persist across calls on the same class instance.
+- [x] Verify same class method uses independent Static storage for distinct instances.
+- [ ] Execute focused class Static tests on an allocated Go runner.
+- [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+
+The per-instance isolation regression is authored; runtime validation remains pending.
