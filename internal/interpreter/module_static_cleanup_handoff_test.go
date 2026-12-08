@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -12,6 +13,7 @@ type singleStaticHandoffState struct {
 	context      *EvaluationContext
 	closeCalls   int
 	callbackRuns int
+	failFirst    bool
 }
 
 type singleStaticHandoffObject struct {
@@ -29,6 +31,9 @@ func (o *singleStaticHandoffObject) Close() error {
 			o.state.callbackRuns++
 			return nil
 		})
+		if o.state.failFirst {
+			return errors.New("injected Static release failure after cleanup handoff")
+		}
 	}
 	return nil
 }
@@ -97,6 +102,58 @@ func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.
 	}
 	if laterState.closeCalls != 1 {
 		t.Fatalf("later Static close calls = %d, want 1", laterState.closeCalls)
+	}
+	if len(ctx.modules["probe"].staticLocals) != 0 {
+		t.Fatalf("Static registry still contains %d entries", len(ctx.modules["probe"].staticLocals))
+	}
+}
+
+func TestResetModuleStaticLocalsRetainsFailedScopeAfterCleanupHandoff(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	moduleVariables := NewChildEnvironment(ctx.rootVariables)
+	firstState := &singleStaticHandoffState{context: ctx, failFirst: true}
+	firstStatic := NewChildEnvironment(moduleVariables)
+	if err := firstStatic.Declare("handoff", runtime.ObjectValue(&singleStaticHandoffObject{state: firstState}), false); err != nil {
+		t.Fatal(err)
+	}
+	laterState := &singleStaticHandoffCounter{}
+	laterStatic := NewChildEnvironment(moduleVariables)
+	if err := laterStatic.Declare("later", runtime.ObjectValue(&singleStaticHandoffCounterObject{state: laterState}), false); err != nil {
+		t.Fatal(err)
+	}
+	ctx.modules["probe"] = &moduleRuntime{
+		module:       &ast.Module{Name: "Probe"},
+		variables:    moduleVariables,
+		staticLocals: map[string]*Environment{"aFirst": firstStatic, "zLater": laterStatic},
+	}
+
+	err := ctx.ResetModuleStaticLocals("Probe")
+	if !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("reset error = %v, want ErrHostCleanupPending", err)
+	}
+	if firstState.closeCalls != 1 || laterState.closeCalls != 0 {
+		t.Fatalf("first reset close counts: failed=%d later=%d, want 1/0", firstState.closeCalls, laterState.closeCalls)
+	}
+	if ctx.modules["probe"].staticLocals["aFirst"] != firstStatic || ctx.modules["probe"].staticLocals["zLater"] != laterStatic {
+		t.Fatal("failed Static scope or unvisited Static scope was removed")
+	}
+
+	pending := ctx.pendingHostLeaseCleanup
+	ctx.pendingHostLeaseCleanup = nil
+	for _, release := range pending {
+		if err := release(); err != nil {
+			t.Fatalf("drain handed-off Host cleanup: %v", err)
+		}
+	}
+	if firstState.callbackRuns != 1 {
+		t.Fatalf("handoff callback runs = %d, want 1", firstState.callbackRuns)
+	}
+
+	if err := ctx.ResetModuleStaticLocals("Probe"); err != nil {
+		t.Fatalf("retry reset should finish after failed Static release is retried: %v", err)
+	}
+	if firstState.closeCalls != 2 || laterState.closeCalls != 1 {
+		t.Fatalf("retry close counts: failed=%d later=%d, want 2/1", firstState.closeCalls, laterState.closeCalls)
 	}
 	if len(ctx.modules["probe"].staticLocals) != 0 {
 		t.Fatalf("Static registry still contains %d entries", len(ctx.modules["probe"].staticLocals))
