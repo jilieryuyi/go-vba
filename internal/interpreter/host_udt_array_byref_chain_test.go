@@ -251,6 +251,14 @@ func TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain(t *testing.T) {
 				{Name: "first", Type: longType, Passing: ast.ByRef},
 				{Name: "second", Type: longType, Passing: ast.ByRef},
 			}, nil, "first = first + 1\nsecond = first + second"),
+			procedure("ForwardIndexedPropertyUDTAliasesInner", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+			}, nil, "MutateIndexedPropertyUDTAliases first, second"),
+			procedure("ForwardIndexedPropertyUDTAliasesOuter", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+			}, nil, "ForwardIndexedPropertyUDTAliasesInner first, second"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -285,7 +293,7 @@ func TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain(t *testing.T) {
 		t.Fatalf("declare root: %v", err)
 	}
 
-	source := "MutateIndexedPropertyUDTAliases root.Child.Item(0).Payload.Value, root.Child.Item(0).Payload.Value"
+	source := "ForwardIndexedPropertyUDTAliasesOuter root.Child.Item(0).Payload.Value, root.Child.Item(0).Payload.Value"
 	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(source)); err != nil {
 		t.Fatalf("mutate indexed external Property UDT aliases: %v", err)
 	}
