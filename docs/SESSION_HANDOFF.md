@@ -1609,4 +1609,4 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Expanded `TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder` with explicit/With receiver variants and named arguments whose source order is intentionally `column` then `row`, while the declared parameter order is `row` then `column`. This checks source expression evaluation order independently from final argument binding order.
 - Test commit: `56980e4c92c638171039948265904475b13f2220`.
 - No workflow run was returned for this commit at update time; do not claim validation passed. Next cover Optional/defaulted indexes and inspect any test failures with readable logs.
-- Current checklist: 0/0 (NaN%), task completion only.
+- Latest checklist refresh: 1919/3062 (62.67%), task completion only.
