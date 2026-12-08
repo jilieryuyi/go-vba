@@ -16693,3 +16693,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Refined the temporary source hold release regression test and corrected its sink module fixture; explicit Detach invocation is now used.
 - Commits: `e2638b5eef9111465b55a2fb76f63e6a1be274c6`, `fba830e81bb59e3be62c9a81b952935e1bbd64bf`, `d2e5147e74537b6278cad74bfd8ed614fe60feb2`.
 - CI remains blocked before runner assignment; no Go test execution result is available.
+
+
+## 2026-12-08 — Automation event ByRef staging regression coverage
+
+- Added table-driven tests ensuring only present ByRef parameters backed by writable host references (out/inout) receive staged references. ByVal, Missing Optional, input-only, and non-reference host arguments are excluded.
+- Existing implementation already enforced these rules; this commit locks the contract with tests rather than changing runtime behavior.
+- Commits: `0447157b829a3db00b52204eea6c96c87534fae1`, `7f689b1b17259caa6a8580afb5a59422d5638b84`.
+- CI run `47967186420` failed before runner assignment (`runner_id=0`, no steps); validation remains pending.
