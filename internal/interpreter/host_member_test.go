@@ -4866,6 +4866,33 @@ func TestHostDefaultMemberInvocationForwardsClassIndexedPropertySetByRefReferenc
 }
 
 
+// A failed intermediate getter in a nested indexed ByRef argument must
+// abort argument binding before the Host default member is invoked.
+func TestHostDefaultMemberNestedByRefGetterFailureStopsInvocation(t *testing.T) {
+	middle := &countingNestedMemberHost{members: map[string]runtime.Variant{}}
+	root := &countingNestedMemberHost{members: map[string]runtime.Variant{
+		"child": runtime.ObjectValue(middle),
+	}}
+	host := &defaultMemberLValueHost{value: runtime.Long(17)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("root", runtime.ObjectValue(root)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	err := ctx.Execute(parseStatementsForContext("result = obj(root.Child.Missing.Item(2))"))
+	if err == nil || !strings.Contains(err.Error(), "unknown nested member Missing") {
+		t.Fatalf("nested ByRef getter error = %v, want unknown nested member Missing", err)
+	}
+	if root.reads["child"] != 1 || middle.reads["missing"] != 1 {
+		t.Fatalf("nested getter reads = root.Child:%d middle.Missing:%d, want one each", root.reads["child"], middle.reads["missing"])
+	}
+	if host.getCalls != 0 || len(host.namedIndices) != 0 {
+		t.Fatalf("Host default member invoked after argument getter failure: calls=%d args=%#v", host.getCalls, host.namedIndices)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
+}
+
 func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferences(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
