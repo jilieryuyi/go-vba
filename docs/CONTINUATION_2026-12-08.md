@@ -49,3 +49,12 @@ This note supplements `DEVELOPMENT_STATUS.md`. It records the focused continuati
 - Added a regression using a registry wrapper that cancels immediately after `Get` returns.
 - Commits: `87c7898c67bd49446bf79015563024962b52d44a`, `e721e4d7a7986b5f233bc359859f48acc05551f1`, `b82121e76aecb127b9871698609388e64f6fd241`.
 - CI run #16670 failed with both jobs reporting `steps: null`; no test-step output was available, so this does not establish a source-level test failure or a successful test run.
+
+## Cross-process mutation-batch recovery ownership
+
+- Added `HostArgumentTransactionMutationBatchRecoveryLeaseStore` and a directory-backed implementation using operation-scoped lock files created with `O_CREATE|O_EXCL`. The lock key is derived from domain identity plus operation ID; the record binds the request fingerprint, process/host metadata, and a random ownership token.
+- Added an opt-in coordinator constructor that requires a shared durable lease store. Both `RecoverPreparedBatch` and `RecordCommitDecision` hold the lease across their complete operation, including Host reconciliation, receipt auditing, and the irreversible Prepared -> CommitDecided transition. Existing constructor behavior remains backward compatible and does not claim cross-process serialization unless the lease-store constructor is used.
+- Release verifies exact marker bytes before removal and syncs the containing directory. A replaced marker is never removed. Process crashes leave a stale marker and fail closed; there is no PID-based automatic reclamation. Explicit stale cleanup requires caller-supplied verification that the former owner is stopped.
+- Added tests for same-process contention, child-process contention, crash-left marker cleanup, marker replacement, canceled acquisition, and coordinator integration.
+- Commits: `2150ad706d517473b08a309f83bd9f1a8b34297e`, `5a2603714f0659b7221f7dc40c8ebb33cc8eeef9`, `b39ee672086a1352e790ef6364d255c7ea94cf6c`, `f70578037fe733617b448c82cec34ea814833b98`.
+- Validation: no workflow run was returned for the final commit at the time of this update. Tests have not been executed in this environment. Cross-process safety assumes all writers use the same lease directory on a filesystem that provides reliable exclusive file creation and durable directory sync; this file lease is an operation mutex, not a fencing token understood by arbitrary Host adapters.
