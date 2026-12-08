@@ -1,3 +1,11 @@
+## P10-3 follow-up — class method calls remain values (2026-12-08)
+
+- Tightened the Class Indexed Property ByRef preflight in `evaluateDefaultMemberArguments`: only a simple visible object variable whose class declares Property Get plus Property Let/Set is resolved as writable caller storage.
+- Ordinary class Function calls remain value expressions and are not exposed as `ArgumentReference`; read-only Property Get expressions also remain on the value path. This avoids rejecting legitimate method-value arguments and avoids speculative evaluation of complex receiver expressions twice.
+- Added `TestHostDefaultMemberInvocationKeepsClassMethodCallAsValue` alongside the indexed Property Get/Let ByRef regression.
+- Follow-up commits: `fe2eb650bcc76c18e0c0081c08495f71983302de`, `517e1f4273f3096d1ae58424a60ef034844ee4c8`, `ac82b11751054ce8fd1483b5808a06ea61baaf42`, `bcf479e07be87d431614913027fcfc4e7775c840`; devlog update `1f2d46e8b032c9bbce569a04a613e85339c8508f`.
+- CI is pending. Do not mark tests passed until a runner actually executes the Go test commands.
+
 ## P10-3 continuation — class indexed Property Get ByRef LValues (2026-12-08)
 
 - Added `classIndexedPropertyCell` to resolve class member calls as writable LValues only when the class declares a Property Get and a matching Let or Set accessor. Ordinary class methods are not treated as indexed properties.
