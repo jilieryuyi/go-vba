@@ -671,3 +671,45 @@ func TestEvaluationContextRetainsRootAfterCallbackEnqueuesEnvironmentLValue(t *t
 			ctx.closed, ctx.rootVariables, lateState.releases)
 	}
 }
+
+// A variable's detached object-cleanup batch can receive new obligations from
+// a Release callback. Environment.Close must surface that work even when the
+// batch it detached completed without error, so EvaluationContext retains the
+// variable Environment and its parent until a later retry.
+func TestEvaluationContextRetainsEnvironmentForCallbackEnqueuedVariableCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	owner := NewChildEnvironment(root)
+	ctx.Variables = owner
+
+	lateState := &lvalueCleanupRetryState{}
+	firstState := &lvalueCleanupRetryState{}
+	cell := &variable{name: "CallbackCleanup", ownerEnvironment: owner}
+	firstState.onClose = func() {
+		cell.pendingObjectCleanup = append(cell.pendingObjectCleanup,
+			runtime.ObjectValue(&lvalueCleanupRetryObject{state: lateState}))
+	}
+	cell.pendingObjectCleanup = append(cell.pendingObjectCleanup,
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: firstState}))
+	owner.values["callbackcleanup"] = cell
+	owner.order = append(owner.order, cell)
+
+	if err := ctx.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first context Close should report callback-enqueued variable cleanup, got %v", err)
+	}
+	if ctx.closed || ctx.Variables != owner || ctx.rootVariables != root || owner.closed || root.closed {
+		t.Fatal("context detached or closed an Environment with callback-enqueued variable cleanup")
+	}
+	if firstState.releases != 1 || lateState.releases != 0 || len(cell.pendingObjectCleanup) != 1 {
+		t.Fatalf("first close cleanup state: first=%d late=%d pending=%d, want 1, 0, 1",
+			firstState.releases, lateState.releases, len(cell.pendingObjectCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close should drain variable cleanup: %v", err)
+	}
+	if !ctx.closed || lateState.releases != 1 || len(cell.pendingObjectCleanup) != 0 {
+		t.Fatalf("retry state: closed=%v late releases=%d pending=%d, want true, 1, 0",
+			ctx.closed, lateState.releases, len(cell.pendingObjectCleanup))
+	}
+}
