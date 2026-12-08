@@ -2442,3 +2442,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Workflow run `48122446846` for test commit `63af33979d9e4281f66cc2810713cb5e48b6711b` completed with both Go 1.23 jobs marked failed.
 - Both job records again returned `steps=null` and `logs_url=null`; there is no compiler or test output. Keep this regression unverified rather than attributing the result to source code.
+
+
+## P10-6 continuation — ByRef identity and retained reference lifetime (2026-12-09)
+
+- `ArgumentReferenceIdentity` is valid only for alias detection during one invocation; never use it as a long-lived lookup key for a recovery task.
+- Recovery retains the exact `ArgumentReference` object that failed rollback. The adapter contract now requires that object to remain usable and bound to the same logical storage until compensation resolves. Immutable-target wrappers are recommended; current interfaces do not provide an automatic long-lived storage pin.
+- Added regression `TestHostByRefRecoveryUsesRetainedReferenceNotInvocationIdentity`.
+- Commits: test `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31`; contract `34bcd474fd297204a1dd233c02f5c0f3689069df`.
+- Check CI run after the test commit; do not claim validation without logs.
