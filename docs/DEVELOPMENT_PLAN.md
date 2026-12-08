@@ -6105,3 +6105,16 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Add independent-process contention and stale-marker tests on Linux and Windows.
 - [ ] Do not auto-steal stale ownership markers; require verified operator cleanup.
 - [ ] Keep external Host publication idempotency/reconciliation separate from WAL locking.
+
+
+## 2026-12-08 continuation — WAL writer lease implementation
+
+- [x] Acquire a sibling `.writer-lock` marker with exclusive creation before opening/replaying the WAL.
+- [x] Share one writer lease among same-process handles using reference counting.
+- [x] Refuse a second process with a typed writer-owned error and marker diagnostics.
+- [x] Release the marker only when the final same-process handle closes, and only if marker bytes still match.
+- [x] Add explicit verified stale-marker cleanup; do not infer liveness from PID.
+- [x] Sync the containing directory after marker creation/removal where supported.
+- [x] Add subprocess contention, same-process handle lifecycle, crash-left marker, and verified cleanup tests.
+- [ ] Validate gofmt, race, Go 1.23 Linux and Windows tests in a functioning CI runner.
+- [ ] Add stronger native Windows directory-entry durability if required by the supported durability contract.
