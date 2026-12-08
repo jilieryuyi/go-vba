@@ -18118,3 +18118,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestHostDefaultMemberNestedByRefGetterFailureStopsInvocation`: an intermediate getter failure in `obj(root.Child.Missing.Item(2))` must propagate once and prevent Host default-member dispatch; reached receiver getters are asserted to run exactly once.
 - Commit: `8fea0792d6fa2c32e70fb8edd0077c6335e9d3fa`; devlog: `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF_FAILURE.md`.
 - No workflow run was visible immediately after commit lookup and no local Go run was performed. All test/build/format/race/vet/Windows validation remains unverified.
+
+
+## 2026-12-08 continuation — default-member ByRef for UDT storage
+
+- Added a Host default-member regression covering a scalar UDT field (`record.Count`) and an array element held by a UDT field (`record.Items(0)`). Duplicate references to the same array element must share identity and both writes must reach original storage.
+- Commit: `c6ed90a52143029503cad10a904013d46b145e2f`; devlog: `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_UDT_STORAGE.md`.
+- No workflow run was visible immediately after lookup; no local Go toolchain validation. Formatting/build/test/race/vet/Windows validation remains unconfirmed.
