@@ -1,3 +1,12 @@
+## P10-3 continuation — class indexed Property Get ByRef LValues (2026-12-08)
+
+- Added `classIndexedPropertyCell` to resolve class member calls as writable LValues only when the class declares a Property Get and a matching Let or Set accessor. Ordinary class methods are not treated as indexed properties.
+- Index expressions are evaluated once and captured for the property cell. Reads use `ReadMemberWithNamedArguments`; writes use `AssignPropertyWithNamedArguments`, preserving the class procedure binder and Let/Set semantics.
+- Non-property class calls are rejected as ByRef targets at this point rather than falling through to a second evaluation of index expressions.
+- Added `TestHostDefaultMemberInvocationForwardsClassIndexedPropertyByRefReference`, validating Host mutation through `source.Item(2)` and Property Let writeback.
+- Commits: implementation `5af215972e6d2d2e1c9a3a65fcf367ac9e25027c`; evaluation guard `108822a9e0f50b8abc054428543053a174013673`; test `c694fa10dbc0ac5ef55d4b25e73388cb3e6bb5a6`; devlog `4527479ff8c9319778fcb43d0ffab92abf15b6bd`.
+- Validation pending a successful runner allocation and executed Go test output.
+
 ## P10-3 continuation — aliased array-element arguments to Default Member (2026-12-08)
 
 - Added `TestHostDefaultMemberInvocationForwardsAliasedArrayElementReferences` for `obj(items(0), items(0))`.
