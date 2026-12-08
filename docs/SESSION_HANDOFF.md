@@ -1,3 +1,10 @@
+## P10-3 continuation — aliased array-element arguments to Default Member (2026-12-08)
+
+- Added `TestHostDefaultMemberInvocationForwardsAliasedArrayElementReferences` for `obj(items(0), items(0))`.
+- The regression checks both Host argument references expose the same non-empty `ArgumentReferenceIdentity`, and sequential writes through the two aliases update the one original array element from 12 to 14.
+- Test commit: `2fde64f72632c746ef154605540ef65b2c4aa394`; devlog commit: `30ca93f37bd4a9313929f9b8feefe79168e17746`.
+- Validation pending until CI allocates a runner and executes tests.
+
 ## P10-3 continuation — default-member array-element ByRef
 
 - Extended `evaluateDefaultMemberArguments` to recognize parser-produced array-element calls such as `items(0)` as l-values only when the callee is a visible array variable. Ordinary function calls remain value expressions and are not evaluated speculatively as references.
