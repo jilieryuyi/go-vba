@@ -56,6 +56,10 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [DispatchReference write-lease adapter contract](docs/DISPATCH_REFERENCE_WRITE_LEASE_ADAPTER_CONTRACT.md) | Production caller-storage lease requirements and COM apartment boundary |
+| [DispatchReference lease status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_DISPATCH_REFERENCE_LEASE.md) | Current evidence boundary and next adapter inventory |
+| [DispatchReference lease plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_DISPATCH_REFERENCE_LEASE.md) | P10-3 production adapter integration acceptance criteria |
+
 | [Pre-effect recovery and terminal Conflict policy](docs/DEVLOG_2026-12-08_PRE_EFFECT_RECOVERY_AND_TERMINAL_CONFLICT.md) | Restart recovery before Host apply and fail-closed Conflict semantics |
 
 | [Host-effect receipt reopen recovery](docs/DEVLOG_2026-12-08_HOST_EFFECT_RECEIPT_REOPEN_RECOVERY.md) | Crash after Host apply and before durable Applied receipt |
