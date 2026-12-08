@@ -1,3 +1,15 @@
+## 2026-12-08 continuation — Optional preceding ParamArray declaration fix
+
+- Fixed `validateProcedureParameters` to allow a final ParamArray after preceding Optional parameters. ParamArray itself remains non-Optional, has no default, and must remain final.
+- Added a declaration-validation regression case for Optional + final Variant ParamArray.
+- This also unblocks the ordinary procedure Optional/ParamArray integration test added in the preceding step; the previous validator guard rejected the signature before invocation.
+- Implementation: `9b7de504df78e9260e0bf098a9dfc4fc608b7a46`.
+- Validation test: `b78cbdad25c486c741c797763895a4bf511b050d`.
+- Devlog: `docs/devlog/DEVLOG_2026-12-08_OPTIONAL_BEFORE_PARAMARRAY_VALIDATION.md`.
+- CI remains unverified: latest Actions jobs fail before runner allocation with zero steps. No claim of passing Go tests is made.
+
+---
+
 ## 2026-12-08 continuation — ordinary procedure Optional + ParamArray coverage
 
 - Added `internal/interpreter/procedure_optional_paramarray_integration_test.go`.
