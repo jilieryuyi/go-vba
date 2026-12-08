@@ -882,6 +882,15 @@ func TestWithEventsSuccessfulReplacementDetachesOldSourceAndNothingDetachesNewSo
 				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
 				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
 			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set source = item"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Detach",
+				Body: parseStatementsForContext("Set source = Nothing"),
+			},
 		},
 	}
 	if err := ctx.RegisterClassModules([]*ast.Module{
@@ -910,13 +919,13 @@ func TestWithEventsSuccessfulReplacementDetachesOldSourceAndNothingDetachesNewSo
 	oldInstance := oldObject.(*classInstance)
 	newInstance := newObject.(*classInstance)
 
-	if err := ctx.Execute(parseStatementsForContext("Set sink.source = oldSource")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(oldSource)")); err != nil {
 		t.Fatalf("bind old source: %v", err)
 	}
 	if got := len(oldInstance.listeners["changed"]); got != 1 {
 		t.Fatalf("old source listeners after initial bind = %d, want 1", got)
 	}
-	if err := ctx.Execute(parseStatementsForContext("Set sink.source = newSource")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach(newSource)")); err != nil {
 		t.Fatalf("replace WithEvents source: %v", err)
 	}
 	if got := len(oldInstance.listeners["changed"]); got != 0 {
@@ -938,7 +947,7 @@ func TestWithEventsSuccessfulReplacementDetachesOldSourceAndNothingDetachesNewSo
 		t.Fatalf("sink value after old/new source events = %v, %v; want 20", last, valueErr)
 	}
 
-	if err := ctx.Execute(parseStatementsForContext("Set sink.source = Nothing")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("sink.Detach()")); err != nil {
 		t.Fatalf("clear WithEvents source: %v", err)
 	}
 	if got := len(newInstance.listeners["changed"]); got != 0 {
