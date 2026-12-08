@@ -263,3 +263,12 @@
 - Commits: initial test `dfe7bff4e738a6373ef4b68083775a3ee1bfeab4`; fixture type correction `47d381bd6ae22fec74296ef03dc01463cf44992d`.
 - Validation is pending; remote GitHub editing does not execute Go tests. Check Actions for actual runner execution before reporting results.
 - Next: inspect current Actions runner failures and obtain job logs; then validate this focused test and the interpreter suite before adding further lifecycle cases.
+
+
+## Latest continuation — strengthen WithEvents cleanup retry regression
+
+- Tightened `internal/interpreter/with_events_temporary_hold_retry_test.go`: simplified the sink module fixture and made the Detach invocation explicit as `sinkObject.Detach()`.
+- The test covers a failed final temporary source lease release after `Class_Terminate` raises a stale event and then errors; it checks the event is not delivered and that context cleanup can retry the retained release obligation.
+- Test fixture repair commits: `e2638b5eef9111465b55a2fb76f63e6a1be274c6`, `fba830e81bb59e3be62c9a81b952935e1bbd64bf`, `d2e5147e74537b6278cad74bfd8ed614fe60feb2`.
+- Validation is still unverified. GitHub Actions jobs continue to fail before runner assignment (`runner_id=0`, no steps); rerunning the failed jobs did not resolve it. Do not report tests as passing until an actual runner executes them.
+- Next: diagnose repository Actions runner/service configuration and review the regression fixture against existing lifecycle test conventions before adding more concurrency work.
