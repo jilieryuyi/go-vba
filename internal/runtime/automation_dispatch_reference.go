@@ -559,7 +559,7 @@ func currentDispatchReferenceRevision(reference DispatchReference) (version uint
 		return version, err
 	}
 	if snapshotter, ok := reference.(DispatchReferenceSnapshot); ok {
-		_, version, snapshotErr := readDispatchReferenceSnapshot(snapshotter)
+		_, version, snapshotErr := readDispatchReferenceSnapshot(reference)
 		return version, snapshotErr
 	}
 	return 0, errors.New("reference advertised a revision but cannot read its current revision")
