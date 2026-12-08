@@ -1990,6 +1990,9 @@ End Sub`
 	if err := manager.RetryHostByRefCompensation(); err != nil {
 		t.Fatalf("retry with empty queue: %v", err)
 	}
+	if err := manager.RetryHostByRefCompensationTask(99); !errors.Is(err, ErrHostByRefCompensationTaskNotFound) {
+		t.Fatalf("targeted retry on empty queue = %v, want task-not-found", err)
+	}
 }
 
 func TestPublicHostObjectReportsUnsupportedByRefRecovery(t *testing.T) {
@@ -2000,5 +2003,8 @@ func TestPublicHostObjectReportsUnsupportedByRefRecovery(t *testing.T) {
 	}
 	if err := manager.RetryHostByRefCompensation(); !errors.Is(err, ErrHostByRefRecoveryUnsupported) {
 		t.Fatalf("retry error = %v, want ErrHostByRefRecoveryUnsupported", err)
+	}
+	if err := manager.RetryHostByRefCompensationTask(7); !errors.Is(err, ErrHostByRefRecoveryUnsupported) {
+		t.Fatalf("targeted retry error = %v, want ErrHostByRefRecoveryUnsupported", err)
 	}
 }
