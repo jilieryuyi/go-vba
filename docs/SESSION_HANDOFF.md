@@ -2057,3 +2057,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `417e97a56304651f7ea18410b6c4e69008eaa29a`; devlog appended to `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
 - Workflow lookup returned no run. Local clone/test unavailable due DNS/network. Do not claim any tests passed.
 - Next: cover array-element replacement through procedure activation; inspect reference revocation/lifetime contract; then WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — nested array-element replacement through procedure activation (2026-12-08)
+
+- Added `TestHostDefaultMemberNestedUDTArrayElementTracksParentReplacementThroughProcedure`: `root.Child.Values(0)` is passed ByRef to a procedure and forwarded to Host; Host replaces the parent Child UDT and writes through the reference. Expected: replacement array element is updated and Host return assigned.
+- Commit: `ce779be4bd2dabd1d56f23289892f823fa0cc16c`.
+- Validation remains unavailable; no run/local execution evidence. Do not claim tests passed.
+- Next: inspect reference lease/revocation implementation and cover ByRef alias behavior after procedure activation exits; then WAL/manifest/receipt recovery.
