@@ -93,6 +93,10 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 		_ = os.Remove(lockPath)
 		return nil, fmt.Errorf("govba: close WAL writer lease marker: %w", err)
 	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(lockPath)); err != nil {
+		_ = os.Remove(lockPath)
+		return nil, fmt.Errorf("govba: persist WAL writer lease directory entry: %w", err)
+	}
 	lease := &hostArgumentTransactionWALWriterLease{path: lockPath, data: data}
 	hostArgumentTransactionWALWriterLeases.byPath[walPath] = &hostArgumentTransactionWALWriterLeaseEntry{lease: lease, refs: 1}
 	return lease, nil
@@ -126,6 +130,9 @@ func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArg
 	}
 	if err := os.Remove(lease.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove WAL writer lease marker: %w", err)
+	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(lease.path)); err != nil {
+		return fmt.Errorf("govba: persist WAL writer lease removal: %w", err)
 	}
 	return nil
 }
@@ -162,6 +169,9 @@ func RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, verificat
 	}
 	if err := os.Remove(lockPath); err != nil {
 		return fmt.Errorf("govba: remove verified stale WAL writer lease: %w", err)
+	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(lockPath)); err != nil {
+		return fmt.Errorf("govba: persist verified stale WAL writer lease removal: %w", err)
 	}
 	return nil
 }
