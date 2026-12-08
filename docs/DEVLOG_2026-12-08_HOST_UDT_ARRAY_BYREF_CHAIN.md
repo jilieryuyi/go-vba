@@ -27,3 +27,12 @@ The same final scalar location is supplied twice to a procedure as ByRef paramet
 ## Validation status
 
 The regression, development-plan entry, and this log are committed. The GitHub Actions environment has repeatedly reported runner-allocation failures (runner ID 0 with no executed steps); this test is therefore not claimed as passing. Focused and full-suite execution remain required.
+
+
+## Multidimensional extension
+
+Added `TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain`.
+
+The test repeats the same mixed storage path with a two-dimensional UDT array field and explicit bounds `1 To 1, -1 To 0`. The source addresses `Items(1, -1)` twice as ByRef arguments. It verifies the two references alias the same nested scalar, the negative lower bound is respected, each explicit Host getter runs twice in total (once per source occurrence), and the Host UDT is committed once.
+
+This is committed regression coverage, not a passing-test claim: Actions runners continue to terminate before job steps start.
