@@ -39,7 +39,7 @@ type DispatchReferenceLifecycle interface {
 // must be read-only and repeatable. It complements lifecycle validation for
 // constraints such as VBA Const protection; it does not replace Write checks.
 type DispatchReferenceWriteValidator interface {
-	ValidateDispatchReferenceWrite() error
+	ValidateDispatchReferenceWrite(value Variant) error
 }
 
 // DispatchReferenceWriteLeaseProvider optionally makes lifecycle acquisition
@@ -247,11 +247,6 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 		}
 	}
 	for _, binding := range s.bindings {
-		if err := validateDispatchReferenceWrite(binding.Reference); err != nil {
-			return fmt.Errorf("preflight Automation ByRef argument %d: destination is not writable: %w", binding.ArgumentIndex, err)
-		}
-	}
-	for _, binding := range s.bindings {
 		if !binding.hasVersion {
 			continue
 		}
@@ -288,6 +283,16 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 			return fmt.Errorf("decode final Automation ByRef argument %d: %w", binding.ArgumentIndex, err)
 		}
 		staged = append(staged, stagedWrite{binding: binding, value: converted})
+	}
+
+	// Validate every staged destination/value pair before the first caller-
+	// storage write. Adapters can reject deterministic assignment failures
+	// (for example, a String result for a typed Long variable) without forcing
+	// a partial publication followed by compensation.
+	for _, item := range staged {
+		if err := validateDispatchReferenceWrite(item.binding.Reference, item.value); err != nil {
+			return fmt.Errorf("preflight Automation ByRef argument %d: destination rejected value: %w", item.binding.ArgumentIndex, err)
+		}
 	}
 
 	s.closed = true
@@ -648,7 +653,7 @@ func isNilDispatchReference(reference DispatchReference) bool {
 // validateDispatchReferenceLifecycle checks optional reference lifetime
 // metadata. A panic is converted to an ordinary error so adapter callbacks do
 // not escape the runtime's compensation error path.
-func validateDispatchReferenceWrite(reference DispatchReference) (err error) {
+func validateDispatchReferenceWrite(reference DispatchReference, value Variant) (err error) {
 	validator, ok := reference.(DispatchReferenceWriteValidator)
 	if !ok {
 		return nil
@@ -659,7 +664,7 @@ func validateDispatchReferenceWrite(reference DispatchReference) (err error) {
 			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference write validation", Value: recover()}
 		}
 	}()
-	err = validator.ValidateDispatchReferenceWrite()
+	err = validator.ValidateDispatchReferenceWrite(value)
 	completed = true
 	return err
 }
