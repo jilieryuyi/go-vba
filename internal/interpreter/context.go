@@ -254,6 +254,11 @@ type moduleRuntime struct {
 	staticLocals  map[string]*Environment
 }
 
+type trackedVariantCleanup struct {
+	value runtime.Variant
+	token *CleanupDependencyToken
+}
+
 type EvaluationContext struct {
 	// Proxy revisions are shared by reconstructed l-values that identify the same Host storage.
 	proxyRevisionMu sync.Mutex
@@ -264,7 +269,7 @@ type EvaluationContext struct {
 	teardownDepth            int
 	classInstances           []*classInstance
 	pendingFrameCleanup      []*Environment
-	pendingVariantCleanup    []runtime.Variant
+	pendingVariantCleanup    []trackedVariantCleanup
 	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
 	cloneCleanupTokens       map[*runtime.PendingObjectReferenceCleanup]*CleanupDependencyToken
 	pendingLValueCleanup     []runtime.Variant
