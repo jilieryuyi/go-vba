@@ -84,6 +84,12 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			}
 			return runtime.Boolean(args[0].Kind() == runtime.ArrayKind), nil
 		},
+		"LBound": func(args []runtime.Variant) (runtime.Variant, error) {
+			return builtinArrayBound("LBound", args, false)
+		},
+		"UBound": func(args []runtime.Variant) (runtime.Variant, error) {
+			return builtinArrayBound("UBound", args, true)
+		},
 		"IsObject": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("IsObject", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
@@ -295,6 +301,40 @@ func conversionBuiltin(name string, target runtime.Kind) BuiltinFunction {
 		}
 		return runtime.Convert(arguments[0], target)
 	}
+}
+
+// builtinArrayBound implements LBound/UBound for allocated Variant arrays.
+// The dimension argument is one-based, as in VBA's array intrinsics.
+func builtinArrayBound(name string, arguments []runtime.Variant, upper bool) (runtime.Variant, error) {
+	if err := requireBuiltinArity(name, arguments, 1, 2); err != nil {
+		return runtime.Variant{}, err
+	}
+	if arguments[0].Kind() != runtime.ArrayKind {
+		return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrKindMismatch)
+	}
+	dimension := int64(1)
+	if len(arguments) == 2 {
+		value, err := builtinIntegerArgument(name, arguments[1])
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		dimension = value
+	}
+	if dimension < 1 {
+		return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrArraySubscriptOutOfRange)
+	}
+	bounds, err := arguments[0].ArrayBounds()
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("%s: %w", name, err)
+	}
+	if dimension > int64(len(bounds)) {
+		return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrArraySubscriptOutOfRange)
+	}
+	bound := bounds[dimension-1]
+	if upper {
+		return runtime.LongLong(bound.Upper), nil
+	}
+	return runtime.LongLong(bound.Lower), nil
 }
 
 func requireBuiltinArity(name string, arguments []runtime.Variant, minimum, maximum int) error {
