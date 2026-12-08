@@ -5722,3 +5722,10 @@ The per-instance isolation regression is authored; runtime validation remains pe
 - [x] Preserve the live class-instance registry and leave the context retryable when teardown callbacks create new instances.
 - [x] Verify a subsequent Close disposes the newly created instance exactly once.
 - [ ] Run focused lifecycle tests and full Go validation on an allocated runner.
+
+## 2026-12-08 — Nested construction during failed Class_Initialize
+
+- [x] Add a regression for a child object constructed by an outer object's `Class_Initialize` before that initializer fails.
+- [x] Verify failed-parent rollback does not dispose the independently registered child.
+- [x] Verify context teardown later terminates the retained child exactly once.
+- [ ] Run focused lifecycle tests and full Go validation on an allocated runner.
