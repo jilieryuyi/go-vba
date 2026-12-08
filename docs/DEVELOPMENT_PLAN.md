@@ -6699,3 +6699,17 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add parsed interpreter regressions for named default Get/Let/Set and ordinary named invocation; add public adapter bridge regression coverage.
 - [ ] Add ByRef index-argument reference capture and write-back semantics; this remains the next distinct workstream.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites with readable runner steps and logs.
+
+
+## 2026-12-08 — Default-member ByRef index references (P10-3, first slice)
+
+- [x] Add an optional Runtime invocation capability that carries named or positional default-member arguments together with caller references.
+- [x] Capture simple identifier index arguments as live caller-cell references without evaluating the expression twice; keep constants and compound expressions value-only.
+- [x] Forward references through positional and named default-member invocation, and through positional/named default-member getter l-values.
+- [x] Bridge references through the public HostObject adapter and apply Host-returned updated argument values without overwriting direct writes made through the reference.
+- [x] Add interpreter and public adapter regressions for positional/named reference forwarding, direct reference writes, and returned-value writeback.
+- [ ] Extend capture to member, array-element, and nested assignable expressions with one-time receiver/index evaluation and stable storage identity.
+- [ ] Add reference-aware default-member Property Let/Set writer contracts and setter-side ByRef index writeback.
+- [ ] Verify aliasing across separately reconstructed proxy cells for the same underlying storage, including duplicate index parameters.
+- [ ] Cover declared-type conversion, validation errors, partial writeback semantics, Host callback failures, and cleanup/lease behavior.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites with readable runner steps and logs.
