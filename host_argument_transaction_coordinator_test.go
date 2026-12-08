@@ -3,6 +3,8 @@ package govba
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -320,5 +322,88 @@ func TestOperationCoordinatorPublishPanicPreservesCommitDecision(t *testing.T) {
 	}
 	if resolution.State != HostArgumentTransactionResolutionUnknown || !resolution.CommitDecisionRecorded {
 		t.Fatalf("resolution = %+v, want post-decision Unknown", resolution)
+	}
+}
+
+
+// TestOperationCoordinatorCrashHelper is launched as a separate process by
+// TestOperationCoordinatorCrashAfterCommitDecision. os.Exit intentionally
+// bypasses deferred cleanup to model abrupt process termination.
+func TestOperationCoordinatorCrashHelper(t *testing.T) {
+	walPath := os.Getenv("GOVBA_COORDINATOR_CRASH_WAL")
+	if walPath == "" {
+		return
+	}
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
+	if err != nil {
+		os.Exit(71)
+	}
+	coordinator, err := NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil {
+		os.Exit(72)
+	}
+	request := newCoordinatorTestRequest(t, "coordinator-crash-after-decision")
+	_, err = coordinator.Execute(context.Background(), request,
+		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+			return func(context.Context) (string, error) {
+				// Execute has durably recorded CommitDecided before invoking
+				// this callback. Exit before any Host publication occurs.
+				os.Exit(73)
+				return "", errors.New("unreachable publication return")
+			}, nil
+		})
+	if err != nil {
+		os.Exit(74)
+	}
+	os.Exit(75)
+}
+
+func TestOperationCoordinatorCrashAfterCommitDecision(t *testing.T) {
+	walPath := filepath.Join(t.TempDir(), "crash-after-decision.wal")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestOperationCoordinatorCrashHelper$")
+	cmd.Env = append(os.Environ(), "GOVBA_COORDINATOR_CRASH_WAL="+walPath)
+	runErr := cmd.Run()
+	exitErr, ok := runErr.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 73 {
+		t.Fatalf("crash helper error = %v, want process exit 73", runErr)
+	}
+
+	// A fresh process view must observe the durable decision even though the
+	// publisher never returned and the process never ran deferred cleanup.
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer registry.Close()
+	request := newCoordinatorTestRequest(t, "coordinator-crash-after-decision")
+	resolution, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolution.State != HostArgumentTransactionResolutionCommitDecided ||
+		!resolution.CommitDecisionRecorded {
+		t.Fatalf("recovered resolution = %+v, want durable CommitDecided", resolution)
+	}
+
+	coordinator, err := NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stageCalls := 0
+	duplicate, err := coordinator.Execute(context.Background(), request,
+		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
+			stageCalls++
+			return func(context.Context) (string, error) {
+				return "must-not-publish-on-duplicate", nil
+			}, nil
+		})
+	if !errors.Is(err, ErrHostArgumentTransactionOperationAlreadyReserved) {
+		t.Fatalf("duplicate Execute error = %v, want already reserved", err)
+	}
+	if duplicate != resolution {
+		t.Fatalf("duplicate resolution = %+v, want recovered %+v", duplicate, resolution)
+	}
+	if stageCalls != 0 {
+		t.Fatalf("duplicate Stage calls = %d, want 0", stageCalls)
 	}
 }
