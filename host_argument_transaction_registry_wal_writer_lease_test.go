@@ -114,3 +114,40 @@ func TestVerifiedStaleCleanupRemovesPartialMarker(t *testing.T) {
 		t.Fatalf("partial marker remains after verified cleanup: %v", err)
 	}
 }
+
+func TestWALWriterLeaseReopenFinishesPendingCleanup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "retry-close.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lockPath := path + ".writer-lock"
+	original, err := os.ReadFile(lockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lockPath, []byte("foreign marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := wal.Close(); err == nil {
+		t.Fatal("Close unexpectedly accepted a replaced writer marker")
+	}
+	if err := os.WriteFile(lockPath, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen did not finish pending lease cleanup: %v", err)
+	}
+	current, err := os.ReadFile(lockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(current) == string(original) {
+		t.Fatal("reopen reused stale marker instead of publishing a new lease")
+	}
+	if err := reopened.Close(); err != nil {
+		t.Fatalf("close reopened WAL: %v", err)
+	}
+}
