@@ -16992,3 +16992,18 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Additional hardening: typed-nil runtime coordinators are rejected with `isNilInterface`, not only a plain nil interface check. Commit: `a4748a35`.
+
+
+---
+
+## 2026-12-08 continuation — operation coordinator process-crash boundary
+
+- Added a real child-process crash regression in `host_argument_transaction_coordinator_test.go`.
+- The child process exits from the publisher callback after the coordinator has durably recorded `CommitDecided`, but before Host publication returns.
+- The parent opens a fresh WAL registry, verifies the durable state is still `CommitDecided`, and confirms duplicate Execute returns the recovered resolution without invoking Stage.
+- Code commit: `651b3f7e537d46fa032b7512b70ca0586788c321`.
+- Devlog commit: `af9e8e69a4b4fe1914e931360766ecacb11dc420`.
+- Plan commit: `1f634c1c7ad04d4093011f59ed6b574aadbb220b`.
+- CI: push-workflow lookup returned no runs for the code commit. No local Go toolchain was available; gofmt, focused/full tests, race, vet, and Windows native Automation are unverified.
+- This validates persistence of the commit decision and duplicate-execution prevention only. It does not validate fresh-process Host publication recovery or exactly-once external effects.
+- Next: crash after Prepared and before CommitDecided; then add fresh-process payload reconciliation without rerunning VBA.
