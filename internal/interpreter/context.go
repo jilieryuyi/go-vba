@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"sort"
 	"strings"
 	"time"
 
@@ -2168,13 +2169,33 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
 	}
+	keys := make([]string, 0, len(moduleState.staticLocals))
+	for key := range moduleState.staticLocals {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	seen := make(map[*Environment]error)
 	var cleanupErr error
-	for key, environment := range moduleState.staticLocals {
+	for _, key := range keys {
+		environment, exists := moduleState.staticLocals[key]
+		if !exists {
+			continue
+		}
 		if environment == nil {
 			delete(moduleState.staticLocals, key)
 			continue
 		}
-		if err := environment.Close(); err != nil {
+		if previousErr, visited := seen[environment]; visited {
+			if previousErr != nil {
+				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, previousErr))
+				continue
+			}
+			delete(moduleState.staticLocals, key)
+			continue
+		}
+		err := environment.Close()
+		seen[environment] = err
+		if err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
 			continue
 		}
@@ -2184,8 +2205,9 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 }
 
 // ResetAllModuleStaticLocals releases procedure Static storage for every
-// registered standard module. Class-instance Static storage and module-level
-// variables are intentionally outside this operation.
+// registered standard module. Cleanup order is stable across runs. If multiple
+// procedure entries share one Environment, it is closed once per reset pass;
+// every alias is retained on failure and removed together on success.
 func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 	if c == nil {
 		return ErrUnknownProcedure
@@ -2193,14 +2215,43 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 	if c.executeDepth > 0 || c.callDepth > 0 {
 		return ErrResetDuringExecution
 	}
+	moduleNames := make([]string, 0, len(c.modules))
+	for name := range c.modules {
+		moduleNames = append(moduleNames, name)
+	}
+	sort.Strings(moduleNames)
+	seen := make(map[*Environment]error)
 	var cleanupErr error
-	for _, moduleState := range c.modules {
-		for key, environment := range moduleState.staticLocals {
+	for _, moduleName := range moduleNames {
+		moduleState := c.modules[moduleName]
+		if moduleState == nil {
+			continue
+		}
+		keys := make([]string, 0, len(moduleState.staticLocals))
+		for key := range moduleState.staticLocals {
+			keys = append(keys, key)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			environment, exists := moduleState.staticLocals[key]
+			if !exists {
+				continue
+			}
 			if environment == nil {
 				delete(moduleState.staticLocals, key)
 				continue
 			}
-			if err := environment.Close(); err != nil {
+			if previousErr, visited := seen[environment]; visited {
+				if previousErr != nil {
+					cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, previousErr))
+					continue
+				}
+				delete(moduleState.staticLocals, key)
+				continue
+			}
+			err := environment.Close()
+			seen[environment] = err
+			if err != nil {
 				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
 				continue
 			}
