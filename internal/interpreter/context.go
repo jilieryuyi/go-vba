@@ -2250,6 +2250,9 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 		return err
 	}
 	defer func() { c.moduleStaticResetActive = false }()
+	if c.hasPendingCleanupObligations() {
+		return ErrHostCleanupPending
+	}
 	moduleNames := make([]string, 0, len(c.modules))
 	for name := range c.modules {
 		moduleNames = append(moduleNames, name)
