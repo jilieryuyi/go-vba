@@ -2186,3 +2186,7 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Changes: runtime `d8d9fdafffb180d2ac4c9e9606b48856c80b6343`; regression test `bda35a89db45377c244f3167d62895f7bdd3241e`; fixture refinement `94a403aecf339ddfbbe111d2e496ccdc69c5f328`.
 - GitHub Actions returned no push workflow run for the latest commit. Compilation and test results remain unverified in CI.
 - Next: add a negative conformance test for a versioned lease adapter that omits the locked-revision capability, then inventory concrete production references. Keep legacy non-lease references on the documented optimistic fallback.
+
+
+- Follow-up regression: a versioned reference whose lease omits `DispatchReferenceWriteLeaseVersion` is rejected before Write, and the lease is closed exactly once (`c17ad58fb412c13605e0176e900d7a5334cdc034`).
+- Status/plan addenda: `1796e42a94de82364c9e6f8c42303542e73d3b67`, `6eb02ed9b60b6c4dba54f730be2e1882be09ed70`.
