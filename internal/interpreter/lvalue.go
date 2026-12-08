@@ -103,6 +103,11 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 				if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
 					return cell, cellErr
 				}
+				if hasNamedIndexedArgument(node.Arguments) {
+					arguments, namedErr := c.evaluateNamedIndexedArguments(node.Arguments)
+					if namedErr != nil { return nil, namedErr }
+					return namedIndexedMemberCell(c, object, member.Name, arguments)
+				}
 				indices, indexErr := c.evaluateIndexedArguments(node.Arguments)
 				if indexErr != nil {
 					return nil, indexErr
@@ -137,6 +142,11 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 			}
 			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
 				return cell, cellErr
+			}
+			if hasNamedIndexedArgument(node.Arguments) {
+				arguments, namedErr := c.evaluateNamedIndexedArguments(node.Arguments)
+				if namedErr != nil { return nil, namedErr }
+				return namedIndexedMemberCell(c, object, member.Name, arguments)
 			}
 			indices, err := c.evaluateIndexedArguments(node.Arguments)
 			if err != nil {
@@ -182,6 +192,23 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 	default:
 		return nil, fmt.Errorf("%w: expression %T is not assignable", ErrInvalidAssignment, expression)
 	}
+}
+
+
+func hasNamedIndexedArgument(arguments []*ast.Argument) bool {
+	for _, argument := range arguments { if argument != nil && argument.Name != "" { return true } }
+	return false
+}
+
+func (c *EvaluationContext) evaluateNamedIndexedArguments(arguments []*ast.Argument) ([]runtime.NamedArgument, error) {
+	values := make([]runtime.NamedArgument, len(arguments))
+	for i, argument := range arguments {
+		if argument == nil || argument.Value == nil { return nil, fmt.Errorf("%w: indexed argument %d is invalid", ErrUnsupportedArgument, i+1) }
+		value, err := c.Evaluate(argument.Value)
+		if err != nil { return nil, err }
+		values[i] = runtime.NamedArgument{Name: argument.Name, Value: value}
+	}
+	return values, nil
 }
 
 func (c *EvaluationContext) evaluateIndexedArguments(arguments []*ast.Argument) ([]runtime.Variant, error) {
@@ -395,6 +422,51 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 			}
 			return context.invokeHostMemberSetter(arguments, func(owned []runtime.Variant) error {
 				return letWriter.LetMemberWithArguments(name, owned[:len(owned)-1], owned[len(owned)-1])
+			})
+		},
+	}, nil
+}
+
+func namedIndexedMemberCell(context *EvaluationContext, object runtime.Object, name string, arguments []runtime.NamedArgument) (*variable, error) {
+	reader, canRead := object.(runtime.NamedMemberReader)
+	writer, canWrite := object.(runtime.NamedIndexedMemberSetWriter)
+	outcomeWriter, canWriteOutcome := object.(runtime.NamedIndexedMemberSetWriterWithOutcome)
+	if !canRead || (!canWrite && !canWriteOutcome) {
+		return nil, fmt.Errorf("%w: named indexed member %s requires named Get and Set capabilities", ErrUnsupportedMember, name)
+	}
+	values := make([]runtime.Variant, len(arguments))
+	identityArguments := make([]semantic.ExternalArgument, len(arguments))
+	for i, argument := range arguments {
+		values[i] = argument.Value
+		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: argument.Value}
+	}
+	owned, err := context.retainLValueVariantSnapshots(values)
+	if err != nil { return nil, err }
+	copied := make([]runtime.NamedArgument, len(arguments))
+	for i, argument := range arguments { copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i]} }
+	return &variable{
+		name: name,
+		referenceIdentity: externalPropertyReferenceIdentity(object, nil, name, identityArguments),
+		readValue: func() (runtime.Variant, error) {
+			value, _, err := reader.ReadMemberWithNamedArguments(name, copied)
+			return value, err
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			if kind != ast.SetAssignment { return fmt.Errorf("%w: named indexed Property Let is not supported by this lvalue path", ErrUnsupportedMember) }
+			callValues := make([]runtime.Variant, len(copied)+1)
+			for i := range copied { callValues[i] = copied[i].Value }
+			callValues[len(copied)] = value
+			return context.invokeHostMemberSetter(callValues, func(ownedValues []runtime.Variant) error {
+				args := make([]runtime.NamedArgument, len(copied))
+				for i, argument := range copied { args[i] = runtime.NamedArgument{Name: argument.Name, Value: ownedValues[i]} }
+				assigned := ownedValues[len(ownedValues)-1]
+				if canWriteOutcome {
+					committed, err := outcomeWriter.SetMemberWithNamedArgumentsWithOutcome(name, args, assigned)
+					if committed && err != nil { return markAssignmentCommitted(err) }
+					if !committed && err == nil { return fmt.Errorf("%w: named indexed Host Set %s reported no commit without an error", ErrInvalidAssignment, name) }
+					return err
+				}
+				return writer.SetMemberWithNamedArguments(name, args, assigned)
 			})
 		},
 	}, nil
