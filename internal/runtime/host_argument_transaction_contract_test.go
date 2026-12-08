@@ -85,6 +85,9 @@ func (tx *contractTransaction) ReadArray(_ context.Context, location HostArgumen
 func (tx *contractTransaction) StageArray(_ context.Context, location HostArgumentTransactionLocation, value Variant, metadata ArrayArgumentMetadata) error {
 	if tx.terminal || tx.closed || !tx.allowed[location.Identity] { return errors.New("invalid array transaction stage") }
 	identity := location.Identity
+	if err := metadata.ValidateValue(value); err != nil {
+		return fmt.Errorf("invalid atomic array replacement: %w", err)
+	}
 	tx.stagedArrays[identity] = value.Clone()
 	tx.stagedMetadata[identity] = metadata.Clone()
 	return nil
@@ -294,4 +297,42 @@ func TestHostTransactionContractConcurrentCommitHasSingleWinner(t *testing.T) {
 	coordinator.mu.Lock()
 	defer coordinator.mu.Unlock()
 	if got, _ := coordinator.values["cell"].Int64(); got != 1 && got != 2 { t.Fatalf("published value = %d, want either winner", got) }
+}
+
+
+func TestHostTransactionContractReadUsesBeginSnapshot(t *testing.T) {
+	coordinator := newContractCoordinator()
+	coordinator.values["cell"] = Long(10)
+	coordinator.versions["cell"] = 4
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"cell"}})
+	if err != nil { t.Fatal(err) }
+	coordinator.mu.Lock()
+	coordinator.values["cell"] = Long(99)
+	coordinator.versions["cell"]++
+	coordinator.mu.Unlock()
+	got, err := tx.Read(context.Background(), HostArgumentTransactionLocation{Identity:"cell"})
+	if err != nil { t.Fatal(err) }
+	if value, _ := got.Int64(); value != 10 { t.Fatalf("snapshot Read = %d, want original value 10", value) }
+	if err := tx.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestHostArrayTransactionContractRejectsMismatchedMetadataWithoutStaging(t *testing.T) {
+	coordinator := newContractCoordinator()
+	bounds := []ArrayBound{{Lower:0, Upper:1}}
+	value, err := ArrayWithBounds(bounds, Long(0))
+	if err != nil { t.Fatal(err) }
+	coordinator.arrays["items"] = value
+	coordinator.metadata["items"] = ArrayArgumentMetadata{ElementDefault:Long(0), Bounds:bounds}
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity:"items"}})
+	if err != nil { t.Fatal(err) }
+	arrayTx := tx.(HostArgumentArrayTransaction)
+	wrongMetadata := ArrayArgumentMetadata{ElementDefault:Long(0), Bounds:[]ArrayBound{{Lower:0, Upper:9}}}
+	if err := arrayTx.StageArray(context.Background(), HostArgumentTransactionLocation{Identity:"items"}, value, wrongMetadata); err == nil {
+		t.Fatal("StageArray accepted metadata whose bounds differ from the array value")
+	}
+	if len(tx.(*contractTransaction).stagedArrays) != 0 || len(tx.(*contractTransaction).stagedMetadata) != 0 {
+		t.Fatal("rejected StageArray partially mutated private staging")
+	}
+	if err := tx.Rollback(context.Background()); err != nil { t.Fatal(err) }
+	if err := tx.Close(); err != nil { t.Fatal(err) }
 }
