@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Stable lock ordering groundwork for cross-domain ByRef transactions
+
+- Added the optional Runtime capability `DispatchReferenceWriteBatchOrderProvider`. It supplies a non-zero, process-local total-order key for a storage domain; implementations participating in cross-domain transactions must keep keys unique among live domains.
+- Each interpreter Environment now receives a monotonically assigned order key at construction. Environment-backed DispatchReferences expose the declaring Environment's key, including references obtained through nested scopes (the key follows the actual variable owner).
+- Added a regression covering distinct order keys across independent Environments and a child Environment, plus the Runtime capability compile assertion.
+- Commits: `1473e43` (Environment order allocation), `e707e92` (Runtime contract), `5d64454` (reference exposure), `b6b20eb` (compile assertion), `8c552c0` (test).
+- Important boundary: Runtime does not yet acquire multiple storage-domain leases or provide cross-domain atomicity. This commit establishes the ordering contract only; transaction coordination and compensation across domains remain the next implementation step.
+- Execution remains unverified; recent Actions jobs have no step output, so no compile or test pass is claimed.
+
+---
+
 ## 2026-12-09 continuation — Runtime batch lease regression coverage
 
 - Added Runtime-level test doubles for a shared ByRef storage domain and its batch lease.
