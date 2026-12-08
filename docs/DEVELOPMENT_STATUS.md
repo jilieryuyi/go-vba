@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Optional Variant defaults across property accessors
+
+- Added Property Set and Property Get regression tests for omitted Optional Variant ByRef defaults versus explicitly supplied ByRef variables.
+- Together with the prior Property Let test, Get/Let/Set now share a direct regression matrix: omitted defaults are callee-local; supplied variables retain aliasing and write-back.
+- Test commits: `9b7fc8f2194a19f205422664060ebcc2f9f73118` (Set), `4c6cfad9c7aaa0a1298a1ab7ba905d7c653e011f` (Get).
+- Devlog: `docs/DEVLOG_2026-12-08_PROPERTY_ACCESSOR_OPTIONAL_VARIANT_DEFAULTS.md`.
+- Execution remains unverified pending a functioning CI runner.
+
+---
+
 ## 2026-12-08 continuation — Optional Variant ByRef defaults in Property Let
 
 - Added `internal/interpreter/property_let_optional_byref_variant_default_test.go`.
