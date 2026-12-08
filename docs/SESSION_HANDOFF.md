@@ -1886,3 +1886,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestRuntimeTypeReferenceComparisonIncludesQualifiedIdentity` for case-insensitive equality and mismatched alias/module/path rejection.
 - Runtime commit: `daf78c459268bcb4f64037ea55bd34ce0dc12958`; test commit: `c1971bc53b4146721cbc1d7b94c8c573f8762c12`; devlog commit: `e9df3d5d2f57801fe93ede2f2fdc05bc498aff36`.
 - Validation remains pending; no test or build success is claimed.
+
+
+## CI refresh — qualified type identity consistency (2026-12-08)
+
+- Actions run #16859 (ID `48091216005`) for runtime commit `daf78c459268bcb4f64037ea55bd34ce0dc12958` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs again returned `steps=null` and `logs_url=null`; there is no evidence that the test command started. Validation remains pending.
