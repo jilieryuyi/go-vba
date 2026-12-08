@@ -6733,3 +6733,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 
 - [x] Extend exact-once and source-order evaluation coverage to named indexed Property arguments and With-block receivers, including deliberately reversed named-argument source order.
 - [ ] Cover Optional/defaulted indexes and verify source-order semantics across omitted arguments.
+
+
+## 2026-12-08 — External indexed Property ByRef error handling
+
+- [ ] Execute the expanded source-level integration test for external indexed Property ByRef forwarding under `On Error Resume Next`, including both Get and Put failures, on Linux and Windows Go 1.23 runners with readable logs.
+- [ ] Cover Optional/defaulted external indexed Property arguments, including omitted index positions and source-order evaluation.
+- [ ] Design and implement chained external receiver ByRef forwarding without evaluating receiver expressions more than once; preserve value-only semantics when no assignable indexed Property can be resolved.
+- [ ] Verify that failed Get never invokes Put, failed Put preserves the original error, and Resume Next resumes at the correct following statement with Err populated.
