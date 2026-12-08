@@ -524,3 +524,34 @@ func TestAttachProxyRevisionAcceptsComparableNestedStoragePath(t *testing.T) {
 		t.Fatal("comparable nested storage path should receive a shared revision counter")
 	}
 }
+
+func TestSharedProxyRevisionRejectsNonComparableIdentityDirectly(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	identity := variableStoragePath{
+		parent:  []int{4, 5},
+		segment: "array:0",
+	}
+	if revision := context.sharedProxyRevision(identity); revision != nil {
+		t.Fatal("sharedProxyRevision must reject non-comparable identities even when called directly")
+	}
+	if len(context.proxyRevisions) != 0 {
+		t.Fatalf("proxy revision registry contains %d entries after rejected identity", len(context.proxyRevisions))
+	}
+}
+
+func TestSharedProxyRevisionRejectsDeepNonComparableIdentityDirectly(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	identity := variableStoragePath{
+		parent: variableStoragePath{
+			parent:  map[string]int{"row": 2},
+			segment: "array:1",
+		},
+		segment: "field:value",
+	}
+	if revision := context.sharedProxyRevision(identity); revision != nil {
+		t.Fatal("sharedProxyRevision must reject deeply non-comparable identities")
+	}
+	if len(context.proxyRevisions) != 0 {
+		t.Fatalf("proxy revision registry contains %d entries after rejected identity", len(context.proxyRevisions))
+	}
+}
