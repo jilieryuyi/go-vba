@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"math"
 	"strconv"
 	"testing"
@@ -1130,5 +1131,18 @@ func TestVBASplitHonorsTextCompareAndLimit(t *testing.T) {
 		if err != nil { t.Errorf("%s: %v", tc.expression, err); continue }
 		got, err := value.Text()
 		if err != nil || got != tc.want { t.Errorf("%s = %q (err %v), want %q", tc.expression, got, err, tc.want) }
+	}
+}
+
+func TestVBABoundIntrinsicsRejectLongOverflow(t *testing.T) {
+	cases := []struct { name string; source runtime.Variant; upper bool }{
+		{name: "LBound above Long", source: runtime.ArrayWithLowerBound([]runtime.Variant{runtime.Integer(1)}, 1<<31), upper: false},
+		{name: "UBound above Long", source: runtime.ArrayWithLowerBound([]runtime.Variant{runtime.Integer(1), runtime.Integer(2)}, (1<<31)-1), upper: true},
+		{name: "LBound below Long", source: runtime.ArrayWithLowerBound([]runtime.Variant{runtime.Integer(1)}, -(1<<31)-1), upper: false},
+	}
+	for _, tc := range cases {
+		name := "LBound"; if tc.upper { name = "UBound" }
+		_, err := builtinArrayBound(name, []runtime.Variant{tc.source}, tc.upper)
+		if !errors.Is(err, runtime.ErrOverflow) { t.Errorf("%s: error = %v, want ErrOverflow", tc.name, err) }
 	}
 }
