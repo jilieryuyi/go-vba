@@ -19,6 +19,7 @@ var (
 	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
 	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
 	ErrEnvironmentClosing = errors.New("VBA environment teardown is already in progress")
+	ErrEnvironmentCleanupPending = errors.New("VBA environment cleanup obligations remain; teardown is retryable")
 	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
 	ErrUDTTypeMismatch    = errors.New("VBA user-defined type mismatch")
 	errAssignmentCommitted = errors.New("VBA assignment committed before cleanup error")
@@ -785,7 +786,14 @@ func (e *Environment) Close() error {
 	}
 	e.lvalueCleanupMu.Lock()
 	e.lvalueCleanup = append(pendingLValues, e.lvalueCleanup...)
+	pendingLValueCount := len(e.lvalueCleanup)
 	e.lvalueCleanupMu.Unlock()
+	// A callback may have transferred fresh work while the detached batch was
+	// running. Report it to the owning EvaluationContext so it does not mark
+	// this Environment released or detach its parent dependencies prematurely.
+	if pendingLValueCount > 0 || len(e.pendingCloneCleanup) > 0 {
+		result = errors.Join(result, ErrEnvironmentCleanupPending)
+	}
 	return result
 }
 
