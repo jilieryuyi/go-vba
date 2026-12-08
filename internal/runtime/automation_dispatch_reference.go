@@ -529,7 +529,7 @@ func writeDispatchReference(reference DispatchReference, value Variant) (err err
 }
 
 func readDispatchReferenceSnapshot(reference DispatchReference) (value Variant, version uint64, supported bool, err error) {
-	if snapshotter, ok := reference.(DispatchReferenceSnapshot); ok {
+	if _, ok := reference.(DispatchReferenceSnapshot); ok {
 		completed := false
 		defer func() {
 			if !completed {
