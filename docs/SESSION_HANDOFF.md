@@ -2200,3 +2200,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: runtime correction `ae0c89962be48d235793ca16867b473dc8aa03cb`, compile cleanup `3027b180068cef399b8af2af5f4885455e177da1`, test `afd73f4ba796eeca5743a0eee2fd272b0a6f7088`.
 - Latest commit has no associated push workflow run; compile/test status remains unverified.
 - This remains generic reference-adapter behavior; no production COM caller-storage adapter has been identified or claimed.
+
+
+- Added the snapshot-only stale-revision race test: the fixture mutates caller storage after Bind and during lease acquisition; WriteBack rejects the stale revision, preserves the concurrent value, performs no stale Write, and closes the lease (`f5f03f5475f6fbb05614d5334394506ac1e25067`, fixture completion `e243a9f6034a5e5d4fad3d702c95a26a9ff94737`).
