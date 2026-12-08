@@ -27,3 +27,11 @@
 - `Filter(..., compare:=-1)` now resolves the active module's `Option Compare` mode. Binary and text modes are supported; database mode remains explicitly unsupported until a host collation provider is wired in.
 - Added regression coverage for `Option Compare Text` and explicit database-compare rejection.
 - Relevant commits: `e28f94b`, `04ed291`, `64569b4`, `4150fdc`, `7ec2785`.
+
+
+## Additional hardening
+
+- `Filter` now terminates safely when the source array's upper subscript is the maximum signed 64-bit value; the loop no longer increments past that bound.
+- Added a regression test using a one-element array whose lower and upper bound are both MaxInt64.
+- Commits: `4b1670d` (overflow guard), `d7cf624` (regression test).
+- Validation remains pending: the most recent GitHub Actions runs report both jobs failed before exposing any steps or logs, and no artifacts were published. A local clone/test attempt was blocked because this execution environment cannot resolve github.com. Do not infer a passing test result.
