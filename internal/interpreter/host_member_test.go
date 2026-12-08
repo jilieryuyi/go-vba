@@ -5919,3 +5919,91 @@ func TestHostClassByRefWritebackCompensatesFailingDestinationAndEarlierWrites(t 
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+
+type retryableHostByRefReference struct {
+	identity string
+	value runtime.Variant
+	failures map[int]error
+	writes int
+}
+
+func (r *retryableHostByRefReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+func (r *retryableHostByRefReference) Write(value runtime.Variant) error {
+	r.writes++
+	if err := r.failures[r.writes]; err != nil { return err }
+	r.value = value.Clone()
+	return nil
+}
+func (r *retryableHostByRefReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "RetryHostByRef", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "UpdateBoth",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = second + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New RetryHostByRef"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("class object = %T, want *classInstance", object) }
+
+	commitErr := errors.New("second destination commit failed")
+	restoreErr := errors.New("first destination restore failed once")
+	first := &retryableHostByRefReference{
+		identity: "retry-first", value: runtime.Long(10),
+		failures: map[int]error{2: restoreErr},
+	}
+	second := &retryableHostByRefReference{
+		identity: "retry-second", value: runtime.Long(20),
+		failures: map[int]error{1: commitErr},
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("UpdateBoth", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if !errors.Is(err, commitErr) || !errors.Is(err, restoreErr) {
+		t.Fatalf("writeback error = %v, want commit and restore causes", err)
+	}
+	var writebackErr *HostByRefWritebackError
+	if !errors.As(err, &writebackErr) {
+		t.Fatalf("writeback error type = %T, want *HostByRefWritebackError", err)
+	}
+	if writebackErr.PendingCompensations != 1 || instance.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("pending compensation count error=%d instance=%d, want 1",
+			writebackErr.PendingCompensations, instance.PendingHostByRefCompensations())
+	}
+	if retryErr := instance.RetryHostByRefCompensation(); retryErr != nil {
+		t.Fatalf("retry compensation: %v", retryErr)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending compensations after retry = %d, want 0", got)
+	}
+	if got, _ := first.value.Int64(); got != 10 {
+		t.Fatalf("first destination after retry = %d, want restored 10", got)
+	}
+	if got, _ := second.value.Int64(); got != 20 {
+		t.Fatalf("second destination after compensation = %d, want 20", got)
+	}
+	if first.writes != 3 || second.writes != 2 {
+		t.Fatalf("write counts first=%d second=%d, want 3 and 2", first.writes, second.writes)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
