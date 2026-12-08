@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 )
@@ -173,9 +174,9 @@ func UnmarshalHostArgumentTransactionPayload(request HostArgumentTransactionOper
 	var payload HostArgumentTransactionPayload
 	if err := decoder.Decode(&payload); err != nil { return payload, fmt.Errorf("%w: decode: %v", ErrHostArgumentTransactionPayloadInvalid, err) }
 	var trailing any
-	if err := decoder.Decode(&trailing); err != nil && !errors.Is(err, errors.New("EOF")) {
-		// The decoder's second Decode must end exactly at EOF; handled below
-		// using the standard io sentinel in the helper.
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil { return payload, fmt.Errorf("%w: trailing JSON value", ErrHostArgumentTransactionPayloadInvalid) }
+		return payload, fmt.Errorf("%w: trailing data: %v", ErrHostArgumentTransactionPayloadInvalid, err)
 	}
 	if err := payload.Validate(request); err != nil { return payload, err }
 	return payload, nil
