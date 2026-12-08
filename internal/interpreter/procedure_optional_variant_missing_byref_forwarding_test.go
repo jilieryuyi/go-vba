@@ -60,6 +60,18 @@ func TestOptionalVariantMissingStorageSurvivesNestedByRefForwarding(t *testing.T
 			t.Errorf("%s = %v (%v), want %v", name, got, boolErr, want)
 		}
 	}
+	if err := ctx.Execute(parseStatementsForContext("ForwardOptionalMissing value:=")); err != nil {
+		t.Fatalf("execute named-omitted Optional ByRef call: %v", err)
+	}
+	for name, want := range map[string]bool{"missingBefore": true, "missingAfter": false} {
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil {
+			t.Fatalf("read %s after named omission: %v", name, err)
+		}
+		if got, boolErr := value.Bool(); boolErr != nil || got != want {
+			t.Errorf("%s after named omission = %v (%v), want %v", name, got, boolErr, want)
+		}
+	}
 	callerValue, err := ctx.Evaluate(parseExpressionForContext("callerValue"))
 	if err != nil {
 		t.Fatal(err)
