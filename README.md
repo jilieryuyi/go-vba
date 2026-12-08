@@ -283,6 +283,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Static created during Class_Terminate handoff](docs/SESSION_HANDOFF_2026-12-08_STATIC_CREATED_IN_TERMINATE.md) | Retry disposal of method Static storage first initialized inside Class_Terminate |
 | [Module Static alias-reset handoff](docs/SESSION_HANDOFF_2026-12-08_MODULE_STATIC_ALIAS_RESET.md) | Deterministic cleanup of shared Static environments with retry-safe alias retention |
 | [Cross-module Static alias-reset handoff](docs/SESSION_HANDOFF_2026-12-08_CROSS_MODULE_STATIC_ALIAS_RESET.md) | Remove stale cross-module aliases after successful reset and preserve them on failure |
+| [Static reset reentrancy handoff](docs/SESSION_HANDOFF_2026-12-08_STATIC_RESET_REENTRANCY.md) | Prevent nested Static resets from reentrant Host Release callbacks |
 
 ## Contributing
 
