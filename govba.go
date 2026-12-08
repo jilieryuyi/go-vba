@@ -453,6 +453,7 @@ type HostByRefRecoveryManager interface {
 	PendingHostByRefCompensations() int
 	HostByRefCompensationTasks() []HostByRefCompensationTask
 	RetryHostByRefCompensation() error
+	RetryHostByRefCompensationTask(id uint64) error
 }
 
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
@@ -476,6 +477,9 @@ type HostByRefWritebackError = interpreter.HostByRefWritebackError
 type HostByRefCompensationPanicError = interpreter.HostByRefCompensationPanicError
 
 var ErrHostByRefRecoveryUnsupported = errors.New("govba: object does not support Host ByRef compensation recovery")
+
+// ErrHostByRefCompensationTaskNotFound indicates that a task ID is not pending.
+var ErrHostByRefCompensationTaskNotFound = interpreter.ErrHostByRefCompensationTaskNotFound
 
 type hostObject struct {
 	inner interpreter.HostObject
@@ -519,6 +523,18 @@ func (o *hostObject) RetryHostByRefCompensation() error {
 		return ErrHostByRefRecoveryUnsupported
 	}
 	return manager.RetryHostByRefCompensation()
+}
+
+// RetryHostByRefCompensationTask retries one retained task by its stable ID.
+func (o *hostObject) RetryHostByRefCompensationTask(id uint64) error {
+	if o == nil || o.inner == nil {
+		return fmt.Errorf("govba: nil HostObject")
+	}
+	manager, ok := o.inner.(interface{ RetryHostByRefCompensationTask(uint64) error })
+	if !ok {
+		return ErrHostByRefRecoveryUnsupported
+	}
+	return manager.RetryHostByRefCompensationTask(id)
 }
 
 // publicHostAdapter bridges a host implementation of the stable public API
