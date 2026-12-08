@@ -3,6 +3,7 @@ package govba
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -31,6 +32,12 @@ type HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider interface {
 	OwnershipToken() string
 }
 
+// HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider exposes the
+// durable, monotonically increasing fencing epoch assigned to an acquisition.
+type HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider interface {
+	FencingEpoch() uint64
+}
+
 // HostArgumentTransactionMutationBatchRecoveryLeaseStore serializes recovery
 // by operation identity. Durable implementations must be shared by every
 // process that can mutate the same Host domain.
@@ -46,6 +53,7 @@ type hostArgumentTransactionMutationBatchRecoveryLeaseRecord struct {
 	PID int `json:"pid"`
 	Hostname string `json:"hostname"`
 	Token string `json:"token"`
+	Epoch uint64 `json:"epoch"`
 	CreatedAt string `json:"created_at"`
 }
 
@@ -57,6 +65,7 @@ type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 	path string
 	data []byte
 	token string
+	epoch uint64
 	once sync.Once
 	releaseErr error
 }
@@ -86,10 +95,12 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	token := make([]byte, 24)
 	if _, err := rand.Read(token); err != nil { return nil, fmt.Errorf("govba: create recovery lease token: %w", err) }
 	hostname, _ := os.Hostname()
+	epoch, err := incrementHostArgumentTransactionMutationBatchRecoveryEpoch(s.root, request)
+	if err != nil { _ = file.Close(); _ = os.Remove(path); return nil, err }
 	record := hostArgumentTransactionMutationBatchRecoveryLeaseRecord{
-		Version: 1, Domain: request.DomainIdentity, OperationID: string(request.OperationID),
+		Version: 2, Domain: request.DomainIdentity, OperationID: string(request.OperationID),
 		Fingerprint: request.Fingerprint, PID: os.Getpid(), Hostname: hostname,
-		Token: hex.EncodeToString(token), CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+		Token: hex.EncodeToString(token), Epoch: epoch, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
 	}
 	data, err := json.Marshal(record)
 	if err != nil { return nil, fmt.Errorf("govba: encode recovery lease: %w", err) }
@@ -109,7 +120,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err := file.Close(); err != nil { _ = os.Remove(path); return nil, fmt.Errorf("govba: close recovery lease: %w", err) }
 	if err := syncWALSnapshotDirectory(s.root); err != nil { _ = os.Remove(path); return nil, fmt.Errorf("govba: persist recovery lease directory entry: %w", err) }
 	if err := ctx.Err(); err != nil {
-		lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token)}
+		lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token), epoch:epoch}
 		return nil, errors.Join(err, lease.Release())
 	}
 	return &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token)}, nil
@@ -153,8 +164,8 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	if err != nil { return err }
 	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
 	if err := json.Unmarshal(data, &record); err == nil {
-		if record.Version != 1 || record.Domain != request.DomainIdentity ||
-			record.OperationID != string(request.OperationID) || record.Fingerprint != request.Fingerprint || record.Token == "" {
+		if (record.Version != 1 && record.Version != 2) || record.Domain != request.DomainIdentity ||
+			record.OperationID != string(request.OperationID) || record.Fingerprint != request.Fingerprint || record.Token == "" || (record.Version == 2 && record.Epoch == 0) {
 			return fmt.Errorf("govba: recovery lease marker identity mismatch; refusing stale cleanup")
 		}
 	}
@@ -171,4 +182,44 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) OwnershipToken() string {
 	if l == nil { return "" }
 	return l.token
+}
+
+// FencingEpoch returns the persistent epoch allocated while this operation's
+// exclusive lease marker was held. Epochs are never reused, including when a
+// process crashes after allocating one but before publishing its lease record.
+func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) FencingEpoch() uint64 {
+	if l == nil { return 0 }
+	return l.epoch
+}
+
+func hostArgumentTransactionMutationBatchRecoveryEpochPath(root string, request HostArgumentTransactionOperationRequest) string {
+	key := sha256.Sum256([]byte(request.DomainIdentity + "\\x00" + string(request.OperationID)))
+	return filepath.Join(root, hex.EncodeToString(key[:]) + ".recovery-epoch")
+}
+
+func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, request HostArgumentTransactionOperationRequest) (uint64, error) {
+	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
+	var current uint64
+	data, err := os.ReadFile(path)
+	if err == nil {
+		if len(data) != 8 { return 0, fmt.Errorf("govba: corrupt recovery fencing epoch file %s", path) }
+		current = binary.BigEndian.Uint64(data)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return 0, fmt.Errorf("govba: read recovery fencing epoch: %w", err)
+	}
+	if current == ^uint64(0) { return 0, fmt.Errorf("govba: recovery fencing epoch exhausted for operation %q", request.OperationID) }
+	next := current + 1
+	encoded := make([]byte, 8)
+	binary.BigEndian.PutUint64(encoded, next)
+	tmp, err := os.CreateTemp(root, ".recovery-epoch-*")
+	if err != nil { return 0, fmt.Errorf("govba: create recovery fencing epoch temp file: %w", err) }
+	tmpPath := tmp.Name()
+	cleanup := func() { _ = tmp.Close(); _ = os.Remove(tmpPath) }
+	if err := tmp.Chmod(0600); err != nil { cleanup(); return 0, err }
+	if err := writeAll(tmp, encoded); err != nil { cleanup(); return 0, fmt.Errorf("govba: write recovery fencing epoch: %w", err) }
+	if err := tmp.Sync(); err != nil { cleanup(); return 0, fmt.Errorf("govba: sync recovery fencing epoch: %w", err) }
+	if err := tmp.Close(); err != nil { _ = os.Remove(tmpPath); return 0, fmt.Errorf("govba: close recovery fencing epoch: %w", err) }
+	if err := os.Rename(tmpPath, path); err != nil { _ = os.Remove(tmpPath); return 0, fmt.Errorf("govba: publish recovery fencing epoch: %w", err) }
+	if err := syncWALSnapshotDirectory(root); err != nil { return 0, fmt.Errorf("govba: persist recovery fencing epoch: %w", err) }
+	return next, nil
 }
