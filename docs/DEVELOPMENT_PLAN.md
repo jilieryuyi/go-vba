@@ -1,3 +1,11 @@
+## 2026-12-08 follow-up — Indexed Host outcome regressions
+
+- [x] Add indexed Property Let post-commit error regressions for ReDim and Erase.
+- [x] Verify indexed rollback order and original array restoration.
+- [ ] Execute focused and full Go test suites on a functioning runner.
+
+---
+
 ## 2026-12-08 — Explicit Host property commit outcomes
 
 - [x] Add backward-compatible optional outcome-aware Host Property Let contracts for ordinary and indexed properties.
