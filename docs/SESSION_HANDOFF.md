@@ -733,3 +733,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Push workflow lookup returned no runs. No local Go validation is confirmed; do not claim this test passes until it runs on a functioning Go 1.23 runner.
 - This is a persistence/duplicate-execution regression, not a complete Host publication recovery test.
 - Next: add crash after Prepared/before CommitDecided, then implement fresh-process staged-payload reconciliation keyed by domain, OperationID, fingerprint, and mutation sequence without re-executing VBA.
+
+---
+
+## Latest continuation — staged-payload process-crash recovery
+
+- Code commit: `487a2b8258f0a39473a8f6d3d245ecdaa5775a3a`.
+- Added a subprocess regression using ExecuteWithStagingStore: payload persistence and CommitDecided happen in the child; it exits before Host publication returns.
+- Parent reopens WAL and staging stores, verifies exact payload bytes and CommitDecided, and invokes RecoverStoredCommitDecision without re-running VBA. A second recovery pass must not republish.
+- Devlog: `docs/DEVLOG_2026-12-08_STAGED_PAYLOAD_PROCESS_CRASH.md`.
+- CI/local Go validation is not confirmed. Do not claim tests pass until a functioning Go 1.23 runner executes them.
+- Important limitation: the WAL registry documents process-local coordination and does not provide cross-process writer locking or atomic coupling to external Host writes. This regression covers sequential crash/restart, not simultaneous multi-process mutation or exactly-once external effects.
+- Next: crash after Prepared but before staged payload/commit decision; define a safe stale-Prepared policy that does not blindly re-execute VBA.
