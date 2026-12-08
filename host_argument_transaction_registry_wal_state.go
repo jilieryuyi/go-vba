@@ -65,6 +65,9 @@ func validateHostArgumentTransactionWALTransition(previous, next HostArgumentTra
 	if previous.CommitDecisionRecorded && !next.CommitDecisionRecorded {
 		return fmt.Errorf("commit decision marker regressed")
 	}
+	if next.RecoveryFencingEpoch < previous.RecoveryFencingEpoch {
+		return fmt.Errorf("recovery fencing epoch regressed from %d to %d", previous.RecoveryFencingEpoch, next.RecoveryFencingEpoch)
+	}
 	if previous.ResultToken != "" && previous.ResultToken != next.ResultToken {
 		return fmt.Errorf("result token changed")
 	}
