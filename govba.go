@@ -486,67 +486,57 @@ func (r *internalHostArgumentReference) Write(value Value) error {
 	return r.reference.Write(value.inner.Clone())
 }
 
-type internalHostArgumentIdentity struct {
+type internalHostArgumentCapabilities interface {
+	HostArgumentReference
+	HostArgumentReferenceIdentity
+	HostArgumentTransactionIdentity
+	HostArgumentLease
+	VersionedHostArgumentReference
+}
+
+type internalHostArgumentCapabilityAdapter struct {
 	HostArgumentReference
 	identity runtime.ArgumentReferenceIdentity
-}
-
-func (r *internalHostArgumentIdentity) ArgumentReferenceIdentity() string {
-	return r.identity.ArgumentReferenceIdentity()
-}
-
-type internalHostArgumentTransactionIdentity struct {
-	HostArgumentReference
-	identity runtime.HostArgumentTransactionIdentity
-}
-
-func (r *internalHostArgumentTransactionIdentity) HostArgumentTransactionIdentity() string {
-	return r.identity.HostArgumentTransactionIdentity()
-}
-
-type internalHostArgumentLease struct {
-	HostArgumentReference
+	transaction runtime.HostArgumentTransactionIdentity
 	lease runtime.ArgumentReferenceLease
-}
-
-func (r *internalHostArgumentLease) AcquireArgumentLease() (func() error, error) {
-	return r.lease.AcquireArgumentLease()
-}
-
-type internalHostVersionedArgumentReference struct {
-	HostArgumentReference
 	versioned runtime.VersionedArgumentReference
 }
 
-func (r *internalHostVersionedArgumentReference) ReadWithVersion() (Value, string, error) {
+func (r *internalHostArgumentCapabilityAdapter) ArgumentReferenceIdentity() string {
+	return r.identity.ArgumentReferenceIdentity()
+}
+func (r *internalHostArgumentCapabilityAdapter) HostArgumentTransactionIdentity() string {
+	return r.transaction.HostArgumentTransactionIdentity()
+}
+func (r *internalHostArgumentCapabilityAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+func (r *internalHostArgumentCapabilityAdapter) ReadWithVersion() (Value, string, error) {
 	value, version, err := r.versioned.ReadWithVersion()
-	if err != nil {
-		return Value{}, version, err
-	}
+	if err != nil { return Value{}, version, err }
 	return Value{inner: value.Clone()}, version, nil
 }
-
-func (r *internalHostVersionedArgumentReference) CompareAndWrite(expectedVersion string, value Value) (string, error) {
+func (r *internalHostArgumentCapabilityAdapter) CompareAndWrite(expectedVersion string, value Value) (string, error) {
 	return r.versioned.CompareAndWrite(expectedVersion, value.inner.Clone())
 }
 
-// publicArgumentReference exposes all optional scalar-reference guarantees
-// supported by the interpreter without leaking internal runtime types.
+// publicArgumentReference exposes the complete scalar-reference capability
+// set when the runtime reference implements it. Partial capability sets are
+// deliberately not advertised until a composition preserving arbitrary subsets
+// can be provided without falsely claiming unsupported guarantees.
 func publicArgumentReference(reference runtime.ArgumentReference) HostArgumentReference {
-	var exposed HostArgumentReference = &internalHostArgumentReference{reference: reference}
-	if identity, ok := reference.(runtime.ArgumentReferenceIdentity); ok {
-		exposed = &internalHostArgumentIdentity{HostArgumentReference: exposed, identity: identity}
+	base := &internalHostArgumentReference{reference: reference}
+	identity, hasIdentity := reference.(runtime.ArgumentReferenceIdentity)
+	transaction, hasTransaction := reference.(runtime.HostArgumentTransactionIdentity)
+	lease, hasLease := reference.(runtime.ArgumentReferenceLease)
+	versioned, hasVersioned := reference.(runtime.VersionedArgumentReference)
+	if hasIdentity && hasTransaction && hasLease && hasVersioned {
+		return &internalHostArgumentCapabilityAdapter{
+			HostArgumentReference: base,
+			identity: identity, transaction: transaction, lease: lease, versioned: versioned,
+		}
 	}
-	if transaction, ok := reference.(runtime.HostArgumentTransactionIdentity); ok {
-		exposed = &internalHostArgumentTransactionIdentity{HostArgumentReference: exposed, identity: transaction}
-	}
-	if versioned, ok := reference.(runtime.VersionedArgumentReference); ok {
-		exposed = &internalHostVersionedArgumentReference{HostArgumentReference: exposed, versioned: versioned}
-	}
-	if lease, ok := reference.(runtime.ArgumentReferenceLease); ok {
-		exposed = &internalHostArgumentLease{HostArgumentReference: exposed, lease: lease}
-	}
-	return exposed
+	return base
 }
 
 func publicAssignmentKind(kind ast.AssignmentKind) (AssignmentKind, error) {
