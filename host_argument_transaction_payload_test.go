@@ -219,3 +219,69 @@ func TestHostArgumentTransactionRecoveryPlanRejectsPartialConflict(t *testing.T)
 		t.Fatalf("missing observation error = %v, want invalid", err)
 	}
 }
+
+
+type testMutationReceiptStore struct {
+	receipts map[uint64]HostArgumentTransactionMutationReceipt
+}
+
+func (s *testMutationReceiptStore) Load(ctx context.Context, request HostArgumentTransactionOperationRequest, sequence uint64) (HostArgumentTransactionMutationReceipt, error) {
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationReceipt{}, err }
+	receipt, ok := s.receipts[sequence]
+	if !ok { return HostArgumentTransactionMutationReceipt{}, ErrHostArgumentTransactionMutationReceiptNotFound }
+	return receipt, nil
+}
+
+func (s *testMutationReceiptStore) Save(ctx context.Context, request HostArgumentTransactionOperationRequest, receipt HostArgumentTransactionMutationReceipt) error {
+	if err := ctx.Err(); err != nil { return err }
+	if s.receipts == nil { s.receipts = make(map[uint64]HostArgumentTransactionMutationReceipt) }
+	s.receipts[receipt.Sequence] = receipt
+	return nil
+}
+
+func TestHostArgumentTransactionMutationReceiptProgressAndTerminalStates(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "mutation-receipt-progress")
+	store := &testMutationReceiptStore{}
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	after, _ := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	applying := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Sequence: 1,
+		State: HostArgumentTransactionMutationReceiptApplying,
+		ObservedState: &before,
+	}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(context.Background(), store, request, applying); err != nil { t.Fatal(err) }
+	// Repeating the same durable receipt is idempotent.
+	if err := AdvanceHostArgumentTransactionMutationReceipt(context.Background(), store, request, applying); err != nil { t.Fatal(err) }
+	applied := applying
+	applied.State = HostArgumentTransactionMutationReceiptApplied
+	applied.ObservedState = &after
+	if err := AdvanceHostArgumentTransactionMutationReceipt(context.Background(), store, request, applied); err != nil { t.Fatal(err) }
+	if err := AdvanceHostArgumentTransactionMutationReceipt(context.Background(), store, request, applying); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptConflict) {
+		t.Fatalf("terminal regression error = %v, want receipt conflict", err)
+	}
+}
+
+func TestHostArgumentTransactionMutationReceiptRequiresApplyingFirst(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "mutation-receipt-first-state")
+	store := &testMutationReceiptStore{}
+	condition, _ := NewHostArgumentTransactionStateCondition(true, []byte("value"))
+	receipt := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Sequence: 1,
+		State: HostArgumentTransactionMutationReceiptApplied,
+		ObservedState: &condition,
+	}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(context.Background(), store, request, receipt); !errors.Is(err, ErrInvalidHostArgumentTransactionState) {
+		t.Fatalf("first Applied receipt error = %v, want invalid state", err)
+	}
+	receipt.State = HostArgumentTransactionMutationReceiptApplying
+	receipt.Fingerprint = "different"
+	if err := AdvanceHostArgumentTransactionMutationReceipt(context.Background(), store, request, receipt); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("mismatched receipt error = %v, want invalid transaction", err)
+	}
+}
