@@ -1098,8 +1098,9 @@ func externalPropertyValueParameter(bound *semantic.BoundExternalMember) (string
 		if parameter.Optional || parameter.HasDefault {
 			return "", fmt.Errorf("%w: Property Put/PutRef %s.%s assigned value parameter %s cannot be Optional or have a default", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
 		}
-		if parameter.Direction == typelib.DirectionOut {
-			return "", fmt.Errorf("%w: Property Put/PutRef %s.%s assigned value parameter %s cannot be output-only", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
+		if parameter.ByReference || parameter.Direction == typelib.DirectionOut ||
+			parameter.Direction == typelib.DirectionInOut {
+			return "", fmt.Errorf("%w: Property Put/PutRef %s.%s assigned value parameter %s must be an input value, not ByRef or output", ErrUnsupportedArgument, bound.TypeName, bound.Member.Name, parameter.Name)
 		}
 		return parameter.Name, nil
 	}
