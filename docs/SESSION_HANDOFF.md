@@ -1992,3 +1992,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: runtime `3eb0826246f14e79b38f8f200fa875934d8de228`; test `80f7ff6113f36f2dc43c6b1bf6bc4db238e0f0ae`; devlog `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF.md`.
 - Actions run #16899 failed; validation is not established. Obtain readable runner logs before treating as a source failure or claiming success.
 - Next: failure-path/cleanup coverage for captured nested references; then UDT array element references and combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — nested default-member ByRef getter failure (2026-12-08)
+
+- Added failure-path regression for `obj(root.Child.Missing.Item(2))`: the nested getter error propagates, receiver-prefix getters are each evaluated once, and the Host default member is not invoked.
+- Commit: `8fea0792d6fa2c32e70fb8edd0077c6335e9d3fa`; devlog `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF_FAILURE.md`.
+- No workflow run was visible immediately after the commit lookup; no local toolchain validation. Do not claim formatting/build/test/race/vet/Windows suite passed.
+- Next: verify Actions and add reference/snapshot cleanup coverage on dispatch failure; then UDT field and array-element ByRef capture; then combined WAL/manifest/receipt recovery.
