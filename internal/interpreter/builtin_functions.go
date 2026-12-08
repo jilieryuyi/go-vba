@@ -332,10 +332,16 @@ func builtinArrayBound(name string, arguments []runtime.Variant, upper bool) (ru
 		return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrArraySubscriptOutOfRange)
 	}
 	bound := bounds[dimension-1]
+	result := bound.Lower
 	if upper {
-		return runtime.Long(int32(bound.Upper)), nil
+		result = bound.Upper
 	}
-	return runtime.Long(int32(bound.Lower)), nil
+	// VBA LBound/UBound return Long, even though the interpreter stores
+	// subscripts as int64 for host and SAFEARRAY interoperability.
+	if result < -(1<<31) || result > (1<<31)-1 {
+		return runtime.Variant{}, fmt.Errorf("%s: %w", name, runtime.ErrOverflow)
+	}
+	return runtime.Long(int32(result)), nil
 }
 
 func requireBuiltinArity(name string, arguments []runtime.Variant, minimum, maximum int) error {
