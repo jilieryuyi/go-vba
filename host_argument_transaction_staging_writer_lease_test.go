@@ -1,0 +1,128 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestStagingWriterLeaseProcessHelper(t *testing.T) {
+	root := os.Getenv("GOVBA_STAGING_LEASE_ROOT")
+	if root == "" {
+		return
+	}
+	lease, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		os.Exit(81)
+	}
+	if os.Getenv("GOVBA_STAGING_LEASE_CRASH") == "1" {
+		os.Exit(82)
+	}
+	ready := os.Getenv("GOVBA_STAGING_LEASE_READY")
+	if err := os.WriteFile(ready, []byte("ready"), 0600); err != nil {
+		os.Exit(83)
+	}
+	release := os.Getenv("GOVBA_STAGING_LEASE_RELEASE")
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat(release); err == nil {
+			if lease.release() != nil {
+				os.Exit(84)
+			}
+			os.Exit(0)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	os.Exit(85)
+}
+
+func TestFileStagingStoreRejectsConcurrentProcessWriter(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "staging")
+	store, err := OpenFileHostArgumentTransactionStagingStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ready := filepath.Join(t.TempDir(), "ready")
+	release := filepath.Join(t.TempDir(), "release")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestStagingWriterLeaseProcessHelper$")
+	cmd.Env = append(os.Environ(),
+		"GOVBA_STAGING_LEASE_ROOT="+store.root,
+		"GOVBA_STAGING_LEASE_READY="+ready,
+		"GOVBA_STAGING_LEASE_RELEASE="+release,
+	)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = os.WriteFile(release, []byte("release"), 0600)
+		_ = cmd.Wait()
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("child process did not acquire staging writer lease")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	request := newCoordinatorTestRequest(t, "staging-cross-process-contention")
+	if err := store.Save(context.Background(), request, []byte("payload")); !errors.Is(err, ErrHostArgumentTransactionStagingWriterOwned) {
+		t.Fatalf("Save while another process owns staging writer lease = %v, want writer-owned", err)
+	}
+	if err := os.WriteFile(release, []byte("release"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("child process release: %v", err)
+	}
+	if err := store.Save(context.Background(), request, []byte("payload")); err != nil {
+		t.Fatalf("Save after child released lease: %v", err)
+	}
+}
+
+func TestFileStagingStoreCrashMarkerRequiresVerifiedCleanup(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "staging")
+	store, err := OpenFileHostArgumentTransactionStagingStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestStagingWriterLeaseProcessHelper$")
+	cmd.Env = append(os.Environ(),
+		"GOVBA_STAGING_LEASE_ROOT="+store.root,
+		"GOVBA_STAGING_LEASE_CRASH=1",
+	)
+	err = cmd.Run()
+	exitErr, ok := err.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 82 {
+		t.Fatalf("crash helper error = %v, want exit 82", err)
+	}
+	request := newCoordinatorTestRequest(t, "staging-crash-marker")
+	if err := store.Save(context.Background(), request, []byte("payload")); !errors.Is(err, ErrHostArgumentTransactionStagingWriterOwned) {
+		t.Fatalf("Save with crash-left marker = %v, want writer-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(store.root, "test harness observed child process exit 82"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(context.Background(), request, []byte("payload")); err != nil {
+		t.Fatalf("Save after verified stale cleanup: %v", err)
+	}
+}
+
+func TestRemoveVerifiedStaleStagingWriterLeaseRequiresEvidence(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, ".govba-staging.writer-lock"), []byte("partial"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, ""); err == nil {
+		t.Fatal("stale staging marker removal unexpectedly accepted empty verification")
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "operator verified no writer remains; marker is partial"); err != nil {
+		t.Fatal(err)
+	}
+}
