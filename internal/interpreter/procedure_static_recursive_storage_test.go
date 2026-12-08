@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -82,4 +83,58 @@ func TestSameNamedStaticLocalsAreIsolatedPerProcedure(t *testing.T) {
 		}
 	}
 	assertProcedureFrameRestored(t, ctx)
+}
+
+
+// Static locals must survive an error raised in the deepest recursive
+// activation. The next top-level call must observe all completed increments.
+func TestRecursiveStaticLocalsSurviveDeepestErrorUnwind(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	fn := procedure("RecursiveStaticFailure", ast.FunctionProcedure, []*ast.Parameter{
+		{Name: "depth", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+	}, &ast.TypeReference{Name: "Long"},
+		"Static count As Long\n"+
+			"Static failed As Boolean\n"+
+			"count = count + 1\n"+
+			"If depth > 1 Then\n"+
+			"  RecursiveStaticFailure = RecursiveStaticFailure(depth - 1)\n"+
+			"Else\n"+
+			"  If failed = False Then\n"+
+			"    failed = True\n"+
+			"    Err.Raise 718, \"recursive.static\", \"deepest Static activation failed\"\n"+
+			"  End If\n"+
+			"  RecursiveStaticFailure = count\n"+
+			"End If")
+	module := &ast.Module{
+		Name: "RecursiveStaticErrorUnwind",
+		Declarations: []ast.Declaration{fn},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := ctx.DeclareVariable("ignored", runtime.Long(0)); err != nil {
+		t.Fatalf("declare ignored result: %v", err)
+	}
+	if err := ctx.DeclareVariable("after", runtime.Long(0)); err != nil {
+		t.Fatalf("declare post-error result: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n"+
+			"ignored = RecursiveStaticFailure(3)\n"+
+			"after = RecursiveStaticFailure(1)",
+	)); err != nil {
+		t.Fatalf("caller Resume Next should handle deepest recursive error: %v", err)
+	}
+	after, err := ctx.Resolve("after")
+	if err != nil {
+		t.Fatalf("resolve post-error result: %v", err)
+	}
+	if got, convErr := after.Int64(); convErr != nil || got != 4 {
+		t.Fatalf("result after recursive error = %v, %v; want 4 (three completed recursive increments plus retry)", after, convErr)
+	}
+	assertErrMetadata(t, ctx, 718, "deepest Static activation failed", "recursive.static")
+	assertProcedureFrameRestored(t, ctx)
+	if ctx.resumeState.handlerActive {
+		t.Fatal("Resume Next handler state leaked after recursive Static error unwind")
+	}
 }
