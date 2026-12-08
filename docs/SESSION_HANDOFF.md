@@ -1917,3 +1917,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Extended the same-name collision regression test to include `RemotePoint As LibAlias.Point` and assert the bound symbol's `DeclaredType` points to the referenced project's `API.Point`.
 - Commits: scope behavior `042f0e09c233c249277aea6c3f4bccaa1efa6028`; analysis integration `64c7753fbf040f870dc1bb4d02addca512441a62`; regression `33ccc2033e6e15914d0c416c50966e3b03448f75`; devlog `b32de959539a51ddaa2f85c1acfe5e409d535354`.
 - Validation not yet run; no test/build success is claimed.
+
+
+## CI refresh — qualified declaration binding (2026-12-08)
+
+- Actions run #16869 (ID `48092184146`) for scope-binding commit `042f0e09c233c249277aea6c3f4bccaa1efa6028` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs expose `steps=null` and `logs_url=null`; there is no diagnostic output and no evidence that test execution began. Validation remains pending.
