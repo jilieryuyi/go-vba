@@ -17477,3 +17477,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Code commit: `e53cbd8e9321c215ade4ffb121af697ebf835471`. Handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_PANIC_AFTER_SPAWN.md`.
 - No local compilation, tests, or gofmt verification were performed; CI validation is pending.
 
+## 2026-12-08 continuation — Static created during Class_Terminate
+
+- Added `TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry` in `internal/interpreter/class_instance_cleanup_test.go`.
+- The test starts with no method Static storage; Class_Terminate creates a Static object reference, then disposal encounters a transient Release failure. It verifies the environment is retained, the instance remains retryable, termination is not repeated, and the owned reference is released exactly once on retry.
+- Code commit: `cdfe04a6febe5ede003fc77925d04e80f0f045e7`. Handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_CREATED_IN_TERMINATE.md`.
+- No local compilation, tests, or gofmt verification were performed; CI validation is pending.
+
