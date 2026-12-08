@@ -2279,3 +2279,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Refined `docs/BYREF_STORAGE_MUTATION_INVENTORY.md` to record host ByRef parameter-type compatibility checks and direct staged alias-cell mirrors; no synchronization claims are made.
 
 - CI run `48114391952` for host duplicate-ByRef alias regression commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6` again failed both Windows native Automation and Go test jobs with `steps: null`; logs are unavailable, so test execution remains unverified.
+
+- Changed class Host ByRef writeback failures to preserve the original publication error plus each reverse-compensation error in an `errors.Join` chain. Added `TestHostClassByRefWritebackPreservesCommitAndCompensationErrors` (commit `ea2548dc4a86009245c4ac9c8eea5471e818c6f9`). This improves `errors.Is/As` diagnostics but does not provide a durable retry queue; failed compensation still requires adapter/caller reconciliation.
