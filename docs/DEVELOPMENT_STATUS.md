@@ -17422,3 +17422,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Added `internal/interpreter/host_argument_lease_release_panic_retry_test.go` (commit `4081690c1460faf9b3f2d616193b5ca7d699d7b6`). It injects a panic on the first lease-release attempt, checks that the panic cause remains discoverable, retries the same cleanup closure successfully, and verifies completion is idempotent.
 - This test is committed but not compiled or executed in this session.
+- CI for release-panic retry test commit `4081690c1460faf9b3f2d616193b5ca7d699d7b6`: Actions run #16196 (`48028127460`) failed; both Windows Native Automation and Go 1.23 test jobs expose no steps and no logs. The runner result does not provide a source-level test outcome.
+- Current checklist ratio: 1800/2888 = 62.33%; this is task checkbox bookkeeping, not a compatibility score.
