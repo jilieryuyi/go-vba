@@ -101,3 +101,16 @@ func TestRemoveVerifiedStaleWALWriterLeaseRequiresEvidence(t *testing.T) {
 		t.Fatal("stale marker removal unexpectedly accepted empty verification")
 	}
 }
+
+func TestVerifiedStaleCleanupRemovesPartialMarker(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "partial.wal")
+	if err := os.WriteFile(path+".writer-lock", []byte(`{"version":1,"token":`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(path, "operator verified former writer is stopped; marker was interrupted during creation"); err != nil {
+		t.Fatalf("verified cleanup of partial marker: %v", err)
+	}
+	if _, err := os.Stat(path + ".writer-lock"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("partial marker remains after verified cleanup: %v", err)
+	}
+}
