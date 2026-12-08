@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // AutomationExceptionInfo is the portable subset of COM EXCEPINFO. A Windows
@@ -179,5 +180,30 @@ func FormatAutomationArgumentError(err error) string {
 	if !ok {
 		return ""
 	}
-	return fmt.Sprintf("raw rgvarg index %d", index)
+	var automationError *AutomationExceptionError
+	if !errors.As(err, &automationError) || automationError == nil ||
+		automationError.Info.ArgumentDetail == nil {
+		return fmt.Sprintf("raw rgvarg index %d", index)
+	}
+	detail := automationError.Info.ArgumentDetail
+	var parts []string
+	if detail.Name != "" {
+		parts = append(parts, fmt.Sprintf("parameter %q", detail.Name))
+	}
+	if detail.Named {
+		parts = append(parts, "named argument")
+	}
+	if detail.PropertyValue {
+		parts = append(parts, "property value")
+	}
+	if detail.Direction != "" {
+		parts = append(parts, fmt.Sprintf("direction %s", detail.Direction))
+	}
+	if detail.Optional {
+		parts = append(parts, "Optional")
+	}
+	if len(parts) == 0 {
+		return fmt.Sprintf("raw rgvarg index %d", index)
+	}
+	return fmt.Sprintf("raw rgvarg index %d (%s)", index, strings.Join(parts, ", "))
 }
