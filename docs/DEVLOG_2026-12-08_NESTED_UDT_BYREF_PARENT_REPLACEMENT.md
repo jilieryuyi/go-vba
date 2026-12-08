@@ -1,27 +1,27 @@
-# Development log — nested UDT ByRef follows parent field replacement
+# Development log — nested UDT ByRef parent replacement
 
 Date: 2026-12-08
 
 ## Change
 
-Added `TestHostDefaultMemberNestedUDTByRefTracksParentFieldReplacement`.
+Added two Host default-member ByRef regressions:
 
-The test captures `root.Child.Count` as a Host default-member ByRef argument. While the Host callback is active, it replaces `root.Child` with another UDT value, then writes through the previously captured reference.
+- `TestHostDefaultMemberNestedUDTByRefTracksParentFieldReplacement` captures `root.Child.Count`, replaces `root.Child` during the Host callback, then writes through the captured reference. The write is expected to update the replacement child's Count field.
+- `TestHostDefaultMemberNestedUDTArrayElementByRefTracksParentReplacement` performs the same operation for `root.Child.Values(0)`, covering an array element nested inside the replaced UDT.
 
-The expected storage-path behavior is that the reference remains attached to the caller's assignable location (`root.Child.Count`), rather than retaining a snapshot of the old child UDT object/value. The write therefore updates the replacement child's Count field. The default-member result is also checked independently.
+These cases exercise the current l-value design in which UDT field cells and array element cells resolve through their parent storage cell at read/write time. The reference is therefore a storage path, not a snapshot of the child value observed during argument capture.
 
-This expectation follows the current interpreter's l-value construction: nested UDT field cells read and write through their parent cell on each access, and their storage identity is represented as a parent storage path plus field segment. The test intentionally exercises this dynamic parent chain at the Host ByRef boundary.
+## Commits
 
-## Commit
-
-- Regression: `da8c61183bbffc3f318a76334ae72aed78695135`.
+- Scalar nested field regression: `da8c61183bbffc3f318a76334ae72aed78695135`.
+- Nested array-element regression: `0c3a9b90777f59234d420bbfbff3ad52fb54276b`.
 
 ## Validation
 
-Actions run #16925 was queued when this entry was prepared. No executed test output is available yet. Earlier runs have failed at job setup with `steps=null` and `logs_url=null`; local clone/test remains blocked by unavailable DNS/network. Formatting, compilation, focused/full tests, race, vet, and Windows Automation are not yet verified.
+Actions run #16925 for the scalar regression failed both Go 1.23 jobs with `steps=null` and `logs_url=null`. No workflow run was returned for the array-element test commit at the time of this entry. Local clone/test remains blocked by unavailable DNS/network. Formatting, compilation, focused/full tests, race, vet, and Windows Automation remain unverified.
 
 ## Next
 
-1. Check run #16925 and inspect real job steps/logs if a runner starts.
-2. Add the corresponding nested array-element parent replacement case and procedure-activation unwind coverage.
-3. Continue the combined WAL/manifest/receipt recovery path after executable validation is restored.
+1. Obtain an Actions run with actual job steps/logs; do not interpret metadata-only failures as test failures or passes.
+2. Extend parent replacement coverage through a VBA procedure activation and verify that cleanup after return does not invalidate the caller's storage path.
+3. Resume the combined WAL/manifest/receipt recovery work after executable validation is available.
