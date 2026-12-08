@@ -7058,3 +7058,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add interpreter and public API regression tests.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
 
+
+
+## 2026-12-09 — Public Session teardown lifecycle
+
+- [x] Expose idempotent `Session.Close` as the public resource teardown boundary.
+- [x] Expose `ErrSessionClosed` for errors.Is-compatible lifecycle checks.
+- [x] Add regression coverage for repeated Close and rejected post-close operations.
+- [ ] Add failure-injection coverage proving failed Host cleanup retains a retryable Session and a subsequent Close completes teardown.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites, gofmt, race, and vet on functioning runners.
+
