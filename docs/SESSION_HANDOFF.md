@@ -1,3 +1,13 @@
+## Latest continuation — nested interface Property Get ByRef error unwind
+
+- Extended `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter` in `internal/interpreter/class_interface_property_byref_writeback_test.go` beyond the success path.
+- `ForwardReplaceInterfaceChild` forwards the Property Get-backed ByRef reference to `ReplaceThenFailInterfaceChild`. The inner procedure first replaces the interface reference, then raises an unresolved-call error. The caller handles it with `On Error Resume Next`, captures `Err.Number`, and continues.
+- Assertions verify the replacement remains visible through `holder.Child`, the error is observable, execution continues, and procedure frames are restored. This follows the established contract that completed ByRef writes are not rolled back by a later runtime error.
+- Commits: `dd9d76ba` (test), `df17b950` (devlog).
+- Validation: no local Go toolchain execution is confirmed. No gofmt, focused tests, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: obtain actionable CI diagnostics; then audit property-reference cleanup on nested unwind, especially whether temporary proxy ownership is released exactly once without releasing the caller-owned property target.
+
+---
 ## CI result — nested interface Property Get ByRef write-back
 
 - Workflow #15930 for test commit `e8b0bab7` completed with failures in both Go 1.23 and Windows native Automation jobs.
