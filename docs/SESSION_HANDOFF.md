@@ -5,7 +5,7 @@
 - Updated `docs/HOST_TRANSACTION_CONFORMANCE.md`; added `docs/DEVLOG_2026-12-08_ARRAY_CONCURRENCY_CONTRACTS.md`.
 - Commits: `5a7149461f8b816a9ef7bce10d01dd4f0684763c`, `a2f4759176ba188b2238dffbf9c06366408cfe90`, `11de6ffc35decd6ea5f9493d471887921439c1da`.
 - CI run #15439 initially failed without exposed job steps/logs/artifacts; failed jobs were re-queued. Latest observed state is queued. Validation is pending; no local test execution or passing CI result is claimed.
-- Next: Begin partial transaction handle cleanup/panic cases and mixed scalar+array conflict atomicity.
+- Latest added regression: mixed scalar+array conflict publishes neither staged scalar nor array metadata; commit `04a18b48c81fb55352280912f4dc538b7739abf8`. Workflow lookup returned no run for that commit. Next: Begin partial transaction handle cleanup/panic cases.
 
 ---
 
