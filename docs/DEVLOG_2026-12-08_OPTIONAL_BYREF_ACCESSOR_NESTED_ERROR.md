@@ -42,3 +42,10 @@ The commit is `a0091c6a83013262c188a89ce38a499cc1f4174f`. This test has not been
 Added `internal/interpreter/property_let_optional_byref_accessor_handler_test.go` with `TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage`. The Property Let accessor installs its own `On Error GoTo` handler; a nested procedure increments a forwarded Optional Variant ByRef argument and raises error 723. The handler records Err.Number and uses `Resume Next`. The test checks omitted default storage (10 → 11, caller remains 30), explicit caller aliasing (30 → 31), procedure-frame restoration, and no handler-state leakage.
 
 Commit: `1a249d028863ede2d64cdcfe36b47e974f7fa654`. The commit is confirmed to add the test file (118 lines). Actions run #16124 (`48019302064`) failed both Linux and Windows jobs with no steps/logs; compilation and test execution remain unverified.
+
+
+## Follow-up — Property Get/Set accessor-local handler matrix
+
+Added `internal/interpreter/property_get_set_optional_byref_accessor_handler_test.go` with `TestPropertyGetAndSetOptionalByRefAccessorOwnHandler`. The table-driven cases cover Property Get and Property Set accessors with their own `On Error GoTo Handler`; a nested procedure increments the forwarded Optional Variant ByRef value and raises error 723. The accessor records `Err.Number` and executes `Resume Next`. Assertions distinguish omitted default storage (10 → 11, caller remains 30) from explicit caller aliasing (30 → 31), and check procedure-frame and handler-state restoration.
+
+Commit: `87e05a1db015d96c8c67a43bedfdaa25f5fd15ee`. The file is confirmed added. CI execution has not yet been confirmed; do not treat this test as passing until a runner executes it.
