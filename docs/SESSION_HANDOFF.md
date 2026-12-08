@@ -799,3 +799,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - `Load` remains lock-free because published envelopes are immutable and Save uses atomic no-replace publication.
 - Run gofmt, `go test -race ./...`, and native Go 1.23 Linux/Windows tests when CI runner allocation works.
 - Next: add deterministic crash injection around payload temp write, fsync, hard-link publication, and directory sync; then exercise joint WAL + staging recovery at each boundary.
+
+
+- New cross-store boundary test: `host_argument_transaction_staging_cross_store_crash_test.go` kills a child after payload Save completes but before CommitDecided. Expected invariant: durable payload may exist while WAL is Prepared, but recovery must not publish it. This closes the important "payload saved, decision not recorded" window.
