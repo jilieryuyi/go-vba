@@ -1351,3 +1351,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_PANIC_AFTER_SPAWN.md`.
 - Validation pending: no local Go test or gofmt execution.
 
+## Latest continuation — Static storage created by Class_Terminate (2026-12-08)
+
+- Code commit: `cdfe04a6febe5ede003fc77925d04e80f0f045e7`.
+- Added `TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry` in `internal/interpreter/class_instance_cleanup_test.go`.
+- Starts with no method Static environment; Class_Terminate creates one and stores an owned object reference. An injected Release failure must retain the environment, keep the instance undisposed, and allow a later retry without re-entering Class_Terminate.
+- Asserts the termination counter remains one and the Static-owned reference is released exactly once, independently of the caller's reference.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_CREATED_IN_TERMINATE.md`.
+- Validation pending; no local Go tests or gofmt were run.
+
