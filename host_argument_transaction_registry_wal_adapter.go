@@ -222,6 +222,30 @@ func (r *WALHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	return current, nil
 }
 
+// AdvanceFencingEpoch durably publishes a newly acquired owner's epoch
+// as a same-state WAL event before recovery work starts.
+func (r *WALHostArgumentTransactionOperationRegistry) AdvanceFencingEpoch(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, fencingEpoch uint64) (HostArgumentTransactionResolution, error) {
+	if fencingEpoch == 0 { return HostArgumentTransactionResolution{}, fmt.Errorf("%w: positive fencing epoch is required", ErrInvalidHostArgumentTransaction) }
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil { return HostArgumentTransactionResolution{}, err }
+	key := hostArgumentTransactionRegistryKey{domainIdentity: strings.TrimSpace(domainIdentity), operationID: operationID}
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.refreshLocked(); err != nil { return HostArgumentTransactionResolution{}, err }
+	current, ok := r.operations[key]
+	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
+	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
+	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if fencingEpoch == current.RecoveryFencingEpoch { return current, nil }
+	current.RecoveryFencingEpoch = fencingEpoch
+	record, err := NewHostArgumentTransactionRegistryRecord(key.domainIdentity, current)
+	if err != nil { return HostArgumentTransactionResolution{}, err }
+	if _, err := r.wal.Append(record); err != nil { return HostArgumentTransactionResolution{}, err }
+	r.operations[key] = current
+	return current, nil
+}
+
 // CompareAndTransitionWithFencingEpoch appends the owner epoch and state
 // in one checksummed, synced WAL event. A delayed owner cannot overwrite a
 // record already advanced by a newer recovery epoch.
