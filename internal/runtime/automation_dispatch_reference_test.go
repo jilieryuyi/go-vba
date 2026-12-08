@@ -1504,7 +1504,7 @@ type crossSetBatchLease struct { domain *crossSetBatchDomain }
 func (l *crossSetBatchLease) DispatchReferenceVersion(reference DispatchReference) (uint64, error) {
 	candidate, ok := reference.(*crossSetBatchReference)
 	if !ok || candidate.domain != l.domain { return 0, errors.New("reference belongs to another domain") }
-	return candidate.revision, nil
+	return 0, nil
 }
 func (l *crossSetBatchLease) WriteDispatchReference(reference DispatchReference, value Variant) error {
 	candidate, ok := reference.(*crossSetBatchReference)
