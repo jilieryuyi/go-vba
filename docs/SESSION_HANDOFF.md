@@ -3038,3 +3038,5 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: helper `d0ae8110`; Host ByRef integration `6ff1d098` and `b9b96c5c`; regression `0d4e1e10`; inventory `a8812aff`.
 - CI verification is pending. This does not claim concurrency safety or atomic multi-location publication.
 - Next: add an end-to-end duplicate-ByRef class Host regression that observes revision changes through the real invocation path, then finish classifying remaining direct `variable.value` writes before introducing shared synchronization.
+
+- CI follow-up for the staged-alias revision regression: run #17909 initially failed in both jobs with no step summaries; both log downloads returned `BlobNotFound`. Individual job retries were requested; latest observed state was queued. Do not claim validation until actionable successful output is available.
