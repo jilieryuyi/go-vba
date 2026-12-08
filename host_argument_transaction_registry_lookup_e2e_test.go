@@ -131,7 +131,6 @@ func TestWALRegistryBeginLookupAndResolveAcrossReopen(t *testing.T) {
 	}
 }
 
-
 func TestWALRegistryConcurrentDuplicateReservationHasSingleWinner(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "concurrent-operations.wal")
 	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
@@ -212,5 +211,8 @@ func TestWALRegistryConcurrentDuplicateReservationHasSingleWinner(t *testing.T) 
 	}
 	if !reflect.DeepEqual(persisted, canonical) {
 		t.Fatalf("persisted record = %+v, want shared reservation %+v", persisted, canonical)
+	}
+	if persisted.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("persisted state = %+v, want Prepared", persisted.State)
 	}
 }
