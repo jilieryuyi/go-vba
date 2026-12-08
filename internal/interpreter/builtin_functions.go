@@ -72,6 +72,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			}
 			return value.Clone(), nil
 		},
+		"IIf": builtinIIf,
 		"IsArray": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("IsArray", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
@@ -211,6 +212,29 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 	}
 	value, err := function(values)
 	return value, true, err
+}
+
+
+// builtinIIf implements VBA's IIf function. Its arguments have already been
+// evaluated, in source order, by evaluateBuiltinFunction. This deliberately
+// preserves VBA's eager evaluation semantics: an error in either result
+// expression is observable even when that branch is not selected.
+func builtinIIf(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("IIf", arguments, 3, 3); err != nil {
+		return runtime.Variant{}, err
+	}
+	condition, err := runtime.Convert(arguments[0], runtime.BooleanKind)
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("IIf condition: %w", err)
+	}
+	selected, err := condition.Bool()
+	if err != nil {
+		return runtime.Variant{}, fmt.Errorf("IIf condition: %w", err)
+	}
+	if selected {
+		return arguments[1].Clone(), nil
+	}
+	return arguments[2].Clone(), nil
 }
 
 func conversionBuiltin(name string, target runtime.Kind) BuiltinFunction {
