@@ -18057,3 +18057,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Real Host implementations must atomically persist/compare the accepted epoch and apply the mutation in the same Host transaction; the test fixture is not a substitute for a real integration.
 - Devlog: `docs/DEVLOG_2026-12-08_FENCED_ADAPTER_CONTRACT.md`.
 - Formatting and test execution remain pending a functioning CI runner.
+
+
+## 2026-12-08 — mutation and receipt handoff fencing
+
+- Added `TestLeaseBoundAdapterRejectsDelayedEpochAfterSuccessorAccepted`: a lease-bound epoch-1 adapter is rejected after the Host fixture has accepted epoch 2, with Host state and effective mutation count unchanged.
+- Added `TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff`: an epoch-1 receipt save is rejected after owner 2 acquires epoch 2; no receipt is published and the successor lease remains valid.
+- Existing stale-epoch and same-epoch idempotency adapter tests remain.
+- Limitation explicitly retained: receipt guard checks lease/high-water before calling the receipt store; the lease store and receipt journal are not one atomic transaction. The new test covers a stale Save begun after handoff, not the validation-to-publish race. Host side-effect fencing remains atomic at the Host adapter boundary.
+- Devlog: `docs/DEVLOG_2026-12-08_MUTATION_RECEIPT_HANDOFF_FENCING.md`.
+- Formatting and Go test execution remain pending a functioning runner.
