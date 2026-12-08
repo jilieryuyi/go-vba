@@ -1,3 +1,13 @@
+## 2026-12-08 — Host array compensation coverage
+
+- [x] Verify reverse-order compensation after a later Host property write fails for ReDim.
+- [x] Verify reverse-order compensation after a later Host property write fails for Erase.
+- [x] Verify original and rollback errors are both preserved when compensation fails.
+- [ ] Execute focused and full Go test suites on a functioning runner.
+- [ ] Continue auditing ownership cleanup and retry behavior after failed Host writes.
+
+---
+
 ## 2026-12-08 — Host array transaction alias regressions
 
 - [x] Execute ReDim duplicate-target regression through ordinary Host member l-values.
