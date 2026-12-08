@@ -388,6 +388,29 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 						if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
 						break
 					}
+					// An array element can itself be the receiver of a member
+					// expression (for example records(0).Items(1)). When the
+					// receiver is a visible array variable, resolve the complete
+					// expression as one l-value so UDT fields and array elements
+					// remain attached to the original storage path.
+					if receiverCall, isCall := member.Receiver.(*ast.CallExpression); isCall && receiverCall != nil {
+						if receiverName, isArray := receiverCall.Callee.(*ast.IdentifierExpression); isArray && receiverName != nil {
+							if receiverCell, lookupErr := c.findVisibleVariable(receiverName.Name); lookupErr == nil {
+								receiverValue, readErr := receiverCell.currentValue()
+								if readErr != nil { return nil, nil, readErr }
+								if receiverValue.Kind() == runtime.ArrayKind {
+									cell, resolveErr := c.resolveLValue(argument.Value)
+									if resolveErr != nil { return nil, nil, resolveErr }
+									value, err = cell.currentValue()
+									if err != nil { return nil, nil, err }
+									if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
+									break
+								}
+							} else if !errors.Is(lookupErr, ErrUnknownVariable) {
+								return nil, nil, lookupErr
+							}
+						}
+					}
 					// Keep this preflight side-effect free for simple receivers:
 					// inspect the visible variable before resolving the call.
 					if receiverName, simple := member.Receiver.(*ast.IdentifierExpression); simple && receiverName != nil {
