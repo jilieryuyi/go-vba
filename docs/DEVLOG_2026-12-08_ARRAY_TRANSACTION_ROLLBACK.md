@@ -48,6 +48,8 @@ Added an interpreter integration regression that passes the same two-dimensional
 
 Added `TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve`. The same dynamic array is passed to two ByRef parameters; the callee attempts an invalid Preserve operation that changes the first dimension, suppresses the expected VBA runtime error with `On Error Resume Next`, and then mutates/reads the original array through the other alias. The expected result checks both the retained element value and the original upper bound, guarding against partially published descriptor changes on validation failure.
 
-## Duplicate ByRef aliases in multi-target array statements
+## Forwarded duplicate ByRef aliases across ReDim Preserve
 
-Added `TestDuplicateByRefArrayAliasesAreRejectedAtomically`. It passes one dynamic array as two ByRef parameters, then attempts multi-target `ReDim` and `Erase` statements through those aliases. Both operations are handled as expected VBA runtime errors; the caller subsequently verifies the original element and upper bound remain unchanged. This protects the transaction preflight's duplicate-destination check from treating two parameter names as two independent storage locations.
+The earlier draft test `TestDuplicateByRefArrayAliasesAreRejectedAtomically` was removed after review: the assumption that repeated aliases in multi-target `ReDim`/`Erase` must be rejected was not sufficiently grounded in VBA semantics. Existing Host-array transaction tests already establish storage-identity deduplication for aliased references, so that behavior must not be conflated with descriptor replacement semantics.
+
+Added `TestForwardedDuplicateByRefArrayAliasesSharePreserveResize`. It passes the same two-dimensional dynamic array through an outer procedure with two ByRef aliases, forwards both aliases to an inner procedure, performs `ReDim Preserve` through one alias, then reads the preserved element and expanded bound through the other. Expected result: 42. This extends the direct-call Preserve test to a nested ByRef forwarding boundary without asserting speculative duplicate-target rejection.
