@@ -73,7 +73,6 @@ func DiagnosePropertySignatures(module *ast.Module) []source.Diagnostic {
 	return diagnostics
 }
 
-
 func diagnosePropertySetterValueParameter(name string, setter *ast.ProcedureDeclaration) []source.Diagnostic {
 	if setter == nil || len(setter.Parameters) == 0 {
 		return nil
@@ -140,7 +139,15 @@ func compareSetterIndexParameters(name string, left, right *ast.ProcedureDeclara
 }
 
 func comparePropertyValueType(name string, getter, setter *ast.ProcedureDeclaration) []source.Diagnostic {
+	if getter == nil || setter == nil || len(setter.Parameters) == 0 {
+		return nil
+	}
 	valueParameter := setter.Parameters[len(setter.Parameters)-1]
+	if valueParameter == nil {
+		// diagnosePropertySetterValueParameter reports the malformed final
+		// parameter. Avoid dereferencing it while comparing accessor types.
+		return nil
+	}
 	if !sameTypeReference(getter.ReturnType, valueParameter.Type) {
 		return []source.Diagnostic{propertySignatureDiagnostic(
 			"SEM019", setter,
