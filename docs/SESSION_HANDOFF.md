@@ -208,3 +208,11 @@
 - Test commit: `3a1ac80f848408ee5dcc9c1bbe59191daa48c8a5`; devlog commit: `065b0381a0083847049a298fecdc5e53bbceea8f`.
 - CI run `47960969548` failed both Go 1.23 and Windows native Automation jobs with no steps or downloadable logs. No tests are claimed passing.
 - Next: inspect actual object return ownership at function boundaries and typed interface projections. Add end-to-end cases where a function returns an object alias, caller rebinds/clears it, and the source's reference remains valid until its own last owner is released. Then continue with `WithEvents` subscription lifetime and event-source disposal boundaries.
+
+## Latest continuation — interface projection lifetime
+
+- Added `TestInterfaceProjectionKeepsObjectAliveAfterConcreteAliasSetNothing`.
+- It verifies concrete and interface-typed variables share the underlying class instance lifetime: clearing the concrete variable leaves the interface projection alive and callable; clearing the final interface reference disposes the instance.
+- Test commit: `9d70c30e9c105e79308a8db5b8751fa44005441f`; devlog commit: `f7a1d9462d5ddeffc81e0d6a2aa3442f35577ab4`.
+- Workflow `47961437380` failed both Go 1.23 and Windows native Automation jobs with no steps/logs available. No test pass is claimed.
+- Next: inspect and extend `WithEvents` lifecycle integration at the language level: source reassignment, `Set source = Nothing`, event callback admission after detachment, subscriber teardown, and retry after unsubscribe failure. Existing unit-level callback lease/detach tests are extensive; prioritize a source-level scenario proving event subscriptions do not retain or call disposed VBA instances.
