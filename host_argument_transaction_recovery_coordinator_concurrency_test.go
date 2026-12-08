@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -240,5 +241,89 @@ func waitForRecoveryState(
 			t.Fatalf("timed out waiting for state %q (decision=%v); last state=%+v", state, commitDecisionRecorded, current)
 		case <-ticker.C:
 		}
+	}
+}
+
+
+func TestRecoveryCoordinatorConcurrentPublicationConvergesAcrossWALHandles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "recovery-race.wal")
+	first, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := first.Close(); err != nil {
+			t.Errorf("close first WAL registry: %v", err)
+		}
+	}()
+	second, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := second.Close(); err != nil {
+			t.Errorf("close second WAL registry: %v", err)
+		}
+	}()
+
+	request := newCoordinatorTestRequest(t, "recover-concurrent-wal-handles")
+	if _, created, err := request.Reserve(first); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	if _, err := first.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+	publisher := func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+		entered <- struct{}{}
+		<-release
+		return "wal-idempotent-result", nil
+	}
+	type outcome struct {
+		resolution HostArgumentTransactionResolution
+		err error
+	}
+	outcomes := make(chan outcome, 2)
+	firstRecovery, err := NewHostArgumentTransactionOperationRecoveryCoordinator(first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondRecovery, err := NewHostArgumentTransactionOperationRecoveryCoordinator(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		resolution, err := firstRecovery.RecoverCommitDecision(context.Background(), request, publisher)
+		outcomes <- outcome{resolution: resolution, err: err}
+	}()
+	go func() {
+		resolution, err := secondRecovery.RecoverCommitDecision(context.Background(), request, publisher)
+		outcomes <- outcome{resolution: resolution, err: err}
+	}()
+	<-entered
+	<-entered
+	close(release)
+
+	for i := 0; i < 2; i++ {
+		result := <-outcomes
+		if result.err != nil {
+			t.Fatalf("WAL recovery returned error: %v", result.err)
+		}
+		if result.resolution.State != HostArgumentTransactionResolutionCommitted ||
+			result.resolution.ResultToken != "wal-idempotent-result" ||
+			!result.resolution.CommitDecisionRecorded {
+			t.Fatalf("WAL recovery result = %+v", result.resolution)
+		}
+	}
+	final, err := second.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.State != HostArgumentTransactionResolutionCommitted ||
+		final.ResultToken != "wal-idempotent-result" {
+		t.Fatalf("final WAL resolution = %+v", final)
 	}
 }
