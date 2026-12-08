@@ -84,6 +84,7 @@ const (
 	HostByRefCompensationFailureWriteError HostByRefCompensationFailureKind = "write_error"
 	HostByRefCompensationFailurePanic HostByRefCompensationFailureKind = "panic"
 	HostByRefCompensationFailureReleaseError HostByRefCompensationFailureKind = "release_error"
+	HostByRefCompensationFailureAcquireError HostByRefCompensationFailureKind = "acquire_error"
 )
 
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
@@ -109,6 +110,7 @@ type hostByRefRecovery struct {
 	lastError string
 	attempts uint64
 	failureKind HostByRefCompensationFailureKind
+	recoveryLease runtime.ArgumentReferenceRecoveryLease
 	recoveryLeaseRelease func() error
 	restoreCompleted bool
 }
@@ -207,6 +209,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	for _, item := range pending { item.status = HostByRefCompensationRetrying }
 	o.byRefRecoveryMu.Unlock()
 	currentArgumentIndex := 0
+	currentFailureKind := HostByRefCompensationFailurePanic
 	var currentItem *hostByRefRecovery
 	completed := make(map[*hostByRefRecovery]bool, len(pending))
 	failures := make([]error, 0)
@@ -233,7 +236,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				if item == currentItem {
 					item.status = HostByRefCompensationFailed
 					item.lastError = fmt.Sprintf("Host ByRef compensation callback panicked: %v", recovered)
-					item.failureKind = HostByRefCompensationFailurePanic
+					item.failureKind = currentFailureKind
 				} else if selected := containsHostByRefRecovery(pending, item); selected {
 					item.status = HostByRefCompensationPending
 				}
@@ -255,6 +258,22 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		item.attempts++
 		o.byRefRecoveryMu.Unlock()
 		if !item.restoreCompleted {
+			if item.recoveryLease != nil && item.recoveryLeaseRelease == nil {
+				currentFailureKind = HostByRefCompensationFailureAcquireError
+				release, err := acquireHostByRefRecoveryLease(item.recoveryLease)
+				if err == nil && release == nil { err = errors.New("adapter returned nil recovery lease release function") }
+				if err != nil {
+					o.byRefRecoveryMu.Lock()
+					item.status = HostByRefCompensationFailed
+					item.lastError = err.Error()
+					item.failureKind = HostByRefCompensationFailureAcquireError
+					o.byRefRecoveryMu.Unlock()
+					failures = append(failures, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
+					continue
+				}
+				item.recoveryLeaseRelease = release
+			}
+			currentFailureKind = HostByRefCompensationFailureWriteError
 			if err := item.reference.Write(item.original.Clone()); err != nil {
 				o.byRefRecoveryMu.Lock()
 				item.status = HostByRefCompensationFailed
@@ -267,6 +286,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			item.restoreCompleted = true
 		}
 		if item.recoveryLeaseRelease != nil {
+			currentFailureKind = HostByRefCompensationFailureReleaseError
 			if err := releaseHostByRefRecoveryLease(item.recoveryLeaseRelease); err != nil {
 				o.byRefRecoveryMu.Lock()
 				item.status = HostByRefCompensationFailed
@@ -2497,11 +2517,13 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						failureKind: HostByRefCompensationFailureWriteError,
 					}
 					if recoveryLease, ok := target.reference.(runtime.ArgumentReferenceRecoveryLease); ok {
+						item.recoveryLease = recoveryLease
 						release, leaseErr := acquireHostByRefRecoveryLease(recoveryLease)
+						if leaseErr == nil && release == nil { leaseErr = errors.New("adapter returned nil recovery lease release function") }
 						if leaseErr != nil {
+							item.failureKind = HostByRefCompensationFailureAcquireError
+							item.lastError = leaseErr.Error()
 							rollbackErrors = append(rollbackErrors, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", target.inputIndex+1, leaseErr))
-						} else if release == nil {
-							rollbackErrors = append(rollbackErrors, fmt.Errorf("acquire ByRef recovery lease for argument %d: adapter returned nil release function", target.inputIndex+1))
 						} else {
 							item.recoveryLeaseRelease = release
 						}
