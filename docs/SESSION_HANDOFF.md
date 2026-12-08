@@ -1,3 +1,15 @@
+## Latest continuation — Close retry is isolated from failed Rollback
+
+- Added `TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation`. It simulates Rollback failing while private staging remains unresolved, followed by a failed initial Close and a successful Close retry.
+- The test verifies the original outcome remains `rollback-failed`, the Rollback error is retained, the retry callback is idempotent, no Commit occurs, Rollback is invoked exactly once, and Close is invoked only for the initial attempt plus the explicit retry.
+- The test also verifies Close retry does not silently clear or publish unresolved staged values. Cleanup and transaction outcome are separate responsibilities.
+- Clarified `HostArgumentTransaction` contract: Close remains callable after Rollback error/panic and must release resources without publishing staged values or attempting another terminal operation.
+- Commits: `9cd3ee4873e9b0738866d4689b7913d3a585457f`, `c44df0bca8404d5094c9477fa9f6285bac665e40`.
+- Validation: no local Go execution available in this workflow; inspect CI before making any pass claim.
+- Next: broaden conformance coverage around Close after CommitOutcomeUnknown and Close panics, then examine whether a reusable adapter conformance test helper can be introduced without coupling the public runtime package to interpreter fixtures.
+
+---
+
 ## Latest continuation — explicit uncertainty after failed Rollback; array panic and Close retry coverage
 
 - Extended the atomic transaction fixture so array Stage can mutate its private staged value and metadata before panicking; added a StageArray call counter for precise assertions.
