@@ -2,9 +2,9 @@ package interpreter
 
 import (
 	"testing"
+	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -26,11 +26,6 @@ func TestRecursiveActivationsShareProcedureStaticLocal(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	state := ctx.modules[normalizeIdentifier(module.Name)]
-	if state == nil {
-		t.Fatal("module runtime was not registered")
-	}
-
 	for _, scenario := range []struct {
 		depth int64
 		want  int64
@@ -39,7 +34,7 @@ func TestRecursiveActivationsShareProcedureStaticLocal(t *testing.T) {
 		{depth: 2, want: 5},
 		{depth: 1, want: 6},
 	} {
-		result, err := ctx.invokeProcedureDeclaration(fn, state, []runtime.Variant{runtime.Long(scenario.depth)})
+		result, err := ctx.Evaluate(parseExpressionForContext(fmt.Sprintf("CountRecursiveStatic(%d)", scenario.depth)))
 		if err != nil {
 			t.Fatalf("invoke recursive Static function at depth %d: %v", scenario.depth, err)
 		}
@@ -68,11 +63,6 @@ func TestSameNamedStaticLocalsAreIsolatedPerProcedure(t *testing.T) {
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	state := ctx.modules[normalizeIdentifier(module.Name)]
-	if state == nil {
-		t.Fatal("module runtime was not registered")
-	}
-
 	for _, scenario := range []struct {
 		fn   *ast.ProcedureDeclaration
 		want int64
@@ -82,7 +72,7 @@ func TestSameNamedStaticLocalsAreIsolatedPerProcedure(t *testing.T) {
 		{fn: first, want: 2},
 		{fn: second, want: 20},
 	} {
-		result, err := ctx.invokeProcedureDeclaration(scenario.fn, state, nil)
+		result, err := ctx.Evaluate(parseExpressionForContext(scenario.fn.Name + "()"))
 		if err != nil {
 			t.Fatalf("invoke %s: %v", scenario.fn.Name, err)
 		}
