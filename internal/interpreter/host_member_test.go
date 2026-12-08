@@ -6429,3 +6429,54 @@ func TestClassInstanceDisposalRejectsActiveHostByRefRetry(t *testing.T) {
 	instance.byRefRecoveryActive = false
 	instance.byRefRecoveryMu.Unlock()
 }
+
+
+func TestClassInstanceReferenceLeaseRetriesAfterByRefRecovery(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ByRefRecoveryLeaseProbe", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New ByRefRecoveryLeaseProbe"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("object = %T, want *classInstance", object) }
+
+	lease, err := instance.RetainObjectReference()
+	if err != nil { t.Fatalf("retain object reference: %v", err) }
+	callback := &retryableHostByRefReference{identity: "lease-lifetime", value: runtime.Long(11)}
+	item := &hostByRefRecovery{
+		argumentIndex: 1, reference: callback, original: runtime.Long(11),
+		status: HostByRefCompensationPending,
+	}
+	instance.byRefRecoveryMu.Lock()
+	item.id = instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	instance.byRefRecoveryMu.Unlock()
+
+	if err := lease.Close(); !errors.Is(err, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("first lease close = %v, want ErrClassInstanceByRefRecoveryPending", err)
+	}
+	instance.referenceMu.Lock()
+	references, referenceDisposing, disposed := instance.references, instance.referenceDisposing, instance.disposed
+	instance.referenceMu.Unlock()
+	if references != 0 || !referenceDisposing || disposed {
+		t.Fatalf("after blocked lease close: references=%d referenceDisposing=%t disposed=%t; want 0/true/false",
+			references, referenceDisposing, disposed)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry compensation: %v", err)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("retry lease close after compensation: %v", err)
+	}
+	instance.referenceMu.Lock()
+	references, referenceDisposing, disposed = instance.references, instance.referenceDisposing, instance.disposed
+	instance.referenceMu.Unlock()
+	if references != 0 || !referenceDisposing || !disposed {
+		t.Fatalf("after successful lease close: references=%d referenceDisposing=%t disposed=%t; want 0/true/true",
+			references, referenceDisposing, disposed)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
