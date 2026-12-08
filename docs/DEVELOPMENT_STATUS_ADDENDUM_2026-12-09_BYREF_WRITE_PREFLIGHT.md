@@ -52,3 +52,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - `DispatchReferenceWriteValidator` now receives the staged `Variant` value. This makes the optional capability useful for deterministic assignment checks, not only a static writable/Const flag.
 - Runtime ordering is: validate lifecycle and captured revisions; read and convert every Automation cell into staged Variants; validate every staged destination/value pair; only then close the set and begin writes.
 - The Environment adapter reuses `variable.prepareAssignment` so preflight and actual assignment share one coercion/type-check implementation. The preflight does not call proxy `writeValue` callbacks or replace owned values; those remain in the mutation phase.
+
+## Repair-and-retry coverage
+
+- Extended the Environment typed-assignment preflight test to repair the invalid staged Automation value and retry `WriteBack` on the same still-open binding set. The retry writes both intended Long values successfully and transitions the set from Bound to WrittenBack.
+- Extended the runtime validator test to assert that the validator receives the exact staged Variant value, rather than merely being called.
+- Latest code/test commits: `2e01502473f7e9e0b320b8a996c2197ff5891a7d`, `025899f97eb137ddcb1874e5c2cdcecc1d4dd08e`, `f1ab7a38efd9551612877f296c8a8ed585eb1b75`, `f585e1dea9aef43ca438105a110960197743c13d`, `fc4abaf9b88977b5979cc692ad80e2af181d3fd5`, `098eb640b0091c3ad6669c5d032e558f0893890d`, and `4e414812712ed303cf645280d984c54a61fa589f`.
