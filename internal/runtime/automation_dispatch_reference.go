@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"sync"
 )
 
 // AutomationDispatchReferenceBinding connects one dispatch ByRef argument to
@@ -160,6 +161,7 @@ type AutomationDispatchReferenceSetStatus struct {
 // Aliases are identified with DispatchReferenceIdentity when available;
 // otherwise the comparable DispatchReference object itself is the key.
 type AutomationDispatchReferenceSet struct {
+	mu sync.Mutex
 	ByArgument []*AutomationDispatchReferenceBinding
 	bindings   []*AutomationDispatchReferenceBinding
 	closed     bool
@@ -243,6 +245,8 @@ func (s *AutomationDispatchReferenceSet) Bindings() []*AutomationDispatchReferen
 	if s == nil {
 		return nil
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return append([]*AutomationDispatchReferenceBinding(nil), s.bindings...)
 }
 
@@ -252,6 +256,8 @@ func (s *AutomationDispatchReferenceSet) Status() AutomationDispatchReferenceSet
 	if s == nil {
 		return AutomationDispatchReferenceSetStatus{Outcome: AutomationDispatchReferenceSetUnknown, CompensationComplete: true}
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	return AutomationDispatchReferenceSetStatus{
 		Outcome: s.outcome,
 		CompensationComplete: len(s.compensationPending) == 0,
@@ -268,6 +274,8 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	if s == nil {
 		return fmt.Errorf("Automation dispatch reference set is nil")
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.closed {
 		return fmt.Errorf("Automation dispatch reference set is closed")
 	}
@@ -366,6 +374,8 @@ func (s *AutomationDispatchReferenceSet) Discard() error {
 	if s == nil {
 		return fmt.Errorf("Automation dispatch reference set is nil")
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.closed {
 		return fmt.Errorf("Automation dispatch reference set is closed")
 	}
@@ -381,6 +391,8 @@ func (s *AutomationDispatchReferenceSet) RetryCompensation() error {
 	if s == nil {
 		return fmt.Errorf("Automation dispatch reference set is nil")
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if !s.closed {
 		return fmt.Errorf("Automation dispatch reference set has not completed WriteBack")
 	}
