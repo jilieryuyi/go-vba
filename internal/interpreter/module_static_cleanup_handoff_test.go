@@ -311,8 +311,12 @@ func TestContextCloseKeepsEarlierModuleProgressWhenLaterStaticFails(t *testing.T
 		t.Fatal(err)
 	}
 
-	failedModule := &moduleRuntime{module: &ast.Module{Name: "B_Failed"}, variables: failedParent, staticLocals: map[string]*Environment{"worker": failedStatic}}
-	succeededModule := &moduleRuntime{module: &ast.Module{Name: "A_Succeeded"}, variables: succeededParent, staticLocals: map[string]*Environment{"worker": succeededStatic}}
+	failedModule := &moduleRuntime{module: &ast.Module{Name: "B_Failed"}, variables: failedParent, staticLocals: map[string]*Environment{
+		"worker": failedStatic, "z_success_alias": succeededStatic,
+	}}
+	succeededModule := &moduleRuntime{module: &ast.Module{Name: "A_Succeeded"}, variables: succeededParent, staticLocals: map[string]*Environment{
+		"worker": succeededStatic, "z_failed_alias": failedStatic,
+	}}
 	ctx.modules["b_failed"] = failedModule
 	ctx.modules["a_succeeded"] = succeededModule
 	failedProcedure := &ast.ProcedureDeclaration{Name: "FailedAlias"}
@@ -334,6 +338,12 @@ func TestContextCloseKeepsEarlierModuleProgressWhenLaterStaticFails(t *testing.T
 	}
 	if len(succeededModule.staticLocals) != 0 {
 		t.Fatal("successfully closed Module Static Environment retained an alias")
+	}
+	if _, exists := failedModule.staticLocals["z_success_alias"]; exists {
+		t.Fatal("cross-module alias to successfully closed Environment was retained")
+	}
+	if failedModule.staticLocals["worker"] != failedStatic || succeededModule.staticLocals["z_failed_alias"] != failedStatic {
+		t.Fatal("failed Environment did not retain all cross-module aliases")
 	}
 	if _, exists := ctx.staticLocals[succeededProcedure]; exists {
 		t.Fatal("successfully closed Context Static Environment retained an alias")
