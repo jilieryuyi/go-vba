@@ -1,3 +1,14 @@
+## Latest continuation — Resume Next cleanup assertion placement correction
+
+- Review found the prior cleanup-isolation assertion had matched the first identical `Context.Close` block and landed in the panic test, where the returned-error sentinel assertion was vacuous.
+- Moved it to `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError`; the panic test now contains no unrelated sentinel check.
+- Code correction: `b9f45a857b136270a4fa7339ce853e9b918088ba`.
+- Devlog: `df67f9a5bcd83afb6a1b8b3d3ee321c2ab409799`.
+- Validation remains unavailable: GitHub Actions jobs have failed before runner assignment (`runner_id: 0`, no steps). No test pass is claimed.
+- Next: add nested indexed Property Let/Set ByRef cleanup coverage only after mapping the existing setter forwarding ownership path; restore actionable CI first.
+
+---
+
 ## Latest continuation — independent Resume Next and context teardown errors
 
 - Extended `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` to assert that the later `Context.Close` cleanup failure does not wrap or re-expose the already handled procedure error.
