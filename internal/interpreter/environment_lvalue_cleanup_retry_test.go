@@ -253,3 +253,27 @@ func TestEnvironmentLValueSnapshotBatchRegistrationIsAtomic(t *testing.T) {
 		t.Fatalf("registered dependencies after atomic rollback = %d, want 0", registry.Pending())
 	}
 }
+
+func TestEnvironmentCloseCompletesOrphanedLValueCleanupTokens(t *testing.T) {
+	owner := NewEnvironment()
+	registry := NewCleanupDependencyRegistry()
+	token, err := registry.Register("environment:lvalue-snapshot")
+	if err != nil {
+		t.Fatalf("register orphan token: %v", err)
+	}
+	owner.cleanupDependencies = registry
+	owner.lvalueCleanupTokens = append(owner.lvalueCleanupTokens, token)
+
+	if err := owner.Close(); err == nil {
+		t.Fatal("Close should report the inconsistent orphan-token queue")
+	}
+	if registry.Pending() != 0 {
+		t.Fatalf("orphan cleanup dependencies after Close = %d, want 0", registry.Pending())
+	}
+	if token.Owner() != "" {
+		t.Fatalf("orphan token owner after Close = %q, want completed", token.Owner())
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("retry Close after orphan token was discharged: %v", err)
+	}
+}
