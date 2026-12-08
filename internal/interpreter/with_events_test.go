@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"testing"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -1141,4 +1142,42 @@ sink.Attach oldSource
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
+}
+
+
+// Host-side event handlers are an external callback boundary: a panic must
+// become an ordinary error instead of unwinding through the VBA event source.
+// The returned unsubscribe closure must remain safe when called repeatedly.
+func TestHostEventSubscriptionContainsPanicAndUnsubscribeIsIdempotent(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "HostPanicEventSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New HostPanicEventSource"))
+	if err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("hostPanicSource", source); err != nil { t.Fatal(err) }
+	unsubscribe, err := ctx.SubscribeEvent(source, "Changed", func([]runtime.Variant) error {
+		panic("host callback sentinel")
+	})
+	if err != nil { t.Fatalf("subscribe host callback: %v", err) }
+	dispatchErr := ctx.Execute(parseStatementsForContext("hostPanicSource.Fire 1"))
+	if dispatchErr == nil || !strings.Contains(dispatchErr.Error(), "host event callback panic") ||
+		!strings.Contains(dispatchErr.Error(), "host callback sentinel") {
+		t.Fatalf("panic was not converted to a descriptive callback error: %v", dispatchErr)
+	}
+	unsubscribe()
+	unsubscribe()
+	if err := ctx.Execute(parseStatementsForContext("hostPanicSource.Fire 2")); err != nil {
+		t.Fatalf("dispatch after repeated unsubscribe: %v", err)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
