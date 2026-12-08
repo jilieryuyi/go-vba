@@ -6671,7 +6671,20 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Wire positional Host default-member l-values into parsed Let/Set execution when no registered TypeLib default-property binding applies.
 - [x] Preserve outcome-aware default-member Set commit state and reject `committed=false, err=nil` as an ambiguous result.
 - [x] Add parsed Let/Set regressions, including post-publication errors and the contradictory no-commit/no-error result.
-- [ ] Add outcome-aware default-member Property Let so multi-target array transactions can compensate a default-property write that publishes and then fails.
+- [x] Add an outcome-aware default-member Property Let contract and route committed post-publication errors through the shared assignment-committed marker.
+- [x] Add parsed default-member Let regressions for committed-error propagation and contradictory uncommitted/no-error outcomes.
+- [ ] Add end-to-end multi-target ReDim/Erase compensation regressions for default-member Let adapters, if the grammar exposes those targets as supported l-values.
 - [ ] Preserve named arguments end-to-end for Host default-member Get/Let/Set; define the matching named invoker/writer capability contracts and public adapter bridge.
 - [ ] Define ByRef index-argument behavior for default-member l-values; ensure argument capture is single-evaluation and write-back targets the original caller storage.
 - [ ] Execute focused default-member tests and full Go 1.23 Linux/Windows suites on runners with actual steps and logs.
+
+
+## 2026-12-08 — Outcome-aware default-member Property Let
+
+- [x] Add the backward-compatible optional `DefaultMemberLetWriterWithOutcome` capability.
+- [x] Prefer the outcome-aware capability in positional default-member l-value writes while retaining the legacy writer fallback.
+- [x] Mark post-publication errors as committed so the existing assignment/transaction layer can compensate the target.
+- [x] Reject the contradictory `committed=false, err=nil` result.
+- [x] Add parsed VBA regressions for committed-error propagation and no-commit/no-error rejection.
+- [ ] Add end-to-end ReDim/Erase compensation coverage for default-member Let l-values where supported by the grammar.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites on runners with readable steps and logs.
