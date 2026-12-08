@@ -1561,6 +1561,8 @@ type atomicHostTransactionCoordinator struct {
 	panicCloseCause error
 	readErr error
 	stageErr error
+	stageErrAt int
+	stageCalls int
 	rollbackErr error
 	closeErr error
 	closeErrs []error
@@ -1656,8 +1658,9 @@ func (tx *atomicHostTransaction) Read(ctx context.Context, location runtime.Host
 }
 func (tx *atomicHostTransaction) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
 	tx.owner.contextValues = append(tx.owner.contextValues, ctx.Value(hostTransactionContextKey{}))
+	tx.owner.stageCalls++
 	if tx.owner.panicStageCause != nil { panic(tx.owner.panicStageCause) }
-	if tx.owner.stageErr != nil { return tx.owner.stageErr }
+	if tx.owner.stageErr != nil && (tx.owner.stageErrAt == 0 || tx.owner.stageCalls == tx.owner.stageErrAt) { return tx.owner.stageErr }
 	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
 	tx.staged[location.Identity] = value.Clone()
 	if tx.owner.cancelAfterStage != nil { tx.owner.cancelAfterStage(); tx.owner.cancelAfterStage = nil }
