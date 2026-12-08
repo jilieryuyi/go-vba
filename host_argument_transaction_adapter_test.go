@@ -108,7 +108,7 @@ func TestPublicHostTransactionAdapterBridgesRecoveryLookup(t *testing.T) {
 		want runtime.HostArgumentOperationStatus
 	}{
 		{name:"prepared", state:HostArgumentTransactionResolutionPrepared, want:runtime.HostArgumentOperationStatusReserved},
-		{name:"commit decided", state:HostArgumentTransactionResolutionCommitDecided, commitDecision:true, want:runtime.HostArgumentOperationStatusReserved},
+		{name:"commit decided", state:HostArgumentTransactionResolutionCommitDecided, commitDecision:true, want:runtime.HostArgumentOperationStatusCommitDecided},
 		{name:"committed", state:HostArgumentTransactionResolutionCommitted, commitDecision:true, want:runtime.HostArgumentOperationStatusCompleted},
 		{name:"aborted", state:HostArgumentTransactionResolutionAborted, abortEvidence:true, want:runtime.HostArgumentOperationStatusAborted},
 		{name:"unknown", state:HostArgumentTransactionResolutionUnknown, want:runtime.HostArgumentOperationStatusUnknown},
