@@ -1104,3 +1104,14 @@ func TestVBAFilterUsesModuleCompareOptionWhenRequested(t *testing.T) {
 		t.Errorf("database compare error = %v, want ErrUnsupportedCompare", err)
 	}
 }
+
+func TestVBAFilterHandlesMaximumArraySubscript(t *testing.T) {
+	maximum := int64(^uint64(0) >> 1)
+	source := runtime.ArrayWithLowerBound([]runtime.Variant{runtime.String("match")}, maximum)
+	filtered, err := builtinFilter([]runtime.Variant{source, runtime.String("match")}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	values, err := filtered.Elements()
+	if err != nil || len(values) != 1 { t.Fatalf("Filter result length = %d (err %v), want 1", len(values), err) }
+	got, err := values[0].Text()
+	if err != nil || got != "match" { t.Fatalf("Filter result = %q (err %v), want match", got, err) }
+}
