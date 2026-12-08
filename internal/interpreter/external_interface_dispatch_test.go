@@ -137,3 +137,116 @@ func TestExternalInterfaceViewDispatchesByRefAndNothingProperty(t *testing.T) {
 		t.Fatal("ByRef interface argument did not reach host as caller storage reference")
 	}
 }
+
+
+// automationPipelineDispatchHost models the Automation adapter boundary:
+// the interpreter supplies a DispatchRequest with caller-owned references,
+// the adapter binds those references to Automation cells, and successful
+// invocation publishes the final cell values through WriteBack.
+type automationPipelineDispatchHost struct {
+	failAfterCellMutation bool
+	requests              []runtime.DispatchRequest
+}
+
+func (*automationPipelineDispatchHost) VBATypeName() string { return "ConcreteHostWidget" }
+func (*automationPipelineDispatchHost) ImplementsVBAType(name string) bool {
+	return strings.EqualFold(name, "IWidget")
+}
+
+func (h *automationPipelineDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	h.requests = append(h.requests, request)
+	if !strings.EqualFold(request.MemberName, "Mutate") {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	set, err := runtime.BindAutomationDispatchReferences(
+		request.Arguments,
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4},
+	)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	cell := set.ByArgument[0].Cell
+	current, _, err := cell.Read()
+	if err != nil {
+		_ = set.Discard()
+		return runtime.Variant{}, err
+	}
+	value, ok := current.Value.(int32)
+	if !ok {
+		_ = set.Discard()
+		return runtime.Variant{}, fmt.Errorf("Automation cell payload = %T, want int32", current.Value)
+	}
+	if err := cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: value + 100}); err != nil {
+		_ = set.Discard()
+		return runtime.Variant{}, err
+	}
+	if h.failAfterCellMutation {
+		if err := set.Discard(); err != nil {
+			return runtime.Variant{}, err
+		}
+		return runtime.Variant{}, fmt.Errorf("simulated native Invoke failure after modifying temporary ByRef cell")
+	}
+	if err := set.WriteBack(); err != nil {
+		return runtime.Variant{}, err
+	}
+	return runtime.Empty(), nil
+}
+
+func TestExternalInterfaceDispatchRunsAutomationByRefWriteBackPipeline(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerExternalInterfaceDispatchFixture(t, ctx)
+	host := &automationPipelineDispatchHost{}
+	view, err := ctx.QueryExternalInterface(runtime.ObjectValue(host), "IWidget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("widget", view); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("widget.Mutate counter")); err != nil {
+		t.Fatalf("execute Automation-backed external call: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := got.Int64(); value != 107 {
+		t.Fatalf("counter after Automation write-back = %v, want 107", got)
+	}
+	if len(host.requests) != 1 || len(host.requests[0].Arguments) != 1 {
+		t.Fatalf("captured dispatch requests = %#v, want one request with one argument", host.requests)
+	}
+	argument := host.requests[0].Arguments[0]
+	if !argument.ByReference || argument.Reference == nil || argument.AutomationType != runtime.AutomationVTI4 {
+		t.Fatalf("Automation ByRef metadata not preserved through interpreter: %#v", argument)
+	}
+}
+
+func TestExternalInterfaceDispatchDoesNotPublishAutomationCellOnInvokeFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	registerExternalInterfaceDispatchFixture(t, ctx)
+	host := &automationPipelineDispatchHost{failAfterCellMutation: true}
+	view, err := ctx.QueryExternalInterface(runtime.ObjectValue(host), "IWidget")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("widget", view); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("counter", runtime.Long(7)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("widget.Mutate counter")); err == nil {
+		t.Fatal("expected simulated Invoke failure")
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("counter"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := got.Int64(); value != 7 {
+		t.Fatalf("counter after failed Invoke = %v, want unchanged 7", got)
+	}
+}
