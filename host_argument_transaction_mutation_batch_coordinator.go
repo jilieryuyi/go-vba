@@ -50,6 +50,7 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 
 func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) acquireRecoveryLease(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
 	if c.leaseStore == nil { return nil, nil }
+	if ctx == nil { return nil, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
 	if err := ctx.Err(); err != nil { return nil, err }
 	lease, err := c.leaseStore.Acquire(ctx, request)
 	if err != nil { return nil, err }
