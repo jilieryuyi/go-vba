@@ -216,3 +216,12 @@
 - Test commit: `9d70c30e9c105e79308a8db5b8751fa44005441f`; devlog commit: `f7a1d9462d5ddeffc81e0d6a2aa3442f35577ab4`.
 - Workflow `47961437380` failed both Go 1.23 and Windows native Automation jobs with no steps/logs available. No test pass is claimed.
 - Next: inspect and extend `WithEvents` lifecycle integration at the language level: source reassignment, `Set source = Nothing`, event callback admission after detachment, subscriber teardown, and retry after unsubscribe failure. Existing unit-level callback lease/detach tests are extensive; prioritize a source-level scenario proving event subscriptions do not retain or call disposed VBA instances.
+
+## Latest continuation — WithEvents source replacement
+
+- Added a language-level integration regression that replaces a live `WithEvents` source through public VBA `Attach`, verifies old subscription removal and new subscription activation, and proves only the replacement source can reach the sink.
+- Then detaches with `Set source = Nothing`, verifies no further callbacks, and confirms caller-owned source instances remain independently usable.
+- Test commit: `3b3f1fa03f3d289fa4e87c7c67e310ac2e6883b7`; devlog: `38aa02b6bc5e5832d26705129af2523b5bee0af6`.
+- Workflow `47961883229` failed both jobs with no readable step/log details. No tests have been run locally or claimed passing.
+- Next: inspect object destruction and WithEvents subscription ownership when the source itself reaches its final reference while still bound; add a regression for source destruction invalidating its event generation and ensuring the sink no longer retains a callback path. Then examine re-entrant event delivery during replacement/detach for a reproducible edge case.
+
