@@ -494,3 +494,37 @@ func TestEnvironmentAutomationBatchCompensatesEarlierWritesAndRetainsFailedResto
 		t.Fatal(err)
 	}
 }
+
+
+func TestEnvironmentDispatchReferencesExposeUniqueStableBatchLockOrder(t *testing.T) {
+	first := NewEnvironment()
+	second := NewEnvironment()
+	child := NewChildEnvironment(first)
+	for _, item := range []struct {
+		env  *Environment
+		name string
+	}{{first, "first"}, {second, "second"}, {child, "child"}} {
+		if err := item.env.Declare(item.name, runtime.Long(1), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	firstRef, err := first.DispatchReference("first")
+	if err != nil { t.Fatal(err) }
+	secondRef, err := second.DispatchReference("second")
+	if err != nil { t.Fatal(err) }
+	childRef, err := child.DispatchReference("child")
+	if err != nil { t.Fatal(err) }
+	orders := make([]uint64, 3)
+	for index, reference := range []runtime.DispatchReference{firstRef, secondRef, childRef} {
+		provider, ok := reference.(runtime.DispatchReferenceWriteBatchOrderProvider)
+		if !ok { t.Fatalf("reference %d does not expose batch lock order", index) }
+		orders[index] = provider.DispatchReferenceWriteBatchOrder()
+		if orders[index] == 0 { t.Fatalf("reference %d returned zero lock order", index) }
+	}
+	if orders[0] == orders[1] || orders[0] == orders[2] || orders[1] == orders[2] {
+		t.Fatalf("environment lock orders are not unique: %v", orders)
+	}
+	for _, env := range []*Environment{child, second, first} {
+		if err := env.Close(); err != nil { t.Fatal(err) }
+	}
+}
