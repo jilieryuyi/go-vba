@@ -197,3 +197,12 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Added `TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting` to verify a panicking release callback remains queued as `release_error`, preserves `restoreCompleted`, and can be retried without another restore write (test commit `38346a5`).
 - Corrected phase-aware panic bookkeeping so a panic from the restore `Write` callback remains classified as `panic`, while acquisition and release callback failures retain their dedicated `acquire_error` / `release_error` classifications (interpreter commit `c714426`).
 - Workflow lookup for `c714426b9854e5d98651c4a032799fd33d23ed7b` returned no run at lookup time. The previous run `48125377388` had failed conclusions but no steps/logs. This round remains CI-unverified.
+
+
+## P10-9 — Recovery Queue task observability
+
+- Extended `HostByRefCompensationTask` snapshots with `RecoveryLeaseSupported`, `RecoveryLeaseHeld`, and `RestoreCompleted` so callers can distinguish missing capability, acquisition pending, held lease, and restore-complete/release-pending states.
+- Retry mutations for snapshot-visible lease and restore state now occur under `byRefRecoveryMu`.
+- Tests: acquisition failure snapshot assertions; new `TestHostByRefRecoveryTaskSnapshotExposesLeaseCleanupState` covers release failure and release-only retry.
+- Commits: implementation `2536b18`; tests `d3f420a`.
+- Workflow lookup for test commit returned no run; no local Go execution was performed. Verification remains pending.
