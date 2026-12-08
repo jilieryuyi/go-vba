@@ -16984,3 +16984,8 @@ GitHub Actions run `47989569154` for the latest documentation head failed before
 - Added a regression test covering descriptor conversion, opaque-handle identity, location conversion, and transaction lifecycle forwarding.
 - Commits: `942192c9`, `6a6e3e51`, `44caf941`, `2fda1d93`.
 - Recoverable-operation Begin/Resolve and read-only status lookup are not yet bridged in this direction. Tests have not been executed by a Go toolchain in this workflow.
+
+
+### Follow-up correction — transactional reference capability composition
+
+The transaction descriptor wrapper is now composed with the same seven scalar-capability shapes rather than being placed around a generic `HostArgumentReference`. This preserves Identity, Lease, and Versioned capabilities on transactional references and uses the transaction location identity as the public alias identity. Regression coverage asserts all three capabilities remain visible. Commit: `4bf6bf63`; test: `a25ea6bc`.
