@@ -795,10 +795,8 @@ func (c *EvaluationContext) validateExternalPropertyAssignmentValue(bound *seman
 		ErrUnsupportedArgument, bound.TypeName, bound.Member.Name)
 }
 
-// externalPropertyInterfaceIdentity resolves a setter's declared object type
-// only when it names a registered interface/dispatch type. Explicit parameter
-// library identity wins; otherwise the interface is resolved in the declaring
-// member's Type Library. Ambiguous or missing declarations are not guessed.
+// externalPropertyInterfaceIdentity resolves a setter's declared object type,
+// following Type Library aliases until the canonical interface declaration.
 func (c *EvaluationContext) externalPropertyInterfaceIdentity(
 	bound *semantic.BoundExternalMember, parameter typelib.Parameter,
 ) (string, bool, error) {
@@ -810,25 +808,54 @@ func (c *EvaluationContext) externalPropertyInterfaceIdentity(
 		identity := bound.TypeIdentity.Library
 		library = &identity
 	}
-	var match string
-	for key, definition := range c.externalTypeDefinitionsByIdentity {
-		if !strings.EqualFold(strings.TrimSpace(definition.Name), strings.TrimSpace(parameter.Type)) ||
-			(definition.Kind != typelib.KindInterface && definition.Kind != typelib.KindDispatch) {
-			continue
-		}
-		if library != nil && !strings.HasPrefix(key, library.Key()+"|") {
-			continue
-		}
-		if match != "" && match != key {
-			return "", false, fmt.Errorf("%w: setter interface type %q is ambiguous",
-				ErrInvalidInterfaceImplementation, parameter.Type)
-		}
-		match = key
-	}
-	if match == "" {
+	if library == nil {
 		return "", false, nil
 	}
-	return match, true, nil
+
+	name := strings.TrimSpace(parameter.Type)
+	seen := make(map[string]struct{})
+	for {
+		key := library.Key() + "|" + strings.ToLower(name)
+		if _, exists := seen[key]; exists {
+			return "", false, fmt.Errorf("%w: cyclic setter type alias %q",
+				ErrInvalidInterfaceImplementation, name)
+		}
+		seen[key] = struct{}{}
+
+		var matchKey string
+		var definition typelib.Type
+		for candidateKey, candidate := range c.externalTypeDefinitionsByIdentity {
+			if !strings.HasPrefix(candidateKey, library.Key()+"|") ||
+				!strings.EqualFold(strings.TrimSpace(candidate.Name), name) {
+				continue
+			}
+			if matchKey != "" && matchKey != candidateKey {
+				return "", false, fmt.Errorf("%w: setter type %q is ambiguous in library %q",
+					ErrInvalidInterfaceImplementation, name, library.Key())
+			}
+			matchKey, definition = candidateKey, candidate
+		}
+		if matchKey == "" {
+			return "", false, nil
+		}
+		switch definition.Kind {
+		case typelib.KindInterface, typelib.KindDispatch:
+			return matchKey, true, nil
+		case typelib.KindAlias:
+			name = strings.TrimSpace(definition.BaseType)
+			if name == "" {
+				return "", false, fmt.Errorf("%w: setter alias %q has no target type",
+					ErrInvalidInterfaceImplementation, definition.Name)
+			}
+			if definition.BaseTypeLibrary != nil {
+				library = definition.BaseTypeLibrary
+			}
+		default:
+			// Non-interface declarations and intrinsic/provider-specific types
+			// remain the adapter's responsibility.
+			return "", false, nil
+		}
+	}
 }
 
 func (c *EvaluationContext) invokeBoundExternalSlots(object runtime.Object, bound *semantic.BoundExternalMember, slots []semantic.BoundExternalArgument) (runtime.Variant, bool, error) {
