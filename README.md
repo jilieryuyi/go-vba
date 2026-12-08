@@ -58,7 +58,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 | Document | Purpose |
 |---|---|
-| [Optional ByRef test import correction](docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_IMPORT_FIX.md) | Remove a duplicate runtime import that blocked compilation of the Optional ByRef test package |
+| [Optional ByRef accessor error unwinding](docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_ACCESSOR_NESTED_ERROR.md) | Property Get/Let/Set nested Optional ByRef mutation, error propagation, and storage-boundary regressions |\n| [Optional ByRef test import correction](docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_IMPORT_FIX.md) | Remove a duplicate runtime import that blocked compilation of the Optional ByRef test package |
 | [Batch manifest integrity and progress lookup](docs/DEVLOG_2026-12-08_BATCH_MANIFEST_PROGRESS.md) | Versioned checksummed immutable mutation manifests and read-only batch progress classification |
 | [Development plan](docs/DEVELOPMENT_PLAN.md) | Work packages, task IDs, dependencies, acceptance criteria |
 | [On Error automatic Err.Clear](docs/DEVLOG_2026-12-08_ON_ERROR_AUTOMATIC_ERR_CLEAR.md) | Verify Err properties clear on each On Error form |
