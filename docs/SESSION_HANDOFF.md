@@ -1758,3 +1758,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Critical limitation: receipt guard performs lease/high-water preflight before receipt journal Save. The new regression tests stale Save after epoch-2 acquisition; they do not close the TOCTOU race if lease ownership changes between preflight and receipt publication. Receipt publication is not yet linearizable with lease acquisition. Host mutation itself must still be fenced atomically by the Host adapter.
 - Next: investigate an operation-scoped serialization primitive shared by lease ownership changes and receipt publication, or formally keep receipts as non-authoritative progress metadata and ensure every recovery path can safely reconcile stale receipts against authoritative Host state. Add crash/reopen tests around that decision.
 - Go formatting/tests remain unverified; no CI pass is claimed.
+
+- Actions run 48086435804 for the README update failed both Windows native Automation and Go 1.23 test jobs before runner allocation (runner_id=0, steps=[]). This is not evidence of a source compilation or test failure; source validation remains pending.
