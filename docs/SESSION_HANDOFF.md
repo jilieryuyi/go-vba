@@ -2025,3 +2025,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run #16916 failed both Go 1.23 jobs with no steps/logs exposed. Local clone/test was blocked by DNS/network unavailability. Do not claim formatting/build/tests passed.
 - Scope: verifies unwind/context reuse; does not yet establish post-close revocation semantics for references deliberately retained by a Host adapter.
 - Next: clarify and test retained-reference lifetime contract; restore an executable validation runner; then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — procedure-to-Host UDT ByRef forwarding (2026-12-08)
+
+- Added `TestHostDefaultMemberUDTByRefReferencesSurviveProcedureForwarding`: caller passes `record.Count` and `record.Items(0)` ByRef into a VBA procedure; the procedure forwards both aliases to a Host default-member call; Host writes must reach the original UDT storage.
+- Commits: test `4bf34496d54ace42398316c55f7692a3562936aa`; comment cleanup `a8d3f68fef183737f37c0093a7d988a4a273695c`; devlog `docs/DEVLOG_2026-12-08_PROCEDURE_TO_HOST_UDT_BYREF.md`.
+- No run visible for the comment-only commit. Previous run #16916 failed before exposing steps/logs; local clone/test was blocked by DNS/network. Do not claim any tests passed.
+- Next: executable CI, then nested UDT parent replacement/activation-unwind alias lifetime, then combined WAL/manifest/receipt recovery.
