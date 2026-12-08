@@ -3550,6 +3550,66 @@ func TestHostDefaultMemberUDTByRefDispatchFailureAllowsContextReuse(t *testing.T
 
 // UDT scalar fields and UDT array-field elements must remain live ByRef
 // locations when forwarded through a Host default-member invocation.
+// UDT l-values must keep their storage identity when forwarded through a
+// VBA procedure activation and then across the Host default-member boundary.
+func TestHostDefaultMemberUDTByRefReferencesSurviveProcedureForwarding(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(97)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("record", runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Count": runtime.Long(4),
+		"Items": runtime.Array([]runtime.Variant{runtime.Long(20)}),
+	})); err != nil { t.Fatal(err) }
+
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostDefaultMemberUDTForwarding",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "ForwardUDTLocationsToHost",
+				Parameters: []*ast.Parameter{
+					{Name: "count", Type: longType, Passing: ast.ByRef},
+					{Name: "item", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("result = obj(count, item)"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register forwarding module: %v", err) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("ForwardUDTLocationsToHost record.Count, record.Items(0)")); err != nil {
+		t.Fatalf("forward UDT ByRef locations through procedure to Host: %v", err)
+	}
+	if host.getCalls != 1 || len(host.namedIndices) != 2 {
+		t.Fatalf("Host invocation calls/arguments = %d/%d, want 1/2", host.getCalls, len(host.namedIndices))
+	}
+	for i, argument := range host.namedIndices {
+		if argument.Reference == nil {
+			t.Fatalf("forwarded Host argument %d lost its ByRef reference: %#v", i+1, argument)
+		}
+	}
+	count, err := ctx.Evaluate(parseExpressionForContext("record.Count"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := count.Int64(); valueErr != nil || got != 5 {
+		t.Fatalf("record.Count after forwarded Host write = %v (%v), want 5", count, valueErr)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("record.Items(0)"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := item.Int64(); valueErr != nil || got != 21 {
+		t.Fatalf("record.Items(0) after forwarded Host write = %v (%v), want 21", item, valueErr)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := result.Int64(); valueErr != nil || got != 97 {
+		t.Fatalf("default-member result after forwarding = %v (%v), want 97", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
+
+
 func TestHostDefaultMemberInvocationForwardsUDTFieldAndArrayElementByRefReferences(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(94)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
