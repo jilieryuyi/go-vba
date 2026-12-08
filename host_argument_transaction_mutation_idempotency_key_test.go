@@ -28,3 +28,55 @@ func TestMutationIdempotencyKeyRejectsZeroSequence(t *testing.T) {
 		t.Fatal("zero sequence accepted")
 	}
 }
+
+
+func TestMutationIdempotencyKeyBindsDomainAndRequestFingerprint(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "mutation-idempotency-domain-fingerprint")
+	mutation := HostArgumentTransactionMutation{Sequence: 3}
+	original, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	differentDomain, err := NewHostArgumentTransactionOperationRequest(
+		request.OperationID,
+		HostArgumentTransactionFingerprintInput{
+			CoordinatorIdentity: request.CoordinatorIdentity,
+			DomainIdentity: "another-domain",
+			OperationKind: request.OperationKind,
+			Locations: append([]HostArgumentLocation(nil), request.Locations...),
+			Metadata: append([]byte(nil), request.Metadata...),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	domainKey, err := HostArgumentTransactionMutationIdempotencyKey(differentDomain, mutation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if original == domainKey {
+		t.Fatal("different transaction domain reused the same idempotency key")
+	}
+
+	differentFingerprint, err := NewHostArgumentTransactionOperationRequest(
+		request.OperationID,
+		HostArgumentTransactionFingerprintInput{
+			CoordinatorIdentity: request.CoordinatorIdentity,
+			DomainIdentity: request.DomainIdentity,
+			OperationKind: request.OperationKind,
+			Locations: append([]HostArgumentLocation(nil), request.Locations...),
+			Metadata: append(append([]byte(nil), request.Metadata...), []byte("-different-input")...),
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprintKey, err := HostArgumentTransactionMutationIdempotencyKey(differentFingerprint, mutation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if original == fingerprintKey {
+		t.Fatal("different request fingerprint reused the same idempotency key")
+	}
+}
