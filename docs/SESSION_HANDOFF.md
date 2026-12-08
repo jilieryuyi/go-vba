@@ -2385,3 +2385,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Tests cover targeted isolation, retry of remaining task, completed/unknown ID behavior, no pass activation for unknown IDs, and public unsupported/empty queue behavior.
 - Implementation commits: `f123e03e477e3c3aa227bd2f9ffda6b8d39f58f6`, `d9afb49461785dd5c02d1898bcee7961c2d4bf6b`; public API: `296f4f9c3a3f208f95dc6267f4024063df9f4670`; internal tests: `5f3deaae827fc5fd9c20f828ac946cfd086be2ab`, `0458f0a370711020e6dd0301edecc681864e1b82`; public tests: `b030b94e8179a550b4cae96c62dd343be7c88d0e`; devlog: `02c20f16b7018e0bdc539312f774074f8c4e087a`.
 - Validation remains pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — compensation attempt metadata (2026-12-09)
+
+- Added `Attempts uint64` to `HostByRefCompensationTask` snapshots and the internal retained task.
+- Initial compensation failure is counted as attempt 1. Each explicit batch or targeted retry increments the count under the recovery mutex immediately before invoking the Host callback; panic counts as an attempt.
+- Targeted retry leaves non-selected task attempt counts unchanged. Task snapshots now expose ID, argument index, status, LastError, and Attempts together.
+- This is live task metadata, not a durable audit log: successful tasks leave the queue, and counts are not persisted across process restarts.
+- Implementation: `d7ccd72c1f31ad17cbe4b93e0f3655f028ba48ee`; tests: `f2312f104d3e8130647ba8cf672c6094a988cf5c`, `b4be82ae5ac30ac23d81712438a9155703cb069f`; devlog: `eeeb3bdcc1fecc1551c9c05a8f8d702e02ab19df`.
+- Validation remains pending a functioning Go 1.23 CI runner.
