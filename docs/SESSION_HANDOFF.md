@@ -1701,3 +1701,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: implementation `a57be71f44db1de7395d5a98ae7251e093492d71`; tests `f512abb7fed6019e9efd8ed65805f83a9de3a325`; devlog `d37bd2b0a1cb752efad7d8dcbb06db8113ee2d84`; status/plan/README updates `76fefce6960d4889f5d425921dff1b47b00b4b6a`, `9660bdcd31fb557d919da17578da4084e16a694e`, `1bd943f6869fff63b59bb74b2b82be4f2b129725`.
 - Actions run for the latest docs commit: `48082966842`; both Go 1.23 Linux and Windows jobs failed before runner allocation (`runner_id=0`, empty `steps`). No Go formatting or test pass is claimed.
 - Next: extend lease-fenced recovery tests to two independently opened WAL registry handles and exercise owner handoff (epoch 1 vs epoch 2) under a blocked publisher; then review stale-owner Host-boundary enforcement and the WAL recovery audit contract.
+
+
+## Latest continuation — cross-handle recovery owner handoff and stale-worker fencing (2026-12-08)
+
+- Added `host_argument_transaction_recovery_coordinator_lease_wal_test.go`, test `TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles`.
+- The test opens two independent WAL registry handles and two lease-store handles over shared paths. Owner 1 acquires epoch 1 and blocks inside Host publication; the test simulates external stale-marker reclamation; owner 2 acquires epoch 2, publishes and commits through the second WAL handle; owner 1 is resumed and its epoch-1 state transition must be rejected.
+- Assertions require the final WAL state/result and lease high-water counter to remain at epoch 2. This deliberately models premature supervisor reclamation as an adversarial fencing test, not a recommendation to reclaim a lease while its owner may still be alive. External Host writers outside this protocol still require Host-boundary fencing.
+- Test commit: `7af53d561601a22e2d89f638559d5e281f7a744b`; devlog `1eb921ca190f88562a121d12f3ee5736daec47c6`; status/plan/README updates `01038737c576c27351bace5f2af5dbbfffdf7896`, `fd4d3c79ac185973936e352d64e97bcfd351f1ea`, `8c50bd69950a88e21acc112a086e0885e005b435`.
+- Go formatting and test execution remain unverified; do not claim test success until Actions allocates a runner and executes the jobs.
+- Next: audit Host adapter fencing-token enforcement and the interaction between recovery lease epochs, mutation receipts, and registry epochs; add an integration test that proves a stale token is rejected at the Host boundary, not only at the registry.
