@@ -4702,3 +4702,59 @@ func TestHostDefaultMemberForwardsNestedExternalIndexedPropertyByRefWithoutRecei
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+// Reconstructing the same external indexed-property l-value through a
+// nested Host receiver must preserve storage identity across ByRef aliases.
+func TestNestedHostReceiverExternalIndexedPropertyByRefAliasesShareStorage(t *testing.T) {
+	indexed := &multiNamedIndexedByRefHost{value: runtime.Long(10)}
+	root := &countingNestedMemberHost{members: map[string]runtime.Variant{
+		"child": runtime.ObjectValue(indexed),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{NESTED-HOST-RECEIVER-INDEXED-BYREF-ALIASES}", Version: "1.0", LCID: "0"},
+		Name: "NestedHostReceiverIndexedByRefAliases",
+		Types: []typelib.Type{{Name: "IMultiNamedIndexedByRefHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Cell", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{
+				{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+			}},
+			{Name: "Cell", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{
+				{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+			}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+			}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register %s: %v", member.Name, err)
+		}
+	}
+	if err := ctx.DeclareVariable("root", runtime.ObjectValue(root)); err != nil { t.Fatal(err) }
+
+	_, err := ctx.Evaluate(parseExpressionForContext("root.Child.Mutate(root.Child.Cell(column:=3, row:=2), root.Child.Cell(row:=2, column:=3))"))
+	if err != nil {
+		t.Fatalf("invoke nested external indexed-property ByRef aliases: %v", err)
+	}
+	if root.reads["child"] != 3 {
+		t.Fatalf("nested Child getter reads = %d, want 3 (one for each explicit receiver occurrence)", root.reads["child"])
+	}
+	if !indexed.sharedIdentity {
+		t.Fatal("same nested external indexed property with reordered named arguments did not share ByRef identity")
+	}
+	if indexed.gets != 2 || indexed.puts != 2 || indexed.mutations != 1 {
+		t.Fatalf("nested Host dispatch counts get=%d put=%d mutate=%d, want 2/2/1", indexed.gets, indexed.puts, indexed.mutations)
+	}
+	if got, valueErr := indexed.value.Int64(); valueErr != nil || got != 42 {
+		t.Fatalf("nested indexed property value = %v (%v), want 42", indexed.value, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
