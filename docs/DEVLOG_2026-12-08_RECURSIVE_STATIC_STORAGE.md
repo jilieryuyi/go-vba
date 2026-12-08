@@ -1,0 +1,14 @@
+# Recursive Static-local storage coverage
+
+## Change
+
+Added `internal/interpreter/procedure_static_recursive_storage_test.go` with two language-level regression tests:
+
+- Recursive activations of one Function share the procedure's Static local cell, and that cell persists across later invocations.
+- Two procedures declaring a Static local with the same identifier own independent persistent cells.
+
+The tests execute normal VBA expressions through `EvaluationContext.Evaluate`, rather than calling the procedure implementation directly. This exercises parsing, procedure resolution, recursive activation setup, Static storage selection, and function return propagation together.
+
+## Validation
+
+Authored and committed; not executed yet. The latest CI history has shown runner allocation failures (`runner_id=0`, empty steps). Do not treat the test as passing until a real Go runner executes it.
