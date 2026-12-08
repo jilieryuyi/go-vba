@@ -2272,3 +2272,123 @@ func TestByRefHostPropertyGetterIsNotRepeatedDuringArgumentBinding(t *testing.T)
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+type failingByRefPropertyPutDispatchHost struct {
+	value runtime.Variant
+	gets int
+	puts int
+	mutations int
+	putErr error
+}
+
+func (*failingByRefPropertyPutDispatchHost) VBATypeName() string { return "IFailingByRefPropertyPutHost" }
+
+func (host *failingByRefPropertyPutDispatchHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	switch strings.ToLower(request.MemberName) {
+	case "value":
+		switch request.InvokeKind {
+		case runtime.DispatchInvokePropertyGet:
+			host.gets++
+			return host.value.Clone(), nil
+		case runtime.DispatchInvokePropertyPut:
+			host.puts++
+			if host.putErr != nil {
+				return runtime.Variant{}, host.putErr
+			}
+			if len(request.Arguments) == 0 {
+				return runtime.Variant{}, fmt.Errorf("missing property value")
+			}
+			host.value = request.Arguments[len(request.Arguments)-1].Value.Clone()
+			return runtime.Empty(), nil
+		}
+	case "mutate":
+		host.mutations++
+		if len(request.Arguments) != 1 || request.Arguments[0].Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("Mutate: missing ByRef argument reference")
+		}
+		current, err := request.Arguments[0].Reference.Read()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		number, err := current.Int64()
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		if err := request.Arguments[0].Reference.Write(runtime.Long(int32(number + 5))); err != nil {
+			return runtime.Variant{}, err
+		}
+		return runtime.Empty(), nil
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+// A failure in the Property Put phase of a Host-backed ByRef argument must be
+// reported at the VBA call site. Resume Next handles it without replaying the
+// getter/method or leaking the active procedure frame.
+func TestRegisteredExternalByRefPropertyPutFailureRespectsResumeNext(t *testing.T) {
+	putErr := fmt.Errorf("host property put rejected")
+	host := &failingByRefPropertyPutDispatchHost{
+		value: runtime.Long(4),
+		putErr: putErr,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{BYREF-PROPERTY-PUT-FAILURE}", Version: "1.0", LCID: "0"},
+		Name: "ByRefPropertyPutFailure",
+		Types: []typelib.Type{{Name: "IFailingByRefPropertyPutHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "rhs", Type: "Long"}}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "target", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register external member %s: %v", member.Name, err)
+		}
+	}
+	for name, value := range map[string]runtime.Variant{
+		"host": runtime.ObjectValue(host),
+		"capturedError": runtime.Long(0),
+		"continued": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	source := "On Error Resume Next\n" +
+		"host.Mutate(host.Value)\n" +
+		"capturedError = Err.Number\n" +
+		"continued = 1"
+	if err := ctx.Execute(parseStatementsForContext(source)); err != nil {
+		t.Fatalf("Resume Next should handle Property Put failure: %v", err)
+	}
+	if host.gets != 1 || host.mutations != 1 || host.puts != 1 {
+		t.Fatalf("Host dispatch counts = get:%d mutate:%d put:%d, want 1/1/1", host.gets, host.mutations, host.puts)
+	}
+	if got, valueErr := host.value.Int64(); valueErr != nil || got != 4 {
+		t.Fatalf("Host property value = %v (%v), want unchanged 4 after rejected Property Put", host.value, valueErr)
+	}
+	captured, err := ctx.Resolve("capturedError")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := captured.Int64(); numberErr != nil || number == 0 {
+		t.Fatalf("Err.Number = %v (%v), want non-zero after Property Put failure", captured, numberErr)
+	}
+	continued, err := ctx.Resolve("continued")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if number, numberErr := continued.Int64(); numberErr != nil || number != 1 {
+		t.Fatalf("continued = %v (%v), want 1 after Resume Next", continued, numberErr)
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
