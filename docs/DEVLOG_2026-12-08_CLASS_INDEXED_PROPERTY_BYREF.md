@@ -38,3 +38,9 @@ Follow-up commits:
 - `517e1f4273f3096d1ae58424a60ef034844ee4c8` — method-call value regression.
 - `ac82b11751054ce8fd1483b5808a06ea61baaf42` — simplify test initialization.
 - `bcf479e07be87d431614913027fcfc4e7775c840` — keep read-only Property Get values on the value path.
+
+## Additional regression — read-only indexed Property Get remains a value
+
+Added `TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue`. It defines an indexed Property Get without a Let/Set accessor, passes `source.Item(2)` to a Host Default Member, and asserts that the computed result is passed as a value with no `ArgumentReference`. This complements the writable indexed-property ByRef case and prevents a read-only getter from being accidentally promoted to caller storage.
+
+Commit: `2768c0010e0d8b47bc4d636be5deba1f00c3063c`.
