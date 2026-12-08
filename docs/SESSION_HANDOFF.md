@@ -693,3 +693,8 @@ The public CallArgument reference wrapper now forwards identity, invocation leas
 
 
 Correction: the interpreter runtime exposes transaction descriptors through `runtime.HostArgumentTransactionReference`, not a standalone `runtime.HostArgumentTransactionIdentity` interface. The public bridge in this slice therefore forwards only the actual runtime scalar capability contracts: `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. Transaction descriptor/coordinator conversion remains a separate pending task. The wrapper exposes these three optional capabilities together only when all are implemented, to avoid masking capabilities through nested interface embedding.
+
+
+### CI observation (2026-12-08)
+
+GitHub Actions run `47989569154` for the latest documentation head failed before runner allocation: both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` report `runner_id: 0` and have no execution steps. This is infrastructure/runner evidence only; it neither confirms nor disproves compilation or test correctness. No local Go test execution was available in this work session.
