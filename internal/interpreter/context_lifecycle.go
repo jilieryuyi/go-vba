@@ -371,9 +371,13 @@ func (c *EvaluationContext) Close() error {
 	c.pendingLValueCleanup = prependContextCleanupRetries(remainingLValues, c.pendingLValueCleanup)
 	result = errors.Join(result, cleanupErr)
 
-	// The module reset helper already implements retry-safe Static cleanup.
-	if err := c.ResetAllModuleStaticLocals(); err != nil {
-		result = errors.Join(result, err)
+	// Do not reset Static storage if an earlier cleanup callback handed
+	// fresh work to the context. That work may still depend on Static cells.
+	if !hasPendingContextCleanup() {
+		// The module reset helper already implements retry-safe Static cleanup.
+		if err := c.ResetAllModuleStaticLocals(); err != nil {
+			result = errors.Join(result, err)
+		}
 	}
 
 	seen := make(map[*Environment]struct{})
