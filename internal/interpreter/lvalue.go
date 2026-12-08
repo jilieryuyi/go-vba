@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"unicode/utf16"
 
@@ -709,7 +710,7 @@ func validateIndexedPropertyAccessorSignatures(name string, getter, letter, sett
 				getParameter.ParamArray != setParameter.ParamArray ||
 				getParameter.IsArray != setParameter.IsArray ||
 				len(getParameter.Dimensions) != len(setParameter.Dimensions) ||
-				(getParameter.Default == nil) != (setParameter.Default == nil) {
+				!reflect.DeepEqual(getParameter.Default, setParameter.Default) {
 				return fmt.Errorf("%w: Property %s index parameter %d differs between Get and %s", ErrUnsupportedArgument, name, i+1, accessor.Name)
 			}
 		}
