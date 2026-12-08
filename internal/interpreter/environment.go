@@ -27,8 +27,9 @@ var (
 var nextEnvironmentDispatchOrder atomic.Uint64
 
 type environmentLValueCleanup struct {
-	value runtime.Variant
-	token *CleanupDependencyToken
+	value    runtime.Variant
+	token    *CleanupDependencyToken
+	hasValue bool
 }
 
 type Environment struct {
@@ -760,6 +761,13 @@ func (e *Environment) Close() error {
 	pendingLValues := make([]environmentLValueCleanup, 0, len(lvalueBatch))
 	for i := len(lvalueBatch) - 1; i >= 0; i-- {
 		entry := lvalueBatch[i]
+		if !entry.hasValue {
+			result = errors.Join(result, fmt.Errorf("indexed l-value cleanup entry %d has no snapshot value", i))
+			if entry.token != nil {
+				entry.token.Complete()
+			}
+			continue
+		}
 		if entry.token == nil {
 			result = errors.Join(result, fmt.Errorf(
 				"indexed l-value cleanup entry %d has no acquisition-time dependency token", i,
@@ -835,6 +843,7 @@ func (e *Environment) retainLValueSnapshots(values []runtime.Variant, registry *
 		e.lvalueCleanup = append(e.lvalueCleanup, environmentLValueCleanup{
 			value: value,
 			token: tokens[i],
+			hasValue: true,
 		})
 	}
 	return nil
