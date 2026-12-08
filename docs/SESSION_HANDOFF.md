@@ -1,3 +1,15 @@
+## P10-3 continuation — indexed Type Library Alias resolution (2026-12-09)
+
+- Added `EvaluationContext.externalTypeNamesByLibrary`: library identity -> normalized type name -> canonical TypeIdentity keys.
+- Registration creates/populates this index only in the final commit phase, next to the reference index, so failed registration preflight cannot leak partial index entries.
+- Setter object-type Alias resolution now uses the index at each library hop, deduplicates by canonical key, preserves ambiguity/cycle errors, and falls back to map scanning only for manually assembled legacy contexts with no index for that library.
+- Added registration-path coverage in `TestExternalPropertyInterfaceIdentityUsesRegisteredTypeNameIndex`.
+- Commits: `e1211826`, `7d477d53`, `2e39829e`, `2430035c`.
+- CI lookup returned no push runs; no compile/test pass is claimed.
+- Next: inspect registration's reference dependency and inheritance resolution to ensure Alias chains cannot jump to an undeclared library; add a test for a missing intermediate-library dependency and then run the full suite with accessible logs.
+
+---
+
 ## P10-3 continuation — cross-library setter Alias resolution (2026-12-09)
 
 - Added `internal/interpreter/external_property_alias_resolution_test.go`.
