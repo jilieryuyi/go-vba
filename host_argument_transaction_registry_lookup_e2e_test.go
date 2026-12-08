@@ -128,3 +128,90 @@ func TestWALRegistryBeginLookupAndResolveAcrossReopen(t *testing.T) {
 		t.Fatalf("terminal lookup = %+v, want %+v", terminal, committed)
 	}
 }
+
+
+func TestWALRegistryConcurrentDuplicateReservationHasSingleWinner(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "concurrent-operations.wal")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer registry.Close()
+
+	id, err := NewHostArgumentTransactionOperationID("concurrent-duplicate-operation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	location, err := NewHostArgumentLocation("sheet1!A1", "opaque-cell-A1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := NewHostArgumentTransactionOperationRequest(id, HostArgumentTransactionFingerprintInput{
+		CoordinatorIdentity: "excel-adapter",
+		DomainIdentity:      "workbook-concurrency-test",
+		OperationKind:       "invoke",
+		Locations:           []HostArgumentLocation{location},
+		Metadata:            []byte("module=Module1;procedure=UpdateCell"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const callers = 32
+	type reservationResult struct {
+		record  HostArgumentTransactionOperationRecord
+		created bool
+		err     error
+	}
+	results := make(chan reservationResult, callers)
+	start := make(chan struct{})
+	var ready sync.WaitGroup
+	ready.Add(callers)
+	var workers sync.WaitGroup
+	workers.Add(callers)
+	for i := 0; i < callers; i++ {
+		go func() {
+			defer workers.Done()
+			ready.Done()
+			<-start
+			record, created, reserveErr := request.Reserve(registry)
+			results <- reservationResult{record: record, created: created, err: reserveErr}
+		}()
+	}
+	ready.Wait()
+	close(start)
+	workers.Wait()
+	close(results)
+
+	createdCount := 0
+	var canonical HostArgumentTransactionOperationRecord
+	for result := range results {
+		if result.err != nil {
+			t.Fatalf("concurrent Reserve returned error: %v", result.err)
+		}
+		if result.created {
+			createdCount++
+		}
+		if result.record.State != HostArgumentTransactionResolutionPrepared {
+			t.Fatalf("concurrent Reserve state = %+v, want Prepared", result.record)
+		}
+		if canonical.OperationID == "" {
+			canonical = result.record
+			continue
+		}
+		if result.record != canonical {
+			t.Fatalf("concurrent callers observed different records: first=%+v next=%+v", canonical, result.record)
+		}
+	}
+	if createdCount != 1 {
+		t.Fatalf("successful initial reservations = %d, want exactly one", createdCount)
+	}
+
+	persisted, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if persisted != canonical {
+		t.Fatalf("persisted record = %+v, want shared reservation %+v", persisted, canonical)
+	}
+}
