@@ -18585,3 +18585,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestEvaluationContextClassTerminateDefersLaterCleanupAfterRequeuingHostWork` to prove the Class instance is disposed once while pending Variant cleanup and parent context resources remain untouched until the next Close drains Host work.
 - Commits: implementation `cd19855a`; test `0c93efd1`.
 - CI has not returned a workflow run for the test commit. Do not report execution as passing.
+
+ 
+## 2026-12-09 — P10-15 Clone rollback phase handoff
+
+- Added a real partial-clone rollback regression: one owned reference is acquired, a later AddRef fails, and the rollback Release fails once, yielding a retryable `PendingObjectReferenceCleanup`.
+- During context teardown, retrying that Clone cleanup registers new Host Lease work. The test verifies the context remains open, both obligations remain retryable, and the next Close drains Host before retrying the Clone Release.
+- Test commit: `048b8c68`.
+- No workflow run was returned; this test has not been verified by CI.
