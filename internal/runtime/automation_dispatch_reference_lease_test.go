@@ -16,6 +16,7 @@ type leasedAutomationDispatchReference struct {
 	beginCalls int
 	closeCalls int
 	panicWriteAt int
+	leaseWriteCalls int
 	closeErrorAt int
 }
 
@@ -49,7 +50,8 @@ type leasedAutomationDispatchWriteLease struct {
 func (l *leasedAutomationDispatchWriteLease) WriteDispatchReference(value Variant) error {
 	if l.closed { return errors.New("lease already closed") }
 	l.owner.order = append(l.owner.order, "write")
-	if l.owner.panicWriteAt == l.owner.automationDispatchReferenceStub.writes+1 { panic("lease write panic") }
+	l.owner.leaseWriteCalls++
+	if l.owner.panicWriteAt == l.owner.leaseWriteCalls { panic("lease write panic") }
 	return l.owner.automationDispatchReferenceStub.Write(value)
 }
 
