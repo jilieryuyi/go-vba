@@ -1,3 +1,14 @@
+## Follow-up — default property accessor family coherence
+
+- Tightened inheritance precedence: resolution first selects the nearest interface that declares any default accessor, then resolves the requested invocation kind only within that interface.
+- This deliberately prevents combining a derived default Property Get with a base default Property Put/PutRef when the derived interface has replaced the default-member family but does not expose every accessor.
+- Added a regression test for the derived-getter/base-setter mismatch.
+- Implementation: `a7d3a459f860fb837830e6db96fbaa16e803cc49`.
+- Test: `84a5059f4ccf59d5a6f7b59df385ea67e561aa2a`.
+- [ ] Run gofmt and Go test/CI validation; no passing test result is claimed.
+
+---
+
 ## 2026-12-08 continuation — inherited Automation default members
 
 - Semantic default-member lookup now consumes the TypeLib interface inheritance resolver rather than inspecting only the immediate interface.
