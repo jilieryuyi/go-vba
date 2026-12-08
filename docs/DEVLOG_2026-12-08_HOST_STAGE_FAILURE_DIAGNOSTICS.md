@@ -30,3 +30,7 @@ The atomic transaction test coordinator now supports `stageErrAt` and counts Sta
 ## Validation
 
 No local Go test execution is confirmed. CI results must be inspected for actual runner steps/logs before claiming success.
+
+## Assertion hardening
+
+The new structured-outcome tests explicitly fail if `PrimaryError` is nil before inspecting its message, avoiding a secondary panic that could obscure the actual regression. Commit: `0f8070ed70eed035398901c6ec94d6cdd2e789c7`.
