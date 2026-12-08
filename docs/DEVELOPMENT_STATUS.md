@@ -17901,3 +17901,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `63a88b3653162f6a60ba630ede3ea522953a2b07`.
 - Actions run #16520 (ID 48058755777) failed both Go 1.23 jobs, but GitHub again returned no steps or logs (`steps=null`, `logs_url=null`). This is inconclusive; no compile/test pass is claimed.
 - Current task checklist: 1916/3059 (62.63%), registered task completion only; not a VBA compatibility percentage.
+
+
+## 2026-12-08 continuation — valid indexed Property execution paths
+
+- Added `TestIndexedPropertyValidGetLetAcceptsPositionalAndNamedArguments`, covering explicit positional/named and implicit With positional/named Get/Let paths. Each case assigns through Property Let and reads through Property Get, asserting the index value is preserved.
+- Test commit: `814718159645169b348f2a86db739b4637daf2b1`.
+- This validates successful path coverage, but does not yet prove exact-once evaluation; the next task adds side-effecting counters and left-to-right assertions.
+- No workflow run was returned for this test commit at the time of this update. No test pass is claimed.
+- Current task checklist: 1917/3060 (62.65%), registered task completion only.
