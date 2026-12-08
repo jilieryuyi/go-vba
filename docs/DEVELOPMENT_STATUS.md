@@ -17976,3 +17976,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Missing/default metadata, Put RHS, and Get result are asserted. Commit: `36fc77de0b5050d8a94c425022da7a744b99be26`.
 - CI remains inconclusive because Actions jobs fail before emitting steps/logs; no test pass is claimed.
 - Next: add equivalent coverage for Property Set/PutRef, followed by nested receiver and ByRef alias tests.
+
+
+## 2026-12-08 continuation — indexed PropertyPutRef dispatch slot metadata
+
+- Added a focused external-dispatch builder test for indexed PropertyPutRef with required / Optional-defaulted / required index parameters and a final object value.
+- It asserts Missing/default preservation, PropertyPutRef invoke kind, COM property-value slot marking, and assigned object identity.
+- Commit: `705faa317e4d438daff4cd0021728acb9d24e9d9`.
+- Scope is deliberately limited to request construction; live COM integration is not claimed. Actions remains inconclusive because jobs terminate without step logs.
+- Next: add full interpreter-level external Property Set coverage and nested receiver exactly-once regression.
