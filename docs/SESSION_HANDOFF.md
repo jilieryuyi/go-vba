@@ -3,7 +3,7 @@
 - Extended `TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack` to pass the propagated error through the public `MapExecutionError` boundary and assert Number=727, Source=`rollback.leaf`, Description=`unhandled leaf failure`.
 - Existing assertions still verify Host ByRef rollback restores the original value, transaction lifecycle is Begin/Rollback/Close exactly once, statements after the failure do not execute, and no handler state leaks.
 - Test commit: `80c2eb815d2b8ec2373e88975c2ad9ddf86ffb3c`.
-- GitHub Actions run `47973351627` was queued when inspected; validation is pending. Do not claim tests pass until the job has executed and logs are available.
+- GitHub Actions run `47973351627` completed with failure in both Go 1.23 and Windows native Automation jobs. The job summaries expose no steps; fetching both job logs returned BlobNotFound. This does not establish a source-level failure, but validation remains blocked and no pass is claimed.
 - Next: inspect this run's job steps/logs. If successful, expand to HostError wrapping and cleanup-error aggregation while retaining the original VBA error metadata; if it fails, fix the concrete compile/runtime issue first.
 
 ---
