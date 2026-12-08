@@ -2281,3 +2281,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - CI run `48114391952` for host duplicate-ByRef alias regression commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6` again failed both Windows native Automation and Go test jobs with `steps: null`; logs are unavailable, so test execution remains unverified.
 
 - Changed class Host ByRef writeback failures to preserve the original publication error plus each reverse-compensation error in an `errors.Join` chain. Added `TestHostClassByRefWritebackPreservesCommitAndCompensationErrors` (commit `ea2548dc4a86009245c4ac9c8eea5471e818c6f9`). This improves `errors.Is/As` diagnostics but does not provide a durable retry queue; failed compensation still requires adapter/caller reconciliation.
+
+
+## P10-3 continuation — multi-target Host ByRef compensation regression (2026-12-09)
+
+- Added `TestHostClassByRefWritebackCompensatesFailingDestinationAndEarlierWrites` for a three-parameter Host class call. It verifies that a failed second publication triggers restoration attempts for the failing destination and the earlier committed destination, while the later destination remains untouched.
+- Devlog: `docs/DEVLOG_2026-12-09_HOST_BYREF_MULTI_TARGET_COMPENSATION.md`.
+- Commits: test/fix `8c2c6daa5c5cb3e2999ad8e104a5694f251cd873`, `b81990242e5925dca3068ba3cf7df61de39d3ab5`; devlog `c83139a7de5854e0972694c09c5dd9a790445338`.
+- Validation is pending. No Go test command was executed in this workflow; do not mark the regression as passing until a usable Go 1.23 runner executes formatting, tests, and vet.
+- Next: introduce an explicit Host ByRef writeback outcome/recovery contract so failed compensation can be retained and retried instead of merely reported. Keep legacy adapters compatible and do not claim atomic multi-location publication.
