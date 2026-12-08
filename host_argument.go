@@ -241,6 +241,8 @@ type publicHostArgumentTransactionCoordinatorAdapter struct {
 	identity    string
 }
 
+var _ runtime.HostArgumentOperationRecoveryCoordinator = (*publicHostArgumentTransactionCoordinatorAdapter)(nil)
+
 // Identity returns the value sampled during descriptor preflight. Calling the
 // public callback again here would violate the once-per-invocation snapshot
 // contract and could observe a different identity or panic after validation.
