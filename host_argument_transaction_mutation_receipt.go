@@ -84,7 +84,7 @@ func AdvanceHostArgumentTransactionMutationReceipt(
 	} else {
 		if err := ValidateHostArgumentTransactionMutationReceipt(request, current); err != nil { return err }
 		if current.State == HostArgumentTransactionMutationReceiptApplied || current.State == HostArgumentTransactionMutationReceiptConflictState {
-			if current == next { return nil }
+			if sameHostArgumentTransactionMutationReceipt(current, next) { return nil }
 			return ErrHostArgumentTransactionMutationReceiptConflict
 		}
 		switch next.State {
@@ -97,4 +97,13 @@ func AdvanceHostArgumentTransactionMutationReceipt(
 	}
 	if err := ctx.Err(); err != nil { return err }
 	return store.Save(ctx, request, next)
+}
+
+func sameHostArgumentTransactionMutationReceipt(a, b HostArgumentTransactionMutationReceipt) bool {
+	if a.DomainIdentity != b.DomainIdentity || a.OperationID != b.OperationID ||
+		a.Fingerprint != b.Fingerprint || a.Sequence != b.Sequence || a.State != b.State {
+		return false
+	}
+	if a.ObservedState == nil || b.ObservedState == nil { return a.ObservedState == nil && b.ObservedState == nil }
+	return *a.ObservedState == *b.ObservedState
 }
