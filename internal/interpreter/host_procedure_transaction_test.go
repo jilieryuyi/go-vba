@@ -4629,6 +4629,56 @@ func TestRecoverableBeginOperationRetainsPartialHandleWhenClosePanics(t *testing
 	}
 }
 
+func TestRecoverableBeginOperationPanicLeavesUnreturnedResourcesAdapterOwned(t *testing.T) {
+	const moduleName = "RecoverableBeginOperationPanic"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := evaluation.RegisterModule(&ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	base := &atomicHostTransactionCoordinator{
+		values:                    map[string]runtime.Variant{"cell-A1": runtime.Long(12)},
+		versions:                  map[string]uint64{"cell-A1": 2},
+		panicBeginAfterAllocation: true,
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:A1"}
+	reference := &atomicHostTransactionReference{
+		coordinator: base,
+		domain:      "workbook-1",
+		location:    location,
+	}
+	_, _, err := evaluation.InvokePublicProcedureWithHostArgumentsOperationMetadataContext(
+		context.Background(),
+		"operation-begin-panic-0001",
+		[]byte("request-version=1"),
+		moduleName,
+		"Increment",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil || !strings.Contains(err.Error(), "BeginOperation panicked") {
+		t.Fatalf("invocation error = %v, want BeginOperation panic", err)
+	}
+	if base.operationCalls != 1 || base.beginCalls != 1 || base.orphanedBeginResources != 1 {
+		t.Fatalf("operation/begin/orphaned resources = %d/%d/%d, want 1/1/1", base.operationCalls, base.beginCalls, base.orphanedBeginResources)
+	}
+	if base.rollbackCalls != 0 || base.closeCalls != 0 {
+		t.Fatalf("Rollback/Close calls = %d/%d, want 0/0 because no handle was returned", base.rollbackCalls, base.closeCalls)
+	}
+	if len(evaluation.pendingTransactionCleanup) != 0 {
+		t.Fatalf("pending cleanup callbacks = %d, want 0 when no handle was returned", len(evaluation.pendingTransactionCleanup))
+	}
+	if got, _ := base.values["cell-A1"].Int64(); got != 12 {
+		t.Fatalf("Host value = %d, want unchanged 12", got)
+	}
+}
+
 func TestHostProcedurePassesCallerOperationIdentityToRecoverableCoordinator(t *testing.T) {
 	coordinator := &atomicHostTransactionCoordinator{
 		values: map[string]runtime.Variant{"cell-A1": runtime.Long(4)},
