@@ -267,15 +267,15 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) LookupOperation(
 	); err != nil {
 		return runtime.HostArgumentOperationRecord{}, err
 	}
-	recovery, ok := c.coordinator.(HostArgumentTransactionRecovery)
+	statusLookup, ok := c.coordinator.(HostArgumentTransactionStatusLookup)
 	if !ok {
 		return runtime.HostArgumentOperationRecord{}, fmt.Errorf(
-			"%w: coordinator does not support operation recovery lookup",
+			"%w: coordinator does not support read-only operation status lookup",
 			ErrInvalidHostArgumentTransaction,
 		)
 	}
-	resolution, err := callHostArgumentTransactionRecovery(
-		ctx, recovery, lookup.Domain,
+	resolution, err := callHostArgumentTransactionStatusLookup(
+		ctx, statusLookup, lookup.Domain,
 		HostArgumentTransactionOperationID(lookup.OperationID),
 		lookup.Fingerprint,
 	)
