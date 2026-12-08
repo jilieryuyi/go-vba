@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Outcome-aware default-member Property Let
+
+- Added the optional runtime capability `DefaultMemberLetWriterWithOutcome` without changing the legacy `DefaultMemberLetWriter` contract.
+- Updated positional default-member l-value writes to use the outcome-aware callback when available. A published write followed by an error is marked committed; an uncommitted write with no error is rejected as an invalid adapter outcome.
+- Added parsed VBA regressions for post-publication error propagation and the contradictory no-commit/no-error outcome.
+- The existing legacy default-member Let adapter path remains available.
+- Validation: Actions run #16415 failed both jobs before exposing any steps or logs (`steps=null`, `logs_url=null`). No compile or test pass is claimed; run focused and full Go 1.23 suites when a functioning runner is available.
+
+---
+
 ## 2026-12-08 continuation — Default-member Set outcome audit and next binding work
 
 - Audited the current `defaultMemberCell` path and the latest parsed regressions. Positional default-member assignment now reaches Host Get/Let/Set contracts; outcome-aware Set preserves post-publication errors and rejects the ambiguous `committed=false, err=nil` result.
