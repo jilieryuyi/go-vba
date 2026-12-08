@@ -335,7 +335,7 @@ func TestNamedOmittedOptionalDefaultBindsAfterExplicitArgumentEvaluation(t *test
 // A named omission follows the same local-default rule as an empty
 // positional slot: an Optional ByRef parameter with a declared default has
 // no caller storage to alias. Supplying the same parameter by name must,
- // however, retain normal ByRef write-back.
+// however, retain normal ByRef write-back.
 func TestNamedOmittedOptionalByRefDefaultIsLocalAndNamedSupplyAliases(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	longType := &ast.TypeReference{Name: "Long"}
