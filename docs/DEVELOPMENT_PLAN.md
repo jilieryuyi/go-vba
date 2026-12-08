@@ -6132,3 +6132,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add independent-process contention, crash-left marker, and explicit cleanup tests.
 - [ ] Validate race detector and Go 1.23 Linux/Windows test suites in a functioning runner.
 - [ ] Extend combined WAL + staging recovery tests to inject crashes at each cross-store boundary.
+
+
+## 2026-12-08 continuation — WAL + Staging crash boundary
+
+- [x] Add a real subprocess crash after Staging Store Save has durably published the payload but before the coordinator can record CommitDecided.
+- [x] On restart, verify the WAL remains Prepared without a commit decision while the payload is present and checksummed.
+- [x] Verify stored-payload recovery refuses to publish and invokes no publisher for this state.
+- [ ] Add deterministic crash injection for each lower-level staging write boundary (temp write, file sync, hard-link publish, directory sync).
