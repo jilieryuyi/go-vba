@@ -133,3 +133,9 @@
 - Test commit: `9ab08d53f1b502ea59ed46c1272388e0df436b17`; devlog commit: `7e5c4a702c30b41d7883a9411a965c155bca8930`.
 - Tests are not executed; no local or CI pass is claimed.
 - Next: check CI execution and then add native Windows fixture coverage that passes the actual prepared DISPPARAMS argument order into EXCEPINFO/puArgErr conversion, including error cleanup paths.
+
+## CI follow-up — COM argument mapping integration
+
+- Workflow run `47958711481` completed as failure for both Windows native Automation and Go 1.23 jobs; the jobs endpoint exposed no step summaries/logs.
+- Do not infer a code failure or a successful test from this runner-level result. Validation remains blocked pending actionable logs.
+- Next: obtain readable runner diagnostics; then run gofmt/focused/full/race/vet and Windows native Automation tests. Continue with native EXCEPINFO/puArgErr fixture coverage only after resolving any test feedback.
