@@ -74,6 +74,9 @@ func TestEvaluationContextRetainsDependentEnvironmentsWhileClassRecoveryIsPendin
 	if err := ctx.Close(); !errors.Is(err, ErrClassInstanceByRefRecoveryPending) {
 		t.Fatalf("Close error = %v, want pending ByRef recovery", err)
 	}
+	if !errors.Is(err, ErrClassInstanceCleanupPending) {
+		t.Fatalf("Close error = %v, want ErrClassInstanceCleanupPending", err)
+	}
 	if ctx.closed || instance.disposed { t.Fatal("context or instance was marked disposed with pending recovery") }
 	if instance.fields == nil { t.Fatal("class field environment was discarded while recovery remained pending") }
 	if state.releases != 0 { t.Fatalf("dependent project references released = %d, want 0", state.releases) }
