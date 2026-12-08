@@ -18225,3 +18225,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The asserted contract is intentionally non-transactional: the first externally visible write remains (7 → 17), the second argument remains 20, and the original Host VBA metadata (number 4605, description, source, help file/context) remains discoverable through the mapped error.
 - Test commit: `6475d9c21be2da51cc735b3efc5909f86f7acd84`.
 - This is regression coverage and contract documentation, not a claim that Host side effects are automatically rolled back. Execution remains unverified; no functioning CI runner logs are currently available.
+
+
+## 2026-12-09 continuation — Resume Next after partial Host ByRef failure
+
+- Added `TestHostDefaultMemberPartialByRefFailureResumesVBAAndPreservesErr` in `internal/interpreter/host_member_test.go` (commit `0edd8b4280a5fe34c1dfe5f84d8a8e92d81c0645`).
+- The test runs `On Error Resume Next`, invokes the partial-write Host callback, reads `Err.Number` / `Err.Description` / `Err.Source`, and then increments the second argument in the next VBA statement.
+- Expected semantics: the Host's first write remains visible (7 → 17); the second argument is unchanged by the failed callback but later VBA code advances it (20 → 21); Err metadata remains 4605 / `Document is locked` / `Office.Document.Update`.
+- The repository already has an explicit opt-in `HostArgumentTransactionCoordinator` / `HostArgumentTransaction` contract with atomic Commit, Rollback, conflict, and unknown-outcome semantics. This batch deliberately adds no duplicate transaction abstraction; follow-up work should strengthen end-to-end interpreter tests of that existing capability.
+- Test is committed but not executed. Latest GitHub Actions jobs have no step/log payload, so no pass/fail conclusion about the Go source can be drawn.
