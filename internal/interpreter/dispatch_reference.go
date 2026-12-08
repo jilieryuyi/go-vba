@@ -47,14 +47,16 @@ func (r *environmentDispatchReference) ValidateDispatchReference() error {
 // ValidateDispatchReferenceWrite rejects known non-writable VBA cells before
 // Automation starts publishing any ByRef result. The actual Write path still
 // performs the authoritative assignment checks.
-func (r *environmentDispatchReference) ValidateDispatchReferenceWrite() error {
+func (r *environmentDispatchReference) ValidateDispatchReferenceWrite(value runtime.Variant) error {
 	if err := r.ValidateDispatchReference(); err != nil {
 		return err
 	}
-	if r.cell.constant {
-		return fmt.Errorf("%w: %s", ErrConstantAssignment, r.cell.name)
+	kind := ast.LetAssignment
+	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
+		kind = ast.SetAssignment
 	}
-	return nil
+	_, err := r.cell.prepareAssignment(value, kind)
+	return err
 }
 
 func (r *environmentDispatchReference) DispatchReferenceIdentity() any {
