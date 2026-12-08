@@ -1,3 +1,16 @@
+## 2026-12-09 continuation — Shared Host object across Class owners
+
+- Added `TestMultipleClassInstancesReleaseIndependentLeasesForSharedHostObject`.
+- Two distinct Class field environments retain the same Host object identity, creating two independently releasable Host references.
+- Injected a failure into the first owner's release. Its environment remains retryable and the second owner's environment remains unaffected.
+- The second owner releases its own lease successfully; retrying the first owner then releases only its retained obligation.
+- Assertions cover two acquisitions, three release attempts, and exactly two successful releases, preventing both premature cross-owner cleanup and duplicate release.
+- Test commit: `1c19972`.
+- Runtime implementation unchanged; this adds cross-Class ownership regression coverage.
+- Test execution remains unverified because recent Actions jobs expose no steps or logs.
+
+---
+
 ## 2026-12-09 continuation — Dispose versus active ByRef recovery
 
 - Extended `class_dispose_waits_for_byref_recovery_test.go` with a deterministic blocking Host reference.
