@@ -6913,3 +6913,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Exercise epoch-1 delayed owner versus epoch-2 successor and assert stale transition rejection.
 - [x] Assert final durable result and lease high-water epoch remain owned by epoch 2.
 - [ ] Execute focused handoff test and complete Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — Host-boundary fencing for commit recovery
+
+- [x] Pass lease token and epoch into the recovery Host publisher contract.
+- [x] Require active lease validation and durable lease high-water lookup before Host publication.
+- [x] Verify delayed stale-owner Host publication is rejected after owner handoff.
+- [ ] Run focused recovery lease tests and full Go 1.23 Linux/Windows suites.
