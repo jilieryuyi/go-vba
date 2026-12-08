@@ -2568,3 +2568,16 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 ### Next
 
 P10-13 should examine cleanup callback reentrancy while `EvaluationContext.Close` is sealed: callbacks may enqueue new context obligations or alter the class registry. Add targeted tests to prove that each detached cleanup batch is retried exactly once and newly registered work is neither overwritten nor released out of dependency order. Continue to distinguish lifecycle failures from CI infrastructure failures; do not claim tests passed without logs or local execution.
+
+
+## P10-13 — Gate class teardown on pre-class Host cleanup
+
+- `EvaluationContext.Close` now stops after draining Host ByRef lease, Host enumerator, and rejected transaction cleanup queues if any callback failed or any of these queues received newly registered work.
+- These resources protect external storage/adapter state that Class_Terminate and environment teardown may depend on. Continuing into class disposal after a failed release could invalidate dependencies while the lease remains held.
+- Added `TestEvaluationContextDefersClassTerminationUntilHostLeaseCleanupSucceeds`: first lease release fails and the registered class instance remains untouched; the second Close retries the lease before disposing the class and completing context shutdown.
+- Commits: guard `debac725`; regression test `77f2ebc`; fixture correction `f4ff716`.
+- CI run `48128916382`: both Go 1.23 jobs failed; job records expose `steps=null` and `logs_url=null`, so no source-level diagnosis or passing verification is available.
+
+### Next P10-14
+
+Review the remaining teardown phases for dependency gates. In particular, failed `CloseAllFiles`, failed clone/Variant/frame/l-value cleanup, and failed Static cleanup should not allow dependent parent environments to be released prematurely. Add a dependency matrix and targeted retry tests rather than one blanket early-return rule; preserve independent cleanup where safe.
