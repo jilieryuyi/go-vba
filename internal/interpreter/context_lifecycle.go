@@ -237,6 +237,18 @@ func (c *EvaluationContext) Close() error {
 		}
 	}
 
+	// Class instances may retain ByRef compensation tasks or other resources
+	// that require the project/module environments to remain alive. If any
+	// instance is still registered after the disposal pass, stop teardown here.
+	// A later Close takes a fresh instance snapshot and retries disposal before
+	// any dependent environments are closed.
+	if len(c.classInstances) > 0 {
+		return errors.Join(result, fmt.Errorf(
+			"%d class instance(s) remain registered; dependent context resources were retained for a later Close",
+			len(c.classInstances),
+		))
+	}
+
 	if err := c.CloseAllFiles(); err != nil {
 		result = errors.Join(result, fmt.Errorf("close project files: %w", err))
 	}
