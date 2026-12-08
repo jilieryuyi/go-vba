@@ -1,3 +1,10 @@
+## 2026-12-09 — Multi-library qualified alias transaction atomicity
+
+- [x] Add a regression where an earlier valid library is staged before a later library's qualified alias dependency fails.
+- [x] Retry registration of the earlier library and require success, proving the rejected multi-library transaction did not publish partial state.
+- [ ] Run focused and full Linux/Windows Go suites with usable job logs.
+- [ ] Extend dependency resolution coverage to aliases targeting a library registered in an earlier transaction.
+
 ## 2026-12-09 — Qualified Type Library alias registration atomicity
 
 - [ ] Add a regression proving a failed qualified-alias dependency check does not publish earlier declarations from the same Type Library registration.
