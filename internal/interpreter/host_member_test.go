@@ -3513,6 +3513,42 @@ func TestHostDefaultMemberInvocationForwardsUDTFieldAndArrayElementByRefReferenc
 }
 
 
+// A ByRef element reference must retain the full parent chain when the
+// array is nested inside multiple UDT fields.
+func TestHostDefaultMemberInvocationForwardsMultiLevelNestedUDTArrayElementByRef(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(95)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	line := runtime.UserDefinedValue("LineItem", map[string]runtime.Variant{
+		"Values": runtime.Array([]runtime.Variant{runtime.Long(30)}),
+	})
+	invoice := runtime.UserDefinedValue("Invoice", map[string]runtime.Variant{
+		"Item": line,
+	})
+	if err := ctx.DeclareVariable("invoice", invoice); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("result = obj(invoice.Item.Values(0), invoice.Item.Values(0))")); err != nil {
+		t.Fatalf("invoke default member with multi-level nested UDT array ByRef arguments: %v", err)
+	}
+	if len(host.namedIndices) != 2 || host.namedIndices[0].Reference == nil || host.namedIndices[1].Reference == nil {
+		t.Fatalf("Host arguments did not retain nested UDT references: %#v", host.namedIndices)
+	}
+	first, firstOK := host.namedIndices[0].Reference.(interface{ ArgumentReferenceIdentity() string })
+	second, secondOK := host.namedIndices[1].Reference.(interface{ ArgumentReferenceIdentity() string })
+	if !firstOK || !secondOK || first.ArgumentReferenceIdentity() == "" || first.ArgumentReferenceIdentity() != second.ArgumentReferenceIdentity() {
+		t.Fatalf("same deeply nested array element lost alias identity: %#v", host.namedIndices)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("invoice.Item.Values(0)"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := value.Int64(); valueErr != nil || got != 32 {
+		t.Fatalf("deeply nested UDT array element after Host ByRef writes = %v (%v), want 32", value, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
+
+
 func TestHostDefaultMemberInvocationForwardsArrayElementByRefReference(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(93)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
