@@ -3905,3 +3905,65 @@ func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
 		t.Fatal("different Optional default expressions were accepted")
 	}
 }
+
+
+type namedDefaultMemberByRefSetterHost struct {
+	*defaultMemberLValueHost
+}
+
+func (o *namedDefaultMemberByRefSetterHost) LetDefaultWithNamedArguments(arguments []runtime.NamedArgument, value runtime.Variant) error {
+	o.letCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	for _, argument := range arguments {
+		if argument.Reference == nil {
+			return fmt.Errorf("named default-member setter argument %q has no ByRef reference", argument.Name)
+		}
+		current, err := argument.Reference.Read()
+		if err != nil {
+			return err
+		}
+		number, err := current.Int64()
+		if err != nil {
+			return err
+		}
+		if err := argument.Reference.Write(runtime.Long(int32(number + 10))); err != nil {
+			return err
+		}
+	}
+	o.value = value.Clone()
+	return nil
+}
+
+func TestHostNamedDefaultMemberLetForwardsByRefArgumentReference(t *testing.T) {
+	base := &defaultMemberLValueHost{value: runtime.Long(1)}
+	host := &namedDefaultMemberByRefSetterHost{defaultMemberLValueHost: base}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(4)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("obj(index:=indexValue) = 99")); err != nil {
+		t.Fatalf("assign named default member: %v", err)
+	}
+	if host.letCalls != 1 {
+		t.Fatalf("named default-member Let calls = %d, want 1", host.letCalls)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Name != "index" || host.namedIndices[0].Reference == nil {
+		t.Fatalf("named setter arguments = %#v; want index with live ByRef reference", host.namedIndices)
+	}
+	index, err := ctx.Resolve("indexValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := index.Int64(); err != nil || got != 14 {
+		t.Fatalf("indexValue after setter ByRef write = %v, %v; want 14", got, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil {
+		t.Fatal(err)
+	}
+}
