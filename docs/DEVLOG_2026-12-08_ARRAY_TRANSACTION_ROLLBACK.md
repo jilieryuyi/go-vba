@@ -34,3 +34,8 @@ Validation note: GitHub Actions job-log retrieval for run `48001298198` returned
 ## Internal commit marker presentation
 
 The committed-assignment signal is now represented by a typed wrapper that preserves `errors.Is` detection while exposing only the underlying cleanup error text. This prevents an interpreter-internal transaction marker from leaking into VBA-facing error messages. The regression test asserts both the rollback behavior and the absence of the internal marker in the surfaced error string.
+
+
+## Duplicate ByRef aliases across rank-changing ReDim
+
+Added an integration regression for passing the same dynamic array to two ByRef array parameters. The callee erases the array through the first alias, reallocates it as a two-dimensional array through the second alias, then writes through the first alias using the new rank. This exercises caller storage identity, alias visibility, and rank/bounds refresh across Erase plus ReDim, rather than only checking scalar element aliasing or Host versioned-array commit behavior.
