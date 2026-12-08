@@ -25,18 +25,70 @@ func (p *ProjectScopes) ResolveExternalMembers(moduleName, typeName, memberName 
 	if resolved.Kind != ExternalLibraryType || resolved.ExternalType == nil || resolved.ExternalLibrary == nil {
 		return nil, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, typeName)
 	}
+	rootLibrary := resolved.ExternalLibrary
+	rootType := resolved.ExternalType
+	if rootType.Kind == typelib.KindCoClass {
+		reference := rootType.DefaultInterfaceRef
+		if reference == nil && strings.TrimSpace(rootType.DefaultInterface) != "" {
+			reference = &typelib.TypeReference{Name: rootType.DefaultInterface}
+		}
+		if reference == nil {
+			for _, implemented := range rootType.ImplementedInterfaces {
+				if !implemented.Default {
+					continue
+				}
+				if reference != nil {
+					return nil, fmt.Errorf("external member resolution: CoClass %s has multiple default interfaces", rootType.Name)
+				}
+				copy := implemented.Reference
+				reference = &copy
+			}
+		}
+		if reference == nil {
+			return nil, fmt.Errorf("external member resolution: CoClass %s has no default interface", rootType.Name)
+		}
+		if reference.Library == nil {
+			var ok bool
+			rootType, ok = rootLibrary.FindType(reference.Name)
+			if !ok {
+				return nil, fmt.Errorf("external member resolution: CoClass %s references missing interface %s", resolved.ExternalType.Name, reference.Name)
+			}
+		} else {
+			rootLibrary, rootType, err = p.resolveQualifiedExternalType(reference.Library, reference.Name)
+			if err != nil {
+				return nil, fmt.Errorf("external member resolution: CoClass %s default interface: %w", resolved.ExternalType.Name, err)
+			}
+		}
+	}
+	if rootType.Kind != typelib.KindInterface && rootType.Kind != typelib.KindDispatch {
+		return nil, fmt.Errorf("%w: %s is not an interface or dispatch type", ErrInvalidTypeTarget, rootType.Name)
+	}
+	inherited, err := rootLibrary.ResolveInterfaceMembersWithProvider(
+		context.Background(), projectTypeLibraryProvider{libraries: p.ExternalLibraries},
+		typelib.TypeReference{Name: rootType.Name},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("external member resolution: resolve interface inheritance for %s: %w", rootType.Name, err)
+	}
 	matches := make([]*Symbol, 0, 3)
-	for index := range resolved.ExternalType.Members {
-		member := &resolved.ExternalType.Members[index]
-		if normalizeName(member.Name) != normalizeName(memberName) {
+	for _, candidate := range inherited {
+		if normalizeName(candidate.Member.Name) != normalizeName(memberName) {
 			continue
+		}
+		declaringLibrary, declaringType, resolveErr := p.resolveQualifiedExternalType(
+			&candidate.DeclaringType.Library, candidate.DeclaringType.Name,
+		)
+		if resolveErr != nil {
+			return nil, fmt.Errorf("external member resolution: resolve declaring interface %s: %w", candidate.DeclaringType.Name, resolveErr)
+		}
+		member, ok := declaringType.FindMemberByInvokeKind(candidate.Member.Name, candidate.Member.InvokeKind)
+		if !ok {
+			return nil, fmt.Errorf("external member resolution: declaration %s.%s changed during resolution", candidate.DeclaringType.Name, candidate.Member.Name)
 		}
 		matches = append(matches, &Symbol{
 			Name: member.Name, Kind: ExternalMemberSymbol,
-			ExternalLibrary: resolved.ExternalLibrary,
-			ExternalType: resolved.ExternalType,
-			ExternalMember: member,
-			ProjectIdentity: resolved.ExternalLibrary.Identity.Key(),
+			ExternalLibrary: declaringLibrary, ExternalType: declaringType,
+			ExternalMember: member, ProjectIdentity: declaringLibrary.Identity.Key(),
 		})
 	}
 	if len(matches) == 0 {
