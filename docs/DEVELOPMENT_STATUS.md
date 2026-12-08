@@ -18096,3 +18096,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Devlog: `docs/DEVLOG_2026-12-08_PRE_EFFECT_RECOVERY_AND_TERMINAL_CONFLICT.md`.
 - Existing unknown-outcome reconciliation test remains the focused coverage for uncertain Host apply outcomes. Combined WAL + manifest + receipt reconstruction is still outstanding.
 - CI/local Go test validation pending.
+
+
+## 2026-12-08 continuation — qualified UDT array element identity regression
+
+- Strengthened `TestQualifiedUDTFieldsRetainReferencedTypeIdentity` to assert dynamic-array classification and complete canonical element identity (project, module, name, and UDT kind) in both the field descriptor and its array descriptor.
+- Test commit: `b74a29f6c20a9e0696b766dc990b99f58df93190`; devlog: `docs/DEVLOG_2026-12-08_QUALIFIED_UDT_ARRAY_IDENTITY.md`.
+- This is additional regression coverage for the recent qualified UDT-array resolution fix, not a new compatibility claim. The test is committed but not executed; no gofmt, compilation, focused/full tests, race, or vet pass is claimed.
