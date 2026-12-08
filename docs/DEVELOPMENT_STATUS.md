@@ -17438,3 +17438,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test source is committed but has not been compiled or executed in this session.
 - CI for Context.Close cleanup-order regression commit `a9403e8d34972f26e7815e9d9b399e7416a8a9c4`: Actions run #16208 (`48028964311`) completed with failure; both Go 1.23 and Windows Automation jobs expose no steps or logs. No source-level test outcome is available.
 - Current checklist ratio: 1806/2896 = 62.36%; checklist bookkeeping only, not VBA compatibility.
+
+## 2026-12-08 continuation — Earlier-phase cleanup obligations enqueued by root teardown
+
+- Added a table-driven regression in `internal/interpreter/context_cleanup_late_phase_enqueue_test.go` for Host ByRef lease, Host enumerator, and rejected Host transaction cleanup queues.
+- A root-environment cleanup callback registers each obligation only after its normal teardown phase has drained. The regression verifies the first Close retains the obligation without running it inline, keeps the context retryable, and a second Close discharges it exactly once.
+- Code commit: `339337b234c02762f7f6cb3ac5b20e32cb4a60f8`; focused handoff: `docs/SESSION_HANDOFF_2026-12-08_EARLIER_PHASE_CLEANUP_ENQUEUE.md`.
+- The test has not been executed locally. The preceding Actions run had runner_id=0 and no job steps; check the exact code commit's run before reporting any result.
+- Checklist bookkeeping after adding two completed implementation/test items and one pending validation item: 1808/2899 = 62.37%. This is not a VBA compatibility percentage.
+
