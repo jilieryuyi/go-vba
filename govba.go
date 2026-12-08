@@ -83,7 +83,14 @@ func Object(v HostObject) Value {
 	if concrete, ok := v.(*hostObject); ok {
 		return Value{inner: runtime.ObjectValue(concrete.inner)}
 	}
-	return Value{inner: runtime.ObjectValue(&publicHostAdapter{object: v})}
+	adapter := &publicHostAdapter{object: v}
+	// Preserve the optional outcome capability without making legacy HostObject
+	// implementations appear outcome-aware. The wrapper is selected only when
+	// the concrete public adapter explicitly implements the stronger contract.
+	if _, ok := v.(HostMemberSetOutcome); ok {
+		return Value{inner: runtime.ObjectValue(&publicHostSetOutcomeAdapter{publicHostAdapter: adapter})}
+	}
+	return Value{inner: runtime.ObjectValue(adapter)}
 }
 
 // Clone returns a deep copy of language-owned payloads while preserving
@@ -289,6 +296,32 @@ type HostMemberReaderWithNamedArguments interface {
 // ErrHostMemberNamedArgumentsUnsupported is returned when a HostObject does
 // not implement parameterized member reads and VBA supplies getter arguments.
 var ErrHostMemberNamedArgumentsUnsupported = fmt.Errorf("govba: HostObject does not support named-argument member reads")
+
+// HostMemberSetOutcome is an optional extension for adapters that can report
+// whether a Property Set actually published its assigned object reference.
+// When committed is false, the adapter guarantees that storage was not changed.
+// When committed is true, the new value is visible even if err is non-nil.
+// If the outcome cannot be determined, return false with an error; never guess.
+// This separate interface keeps existing HostObject implementations source-compatible.
+type HostMemberSetOutcome interface {
+	SetMemberWithOutcome(name string, value Value) (committed bool, err error)
+}
+
+// ErrHostMemberWriteOutcomeUnknown reports that a Host adapter cannot determine
+// whether a failed Property Set changed external storage.
+var ErrHostMemberWriteOutcomeUnknown = errors.New("govba: Host member write outcome is unknown")
+
+type publicHostSetOutcomeAdapter struct {
+	*publicHostAdapter
+}
+
+func (a *publicHostSetOutcomeAdapter) SetMemberWithOutcome(name string, value runtime.Variant) (bool, error) {
+	setter, ok := a.object.(HostMemberSetOutcome)
+	if !ok {
+		return false, ErrHostMemberWriteOutcomeUnknown
+	}
+	return setter.SetMemberWithOutcome(name, Value{inner: value.Clone()})
+}
 
 // HostObject is the public invocation contract for VBA class instances and
 // typed Implements views.
