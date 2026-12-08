@@ -1572,3 +1572,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - CI run #16514 failed both Go 1.23 jobs without exposing logs or steps. Treat as inconclusive runner failure; no successful test execution is established.
 - Next: add With-block implicit receiver and named-argument regressions; extend the preflight to other l-value consumers only if they share the same early-evaluation hazard. Then pursue readable Linux/Windows test logs, race, vet, and gofmt.
 - Current task checklist: 1915/3058 (62.62%), not VBA compatibility.
+
+
+## Latest continuation — With and named indexed Property preflight (2026-12-08)
+
+- Regression coverage now exercises four cases: explicit positional, explicit named, With positional, and With named indexed Property assignments.
+- Each case has a Get/Let index-name mismatch and a division-by-zero index expression; it must fail with `ErrUnsupportedArgument` before evaluating the index.
+- Test commit: `63a88b3653162f6a60ba630ede3ea522953a2b07`.
+- CI run #16520 failed both Go 1.23 jobs without exposing steps/logs; validation remains inconclusive.
+- Next: positive-path evaluation-order tests for valid indexed Property calls, then broaden ByRef alias identity across reconstructed member/array/nested proxy cells. Obtain readable CI logs before claiming tests pass.
+- Current checklist: 1916/3059 (62.63%), task completion only.
