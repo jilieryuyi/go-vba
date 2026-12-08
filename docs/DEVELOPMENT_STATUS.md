@@ -18471,3 +18471,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `106ef0fb5ddf96ac4698bf5a6f4a009997cf424f`.
 - Initial workflow lookup returned no run. Validation remains pending; no compile/test/vet/race success is claimed.
 - Next: test aliases that target libraries registered in an earlier transaction and verify the source library's declared reference identity is checked against the registered identity index.
+
+
+## 2026-12-09 continuation — Previously registered qualified alias dependency
+
+- Added `TestRegisterExternalTypeLibraryAcceptsQualifiedAliasToPreviouslyRegisteredLibrary` in `internal/interpreter/external_alias_registration_prior_library_test.go`.
+- The test registers the target Type Library first, then registers a source library that declares the target in References and aliases an interface by exact library identity. This covers the previously registered dependency path in addition to same-transaction registration.
+- Commit: `808b14a5638f99643a917aec079147d6a7905575`.
+- Validation remains pending; no usable runner result is available yet.
