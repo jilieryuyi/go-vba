@@ -73,6 +73,7 @@ type variable struct {
 	dispatchRevision              atomic.Uint64
 	sharedDispatchRevision        *atomic.Uint64
 	externalDispatchRevision      func() (uint64, error)
+	readDispatchSnapshot          func() (runtime.Variant, uint64, error)
 	constant                      bool
 	declaredKind                  runtime.Kind
 	hasDeclaredKind               bool
