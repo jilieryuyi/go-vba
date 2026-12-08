@@ -72,6 +72,7 @@ type variable struct {
 	value                         runtime.Variant
 	dispatchRevision              atomic.Uint64
 	sharedDispatchRevision        *atomic.Uint64
+	externalDispatchRevision      func() (uint64, error)
 	constant                      bool
 	declaredKind                  runtime.Kind
 	hasDeclaredKind               bool
@@ -126,6 +127,18 @@ func (v *variable) revisionCounter() *atomic.Uint64 {
 	if v == nil { return nil }
 	if v.sharedDispatchRevision != nil { return v.sharedDispatchRevision }
 	return &v.dispatchRevision
+}
+
+
+// currentDispatchRevision prefers a Host-owned revision when the proxy exposes
+// one. This makes out-of-band Host mutations visible to Automation snapshots;
+// the Host provider is responsible for advancing its revision on every write.
+func (v *variable) currentDispatchRevision() (uint64, error) {
+	if v == nil { return 0, ErrUnknownVariable }
+	if v.externalDispatchRevision != nil {
+		return v.externalDispatchRevision()
+	}
+	return v.revisionCounter().Load(), nil
 }
 
 func (v *variable) currentValue() (runtime.Variant, error) {
