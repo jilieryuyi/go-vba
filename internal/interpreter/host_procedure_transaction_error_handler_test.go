@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -1118,6 +1119,64 @@ func TestHostTransactionReturnedCleanupErrorsPreserveOriginalVBAMetadata(t *test
 	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
 		t.Errorf("Host value after failed rollback = %d, want unchanged value 10", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
+		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Errorf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
+
+
+func TestHostTransactionStageFailurePreservesArgumentAndCleanupDiagnostics(t *testing.T) {
+	stageFailure := errors.New("adapter rejected staged value")
+	rollbackFailure := errors.New("adapter could not discard staged writes")
+	closeFailure := errors.New("adapter could not close transaction")
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionStageFailureDiagnostics",
+		"value = value + 1",
+	)
+	coordinator.stageErr = stageFailure
+	coordinator.rollbackErr = rollbackFailure
+	coordinator.closeErr = closeFailure
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionStageFailureDiagnostics",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded after Host Stage rejected the ByRef value")
+	}
+	if !errors.Is(err, stageFailure) || !errors.Is(err, rollbackFailure) || !errors.Is(err, closeFailure) {
+		t.Fatalf("aggregate error lost Stage/Rollback/Close causes: %v", err)
+	}
+
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateRollbackFailed {
+		t.Errorf("transaction state = %q, want rollback-failed", outcome.State)
+	}
+	if outcome.PrimaryError == nil || !errors.Is(outcome.PrimaryError, stageFailure) {
+		t.Errorf("primary error = %v, want Stage failure", outcome.PrimaryError)
+	}
+	if !strings.Contains(outcome.PrimaryError.Error(), "argument 1") {
+		t.Errorf("primary error %q does not identify failing ByRef argument 1", outcome.PrimaryError)
+	}
+	if !outcome.RollbackAttempted || outcome.RollbackSucceeded ||
+		!errors.Is(outcome.RollbackError, rollbackFailure) {
+		t.Errorf("Rollback outcome = %#v; want failed rollback with cause", outcome)
+	}
+	if !outcome.CloseAttempted || outcome.CloseSucceeded ||
+		!errors.Is(outcome.CloseError, closeFailure) || outcome.CommitAttempted {
+		t.Errorf("Close/Commit outcome = %#v; want failed Close and no Commit", outcome)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Errorf("Host value = %d, want original value 10", got)
 	}
 	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
 		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
