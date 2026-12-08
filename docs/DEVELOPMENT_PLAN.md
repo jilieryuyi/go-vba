@@ -5932,3 +5932,13 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Verify Conflict is terminal: later Host changes do not cause automatic mutation replay or silently rewrite the terminal receipt.
 - [ ] Add deterministic multi-process executor contention tests, including divergent observations and conditional-apply races.
 - [ ] Run gofmt, focused mutation tests, full Go tests, race tests, vet, and Windows native Automation on actual runners; current Actions jobs have not produced executable step logs.
+
+
+## 2026-12-08 continuation — concurrent mutation reconciliation
+
+- [x] Add a 12-worker concurrent reconciliation regression sharing one durable receipt journal and one conditional Host adapter.
+- [x] Assert that concurrent Apply attempts produce exactly one effective Host state transition, all successful callers converge on Applied, and the durable receipt records ExpectedAfter.
+- [x] Validate a receipt reloaded after a concurrent initial-publication race before trusting its state.
+- [ ] Add a true child-process executor race (not only goroutine contention) and exercise divergent Host observations / external writers.
+- [ ] Define and test the Host adapter idempotency key contract using the stable tuple (DomainIdentity, OperationID, Fingerprint, Sequence); exactly-once external effects still require Host-side conditional/idempotent support.
+- [ ] Obtain actual Go 1.23 Linux and Windows test, race, vet, and native Automation results; recent Actions jobs complete without executable step details.
