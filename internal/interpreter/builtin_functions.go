@@ -904,20 +904,20 @@ func splitVBAString(value, delimiter string, compare, limit int64) []string {
 			parts = append(parts, value[start:])
 			return parts
 		}
-		match := findTextDelimiter(value, delimiter, start)
-		if match < 0 {
+		matchStart, matchEnd := findTextDelimiter(value, delimiter, start)
+		if matchStart < 0 {
 			parts = append(parts, value[start:])
 			return parts
 		}
-		parts = append(parts, value[start:match])
-		start = match + len(delimiter)
+		parts = append(parts, value[start:matchStart])
+		start = matchEnd
 	}
 	return parts
 }
 
 // findTextDelimiter locates a case-insensitive delimiter without converting
 // the source to lowercase (which can change UTF-8 byte lengths).
-func findTextDelimiter(value, delimiter string, start int) int {
+func findTextDelimiter(value, delimiter string, start int) (int, int) {
 	delimiterRunes := utf8.RuneCountInString(delimiter)
 	for offset := start; offset < len(value); {
 		end := offset
@@ -927,12 +927,12 @@ func findTextDelimiter(value, delimiter string, start int) int {
 		}
 		if utf8.RuneCountInString(value[offset:end]) == delimiterRunes &&
 			strings.EqualFold(value[offset:end], delimiter) {
-			return offset
+			return offset, end
 		}
 		_, size := utf8.DecodeRuneInString(value[offset:])
 		offset += size
 	}
-	return -1
+ 	return -1, -1
 }
 
 // builtinFilter implements VBA Filter for one-dimensional arrays of strings.
