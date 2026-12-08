@@ -501,6 +501,11 @@ type externalObjectIdentityKey struct {
 	identity string
 }
 
+type externalPointerObjectIdentityKey struct {
+	typeOf reflect.Type
+	pointer uintptr
+}
+
 type externalPropertyReferenceKey struct {
 	receiver  runtime.Object
 	typeName  string
@@ -538,8 +543,16 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	if object == nil {
 		return nil
 	}
-	receiver := object
-	if !reflect.TypeOf(object).Comparable() {
+	receiver := any(nil)
+	value := reflect.ValueOf(object)
+	// A Go interface containing a comparable struct is compared by value, not
+	// by object identity. Only a non-nil pointer to a non-zero-sized value gives
+	// us an unambiguous native receiver identity.
+	if value.Kind() == reflect.Ptr && !value.IsNil() && value.Type().Elem().Size() != 0 {
+		receiver = externalPointerObjectIdentityKey{typeOf: value.Type(), pointer: value.Pointer()}
+	} else {
+		// Value-backed, non-comparable, nil-pointer, and zero-sized receivers
+		// must opt in with a stable identity supplied by the Host adapter.
 		identified, ok := object.(runtime.HostObjectIdentity)
 		if !ok {
 			return nil
