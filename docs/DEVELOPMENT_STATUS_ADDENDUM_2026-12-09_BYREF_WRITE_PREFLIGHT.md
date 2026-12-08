@@ -25,3 +25,8 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Add validator panic/error containment tests and compatibility tests for references without the optional capability.
 - Verify typed assignment errors and partial-write compensation with real Environment cells.
 - Continue designing the common storage protocol only after all mutation and cleanup paths are inventoried.
+
+## Additional runtime coverage
+
+- Added runtime tests for validator rejection before any destination write and panic containment as `DispatchReferenceCallbackPanicError`.
+- The tests also assert the write-back set remains Bound and compensation is not spuriously scheduled when preflight rejects a destination.
