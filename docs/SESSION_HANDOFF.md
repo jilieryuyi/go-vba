@@ -1682,3 +1682,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Assertions cover exactly one Dispatch request, PropertyPutRef invoke kind, declaration-order row/layer/column/value slots, Missing/default metadata for the omitted middle Optional parameter, COM property-value marker, and object identity.
 - Commit: `08278855ea7d3873e1c79744d1cabb6ca2ccc652`.
 - Test execution remains unverified because GitHub Actions jobs are failing before any steps are created; no local Go test result is available in this session.
+
+
+## Latest continuation — nested receiver exactly-once regression (2026-12-08)
+
+- Added `TestRegisteredExternalPropertySetEvaluatesNestedReceiverGettersExactlyOnce` to `internal/interpreter/host_member_test.go`.
+- Executes `Set root.Child.Child.Item = child` through the interpreter and verifies each nested Host getter is called exactly once, exactly one external PropertyPutRef dispatch occurs, the final slot is marked as the property value, and object identity is retained.
+- Commit: `931341cd7999ca3ae1c1a4b7d3df4c4c3899cec9`.
+- Test execution is not yet verified; the current Actions jobs still fail before creating any steps.
