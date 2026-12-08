@@ -2583,3 +2583,65 @@ func TestRegisteredExternalRepeatedIndexedPropertyByRefArgumentsShareDispatchIde
 	if host.calls != 1 || host.puts != 2 { t.Fatalf("Host calls/puts = %d/%d, want 1/2", host.calls, host.puts) }
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+func TestRegisteredExternalDistinctIndexedPropertyByRefArgumentsDoNotShareIdentity(t *testing.T) {
+	host := &repeatedIndexedHostPropertyAliasDispatch{value: runtime.Long(10)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DISTINCT-INDEXED-BYREF-PROPERTY}", Version: "1.0", LCID: "0"},
+		Name: "DistinctIndexedByRefProperty",
+		Types: []typelib.Type{{Name: "IRepeatedIndexedHostPropertyAliasDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+			}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v", member.Name, err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(host.Item(1), host.Item(2))")); err != nil {
+		t.Fatalf("invoke with distinct indexed locations: %v", err)
+	}
+	if host.sharedIdentity {
+		t.Fatal("different indexed Host properties were incorrectly assigned the same dispatch identity")
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
+
+func TestRegisteredExternalPropertyByRefArgumentsOnDifferentReceiversDoNotShareIdentity(t *testing.T) {
+	host := &repeatedHostPropertyAliasDispatch{value: runtime.Long(10)}
+	other := &repeatedHostPropertyAliasDispatch{value: runtime.Long(40)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DISTINCT-RECEIVER-BYREF-PROPERTY}", Version: "1.0", LCID: "0"},
+		Name: "DistinctReceiverByRefProperty",
+		Types: []typelib.Type{{Name: "IRepeatedHostPropertyAliasDispatch", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet},
+			{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "rhs", Type: "Long"}}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+			}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v", member.Name, err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("other", runtime.ObjectValue(other)); err != nil { t.Fatal(err) }
+	if _, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(host.Value, other.Value)")); err != nil {
+		t.Fatalf("invoke with properties from distinct receivers: %v", err)
+	}
+	if host.sharedIdentity {
+		t.Fatal("properties on distinct Host receivers were incorrectly assigned the same dispatch identity")
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
