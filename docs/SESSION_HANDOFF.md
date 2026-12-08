@@ -1,3 +1,14 @@
+## Latest continuation — named Property Let parenthesized/true ByRef slots
+
+- Added `TestPropertyLetNestedNamedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext`.
+- Property Let receives a parenthesized actual (temporary) and a true caller ByRef actual in reverse named order, then forwards both through another procedure frame with another named reordering. The callee mutates both and raises error 787; caller Resume Next continues.
+- Expected final caller value 106 distinguishes temporary isolation from true ByRef write-through, followed by caller continuation +100. Err metadata, frame restoration, and handler cleanup are asserted.
+- Commit: `e28b1c7c1df2448fb431c347628dc28c2fe28d39`; devlog: `29549fdd188e5b69a5f6b1ad8efe9e4db04c158a`.
+- Validation remains unverified: no local Go execution; recent Actions jobs have runner_id 0 and zero steps.
+- Next: obtain a runner-backed execution path and run focused Property Let/Set ByRef integration tests before growing this matrix.
+
+---
+
 ## Latest continuation — named/reordered nested Property Set ByRef aliases
 
 - Added `TestPropertySetNestedNamedReorderedDuplicateByRefAliasesResumeNext`: the same caller variable is bound to two indexed ByRef parameters in reverse named order; the accessor forwards them in reverse named order again. The inner procedure mutates both and raises error 786; caller Resume Next continues. Expected final value: 116.
