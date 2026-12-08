@@ -1,3 +1,14 @@
+## Latest continuation — indexed Property ByRef lease across forwarding unwind
+
+- Extended `TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds` in `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
+- The indexed Property Get expression `box.Item(indexObject)` is now passed ByRef through `ForwardTarget` before reaching `worker.MutateThenPanic`. The deepest procedure mutates the indexed property and panics.
+- Existing assertions continue to check restoration of root environment/call frames, preservation of the original panic payload, one transient Release failure, retry on `Context.Close`, and eventual balance of all acquired object references. This now exercises the lease across an additional ByRef activation.
+- Commits: `7e989516` (test), `5493b5d8` (devlog).
+- Validation: no local Go execution is confirmed; do not claim gofmt, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: review the full ByRef property write-back test's error-handling frame semantics, then extend cleanup coverage to a normal returned error (not panic) after a property proxy has been forwarded, ensuring the primary error and retryable cleanup error remain independently observable.
+
+---
+
 ## CI result — caller declaration type correction
 
 - Workflow #15937 for fix commit `b3ce6786` completed with failures in both Go 1.23 and Windows native Automation.
