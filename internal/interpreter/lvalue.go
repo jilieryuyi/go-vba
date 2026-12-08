@@ -115,6 +115,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 					if cell, handled, cellErr := classIndexedPropertyCell(c, instance, member.Name, indexed); handled {
 						return cell, cellErr
 					}
+					return nil, fmt.Errorf("%w: class member %s is not an indexed Property Get", ErrInvalidAssignment, member.Name)
 				}
 				if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
 					return cell, cellErr
@@ -170,6 +171,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 				if cell, handled, cellErr := classIndexedPropertyCell(c, instance, member.Name, indexed); handled {
 					return cell, cellErr
 				}
+				return nil, fmt.Errorf("%w: class member %s is not an indexed Property Get", ErrInvalidAssignment, member.Name)
 			}
 			if cell, handled, cellErr := c.registeredExternalPropertyCell(object, member.Name, node.Arguments); handled {
 				return cell, cellErr
