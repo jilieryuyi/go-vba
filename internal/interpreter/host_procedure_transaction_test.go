@@ -2142,7 +2142,7 @@ func TestHostProcedureClosesPartiallyInitializedTransactionWhenBeginReturnsError
 type panicOnceCloseHostTransaction struct {
 	runtime.HostArgumentTransaction
 	panicCause error
-	panicked bool
+	panicked   bool
 }
 
 func (tx *panicOnceCloseHostTransaction) Close() error {
@@ -2160,42 +2160,60 @@ type partialBeginPanicCloseCoordinator struct {
 
 func (c *partialBeginPanicCloseCoordinator) Begin(ctx context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
 	tx, err := c.atomicHostTransactionCoordinator.Begin(ctx, domain, locations)
-	if tx == nil { return nil, err }
-	return &panicOnceCloseHostTransaction{HostArgumentTransaction:tx, panicCause:c.panicCause}, err
+	if tx == nil {
+		return nil, err
+	}
+	return &panicOnceCloseHostTransaction{
+		HostArgumentTransaction: tx,
+		panicCause:              c.panicCause,
+	}, err
 }
 
 func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *testing.T) {
 	const moduleName = "HostAtomicBeginPartialClosePanic"
-	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
-		Name:moduleName,
-		Kind:ast.StandardModule,
-		Declarations:[]ast.Declaration{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
 			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
-				{Name:"value", Type:&ast.TypeReference{Name:"Long"}, Passing:ast.ByRef},
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 			}, nil, "value = value + 1"),
 		},
 	}
-	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+
 	beginErr := errors.New("partial Begin initialization failed")
 	closePanic := errors.New("partial Begin Close panic")
 	base := &atomicHostTransactionCoordinator{
-		values:map[string]runtime.Variant{"cell-A1":runtime.Long(41)},
-		beginErr:beginErr,
-		returnTransactionOnBeginError:true,
+		values:                      map[string]runtime.Variant{"cell-A1": runtime.Long(41)},
+		beginErr:                    beginErr,
+		returnTransactionOnBeginError: true,
 	}
-	coordinator := &partialBeginPanicCloseCoordinator{atomicHostTransactionCoordinator:base, panicCause:closePanic}
-	// The wrapper's panic payload is checked independently from the Begin error.
+	coordinator := &partialBeginPanicCloseCoordinator{
+		atomicHostTransactionCoordinator: base,
+		panicCause:                       closePanic,
+	}
 	reference := &atomicHostTransactionReference{
-		coordinator:coordinator,
-		domain:"workbook-1",
-		location:runtime.HostArgumentTransactionLocation{Identity:"cell-A1", Handle:"opaque:cell-A1"},
+		coordinator: coordinator,
+		domain:      "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{
+			Identity: "cell-A1",
+			Handle:   "opaque:cell-A1",
+		},
 	}
+
 	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Mutate", []HostCallArgument{
-		{Value:runtime.Empty(), Reference:reference},
+		{Value: runtime.Empty(), Reference: reference},
 	})
-	if !errors.Is(err, beginErr) { t.Fatalf("invocation error = %v, want original Begin error", err) }
-	if !errors.Is(err, closePanic) { t.Fatalf("invocation error = %v, want Close panic cause", err) }
+	if !errors.Is(err, beginErr) {
+		t.Fatalf("invocation error = %v, want original Begin error", err)
+	}
+	if !errors.Is(err, closePanic) {
+		t.Fatalf("invocation error = %v, want Close panic cause", err)
+	}
 	if base.beginCalls != 1 || base.rollbackCalls != 0 || base.closeCalls != 1 {
 		t.Fatalf("Begin/Rollback/Close = %d/%d/%d, want 1/0/1", base.beginCalls, base.rollbackCalls, base.closeCalls)
 	}
@@ -2205,11 +2223,12 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 	if got, _ := base.values["cell-A1"].Int64(); got != 41 {
 		t.Fatalf("Host value = %d, want unchanged 41", got)
 	}
-	if err := evaluation.Close(); err != nil { t.Fatalf("context teardown retry: %v", err) }
+	if err := evaluation.Close(); err != nil {
+		t.Fatalf("context teardown retry: %v", err)
+	}
 	if base.closeCalls != 2 {
 		t.Fatalf("Close calls after teardown retry = %d, want 2", base.closeCalls)
 	}
-	
 }
 
 func TestHostProcedureUsesOneAtomicTransactionForAllScalarByRefArguments(t *testing.T) {
