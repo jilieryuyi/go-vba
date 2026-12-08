@@ -25,6 +25,11 @@ func TestSourceAndHostCallsShareArgumentOrderingRules(t *testing.T) {
 			host: []*ast.Argument{{Value: parseExpressionForContext("1")}, {Name: "second", Value: parseExpressionForContext("2")}},
 		},
 		{
+			name: "named argument whitespace is normalized",
+			source: []*ast.Argument{{Value: parseExpressionForContext("1")}, {Name: " second ", Value: parseExpressionForContext("2")}},
+			host: []*ast.Argument{{Value: parseExpressionForContext("1")}, {Name: " second ", Value: parseExpressionForContext("2")}},
+		},
+		{
 			name: "positional after named is rejected",
 			source: []*ast.Argument{{Name: "first", Value: parseExpressionForContext("1")}, {Value: parseExpressionForContext("2")}},
 			host: []*ast.Argument{{Name: "first", Value: parseExpressionForContext("1")}, {Value: parseExpressionForContext("2")}},
