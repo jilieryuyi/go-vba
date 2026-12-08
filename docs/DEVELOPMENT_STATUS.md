@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Cross-domain rollback and retry regression
+
+- Added a two-domain failure-injection test in which the second destination mutates and then reports an error, and its first restoration attempt also reports an error after restoring the original value.
+- Verified that Runtime compensates in global reverse publication order, retains the failed restoration as a retryable obligation, and clears the obligation after `RetryCompensation()`.
+- Test commit: `7531c7c`.
+- The coordinator's current guarantees are scoped to providers that implement both batch lease and stable-order capabilities. Legacy references still use the compatibility path; mixed-capability sets are not promoted to a cross-domain transaction.
+- CI jobs continue to fail without step output, so compilation and test results remain unknown.
+
+---
+
 ## 2026-12-09 continuation — Ordered cross-domain ByRef batch coordinator
 
 - Runtime now detects ByRef sets whose references all implement both batch-lease and stable-order capabilities, groups references by comparable storage-domain identity, validates non-zero unique order keys, and sorts domains before acquiring leases.
