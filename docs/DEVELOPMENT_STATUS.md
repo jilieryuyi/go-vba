@@ -17038,3 +17038,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test verifies RecoverCommitDecision rejects Prepared without invoking the publisher, and duplicate Execute returns the existing reservation without invoking Stage.
 - Code commit: `9655f1c2f5078cc6d36d2acd3259d637dcc72aab`.
 - Safety policy: stale Prepared remains fail-closed. Do not automatically replay VBA based only on the absence of a staged payload; the adapter/Host must authoritatively establish that no side effect occurred.
+
+
+---
+
+## 2026-12-08 continuation — WAL writer ownership decision
+
+- Added ADR `docs/ADR_HOST_ARGUMENT_TRANSACTION_WAL_WRITER_OWNERSHIP.md` (commit `41be21eb83e3d40574358791993fa3faf14f0b66`).
+- The current WAL mutex is process-local. Multi-process writes to one WAL path remain unsupported and must not be described as safe.
+- Proposed implementation uses an exclusive-create sibling ownership marker, shared by same-process handles through a reference-counted manager. Stale markers fail closed; no automatic PID-based lock stealing.
+- Cross-process WAL ownership is not yet implemented. The ADR lists required Linux/Windows tests and filesystem limitations.
+- Retried failed CI jobs (run `47992070995`, attempt 2); both again failed before runner allocation (`runner_id=0`, no steps). This still provides no Go compiler/test diagnostics.
