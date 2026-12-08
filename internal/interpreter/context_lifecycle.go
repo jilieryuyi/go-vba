@@ -156,6 +156,37 @@ func (c *EvaluationContext) HostByRefRecoveryStats() HostByRefContextRecoverySta
 	return result
 }
 
+// RetryHostByRefCompensations retries retained Host ByRef restores for every
+// class instance still owned by this context. It is intentionally available
+// after a failed Close (while the context remains closing), so an embedding
+// application can reconcile Host storage and then retry teardown. The context
+// remains single-threaded: callers must not invoke this during execution or
+// while Close itself is active. Every instance is attempted in registration
+// order and all failures are returned together.
+func (c *EvaluationContext) RetryHostByRefCompensations() error {
+	if c == nil || c.closed {
+		return ErrEvaluationContextClosed
+	}
+	if c.closeActive {
+		return ErrEvaluationContextCloseReentrant
+	}
+	if c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive ||
+		(c.projectExecution != nil && c.projectExecution.depth() > 0) {
+		return ErrResetDuringExecution
+	}
+	instances := append([]*classInstance(nil), c.classInstances...)
+	var result error
+	for _, instance := range instances {
+		if instance == nil || instance.PendingHostByRefCompensations() == 0 {
+			continue
+		}
+		if err := instance.RetryHostByRefCompensation(); err != nil {
+			result = errors.Join(result, fmt.Errorf("retry Host ByRef compensation for class %s: %w", instance.className(), err))
+		}
+	}
+	return result
+}
+
 // Close deterministically releases resources owned by this EvaluationContext.
 // It is safe to call repeatedly: successfully released resources are detached,
 // while resources whose cleanup failed remain attached for a later retry.
