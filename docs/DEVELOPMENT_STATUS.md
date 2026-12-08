@@ -16610,3 +16610,16 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Restore actionable CI output or execute on a working Go 1.23 runner.
 
 ---
+
+## 2026-12-08 continuation — retryable native BSTR cleanup
+
+- [x] Centralized Windows BSTR release through `nativeSysFreeStringCall`.
+- [x] `NativeAutomationBSTR.Close` now preserves its pointer/open ownership state when the release operation fails, allowing a later Close retry.
+- [x] `clearNativeEXCEPINFO` now attempts all BSTR fields independently, clears only successful releases, and retains failed pointers for the owning scope's next cleanup pass.
+- [x] Added Windows tests `TestNativeAutomationBSTRCloseRetainsOwnershipWhenFreeFails` and `TestNativeEXCEPINFOCleanupRetainsOnlyFailedBSTRForScopeRetry`.
+- Implementation commits: `91942181387789f4c13491849706b2455c8b8599`, `95cc8880ea55e952a75685153cd216c4ee51f98b`.
+- Test commits: `ae4025490a730d8bd70b0086476111488310586b`, `27cfc27bc36176904f10fffc64fb01b064d717ca`.
+- Devlog commit: `129e2b8f0267e418556523352016ed8a1f2de14b`.
+- [ ] Run gofmt and Windows/amd64 focused tests, then full Linux/Windows suites, race, and vet. No validation pass is claimed.
+
+---
