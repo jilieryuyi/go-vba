@@ -6871,3 +6871,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify the original Automation error reaches `Err.Number` under `On Error Resume Next`.
 - [x] Verify no retry/second Put occurs, the stored UDT remains unchanged, subsequent VBA statements execute, and call/execution stacks are restored.
 - [ ] Run the focused regression and full Go 1.23 suites on functioning Linux and Windows runners.
+
+
+## 2026-12-08 — multi-frame indexed UDT ByRef forwarding
+
+- [x] Extend the indexed external Property → UDT nested-field alias regression with two intermediate VBA procedures.
+- [x] Declare every forwarding parameter ByRef and forward both aliases through two procedure frames before mutation.
+- [x] Retain the assertions for receiver/Get/Put counts and shared final value, ensuring forwarding does not reconstruct or detach the l-value.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites on functioning runners.
