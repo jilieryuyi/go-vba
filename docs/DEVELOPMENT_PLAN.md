@@ -1,3 +1,14 @@
+## 2026-12-08 — Host member proxy storage identity
+
+- [x] Reuse comparable receiver/member identity for generic Host member l-values.
+- [x] Include evaluated index arguments in indexed Host member identity.
+- [x] Preserve safe fallback for non-comparable receiver values.
+- [x] Add identity tests for same and distinct member locations.
+- [ ] Define an explicit optional Host storage-identity interface for non-comparable receiver implementations.
+- [ ] Run focused and full Go suites on functioning Linux and Windows runners.
+
+---
+
 ## 2026-12-08 — Stable proxy storage identity for array transactions
 
 - [x] Give UDT field and array-element proxy cells a comparable identity derived from their parent storage path.
