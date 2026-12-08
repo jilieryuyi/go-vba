@@ -139,3 +139,11 @@
 - Workflow run `47958711481` completed as failure for both Windows native Automation and Go 1.23 jobs; the jobs endpoint exposed no step summaries/logs.
 - Do not infer a code failure or a successful test from this runner-level result. Validation remains blocked pending actionable logs.
 - Next: obtain readable runner diagnostics; then run gofmt/focused/full/race/vet and Windows native Automation tests. Continue with native EXCEPINFO/puArgErr fixture coverage only after resolving any test feedback.
+
+## Latest continuation — native IDispatch puArgErr ABI mapping
+
+- Added Windows/amd64 test `TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS` in `internal/runtime/automation_invoke_windows_test.go`.
+- The test verifies the actual native DISPPARAMS payload (counts, named DISPID, VARTYPEs, and rgvarg values), injects `DISP_E_TYPEMISMATCH` with `puArgErr=1`, and checks that the returned wrapped error maps to the correct reordered positional argument.
+- Test commit: `68ef21807f12e47a9cc7b992c949cba040cc7bf7`; devlog commit: `63277087044059e14fc629b57666bd0a141088d3`.
+- No tests were executed; CI status must be checked before claiming validation.
+- Next: inspect native property-put DISPPARAMS construction at the syscall boundary and verify `DISPID_PROPERTYPUT`, value-slot placement, and puArgErr=0 metadata. Then inspect EXCEPINFO deferred-fill/cleanup behavior in the same failure path.
