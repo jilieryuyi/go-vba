@@ -158,7 +158,7 @@ func TestOperationCoordinatorPublishesOnlyAfterCommitDecision(t *testing.T) {
 	}
 	request := newCoordinatorTestRequest(t, "coordinator-publish-order")
 	resolution, err := coordinator.Execute(context.Background(),
-		request.DomainIdentity, request.OperationID, request.Fingerprint,
+		request,
 		func(context.Context) (HostArgumentTransactionPublishFunc, error) {
 			prepared, getErr := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
 			if getErr != nil {
@@ -185,7 +185,6 @@ func TestOperationCoordinatorPublishesOnlyAfterCommitDecision(t *testing.T) {
 		t.Fatalf("resolution = %+v, want Committed", resolution)
 	}
 }
-
 
 func TestOperationCoordinatorPublishFailurePreservesCommitDecision(t *testing.T) {
 	registry := NewMemoryHostArgumentTransactionOperationRegistry()
