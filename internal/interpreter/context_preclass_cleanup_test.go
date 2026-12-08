@@ -98,6 +98,9 @@ func TestEvaluationContextPreClassCleanupQueuesGateClassTermination(t *testing.T
 			if !errors.Is(err, ErrHostCleanupPending) {
 				t.Fatalf("first Close error = %v, want ErrHostCleanupPending", err)
 			}
+			if errors.Is(err, ErrClassInstanceCleanupPending) {
+				t.Fatalf("Host cleanup failure was misclassified as class instance cleanup: %v", err)
+			}
 			if *terminationCalls != 0 {
 				t.Fatalf("Class_Terminate ran %d times before Host cleanup succeeded", *terminationCalls)
 			}
