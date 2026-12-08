@@ -192,6 +192,20 @@ func (o *testPublicHostObject) AssignDefaultPropertyWithNamedArguments(arguments
 	return arguments, nil
 }
 
+type byRefDefaultPublicHost struct { *testPublicHostObject }
+
+func (o *byRefDefaultPublicHost) InvokeDefaultMemberWithNamedArguments(arguments []CallArgument) (Value, []CallArgument, error) {
+	if len(arguments) != 1 { return Value{}, nil, fmt.Errorf("expected one default index") }
+	if arguments[0].Reference != nil {
+		current, err := arguments[0].Reference.Read()
+		if err != nil { return Value{}, nil, err }
+		n, err := current.Int64()
+		if err != nil { return Value{}, nil, err }
+		if err := arguments[0].Reference.Write(Long(int32(n + 1))); err != nil { return Value{}, nil, err }
+	}
+	return Long(88), arguments, nil
+}
+
 type testPublicArgumentReference struct { value Value }
 
 func (r *testPublicArgumentReference) Read() (Value, error) { return r.value, nil }
@@ -445,6 +459,16 @@ func TestPublicHostAdapterBridgesNamedDefaultMemberGetLetAndSet(t *testing.T) {
 	if len(object.defaultAssignmentArguments) != 2 || object.defaultAssignmentArguments[0].Name != "Index" {
 		t.Fatalf("public default Set arguments = %#v; want named index followed by value", object.defaultAssignmentArguments)
 	}
+}
+
+func TestPublicHostAdapterBridgesDefaultMemberByRefIndexReference(t *testing.T) {
+	host := &byRefDefaultPublicHost{testPublicHostObject: &testPublicHostObject{value: 10}}
+	adapter := &publicHostAdapter{object: host}
+	reference := &testRuntimeArgumentReference{value: Long(6).inner}
+	value, err := adapter.InvokeDefaultWithArgumentReferences([]runtime.NamedArgument{{Value: Long(6).inner, Reference: reference}})
+	if err != nil { t.Fatalf("invoke default member with ByRef reference: %v", err) }
+	if got, err := value.Int64(); err != nil || got != 88 { t.Fatalf("default member result = %v, %v; want 88", got, err) }
+	if got, err := reference.value.Int64(); err != nil || got != 7 { t.Fatalf("caller reference after Host ByRef update = %v, %v; want 7", got, err) }
 }
 
 func TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads(t *testing.T) {
