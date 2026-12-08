@@ -3412,3 +3412,81 @@ func TestClassDisposalRetriesOwnedChildAfterTerminateFailure(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+type classDisposalProbe struct {
+	closeCalls int
+	failures   int
+}
+
+type classDisposalProbeLease struct {
+	probe *classDisposalProbe
+}
+
+func (probe *classDisposalProbe) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &classDisposalProbeLease{probe: probe}, nil
+}
+
+func (lease *classDisposalProbeLease) Close() error {
+	lease.probe.closeCalls++
+	if lease.probe.failures > 0 {
+		lease.probe.failures--
+		return errors.New("injected object reference release failure")
+	}
+	return nil
+}
+
+func TestClassDisposalContinuesAfterFieldCleanupFailureAndRetriesStaticLocals(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "MultiEnvironmentCleanup", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New MultiEnvironmentCleanup"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("object type = %T, want *classInstance", object) }
+
+	fieldProbe := &classDisposalProbe{failures: 1}
+	staticProbe := &classDisposalProbe{failures: 1}
+	if err := instance.fields.Declare("fieldOwner", runtime.ObjectValue(fieldProbe), false); err != nil {
+		t.Fatalf("declare owned field probe: %v", err)
+	}
+	staticEnvironment := NewEnvironment()
+	if err := staticEnvironment.Declare("staticOwner", runtime.ObjectValue(staticProbe), false); err != nil {
+		t.Fatalf("declare owned Static probe: %v", err)
+	}
+	instance.staticLocals["cleanup-probe"] = staticEnvironment
+
+	if err := ctx.ReleaseObject(value); err == nil {
+		t.Fatal("first disposal should report both injected release failures")
+	}
+	if fieldProbe.closeCalls != 1 || staticProbe.closeCalls != 1 {
+		t.Fatalf("first cleanup calls: field=%d static=%d; both environments must be attempted",
+			fieldProbe.closeCalls, staticProbe.closeCalls)
+	}
+	if instance.disposed {
+		t.Fatal("instance marked disposed while field and Static cleanup remained retryable")
+	}
+	if instance.fields == nil || instance.staticLocals["cleanup-probe"] == nil {
+		t.Fatal("failed environments were detached instead of retained for retry")
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("retry disposal after transient cleanup failures: %v", err)
+	}
+	if fieldProbe.closeCalls != 2 || staticProbe.closeCalls != 2 {
+		t.Fatalf("retry cleanup calls: field=%d static=%d; want 2 each",
+			fieldProbe.closeCalls, staticProbe.closeCalls)
+	}
+	if !instance.disposed || instance.fields != nil || instance.staticLocals != nil {
+		t.Fatal("instance did not finish cleanup after successful retries")
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("repeated release: %v", err)
+	}
+	if fieldProbe.closeCalls != 2 || staticProbe.closeCalls != 2 {
+		t.Fatal("completed object references were released more than once")
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
