@@ -18511,3 +18511,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestRegisterExternalTypeLibrariesRejectsCrossLibraryAliasCycleAtomically`, including a clean retry using the first library identity to prove the failed transaction did not reserve it.
 - Commits: implementation `f46c3c54`; regression `942cec7d`.
 - CI: push run #17629 (Go 1.23 and Windows native Automation jobs) concluded failure. GitHub returned empty step lists and the log download endpoint returned BlobNotFound, so the cause is unknown; no tests are claimed to pass.
+
+
+## 2026-12-09 continuation — Alias compatibility regressions
+
+- Added `internal/interpreter/external_alias_registration_intrinsic_test.go`.
+- `TestRegisterExternalTypeLibraryRejectsSameLibraryAliasCycle` covers a local two-node cycle and confirms failed registration does not publish type references.
+- `TestRegisterExternalTypeLibraryAllowsIntrinsicAliasTarget` confirms a user-defined Alias targeting intrinsic Automation type `Long` is accepted and its declaration is retained.
+- Commit: `26fbee99`.
+- No push workflow run was returned for this commit at lookup time; focused/full test execution remains unverified.
