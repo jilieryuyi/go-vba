@@ -16421,3 +16421,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Implementation: `d2d29bef9dfe3d36b4cc4b6f98ef217ebb234853`.
 - Test: `c6d5cc510ccc500ca0fa6dc62f0ee6ab26563077`.
 - [ ] Run gofmt, focused semantic tests, full `go test ./...`, race, vet, and Windows/amd64 Automation validation. No pass is claimed until CI executes test steps.
+
+## 2026-12-08 continuation — explicit Optional ByRef alias preservation
+
+- [x] Add complementary coverage proving an explicitly supplied Optional ByRef argument retains its caller reference and aliases caller storage.
+- [x] Verify omitting that same parameter produces a Missing slot with no reference and no source argument indices.
+- [x] Lock down the distinction between omitted callee-local default/missing state and explicit caller ByRef aliasing.
+- [ ] Run gofmt, focused semantic tests, full `go test ./...`, race, vet, and Windows native Automation validation. No pass is claimed until a runner executes the test steps.
+- Test: `internal/semantic/external_binding_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_ALIAS_PRESERVATION.md`.
+- Commit: `3c9c0a461a9c319236a786b9216a3278a6e12bf3`.
