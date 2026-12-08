@@ -5,9 +5,10 @@ Date: 2026-12-09
 ## Completed
 
 - Reordered the mixed Static cleanup regression so deterministic module sorting closes the successful module first and encounters the injected failure in the later module.
-- The test now proves partial progress is committed: successful Static aliases are removed during the first Close, failed aliases remain, and both module parent environments remain open until retry.
-- On the second Close, only the failed Static Environment is closed again; the successful one is not repeated. Both module parents close after Static cleanup completes.
-- Test commit: `47167e0ffb9fc60b24530bb917531164f3d9ae82`.
+- The test now uses cross-module aliases for both successful and failed Static Environments, plus context-level procedure Static aliases.
+- Stable ordering closes the successful Environment first; its aliases are removed from every Module and Context registry. The later failure retains all of its aliases and both parent module environments.
+- Retry closes only the failed Environment, removes all remaining cross-module aliases, and then closes both parents.
+- Test commits: `47167e0f` (partial progress ordering), `fb7576b4` (cross-module aliases), `ac7a2e19` (retained-alias assertion correction), `a1844c59` (all aliases cleared after retry).
 
 ## Verification
 
