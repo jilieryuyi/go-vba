@@ -6,6 +6,7 @@
 
 1. `CountRecursiveStatic` increments a Static local from nested recursive activations and proves the same storage persists over later calls.
 2. `FirstStaticOwner` and `SecondStaticOwner` each declare `Static value`; their values must evolve independently (1, 10, 2, 20).
+3. `RecursiveStaticFailure` raises an error in its deepest activation; completed Static increments must survive unwind and be visible to the next call.
 
 The tests use `EvaluationContext.Evaluate` to exercise the normal VBA call path.
 
