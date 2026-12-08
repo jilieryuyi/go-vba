@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — read-only operation status lookup
+
+- Added optional Runtime capability `HostArgumentOperationRecoveryCoordinator.LookupOperation`, returning reserved/completed/aborted/outcome-unknown status scoped by domain, OperationID, and exact Fingerprint.
+- Added reference contract tests for all states, fingerprint mismatch, unknown domain/not-found, and context cancellation. Lookup is read-only and cannot reserve or execute.
+- Explicitly deferred result replay: status alone does not contain the original VBA return value or ByRef outputs.
+- Commits: `8e85d95860b52a11be590eabb28fac2533da9366` (API), `61f28bc4e604db0e42632daec991a10235b800d1` (tests), `c8e0cb761dc222f596b412c713286106bcd345e7` (conformance), `8fbd79ca46e4777aef74a371a175b2b90a6efe4f` (devlog).
+- No local Go validation has been run; do not claim test success.
+- Next: expose read-only status querying to callers, then design a versioned complete invocation-result envelope before implementing replay.
+
+---
+
 ## 2026-12-08 follow-up — successful Rollback releases operation reservation
 
 - Refined the reference operation ledger with an explicit aborted state. Only a successful Rollback releases the reservation for a same-ID/same-fingerprint retry; unknown outcomes remain blocked.
