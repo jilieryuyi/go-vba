@@ -17453,3 +17453,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a partial Automation clone scenario. The initial rollback Release fails, yielding `runtime.PendingObjectReferenceCleanup`; root teardown transfers that handle to `pendingCloneCleanup`, and a subsequent Close successfully retries it.
 - Test commit: `ff5552ad6dba815f686e3397212396bdce4a0fa3`. Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_LATE_CLONE_VARIANT_LVALUE_CLEANUP.md`.
 - The code has not been compiled or executed in this session; gofmt is also unverified. Do not mark validation complete until actual Linux/Windows runner steps and logs are available.
+
+## 2026-12-08 continuation — Recursive Class_Terminate generations
+
+- Added `TestEvaluationContextCloseDrainsRecursiveClassTerminateGenerations` in `internal/interpreter/context_class_terminate_new_instance_test.go`.
+- The regression exercises three successive generations: the initial instance's Class_Terminate creates generation two; generation two creates generation three during a later Close retry; generation three terminates without spawning another.
+- Assertions cover fresh teardown snapshots, one retained live instance after each non-final Close, exactly-once termination/spawn callbacks, and final empty registry/closed state.
+- Code commit: `3842e49733a7ee7d3ee41b5f66a26b13f8ad9283`. Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_RECURSIVE_CLASS_TERMINATE_GENERATIONS.md`.
+- No local compilation, tests, or gofmt verification were performed. CI validation remains pending until a runner executes the exact commit's jobs.
