@@ -395,7 +395,11 @@ func comparableStorageIdentityValue(value reflect.Value) bool {
 // The registry is scoped to this EvaluationContext, so independent interpreter
 // sessions never share version state.
 func (c *EvaluationContext) sharedProxyRevision(identity any) *atomic.Uint64 {
-	if c == nil || identity == nil {
+	// Keep this guard here as well as in attachProxyRevision: a few proxy
+	// constructors request a shared counter directly. The registry must never
+	// receive an identity whose dynamic interface payload makes map equality
+	// panic.
+	if c == nil || !isComparableStorageIdentity(identity) {
 		return nil
 	}
 	c.proxyRevisionMu.Lock()
