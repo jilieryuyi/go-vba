@@ -1,3 +1,11 @@
+## Latest CI — recovery lookup bridge
+
+- Latest code commit inspected: `49e30c7`.
+- Run `47980588302` (#15512) reports both Go 1.23 and Windows Native Automation jobs failed. The API returns no steps/log URLs and log download is unavailable, so the cause is unknown.
+- No local Go validation is confirmed. Do not claim test success or diagnose a source failure without logs.
+
+---
+
 ## CI diagnostic note — read-only lookup
 
 - Run `47980566557` (#15511), associated with code commit `84c30f0`, reports Go 1.23 and Windows Native Automation failures.
