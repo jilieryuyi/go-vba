@@ -5969,10 +5969,10 @@ func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
 
 	commitErr := errors.New("second destination commit failed")
 	restoreErr := errors.New("first destination restore failed once")
-	first := &retryableHostByRefReference{
+	first := &recoveryLeaseHostByRefReference{retryableHostByRefReference: &retryableHostByRefReference{
 		identity: "retry-first", value: runtime.Long(10),
 		failures: map[int]error{2: restoreErr},
-	}
+	}}
 	second := &retryableHostByRefReference{
 		identity: "retry-second", value: runtime.Long(20),
 		failures: map[int]error{1: commitErr},
@@ -5999,6 +5999,9 @@ func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
 	}
 	if retryErr := instance.RetryHostByRefCompensation(); retryErr != nil {
 		t.Fatalf("retry compensation: %v", retryErr)
+	}
+	if first.acquisitions != 1 || first.releases != 1 {
+		t.Fatalf("recovery lease acquisitions=%d releases=%d, want 1/1", first.acquisitions, first.releases)
 	}
 	if got := instance.PendingHostByRefCompensations(); got != 0 {
 		t.Fatalf("pending compensations after retry = %d, want 0", got)
@@ -6495,50 +6498,6 @@ func (r *recoveryLeaseHostByRefReference) AcquireArgumentRecoveryLease() (func()
 		r.releases++
 		return r.releaseErr
 	}, nil
-}
-
-func TestHostByRefRecoveryLeaseHeldUntilRestoreCompletes(t *testing.T) {
-	instance := &classInstance{}
-	writeErr := errors.New("restore temporarily unavailable")
-	base := &retryableHostByRefReference{
-		identity: "recovery-lease-target",
-		value: runtime.Long(99),
-		failures: map[int]error{1: writeErr},
-	}
-	reference := &recoveryLeaseHostByRefReference{retryableHostByRefReference: base}
-	item := &hostByRefRecovery{
-		argumentIndex: 1,
-		reference: reference,
-		original: runtime.Long(12),
-		status: HostByRefCompensationPending,
-	}
-	instance.byRefRecoveryMu.Lock()
-	item.id = instance.nextHostByRefRecoveryIDLocked()
-	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
-	instance.byRefRecoveryMu.Unlock()
-
-	if err := instance.RetryHostByRefCompensation(); err != nil {
-		t.Fatalf("retry restore: %v", err)
-	}
-	if reference.acquisitions != 0 || reference.releases != 0 {
-		t.Fatalf("lease activity before retained lease acquisition: acquisitions=%d releases=%d", reference.acquisitions, reference.releases)
-	}
-	// Simulate the initial failed compensation path acquiring the long-lived lease.
-	release, err := reference.AcquireArgumentRecoveryLease()
-	if err != nil { t.Fatal(err) }
-	item.recoveryLeaseRelease = release
-	item.restoreCompleted = false
-	base.failures = nil
-	base.writes = 0
-	if err := instance.RetryHostByRefCompensation(); err != nil {
-		t.Fatalf("retry with recovery lease: %v", err)
-	}
-	if reference.acquisitions != 1 || reference.releases != 1 {
-		t.Fatalf("lease activity = %d/%d, want 1/1", reference.acquisitions, reference.releases)
-	}
-	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
-		t.Fatalf("pending tasks = %d, want 0", pending)
-	}
 }
 
 func TestHostByRefRecoveryLeaseReleaseRetriesWithoutRewriting(t *testing.T) {
