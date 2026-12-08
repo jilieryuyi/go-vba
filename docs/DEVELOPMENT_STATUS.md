@@ -17387,4 +17387,8 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `c07a60529130ad2f2a508aaf8ec40b75cbe9a35d`.
 - Validation: source committed only; no Go compiler/test runner has executed this test. Keep it unverified.
 - Handoff: `docs/SESSION_HANDOFF_2026-12-08_HOST_BYREF_PROPERTY_PUT_FAILURE.md`.
+## 2026-12-08 validation and cumulative progress — Host ByRef Property Put failure
 
+- Actions run #16168 (run ID `48026164627`) for code commit `c07a60529130ad2f2a508aaf8ec40b75cbe9a35d` completed as failure. Both Go 1.23 Linux and Windows jobs returned empty step lists; job-log URLs are unavailable. This is not evidence of a compile/test failure or a pass; the new regression remains unverified.
+- Current registered plan checklist: 1,786 completed / 2,867 total = 62.30%. This is only the completion ratio of the current checkbox inventory; it is not a VBA compatibility percentage. The inventory contains historical workstreams with differing task granularity, so treat the ratio as a bookkeeping indicator.
+- Overall project phase remains P10 — Host Adapter transaction safety and VBA error-handling compatibility. The language front end and interpreter are substantial but still partial; Windows Automation, Office adapters, and Microsoft VBA differential validation remain incomplete.
