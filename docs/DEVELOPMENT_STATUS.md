@@ -16686,3 +16686,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added `TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable`: source `Class_Terminate` raises an event and then fails; detachment must not deliver the stale event, must surface the release error, and must retain the temporary source lease for Environment.Close retry without rerunning Class_Terminate.
 - Test commits: `dfe7bff4e738a6373ef4b68083775a3ee1bfeab4`, fixture correction `47d381bd6ae22fec74296ef03dc01463cf44992d`.
 - No Go tests have been executed locally. CI status must be checked before claiming validation.
+
+
+## 2026-12-08 — WithEvents cleanup retry fixture refinement
+
+- Refined the temporary source hold release regression test and corrected its sink module fixture; explicit Detach invocation is now used.
+- Commits: `e2638b5eef9111465b55a2fb76f63e6a1be274c6`, `fba830e81bb59e3be62c9a81b952935e1bbd64bf`, `d2e5147e74537b6278cad74bfd8ed614fe60feb2`.
+- CI remains blocked before runner assignment; no Go test execution result is available.
