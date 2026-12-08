@@ -155,6 +155,11 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 		if err != nil {
 			return err
 		}
+		// Register the owned snapshot immediately. Every validation exit below
+		// must release it, including invalid kinds and malformed dimensions.
+		plans = append(plans, targetPlan{
+			cell: cell, name: targetName, current: current, dimensions: target.Dimensions,
+		})
 		if current.Kind() != runtime.ArrayKind {
 			return fmt.Errorf("%w: ReDim target %s is not an array", ErrInvalidAssignment, targetName)
 		}
@@ -171,9 +176,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 		if cell.arrayDeclared && cell.arrayRank > 0 && len(target.Dimensions) != cell.arrayRank {
 			return fmt.Errorf("%w: ReDim %s has %d dimensions; declaration requires %d", ErrInvalidAssignment, targetName, len(target.Dimensions), cell.arrayRank)
 		}
-		plans = append(plans, targetPlan{
-			cell: cell, name: targetName, current: current, dimensions: target.Dimensions,
-		})
+		plans[len(plans)-1].dimensions = target.Dimensions
 	}
 
 	type pendingResize struct {
@@ -307,10 +310,12 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 		if err != nil {
 			return err
 		}
+		// Transfer the snapshot to the transaction cleanup list before any
+		// validation can return.
+		plans = append(plans, erasePlan{cell: cell, name: name, previous: current})
 		if current.Kind() != runtime.ArrayKind {
 			return fmt.Errorf("%w: Erase target %s is not an array", ErrInvalidAssignment, name)
 		}
-		plans = append(plans, erasePlan{cell: cell, name: name, previous: current})
 	}
 
 	type pendingErase struct {
