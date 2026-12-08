@@ -110,6 +110,16 @@ type NamedIndexedMemberSetWriterWithOutcome interface {
 // NamedDefaultMemberInvoker exposes the default member when one or more
 // index arguments are named. Argument order and names are preserved exactly
 // as written by the caller; parameter binding remains the adapter's job.
+// DefaultMemberInvokerWithArgumentReferences is an optional extension for
+// default-member calls that need to preserve caller storage for ByRef index
+// parameters. Arguments may be positional (Name == "") or named. The adapter
+// decides which references are consumed according to the default member's
+// declared parameter passing modes; callers should attach references only to
+// syntactically addressable variable arguments.
+type DefaultMemberInvokerWithArgumentReferences interface {
+	InvokeDefaultWithArgumentReferences(arguments []NamedArgument) (Variant, error)
+}
+
 type NamedDefaultMemberInvoker interface {
 	InvokeDefaultWithNamedArguments(arguments []NamedArgument) (Variant, error)
 }
