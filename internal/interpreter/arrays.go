@@ -256,17 +256,25 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		}
 	}
 
-	type pendingErase struct {
+	// Resolve and validate the complete target list before creating any
+	// replacement arrays. This avoids cloning object graphs for early targets
+	// when a later target makes the entire Erase statement invalid.
+	type erasePlan struct {
 		cell     *variable
 		name     string
 		previous runtime.Variant
-		cleared  runtime.Variant
 	}
-	pending := make([]pendingErase, 0, len(targets))
+	plans := make([]erasePlan, 0, len(targets))
 	seenCells := make(map[*variable]struct{}, len(targets))
 	for index, target := range targets {
 		if target == nil {
 			return ErrInvalidAssignment
+		}
+		name := "array"
+		if index < len(statement.Names) && statement.Names[index] != "" {
+			name = statement.Names[index]
+		} else if identifier, ok := target.(*ast.IdentifierExpression); ok && identifier.Name != "" {
+			name = identifier.Name
 		}
 		cell, err := c.resolveLValue(target)
 		if err != nil {
@@ -274,10 +282,6 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		}
 		if cell == nil {
 			return ErrInvalidAssignment
-		}
-		name := "array"
-		if index < len(statement.Names) && statement.Names[index] != "" {
-			name = statement.Names[index]
 		}
 		if _, duplicate := seenCells[cell]; duplicate {
 			return fmt.Errorf("%w: duplicate Erase target %s", ErrInvalidAssignment, name)
@@ -290,43 +294,48 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		if current.Kind() != runtime.ArrayKind {
 			return fmt.Errorf("%w: Erase target %s is not an array", ErrInvalidAssignment, name)
 		}
-		cleared, err := current.EraseArray(cell.arrayFixed)
+		plans = append(plans, erasePlan{cell: cell, name: name, previous: current})
+	}
+
+	type pendingErase struct {
+		cell     *variable
+		name     string
+		previous runtime.Variant
+		cleared  runtime.Variant
+	}
+	pending := make([]pendingErase, 0, len(plans))
+	for _, plan := range plans {
+		cleared, err := plan.previous.EraseArray(plan.cell.arrayFixed)
 		if err != nil {
-			return fmt.Errorf("Erase %s: %w", name, err)
+			return fmt.Errorf("Erase %s: %w", plan.name, err)
 		}
-		staged := *cell
+		staged := *plan.cell
 		staged.readValue = nil
 		staged.writeValue = nil
-		staged.value = current.Clone()
+		staged.value = plan.previous.Clone()
 		if err := staged.assignValue(cleared, ast.LetAssignment); err != nil {
 			cleanupErr := errors.Join(
 				runtime.CloseOwnedObjectReferences(cleared),
 				runtime.CloseOwnedObjectReferences(staged.value),
 			)
-			return fmt.Errorf("Erase %s: %w", name, errors.Join(err, cleanupErr))
+			return fmt.Errorf("Erase %s: %w", plan.name, errors.Join(err, cleanupErr))
 		}
-		// Keep only a borrowed snapshot for the commit phase. The freshly
-		// allocated Erase result and the staging cell each own their own
-		// object-reference graph and must be released before preflighting the
-		// next target, just as executeReDim does.
 		pendingValue := staged.value.Clone()
 		cleanupErr := errors.Join(
 			runtime.CloseOwnedObjectReferences(cleared),
 			runtime.CloseOwnedObjectReferences(staged.value),
 		)
 		if cleanupErr != nil {
-			return fmt.Errorf("Erase %s: release staged array references: %w", name, cleanupErr)
+			return fmt.Errorf("Erase %s: release staged array references: %w", plan.name, cleanupErr)
 		}
 		pending = append(pending, pendingErase{
-			cell: cell, name: name, previous: current, cleared: pendingValue,
+			cell: plan.cell, name: plan.name, previous: plan.previous, cleared: pendingValue,
 		})
 	}
 
 	committed := make([]pendingErase, 0, len(pending))
 	for _, item := range pending {
 		if err := item.cell.assignValue(item.cleared, ast.LetAssignment); err != nil {
-			// Erase shares ReDim's compensating-write contract: an assignment
-			// committed before cleanup failed includes the current target.
 			if errors.Is(err, errAssignmentCommitted) {
 				committed = append(committed, item)
 			}
@@ -340,8 +349,6 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 		}
 		committed = append(committed, item)
 	}
-	// Erase deallocates dynamic arrays. Their next successful ReDim may
-	// establish a new rank; fixed arrays keep their declaration rank.
 	for _, item := range pending {
 		if item.cell.arrayDeclared && !item.cell.arrayFixed {
 			item.cell.arrayRank = 0
