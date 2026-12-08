@@ -358,4 +358,10 @@ func TestContextCloseKeepsEarlierModuleProgressWhenLaterStaticFails(t *testing.T
 	if !failedParent.closed || !succeededParent.closed {
 		t.Fatal("module parent Environments were not closed after Static cleanup succeeded")
 	}
+	if len(failedModule.staticLocals) != 0 || len(succeededModule.staticLocals) != 0 {
+		t.Fatal("cross-module Static aliases remain after retry completed")
+	}
+	if _, exists := ctx.staticLocals[failedProcedure]; exists {
+		t.Fatal("failed Environment retained a context Static alias after successful retry")
+	}
 }
