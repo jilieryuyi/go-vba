@@ -1,3 +1,14 @@
+## Latest continuation — Outcome-aware default-member Property Let
+
+- Added `runtime.DefaultMemberLetWriterWithOutcome` as an optional capability; the legacy `DefaultMemberLetWriter` remains source-compatible.
+- `defaultMemberCell` now prefers the outcome-aware Let writer. It marks `committed=true, err!=nil` as a published assignment and rejects `committed=false, err=nil`.
+- Added parsed regressions in `internal/interpreter/host_member_test.go` for both outcomes. The test adapter keeps legacy success behavior unless the explicit no-commit test flag is set.
+- Commits: `fd135d1` (contract), `18f1f14` (interpreter), `f020dd3` (tests), `03dc1d1` (contract docs), `9b575f9` / `f38a560` / `15f67bd` (test cleanup).
+- Actions run #16415 failed before job steps/logs were available for both Linux and Windows; no test execution is confirmed.
+- Next: add ReDim/Erase multi-target compensation coverage for default-member Let only if that l-value form is supported by the current grammar; then continue named default-member argument contracts. Obtain actual Go 1.23 runner logs before claiming validation.
+
+---
+
 ## Latest continuation — Default-member assignment audit
 
 - Current main includes parsed Host default-member Let/Set l-values for positional arguments, with outcome-aware Set handling and regression coverage for post-publication errors and `committed=false, err=nil`.
