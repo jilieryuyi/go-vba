@@ -55,3 +55,39 @@ func TestEvaluationContextCloseRetriesRejectedTransactionCleanupBeforeReentrantW
 			len(ctx.pendingTransactionCleanup), ctx.closed, ctx.closing)
 	}
 }
+
+
+func TestEvaluationContextRetriesHostByRefRecoveryAcrossRegisteredInstances(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	first := &classInstance{}
+	second := &classInstance{}
+	ctx.registerClassInstance(first)
+	ctx.registerClassInstance(second)
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry empty context queues: %v", err)
+	}
+	if got := ctx.HostByRefRecoveryStats().RegisteredInstances; got != 2 {
+		t.Fatalf("registered instances = %d, want 2", got)
+	}
+
+	// A failed Close leaves the context in closing state. Recovery must remain
+	// available so the embedding application can reconcile work before retrying
+	// teardown, but a completed context must reject further use.
+	ctx.closing = true
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry while context awaits Close retry: %v", err)
+	}
+	ctx.closed = true
+	if err := ctx.RetryHostByRefCompensations(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("retry after completed Close = %v, want ErrEvaluationContextClosed", err)
+	}
+}
+
+func TestEvaluationContextRejectsHostByRefRecoveryDuringExecution(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.executeDepth = 1
+	if err := ctx.RetryHostByRefCompensations(); !errors.Is(err, ErrResetDuringExecution) {
+		t.Fatalf("retry during execution = %v, want ErrResetDuringExecution", err)
+	}
+}
