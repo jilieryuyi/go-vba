@@ -1,3 +1,14 @@
+## Latest continuation — default evaluation order
+
+- Added `internal/interpreter/procedure_optional_default_evaluation_order_test.go` (commit `f187e05ba265379a1403d9e950c09daf6c302a5f`).
+- It asserts explicit side-effecting arguments execute before omitted defaults; defaults then execute once each in parameter declaration order. Expected sequence: 1 (explicit), 2 (first default), 3 (second default), result 231.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_DEFAULT_EVALUATION_ORDER.md`.
+- Treat this as a test of current interpreter behavior pending VBA compatibility confirmation.
+- Tests remain uncompiled/unexecuted; Actions has no job steps/logs.
+- Next: validate order against VBA and add nested error-path coverage for failures during later defaults and nested ByRef calls.
+
+---
+
 ## Latest continuation — all accessor kinds covered for nested Optional ByRef forwarding
 
 - Added Get test: `internal/interpreter/property_get_optional_byref_nested_forwarding_test.go` (commit `ab94d7a8ca9484e01f3a59f198875d33b6b0f114`).
