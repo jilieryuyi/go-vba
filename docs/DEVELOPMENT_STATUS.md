@@ -1,3 +1,15 @@
+## 2026-12-08 continuation — array atomicity and concurrency contract tests
+
+- Expanded `internal/runtime/host_argument_transaction_contract_test.go`: synchronized shared Host state, immutable Begin snapshots, atomic scalar/array publication, and Rollback clearing all staging.
+- Added tests for array value+metadata Commit, array conflict preserving a concurrent pair, metadata mismatch rejection, snapshot isolation, and concurrent Commit with one winner.
+- Updated `docs/HOST_TRANSACTION_CONFORMANCE.md` and added devlog `docs/DEVLOG_2026-12-08_ARRAY_CONCURRENCY_CONTRACTS.md`.
+- Commits: `5a7149461f8b816a9ef7bce10d01dd4f0684763c`, `a2f4759176ba188b2238dffbf9c06366408cfe90`, `11de6ffc35decd6ea5f9493d471887921439c1da`.
+- [ ] Await CI execution and inspect logs. No gofmt, test, race, vet, or Windows pass is claimed.
+- Limitation: reference contract tests do not certify any external production adapter.
+- Next: Begin partial-handle cleanup and panic contract tests; mixed scalar/array concurrent conflict coverage.
+
+---
+
 ## 2026-12-08 continuation — Host transaction contract baseline
 
 - Added `internal/runtime/host_argument_transaction_contract_test.go` with reference contract tests for atomic multi-location Commit, conflict-without-partial-publication, and Rollback discard.
