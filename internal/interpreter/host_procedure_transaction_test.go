@@ -4514,3 +4514,77 @@ func TestHostProcedureInvocationFingerprintBindsMetadataAndTargetLocations(t *te
 	}
 }
 
+
+
+func TestHostProcedureArrayStagePanicAfterPartialMutationRollsBackValueAndMetadataBuffers(t *testing.T) {
+	const moduleName = "HostArrayStagePanicPartialMutation"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Resize", ast.SubProcedure, []*ast.Parameter{
+				{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, Dimensions: []*ast.ArrayBound{{}}},
+			}, nil, "ReDim Preserve values(-1 To 3): values(3) = 44"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 1}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	panicCause := errors.New("array adapter panicked after writing staging buffers")
+	coordinator := &atomicHostTransactionCoordinator{
+		arrayValues: map[string]runtime.Variant{"array-A1": value},
+		arrayMetadata: map[string]runtime.ArrayArgumentMetadata{
+			"array-A1": {ElementDefault: runtime.Long(0), Bounds: bounds},
+		},
+		panicStageArrayCause: panicCause,
+		stageArrayMutateBeforeFailure: true,
+	}
+	reference := &atomicHostArrayTransactionReference{
+		atomicHostTransactionReference: &atomicHostTransactionReference{
+			coordinator: coordinator,
+			domain: "workbook-1",
+			location: runtime.HostArgumentTransactionLocation{Identity: "array-A1", Handle: "opaque:array-A1"},
+		},
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: bounds},
+	}
+	_, _, err = evaluation.InvokePublicProcedureWithHostArguments(moduleName, "Resize", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err == nil || !errors.Is(err, panicCause) {
+		t.Fatalf("invocation error = %v, want array Stage panic cause", err)
+	}
+	if coordinator.lastTransaction == nil {
+		t.Fatal("coordinator did not retain transaction handle")
+	}
+	if len(coordinator.lastTransaction.stagedArrays) != 0 ||
+		len(coordinator.lastTransaction.stagedArrayMetadata) != 0 {
+		t.Errorf("private staged array state after Rollback = %d/%d, want 0/0",
+			len(coordinator.lastTransaction.stagedArrays), len(coordinator.lastTransaction.stagedArrayMetadata))
+	}
+	gotBounds, boundsErr := coordinator.arrayValues["array-A1"].ArrayBounds()
+	if boundsErr != nil || !reflect.DeepEqual(gotBounds, bounds) {
+		t.Errorf("published array bounds after panic = %#v, %v; want %#v", gotBounds, boundsErr, bounds)
+	}
+	if !reflect.DeepEqual(coordinator.arrayMetadata["array-A1"].Bounds, bounds) {
+		t.Errorf("published array metadata after panic = %#v, want %#v", coordinator.arrayMetadata["array-A1"].Bounds, bounds)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateRolledBack ||
+		!transactionErr.Outcome.RollbackAttempted || !transactionErr.Outcome.RollbackSucceeded ||
+		transactionErr.Outcome.CommitAttempted {
+		t.Errorf("transaction outcome = %#v; want successful rollback and no Commit", transactionErr.Outcome)
+	}
+	if coordinator.stageArrayCalls != 1 || coordinator.rollbackCalls != 1 || coordinator.commitCalls != 0 {
+		t.Errorf("StageArray/Rollback/Commit calls = %d/%d/%d, want 1/1/0",
+			coordinator.stageArrayCalls, coordinator.rollbackCalls, coordinator.commitCalls)
+	}
+}
