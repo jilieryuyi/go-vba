@@ -1746,3 +1746,54 @@ func TestPublicSessionRecordLastDllErrorRejectsNilSession(t *testing.T) {
 		t.Fatal("expected nil Session error")
 	}
 }
+
+
+type outcomePublicHostObject struct {
+	*testPublicHostObject
+	committed bool
+	writeErr error
+	setCalls int
+	lastValue Value
+}
+
+func (o *outcomePublicHostObject) SetMemberWithOutcome(name string, value Value) (bool, error) {
+	o.setCalls++
+	o.lastValue = value.Clone()
+	return o.committed, o.writeErr
+}
+
+func TestPublicHostAdapterPreservesOptionalPropertySetOutcome(t *testing.T) {
+	writeErr := errors.New("public Host Set published before failure")
+	host := &outcomePublicHostObject{
+		testPublicHostObject: &testPublicHostObject{},
+		committed: true,
+		writeErr: writeErr,
+	}
+	value := Object(host)
+	object, err := value.inner.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer, ok := object.(runtime.MemberSetWriterWithOutcome)
+	if !ok {
+		t.Fatal("public adapter masked HostMemberSetOutcome")
+	}
+	committed, err := writer.SetMemberWithOutcome("Child", runtime.Nothing())
+	if !committed || !errors.Is(err, writeErr) {
+		t.Fatalf("SetMemberWithOutcome = (%v, %v), want (true, original error)", committed, err)
+	}
+	if host.setCalls != 1 || host.lastValue.Kind() != NothingValueKind {
+		t.Fatalf("Host Set calls/value = %d/%s, want 1/Nothing", host.setCalls, host.lastValue.Kind())
+	}
+}
+
+func TestPublicHostAdapterDoesNotAdvertiseMissingSetOutcome(t *testing.T) {
+	value := Object(&testPublicHostObject{})
+	object, err := value.inner.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := object.(runtime.MemberSetWriterWithOutcome); ok {
+		t.Fatal("legacy public HostObject unexpectedly advertises outcome-aware Property Set")
+	}
+}
