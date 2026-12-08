@@ -39,12 +39,18 @@ func TestContextCloseContinuesAfterOnePendingActivationCleanupPanics(t *testing.
 	if len(ctx.pendingFrameCleanup) != 1 {
 		t.Fatalf("pending activations after partial batch = %d, want only the failed activation", len(ctx.pendingFrameCleanup))
 	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame); got != 1 {
+		t.Fatalf("pending procedure-frame dependency tokens=%d, want 1", got)
+	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Context.Close should retry only the failed activation: %v", err)
 	}
 	if len(ctx.pendingFrameCleanup) != 0 {
 		t.Fatalf("pending activations after retry = %d, want 0", len(ctx.pendingFrameCleanup))
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame); got != 0 {
+		t.Fatalf("procedure-frame dependency tokens after retry=%d, want 0", got)
 	}
 	if failedState.attempts != 2 || failedState.successes != 1 {
 		t.Fatalf("retried activation attempts=%d successes=%d, want 2/1", failedState.attempts, failedState.successes)
