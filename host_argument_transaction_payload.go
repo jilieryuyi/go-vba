@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"sort"
@@ -60,7 +62,20 @@ type HostArgumentTransactionValue struct {
 // HostArgumentTransactionMutation is one ordered Host mutation. DependsOn
 // contains sequence numbers that must have completed before this mutation.
 // Dependencies must refer only to earlier mutations, making cycles impossible.
+// HostArgumentTransactionStateCondition describes an observed state without
+// embedding Host-specific values in the transaction protocol. Exists=false
+// represents an absent property/location and requires an empty digest.
+type HostArgumentTransactionStateCondition struct {
+	Exists bool `json:"exists"`
+	SHA256 string `json:"sha256,omitempty"`
+}
+
+// HostArgumentTransactionMutation carries the expected state on both sides
+// of a write. Recovery may apply only from ExpectedBefore, may treat
+// ExpectedAfter as already applied, and must stop on any third state.
 type HostArgumentTransactionMutation struct {
+	ExpectedBefore *HostArgumentTransactionStateCondition `json:"expected_before,omitempty"`
+	ExpectedAfter *HostArgumentTransactionStateCondition `json:"expected_after,omitempty"`
 	Sequence uint64 `json:"sequence"`
 	Kind HostArgumentTransactionMutationKind `json:"kind"`
 	LocationIdentity string `json:"location_identity"`
@@ -119,6 +134,14 @@ func (p HostArgumentTransactionPayload) Validate(request HostArgumentTransaction
 		}
 		if mutation.Value != nil {
 			if err := validateHostArgumentTransactionValue(*mutation.Value); err != nil { return err }
+		}
+		if mutation.ExpectedBefore == nil || mutation.ExpectedAfter == nil {
+			return fmt.Errorf("%w: mutation %d requires before and after state conditions", ErrHostArgumentTransactionPayloadInvalid, mutation.Sequence)
+		}
+		if err := validateHostArgumentTransactionStateCondition(*mutation.ExpectedBefore); err != nil { return err }
+		if err := validateHostArgumentTransactionStateCondition(*mutation.ExpectedAfter); err != nil { return err }
+		if mutation.Kind != HostArgumentTransactionMutationInvoke && *mutation.ExpectedBefore == *mutation.ExpectedAfter {
+			return fmt.Errorf("%w: mutation %d must change the observed state", ErrHostArgumentTransactionPayloadInvalid, mutation.Sequence)
 		}
 		for _, dependency := range mutation.DependsOn {
 			if dependency >= mutation.Sequence {
@@ -180,4 +203,52 @@ func UnmarshalHostArgumentTransactionPayload(request HostArgumentTransactionOper
 	}
 	if err := payload.Validate(request); err != nil { return payload, err }
 	return payload, nil
+}
+
+
+// HostArgumentTransactionMutationDisposition is the safe recovery decision
+// derived from a fresh Host state observation.
+type HostArgumentTransactionMutationDisposition string
+
+const (
+	HostArgumentTransactionMutationApply HostArgumentTransactionMutationDisposition = "apply"
+	HostArgumentTransactionMutationAlreadyApplied HostArgumentTransactionMutationDisposition = "already-applied"
+	HostArgumentTransactionMutationConflict HostArgumentTransactionMutationDisposition = "conflict"
+)
+
+func validateHostArgumentTransactionStateCondition(condition HostArgumentTransactionStateCondition) error {
+	if !condition.Exists {
+		if condition.SHA256 != "" { return fmt.Errorf("%w: absent state must not carry a digest", ErrHostArgumentTransactionPayloadInvalid) }
+		return nil
+	}
+	decoded, err := hex.DecodeString(condition.SHA256)
+	if err != nil || len(decoded) != sha256.Size {
+		return fmt.Errorf("%w: existing state requires a 32-byte SHA-256 digest", ErrHostArgumentTransactionPayloadInvalid)
+	}
+	return nil
+}
+
+// NewHostArgumentTransactionStateCondition builds a stable condition from
+// adapter-canonical bytes. The adapter must define canonical serialization.
+func NewHostArgumentTransactionStateCondition(exists bool, canonicalValue []byte) (HostArgumentTransactionStateCondition, error) {
+	if !exists {
+		if len(canonicalValue) != 0 { return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: absent state cannot have value bytes", ErrHostArgumentTransactionPayloadInvalid) }
+		return HostArgumentTransactionStateCondition{}, nil
+	}
+	sum := sha256.Sum256(canonicalValue)
+	return HostArgumentTransactionStateCondition{Exists: true, SHA256: hex.EncodeToString(sum[:])}, nil
+}
+
+// ClassifyHostArgumentTransactionMutation compares a freshly observed Host
+// state with the persisted before/after conditions. It never mutates the Host.
+func ClassifyHostArgumentTransactionMutation(mutation HostArgumentTransactionMutation, observed HostArgumentTransactionStateCondition) (HostArgumentTransactionMutationDisposition, error) {
+	if mutation.ExpectedBefore == nil || mutation.ExpectedAfter == nil {
+		return HostArgumentTransactionMutationConflict, fmt.Errorf("%w: mutation has no recovery conditions", ErrHostArgumentTransactionPayloadInvalid)
+	}
+	if err := validateHostArgumentTransactionStateCondition(observed); err != nil {
+		return HostArgumentTransactionMutationConflict, err
+	}
+	if observed == *mutation.ExpectedAfter { return HostArgumentTransactionMutationAlreadyApplied, nil }
+	if observed == *mutation.ExpectedBefore { return HostArgumentTransactionMutationApply, nil }
+	return HostArgumentTransactionMutationConflict, nil
 }
