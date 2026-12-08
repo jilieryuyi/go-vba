@@ -1,0 +1,108 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"fmt"
+)
+
+// HostArgumentTransactionRecoveryPublishFunc republishes the already staged
+// Host payload for an operation. Implementations must load the payload by the
+// stable OperationID and make publication idempotent across processes.
+type HostArgumentTransactionRecoveryPublishFunc func(context.Context, HostArgumentTransactionOperationRequest) (string, error)
+
+// HostArgumentTransactionOperationRecoveryCoordinator completes publication
+// after a process restart. It never invokes the VBA staging callback.
+type HostArgumentTransactionOperationRecoveryCoordinator struct {
+	registry HostArgumentTransactionOperationRegistry
+}
+
+// NewHostArgumentTransactionOperationRecoveryCoordinator creates a recovery
+// coordinator backed by the same durable registry used by Execute.
+func NewHostArgumentTransactionOperationRecoveryCoordinator(registry HostArgumentTransactionOperationRegistry) (*HostArgumentTransactionOperationRecoveryCoordinator, error) {
+	if isNilInterface(registry) {
+		return nil, fmt.Errorf("%w: operation registry is required", ErrInvalidHostArgumentTransaction)
+	}
+	return &HostArgumentTransactionOperationRecoveryCoordinator{registry: registry}, nil
+}
+
+// RecoverCommitDecision finishes an operation whose durable commit decision
+// was recorded before the process stopped. The callback must publish from
+// durable staged data and be idempotent for OperationID. Unknown operations
+// without a recorded commit decision are deliberately not replayed.
+func (c *HostArgumentTransactionOperationRecoveryCoordinator) RecoverCommitDecision(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	publish HostArgumentTransactionRecoveryPublishFunc,
+) (HostArgumentTransactionResolution, error) {
+	if c == nil || isNilInterface(c.registry) || publish == nil {
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: recovery coordinator and publisher are required", ErrInvalidHostArgumentTransaction)
+	}
+	if ctx == nil {
+		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := request.Validate(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+
+	current, err := c.registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		return HostArgumentTransactionResolution{}, err
+	}
+	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, current); err != nil {
+		return current, err
+	}
+	if current.State == HostArgumentTransactionResolutionCommitted {
+		return current, nil
+	}
+	if current.State != HostArgumentTransactionResolutionCommitDecided &&
+		!(current.State == HostArgumentTransactionResolutionUnknown && current.CommitDecisionRecorded) {
+		return current, fmt.Errorf("%w: recovery requires CommitDecided or Unknown with a recorded commit decision; got %q", ErrInvalidHostArgumentTransactionState, current.State)
+	}
+
+	resultToken, publishErr := callHostArgumentTransactionRecoveryPublish(publish, ctx, request)
+	if publishErr != nil {
+		if current.State == HostArgumentTransactionResolutionCommitDecided {
+			unknown, transitionErr := c.registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+				HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
+			return unknown, errors.Join(publishErr, transitionErr)
+		}
+		return current, publishErr
+	}
+	if resultToken == "" {
+		emptyErr := fmt.Errorf("%w: recovery publisher returned an empty result token", ErrInvalidHostArgumentTransaction)
+		if current.State == HostArgumentTransactionResolutionCommitDecided {
+			unknown, transitionErr := c.registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+				HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
+			return unknown, errors.Join(emptyErr, transitionErr)
+		}
+		return current, emptyErr
+	}
+
+	committed, err := c.registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		current.State, HostArgumentTransactionResolutionCommitted, resultToken)
+	if err != nil {
+		return committed, err
+	}
+	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, committed); err != nil {
+		return committed, err
+	}
+	return committed, nil
+}
+
+func callHostArgumentTransactionRecoveryPublish(
+	publish HostArgumentTransactionRecoveryPublishFunc,
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+) (resultToken string, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			resultToken = ""
+			err = fmt.Errorf("govba: Host argument transaction recovery publisher panicked: %v", recovered)
+		}
+	}()
+	return publish(ctx, request)
+}
