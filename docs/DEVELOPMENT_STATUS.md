@@ -17447,3 +17447,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test has not been executed locally. The preceding Actions run had runner_id=0 and no job steps; check the exact code commit's run before reporting any result.
 - Checklist bookkeeping after adding two completed implementation/test items and one pending validation item: 1808/2899 = 62.37%. This is not a VBA compatibility percentage.
 
+## 2026-12-08 continuation — Late Clone, Variant, and Persistent LValue cleanup registration
+
+- Extended `internal/interpreter/context_cleanup_late_phase_enqueue_test.go` with three additional late-registration scenarios. Variant and Persistent LValue cleanup are enqueued from root-environment teardown after their queues have drained; each remains pending after the first Close and is discharged exactly once by the next Close.
+- Added a partial Automation clone scenario. The initial rollback Release fails, yielding `runtime.PendingObjectReferenceCleanup`; root teardown transfers that handle to `pendingCloneCleanup`, and a subsequent Close successfully retries it.
+- Test commit: `ff5552ad6dba815f686e3397212396bdce4a0fa3`. Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_LATE_CLONE_VARIANT_LVALUE_CLEANUP.md`.
+- The code has not been compiled or executed in this session; gofmt is also unverified. Do not mark validation complete until actual Linux/Windows runner steps and logs are available.
