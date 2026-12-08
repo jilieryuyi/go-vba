@@ -1,3 +1,14 @@
+## P10-3 continuation — canonical bound property arguments (2026-12-09)
+
+- Found that external property proxy identity previously encoded source argument names and source order. A COM indexed property called positionally and the same property called with named arguments could therefore receive different proxy identities despite mapping to identical Type Library parameter slots.
+- When a bound Type Library member is available, identity now runs the same `BoundExternalMember.BindArguments` mapping used by dispatch, then serializes visible parameter slots in declaration order. Parameter names are canonicalized from the signature; omitted Optional slots remain explicit Missing slots; ParamArray values are serialized in order. LCID and retval slots are excluded.
+- Unbound Host member identity retains the prior source-argument behavior because no parameter signature exists to canonicalize against.
+- Added regressions for positional vs named calls, reordered named arguments, and omitted Optional slots.
+- Commits: implementation `a38bd56`; tests `4628485`.
+- Validation pending; no local compile/test pass is claimed.
+
+---
+
 ## CI follow-up — composite property index identity (2026-12-09)
 
 - Run #17551 / ID `48156947462` for commit `c32d2cc5` completed with failure in both Go 1.23 jobs.
