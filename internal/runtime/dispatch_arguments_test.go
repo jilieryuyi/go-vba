@@ -454,3 +454,23 @@ func TestBuildAutomationDispatchParametersAcceptsSingleReservedMetadataSlots(t *
 		t.Fatalf("reserved metadata slots leaked into DISPPARAMS: %#v", got.Arguments)
 	}
 }
+
+func TestBuildAutomationDispatchParametersRejectsMissingByRefStorage(t *testing.T) {
+	storage := Long(42)
+	request := DispatchRequest{
+		InvokeKind: DispatchInvokeMethod,
+		Arguments: []DispatchArgument{{
+			Name: "optionalValue", Value: Missing(), Missing: true, Optional: true,
+			ByReference: true, Reference: &automationDispatchReferenceStub{
+				identity: "missing-optional", value: &storage,
+			},
+		}},
+	}
+	if _, err := BuildAutomationDispatchParameters(request, nil); err == nil {
+		t.Fatal("Missing Optional argument must not retain writable ByRef storage")
+	}
+	if got, _ := storage.Int64(); got != 42 {
+		t.Fatalf("dispatch validation changed caller storage: %d", got)
+	}
+}
+
