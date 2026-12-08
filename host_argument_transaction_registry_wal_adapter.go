@@ -268,7 +268,7 @@ func (r *WALHostArgumentTransactionOperationRegistry) CompareAndTransitionWithFe
 	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
 	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
 	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
-	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	if current.State == HostArgumentTransactionResolutionCommitDecided { current.CommitDecisionRecorded = true }
 	if next == HostArgumentTransactionResolutionCommitDecided || next == HostArgumentTransactionResolutionCommitted { current.CommitDecisionRecorded = true }
 	if current.State != next { current.State = next }
