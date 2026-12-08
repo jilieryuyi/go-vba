@@ -6289,3 +6289,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify accessor handler state does not leak into the caller.
 - [ ] Execute focused Optional ByRef tests and the complete Go 1.23 suite on an allocated runner.
 - [ ] Verify the expected VBA behavior against Microsoft Office VBA reference execution.
+
+## 2026-12-08 — Property Let accessor-owned handler
+
+- [x] Add a Property Let test with an accessor-local `On Error GoTo` handler and nested Optional Variant ByRef mutation followed by error 723.
+- [x] Assert omitted default storage remains local and explicit caller storage is updated.
+- [x] Assert Resume Next continuation, Err.Number, procedure-frame restoration, and handler-state isolation.
+- [ ] Execute focused tests and the full Go 1.23 Linux/Windows suites on a functioning runner.
