@@ -1,3 +1,15 @@
+## Latest continuation — Err metadata survives both panic and returned cleanup failures
+
+- Added end-to-end Host transaction regressions for a VBA procedure that mutates ByRef and then raises a custom VBA error while both Rollback and Close fail.
+- Panic path: Rollback and Close panic; `MapExecutionError` and `Outcome.PrimaryError` retain Number 728, Source `vba.primary.source`, Description `primary VBA failure`; both panic causes remain discoverable; Commit is not attempted.
+- Returned-error path: Rollback and Close return ordinary errors; the same invariants are checked with Number 729, Source `vba.returned.cleanup`, Description `primary returned-cleanup failure`.
+- Host values remain unchanged and transaction lifecycle is Begin/Rollback/Close exactly once in both cases.
+- Test commits: `449d3d9e5e4d7b72d792262316cb2adefd6dea63`, `e258b894ea73c929dc8dbd2d20f49a9af157b1f2`, `7d053269102659bd1f1d09e85bae6c6659c15377`, `d771a93f459514b6f577c0fbe0dada6230ad53dc`, `2d1fd72733a506e6451b752cd53ea19a38f0e4fb`.
+- CI remains unverified: workflow `47973632360` for the earlier test commit failed both Go 1.23 jobs with empty step summaries and unavailable logs; latest commit currently has no status checks. No tests are claimed to have passed.
+- Next: inspect how joined cleanup errors are ordered and ensure outer adapter wrappers cannot replace the primary VBA error metadata; then extend the same contract to Host argument writeback failure plus rollback/close failure.
+
+---
+
 ## Latest continuation — preserve VBA Err metadata when transaction cleanup also fails
 
 - Added `TestHostTransactionCleanupFailuresPreserveOriginalVBARuntimeMetadata`.
