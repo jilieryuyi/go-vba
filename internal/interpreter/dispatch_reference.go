@@ -93,9 +93,9 @@ func (r *environmentDispatchReference) BeginDispatchReferenceWrite() (runtime.Di
 	if err != nil {
 		return nil, err
 	}
-	owner.dispatchMu.RLock()
+	owner.dispatchMu.Lock()
 	if owner.closed {
-		owner.dispatchMu.RUnlock()
+		owner.dispatchMu.Unlock()
 		return nil, ErrEnvironmentClosed
 	}
 	return &environmentDispatchReferenceWriteLease{reference: r, owner: owner}, nil
@@ -123,21 +123,53 @@ func (l *environmentDispatchReferenceWriteLease) Close() error {
 		return nil
 	}
 	l.closed = true
-	l.owner.dispatchMu.RUnlock()
+	l.owner.dispatchMu.Unlock()
 	return nil
 }
 
 func (r *environmentDispatchReference) Read() (runtime.Variant, error) {
+	value, _, err := r.ReadDispatchReferenceSnapshot()
+	return value, err
+}
+
+// ReadDispatchReferenceSnapshot pairs the current value with the revision
+// observed under the same lifecycle read lock. Dispatch-reference writes take
+// the exclusive lock, so this snapshot cannot straddle one of those writes.
+func (r *environmentDispatchReference) ReadDispatchReferenceSnapshot() (runtime.Variant, uint64, error) {
 	owner, err := r.owner()
 	if err != nil {
-		return runtime.Variant{}, err
+		return runtime.Variant{}, 0, err
 	}
 	owner.dispatchMu.RLock()
 	defer owner.dispatchMu.RUnlock()
 	if owner.closed {
-		return runtime.Variant{}, ErrEnvironmentClosed
+		return runtime.Variant{}, 0, ErrEnvironmentClosed
 	}
-	return r.cell.currentValue()
+	value, err := r.cell.currentValue()
+	if err != nil {
+		return runtime.Variant{}, 0, err
+	}
+	return value, r.cell.dispatchRevision.Load(), nil
+}
+
+func (r *environmentDispatchReference) DispatchReferenceVersion() (uint64, error) {
+	owner, err := r.owner()
+	if err != nil {
+		return 0, err
+	}
+	owner.dispatchMu.RLock()
+	defer owner.dispatchMu.RUnlock()
+	if owner.closed {
+		return 0, ErrEnvironmentClosed
+	}
+	return r.cell.dispatchRevision.Load(), nil
+}
+
+func (l *environmentDispatchReferenceWriteLease) DispatchReferenceVersion() (uint64, error) {
+	if l == nil || l.closed || l.reference == nil || l.owner == nil {
+		return 0, ErrEnvironmentClosed
+	}
+	return l.reference.cell.dispatchRevision.Load(), nil
 }
 
 func (r *environmentDispatchReference) Write(value runtime.Variant) error {
@@ -155,3 +187,6 @@ var _ runtime.DispatchReferenceIdentity = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceLifecycle = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceWriteValidator = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceWriteLeaseProvider = (*environmentDispatchReference)(nil)
+var _ runtime.DispatchReferenceWriteLeaseVersion = (*environmentDispatchReferenceWriteLease)(nil)
+var _ runtime.DispatchReferenceVersion = (*environmentDispatchReference)(nil)
+var _ runtime.DispatchReferenceSnapshot = (*environmentDispatchReference)(nil)
