@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -1451,6 +1452,118 @@ func (l *batchDispatchReferenceLease) Close() error {
 	if l.domain.panicClose { panic("injected batch lease close panic") }
 	if l.domain.closeError { return errors.New("injected batch lease close failure") }
 	return nil
+}
+
+
+type crossSetBatchDomain struct {
+	identity string
+	order uint64
+	mu sync.Mutex
+	entered chan struct{}
+	release chan struct{}
+	once sync.Once
+	active int
+	maxActive int
+	acquisitions int
+}
+
+type crossSetBatchReference struct {
+	domain *crossSetBatchDomain
+	identity string
+	value *Variant
+	revision uint64
+}
+
+func (r *crossSetBatchReference) Read() (Variant, error) { return r.value.Clone(), nil }
+func (r *crossSetBatchReference) Write(value Variant) error {
+	*r.value = value.Clone()
+	r.revision++
+	return nil
+}
+func (r *crossSetBatchReference) DispatchReferenceIdentity() any { return r.identity }
+func (r *crossSetBatchReference) DispatchReferenceVersion() (uint64, error) { return r.revision, nil }
+func (r *crossSetBatchReference) ReadDispatchReferenceSnapshot() (Variant, uint64, error) {
+	return r.value.Clone(), r.revision, nil
+}
+func (r *crossSetBatchReference) DispatchReferenceWriteBatchIdentity() any { return r.domain.identity }
+func (r *crossSetBatchReference) DispatchReferenceWriteBatchOrder() uint64 { return r.domain.order }
+func (r *crossSetBatchReference) BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error) {
+	r.domain.mu.Lock()
+	r.domain.acquisitions++
+	r.domain.active++
+	if r.domain.active > r.domain.maxActive { r.domain.maxActive = r.domain.active }
+	if r.domain.entered != nil {
+		r.domain.once.Do(func() { close(r.domain.entered); <-r.domain.release })
+	}
+	for _, reference := range references {
+		candidate, ok := reference.(*crossSetBatchReference)
+		if !ok || candidate.domain != r.domain {
+			r.domain.active--
+			r.domain.mu.Unlock()
+			return nil, errors.New("cross-set reference belongs to another domain")
+		}
+	}
+	return &crossSetBatchLease{domain: r.domain}, nil
+}
+
+type crossSetBatchLease struct { domain *crossSetBatchDomain }
+func (l *crossSetBatchLease) DispatchReferenceVersion(reference DispatchReference) (uint64, error) {
+	candidate, ok := reference.(*crossSetBatchReference)
+	if !ok || candidate.domain != l.domain { return 0, errors.New("reference belongs to another domain") }
+	return candidate.revision, nil
+}
+func (l *crossSetBatchLease) WriteDispatchReference(reference DispatchReference, value Variant) error {
+	candidate, ok := reference.(*crossSetBatchReference)
+	if !ok || candidate.domain != l.domain { return errors.New("reference belongs to another domain") }
+	return candidate.Write(value)
+}
+func (l *crossSetBatchLease) Close() error {
+	l.domain.active--
+	l.domain.mu.Unlock()
+	return nil
+}
+
+func TestAutomationDispatchReferenceDifferentSetsShareAdapterBatchDomainLock(t *testing.T) {
+	shared := &crossSetBatchDomain{identity: "same-host-storage", order: 10, entered: make(chan struct{}), release: make(chan struct{})}
+	otherOne := &crossSetBatchDomain{identity: "set-one-other", order: 20}
+	otherTwo := &crossSetBatchDomain{identity: "set-two-other", order: 30}
+	sharedValue := Long(1)
+	oneOtherValue, twoOtherValue := Long(2), Long(3)
+	setOne, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "shared", ByReference: true, Reference: &crossSetBatchReference{domain: shared, identity: "shared/one", value: &sharedValue}},
+			{Name: "other", ByReference: true, Reference: &crossSetBatchReference{domain: otherOne, identity: "one/other", value: &oneOtherValue}},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	setTwo, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{
+			{Name: "shared", ByReference: true, Reference: &crossSetBatchReference{domain: shared, identity: "shared/two", value: &sharedValue}},
+			{Name: "other", ByReference: true, Reference: &crossSetBatchReference{domain: otherTwo, identity: "two/other", value: &twoOtherValue}},
+		},
+		[]AutomationVARTYPE{AutomationVTI4, AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	for _, item := range []struct{ binding *AutomationDispatchReferenceBinding; value int32 }{
+		{setOne.ByArgument[0], 10}, {setOne.ByArgument[1], 20},
+		{setTwo.ByArgument[0], 30}, {setTwo.ByArgument[1], 40},
+	} {
+		if err := item.binding.Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: item.value}); err != nil { t.Fatal(err) }
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- setOne.WriteBack() }()
+	<-shared.entered
+	secondDone := make(chan error, 1)
+	go func() { secondDone <- setTwo.WriteBack() }()
+	close(shared.release)
+
+	if err := <-firstDone; err != nil { t.Fatalf("first set WriteBack: %v", err) }
+	if err := <-secondDone; err != nil { t.Fatalf("second set WriteBack: %v", err) }
+	if shared.acquisitions != 2 { t.Fatalf("shared-domain acquisitions = %d, want 2", shared.acquisitions) }
+	if shared.maxActive != 1 { t.Fatalf("simultaneous shared-domain leases = %d, want 1", shared.maxActive) }
+	if got, _ := sharedValue.Int64(); got != 30 { t.Fatalf("shared caller storage = %d, want second serialized write 30", got) }
 }
 
 func TestAutomationDispatchReferenceSetUsesOneBatchLeaseAndPreflightsAllRevisions(t *testing.T) {
