@@ -102,6 +102,12 @@ func ReconcileHostArgumentTransactionMutation(
 	if err := validateHostArgumentTransactionStateCondition(observed); err != nil {
 		return HostArgumentTransactionMutationReceipt{}, err
 	}
+	// An adapter may take time to observe Host state and may not return as
+	// soon as cancellation is requested. Recheck before publishing a receipt
+	// or invoking ApplyMutation so a cancelled recovery cannot start a write.
+	if err := ctx.Err(); err != nil {
+		return receipt, err
+	}
 
 	if errors.Is(loadErr, ErrHostArgumentTransactionMutationReceiptNotFound) {
 		initial := HostArgumentTransactionMutationReceipt{
