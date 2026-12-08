@@ -116,6 +116,11 @@ func TestLookupMutationBatchProgressDerivesIncompleteAppliedAndConflict(t *testi
 
 	applied := HostArgumentTransactionMutationReceipt{DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID), Fingerprint: request.Fingerprint, Sequence: 1, State: HostArgumentTransactionMutationReceiptApplying}
 	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, applied); err != nil { t.Fatal(err) }
+	progress, err = LookupHostArgumentTransactionMutationBatchProgress(ctx, manifestStore, receiptStore, request)
+	if err != nil { t.Fatal(err) }
+	if progress.Status != HostArgumentTransactionMutationBatchApplying || progress.Applying != 1 || progress.Missing != 1 {
+		t.Fatalf("applying progress=%+v; want one ambiguous Applying receipt", progress)
+	}
 	applied.State = HostArgumentTransactionMutationReceiptApplied
 	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, applied); err != nil { t.Fatal(err) }
 
