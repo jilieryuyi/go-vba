@@ -60,3 +60,56 @@ func TestMutationExecutorDoesNotReobserveTerminalConflict(t *testing.T) {
 		t.Fatalf("ApplyMutation calls = %d, want 0", adapter.applyCalls)
 	}
 }
+
+
+type cancelDuringMutationObservationAdapter struct {
+	state HostArgumentTransactionStateCondition
+	cancel context.CancelFunc
+	applyCalls int
+}
+
+func (a *cancelDuringMutationObservationAdapter) ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
+	a.cancel()
+	return a.state, nil
+}
+
+func (a *cancelDuringMutationObservationAdapter) ApplyMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) error {
+	a.applyCalls++
+	return nil
+}
+
+func TestMutationExecutorDoesNotApplyWhenContextIsCancelledDuringObservation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	request := newCoordinatorTestRequest(t, "mutation-executor-cancel-during-observe")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	after, _ := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	mutation := HostArgumentTransactionMutation{Sequence: 1, ExpectedBefore: &before, ExpectedAfter: &after}
+	applying := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := store.Save(context.Background(), request, applying); err != nil {
+		t.Fatal(err)
+	}
+
+	adapter := &cancelDuringMutationObservationAdapter{state: before, cancel: cancel}
+	receipt, err := ReconcileHostArgumentTransactionMutation(ctx, store, request, mutation, adapter)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("reconcile error = %v, want context.Canceled", err)
+	}
+	if adapter.applyCalls != 0 {
+		t.Fatalf("ApplyMutation calls = %d, want 0 after cancellation during Observe", adapter.applyCalls)
+	}
+	if receipt.State != HostArgumentTransactionMutationReceiptApplying {
+		t.Fatalf("returned receipt state = %q, want Applying", receipt.State)
+	}
+	stored, err := store.Load(context.Background(), request, mutation.Sequence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.State != HostArgumentTransactionMutationReceiptApplying {
+		t.Fatalf("durable receipt state = %q, want Applying for later recovery", stored.State)
+	}
+}
