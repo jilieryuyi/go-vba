@@ -159,3 +159,90 @@ func TestEvaluationContextCloseDrainsRecursiveClassTerminateGenerations(t *testi
 	}
 }
 
+// A terminator can create a new instance and then fail. The new instance is
+// outside the current teardown snapshot and must survive alongside the
+// original error; the next Close must finish it without rerunning the failed
+// instance's Class_Terminate callback.
+func TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminateError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminateCause := errors.New("terminator failed after constructing child")
+	var terminationCalls int
+	var spawnCalls int
+
+	if err := ctx.RegisterBuiltinFunction("SpawnChildThenFailTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		spawnCalls++
+		if spawnCalls == 1 {
+			if _, err := ctx.Evaluate(parseExpressionForContext("New ChildCreatedBeforeTerminateError")); err != nil {
+				return runtime.Empty(), err
+			}
+			return runtime.Empty(), terminateCause
+		}
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register spawn-and-fail callback: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("MarkTerminateErrorGeneration", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination marker: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ChildCreatedBeforeTerminateError",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("MarkTerminateErrorGeneration()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "SpawnerBeforeTerminateError",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("SpawnChildThenFailTermination()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register spawner class: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New SpawnerBeforeTerminateError")); err != nil {
+		t.Fatalf("construct spawner: %v", err)
+	}
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, terminateCause) {
+		t.Fatalf("first Close error = %v, want original terminator error", firstErr)
+	}
+	if ctx.closed || !ctx.closing {
+		t.Fatalf("context state after failed terminator: closed=%v closing=%v, want retryable", ctx.closed, ctx.closing)
+	}
+	if len(ctx.classInstances) != 1 || ctx.classInstances[0].className() != "ChildCreatedBeforeTerminateError" {
+		t.Fatalf("retained class instances after failed terminator = %d, want only spawned child", len(ctx.classInstances))
+	}
+	if terminationCalls != 0 {
+		t.Fatalf("child Class_Terminate ran during the original snapshot = %d, want 0", terminationCalls)
+	}
+	if spawnCalls != 1 {
+		t.Fatalf("spawn callback calls after first Close = %d, want 1", spawnCalls)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !ctx.closed || ctx.closing || len(ctx.classInstances) != 0 {
+		t.Fatalf("context state after retry: closed=%v closing=%v instances=%d",
+			ctx.closed, ctx.closing, len(ctx.classInstances))
+	}
+	if terminationCalls != 1 || spawnCalls != 1 {
+		t.Fatalf("termination/spawn calls after retry = %d/%d, want 1/1", terminationCalls, spawnCalls)
+	}
+}
+
