@@ -129,30 +129,41 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 	target := resolved.ExternalType
 	if target.Kind == typelib.KindCoClass {
 		defaultReference := target.DefaultInterfaceRef
-		if defaultReference != nil {
-			if strings.TrimSpace(defaultReference.Name) == "" {
-				return nil, fmt.Errorf("external default member resolution: CoClass %s has an empty default interface reference", target.Name)
-			}
-			if defaultReference.Library == nil {
-				var ok bool
-				target, ok = resolved.ExternalLibrary.FindType(defaultReference.Name)
-				if !ok {
-					return nil, fmt.Errorf("external default member resolution: CoClass %s references missing default interface %s in library %s",
-						resolved.ExternalType.Name, defaultReference.Name, resolved.ExternalLibrary.Name)
+		if defaultReference == nil && strings.TrimSpace(target.DefaultInterface) != "" {
+			defaultReference = &typelib.TypeReference{Name: target.DefaultInterface}
+		}
+		// Directly constructed Library snapshots may preserve IMPLTYPEFLAGS
+		// only in ImplementedInterfaces, without projecting convenience fields.
+		if defaultReference == nil {
+			for _, implemented := range target.ImplementedInterfaces {
+				if !implemented.Default {
+					continue
 				}
-			} else {
-				targetLibrary, target, err = p.resolveQualifiedExternalType(defaultReference.Library, defaultReference.Name)
-				if err != nil {
-					return nil, fmt.Errorf("external default member resolution: CoClass %s default interface %s: %w",
-						resolved.ExternalType.Name, defaultReference.Name, err)
+				if defaultReference != nil {
+					return nil, fmt.Errorf("external default member resolution: CoClass %s has multiple default implemented interfaces", target.Name)
 				}
+				reference := implemented.Reference
+				defaultReference = &reference
 			}
-		} else if strings.TrimSpace(target.DefaultInterface) != "" {
+		}
+		if defaultReference == nil {
+			return nil, fmt.Errorf("external default member resolution: CoClass %s does not declare a default interface", target.Name)
+		}
+		if strings.TrimSpace(defaultReference.Name) == "" {
+			return nil, fmt.Errorf("external default member resolution: CoClass %s has an empty default interface reference", target.Name)
+		}
+		if defaultReference.Library == nil {
 			var ok bool
-			target, ok = resolved.ExternalLibrary.FindType(target.DefaultInterface)
+			target, ok = resolved.ExternalLibrary.FindType(defaultReference.Name)
 			if !ok {
 				return nil, fmt.Errorf("external default member resolution: CoClass %s references missing default interface %s in library %s",
-					resolved.ExternalType.Name, resolved.ExternalType.DefaultInterface, resolved.ExternalLibrary.Name)
+					resolved.ExternalType.Name, defaultReference.Name, resolved.ExternalLibrary.Name)
+			}
+		} else {
+			targetLibrary, target, err = p.resolveQualifiedExternalType(defaultReference.Library, defaultReference.Name)
+			if err != nil {
+				return nil, fmt.Errorf("external default member resolution: CoClass %s default interface %s: %w",
+					resolved.ExternalType.Name, defaultReference.Name, err)
 			}
 		}
 	}
