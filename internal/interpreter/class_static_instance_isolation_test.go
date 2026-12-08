@@ -42,11 +42,11 @@ func TestClassMethodStaticLocalsAreIsolatedPerInstance(t *testing.T) {
 		expression string
 		want int64
 	}{
-		{"first.NextValue", 1},
-		{"first.NextValue", 2},
-		{"second.NextValue", 1},
-		{"first.NextValue", 3},
-		{"second.NextValue", 2},
+		{"first.NextValue()", 1},
+		{"first.NextValue()", 2},
+		{"second.NextValue()", 1},
+		{"first.NextValue()", 3},
+		{"second.NextValue()", 2},
 	} {
 		got, err := ctx.Evaluate(parseExpressionForContext(scenario.expression))
 		if err != nil {
