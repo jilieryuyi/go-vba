@@ -2235,3 +2235,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `44b3270e8e86dcff19ddf85628027cd2ba9f222c`.
 - No GitHub Actions workflow run was returned for this commit; tests remain unverified.
 - This simulates the server's temporary ByRef mutation; it does not itself invoke a native Windows IDispatch server.
+
+
+- Follow-up commit `b9ed8e3e442fc3655e056e5204e57893ffe652aa` adds `TestEnvironmentDispatchReferencePreservesDuplicateByRefAliasesThroughWriteBack`: two case-insensitive references to the same Environment cell occupy separate ByRef slots, are deduplicated to one Automation binding, and write back to the original variable.
