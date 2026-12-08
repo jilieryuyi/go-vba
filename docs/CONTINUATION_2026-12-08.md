@@ -25,3 +25,5 @@ This note supplements `DEVELOPMENT_STATUS.md`. It records the focused continuati
 2. Exercise cancellation and ambiguous outcomes at every durable boundary: manifest publication, receipt transition, Host Apply, and post-Apply observation.
 3. Add cross-process contention and crash-restart tests for the complete manifest + receipt + adapter workflow.
 4. Continue the language runtime work in parallel only after the recovery protocol's invariants are pinned down; do not rebuild the existing Go Office kernel. Office integration remains behind the Host Adapter.
+
+- Follow-up test assertion cleanup: compare the progress counters and receipt length explicitly (the progress struct contains a slice and is not comparable). Commits: `3ee9a690113721422076ae9a3aefda928b7a2421`, `52a81272b4ee7db6565dbc90ced1000522271edb`.
