@@ -1437,7 +1437,7 @@ func (l *batchDispatchReferenceLease) DispatchReferenceVersion(reference Dispatc
 	if !ok || candidate.domain != l.domain {
 		return 0, errors.New("reference belongs to another batch domain")
 	}
-	return candidate.revision, nil
+	return 0, nil
 }
 func (l *batchDispatchReferenceLease) WriteDispatchReference(reference DispatchReference, value Variant) error {
 	candidate, ok := reference.(*batchDispatchReference)
@@ -1471,20 +1471,14 @@ type crossSetBatchReference struct {
 	domain *crossSetBatchDomain
 	identity string
 	value *Variant
-	revision uint64
 }
 
 func (r *crossSetBatchReference) Read() (Variant, error) { return r.value.Clone(), nil }
 func (r *crossSetBatchReference) Write(value Variant) error {
 	*r.value = value.Clone()
-	r.revision++
 	return nil
 }
 func (r *crossSetBatchReference) DispatchReferenceIdentity() any { return r.identity }
-func (r *crossSetBatchReference) DispatchReferenceVersion() (uint64, error) { return r.revision, nil }
-func (r *crossSetBatchReference) ReadDispatchReferenceSnapshot() (Variant, uint64, error) {
-	return r.value.Clone(), r.revision, nil
-}
 func (r *crossSetBatchReference) DispatchReferenceWriteBatchIdentity() any { return r.domain.identity }
 func (r *crossSetBatchReference) DispatchReferenceWriteBatchOrder() uint64 { return r.domain.order }
 func (r *crossSetBatchReference) BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error) {
