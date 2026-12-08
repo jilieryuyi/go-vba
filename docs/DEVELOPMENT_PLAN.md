@@ -6494,3 +6494,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover Static creation followed by a returned error or panic, then audit cross-references between module Static and class-instance Static environments.
 - [ ] Execute focused/full Linux and Windows tests, race, vet, and gofmt on actual runners.
 
+## 2026-12-08 — module Static alias-safe reset
+
+- [x] Make per-module Static reset deterministic by sorting procedure keys.
+- [x] Make all-module Static reset deterministic by sorting module names and procedure keys.
+- [x] Close shared Environment pointers once per reset pass and preserve every alias when cleanup fails.
+- [x] Add regression tests for successful shared cleanup and failed cross-module shared cleanup with retry.
+- [ ] Test reentrant reset callbacks and actual VBA object references crossing module and class Static storage.
+- [ ] Run focused/full tests, gofmt, race, vet, and Windows native Automation on allocated CI runners.
+
