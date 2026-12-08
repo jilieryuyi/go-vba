@@ -2566,7 +2566,10 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 			group.value = value.Clone()
 			for _, aliasCell := range group.cells {
-				aliasCell.value = group.value.Clone()
+				// assignValue already advanced the initiating cell's revision;
+				// other aliases need their own revision advanced as their
+				// observable staged snapshot changes.
+				aliasCell.publishStagedAliasSnapshot(group.value, aliasCell != cell)
 			}
 			return nil
 		}
