@@ -1,3 +1,13 @@
+## Latest continuation — partial Begin handle Close panic
+
+- Added `TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics` in `internal/interpreter/host_procedure_transaction_test.go`.
+- Covers Begin returning a partial transaction handle plus error, first Close panicking, cleanup ownership being retained by EvaluationContext, and successful Close retry during context teardown. Confirms no Rollback, preserves Begin and Close panic causes, and leaves Host values unchanged.
+- Commit: `5872575680ea386ee96a3184eedea7efd52e5f73`; devlog: `docs/DEVLOG_2026-12-08_PARTIAL_BEGIN_CLOSE_PANIC.md`.
+- Workflow lookup returned no push run. No test pass is claimed.
+- Next: cover equivalent partial-handle cleanup on recoverable BeginOperation.
+
+---
+
 ## Latest continuation — array atomicity and concurrency contract tests
 
 - Expanded `internal/runtime/host_argument_transaction_contract_test.go` with a mutex-protected reference adapter, immutable Begin snapshots, array value+metadata atomicity, pre-stage metadata validation, Rollback clearing all staging, and concurrent Commit single-winner coverage.
