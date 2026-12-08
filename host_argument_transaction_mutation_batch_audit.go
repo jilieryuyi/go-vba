@@ -26,6 +26,7 @@ var ErrHostArgumentTransactionMutationBatchInconsistent = errors.New("govba: ope
 type HostArgumentTransactionMutationBatchAudit struct {
 	Resolution HostArgumentTransactionResolution
 	Progress HostArgumentTransactionMutationBatchProgress
+	RecoveryFencingEpoch uint64
 	Status HostArgumentTransactionMutationBatchAuditStatus
 	Findings []string
 }
@@ -72,6 +73,7 @@ func AuditHostArgumentTransactionMutationBatch(
 		Progress: progress,
 		Status: HostArgumentTransactionMutationBatchAuditConsistent,
 	}
+	for _, receipt := range progress.Receipts { if receipt.RecoveryFencingEpoch > audit.RecoveryFencingEpoch { audit.RecoveryFencingEpoch = receipt.RecoveryFencingEpoch } }
 	switch {
 	case progress.Status == HostArgumentTransactionMutationBatchConflict:
 		audit.Status = HostArgumentTransactionMutationBatchAuditConflict
