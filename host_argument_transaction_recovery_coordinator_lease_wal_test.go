@@ -99,8 +99,8 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 		if !errors.Is(hostWriteErr, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
 			t.Fatalf("stale Host write validation=%v; want stale epoch rejection", hostWriteErr)
 		}
-		if first.err == nil {
-			t.Fatal("delayed first owner should report that its superseded lease marker cannot be released")
+		if first.err != nil {
+			t.Fatalf("delayed first owner should converge on the durable successor commit: %v", first.err)
 		}
 		if first.resolution.State != HostArgumentTransactionResolutionCommitted ||
 			first.resolution.RecoveryFencingEpoch != 2 ||
