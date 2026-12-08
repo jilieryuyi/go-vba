@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Named default-member argument bridge (P10-2)
+
+- Added named default-member Runtime capabilities for Get, Let and Set, including an optional outcome-aware Set writer.
+- Named default-member l-value resolution now retains names and source order for Get/Let/Set. Ordinary expression calls such as `obj(column:=2, row:=3)` also route to the named default-member invoker.
+- Added public `govba` adapter methods bridging named default Get/Let/Set to `HostObject.InvokeDefaultMemberWithNamedArguments` and `HostObject.AssignDefaultPropertyWithNamedArguments`.
+- Regression coverage added for parsed named default-member Let/Set, ordinary named invocation, and the public adapter bridge.
+- Latest tracked plan count: 1901 completed / 3036 tasks = 62.62% checklist completion. This is not a VBA compatibility percentage.
+- CI run #16429 failed both Go 1.23 Linux and Windows jobs before exposing steps or logs (`steps=null`, `logs_url=null`). No compile/test pass is claimed.
+
+---
+
 ## 2026-12-08 progress refresh
 
 - Plan checklist: 1,895 completed / 3,029 registered tasks = 62.56% tracked-task completion.
