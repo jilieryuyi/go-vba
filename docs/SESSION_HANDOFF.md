@@ -1639,3 +1639,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
 - CI has not yet produced readable validation evidence for this commit. Do not claim the focused test or full suite passes until runner logs are available.
 - Next: use this argument-slot behavior in indexed Property Get/Let/Set cases and verify named argument source-order side effects are not reordered during evaluation.
+
+
+## CI runner investigation update (2026-12-08)
+
+- Actions runs #16571–#16574 all terminate both Linux and Windows jobs within roughly 1–2 seconds and expose empty `steps` arrays. The workflow definition itself has ordinary checkout, setup-go, gofmt, test, race/vet and diagnostic artifact steps; no source-level failure can be inferred from these runs.
+- Latest observed run #16574: `48064963226`, conclusion `failure`, no job steps. The new optional-middle regression is committed at `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
+- Treat CI as an infrastructure/runner-startup blocker until GitHub exposes job logs. Do not claim code passed or failed on its merits. Next session should retry workflow_dispatch or inspect repository Actions availability/runner status before making further speculative source changes.
