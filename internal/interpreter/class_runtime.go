@@ -199,7 +199,6 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		o.byRefRecoveryMu.Unlock()
 	}()
 
-	failed := make([]*hostByRefRecovery, 0, len(pending))
 	failures := make([]error, 0)
 	for _, item := range pending {
 		if item == nil { continue }
@@ -210,7 +209,6 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			item.status = HostByRefCompensationFailed
 			item.lastError = err.Error()
 			o.byRefRecoveryMu.Unlock()
-			failed = append(failed, item)
 			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
 		} else {
 			completed[item] = true
