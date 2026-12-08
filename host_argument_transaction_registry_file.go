@@ -337,5 +337,20 @@ func (r *FileHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumen
 	return resolution, nil
 }
 
+
+func (r *FileHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumentTransactionAsAbortedWithFencingEpoch(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, evidence HostArgumentTransactionAbortEvidence, fencingEpoch uint64) (HostArgumentTransactionResolution, error) {
+	if fencingEpoch == 0 { return HostArgumentTransactionResolution{}, fmt.Errorf("%w: positive fencing epoch is required", ErrInvalidHostArgumentTransaction) }
+	r.lock.Lock(); defer r.lock.Unlock()
+	if err := r.load(); err != nil { return HostArgumentTransactionResolution{}, err }
+	var resolution HostArgumentTransactionResolution
+	err := r.withMutation(func() error {
+		var err error
+		resolution, err = r.memory.ResolveUnknownHostArgumentTransactionAsAbortedWithFencingEpoch(domainIdentity, operationID, requestFingerprint, evidence, fencingEpoch)
+		return err
+	})
+	if err != nil { return resolution, err }
+	return resolution, nil
+}
+
 var _ HostArgumentTransactionOperationRegistry = (*FileHostArgumentTransactionOperationRegistry)(nil)
 var _ HostArgumentTransactionUnknownAbortResolver = (*FileHostArgumentTransactionOperationRegistry)(nil)
