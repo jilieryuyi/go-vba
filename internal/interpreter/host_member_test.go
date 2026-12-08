@@ -5850,3 +5850,72 @@ func TestHostDefaultMemberPartialByRefFailureGoToHandlerResumesNextAndPreservesE
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
+
+
+// A failed publication may have partially changed its destination. The
+// coordinator must therefore attempt to restore that destination as well as
+// every earlier committed destination, in reverse order, while leaving later
+// destinations untouched.
+func TestHostClassByRefWritebackCompensatesFailingDestinationAndEarlierWrites(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostByRefPartialCommit", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "UpdateAll",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+					{Name: "third", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = second + 1\nthird = third + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostByRefPartialCommit"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("class object = %T, want *classInstance", object) }
+
+	commitErr := errors.New("second destination rejected commit")
+	first := &failingHostArgumentReference{
+		identity: "first-location", value: runtime.Long(10),
+	}
+	second := &failingHostArgumentReference{
+		identity: "second-location", value: runtime.Long(20),
+		writeErrByCall: map[int]error{1: commitErr},
+	}
+	third := &failingHostArgumentReference{
+		identity: "third-location", value: runtime.Long(30),
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("UpdateAll", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+		{Name: "third", Value: runtime.Long(30), Reference: third},
+	})
+	if !errors.Is(err, commitErr) {
+		t.Fatalf("writeback error = %v, want second destination failure", err)
+	}
+	for name, ref := range map[string]*failingHostArgumentReference{
+		"first": first, "second": second, "third": third,
+	} {
+		if ref.writes != map[string]int{"first": 2, "second": 2, "third": 0}[name] {
+			t.Errorf("%s writes = %d, want %d", name, ref.writes, map[string]int{"first": 2, "second": 2, "third": 0}[name])
+		}
+	}
+	for name, ref, want := range []struct {
+		name string
+		ref *failingHostArgumentReference
+		want int64
+	}{{"first", first, 10}, {"second", second, 20}, {"third", third, 30}} {
+		got, valueErr := ref.value.Int64()
+		if valueErr != nil || got != want {
+			t.Errorf("%s after compensation = %d (%v), want %d", name, got, valueErr, want)
+		}
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
