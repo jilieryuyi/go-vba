@@ -1422,3 +1422,85 @@ func TestEvaluationContextEnumeratorAndTransactionCleanupRequeueHostPhase(t *tes
 		})
 	}
 }
+
+func TestEvaluationContextClassTerminateDefersLaterCleanupAfterRequeuingHostWork(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var order []string
+	if err := ctx.RegisterBuiltinFunction("QueueHostCleanupFromTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		order = append(order, "class-terminate")
+		ctx.retainPendingHostLeaseCleanup(func() error {
+			order = append(order, "host-retry")
+			return nil
+		})
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ReentrantTerminateClass",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("QueueHostCleanupFromTerminate()"),
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ReentrantTerminateClass"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+
+	variantOwner := &lifecycleCleanupOwner{
+		onRelease: func() error {
+			order = append(order, "variant-release")
+			return nil
+		},
+	}
+	ownedVariant, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(variantOwner))
+	if err != nil {
+		t.Fatalf("retain Variant cleanup: %v", err)
+	}
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, ownedVariant)
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close error = %v, want Host cleanup pending after Class_Terminate", err)
+	}
+	if len(order) != 1 || order[0] != "class-terminate" {
+		t.Fatalf("first teardown order = %v, want only Class_Terminate", order)
+	}
+	if !instance.disposed || len(ctx.classInstances) != 0 {
+		t.Fatal("Class instance should be disposed before the newly queued Host obligation is observed")
+	}
+	if variantOwner.releases != 0 || len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("later Variant cleanup ran too early: releases=%d pending=%d", variantOwner.releases, len(ctx.pendingVariantCleanup))
+	}
+	if ctx.closed || ctx.rootVariables != nil && ctx.rootVariables.closed {
+		t.Fatal("context/project environment closed while Class_Terminate's Host cleanup remained pending")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	want := []string{"class-terminate", "host-retry", "variant-release"}
+	if len(order) != len(want) {
+		t.Fatalf("final teardown order = %v, want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("final teardown order = %v, want %v", order, want)
+		}
+	}
+	if variantOwner.releases != 1 || !ctx.closed {
+		t.Fatalf("final state: Variant releases=%d context.closed=%v", variantOwner.releases, ctx.closed)
+	}
+}
+
