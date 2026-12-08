@@ -1,3 +1,14 @@
+## Latest continuation — all accessor kinds covered for nested Optional ByRef forwarding
+
+- Added Get test: `internal/interpreter/property_get_optional_byref_nested_forwarding_test.go` (commit `ab94d7a8ca9484e01f3a59f198875d33b6b0f114`).
+- Added Set test: `internal/interpreter/property_set_optional_byref_nested_forwarding_test.go` (commit `55f0f2934a73f6f81a5791811fa5c629004ce1f3`).
+- Together with the Let test, these cover omitted default local storage and supplied caller-variable aliasing through nested ByRef forwarding for Get/Let/Set, including frame cleanup assertions.
+- Devlog: `docs/DEVLOG_2026-12-08_GET_SET_NESTED_BYREF_FORWARDING.md`.
+- Tests are not compiled/run; Actions currently exposes no job steps/logs.
+- Next: inspect and test default-expression declaration scope and side-effect evaluation order; then nested error-path cleanup.
+
+---
+
 ## Latest continuation — nested ByRef forwarding
 
 - Added `internal/interpreter/property_let_optional_byref_nested_forwarding_test.go`.
