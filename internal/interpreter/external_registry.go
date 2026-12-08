@@ -501,9 +501,12 @@ type externalObjectIdentityKey struct {
 	identity string
 }
 
+// externalPointerObjectIdentityKey retains the actual Host pointer instead
+// of only its numeric address. The revision registry can outlive an individual
+// proxy cell; retaining the receiver prevents allocator address reuse from
+// making a later, unrelated Host object inherit the old object's revision.
 type externalPointerObjectIdentityKey struct {
-	typeOf reflect.Type
-	pointer uintptr
+	object runtime.Object
 }
 
 type externalPropertyReferenceKey struct {
@@ -672,7 +675,7 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	// by object identity. Only a non-nil pointer to a non-zero-sized value gives
 	// us an unambiguous native receiver identity.
 	if value.Kind() == reflect.Ptr && !value.IsNil() && value.Type().Elem().Size() != 0 {
-		receiver = externalPointerObjectIdentityKey{typeOf: value.Type(), pointer: value.Pointer()}
+		receiver = externalPointerObjectIdentityKey{object: object}
 	} else {
 		// Value-backed, non-comparable, nil-pointer, and zero-sized receivers
 		// must opt in with a stable identity supplied by the Host adapter.
