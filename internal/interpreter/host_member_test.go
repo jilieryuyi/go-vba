@@ -2973,6 +2973,14 @@ func (o *namedIndexedOutcomeHostObject) ReadMemberWithNamedArguments(name string
 	o.readCalls++
 	return o.value.Clone(), append([]runtime.NamedArgument(nil), arguments...), nil
 }
+func (o *namedIndexedOutcomeHostObject) LetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
+	if !strings.EqualFold(name, "Item") { return fmt.Errorf("unknown member %s", name) }
+	o.writeCalls++
+	o.lastArguments = append([]runtime.NamedArgument(nil), arguments...)
+	o.value = value.Clone()
+	return nil
+}
+
 func (o *namedIndexedOutcomeHostObject) SetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
 	_, err := o.SetMemberWithNamedArgumentsWithOutcome(name, arguments, value)
 	return err
@@ -2998,4 +3006,18 @@ func TestParsedNamedIndexedHostPropertySetPreservesArgumentNamesAndOutcome(t *te
 	if host.value.Kind() != runtime.NothingKind { t.Fatalf("published value kind = %s, want Nothing", host.value.Kind()) }
 	if closeErr := ctx.Close(); closeErr != nil { t.Fatal(closeErr) }
 	if closeErr := runtime.CloseOwnedObjectReferences(host.value); closeErr != nil { t.Fatal(closeErr) }
+}
+
+
+func TestParsedNamedIndexedHostPropertyLetPreservesArgumentNames(t *testing.T) {
+	host := &namedIndexedOutcomeHostObject{value: runtime.Long(1)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("obj.Item(Index:=3) = 42")); err != nil { t.Fatal(err) }
+	if host.readCalls != 1 || host.writeCalls != 1 { t.Fatalf("named Get/Let calls = %d/%d, want 1/1", host.readCalls, host.writeCalls) }
+	if len(host.lastArguments) != 1 || !strings.EqualFold(host.lastArguments[0].Name, "Index") { t.Fatalf("named index arguments = %#v", host.lastArguments) }
+	if index, err := host.lastArguments[0].Value.Int64(); err != nil || index != 3 { t.Fatalf("named index value = %v, %v; want 3", index, err) }
+	if value, err := host.value.Int64(); err != nil || value != 42 { t.Fatalf("published value = %v, %v; want 42", value, err) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
