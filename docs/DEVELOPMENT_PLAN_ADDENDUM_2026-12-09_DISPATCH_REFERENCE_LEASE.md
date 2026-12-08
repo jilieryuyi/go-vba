@@ -3,7 +3,9 @@
 - [x] Connect Environment-backed dispatch references to the optional write-lease capability.
 - [x] Fence Environment.Close against active dispatch write leases without blocking reentrant Host callbacks.
 - [x] Route direct DispatchReference.Write through the same lease path and add lifecycle regression tests.
-- [ ] Add per-cell revision tracking and atomic value/revision snapshots across every supported write path.
+- [x] Add per-cell monotonic revision tracking to the variable assignment path and atomic dispatch value/revision snapshots.
+- [x] Recheck the captured revision under the exclusive Environment dispatch write lease before publishing.
+- [ ] Extend revision guarantees to every direct/proxy storage mutation path and establish general Environment concurrency semantics.
 - [ ] Extend lease coverage to proxy l-values and validate native adapter conformance under concurrent invalidation.
 - [ ] Run focused Windows/amd64 tests and complete Go 1.23 Linux/Windows suites on functioning runners.
 
