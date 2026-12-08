@@ -1575,6 +1575,7 @@ func TestProjectAnalysisResolvesQualifiedTypeInsteadOfSameNamedLocalType(t *test
 			&ast.UserTypeDeclaration{Access: ast.PrivateAccess, Name: "Point"},
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
 				{Name: "RemotePoint", Type: &ast.TypeReference{Name: "Point", ProjectAliases: []string{"LibAlias"}}},
+				{Name: "RemotePoints", Type: &ast.TypeReference{Name: "Point", ProjectAliases: []string{"LibAlias"}}, IsArray: true},
 			}},
 		},
 	}, "Main.bas")
@@ -1585,6 +1586,9 @@ func TestProjectAnalysisResolvesQualifiedTypeInsteadOfSameNamedLocalType(t *test
 	analysis, err := AnalyzeProjectSemantics(consumer)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(analysis.Diagnostics) != 0 {
+		t.Fatalf("unexpected diagnostics for qualified scalar and dynamic array declarations: %#v", analysis.Diagnostics)
 	}
 	local, err := analysis.ResolveTypeReference("Main", &ast.TypeReference{Name: "Point"})
 	if err != nil {
