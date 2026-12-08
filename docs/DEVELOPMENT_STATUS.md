@@ -16488,3 +16488,16 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test: `internal/runtime/automation_invoke_windows_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_EXCEPINFO_PARTIAL_COPY.md`.
 - CI validation pending; no test pass is claimed.
+
+## 2026-12-08 continuation — puArgErr parameter diagnostics
+
+- [x] Attach resolved raw DISPPARAMS argument metadata to AutomationExceptionInfo.
+- [x] Integrate metadata resolution into the Windows IDispatch::Invoke failure path.
+- [x] Preserve original HRESULT/SCODE, VBA error classification, and server Description.
+- [x] Reject out-of-range puArgErr indices without guessing formal parameter positions.
+- [x] Add platform-neutral regression tests for enrichment and failure cases.
+- [ ] Run gofmt, focused runtime tests, Windows/amd64 native tests, full `go test ./...`, race, and vet when runners are available.
+- Implementation: `internal/runtime/automation_exception.go`, `internal/runtime/automation_invoke_windows.go`.
+- Tests: `internal/runtime/automation_exception_test.go`, `internal/runtime/automation_invoke_windows_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_PUARGERR_DIAGNOSTICS.md`.
+- CI validation pending; no test pass is claimed.
