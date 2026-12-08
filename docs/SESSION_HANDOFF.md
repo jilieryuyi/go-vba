@@ -1,3 +1,9 @@
+### CI observation after Property Let Optional Variant test
+
+- Push run `48008729365` for test commit `010e9c4b75ba83d49ff23a6581ba41b25a237bdf` failed on both Go 1.23 jobs.
+- Both jobs returned zero execution steps; both log downloads returned BlobNotFound. This is still no compiler or test diagnostic and does not establish a source failure or a pass.
+- The new Property Let test remains unverified until an actual runner executes it.
+
 ## Latest continuation — Property Let Optional ByRef Variant Missing state
 
 - Added `internal/interpreter/property_let_optional_byref_variant_missing_test.go` to verify omitted and named-omitted Optional Variant ByRef arguments remain Missing through Property Let dispatch, while explicit Empty and Nothing do not.
