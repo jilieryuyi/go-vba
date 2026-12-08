@@ -486,51 +486,128 @@ func (r *internalHostArgumentReference) Write(value Value) error {
 	return r.reference.Write(value.inner.Clone())
 }
 
-type internalHostArgumentCapabilities interface {
+type internalHostArgumentIdentityAdapter struct {
 	HostArgumentReference
-	HostArgumentReferenceIdentity
-	HostArgumentLease
-	VersionedHostArgumentReference
+	identity runtime.ArgumentReferenceIdentity
+}
+func (r *internalHostArgumentIdentityAdapter) ArgumentReferenceIdentity() string {
+	return r.identity.ArgumentReferenceIdentity()
 }
 
-type internalHostArgumentCapabilityAdapter struct {
+type internalHostArgumentLeaseAdapter struct {
+	HostArgumentReference
+	lease runtime.ArgumentReferenceLease
+}
+func (r *internalHostArgumentLeaseAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+type internalHostArgumentVersionedAdapter struct {
+	HostArgumentReference
+	versioned runtime.VersionedArgumentReference
+}
+func (r *internalHostArgumentVersionedAdapter) ReadWithVersion() (Value, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return Value{}, version, err }
+	return Value{inner: value.Clone()}, version, nil
+}
+func (r *internalHostArgumentVersionedAdapter) CompareAndWrite(expected string, value Value) (string, error) {
+	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
+}
+
+type internalHostArgumentIdentityLeaseAdapter struct {
+	HostArgumentReference
+	identity runtime.ArgumentReferenceIdentity
+	lease runtime.ArgumentReferenceLease
+}
+func (r *internalHostArgumentIdentityLeaseAdapter) ArgumentReferenceIdentity() string {
+	return r.identity.ArgumentReferenceIdentity()
+}
+func (r *internalHostArgumentIdentityLeaseAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+
+type internalHostArgumentIdentityVersionedAdapter struct {
+	HostArgumentReference
+	identity runtime.ArgumentReferenceIdentity
+	versioned runtime.VersionedArgumentReference
+}
+func (r *internalHostArgumentIdentityVersionedAdapter) ArgumentReferenceIdentity() string {
+	return r.identity.ArgumentReferenceIdentity()
+}
+func (r *internalHostArgumentIdentityVersionedAdapter) ReadWithVersion() (Value, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return Value{}, version, err }
+	return Value{inner: value.Clone()}, version, nil
+}
+func (r *internalHostArgumentIdentityVersionedAdapter) CompareAndWrite(expected string, value Value) (string, error) {
+	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
+}
+
+type internalHostArgumentLeaseVersionedAdapter struct {
+	HostArgumentReference
+	lease runtime.ArgumentReferenceLease
+	versioned runtime.VersionedArgumentReference
+}
+func (r *internalHostArgumentLeaseVersionedAdapter) AcquireArgumentLease() (func() error, error) {
+	return r.lease.AcquireArgumentLease()
+}
+func (r *internalHostArgumentLeaseVersionedAdapter) ReadWithVersion() (Value, string, error) {
+	value, version, err := r.versioned.ReadWithVersion()
+	if err != nil { return Value{}, version, err }
+	return Value{inner: value.Clone()}, version, nil
+}
+func (r *internalHostArgumentLeaseVersionedAdapter) CompareAndWrite(expected string, value Value) (string, error) {
+	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
+}
+
+type internalHostArgumentAllCapabilitiesAdapter struct {
 	HostArgumentReference
 	identity runtime.ArgumentReferenceIdentity
 	lease runtime.ArgumentReferenceLease
 	versioned runtime.VersionedArgumentReference
 }
-
-func (r *internalHostArgumentCapabilityAdapter) ArgumentReferenceIdentity() string {
+func (r *internalHostArgumentAllCapabilitiesAdapter) ArgumentReferenceIdentity() string {
 	return r.identity.ArgumentReferenceIdentity()
 }
-func (r *internalHostArgumentCapabilityAdapter) AcquireArgumentLease() (func() error, error) {
+func (r *internalHostArgumentAllCapabilitiesAdapter) AcquireArgumentLease() (func() error, error) {
 	return r.lease.AcquireArgumentLease()
 }
-func (r *internalHostArgumentCapabilityAdapter) ReadWithVersion() (Value, string, error) {
+func (r *internalHostArgumentAllCapabilitiesAdapter) ReadWithVersion() (Value, string, error) {
 	value, version, err := r.versioned.ReadWithVersion()
 	if err != nil { return Value{}, version, err }
 	return Value{inner: value.Clone()}, version, nil
 }
-func (r *internalHostArgumentCapabilityAdapter) CompareAndWrite(expectedVersion string, value Value) (string, error) {
-	return r.versioned.CompareAndWrite(expectedVersion, value.inner.Clone())
+func (r *internalHostArgumentAllCapabilitiesAdapter) CompareAndWrite(expected string, value Value) (string, error) {
+	return r.versioned.CompareAndWrite(expected, value.inner.Clone())
 }
 
-// publicArgumentReference exposes the complete scalar-reference capability
-// set when the runtime reference implements it. Partial capability sets are
-// deliberately not advertised until a composition preserving arbitrary subsets
-// can be provided without falsely claiming unsupported guarantees.
+// publicArgumentReference preserves every optional scalar capability subset.
+// Dedicated adapter types avoid nested interface wrappers masking capabilities
+// that were already exposed by an earlier wrapper.
 func publicArgumentReference(reference runtime.ArgumentReference) HostArgumentReference {
-	base := &internalHostArgumentReference{reference: reference}
+	base := HostArgumentReference(&internalHostArgumentReference{reference: reference})
 	identity, hasIdentity := reference.(runtime.ArgumentReferenceIdentity)
 	lease, hasLease := reference.(runtime.ArgumentReferenceLease)
 	versioned, hasVersioned := reference.(runtime.VersionedArgumentReference)
-	if hasIdentity && hasLease && hasVersioned {
-		return &internalHostArgumentCapabilityAdapter{
-			HostArgumentReference: base,
-			identity: identity, lease: lease, versioned: versioned,
-		}
+	switch {
+	case hasIdentity && hasLease && hasVersioned:
+		return &internalHostArgumentAllCapabilitiesAdapter{HostArgumentReference: base, identity: identity, lease: lease, versioned: versioned}
+	case hasIdentity && hasLease:
+		return &internalHostArgumentIdentityLeaseAdapter{HostArgumentReference: base, identity: identity, lease: lease}
+	case hasIdentity && hasVersioned:
+		return &internalHostArgumentIdentityVersionedAdapter{HostArgumentReference: base, identity: identity, versioned: versioned}
+	case hasLease && hasVersioned:
+		return &internalHostArgumentLeaseVersionedAdapter{HostArgumentReference: base, lease: lease, versioned: versioned}
+	case hasIdentity:
+		return &internalHostArgumentIdentityAdapter{HostArgumentReference: base, identity: identity}
+	case hasLease:
+		return &internalHostArgumentLeaseAdapter{HostArgumentReference: base, lease: lease}
+	case hasVersioned:
+		return &internalHostArgumentVersionedAdapter{HostArgumentReference: base, versioned: versioned}
+	default:
+		return base
 	}
-	return base
 }
 
 func publicAssignmentKind(kind ast.AssignmentKind) (AssignmentKind, error) {
