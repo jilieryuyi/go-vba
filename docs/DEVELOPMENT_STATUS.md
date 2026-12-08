@@ -17993,3 +17993,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Verified the imported metadata survives request construction: library/type/member/DISPID, invoke kind, parameter order, Missing/default metadata, final property-value marker, and object identity.
 - Commit: `5926c85ad4ef41089e99503b0c86a3690fea19f7`.
 - This does not claim native COM execution. Actions runner startup failures remain unresolved.
+
+
+## 2026-12-08 continuation — VBA-to-Dispatch indexed Property Set
+
+- Added an interpreter-level test that executes actual VBA source for an indexed external Property Set with named indices in reverse source order and an omitted middle Optional parameter.
+- Verifies the registered typelib signature reaches one PropertyPutRef dispatch in declaration order, including Missing/default metadata, DISPID_PROPERTYPUT value marking, and the assigned object's identity.
+- Commit: `08278855ea7d3873e1c79744d1cabb6ca2ccc652`.
+- The test is committed but not yet verified by execution; Actions currently terminate before test steps.
