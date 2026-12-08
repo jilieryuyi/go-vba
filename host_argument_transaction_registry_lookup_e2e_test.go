@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"reflect"
 	"sync"
@@ -214,5 +215,28 @@ func TestWALRegistryConcurrentDuplicateReservationHasSingleWinner(t *testing.T) 
 	}
 	if persisted.State != HostArgumentTransactionResolutionPrepared {
 		t.Fatalf("persisted state = %+v, want Prepared", persisted.State)
+	}
+
+	// Reusing an operation ID for a different request must never be treated
+	// as an idempotent retry. The original durable reservation must remain intact.
+	conflictingRequest, err := NewHostArgumentTransactionOperationRequest(id, HostArgumentTransactionFingerprintInput{
+		CoordinatorIdentity: "excel-adapter",
+		DomainIdentity:      "workbook-concurrency-test",
+		OperationKind:       "invoke",
+		Locations:           []HostArgumentLocation{location},
+		Metadata:            []byte("module=Module1;procedure=DeleteWorkbook"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := conflictingRequest.Reserve(registry); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("Reserve with reused ID and different request = %v, want fingerprint mismatch", err)
+	}
+	unchanged, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(unchanged, persisted) {
+		t.Fatalf("conflicting retry mutated original reservation: before=%+v after=%+v", persisted, unchanged)
 	}
 }
