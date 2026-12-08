@@ -4529,3 +4529,65 @@ func TestRegisteredExternalIndexedPropertySetPreservesOptionalMiddleAndNamedIndi
 	if gotObject != assignedObject { t.Fatalf("rhs object identity = %p, want %p", gotObject, assignedObject) }
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+type countingNestedMemberHost struct {
+	members map[string]runtime.Variant
+	reads   map[string]int
+}
+
+func (host *countingNestedMemberHost) ReadMember(name string) (runtime.Variant, error) {
+	if host.reads == nil { host.reads = make(map[string]int) }
+	key := strings.ToLower(name)
+	host.reads[key]++
+	value, ok := host.members[key]
+	if !ok { return runtime.Variant{}, fmt.Errorf("unknown nested member %s", name) }
+	return value.Clone(), nil
+}
+
+func (host *countingNestedMemberHost) LetMember(name string, value runtime.Variant) error {
+	if host.members == nil { host.members = make(map[string]runtime.Variant) }
+	host.members[strings.ToLower(name)] = value.Clone()
+	return nil
+}
+
+func (host *countingNestedMemberHost) SetMember(name string, value runtime.Variant) error {
+	if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
+		return fmt.Errorf("Set requires object reference")
+	}
+	return host.LetMember(name, value)
+}
+
+func TestRegisteredExternalPropertySetEvaluatesNestedReceiverGettersExactlyOnce(t *testing.T) {
+	dispatchHost := &propertyDispatchHost{}
+	middle := &countingNestedMemberHost{members: map[string]runtime.Variant{
+		"child": runtime.ObjectValue(dispatchHost),
+	}}
+	root := &countingNestedMemberHost{members: map[string]runtime.Variant{
+		"child": runtime.ObjectValue(middle),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	symbol := propertySymbol(typelib.InvokePropertyPutRef,
+		typelib.Parameter{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+	)
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("root", runtime.ObjectValue(root)); err != nil { t.Fatal(err) }
+	assigned := &testHostObject{}
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(assigned)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("Set root.Child.Child.Item = child")); err != nil {
+		t.Fatalf("execute nested receiver Property Set: %v", err)
+	}
+	if root.reads["child"] != 1 || middle.reads["child"] != 1 {
+		t.Fatalf("nested receiver getters evaluated more than once: root=%d middle=%d", root.reads["child"], middle.reads["child"])
+	}
+	if len(dispatchHost.requests) != 1 || dispatchHost.requests[0].InvokeKind != runtime.DispatchInvokePropertyPutRef {
+		t.Fatalf("nested PropertyPutRef dispatches = %+v, want exactly one PropertyPutRef", dispatchHost.requests)
+	}
+	if !dispatchHost.requests[0].Arguments[0].IsPropertyValue {
+		t.Fatalf("nested PropertyPutRef value slot missing property-value marker: %+v", dispatchHost.requests[0].Arguments[0])
+	}
+	got, err := dispatchHost.requests[0].Arguments[0].Value.Object()
+	if err != nil { t.Fatalf("read assigned object: %v", err) }
+	if got != assigned { t.Fatalf("assigned object identity = %p, want %p", got, assigned) }
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
