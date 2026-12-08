@@ -1,3 +1,15 @@
+## Follow-up correction — caller declaration type
+
+- Corrected the new caller module in `class_interface_property_byref_writeback_test.go` to use `[]ast.Declaration`, matching `ast.Module.Declarations`; the first test commit used the wrong slice element type.
+- Fix commit: `b3ce6786`. The test remains unexecuted locally.
+
+## CI result — nested property ByRef error unwind
+
+- Workflow #15934 for test commit `dd9d76ba` completed with failures in Go 1.23 and Windows native Automation.
+- Both jobs again returned empty step summaries and no per-job log URLs. Root cause remains unknown; do not attribute the failure to source changes without logs.
+- The declaration-type correction was pushed separately; inspect its workflow before considering validation status.
+
+---
 ## Latest continuation — nested interface Property Get ByRef error unwind
 
 - Extended `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter` in `internal/interpreter/class_interface_property_byref_writeback_test.go` beyond the success path.
