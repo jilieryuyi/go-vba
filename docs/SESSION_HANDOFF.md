@@ -1646,3 +1646,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions runs #16571–#16574 all terminate both Linux and Windows jobs within roughly 1–2 seconds and expose empty `steps` arrays. The workflow definition itself has ordinary checkout, setup-go, gofmt, test, race/vet and diagnostic artifact steps; no source-level failure can be inferred from these runs.
 - Latest observed run #16574: `48064963226`, conclusion `failure`, no job steps. The new optional-middle regression is committed at `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
 - Treat CI as an infrastructure/runner-startup blocker until GitHub exposes job logs. Do not claim code passed or failed on its merits. Next session should retry workflow_dispatch or inspect repository Actions availability/runner status before making further speculative source changes.
+
+
+## Latest continuation — indexed Property with omitted middle Optional index (2026-12-08)
+
+- Added `TestIndexedPropertyOptionalMiddleArgumentMapsLaterNamedIndex` in `internal/interpreter/host_member_test.go`.
+- The registered Automation property signature is `row, layer Optional (default 17), column` (and Property Put adds `rhs`). Property Get and Put calls supply `column:=...` before `row:=...`, omitting `layer`.
+- The regression asserts named index expressions execute exactly once in source order, while dispatch slots are emitted in type-library signature order; the omitted middle slot remains Missing and retains default 17; the Put RHS and Get result are preserved.
+- Commit: `36fc77de0b5050d8a94c425022da7a744b99be26`.
+- Validation is pending: Actions runner startup failures have not yet yielded test logs. No local Go test execution is claimed.
+- Next: cover indexed Property Set/PutRef with Optional index slots, then exercise nested receiver chains and ByRef alias identity.
