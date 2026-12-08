@@ -1,3 +1,11 @@
+## P10-3 continuation — default-member member/index l-value ByRef forwarding
+
+- Extended `evaluateDefaultMemberArguments` to resolve explicit `MemberExpression` and `IndexExpression` arguments as l-values, read them once, and forward a live argument reference unless the target is constant.
+- Added `TestHostDefaultMemberInvocationForwardsMemberPropertyByRefReference`: a Host default member writes through a ByRef argument supplied as `source.Value`; the test verifies the source property is updated through its assignment path.
+- Arbitrary `CallExpression` values intentionally remain value-only because speculative l-value resolution could execute a function twice. A future signature-aware resolver can safely distinguish indexed properties from ordinary function calls.
+- Implementation commits: `3b1b175677989cd3725acdfce77ac30ec89732e8`, `72b6c2235f95b2124d02356f3994d254051c9614`; test commit: `835022bc7ad6ccde8c9d07c36b4810c0d4ef2b68`; devlog commit: `7ef681ac927680421417fe6782ddf1dfbe285c0e`.
+- Validation pending until Go 1.23 CI jobs execute on allocated runners.
+
 ## CI status — latest multi-index ByRef regression
 
 - Workflow run #16467 (ID `48054170365`) for handoff commit `e0f26c59eda703cf33216e391ea39ee6b302d74b` completed with both Go 1.23 jobs failing before execution.
