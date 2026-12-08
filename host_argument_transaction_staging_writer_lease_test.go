@@ -57,9 +57,12 @@ func TestFileStagingStoreRejectsConcurrentProcessWriter(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	waited := false
 	defer func() {
 		_ = os.WriteFile(release, []byte("release"), 0600)
-		_ = cmd.Wait()
+		if !waited {
+			_ = cmd.Wait()
+		}
 	}()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -81,6 +84,7 @@ func TestFileStagingStoreRejectsConcurrentProcessWriter(t *testing.T) {
 	if err := cmd.Wait(); err != nil {
 		t.Fatalf("child process release: %v", err)
 	}
+	waited = true
 	if err := store.Save(context.Background(), request, []byte("payload")); err != nil {
 		t.Fatalf("Save after child released lease: %v", err)
 	}
