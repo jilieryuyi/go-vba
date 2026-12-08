@@ -4480,3 +4480,52 @@ func TestExternalIndexedPropertyReferenceIdentityTracksReceiverAndIndices(t *tes
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+func TestRegisteredExternalIndexedPropertySetPreservesOptionalMiddleAndNamedIndices(t *testing.T) {
+	host := &propertyDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	symbol := propertySymbol(typelib.InvokePropertyPutRef,
+		typelib.Parameter{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+		typelib.Parameter{Name: "layer", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(17)},
+		typelib.Parameter{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+		typelib.Parameter{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+	)
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	assignedObject := &testHostObject{}
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(assignedObject)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("Set obj.Item(column:=40, row:=10) = child")); err != nil {
+		t.Fatalf("execute indexed external Property Set with omitted middle Optional: %v", err)
+	}
+	if len(host.requests) != 1 { t.Fatalf("got %d dispatch requests, want 1", len(host.requests)) }
+	request := host.requests[0]
+	if request.InvokeKind != runtime.DispatchInvokePropertyPutRef || request.MemberName != "Item" {
+		t.Fatalf("dispatch = %+v, want Item PropertyPutRef", request)
+	}
+	if len(request.Arguments) != 4 { t.Fatalf("dispatch slots = %d, want 4: %+v", len(request.Arguments), request.Arguments) }
+	for i, name := range []string{"row", "layer", "column", "rhs"} {
+		if request.Arguments[i].Name != name { t.Errorf("slot %d name = %q, want %q", i, request.Arguments[i].Name, name) }
+	}
+	if got, err := request.Arguments[0].Value.Int64(); err != nil || got != 10 {
+		t.Errorf("row slot = %v (%v), want 10", request.Arguments[0].Value, err)
+	}
+	middle := request.Arguments[1]
+	if !middle.Missing || middle.Value.Kind() != runtime.MissingKind || !middle.Optional || !middle.HasDefault {
+		t.Fatalf("middle Optional slot = %+v, want Missing with default metadata", middle)
+	}
+	if got, err := middle.Default.Int64(); err != nil || got != 17 {
+		t.Fatalf("middle Optional default = %v (%v), want 17", middle.Default, err)
+	}
+	if got, err := request.Arguments[2].Value.Int64(); err != nil || got != 40 {
+		t.Errorf("column slot = %v (%v), want 40", request.Arguments[2].Value, err)
+	}
+	valueSlot := request.Arguments[3]
+	if !valueSlot.IsPropertyValue || valueSlot.Missing {
+		t.Fatalf("rhs slot = %+v, want DISPID_PROPERTYPUT value", valueSlot)
+	}
+	gotObject, err := valueSlot.Value.Object()
+	if err != nil { t.Fatalf("read rhs object: %v", err) }
+	if gotObject != assignedObject { t.Fatalf("rhs object identity = %p, want %p", gotObject, assignedObject) }
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
