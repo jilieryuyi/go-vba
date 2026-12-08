@@ -217,6 +217,47 @@ func (r *testAdvancedRuntimeArgumentReference) CompareAndWrite(expected string, 
 	return "v2", nil
 }
 
+type testRuntimeIdentityOnlyReference struct { runtime.ArgumentReference }
+func (*testRuntimeIdentityOnlyReference) ArgumentReferenceIdentity() string { return "identity-only" }
+
+type testRuntimeLeaseOnlyReference struct { runtime.ArgumentReference }
+func (*testRuntimeLeaseOnlyReference) AcquireArgumentLease() (func() error, error) { return func() error { return nil }, nil }
+
+type testRuntimeVersionOnlyReference struct { runtime.ArgumentReference }
+func (*testRuntimeVersionOnlyReference) ReadWithVersion() (runtime.Variant, string, error) { return Long(1).inner, "v1", nil }
+func (*testRuntimeVersionOnlyReference) CompareAndWrite(string, runtime.Variant) (string, error) { return "v2", nil }
+
+type testRuntimeIdentityLeaseReference struct {
+	runtime.ArgumentReference
+}
+func (*testRuntimeIdentityLeaseReference) ArgumentReferenceIdentity() string { return "identity-lease" }
+func (*testRuntimeIdentityLeaseReference) AcquireArgumentLease() (func() error, error) { return func() error { return nil }, nil }
+
+func TestPublicArgumentReferencePreservesPartialCapabilitySets(t *testing.T) {
+	cases := []struct {
+		name string
+		reference runtime.ArgumentReference
+		identity, lease, versioned bool
+	}{
+		{"identity-only", &testRuntimeIdentityOnlyReference{}, true, false, false},
+		{"lease-only", &testRuntimeLeaseOnlyReference{}, false, true, false},
+		{"versioned-only", &testRuntimeVersionOnlyReference{}, false, false, true},
+		{"identity-and-lease", &testRuntimeIdentityLeaseReference{}, true, true, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := publicArgumentReference(tc.reference)
+			_, hasIdentity := got.(HostArgumentReferenceIdentity)
+			_, hasLease := got.(HostArgumentLease)
+			_, hasVersioned := got.(VersionedHostArgumentReference)
+			if hasIdentity != tc.identity || hasLease != tc.lease || hasVersioned != tc.versioned {
+				t.Fatalf("capabilities=(identity:%v lease:%v versioned:%v), want (%v,%v,%v)",
+					hasIdentity, hasLease, hasVersioned, tc.identity, tc.lease, tc.versioned)
+			}
+		})
+	}
+}
+
 func TestPublicArgumentReferencePreservesOptionalCapabilities(t *testing.T) {
 	internal := &testAdvancedRuntimeArgumentReference{value: Long(12).inner}
 	public := publicArgumentReference(internal)
