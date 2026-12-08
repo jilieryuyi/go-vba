@@ -1142,7 +1142,8 @@ func (c *EvaluationContext) registeredExternalPropertyCell(
 		}
 		return err
 	}
-	return c.attachProxyRevision(&variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: externalPropertyReferenceIdentity(object, getBound, memberName, supplied)}), true, nil
+	cell := c.attachProxyRevision(&variable{name: memberName, readValue: read, writeValue: write, referenceIdentity: externalPropertyReferenceIdentity(object, getBound, memberName, supplied)})
+	return bindHostMemberLocationRevision(object, memberName, externalRevisionArguments(supplied), cell), true, nil
 }
 
 func (c *EvaluationContext) readRegisteredExternalMember(object runtime.Object, memberName string) (runtime.Variant, bool, error) {
