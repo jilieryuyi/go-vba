@@ -116,3 +116,34 @@ func TestAdvanceAppliedReceiptRetriesDirectorySyncAfterPublication(t *testing.T)
 	}
 	if syncCalls != 2 { t.Fatalf("directory sync calls = %d; want 2", syncCalls) }
 }
+
+
+func TestPersistMutationReceiptRetriesAmbiguousTerminalPublication(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "receipt-persist-terminal-sync-retry")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	after, err := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	if err != nil { t.Fatal(err) }
+	current := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, current); err != nil {
+		t.Fatal(err)
+	}
+	injected := errors.New("injected terminal publication sync failure")
+	syncCalls := 0
+	store.syncDirectory = func(string) error {
+		syncCalls++
+		if syncCalls == 1 { return injected }
+		return nil
+	}
+	got, err := persistMutationReceiptState(ctx, store, request, current,
+		HostArgumentTransactionMutationReceiptApplied, after)
+	if err != nil { t.Fatalf("persist should retry ambiguous publication: %v", err) }
+	if got.State != HostArgumentTransactionMutationReceiptApplied || got.ObservedState == nil || *got.ObservedState != after {
+		t.Fatalf("persisted receipt = %+v; want Applied at after-state", got)
+	}
+	if syncCalls != 2 { t.Fatalf("directory sync calls = %d; want failed publication plus successful retry", syncCalls) }
+}
