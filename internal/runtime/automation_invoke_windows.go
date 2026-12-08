@@ -418,17 +418,16 @@ func clearNativeEXCEPINFO(value *nativeEXCEPINFOLayout) error {
 		return nil
 	}
 	var result error
-	if err := procSysFreeString.Find(); err != nil {
-		if value.bstrHelpFile != 0 || value.bstrDescription != 0 || value.bstrSource != 0 {
-			return err
-		}
-		return nil
-	}
 	for _, field := range []*uintptr{&value.bstrHelpFile, &value.bstrDescription, &value.bstrSource} {
 		if *field == 0 {
 			continue
 		}
-		procSysFreeString.Call(*field)
+		if err := nativeSysFreeStringCall(*field); err != nil {
+			result = errors.Join(result, fmt.Errorf("SysFreeString for EXCEPINFO BSTR: %w", err))
+			continue
+		}
+		// Keep failed pointers in EXCEPINFO so the scope-owned cleanup can
+		// retry them. Only a successful release discharges this obligation.
 		*field = 0
 	}
 	return result
