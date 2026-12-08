@@ -7003,3 +7003,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert Host's write through the captured reference reaches the replacement UDT field.
 - [ ] Execute the focused regression and full interpreter suite; validate UDT ByRef assignment and argument evaluation order on CI.
 - [ ] Add partial multi-reference Host write followed by failure, and document the adapter's partial-effect contract.
+
+
+## 2026-12-09 — Host ByRef partial effects when callback fails
+
+- [x] Add a Host default-member regression that writes the first ByRef argument and then returns a typed HostError.
+- [x] Assert the first write remains visible, later arguments remain untouched, and the original VBA error number/description/source/help metadata survives mapping.
+- [ ] Execute the focused test and the complete Go test matrix on a functioning runner.
+- [ ] Define an explicit opt-in transactional Host callback contract for adapters that require atomic multi-location updates; do not imply ordinary callback writes can be rolled back.
