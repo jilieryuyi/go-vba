@@ -4,7 +4,7 @@
 - Tests added: atomic array replacement, array conflict preserving concurrent metadata/value, invalid metadata rejection, snapshot Read isolation, and concurrent Commit.
 - Updated `docs/HOST_TRANSACTION_CONFORMANCE.md`; added `docs/DEVLOG_2026-12-08_ARRAY_CONCURRENCY_CONTRACTS.md`.
 - Commits: `5a7149461f8b816a9ef7bce10d01dd4f0684763c`, `a2f4759176ba188b2238dffbf9c06366408cfe90`, `11de6ffc35decd6ea5f9493d471887921439c1da`.
-- Validation is pending; no local test execution or passing CI result is claimed.
+- CI run #15439 initially failed without exposed job steps/logs/artifacts; failed jobs were re-queued. Latest observed state is queued. Validation is pending; no local test execution or passing CI result is claimed.
 - Next: Begin partial transaction handle cleanup/panic cases and mixed scalar+array conflict atomicity.
 
 ---
