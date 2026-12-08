@@ -16574,3 +16574,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Run gofmt and Windows/amd64 focused tests, then full cross-platform suite/race/vet. No pass is claimed.
 
 ---
+
+## 2026-12-08 continuation — deferred EXCEPINFO through native Invoke
+
+- [x] Added Windows/amd64 integration test `TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException`.
+- The test injects `DISP_E_EXCEPTION`, populates Source/Description/HelpFile plus WCode/SCODE/HelpContext through the one-shot deferred-fill callback, and verifies the complete returned Automation error metadata and scope cleanup.
+- Test commit: `3633b8bce3e38cca5dcbc620dc108bb9a4de512d`.
+- Devlog commit: `e92486e08eff12b5e9d02357e8367bf8e5fd8142`.
+- [ ] Run gofmt and Windows/amd64 focused tests, then full cross-platform tests/race/vet. No test pass is claimed.
+
+---
