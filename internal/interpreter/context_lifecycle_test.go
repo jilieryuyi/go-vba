@@ -1672,3 +1672,70 @@ func TestEvaluationContextFrameAndLValueCleanupRequeueHostPhase(t *testing.T) {
 	})
 }
 
+
+func TestEvaluationContextCloneCleanupRequeuesEnumeratorAndTransaction(t *testing.T) {
+	cases := []struct {
+		name string
+		register func(*EvaluationContext, func() error)
+	}{
+		{name: "enumerator", register: func(ctx *EvaluationContext, cleanup func() error) {
+			ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, cleanup)
+		}},
+		{name: "transaction", register: func(ctx *EvaluationContext, cleanup func() error) {
+			ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, cleanup)
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			root := NewEnvironment()
+			ctx.rootVariables = root
+			ctx.Variables = root
+			var order []string
+			owner := &lifecycleCleanupOwner{onRelease: func() error {
+				order = append(order, "clone-release")
+				tc.register(ctx, func() error {
+					order = append(order, tc.name+"-cleanup")
+					return nil
+				})
+				return nil
+			}}
+			source := runtime.Array([]runtime.Variant{
+				runtime.ObjectValue(owner),
+				runtime.ObjectValue(&lifecycleRejectingReferenceOwner{}),
+			})
+			_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+			var pending *runtime.PendingObjectReferenceCleanup
+			if !errors.As(cloneErr, &pending) || pending == nil {
+				t.Fatalf("clone error = %v, want retryable rollback cleanup", cloneErr)
+			}
+			ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, pending)
+
+			if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+				t.Fatalf("first Close error = %v, want newly registered %s cleanup pending", err, tc.name)
+			}
+			if len(order) != 1 || order[0] != "clone-release" {
+				t.Fatalf("first cleanup order = %v, want only Clone release", order)
+			}
+			if root.closed || ctx.closed {
+				t.Fatal("project environment or context closed while newly registered cleanup remained pending")
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("second Close: %v", err)
+			}
+			want := []string{"clone-release", tc.name + "-cleanup"}
+			if len(order) != len(want) {
+				t.Fatalf("final cleanup order = %v, want %v", order, want)
+			}
+			for i := range want {
+				if order[i] != want[i] {
+					t.Fatalf("final cleanup order = %v, want %v", order, want)
+				}
+			}
+			if !root.closed || !ctx.closed {
+				t.Fatalf("final state root=%v context=%v", root.closed, ctx.closed)
+			}
+		})
+	}
+}
+
