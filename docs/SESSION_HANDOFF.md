@@ -1312,3 +1312,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Validation is pending. The preceding Actions run had `runner_id=0` and empty job steps; check the run for the code commit and do not infer a test result.
 - Next: audit late enqueue into clone, Variant, activation-frame, and persistent-lvalue cleanup queues; validate on Go 1.23 Linux and Windows when runners are allocated.
 
+---
+
+## Latest continuation — late Clone, Variant, and Persistent LValue cleanup enqueue (2026-12-08)
+
+- Test commit: `ff5552ad6dba815f686e3397212396bdce4a0fa3`.
+- Extended `internal/interpreter/context_cleanup_late_phase_enqueue_test.go` with root-cleanup callbacks that enqueue Variant and Persistent LValue obligations after their phases have drained.
+- Added a Clone cleanup case using a partial Automation clone whose first rollback Release fails; the pending cleanup is retained by the context and retried by the next Close.
+- Existing Host lease, enumerator, and rejected-transaction late-enqueue cases remain covered.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_LATE_CLONE_VARIANT_LVALUE_CLEANUP.md`.
+- Validation remains pending: no local Go execution or gofmt verification was performed. Inspect Actions for the exact test commit and require actual runner steps/logs.
+- Next: audit Class_Terminate reentrancy and cleanup queue dependency ordering; run Go 1.23 Linux/Windows, race, and vet when runners are available.
+
