@@ -1042,7 +1042,7 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 			})
 		},
 	})
-	return bindHostMemberLocationRevision(object, name, namedValuesFromVariants(copied), cell), nil
+	return bindHostMemberLocationRevision(object, "(default member)", namedValuesFromVariants(copied), cell), nil
 }
 
 func namedIndexedMemberCell(context *EvaluationContext, object runtime.Object, name string, arguments []runtime.NamedArgument) (*variable, error) {
