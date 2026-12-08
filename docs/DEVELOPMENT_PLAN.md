@@ -5911,3 +5911,15 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Confirm both jobs report `runner_id: 0`, empty step lists, and a roughly one-second start-to-completion interval; the run produced no diagnostic artifacts.
 - [x] Record the CI result as infrastructure/runner-unavailable evidence, not as a source-code test failure and not as a passing validation.
 - [ ] Restore a functioning Actions runner or provide another authenticated build runner, then execute gofmt, `go test ./...`, race tests, and vet against the latest main commit.
+
+
+## 2026-12-08 — Receipt-backed single-mutation executor
+
+- [x] Introduce a narrow Host adapter contract for authoritative mutation observation and conditional/idempotent application.
+- [x] Add a reconciliation entry point that persists Applying before attempting a mutation and freshly observes Host state before any retry.
+- [x] Recover an Applying receipt as Applied when the Host already matches ExpectedAfter, without invoking Apply again.
+- [x] Resolve an ambiguous Apply result by observing Host state after the call; an observed ExpectedAfter is authoritative evidence of success.
+- [x] Persist Conflict and stop when Host state matches neither ExpectedBefore nor ExpectedAfter.
+- [x] Add tests for already-applied recovery, ambiguous post-apply outcomes, terminal idempotency, and third-state conflicts.
+- [ ] Add cross-process competing executor tests and validate that adapter conditional-apply semantics are enforced by conformance tests.
+- [ ] Bind the executor to the interpreter's real ByRef / HostObject invocation path after the Host adapter exposes stable mutation descriptors and state observations.
