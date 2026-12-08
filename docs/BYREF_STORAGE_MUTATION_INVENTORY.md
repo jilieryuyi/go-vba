@@ -48,3 +48,11 @@ Class host invocation commits distinct reference groups sequentially. On a later
 ## Host storage identity callback safety
 
 `externalPropertyReferenceIdentity` now invokes `HostObjectIdentity()` through a panic boundary. Missing, empty, or panicking providers produce no shared storage identity; the interpreter does not fabricate an alias key. This protects interpreter control flow but does not guarantee alias grouping for a broken provider. Regression: `TestExternalPropertyReferenceIdentityContainsHostIdentityPanic`.
+
+## Staged host ByRef alias revision publication
+
+- Added `variable.publishStagedAliasSnapshot` as the single publication helper for closure-backed host ByRef alias cells.
+- The initiating cell is not revision-bumped a second time: `assignValue` has already advanced its revision before invoking the staged write callback.
+- Every other alias cell advances its own revision when its local snapshot is mirrored from the shared staged value.
+- Regression: `TestVariablePublishStagedAliasSnapshotAdvancesOnlyChangedAliasRevision`.
+- This closes a local revision-accounting gap only. It does not make the closure-backed group concurrency-safe or make sequential host write-back atomic.
