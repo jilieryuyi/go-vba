@@ -939,7 +939,7 @@ func builtinFilter(arguments []runtime.Variant, moduleMode semantic.CompareMode)
 		needle = strings.ToLower(needle)
 	}
 	filtered := make([]runtime.Variant, 0)
-	for index := bounds[0].Lower; index <= bounds[0].Upper; index++ {
+	for index := bounds[0].Lower; index <= bounds[0].Upper; {
 		value, atErr := arguments[0].ArrayAt([]int64{index})
 		if atErr != nil {
 			return runtime.Variant{}, fmt.Errorf("Filter element %d: %w", index, atErr)
@@ -959,6 +959,12 @@ func builtinFilter(arguments []runtime.Variant, moduleMode semantic.CompareMode)
 		if matched == include {
 			filtered = append(filtered, runtime.String(text))
 		}
+		// Avoid overflowing the index when a valid one-element array is
+		// located at the maximum signed subscript.
+		if index == bounds[0].Upper {
+			break
+		}
+		index++
 	}
 	return runtime.Array(filtered), nil
 }
