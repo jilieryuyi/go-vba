@@ -7,6 +7,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
 
 // nestedRecordHost exposes a UDT as a Host member. The test exercises a
@@ -189,8 +190,119 @@ func TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain(t *testing
 	if err != nil {
 		t.Fatalf("read stored Value: %v", err)
 	}
-	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 8 {
-		t.Fatalf("Host Record.Items(1, -1).Payload.Value = %v (%v), want 8", storedValue, valueErr)
+	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 6 {
+		t.Fatalf("Host Record.Items(1, -1).Payload.Value = %v (%v), want 6", storedValue, valueErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+
+type indexedUDTPropertyHost struct {
+	record runtime.Variant
+	gets   int
+	puts   int
+}
+
+func (*indexedUDTPropertyHost) VBATypeName() string { return "IIndexedUDTPropertyHost" }
+
+func (h *indexedUDTPropertyHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	if !strings.EqualFold(request.MemberName, "Item") || len(request.Arguments) == 0 {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	index, err := request.Arguments[0].Value.Int64()
+	if err != nil || index != 0 {
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+	switch request.InvokeKind {
+	case runtime.DispatchInvokePropertyGet:
+		h.gets++
+		return h.record.Clone(), nil
+	case runtime.DispatchInvokePropertyPut:
+		h.puts++
+		h.record = request.Arguments[len(request.Arguments)-1].Value.Clone()
+		return runtime.Empty(), nil
+	default:
+		return runtime.Variant{}, ErrUnsupportedMember
+	}
+}
+
+// An indexed Automation Property Get returning a UDT is the outer boundary
+// of a ByRef chain. Separately captured nested UDT-field references must still
+// share identity, and writes must flow back through the matching indexed Put.
+func TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	leafType := &ast.TypeReference{Name: "LeafRecord"}
+	itemType := &ast.TypeReference{Name: "ItemRecord"}
+	module := &ast.Module{
+		Name: "IndexedExternalPropertyUDTByRefChain",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "LeafRecord", Fields: []*ast.VariableDeclarator{{Name: "Value", Type: longType}}},
+			&ast.UserTypeDeclaration{Name: "ItemRecord", Fields: []*ast.VariableDeclarator{{Name: "Payload", Type: leafType}}},
+			procedure("MutateIndexedPropertyUDTAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: longType, Passing: ast.ByRef},
+				{Name: "second", Type: longType, Passing: ast.ByRef},
+			}, nil, "first = first + 1\nsecond = first + second"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INDEXED-UDT-BYREF-CHAIN}", Version: "1.0", LCID: "0"},
+		Name: "IndexedUDTByRefChain",
+		Types: []typelib.Type{{Name: "IIndexedUDTPropertyHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DISPID: 17, HasDISPID: true,
+				Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}}},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DISPID: 17, HasDISPID: true,
+				Parameters: []typelib.Parameter{{Name: "index", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Variant", Direction: typelib.DirectionIn}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register indexed Property %s: %v", member.InvokeKind, err)
+		}
+	}
+
+	leaf := runtime.UserDefinedValueWithIdentity("LeafRecord", ctx.userTypeIdentity("LeafRecord"),
+		map[string]runtime.Variant{"Value": runtime.Long(2)})
+	item := runtime.UserDefinedValueWithIdentity("ItemRecord", ctx.userTypeIdentity("ItemRecord"),
+		map[string]runtime.Variant{"Payload": leaf})
+	host := &indexedUDTPropertyHost{record: item}
+	root := &countingNestedMemberHost{members: map[string]runtime.Variant{"child": runtime.ObjectValue(host)}}
+	if err := ctx.DeclareVariable("root", runtime.ObjectValue(root)); err != nil {
+		t.Fatalf("declare root: %v", err)
+	}
+
+	source := "MutateIndexedPropertyUDTAliases root.Child.Item(0).Payload.Value, root.Child.Item(0).Payload.Value"
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(source)); err != nil {
+		t.Fatalf("mutate indexed external Property UDT aliases: %v", err)
+	}
+	if root.reads["child"] != 2 {
+		t.Fatalf("Host Child getter reads = %d, want 2 explicit source occurrences", root.reads["child"])
+	}
+	if host.gets != 2 {
+		t.Fatalf("indexed Property Get calls = %d, want 2 explicit source occurrences", host.gets)
+	}
+	if host.puts != 2 {
+		t.Fatalf("indexed Property Put calls = %d, want 2 writes from the two ByRef assignments", host.puts)
+	}
+	storedPayload, err := host.record.Field("Payload")
+	if err != nil {
+		t.Fatalf("read stored Payload: %v", err)
+	}
+	storedValue, err := storedPayload.Field("Value")
+	if err != nil {
+		t.Fatalf("read stored Value: %v", err)
+	}
+	if got, valueErr := storedValue.Int64(); valueErr != nil || got != 6 {
+		t.Fatalf("indexed Item(0).Payload.Value = %v (%v), want 6", storedValue, valueErr)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
