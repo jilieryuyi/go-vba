@@ -1983,3 +1983,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `b74a29f6c20a9e0696b766dc990b99f58df93190`; devlog: `docs/DEVLOG_2026-12-08_QUALIFIED_UDT_ARRAY_IDENTITY.md`.
 - Validation remains unconfirmed. The latest Actions metadata has no usable steps/logs, and no local Go toolchain run was performed.
 - Next: obtain a functioning runner before expanding this semantic path; then resume P10-3 reference-aware default-member ByRef capture and P10 recovery combined WAL/manifest/receipt reconstruction.
+
+
+## P10-3 continuation — nested receiver default-member ByRef capture (2026-12-08)
+
+- Runtime now captures nested indexed member arguments (for example `root.Child.Item(2)`) as ByRef l-values using the existing resolver exactly once.
+- Regression expands the aliased class indexed-property default-member test to a counting nested Host receiver; checks same-slot alias identity, different-index separation, Property Let writes, and one nested getter evaluation per explicit occurrence.
+- Commits: runtime `3eb0826246f14e79b38f8f200fa875934d8de228`; test `80f7ff6113f36f2dc43c6b1bf6bc4db238e0f0ae`; devlog `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF.md`.
+- Actions run #16899 failed; validation is not established. Obtain readable runner logs before treating as a source failure or claiming success.
+- Next: failure-path/cleanup coverage for captured nested references; then UDT array element references and combined WAL/manifest/receipt recovery.
