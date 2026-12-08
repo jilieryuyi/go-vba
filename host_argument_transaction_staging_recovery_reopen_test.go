@@ -3,6 +3,8 @@ package govba
 import (
 	"bytes"
 	"context"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -130,5 +132,103 @@ func TestStoredPayloadRecoveryAfterWALAndStageStoreReopen(t *testing.T) {
 	if again != recovered || recoveryPublishCalls != 1 {
 		t.Fatalf("second recovery = %+v, publisher calls=%d; want stable terminal result and one call",
 			again, recoveryPublishCalls)
+	}
+}
+
+
+// TestStoredPayloadCrashHelper is run in a subprocess. It durably saves the
+// adapter payload, records CommitDecided, then exits before Host publication.
+func TestStoredPayloadCrashHelper(t *testing.T) {
+	walPath := os.Getenv("GOVBA_STORED_CRASH_WAL")
+	stagePath := os.Getenv("GOVBA_STORED_CRASH_STAGE")
+	if walPath == "" || stagePath == "" {
+		return
+	}
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
+	if err != nil { os.Exit(81) }
+	coordinator, err := NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil { os.Exit(82) }
+	store, err := OpenFileHostArgumentTransactionStagingStore(stagePath)
+	if err != nil { os.Exit(83) }
+	request := newCoordinatorTestRequest(t, "stored-payload-process-crash")
+	_, err = coordinator.ExecuteWithStagingStore(context.Background(), request, store,
+		func(context.Context) ([]byte, HostArgumentTransactionPublishFunc, error) {
+			return []byte("durable-adapter-mutation-payload:process-crash:v1"),
+				func(context.Context) (string, error) {
+					// Stage.Save and the CommitDecided WAL append have both
+					// completed before this publisher is entered.
+					os.Exit(84)
+					return "", nil
+				}, nil
+		})
+	if err != nil { os.Exit(85) }
+	os.Exit(86)
+}
+
+func TestStoredPayloadRecoveryAfterActualProcessCrash(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "operations.wal")
+	stagePath := filepath.Join(root, "staging")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestStoredPayloadCrashHelper$")
+	cmd.Env = append(os.Environ(),
+		"GOVBA_STORED_CRASH_WAL="+walPath,
+		"GOVBA_STORED_CRASH_STAGE="+stagePath,
+	)
+	runErr := cmd.Run()
+	exitErr, ok := runErr.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 84 {
+		t.Fatalf("crash helper error = %v, want process exit 84", runErr)
+	}
+
+	// Reopen both durable stores after the child process has terminated.
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
+	if err != nil { t.Fatal(err) }
+	defer registry.Close()
+	store, err := OpenFileHostArgumentTransactionStagingStore(stagePath)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "stored-payload-process-crash")
+	before, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil { t.Fatal(err) }
+	if before.State != HostArgumentTransactionResolutionCommitDecided || !before.CommitDecisionRecorded {
+		t.Fatalf("state after process crash = %+v, want CommitDecided", before)
+	}
+	payload, err := store.Load(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	wantPayload := []byte("durable-adapter-mutation-payload:process-crash:v1")
+	if !bytes.Equal(payload, wantPayload) {
+		t.Fatalf("persisted payload = %q, want %q", payload, wantPayload)
+	}
+
+	recovery, err := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
+	if err != nil { t.Fatal(err) }
+	publishCalls := 0
+	recovered, err := recovery.RecoverStoredCommitDecision(context.Background(), request, store,
+		func(_ context.Context, got HostArgumentTransactionOperationRequest, gotPayload []byte) (string, error) {
+			publishCalls++
+			if got.OperationID != request.OperationID || got.Fingerprint != request.Fingerprint {
+				t.Fatalf("recovery identity = %+v, want original request", got)
+			}
+			if !bytes.Equal(gotPayload, wantPayload) {
+				t.Fatalf("recovery payload = %q, want %q", gotPayload, wantPayload)
+			}
+			return "host-published-after-process-restart", nil
+		})
+	if err != nil { t.Fatal(err) }
+	if recovered.State != HostArgumentTransactionResolutionCommitted ||
+		recovered.ResultToken != "host-published-after-process-restart" ||
+		!recovered.CommitDecisionRecorded {
+		t.Fatalf("recovered resolution = %+v", recovered)
+	}
+	if publishCalls != 1 { t.Fatalf("recovery publish calls = %d, want 1", publishCalls) }
+
+	// Recovery after the committed transition must be a no-op.
+	again, err := recovery.RecoverStoredCommitDecision(context.Background(), request, store,
+		func(context.Context, HostArgumentTransactionOperationRequest, []byte) (string, error) {
+			publishCalls++
+			return "duplicate-host-publication", nil
+		})
+	if err != nil { t.Fatal(err) }
+	if again != recovered || publishCalls != 1 {
+		t.Fatalf("second recovery = %+v, publish calls=%d; want unchanged committed result and one publish", again, publishCalls)
 	}
 }
