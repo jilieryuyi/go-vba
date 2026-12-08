@@ -6454,3 +6454,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add table-driven regression coverage for Host lease, enumerator, and rejected-transaction cleanup registered after their teardown phases have drained.
 - [x] Verify late obligations remain attached without inline execution and are discharged exactly once by a subsequent `EvaluationContext.Close`.
 - [ ] Execute focused lifecycle tests, full Go 1.23 Linux/Windows suites, race, and vet with readable runner logs.
+
+## 2026-12-08 — Late Clone, Variant, and Persistent LValue cleanup registration
+
+- [x] Cover Variant cleanup obligations registered after the Variant teardown phase has drained.
+- [x] Cover Persistent LValue cleanup obligations registered after the LValue teardown phase has drained.
+- [x] Cover partial Automation clone rollback retained as PendingObjectReferenceCleanup and retried by a subsequent Close.
+- [ ] Execute focused lifecycle tests, full Go 1.23 Linux/Windows suites, race, vet, and gofmt verification with readable runner logs.
