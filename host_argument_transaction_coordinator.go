@@ -6,9 +6,10 @@ import (
 	"fmt"
 )
 
-// HostArgumentTransactionStageFunc performs VBA execution and stages Host
-// changes without publishing them. It returns a publication closure and must
-// not publish as a side effect of staging.
+// HostArgumentTransactionStageFunc executes VBA and stages Host changes without
+// publishing them. Before returning, it must durably retain the staged payload
+// under the request's OperationID so a fresh process can recover CommitDecided.
+// It must not publish as a side effect of staging.
 type HostArgumentTransactionStageFunc func(context.Context) (HostArgumentTransactionPublishFunc, error)
 
 // HostArgumentTransactionPublishFunc atomically publishes the staged Host
