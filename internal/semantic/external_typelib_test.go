@@ -243,3 +243,54 @@ func TestResolveExternalDefaultMemberUsesCoClassDefaultInterface(t *testing.T) {
 		t.Fatal("must not substitute a property accessor for a method default")
 	}
 }
+
+
+func TestResolveExternalDefaultMemberUsesQualifiedCrossLibraryInterface(t *testing.T) {
+	model, _ := project.New("Consumer")
+	interfaceLibraryID := typelib.Identity{GUID: "{DEFAULT-IFACE-LIB}", Version: "2.0", LCID: "0"}
+	classLibrary := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-CLASS-LIB}", Version: "1.0", LCID: "0"},
+		Name: "ClassLibrary",
+		References: []typelib.Identity{interfaceLibraryID},
+		Types: []typelib.Type{{
+			Name: "WidgetClass", Kind: typelib.KindCoClass,
+			DefaultInterface: "ICollection",
+			DefaultInterfaceRef: &typelib.TypeReference{Name: "ICollection", Library: &interfaceLibraryID},
+		}},
+	}
+	interfaceLibrary := &typelib.Library{
+		Identity: interfaceLibraryID,
+		Name: "InterfaceLibrary",
+		Types: []typelib.Type{{
+			Name: "ICollection", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{{
+				Name: "Item", Kind: typelib.MemberProperty,
+				InvokeKind: typelib.InvokePropertyGet, DefaultMember: true,
+				DISPID: 0, HasDISPID: true, ReturnType: "Variant",
+			}},
+		}},
+	}
+	if err := classLibrary.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if err := interfaceLibrary.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	model.TypeLibraries = []*typelib.Library{classLibrary, interfaceLibrary}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := scopes.ResolveExternalDefaultMember("Main", "WidgetClass", typelib.InvokePropertyGet)
+	if err != nil {
+		t.Fatalf("resolve cross-library default member: %v", err)
+	}
+	if got.ExternalType == nil || got.ExternalType.Name != "ICollection" ||
+		got.ExternalLibrary == nil || got.ExternalLibrary.Identity.Key() != interfaceLibraryID.Key() ||
+		got.ExternalMember == nil || got.ExternalMember.Name != "Item" {
+		t.Fatalf("resolved default member = %#v, want ICollection.Item from referenced library", got)
+	}
+}
