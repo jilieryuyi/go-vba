@@ -6837,3 +6837,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify Host receiver and member getters execute only once per explicit source occurrence and that the updated UDT is committed once through the Host setter.
 - [ ] Extend the same chain to multidimensional array fields and an external indexed property at the outer or inner boundary.
 - [ ] Run focused and full Go 1.23 test suites on functioning GitHub Actions runners.
+
+
+## 2026-12-08 — multidimensional Host-exposed UDT array ByRef chain
+
+- [x] Extend the mixed Host/UDT/array chain to a two-dimensional UDT array field.
+- [x] Use non-zero and negative lower bounds and verify the exact element location survives duplicate ByRef aliasing.
+- [x] Verify receiver/member getter counts and one Host UDT write-back.
+- [ ] Add an external indexed Property boundary to the same mixed storage chain.
+- [ ] Validate focused and full Go 1.23 tests when GitHub Actions runners become available.
