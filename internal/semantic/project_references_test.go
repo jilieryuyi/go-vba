@@ -1741,3 +1741,33 @@ func TestProjectAnalysisResolvesQualifiedEnumAgainstSameNamedLocalEnum(t *testin
 		t.Fatalf("unqualified Enum should resolve to local declaration: %#v", local)
 	}
 }
+
+
+func TestQualifiedUDTArrayWithUnknownAliasDoesNotBecomeVariant(t *testing.T) {
+	model, err := project.New("UDTUnknownArrayAlias")
+	if err != nil { t.Fatal(err) }
+	addUDTModule(t, model, "Models",
+		&ast.UserTypeDeclaration{
+			Access: ast.PublicAccess, Name: "Record",
+			Fields: []*ast.VariableDeclarator{{
+				Name: "Items",
+				Type: &ast.TypeReference{Name: "MissingType", ModuleName: "API", ProjectAliases: []string{"MissingAlias"}},
+				IsArray: true,
+			}},
+		},
+	)
+	analysis, err := AnalyzeProjectSemantics(model)
+	if err != nil { t.Fatal(err) }
+	record, err := analysis.ResolveTypeReference("Models", &ast.TypeReference{Name: "Record"})
+	if err != nil { t.Fatal(err) }
+	descriptor, ok := analysis.Scopes.LookupType(record.Identity())
+	if !ok { t.Fatal("Record descriptor missing") }
+	if len(descriptor.Fields) != 1 { t.Fatalf("fields = %#v", descriptor.Fields) }
+	field := descriptor.Fields[0]
+	if field.TypeResolved || field.ResolutionError == "" {
+		t.Fatalf("unresolved qualified element was incorrectly accepted: %#v", field)
+	}
+	if field.Array == nil || !field.Array.Dynamic || field.StorageKind != UDTFieldStorageDynamicArray {
+		t.Fatalf("array shape should remain available independently of element resolution: %#v", field)
+	}
+}
