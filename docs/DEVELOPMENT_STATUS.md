@@ -16899,3 +16899,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Existing tests cover alias staged-cell sharing, single-write commit, final alias value selection, and single rollback after partial write failure.
 - Commits: `8d188203aae2da934bb168f34b36c073f6b59d1a`, `04a105bdb35323be1c052b4116ab7c35fc2aa726`.
 - No local Go tests were run; CI runner execution remains unconfirmed.
+
+
+## 2026-12-08 continuation — batch manifest integrity and progress lookup
+
+- Added a version-1 SHA-256 checked manifest envelope. Invalid JSON shape, unknown fields, trailing data, unsupported version, checksum mismatch, and invalid manifest content fail with `ErrHostArgumentTransactionMutationBatchManifestCorrupt`.
+- Added read-only `LookupHostArgumentTransactionMutationBatchProgress`, deriving `incomplete`, `applied`, or `conflict` from the immutable sequence manifest and per-mutation receipts. It reports Applied/Applying/Conflict/Missing counts and ordered receipts.
+- Added regressions for checksum tampering and all progress classifications.
+- Devlog: `docs/DEVLOG_2026-12-08_BATCH_MANIFEST_PROGRESS.md`.
+- Commits: `4d0da813`, `53ced33a`, `48b190ee`, `28ea1b61`, `2727dd02`, `ad516bf9`.
+- Validation is not yet verified: GitHub file commits do not execute Go. Gofmt, focused/full tests, race, vet, and Windows native Automation require a functioning runner with readable logs.
+- Next: child-process crash/restart and multi-process manifest publication/resume; then integrate progress lookup with the real interpreter Host mutation boundary.
