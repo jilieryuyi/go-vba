@@ -12,8 +12,9 @@ import (
 type HostArgumentTransactionStageFunc func(context.Context) (HostArgumentTransactionPublishFunc, error)
 
 // HostArgumentTransactionPublishFunc atomically publishes the staged Host
-// changes and returns an opaque durable result token. Adapters must make this
-// publication idempotent for the operation ID.
+// changes from the durable staged payload and returns an opaque durable result
+// token. Adapters must make this publication idempotent for the operation ID;
+// they must not depend on process-local closure state for crash recovery.
 type HostArgumentTransactionPublishFunc func(context.Context) (string, error)
 
 // HostArgumentTransactionOperationCoordinator serializes one logical
