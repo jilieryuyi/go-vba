@@ -202,6 +202,12 @@ func persistMutationReceiptState(
 		got, loadErr := store.Load(ctx, request, current.Sequence)
 		if loadErr == nil {
 			if sameHostArgumentTransactionMutationReceipt(got, next) {
+				// The terminal receipt may be visible even though its first
+				// publication did not complete the directory durability step.
+				// Retry the idempotent transition before reporting success.
+				if retryErr := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, next); retryErr != nil {
+					return got, errors.Join(err, retryErr)
+				}
 				return got, nil
 			}
 			if got.State == HostArgumentTransactionMutationReceiptApplied || got.State == HostArgumentTransactionMutationReceiptConflictState {
