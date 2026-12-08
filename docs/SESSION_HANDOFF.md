@@ -634,3 +634,13 @@
 - Existing alias tests continue to cover one staged cell for aliases, one Host write for a shared location, final-parameter fallback value selection, and exactly one rollback for a partially failed aliased write.
 - Commits: runtime contract `8d188203aae2da934bb168f34b36c073f6b59d1a`; regression test `04a105bdb35323be1c052b4116ab7c35fc2aa726`.
 - Validation: source-level review only; no local Go test execution. CI runner allocation status must be checked separately.
+
+
+## Latest continuation — checksummed mutation batch manifest and progress lookup
+
+- Added a version-1 SHA-256 envelope for immutable Host mutation batch manifests. Strict decoding rejects unknown fields, trailing JSON, unsupported versions, checksum mismatches, and invalid manifest bodies.
+- Added `LookupHostArgumentTransactionMutationBatchProgress`, a read-only projection over the immutable sequence manifest and durable per-mutation receipts. It distinguishes Incomplete, Applied, and Conflict and reports Applied/Applying/Conflict/Missing counts.
+- Added regressions for checksum tampering, empty and partial progress, all-Applied completion, and terminal Conflict classification.
+- Commits: `4d0da8130431a2d33a04b77b8bb4beb475a46911` (implementation), `53ced33af001fb2fda4abe6bc88226618dd518d4` (tests), `48b190eeec5669f24200e8f4e6c343e552febdbc` and `28ea1b61651fd1c9e463cac112fb2012d819e9fe` (test refinements), `2727dd02d6a9c06b2d4ec23774e3129d486ce631` (plan), `ad516bf9ce987c7206f037640c01dbf170901105` (devlog).
+- Validation is unverified. These GitHub API writes did not run gofmt, compile, tests, race, vet, or Windows Automation. Do not report a passing test result.
+- Next: add child-process crash/restart and concurrent manifest publication/resume tests; verify filesystem durability on Linux/Windows; then connect the batch progress/status API to real interpreter Host mutations without replaying VBA.
