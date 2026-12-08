@@ -547,7 +547,7 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 			})
 		},
 	}
-	return bindHostMemberLocationRevision(object, name, copied, cell), nil
+	return bindHostMemberLocationRevision(object, "(default member)", copied, cell), nil
 }
 
 func hasNamedIndexedArgument(arguments []*ast.Argument) bool {
