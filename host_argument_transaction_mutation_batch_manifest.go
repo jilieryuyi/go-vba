@@ -128,12 +128,17 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) SaveBatchManifes
 		if errors.Is(err,os.ErrExist) {
 			existing,readErr:=s.LoadBatchManifest(ctx,request)
 			if readErr!=nil { return readErr }
-			if sameHostArgumentTransactionMutationBatchManifest(existing,manifest) { return s.syncRoot() }
+			if sameHostArgumentTransactionMutationBatchManifest(existing,manifest) { return s.syncRootContext(ctx) }
 			return ErrHostArgumentTransactionMutationBatchManifestConflict
 		}
 		return err
 	}
-	return s.syncRoot()
+	return s.syncRootContext(ctx)
+}
+
+func (s *FileHostArgumentTransactionMutationBatchManifestStore) syncRootContext(ctx context.Context) error {
+	if err := s.syncRoot(); err != nil { return err }
+	return ctx.Err()
 }
 
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) syncRoot() error {
