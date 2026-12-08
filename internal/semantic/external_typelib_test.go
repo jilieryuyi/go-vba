@@ -591,3 +591,100 @@ func TestResolveExternalMemberDoesNotMixInheritedAccessors(t *testing.T) {
 		t.Fatal("must not borrow Property Put from base interface after derived redeclaration")
 	}
 }
+
+
+func TestResolveExternalMemberByDISPIDFindsInheritedDeclaration(t *testing.T) {
+	model, _ := project.New("DISPIDConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DISPID-INHERITED}", Version: "1.0", LCID: "0"},
+		Name: "DISPIDAutomation",
+		Types: []typelib.Type{
+			{Name: "IBase", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+				Name: "Count", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet,
+				DISPID: 17, HasDISPID: true, ReturnType: "Long",
+			}}},
+			{Name: "IDerived", Kind: typelib.KindDispatch, ImplementedInterfaces: []typelib.ImplementedInterface{{
+				Reference: typelib.TypeReference{Name: "IBase"},
+			}}},
+			{Name: "Widget", Kind: typelib.KindCoClass, DefaultInterface: "IDerived"},
+		},
+	}
+	if err := library.Validate(); err != nil { t.Fatal(err) }
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+
+	got, err := scopes.ResolveExternalMemberByDISPID("Main", "Widget", 17, typelib.InvokePropertyGet)
+	if err != nil { t.Fatalf("resolve inherited DISPID: %v", err) }
+	if got.ExternalType.Name != "IBase" || got.ExternalMember.Name != "Count" {
+		t.Fatalf("resolved declaration = %s.%s, want IBase.Count", got.ExternalType.Name, got.ExternalMember.Name)
+	}
+}
+
+func TestResolveExternalMemberByDISPIDRejectsDuplicateAcrossInheritance(t *testing.T) {
+	model, _ := project.New("DISPIDAmbiguityConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DISPID-AMBIGUOUS}", Version: "1.0", LCID: "0"},
+		Name: "DISPIDAmbiguous",
+		Types: []typelib.Type{
+			{Name: "IBase", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+				Name: "BaseRun", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+				DISPID: 23, HasDISPID: true,
+			}}},
+			{Name: "IDerived", Kind: typelib.KindDispatch,
+				ImplementedInterfaces: []typelib.ImplementedInterface{{Reference: typelib.TypeReference{Name: "IBase"}}},
+				Members: []typelib.Member{{
+					Name: "DerivedRun", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+					DISPID: 23, HasDISPID: true,
+				}},
+			},
+			{Name: "Widget", Kind: typelib.KindCoClass, DefaultInterface: "IDerived"},
+		},
+	}
+	if err := library.Validate(); err != nil { t.Fatal(err) }
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+
+	if _, err := scopes.ResolveExternalMemberByDISPID("Main", "Widget", 23, typelib.InvokeMethod); err == nil {
+		t.Fatal("same DISPID declared on base and derived interfaces must be ambiguous")
+	}
+}
+
+func TestResolveExternalMemberByQueryCombinesNameDISPIDAndInvokeKind(t *testing.T) {
+	model, _ := project.New("DISPIDQueryConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DISPID-QUERY}", Version: "1.0", LCID: "0"},
+		Name: "DISPIDQuery",
+		Types: []typelib.Type{{
+			Name: "IWidget", Kind: typelib.KindDispatch,
+			Members: []typelib.Member{
+				{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, DISPID: 31, HasDISPID: true},
+				{Name: "Value", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, DISPID: 31, HasDISPID: true,
+					Parameters: []typelib.Parameter{{Name: "rhs", Type: "Variant"}}},
+				{Name: "Other", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, DISPID: 31, HasDISPID: true},
+			},
+		}},
+	}
+	if err := library.Validate(); err != nil { t.Fatal(err) }
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil { t.Fatal(err) }
+	scopes, err := BuildProjectScopes(model)
+	if err != nil { t.Fatal(err) }
+
+	dispid := int32(31)
+	got, err := scopes.ResolveExternalMemberByQuery("Main", "IWidget", typelib.InterfaceMemberQuery{
+		Name: "value", DISPID: &dispid, InvokeKind: typelib.InvokePropertyPut,
+	})
+	if err != nil { t.Fatalf("resolve combined query: %v", err) }
+	if got.ExternalMember.Name != "Value" || got.ExternalMember.InvokeKind != typelib.InvokePropertyPut {
+		t.Fatalf("combined query returned %#v", got.ExternalMember)
+	}
+	if _, err := scopes.ResolveExternalMemberByQuery("Main", "IWidget", typelib.InterfaceMemberQuery{
+		Name: "Value", DISPID: &dispid,
+	}); err == nil {
+		t.Fatal("name + DISPID without invocation kind should remain ambiguous across accessors/method")
+	}
+}
