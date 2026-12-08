@@ -35,6 +35,8 @@ type Environment struct {
 	closed              bool
 	closing             bool
 	lvalueCleanup       []runtime.Variant
+	lvalueCleanupTokens []*CleanupDependencyToken
+	cleanupDependencies *CleanupDependencyRegistry
 	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
 }
 
@@ -746,22 +748,47 @@ func (e *Environment) Close() error {
 	// visited, causing successful snapshots to be skipped or failed ones
 	// to be retried twice in the same Close call.
 	lvalueBatch := e.lvalueCleanup
+	lvalueTokenBatch := e.lvalueCleanupTokens
 	e.lvalueCleanup = nil
+	e.lvalueCleanupTokens = nil
+	if e.cleanupDependencies == nil {
+		e.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	// Older producers still append Variants directly. Assign stable tokens
+	// before detaching the batch so each individual snapshot has an identity
+	// throughout failure and retry, without changing those producer APIs.
+	for len(lvalueTokenBatch) < len(lvalueBatch) {
+		token, tokenErr := e.cleanupDependencies.Register("environment:lvalue-snapshot")
+		if tokenErr != nil {
+			result = errors.Join(result, fmt.Errorf("register indexed l-value cleanup dependency: %w", tokenErr))
+			lvalueTokenBatch = append(lvalueTokenBatch, nil)
+		} else {
+			lvalueTokenBatch = append(lvalueTokenBatch, token)
+		}
+	}
+	if len(lvalueTokenBatch) > len(lvalueBatch) {
+		lvalueTokenBatch = lvalueTokenBatch[:len(lvalueBatch)]
+	}
 	pendingLValues := make([]runtime.Variant, 0, len(lvalueBatch))
+	pendingLValueTokens := make([]*CleanupDependencyToken, 0, len(lvalueBatch))
 	for i := len(lvalueBatch) - 1; i >= 0; i-- {
 		value := lvalueBatch[i]
 		if err := closeOwnedObjectReferencesSafely(value); err != nil {
 			pendingLValues = append(pendingLValues, value)
+			pendingLValueTokens = append(pendingLValueTokens, lvalueTokenBatch[i])
 			result = errors.Join(result, fmt.Errorf("release indexed l-value snapshot: %w", err))
+		} else if lvalueTokenBatch[i] != nil {
+			lvalueTokenBatch[i].Complete()
 		}
 	}
-	// The walk above visits the original slice in reverse acquisition order.
-	// Restore acquisition order in the retained subset so the next Close,
-	// which also walks backward, retries failures in the same release order.
+	// Restore acquisition order in both parallel slices. Entries added by a
+	// reentrant Release callback remain in the live queue and are not consumed.
 	for left, right := 0, len(pendingLValues)-1; left < right; left, right = left+1, right-1 {
 		pendingLValues[left], pendingLValues[right] = pendingLValues[right], pendingLValues[left]
+		pendingLValueTokens[left], pendingLValueTokens[right] = pendingLValueTokens[right], pendingLValueTokens[left]
 	}
 	e.lvalueCleanup = append(pendingLValues, e.lvalueCleanup...)
+	e.lvalueCleanupTokens = append(pendingLValueTokens, e.lvalueCleanupTokens...)
 	return result
 }
 
