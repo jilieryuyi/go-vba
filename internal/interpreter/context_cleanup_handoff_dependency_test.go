@@ -1,7 +1,6 @@
 package interpreter
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -99,8 +98,5 @@ func TestEvaluationContextCloseDefersParentEnvironmentsAfterStaticCleanupHandoff
 	}
 	if !ctx.closed {
 		t.Fatal("context did not close after callback handoff was drained")
-	}
-	if errors.Is(nil, ErrHostCleanupPending) {
-		t.Fatal("unreachable sentinel check")
 	}
 }
