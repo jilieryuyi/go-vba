@@ -412,7 +412,7 @@ func TestAutomationEventWriteBackRejectsReferenceExpiredAfterSnapshot(t *testing
 func TestAutomationEventStagingOnlyCreatesWritableReferencesForPresentByRefArguments(t *testing.T) {
 	cases := []struct {
 		name      string
-		passing   ast.ParameterPassing
+		passing   ast.PassingMode
 		missing   bool
 		direction string
 		byRef     bool
