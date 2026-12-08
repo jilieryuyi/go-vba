@@ -55,6 +55,27 @@ func (o *singleStaticHandoffCounterObject) Close() error {
 	return nil
 }
 
+
+type failOnceStaticCloseState struct {
+	closeCalls int
+}
+
+type failOnceStaticCloseObject struct {
+	state *failOnceStaticCloseState
+}
+
+func (o *failOnceStaticCloseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &failOnceStaticCloseObject{state: o.state}, nil
+}
+
+func (o *failOnceStaticCloseObject) Close() error {
+	o.state.closeCalls++
+	if o.state.closeCalls == 1 {
+		return errors.New("injected one-time Static close failure")
+	}
+	return nil
+}
+
 func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	moduleVariables := NewChildEnvironment(ctx.rootVariables)
@@ -270,5 +291,55 @@ func TestContextCloseDoesNotRetryFailedSharedStaticEnvironmentInSamePass(t *test
 	}
 	if !ctx.closed {
 		t.Fatal("Context.Close did not mark context closed after cleanup completed")
+	}
+}
+
+
+func TestContextCloseMixedStaticResultsRetainsOnlyFailedAliases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	failedParent := NewChildEnvironment(ctx.rootVariables)
+	succeededParent := NewChildEnvironment(ctx.rootVariables)
+
+	failedState := &failOnceStaticCloseState{}
+	failedStatic := NewChildEnvironment(failedParent)
+	if err := failedStatic.Declare("resource", runtime.ObjectValue(&failOnceStaticCloseObject{state: failedState}), false); err != nil {
+		t.Fatal(err)
+	}
+	succeededState := &singleStaticHandoffCounter{}
+	succeededStatic := NewChildEnvironment(succeededParent)
+	if err := succeededStatic.Declare("resource", runtime.ObjectValue(&singleStaticHandoffCounterObject{state: succeededState}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	failedModule := &moduleRuntime{module: &ast.Module{Name: "A_Failed"}, variables: failedParent, staticLocals: map[string]*Environment{"worker": failedStatic}}
+	succeededModule := &moduleRuntime{module: &ast.Module{Name: "B_Succeeded"}, variables: succeededParent, staticLocals: map[string]*Environment{"worker": succeededStatic}}
+	ctx.modules["a_failed"] = failedModule
+	ctx.modules["b_succeeded"] = succeededModule
+	failedProcedure := &ast.ProcedureDeclaration{Name: "FailedAlias"}
+	succeededProcedure := &ast.ProcedureDeclaration{Name: "SucceededAlias"}
+	ctx.staticLocals[failedProcedure] = failedStatic
+	ctx.staticLocals[succeededProcedure] = succeededStatic
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Context.Close should report the injected Static cleanup failure")
+	}
+	if failedState.closeCalls != 1 || succeededState.closeCalls != 1 {
+		t.Fatalf("first close counts: failed=%d succeeded=%d, want 1/1", failedState.closeCalls, succeededState.closeCalls)
+	}
+	if failedModule.staticLocals["worker"] != failedStatic || ctx.staticLocals[failedProcedure] != failedStatic {
+		t.Fatal("failed Environment did not retain all aliases")
+	}
+	if len(succeededModule.staticLocals) != 0 {
+		t.Fatal("successfully closed Module Static Environment retained an alias")
+	}
+	if _, exists := ctx.staticLocals[succeededProcedure]; exists {
+		t.Fatal("successfully closed Context Static Environment retained an alias")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Context.Close should retry only the failed Environment: %v", err)
+	}
+	if failedState.closeCalls != 2 || succeededState.closeCalls != 1 {
+		t.Fatalf("retry close counts: failed=%d succeeded=%d, want 2/1", failedState.closeCalls, succeededState.closeCalls)
 	}
 }
