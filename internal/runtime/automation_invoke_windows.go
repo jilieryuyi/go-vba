@@ -134,6 +134,11 @@ func invokeNativeAutomationDispatch(dispatch uintptr, call AutomationInvokeCall,
 		if hresult == 0x80020005 || hresult == 0x80020004 {
 			exceptionInfo.ArgumentIndex = argumentError
 			exceptionInfo.HasArgumentIndex = true
+			var detailErr error
+			exceptionInfo, detailErr = EnrichAutomationArgumentErrorInfo(exceptionInfo, call.Parameters)
+			if detailErr != nil {
+				fillErr = errors.Join(fillErr, detailErr)
+			}
 		}
 		if info != nil {
 			exceptionInfo.WCode = info.WCode
