@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Parsed Host default-member lvalue execution
+
+- Connected ordinary object-call assignment targets such as `obj(2)` to the runtime `DefaultMemberInvoker`, `DefaultMemberLetWriter`, and `DefaultMemberSetWriter` contracts when no registered TypeLib default-property binding handles the call.
+- The lvalue snapshots evaluated positional index arguments, provides a stable reference identity, routes scalar assignments to default Property Let, and routes object-reference assignments to default Property Set. Outcome-aware Set preserves the committed marker for post-publication errors.
+- Added parsed execution regressions for `obj(2) = 42` and `Set obj(4) = Nothing`; the latter verifies the post-publication error and visible committed value.
+- Commits: lvalue route `2d1e0181aca36b2a714f7fbec53bfe38c911fb14`; semantic identity import `a791a23e4ce8aac9ea51b6073e5a40714c908f0a`; parsed Let/Set tests `d9aca6d67e9b3900a34849040c50bcde582106e3`.
+- Scope: this fallback currently supports positional arguments for ordinary Host default-member contracts. Registered TypeLib-bound default properties retain their existing binding path; named arguments and ByRef index arguments on the fallback need separate binding work.
+- CI validation pending. Recent Actions jobs have failed without Runner steps/logs; no compile/test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — Named indexed Property Let / Set parity
 
 - Extended the named-index lvalue path to dispatch both assignment kinds: scalar assignment uses `NamedIndexedMemberLetWriter`; object-reference assignment uses `NamedIndexedMemberSetWriter` and prefers its outcome-aware form.
