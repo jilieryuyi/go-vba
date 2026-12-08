@@ -787,3 +787,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Existing crash recovery tests explicitly remove stale markers only after the child exits. This is intentional operator-equivalent verification.
 - Do not auto-delete stale markers or infer liveness from PID. Do not claim exactly-once Host side effects.
 - Run gofmt, `go test -race ./...`, Go 1.23 Linux and Windows CI. Previous Actions jobs were failing before runner allocation; inspect new run metadata and artifacts.
+
+
+---
+
+## Latest continuation — Staging Store cross-process writer ownership
+
+- File-backed staging Save now acquires an exclusive per-directory marker before mutating payload files. The marker is created with exclusive-create semantics, synced, and released only if its bytes still match.
+- Same-process Save calls serialize through the existing canonical operation-path mutex; independent processes are rejected while a Save lease is active.
+- Crash-left marker recovery is explicit via `RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease`. Never auto-remove based on PID or age.
+- `Load` remains lock-free because published envelopes are immutable and Save uses atomic no-replace publication.
+- Run gofmt, `go test -race ./...`, and native Go 1.23 Linux/Windows tests when CI runner allocation works.
+- Next: add deterministic crash injection around payload temp write, fsync, hard-link publication, and directory sync; then exercise joint WAL + staging recovery at each boundary.
