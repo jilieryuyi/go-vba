@@ -160,45 +160,42 @@ func TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve(t *t
 	}
 }
 
-// Multi-target array statements must recognize that two ByRef parameter
-// names can denote the same caller storage. Treating them as independent
-// targets would stage two competing descriptors for one array cell.
-func TestDuplicateByRefArrayAliasesAreRejectedAtomically(t *testing.T) {
+// Forwarding two aliases through another ByRef frame must preserve the
+// shared array location while ReDim Preserve replaces its descriptor.
+func TestForwardedDuplicateByRefArrayAliasesSharePreserveResize(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	defer func() {
-		if err := ctx.Close(); err != nil {
-			t.Errorf("close context: %v", err)
-		}
-	}()
 	arrayParameter := func(name string) *ast.Parameter {
 		return &ast.Parameter{
 			Name: name, Type: &ast.TypeReference{Name: "Long"},
 			Passing: ast.ByRef, IsArray: true,
-			Dimensions: []*ast.ArrayBound{{}},
+			Dimensions: []*ast.ArrayBound{{}, {}},
 		}
 	}
 	module := &ast.Module{
-		Name: "DuplicateByRefArrayTargets",
+		Name: "ForwardedByRefDynamicArrayPreserveAlias",
 		Kind: ast.StandardModule,
 		Declarations: []ast.Declaration{
-			procedure("TryDuplicateReDim", ast.SubProcedure, []*ast.Parameter{
+			procedure("ResizeThroughFirst", ast.SubProcedure, []*ast.Parameter{
 				arrayParameter("first"), arrayParameter("second"),
-			}, nil, "On Error Resume Next\nReDim first(0 To 2), second(0 To 3)"),
-			procedure("TryDuplicateErase", ast.SubProcedure, []*ast.Parameter{
-				arrayParameter("first"), arrayParameter("second"),
-			}, nil, "On Error Resume Next\nErase first, second"),
-			procedure("RunDuplicateTargetScenario", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
-				"Dim values() As Long\nReDim values(0 To 1)\nvalues(1) = 29\nTryDuplicateReDim values, values\nTryDuplicateErase values, values\nRunDuplicateTargetScenario = values(1) + UBound(values) * 100"),
+			}, nil, "ReDim Preserve first(0 To 1, 0 To 3)\nsecond(1, 3) = second(0, 1) + 5"),
+			procedure("ForwardAliases", ast.SubProcedure, []*ast.Parameter{
+				arrayParameter("left"), arrayParameter("right"),
+			}, nil, "ResizeThroughFirst left, right"),
+			procedure("RunForwardedPreserveScenario", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Dim values() As Long\nReDim values(0 To 1, 0 To 1)\nvalues(0, 1) = 37\nForwardAliases values, values\nRunForwardedPreserveScenario = values(1, 3)"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
 		t.Fatalf("register module: %v", err)
 	}
-	got, err := ctx.Evaluate(parseExpressionForContext("RunDuplicateTargetScenario()"))
+	got, err := ctx.Evaluate(parseExpressionForContext("RunForwardedPreserveScenario()"))
 	if err != nil {
-		t.Fatalf("invoke duplicate-target scenario: %v", err)
+		t.Fatalf("invoke forwarded duplicate-array aliases: %v", err)
 	}
-	if number, numberErr := got.Int64(); numberErr != nil || number != 129 {
-		t.Fatalf("RunDuplicateTargetScenario() = %v (%v), want 129; duplicate aliases must not resize or erase the caller array", got, numberErr)
+	if number, numberErr := got.Int64(); numberErr != nil || number != 42 {
+		t.Fatalf("RunForwardedPreserveScenario() = %v (%v), want 42 after forwarded alias observes preserved data and expanded bound", got, numberErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
 	}
 }
