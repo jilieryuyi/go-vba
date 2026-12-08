@@ -2355,3 +2355,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Interpreter implementation commit: `acb7ad4eedba70d6c71f3a2e30a638aa3b6aa3fd`; status synchronization fix: `db3f617aae8bf20d7c8922a389583b92cb31d126`; public API commit: `ae4a3ca1c510192707005f3ff9ee2ddbc72ed847`; internal tests: `f9aeafee89a65229c06238586725995a66e0155c`; public tests: `72b4d534e91d7b8125637460e4bb4c5842e46c0c`; devlog: `c21b3e20943ec5debbbc1476eefbea7dbbd9ecf5`.
 - IDs are not durable across process restarts. Opaque Host references are not serializable; persistence requires a separate stable Host resource/restore protocol.
 - Validation remains pending functioning Go 1.23 CI execution.
+
+
+## P10-3 continuation — partial retry-pass panic correctness (2026-12-09)
+
+- Fixed retry-pass panic handling for multi-task batches. Successfully completed callbacks are now removed rather than replayed; the callback active at panic remains queued as `failed` due to uncertain side effects; entries not yet invoked remain `pending`.
+- Concurrently appended tasks remain after older retained entries. Host callbacks continue to run outside the recovery mutex.
+- Added `TestHostByRefRetryPanicPreservesCompletedAndUnattemptedTaskStates`, covering success → panic → not-yet-attempted ordering and callback counts.
+- Implementation commit: `5188455cd497690ddeedb086737e29148af57d4f`; regression test: `6b6bb220189296a3cd352e2c7959ab750911fe02`; devlog: `4b7f473c98e4b659200e6705210960bd70393147`.
+- Clarified architecture boundary: this ephemeral class-instance queue is distinct from the already implemented durable Host argument transaction operation registry / staged-commit recovery. Never serialize opaque `runtime.ArgumentReference` values or claim these local task IDs survive process restart.
+- Validation remains pending a functioning Go 1.23 CI runner.
