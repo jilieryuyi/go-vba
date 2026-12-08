@@ -282,7 +282,7 @@ func TestEnvironmentCloseDoesNotRegisterMissingLValueTokensDuringTeardown(t *tes
 	owner := NewEnvironment()
 	state := &lvalueCleanupRetryState{}
 	owner.lvalueCleanup = append(owner.lvalueCleanup,
-		environmentLValueCleanup{value: runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})})
+		environmentLValueCleanup{value: runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}), hasValue: true})
 	registry := NewCleanupDependencyRegistry()
 	owner.cleanupDependencies = registry
 
