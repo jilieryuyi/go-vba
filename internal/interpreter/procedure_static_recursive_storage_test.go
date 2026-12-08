@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -136,5 +137,55 @@ func TestRecursiveStaticLocalsSurviveDeepestErrorUnwind(t *testing.T) {
 	assertProcedureFrameRestored(t, ctx)
 	if ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state leaked after recursive Static error unwind")
+	}
+}
+
+
+// Reset APIs must reject calls made while a procedure is executing. The
+// active procedure's persistent environment must remain usable afterwards.
+func TestStaticResetRejectedDuringProcedureExecution(t *testing.T) {
+	for _, resetAll := range []bool{false, true} {
+		name := "module"
+		if resetAll {
+			name = "all modules"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			var resetErr error
+			if err := ctx.RegisterBuiltinFunction("TryResetStatic", func([]runtime.Variant) (runtime.Variant, error) {
+				if resetAll {
+					resetErr = ctx.ResetAllModuleStaticLocals()
+				} else {
+					resetErr = ctx.ResetModuleStaticLocals("StaticResetDuringCall")
+				}
+				return runtime.Empty(), nil
+			}); err != nil {
+				t.Fatalf("register reset builtin: %v", err)
+			}
+			fn := procedure("ResetGuardedStatic", ast.FunctionProcedure, nil,
+				&ast.TypeReference{Name: "Long"},
+				"Static count As Long\ncount = count + 1\nTryResetStatic()\nResetGuardedStatic = count")
+			module := &ast.Module{
+				Name: "StaticResetDuringCall",
+				Declarations: []ast.Declaration{fn},
+			}
+			if err := ctx.RegisterModule(module); err != nil {
+				t.Fatalf("register module: %v", err)
+			}
+
+			for call, want := range []int64{1, 2} {
+				result, err := ctx.Evaluate(parseExpressionForContext("ResetGuardedStatic()"))
+				if err != nil {
+					t.Fatalf("invoke %d: %v", call+1, err)
+				}
+				if got, convErr := result.Int64(); convErr != nil || got != want {
+					t.Fatalf("invoke %d result = %v, %v; want %d", call+1, result, convErr, want)
+				}
+				if !errors.Is(resetErr, ErrResetDuringExecution) {
+					t.Fatalf("reset error = %v, want ErrResetDuringExecution", resetErr)
+				}
+				assertProcedureFrameRestored(t, ctx)
+			}
+		})
 	}
 }
