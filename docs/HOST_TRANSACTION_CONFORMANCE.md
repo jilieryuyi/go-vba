@@ -74,7 +74,8 @@ reference coordinator and tests for:
 - array conflict preserving a concurrent value/metadata pair;
 - rejecting mismatched array bounds before staging;
 - Begin-snapshot reads after a concurrent Host update;
-- concurrent Commit attempts with exactly one winner.
+- concurrent Commit attempts with exactly one winner;
+- mixed scalar + array transaction conflict with no partial scalar publication.
 
 These tests validate the reference contract model. They do not certify a
 separate production adapter; each real adapter must run equivalent scenarios
