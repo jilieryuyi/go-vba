@@ -18103,3 +18103,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Strengthened `TestQualifiedUDTFieldsRetainReferencedTypeIdentity` to assert dynamic-array classification and complete canonical element identity (project, module, name, and UDT kind) in both the field descriptor and its array descriptor.
 - Test commit: `b74a29f6c20a9e0696b766dc990b99f58df93190`; devlog: `docs/DEVLOG_2026-12-08_QUALIFIED_UDT_ARRAY_IDENTITY.md`.
 - This is additional regression coverage for the recent qualified UDT-array resolution fix, not a new compatibility claim. The test is committed but not executed; no gofmt, compilation, focused/full tests, race, or vet pass is claimed.
+
+
+## 2026-12-08 continuation — nested receiver default-member ByRef capture
+
+- Extended `evaluateDefaultMemberArguments` so a nested indexed member expression such as `root.Child.Item(2)` is resolved as one l-value and retained as a ByRef reference, instead of falling through to a detached value snapshot.
+- Expanded `TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferences` to use a counting nested Host receiver and assert stable alias identity, distinct-index identity, writes through Property Let, and exactly-once `Child` getter evaluation per explicit receiver occurrence.
+- Runtime commit: `3eb0826246f14e79b38f8f200fa875934d8de228`; regression commit: `80f7ff6113f36f2dc43c6b1bf6bc4db238e0f0ae`; devlog: `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF.md`.
+- Validation remains unconfirmed: Actions run #16899 failed, and no local Go test run was available. Do not claim formatting, build, focused/full tests, race, vet, or Windows Automation passed.
