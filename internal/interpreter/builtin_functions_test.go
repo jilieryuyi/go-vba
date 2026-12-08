@@ -802,3 +802,47 @@ func TestVBAIIfIntrinsicAndEagerEvaluation(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAChooseIntrinsic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cases := []struct {
+		expression string
+		want       string
+		kind       runtime.Kind
+	}{
+		{expression: `Choose(1, "one", "two", "three")`, want: "one", kind: runtime.StringKind},
+		{expression: `Choose(2, "one", "two", "three")`, want: "two", kind: runtime.StringKind},
+		{expression: `Choose(3, "one", "two", "three")`, want: "three", kind: runtime.StringKind},
+		{expression: `Choose(0, "one", "two")`, kind: runtime.NullKind},
+		{expression: `Choose(3, "one", "two")`, kind: runtime.NullKind},
+		{expression: `Choose(1, Null, "two")`, kind: runtime.NullKind},
+	}
+	for _, test := range cases {
+		value, err := ctx.Evaluate(parseExpressionForContext(test.expression))
+		if err != nil {
+			t.Errorf("%s: %v", test.expression, err)
+			continue
+		}
+		if value.Kind() != test.kind {
+			t.Errorf("%s kind = %v, want %v", test.expression, value.Kind(), test.kind)
+			continue
+		}
+		if test.kind == runtime.StringKind {
+			got, err := value.Text()
+			if err != nil || got != test.want {
+				t.Errorf("%s = %q, want %q (err %v)", test.expression, got, test.want, err)
+			}
+		}
+	}
+	for _, expression := range []string{`Choose()`, `Choose(1)`} {
+		if _, err := ctx.Evaluate(parseExpressionForContext(expression)); err == nil {
+			t.Errorf("%s: expected arity error", expression)
+		}
+	}
+	// Like other VBA function calls, all choice expressions are evaluated
+	// before Choose selects one; an error in an unselected choice is observable.
+	if _, err := ctx.Evaluate(parseExpressionForContext(`Choose(1, "selected", 1 / 0)`)); err == nil {
+		t.Fatal("Choose must evaluate the unselected choice expression")
+	}
+}
