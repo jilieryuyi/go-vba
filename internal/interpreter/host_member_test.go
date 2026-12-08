@@ -3602,7 +3602,6 @@ func TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue(t *testing
 
 
 func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
-	longType := func() *ast.TypeReference { return &ast.TypeReference{Name: "Long"} }
 	makeParameter := func(name, typeName string, passing ast.PassingMode, optional bool) *ast.Parameter {
 		return &ast.Parameter{Name: name, Type: &ast.TypeReference{Name: typeName}, Passing: passing, Optional: optional}
 	}
@@ -3641,5 +3640,4 @@ func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
 	if err := validateIndexedPropertyAccessorSignatures("Item", getter, nil, shortSetter); err == nil {
 		t.Fatal("Property Set without its trailing value parameter was accepted")
 	}
-	_ = longType
 }
