@@ -378,8 +378,19 @@ func (c *EvaluationContext) Close() error {
 
 	seen := make(map[*Environment]struct{})
 	failedEnvironments := make(map[*Environment]error)
+	blockedEnvironments := make(map[*Environment]struct{})
+	// A child Environment that failed to close still depends on every parent
+	// in its lexical chain. Preserve those parents for the next Close attempt.
+	blockEnvironmentAncestors := func(environment *Environment) {
+		for parent := environment.parent; parent != nil; parent = parent.parent {
+			blockedEnvironments[parent] = struct{}{}
+		}
+	}
 	closeEnvironment := func(label string, environment *Environment) error {
 		if environment == nil {
+			return nil
+		}
+		if _, blocked := blockedEnvironments[environment]; blocked {
 			return nil
 		}
 		if _, exists := seen[environment]; exists {
@@ -391,9 +402,31 @@ func (c *EvaluationContext) Close() error {
 		seen[environment] = struct{}{}
 		if err := environment.Close(); err != nil {
 			failedEnvironments[environment] = err
+			blockEnvironmentAncestors(environment)
 			return fmt.Errorf("%s: %w", label, err)
 		}
 		return nil
+	}
+
+	// A failed Static Environment remains in its module registry. Its parent
+	// module Environment (and every ancestor) must remain alive until retry
+	// succeeds. The context-level Static registry has the same dependency.
+	for _, module := range c.modules {
+		if module == nil {
+			continue
+		}
+		for _, environment := range module.staticLocals {
+			if environment != nil {
+				// The registry contains only entries not removed by a successful
+				// reset; therefore every non-nil entry is still pending.
+				blockEnvironmentAncestors(environment)
+			}
+		}
+	}
+	for _, environment := range c.staticLocals {
+		if environment != nil {
+			blockEnvironmentAncestors(environment)
+		}
 	}
 
 	// Module environments are children of the project environment. Closing
@@ -407,6 +440,9 @@ func (c *EvaluationContext) Close() error {
 	for _, name := range moduleNames {
 		module := c.modules[name]
 		if module == nil || module.variables == nil {
+			continue
+		}
+		if _, blocked := blockedEnvironments[module.variables]; blocked {
 			continue
 		}
 		if err := closeEnvironment("module "+module.module.Name+" variables", module.variables); err != nil {
@@ -433,16 +469,20 @@ func (c *EvaluationContext) Close() error {
 	}
 
 	root := c.projectEnvironment()
+	if _, blocked := blockedEnvironments[root]; !blocked {
 	if err := closeEnvironment("project variables", root); err != nil {
 		result = errors.Join(result, err)
 	} else {
 		c.rootVariables = nil
 	}
+	}
 	if c.Variables != nil {
+		if _, blocked := blockedEnvironments[c.Variables]; !blocked {
 		if err := closeEnvironment("current variables", c.Variables); err != nil {
 			result = errors.Join(result, err)
 		} else {
 			c.Variables = nil
+		}
 		}
 	}
 
