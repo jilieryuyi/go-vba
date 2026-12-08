@@ -17393,3 +17393,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run #16168 (run ID `48026164627`) for the initial test commit and run #16174 (run ID `48026316072`) for follow-up commit `5b1b7de267b0207aad63812d38c77283ce85324b` both completed as failure. Both Go 1.23 Linux and Windows jobs returned empty step lists; job-log URLs are unavailable. This is not evidence of a compile/test failure or a pass; the regression remains unverified.
 - Current registered plan checklist: 1,787 completed / 2,870 total = 62.26%. This is only the completion ratio of the current checkbox inventory; it is not a VBA compatibility percentage. The inventory contains historical workstreams with differing task granularity, so treat the ratio as a bookkeeping indicator.
 - Overall project phase remains P10 — Host Adapter transaction safety and VBA error-handling compatibility. The language front end and interpreter are substantial but still partial; Windows Automation, Office adapters, and Microsoft VBA differential validation remain incomplete.
+
+## 2026-12-08 continuation — Host lease cleanup retry at context teardown
+
+- Added `internal/interpreter/host_argument_lease_context_close_retry_test.go`. It verifies a transient Host lease release failure is reported after successful ByRef write-back, retained by EvaluationContext, retried during `Close`, and ultimately discharged.
+- Code/test commit: `d61debe89bdf5886413398b4499b97173d76ee89`.
+- This is a regression test only; it has not been compiled or executed in this session.
