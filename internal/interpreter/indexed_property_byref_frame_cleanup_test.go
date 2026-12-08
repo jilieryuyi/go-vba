@@ -273,8 +273,12 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError(t *te
 	if err := ctx.RegisterModule(caller); err != nil {
 		t.Fatalf("register caller: %v", err)
 	}
-	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil {\n\t\tt.Fatal(err)\n\t}
-	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {\n\t\tt.Fatal(err)\n\t}
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
 		t.Fatalf("caller Resume Next should handle forwarded error: %v", err)
