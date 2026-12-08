@@ -1,3 +1,13 @@
+## P10-3 continuation — correct Host receiver identity semantics (2026-12-09)
+
+- Tightened `externalPropertyReferenceIdentity`: Go comparability is no longer treated as object identity. A non-nil pointer to a non-zero-sized value uses a type-qualified pointer key; value-backed, non-comparable, nil-pointer, and zero-sized receivers must supply `HostObjectIdentity()`.
+- Expanded the `runtime.HostObjectIdentity` contract documentation to cover value-backed and zero-sized adapters.
+- Added regressions proving equal comparable struct values do not alias without explicit identity, while equal explicit identities do alias and distinct explicit identities remain separate.
+- Commits: implementation `c7594b9`, contract `9b703a8`, tests `81b215c`.
+- Validation pending; no compile/test/race pass is claimed.
+
+---
+
 ## P10-3 continuation — Host storage identity callback panic containment (2026-12-09)
 
 - Added `safeHostObjectIdentity` in `internal/interpreter/external_registry.go` so a panic from a non-comparable Host receiver's `HostObjectIdentity()` callback cannot unwind interpreter l-value identity resolution.
