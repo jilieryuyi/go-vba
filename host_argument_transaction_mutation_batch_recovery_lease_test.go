@@ -123,6 +123,13 @@ func TestMutationBatchRecoveryCoordinatorUsesLeaseStore(t *testing.T) {
 	if _, err := os.Stat(leaseStore.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("coordinator did not release operation lease: %v", err)
 	}
+	decided, audit, err := coordinator.RecordCommitDecision(context.Background(), request)
+	if err != nil { t.Fatalf("fenced commit decision: %v", err) }
+	if decided.State != HostArgumentTransactionResolutionCommitDecided { t.Fatalf("resolution=%+v; want CommitDecided", decided) }
+	if audit.RecoveryFencingEpoch != 2 { t.Fatalf("commit decision audit epoch=%d; want 2", audit.RecoveryFencingEpoch) }
+	if _, err := os.Stat(leaseStore.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("commit decision did not release operation lease: %v", err)
+	}
 }
 
 func TestFileMutationBatchRecoveryFencingEpochSurvivesVerifiedStaleCleanup(t *testing.T) {
