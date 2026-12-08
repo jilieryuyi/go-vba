@@ -1287,7 +1287,14 @@ func (o *classInstance) isDisposed() bool {
 }
 
 func (o *classInstance) ensureAlive() error {
-	if o == nil || (o.isDisposed() && !(o.terminating && o.isInternalCaller())) {
+	if o == nil {
+		return ErrObjectDisposed
+	}
+	o.referenceMu.Lock()
+	disposed := o.disposed
+	terminating := o.terminating
+	o.referenceMu.Unlock()
+	if disposed && !(terminating && o.isInternalCaller()) {
 		return ErrObjectDisposed
 	}
 	return nil
@@ -2728,7 +2735,9 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	if o == nil {
 		return nil
 	}
+	o.referenceMu.Lock()
 	o.terminating = false
+	o.referenceMu.Unlock()
 	detachErr := o.detachWithEvents()
 	o.eventMu.Lock()
 	activeCallbacks := o.activeEventCallbacks
@@ -2834,7 +2843,9 @@ func (o *classInstance) dispose() error {
 			if len(terminator.Parameters) != 0 {
 				terminationErr = fmt.Errorf("%w: Class_Terminate must not declare parameters", ErrUnsupportedArgument)
 			} else {
+				o.referenceMu.Lock()
 				o.terminating = true
+				o.referenceMu.Unlock()
 				_, terminationErr = invokeDuringContextTeardown(o.context, func() error {
 					_, err := o.invoke(terminator, nil)
 					return err
