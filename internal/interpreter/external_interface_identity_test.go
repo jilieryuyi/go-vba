@@ -275,3 +275,25 @@ func TestExternalVariantArgumentIdentityRejectsNestedObjectValues(t *testing.T) 
 		t.Fatalf("array containing an object must not receive guessed value identity %q", identity)
 	}
 }
+
+func TestExternalPropertyReferenceIdentityCanonicalizesInterfaceViews(t *testing.T) {
+	host := &externalInterfaceIdentityHost{id: "shared-property"}
+	alpha := &externalInterfaceView{instance: host, interfaceName: "IAlpha"}
+	beta := &externalInterfaceView{instance: host, interfaceName: "IBeta"}
+	nested := &externalInterfaceView{instance: alpha, interfaceName: "IBeta"}
+
+	concreteIdentity := externalPropertyReferenceIdentity(host, nil, "Value", nil)
+	alphaIdentity := externalPropertyReferenceIdentity(alpha, nil, "value", nil)
+	betaIdentity := externalPropertyReferenceIdentity(beta, nil, "VALUE", nil)
+	nestedIdentity := externalPropertyReferenceIdentity(nested, nil, "Value", nil)
+
+	for label, identity := range map[string]any{
+		"alpha view": alphaIdentity,
+		"beta view": betaIdentity,
+		"nested view": nestedIdentity,
+	} {
+		if identity == nil || identity != concreteIdentity {
+			t.Errorf("%s identity = %#v, want concrete Host property identity %#v", label, identity, concreteIdentity)
+		}
+	}
+}
