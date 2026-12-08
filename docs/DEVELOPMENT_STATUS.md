@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — partial Begin Close panic
+
+- Added an interpreter regression for Begin returning a partial transaction plus an error, followed by a first-Close panic and successful EvaluationContext teardown retry.
+- Verified no Rollback is attempted, both Begin and Close panic causes remain discoverable, the partial handle is retained, and Host state remains unchanged.
+- Commit: `5872575680ea386ee96a3184eedea7efd52e5f73`.
+- Workflow lookup returned no push run; validation is pending. No test pass is claimed.
+- Devlog: `docs/DEVLOG_2026-12-08_PARTIAL_BEGIN_CLOSE_PANIC.md`.
+- Next: cover the same partial-handle cleanup contract through recoverable BeginOperation.
+
+---
+
 ## 2026-12-08 continuation — array atomicity and concurrency contract tests
 
 - Expanded `internal/runtime/host_argument_transaction_contract_test.go`: synchronized shared Host state, immutable Begin snapshots, atomic scalar/array publication, and Rollback clearing all staging.
