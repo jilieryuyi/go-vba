@@ -2217,3 +2217,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - No push workflow run was returned for the test commit; test status remains unverified.
 
 - Added a further regression proving the dispatch bridge cannot bypass Const protection (`3f9e966702dde65fd43eb81336d80741741bde81`). Latest commit has no Actions run or commit status; no test pass is claimed.
+
+
+## P10-4 continuation — Environment-backed external dispatch request integration (2026-12-09)
+
+- Added `TestBuildExternalDispatchRequestCarriesEnvironmentVariableReference` in `internal/interpreter/external_dispatch_test.go`.
+- The test obtains a typed variable reference from `Environment.DispatchReference`, routes it through `BuildExternalDispatchRequest`, asserts the request retains the exact ByRef reference, writes through the request argument, and verifies the original Environment variable changes.
+- Commit: `67ee9b071e833afaa51403cd75cf612313612b89`.
+- No push workflow run or commit status was returned; test execution is unverified.
+- Scope remains request-construction integration; native COM invocation and caller-storage write-back are not yet proven.
