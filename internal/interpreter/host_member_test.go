@@ -4864,3 +4864,78 @@ func TestHostDefaultMemberInvocationForwardsClassIndexedPropertySetByRefReferenc
 		t.Fatalf("close Host result: %v", err)
 	}
 }
+
+
+func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferences(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceModule := &ast.Module{
+		Name: "AliasedIndexedByRefPropertySource",
+			Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType, Body: parseStatementsForContext("Item = stored + index"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("stored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceModule); err != nil {
+		t.Fatalf("register indexed property class: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New AliasedIndexedByRefPropertySource"))
+	if err != nil {
+		t.Fatalf("create indexed property object: %v", err)
+	}
+	if err := ctx.DeclareVariable("source", source); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("source.Item(2) = 10")); err != nil {
+		t.Fatalf("initialize indexed property: %v", err)
+	}
+
+	host := &defaultMemberLValueHost{value: runtime.Long(96)}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("result = obj(source.Item(2), source.Item(2))")); err != nil {
+		t.Fatalf("pass aliased indexed property references to default member: %v", err)
+	}
+	if len(host.namedIndices) != 2 {
+		t.Fatalf("Host received %d arguments, want 2", len(host.namedIndices))
+	}
+	first, firstOK := host.namedIndices[0].Reference.(interface{ ArgumentReferenceIdentity() string })
+	second, secondOK := host.namedIndices[1].Reference.(interface{ ArgumentReferenceIdentity() string })
+	if !firstOK || !secondOK {
+		t.Fatalf("indexed property references do not expose identity: %#v", host.namedIndices)
+	}
+	if first.ArgumentReferenceIdentity() == "" || first.ArgumentReferenceIdentity() != second.ArgumentReferenceIdentity() {
+		t.Fatalf("same indexed property produced different reference identities: %q vs %q", first.ArgumentReferenceIdentity(), second.ArgumentReferenceIdentity())
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("source.Item(2)"))
+	if err != nil {
+		t.Fatalf("read indexed property after aliased ByRef writes: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 18 {
+		t.Fatalf("source.Item(2) after two aliased Host writes = %v (%v), want 18", value, valueErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil {
+		t.Fatalf("close Host result: %v", err)
+	}
+}
