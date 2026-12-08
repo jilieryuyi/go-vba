@@ -1773,3 +1773,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Formatting and Go tests are still unverified; do not claim test pass until a runner executes.
 
 - Latest Actions run 48087231931 for the handoff update failed both Windows native Automation and Go 1.23 test jobs before runner allocation (runner_id=0, steps=[]). This is infrastructure failure evidence only; source tests have not been executed.
+
+
+## Latest continuation — Host-effect recovery after receipt journal reopen (2026-12-08)
+
+- Added TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect in host_argument_transaction_fenced_mutation_adapter_test.go.
+- Simulates Worker 1 persisting Epoch-1 Applying, applying the fenced Host effect, and losing the process before Applied receipt publication. The file-backed receipt journal is reopened; Worker 2 acquires a higher epoch, upgrades the receipt, observes Host ExpectedAfter, and completes Applied without replay.
+- Assertions: successor epoch greater than epoch 1; final durable receipt Applied at successor epoch; Host state ExpectedAfter; exactly one effective Host mutation and one apply attempt.
+- Test commit: 4b2f20075ba69c1c91c0b8600dd01fb97fbb76c4; devlog: fa971eef6c059b90f786603b4d542ac79a85f069; status/plan/README: 109a2cd5cedd372c642ae72758187e5d8915dae1, 2549458e75cfc8eaa02d1a4734d264b37e578201, d980a703cc329f1bf134c6ca6dc23e328aef259b.
+- This specifically covers the crash window after Host effect and before terminal receipt. Earlier crash windows and combined WAL+manifest+receipt reconstruction remain open.
+- Go formatting and tests remain unverified; wait for runner execution.
