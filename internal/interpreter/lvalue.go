@@ -201,9 +201,10 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 func defaultMemberCell(context *EvaluationContext, object runtime.Object, arguments []*ast.Argument) (*variable, error) {
 	invoker, canRead := object.(runtime.DefaultMemberInvoker)
 	letWriter, canLet := object.(runtime.DefaultMemberLetWriter)
+	letOutcomeWriter, canLetWithOutcome := object.(runtime.DefaultMemberLetWriterWithOutcome)
 	setWriter, canSet := object.(runtime.DefaultMemberSetWriter)
 	setOutcomeWriter, canSetWithOutcome := object.(runtime.DefaultMemberSetWriterWithOutcome)
-	if !canRead || (!canLet && !canSet && !canSetWithOutcome) {
+	if !canRead || (!canLet && !canLetWithOutcome && !canSet && !canSetWithOutcome) {
 		return nil, fmt.Errorf("%w: object default member does not expose matching Get and assignment capabilities", ErrUnsupportedMember)
 	}
 	if context == nil {
@@ -247,6 +248,16 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 						return fmt.Errorf("%w: object default member does not support Set", ErrUnsupportedMember)
 					}
 					return setWriter.SetDefaultWithArguments(indices, assigned)
+				}
+				if canLetWithOutcome {
+					committed, err := letOutcomeWriter.LetDefaultWithArgumentsWithOutcome(indices, assigned)
+					if committed && err != nil {
+						return markAssignmentCommitted(err)
+					}
+					if !committed && err == nil {
+						return fmt.Errorf("%w: default-member Host Let reported no commit without an error", ErrInvalidAssignment)
+					}
+					return err
 				}
 				if !canLet {
 					return fmt.Errorf("%w: object default member does not support Let", ErrUnsupportedMember)
