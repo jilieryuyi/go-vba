@@ -1,3 +1,12 @@
+## P10-3 continuation — alias to previously registered Type Library (2026-12-09)
+
+- Added `TestRegisterExternalTypeLibraryAcceptsQualifiedAliasToPreviouslyRegisteredLibrary` in `internal/interpreter/external_alias_registration_prior_library_test.go`.
+- The target library is registered in one transaction; a later source-library registration must resolve its qualified alias against the already registered identity index and its declared References dependency.
+- Commit: `808b14a5638f99643a917aec079147d6a7905575`.
+- Validation pending; no usable runner result is available yet.
+
+---
+
 ## P10-3 continuation — multi-library alias registration atomicity (2026-12-09)
 
 - Added `TestRegisterExternalTypeLibrariesQualifiedAliasFailureIsAtomicAcrossLibraries` in `internal/interpreter/external_alias_registration_multi_library_atomicity_test.go`.
