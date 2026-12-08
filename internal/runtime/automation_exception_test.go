@@ -226,3 +226,21 @@ func TestFormatAutomationArgumentErrorFallsBackToRawIndexWithoutResolvedDetail(t
 	}
 }
 
+
+func TestNewAutomationExceptionHostErrorSnapshotsArgumentDetail(t *testing.T) {
+	detail := &AutomationArgumentErrorDetail{RawIndex: 1, Name: "Original"}
+	err := NewAutomationExceptionHostError(AutomationExceptionInfo{
+		ArgumentIndex: 1,
+		HasArgumentIndex: true,
+		ArgumentDetail: detail,
+	})
+	detail.Name = "Mutated after construction"
+	var automationError *AutomationExceptionError
+	if !errors.As(err, &automationError) {
+		t.Fatalf("error chain does not expose AutomationExceptionError: %v", err)
+	}
+	if automationError.Info.ArgumentDetail == nil || automationError.Info.ArgumentDetail.Name != "Original" {
+		t.Fatalf("constructor retained caller-owned argument metadata: %#v", automationError.Info.ArgumentDetail)
+	}
+}
+
