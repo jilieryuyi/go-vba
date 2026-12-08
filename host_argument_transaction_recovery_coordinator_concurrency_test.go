@@ -77,3 +77,78 @@ func TestRecoveryCoordinatorConcurrentIdenticalPublicationConverges(t *testing.T
 		t.Fatalf("final registry resolution = %+v", final)
 	}
 }
+
+func TestRecoveryCoordinatorPublishFailureObservesConcurrentCommit(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	request := newCoordinatorTestRequest(t, "recover-failure-races-commit")
+	if _, _, err := request.Reserve(registry); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	failPublisherEntered := make(chan struct{})
+	releaseFailure := make(chan struct{})
+	successPublisherEntered := make(chan struct{})
+	type outcome struct {
+		resolution HostArgumentTransactionResolution
+		err error
+	}
+	outcomes := make(chan outcome, 2)
+
+	failCoordinator, _ := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
+	successCoordinator, _ := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
+	go func() {
+		resolution, err := failCoordinator.RecoverCommitDecision(context.Background(), request,
+			func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+				close(failPublisherEntered)
+				<-releaseFailure
+				return "", errors.New("transient transport failure")
+			})
+		outcomes <- outcome{resolution: resolution, err: err}
+	}()
+	<-failPublisherEntered
+
+	go func() {
+		resolution, err := successCoordinator.RecoverCommitDecision(context.Background(), request,
+			func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+				close(successPublisherEntered)
+				return "durable-success-token", nil
+			})
+		outcomes <- outcome{resolution: resolution, err: err}
+	}()
+	<-successPublisherEntered
+
+	// Wait until the successful worker has durably committed before allowing
+	// the failed worker to attempt its CommitDecided -> Unknown transition.
+	committed := false
+	for i := 0; i < 100000; i++ {
+		current, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if current.State == HostArgumentTransactionResolutionCommitted {
+			committed = true
+			break
+		}
+	}
+	if !committed {
+		close(releaseFailure)
+		t.Fatal("successful recovery did not persist Committed")
+	}
+	close(releaseFailure)
+
+	first := <-outcomes
+	second := <-outcomes
+	for _, result := range []outcome{first, second} {
+		if result.err != nil {
+			t.Fatalf("recovery worker returned error after durable commit: %v", result.err)
+		}
+		if result.resolution.State != HostArgumentTransactionResolutionCommitted ||
+			result.resolution.ResultToken != "durable-success-token" {
+			t.Fatalf("recovery resolution = %+v", result.resolution)
+		}
+	}
+}
