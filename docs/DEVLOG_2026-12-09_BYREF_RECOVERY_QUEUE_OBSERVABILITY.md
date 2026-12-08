@@ -22,3 +22,8 @@ Date: 2026-12-09
 ## Verification
 
 Workflow lookup for the test commit returned no run at lookup time. No local Go toolchain execution was performed through this GitHub-only workflow. Treat the new code/tests as unverified until CI provides usable logs.
+
+
+## CI observation
+
+Workflow run `48126255725` reports both Go 1.23 jobs failed, but both job records have no steps and no logs URL. The implementation remains unverified; do not infer a source-level failure or a pass.
