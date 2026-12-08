@@ -1,3 +1,15 @@
+## 2026-12-09 continuation — Environment DispatchReference write lease
+
+- Connected the interpreter Environment reference adapter to Runtime's optional `DispatchReferenceWriteLeaseProvider` contract.
+- A dispatch write lease holds the declaring Environment's lifecycle read lock through the caller-storage write. Environment.Close uses a non-blocking exclusive-lock attempt: it returns `ErrEnvironmentClosing` while a write lease is active instead of waiting, which also avoids deadlock if a Host cleanup callback re-enters Close on the write goroutine.
+- Scope expiration is published under the exclusive lifecycle lock before cleanup callbacks begin. Once published, new reads and write-lease acquisitions fail with `ErrEnvironmentClosed`.
+- Direct `DispatchReference.Write` now uses the same lease path. Added tests for close fencing, post-release teardown, and idempotent lease release.
+- This protects the dispatch-reference / Environment-close boundary only. It does not make ordinary Environment map operations or all variable assignments concurrency-safe, and it does not claim a multi-argument atomic commit.
+- Implementation commits: `f2612cd`, `4f57e23`, `63fba21`; regression tests: `bb0bfea`.
+- Go formatting, focused tests, race tests, and native Windows Automation remain unverified.
+
+---
+
 ## 2026-12-09 continuation — Automation ByRef scope expiry and parent-owned storage
 
 - Added an interpreter/runtime integration regression that binds an Environment-owned Long variable into an Automation ByRef cell, stages a changed native result, closes the declaring Environment, and verifies that WriteBack rejects the expired reference with `ErrEnvironmentClosed` before publishing caller storage or creating compensation work.
