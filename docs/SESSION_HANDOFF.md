@@ -2121,3 +2121,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Next: test lifecycle expiry between the set-wide preflight and an individual destination write, and during compensation retry. Keep the distinction clear: adapter owns invocation-scope validity; runtime only validates the adapter's capability at safe boundaries.
 
 - Run #16987 attempt 2 also failed before runner allocation: both jobs report `runner_id=0`, empty `runner_name`, and zero steps. This is infrastructure-level non-execution, not a code-level test outcome.
+
+
+## P10-3 continuation — DispatchReference expiry between preflight, Write, and compensation (2026-12-09)
+
+- Added `internal/runtime/automation_dispatch_reference_expiry_race_test.go` with two deterministic tests.
+- Test 1 expires the reference at the per-destination lifecycle guard, after Bind and WriteBack's set-wide preflight. It asserts Write is never invoked, caller storage remains unchanged, and no compensation obligation is fabricated.
+- Test 2 expires a previously written destination exactly when rollback validates it after a later destination fails. It asserts the rollback obligation remains pending, RetryCompensation does not call an expired reference, and restoration succeeds once the adapter reports the scope valid again.
+- Tests explicitly do not claim to eliminate a true concurrent check-then-write race. Since ValidateDispatchReference is read-only and separate from Write, adapters that can invalidate concurrently must serialize scope validity with the Write operation.
+- Test commit: `bf3d8216abc7f15223fdb39172a60d70ced453a6`; devlog: `431af49797026753ea03a57d3b7c415d14f70ce6`; status addendum: `0ce348258a5cce16d6f63900e629aaa95d33b1ff`.
+- CI Run #16992 (ID `48106507298`) failed both Go 1.23 jobs with `runner_id=0`, no runner name, and zero steps. A rerun of failed jobs was requested; inspect the new attempt. No source/test result is available yet.
+- Next: inspect CI retry, then examine whether the DispatchReference lifecycle interface should offer an atomic scoped operation/lease callback rather than a check-then-write pair. Any API change must preserve compatibility with existing adapters and should be justified by a concrete concurrent invalidation test.
