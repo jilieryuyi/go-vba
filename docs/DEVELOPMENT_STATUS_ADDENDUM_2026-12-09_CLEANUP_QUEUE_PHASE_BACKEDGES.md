@@ -31,3 +31,7 @@ The test and this record are committed. The available GitHub Actions run for the
 - Extend back-edge coverage to Clone, Variant, Frame, and LValue queues.
 - Audit callback reentrancy and ownership transfer semantics for each queue.
 - Determine whether dependency tokens can express cross-queue prerequisites without weakening retry safety.
+
+### CI observation after the test commit
+
+GitHub Actions run 17449 for commit ad0e3856e933ad669f2ab2859425464510c68dae completed with failure in both the Linux and Windows jobs. The job API returned no step summaries, the artifact list was empty, and the job-log download endpoint returned 404. The failure therefore remains unlocalized; it is not evidence that this test passed or that a specific Go assertion failed. The later documentation commits have no associated run in the workflow-run lookup. CI diagnostics must be restored before treating this branch as validated.
