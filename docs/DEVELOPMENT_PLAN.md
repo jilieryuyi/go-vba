@@ -6022,3 +6022,13 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Keep legacy zero-argument property reads working; return a typed sentinel when an older HostObject receives an argument-bearing Property Get without implementing the optional capability.
 - [x] Add tests for named indexed getter, legacy zero-argument fallback, and explicit unsupported-capability behavior.
 - [ ] Run gofmt, focused tests, full tests, race, vet, and Windows Automation on a runner that actually starts.
+
+
+## 2026-12-08 continuation — public Host ByRef reference bridge
+
+- [x] Extend public `CallArgument` with an optional `HostArgumentReference`, retaining existing positional/name/value construction compatibility.
+- [x] Convert interpreter-owned `runtime.ArgumentReference` slots to public references for Host member calls, named Property Get, default-member calls, and property assignment argument lists.
+- [x] Convert public references back to interpreter-owned references so ByRef write-back remains connected to caller storage.
+- [x] Add round-trip conversion and parameterized Property Get reference-preservation tests.
+- [ ] Preserve optional identity/lease/versioned transaction capabilities across this public reference wrapper and validate through end-to-end VBA procedure invocation.
+- [ ] Run gofmt, focused/full tests, race, vet, and Windows Automation.
