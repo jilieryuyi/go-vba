@@ -1,3 +1,12 @@
+## 2026-12-08 follow-up — Indexed Host outcome regressions
+
+- Added execution-level indexed Property Let tests for ReDim and Erase using `LetMemberWithArgumentsWithOutcome`.
+- The indexed setter publishes Item(1) and then returns an error; the transaction must compensate Item(1) and then Item(0), restoring both arrays.
+- Test commit: `c8823d215f121cb5a37d62f2033121b8e8f39043`.
+- Go tests remain unexecuted in this environment.
+
+---
+
 ## 2026-12-08 continuation — Explicit Host property write outcomes
 
 - Added optional runtime contracts `MemberLetWriterWithOutcome` and `IndexedMemberLetWriterWithOutcome`. Adapters report whether a failed setter actually published its value.
