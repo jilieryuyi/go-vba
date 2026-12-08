@@ -2839,3 +2839,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `40547cb38844abc5ef7bcaeb056875a458b5b6c7`.
 - Workflow run `48167497085` completed with both Go 1.23 jobs marked failed but `steps=null` and `logs_url=null`; no actionable compiler/test output is available. Verification remains inconclusive.
 - Next: add equivalent callback-handoff coverage for context-level Static storage and verify deterministic teardown order across multiple module registries. Then audit each cleanup queue for callbacks that enqueue work into an earlier phase after that phase has already drained.
+
+
+## P10-15 continuation — Cross-phase cleanup handoff (2026-12-09)
+
+- Added `TestEvaluationContextVariantCleanupRequeuesEarlierHostPhase`: a Variant-owned object Release callback registers a Host lease cleanup after the initial Host phase has already drained. The test asserts the context/project environment remain open, the new Host obligation remains queued, and the next Close retries Host cleanup before final environment teardown.
+- Added `TestEvaluationContextContextStaticReleaseDefersNewHostCleanup`: a context-level procedure Static release callback registers a new Host obligation. The test verifies the Static child is removed only after successful release, the project environment remains open while Host cleanup is pending, and the next Close drains Host work before closing the root.
+- Commits: Variant cross-phase test `e4948fc552b29884ff267c4bd2276112bc0ce4c9`; context Static handoff test `b00b62d5d2e34740a262925283a574db0a184d3d`.
+- Workflow run `48167884738` for the first test commit reports both Go 1.23 jobs failed with `steps=null` and `logs_url=null`; no actionable test output is available. The second commit has no workflow run returned yet. Verification remains inconclusive.
+- Next: extend cross-phase registration tests to Enumerator/Transaction/Clone/Frame/LValue queues and check whether each phase stops at the earliest dependency boundary, rather than only checking whether any queue is non-empty at the final phase gate.
