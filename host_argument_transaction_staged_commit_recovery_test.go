@@ -89,3 +89,34 @@ func TestRecoverStagedCommitDoesNotPublishIncompleteBatch(t *testing.T) {
 		t.Fatalf("error=%v publish calls=%d; want audit rejection without publication", err, calls)
 	}
 }
+
+
+func TestRecoverStagedCommitHonorsCancellationBeforePublication(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	request := newCoordinatorTestRequest(t, "staged-commit-cancelled")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, _, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	payloadStore, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(root, "payload"))
+	if err != nil { t.Fatal(err) }
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+
+	calls := 0
+	_, _, err = RecoverStagedHostArgumentTransactionCommit(
+		ctx, registry, payloadStore, manifestStore, receiptStore, request,
+		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload) (string, error) {
+			calls++
+			return "must-not-publish", nil
+		},
+	)
+	if err != context.Canceled || calls != 0 {
+		t.Fatalf("error=%v publish calls=%d; want context.Canceled and no publication", err, calls)
+	}
+}
