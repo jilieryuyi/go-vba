@@ -17007,3 +17007,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - CI: push-workflow lookup returned no runs for the code commit. No local Go toolchain was available; gofmt, focused/full tests, race, vet, and Windows native Automation are unverified.
 - This validates persistence of the commit decision and duplicate-execution prevention only. It does not validate fresh-process Host publication recovery or exactly-once external effects.
 - Next: crash after Prepared and before CommitDecided; then add fresh-process payload reconciliation without rerunning VBA.
+
+---
+
+## 2026-12-08 continuation — staged-payload process-crash recovery
+
+- Added a child-process regression in `host_argument_transaction_staging_recovery_reopen_test.go`. The child uses ExecuteWithStagingStore, saves the adapter payload, records CommitDecided, and exits from the publisher callback before Host publication returns.
+- The parent reopens both WAL and staging store, verifies exact payload bytes and CommitDecided, then runs RecoverStoredCommitDecision without invoking VBA again.
+- A second recovery pass must leave the committed result unchanged and must not call the publisher again.
+- Code commit: `487a2b8258f0a39473a8f6d3d245ecdaa5775a3a`.
+- Devlog commit: `931254a206b74d15863e45d5d4debfe0231bea41`.
+- No local Go toolchain or successful CI run has been confirmed. Formatting, focused/full tests, race, vet, and Windows native Automation remain unverified.
+- Scope limitation: sequential process-crash recovery is tested; concurrent cross-process WAL writers and exactly-once external Host effects are not established.
