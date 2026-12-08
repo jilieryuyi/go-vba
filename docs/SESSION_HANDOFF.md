@@ -185,3 +185,12 @@
 - Workflow run `47959814281` completed with both Go 1.23 and Windows native Automation jobs marked failed; job summaries and downloadable logs were unavailable.
 - No validation pass is claimed. Treat this as an unresolved runner/diagnostic issue until actionable output is available.
 - Current next priority: recover CI diagnostics and run gofmt plus focused Windows and Linux tests before further COM lifecycle implementation.
+
+## Latest continuation — retryable native BSTR cleanup
+
+- Added an injectable `nativeSysFreeStringCall` seam and changed `NativeAutomationBSTR.Close` to retain its pointer and ownership when release fails; a later Close retries the same allocation.
+- Changed `clearNativeEXCEPINFO` to attempt HelpFile/Description/Source independently, zero only successfully released pointers, and leave failed pointers available for the resource scope's retry.
+- Added Windows tests for standalone BSTR retry and scope-managed EXCEPINFO partial cleanup/retry.
+- Implementation commits: `91942181387789f4c13491849706b2455c8b8599`, `95cc8880ea55e952a75685153cd216c4ee51f98b`; tests: `ae4025490a730d8bd70b0086476111488310586b`, `27cfc27bc36176904f10fffc64fb01b064d717ca`; devlog: `129e2b8f0267e418556523352016ed8a1f2de14b`.
+- No tests have been executed or claimed passing.
+- Next: inspect VARIANT clear and COM Release ownership paths for the same premature-done pattern; centralize native release seams and add retry tests for interface references and VARIANT buffers. Then inspect latest CI for actionable output.
