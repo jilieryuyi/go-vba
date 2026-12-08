@@ -1,0 +1,139 @@
+package govba
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+)
+
+func TestFileTransactionStagingStoreSaveLoadAndImmutableBinding(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(t.TempDir(), "staging"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "staging-save-load")
+	payload := []byte{0, 1, 2, 0xff, 'g', 'o'}
+	if err := store.Save(context.Background(), request, payload); err != nil { t.Fatal(err) }
+	loaded, err := store.Load(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	if !bytes.Equal(loaded, payload) { t.Fatalf("loaded payload %v, want %v", loaded, payload) }
+	loaded[0] = 99
+	again, err := store.Load(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	if !bytes.Equal(again, payload) { t.Fatal("mutating returned payload changed persisted bytes") }
+	if err := store.Save(context.Background(), request, payload); err != nil { t.Fatalf("identical Save should be idempotent: %v", err) }
+	if err := store.Save(context.Background(), request, []byte("different")); !errors.Is(err, ErrHostArgumentTransactionStagingConflict) {
+		t.Fatalf("conflicting Save error = %v, want staging conflict", err)
+	}
+}
+
+func TestFileTransactionStagingStoreDetectsCorruptionAndFingerprintMismatch(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "staging")
+	store, err := OpenFileHostArgumentTransactionStagingStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "staging-corruption")
+	if err := store.Save(context.Background(), request, []byte("payload")); err != nil { t.Fatal(err) }
+	path, err := store.operationPath(request)
+	if err != nil { t.Fatal(err) }
+	data, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	data[len(data)/2] ^= 0x01
+	if err := os.WriteFile(path, data, 0600); err != nil { t.Fatal(err) }
+	if _, err := store.Load(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionStagingCorrupt) {
+		t.Fatalf("corrupt Load error = %v, want staging corrupt", err)
+	}
+
+	other := newCoordinatorTestRequest(t, "staging-other-operation")
+	if _, err := store.Load(context.Background(), other); !errors.Is(err, ErrHostArgumentTransactionStagingNotFound) {
+		t.Fatalf("other operation Load error = %v, want not found", err)
+	}
+}
+
+func TestFileTransactionStagingStoreConcurrentIdenticalSave(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(t.TempDir(), "staging"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "staging-concurrent-save")
+	payload := []byte("same immutable payload")
+	const workers = 24
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	var failures atomic.Int32
+	wg.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wg.Done()
+			<-start
+			if err := store.Save(context.Background(), request, payload); err != nil { failures.Add(1) }
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if failures.Load() != 0 { t.Fatalf("concurrent identical Save failures = %d", failures.Load()) }
+	loaded, err := store.Load(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	if !bytes.Equal(loaded, payload) { t.Fatalf("loaded = %q, want %q", loaded, payload) }
+}
+
+func TestCoordinatorExecuteWithStagingStorePersistsBeforePublish(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	coordinator, err := NewHostArgumentTransactionOperationCoordinator(registry)
+	if err != nil { t.Fatal(err) }
+	store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(t.TempDir(), "staging"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "staging-execute-integration")
+	payload := []byte("serialized host mutations")
+	published := false
+	resolution, err := coordinator.ExecuteWithStagingStore(context.Background(), request, store,
+		func(context.Context) ([]byte, HostArgumentTransactionPublishFunc, error) {
+			return payload, func(ctx context.Context) (string, error) {
+				stored, loadErr := store.Load(ctx, request)
+				if loadErr != nil { return "", loadErr }
+				if !bytes.Equal(stored, payload) { t.Fatal("payload was not persisted before publication") }
+				published = true
+				return "staged-payload-result", nil
+			}, nil
+		})
+	if err != nil { t.Fatal(err) }
+	if !published || resolution.State != HostArgumentTransactionResolutionCommitted {
+		t.Fatalf("published=%t resolution=%+v", published, resolution)
+	}
+}
+
+func TestRecoveryCoordinatorLoadsStoredPayloadAfterWALReopen(t *testing.T) {
+	root := t.TempDir()
+	walPath := filepath.Join(root, "operations.wal")
+	store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(root, "staging"))
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "staging-restart-recovery")
+	payload := []byte{0, 4, 0, 8, 255}
+	if err := store.Save(context.Background(), request, payload); err != nil { t.Fatal(err) }
+
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
+	if err != nil { t.Fatal(err) }
+	if _, created, err := request.Reserve(registry); err != nil || !created { t.Fatalf("Reserve created=%t err=%v", created, err) }
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
+	if err := registry.Close(); err != nil { t.Fatal(err) }
+
+	registry, err = OpenWALHostArgumentTransactionOperationRegistry(walPath)
+	if err != nil { t.Fatal(err) }
+	defer registry.Close()
+	recovery, err := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
+	if err != nil { t.Fatal(err) }
+	var publishCalls atomic.Int32
+	resolution, err := recovery.RecoverStoredCommitDecision(context.Background(), request, store,
+		func(_ context.Context, got HostArgumentTransactionOperationRequest, gotPayload []byte) (string, error) {
+			publishCalls.Add(1)
+			if got.OperationID != request.OperationID { t.Fatal("recovery request identity changed") }
+			if !bytes.Equal(gotPayload, payload) { t.Fatalf("recovered payload %v, want %v", gotPayload, payload) }
+			return "recovered-from-file-store", nil
+		})
+	if err != nil { t.Fatal(err) }
+	if resolution.State != HostArgumentTransactionResolutionCommitted || resolution.ResultToken != "recovered-from-file-store" {
+		t.Fatalf("resolution = %+v", resolution)
+	}
+	if publishCalls.Load() != 1 { t.Fatalf("publish calls = %d, want 1", publishCalls.Load()) }
+}
