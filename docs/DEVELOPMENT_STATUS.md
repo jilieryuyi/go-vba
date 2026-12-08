@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — three-level Enum array ByRef forwarding
+
+- Added a three-procedure-frame regression that forwards a public Enum array ByRef through two intermediate procedure parameters before attempting to bind it to a plain Long() ByRef parameter.
+- The test asserts that the failure is Enum-related and that the caller's array element remains unchanged, guarding against metadata loss during parameter-frame creation/forwarding.
+- Test commits: `83cfa58e30e7c536fa24e5c6b8ec95d3a14f5cd6`, `166f61a127ac59bb2e5e6cbceb0efb54db9cab3e`, `fd5a1e6c919c95af35fd8fd4e6211d23ccfbdf21`.
+- Devlog: `docs/devlog/DEVLOG_2026-12-08_BYREF_ENUM_THREE_LEVEL_FORWARDING.md`.
+- This round adds regression coverage; it does not claim a new runtime behavior change. Go tests remain unverified until an actual Go test run completes.
+
+---
+
 ## 2026-12-08 continuation — Enum array identity in ByRef binding
 
 - Extended Enum-vs-Long declared-type identity checks to arrays. A Long-compatible Enum array can no longer alias a plain Long() ByRef parameter.
