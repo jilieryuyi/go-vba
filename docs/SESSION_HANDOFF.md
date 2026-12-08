@@ -225,3 +225,12 @@
 - Workflow `47961883229` failed both jobs with no readable step/log details. No tests have been run locally or claimed passing.
 - Next: inspect object destruction and WithEvents subscription ownership when the source itself reaches its final reference while still bound; add a regression for source destruction invalidating its event generation and ensuring the sink no longer retains a callback path. Then examine re-entrant event delivery during replacement/detach for a reproducible edge case.
 
+
+## Latest continuation — re-entrant WithEvents detachment
+
+- Added a source-level regression where the event handler detaches its own `WithEvents` field using `Set source = Nothing` while its callback lease is active.
+- It asserts current callback completion, listener removal, no subsequent delivery from the old source, and independent continued use of the source object by the caller.
+- Test commit: `3b3b50d9a94c282bb00a01ae0e41f7ad3aa5dc31`; devlog: `c95a6bdd190301bf9a30b6b09ba1b9836bd5c4ac`.
+- No workflow run was visible when checked, and tests have not been run locally. Do not claim passing validation.
+- Next: test source final-reference release while a sink is still bound, including destruction-triggered event invalidation. Inspect the object reference-count path and determine whether the event subscription itself accidentally creates an ownership cycle; add a regression that distinguishes subscription registration from an actual VBA object reference.
+
