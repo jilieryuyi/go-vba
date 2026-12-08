@@ -2907,3 +2907,51 @@ func TestParsedHostPropertySetPreservesCommittedError(t *testing.T) {
 		t.Fatal(closeErr)
 	}
 }
+
+
+type indexedCommittedErrorHostObject struct {
+	*testHostObject
+	calls int
+	indices []runtime.Variant
+	value runtime.Variant
+}
+
+func (o *indexedCommittedErrorHostObject) SetMemberWithArgumentsWithOutcome(name string, indices []runtime.Variant, value runtime.Variant) (bool, error) {
+	if !strings.EqualFold(name, "Item") {
+		return false, fmt.Errorf("unknown indexed host member %s", name)
+	}
+	o.calls++
+	o.indices = append([]runtime.Variant(nil), indices...)
+	o.value = value.Clone()
+	return true, errors.New("indexed Host Property Set failed after publication")
+}
+
+func TestParsedIndexedHostPropertySetPreservesCommittedError(t *testing.T) {
+	host := &indexedCommittedErrorHostObject{testHostObject: &testHostObject{}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.Execute(parseStatementsForContext("Set obj.Item(3) = Nothing"))
+	if err == nil || !strings.Contains(err.Error(), "after publication") {
+		t.Fatalf("parsed indexed Property Set error = %v, want post-publication Host error", err)
+	}
+	if !errors.Is(err, errAssignmentCommitted) {
+		t.Fatalf("parsed indexed Property Set error = %v, want committed-assignment marker", err)
+	}
+	if host.calls != 1 || len(host.indices) != 1 {
+		t.Fatalf("indexed Set calls/indices = %d/%d, want 1/1", host.calls, len(host.indices))
+	}
+	if index, indexErr := host.indices[0].Int64(); indexErr != nil || index != 3 {
+		t.Fatalf("indexed Set index = %v, %v; want 3", index, indexErr)
+	}
+	if host.value.Kind() != runtime.NothingKind {
+		t.Fatalf("indexed published value kind = %s, want Nothing", host.value.Kind())
+	}
+	if closeErr := ctx.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if closeErr := runtime.CloseOwnedObjectReferences(host.value); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+}
