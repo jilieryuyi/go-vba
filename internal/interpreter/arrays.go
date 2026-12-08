@@ -218,6 +218,7 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) (resultE
 			runtime.CloseOwnedObjectReferences(staged.value),
 		)
 		if cleanupErr != nil {
+			cleanupErr = errors.Join(cleanupErr, runtime.CloseOwnedObjectReferences(pendingValue))
 			return fmt.Errorf("ReDim %s: release staged array references: %w", plan.name, cleanupErr)
 		}
 		pending = append(pending, pendingResize{
@@ -346,6 +347,7 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) (resultE
 			runtime.CloseOwnedObjectReferences(staged.value),
 		)
 		if cleanupErr != nil {
+			cleanupErr = errors.Join(cleanupErr, runtime.CloseOwnedObjectReferences(pendingValue))
 			return fmt.Errorf("Erase %s: release staged array references: %w", plan.name, cleanupErr)
 		}
 		pending = append(pending, pendingErase{
