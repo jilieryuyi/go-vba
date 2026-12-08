@@ -520,6 +520,83 @@ type externalPropertyArgumentIdentity struct {
 	missing bool
 }
 
+func externalPropertyArgumentValueIdentity(value any) (string, bool) {
+	variant, ok := value.(runtime.Variant)
+	if !ok {
+		typeOf := reflect.TypeOf(value)
+		if typeOf == nil {
+			return "nil", true
+		}
+		if !typeOf.Comparable() {
+			return "", false
+		}
+		return fmt.Sprintf("%T:%#v", value, value), true
+	}
+	return externalVariantArgumentIdentity(variant)
+}
+
+// externalVariantArgumentIdentity deliberately excludes Variant ownership and
+// cleanup bookkeeping. Clone creates fresh cleanup state for arrays and UDTs,
+// so formatting a cloned Variant would make equal index values appear distinct.
+func externalVariantArgumentIdentity(value runtime.Variant) (string, bool) {
+	switch value.Kind() {
+	case runtime.ArrayKind:
+		bounds, err := value.ArrayBounds()
+		if err != nil {
+			return "", false
+		}
+		elements, err := value.Elements()
+		if err != nil {
+			return "", false
+		}
+		parts := make([]string, len(elements))
+		for i, element := range elements {
+			part, ok := externalVariantArgumentIdentity(element)
+			if !ok {
+				return "", false
+			}
+			parts[i] = part
+		}
+		defaultValue, err := value.ArrayElementDefault()
+		if err != nil {
+			return "", false
+		}
+		defaultIdentity, ok := externalVariantArgumentIdentity(defaultValue)
+		if !ok {
+			return "", false
+		}
+		return fmt.Sprintf("array:%#v:%q:%q", bounds, parts, defaultIdentity), true
+	case runtime.UserDefinedKind:
+		name, err := value.UserDefinedTypeName()
+		if err != nil {
+			return "", false
+		}
+		typeIdentity, err := value.UserDefinedTypeIdentity()
+		if err != nil {
+			return "", false
+		}
+		fields, err := value.Fields()
+		if err != nil {
+			return "", false
+		}
+		identities := make(map[string]string, len(fields))
+		for fieldName, fieldValue := range fields {
+			identity, ok := externalVariantArgumentIdentity(fieldValue)
+			if !ok {
+				return "", false
+			}
+			identities[strings.ToLower(fieldName)] = identity
+		}
+		return fmt.Sprintf("udt:%q:%q:%#v", strings.ToLower(name), typeIdentity, identities), true
+	case runtime.ObjectKind:
+		// Object-valued indices need a host-specific identity contract. Do not
+		// guess from the Go value representation.
+		return "", false
+	default:
+		return fmt.Sprintf("variant:%d:%#v", value.Kind(), value), true
+	}
+}
+
 // externalPropertyReferenceIdentity gives independently-created l-value
 // proxies a shared identity when they describe the same Host receiver, member,
 // and already-evaluated index arguments. Comparable receivers use their Go
@@ -565,12 +642,12 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	}
 	argumentIdentity := make([]externalPropertyArgumentIdentity, len(arguments))
 	for i, argument := range arguments {
-		value := argument.Value
-		if variant, ok := value.(runtime.Variant); ok {
-			value = variant.Clone()
+		valueIdentity, ok := externalPropertyArgumentValueIdentity(argument.Value)
+		if !ok {
+			return nil
 		}
 		argumentIdentity[i] = externalPropertyArgumentIdentity{
-			name: strings.ToLower(argument.Name), value: value, missing: argument.Missing,
+			name: strings.ToLower(argument.Name), value: valueIdentity, missing: argument.Missing,
 		}
 	}
 	typeName := ""
