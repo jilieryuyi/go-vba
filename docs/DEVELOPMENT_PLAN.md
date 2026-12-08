@@ -5690,3 +5690,13 @@ Validation is pending; tests authored do not imply runtime acceptance.
 - [ ] Execute Windows/amd64 native Automation validation.
 
 The regression is authored; runtime validation remains pending.
+
+## 2026-12-08 — Static reset during active procedure execution
+
+- [x] Verify `ResetModuleStaticLocals` rejects reset while a procedure call is active.
+- [x] Verify `ResetAllModuleStaticLocals` rejects reset while a procedure call is active.
+- [x] Verify rejected reset leaves the procedure Static environment intact for subsequent calls.
+- [ ] Execute focused Static-local tests on an allocated Go runner.
+- [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+
+The regression tests are authored; runtime validation remains pending.
