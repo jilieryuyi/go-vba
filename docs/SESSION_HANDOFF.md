@@ -2290,3 +2290,16 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: test/fix `8c2c6daa5c5cb3e2999ad8e104a5694f251cd873`, `b81990242e5925dca3068ba3cf7df61de39d3ab5`; devlog `c83139a7de5854e0972694c09c5dd9a790445338`.
 - Validation is pending. No Go test command was executed in this workflow; do not mark the regression as passing until a usable Go 1.23 runner executes formatting, tests, and vet.
 - Next: introduce an explicit Host ByRef writeback outcome/recovery contract so failed compensation can be retained and retried instead of merely reported. Keep legacy adapters compatible and do not claim atomic multi-location publication.
+
+
+## P10-3 continuation — retryable Host ByRef compensation (2026-12-09)
+
+- Host class ByRef publication now retains failed restores in an instance recovery queue. Added exported `HostByRefWritebackError`, `PendingHostByRefCompensations`, and `RetryHostByRefCompensation`.
+- Retry attempts restore the captured original values in reverse-publication order; successful entries are removed and failed entries remain queued. Host callbacks run outside the recovery mutex, and concurrent retry passes are rejected.
+- Recovery can be invoked after class-instance disposal because it only uses retained Host references and snapshots.
+- Added `TestHostClassByRefFailedCompensationCanBeRetried`, covering typed error inspection, preserved commit/restore causes, retained pending count, successful retry, and final restored values.
+- Devlog: `docs/DEVLOG_2026-12-09_RETRYABLE_HOST_BYREF_COMPENSATION.md`.
+- Commits: implementation `948d113c610e5c9bd66bfd45d2acd0eeff94e433`, guard fix `44fbda1a19b9883fe00e132e6c4390909320752f`, retry-after-disposal fix `61565a7d7e70a378255e331fed1e89215bc1d9bd`, test `c2a4baa895272c4ec3138ba8bed43d93fcbf60b8`, devlog `5087c5f68bdb5ae30d2d8f6958a41ccb60de7c9f`.
+- Validation remains pending actual Go 1.23 runner execution. Do not mark the implementation or regression as passing without test logs.
+- Contract limitation: the recovery queue is in-memory and best-effort. It is not durable across process termination and does not make multi-location publication atomic.
+- Next: add failure/retry tests for multiple retained destinations and repeated retry failure; then define a host-facing recovery notification/inspection contract without exposing interpreter internals.
