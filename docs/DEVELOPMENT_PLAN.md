@@ -5736,3 +5736,17 @@ The per-instance isolation regression is authored; runtime validation remains pe
 - [x] Add a WAL-backed integration regression covering request reservation, Prepared -> CommitDecided, read-only lookup, close/reopen, explicit Resolve, and terminal Committed lookup.
 - [ ] Add an end-to-end idempotent coordinator fixture that binds BeginOperation, durable reservation, transaction staging, CommitDecided, and terminal publication to one operation identity; prove duplicate Begin never executes VBA or publishes twice.
 - [ ] Re-run Go 1.23 tests, `go vet ./...`, and Windows native Automation after the CI runner/log issue is resolved; record exact results rather than inferring success from job creation.
+
+
+## 2026-12-08 — Durable reservation concurrency and fingerprint isolation
+
+- [x] Add a 32-caller WAL-backed concurrency regression for one shared operation ID and request fingerprint.
+- [x] Assert exactly one caller receives the newly-created reservation result.
+- [x] Assert all callers observe the same reservation and the durable state remains Prepared.
+- [x] Reuse the same operation ID with a different request payload and assert fingerprint mismatch.
+- [x] Assert a conflicting retry cannot mutate the original durable reservation.
+- [ ] Execute the focused WAL registry tests on an allocated Go runner.
+- [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Execute Windows/amd64 native Automation validation.
+
+The regression coverage is committed; CI execution remains pending. A successful workflow enqueue is not considered test evidence.
