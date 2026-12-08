@@ -26,6 +26,10 @@ Added `internal/interpreter/context_class_terminate_nested_release_test.go`. Dur
 
 Added `internal/interpreter/context_class_terminate_new_instance_test.go` and updated `EvaluationContext.Close`. A `Class_Terminate` callback may construct a new class instance after Close has captured its initial teardown snapshot. Close now checks the live class-instance registry before marking the context closed. If instances remain, it returns a retryable error and preserves the registry; the next Close takes a fresh snapshot and disposes them. The regression verifies the spawned instance is not silently abandoned and its terminator runs exactly once on retry.
 
+## Nested construction during failed Class_Initialize
+
+Added `internal/interpreter/class_initialize_nested_construction_failure_test.go`. The test constructs a child object from the outer object's `Class_Initialize`, then forces the outer initializer to fail. It verifies that rollback removes the failed outer instance without accidentally disposing the independently constructed child; the child remains registered and receives exactly one `Class_Terminate` when the EvaluationContext is subsequently closed. This captures the ownership boundary between constructor rollback and context-wide cleanup.
+
 ## Validation
 
 Authored and committed; not executed yet. The latest CI history has shown runner allocation failures (`runner_id=0`, empty steps). Do not treat the test as passing until a real Go runner executes it.
