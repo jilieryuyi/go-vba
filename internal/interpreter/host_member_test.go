@@ -6193,6 +6193,8 @@ func TestHostByRefRetryKeepsOlderFailuresAheadOfConcurrentEntries(t *testing.T) 
 		argumentIndex: 2, reference: newReference, original: runtime.Long(2),
 	}
 	instance := &classInstance{pendingByRefRecovery: []*hostByRefRecovery{oldItem}}
+	oldItem.id = instance.nextHostByRefRecoveryIDLocked()
+	oldItem.status = HostByRefCompensationPending
 	retryDone := make(chan error, 1)
 	go func() { retryDone <- instance.RetryHostByRefCompensation() }()
 	<-oldReference.entered
