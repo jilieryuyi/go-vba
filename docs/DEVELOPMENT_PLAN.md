@@ -7020,3 +7020,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert `Err.Number`, `Err.Description`, and `Err.Source` preserve the original Host error metadata after continuation.
 - [ ] Execute focused regressions and the complete Go test matrix on a functioning runner.
 - [ ] Extend the same scenario to `On Error GoTo` plus `Resume Next`, including preservation of the primary error when handler code itself fails.
+
+
+## 2026-12-09 — GoTo handler recovery after partial Host default-member failure
+
+- [x] Add a Host default-member regression that writes one ByRef argument and then raises a typed HostError.
+- [x] Handle the error through `On Error GoTo`, capture `Err.Number`, `Err.Description`, and `Err.Source` inside the handler, and continue with `Resume Next`.
+- [x] Assert the first Host write remains visible, the second argument is updated by the resumed VBA statement, and the handler is no longer active after recovery.
+- [ ] Execute focused tests and the full interpreter/runtime suites on a functioning Go runner.
+- [ ] Add a dedicated nested-handler case for a second failure raised inside the active handler and specify which error metadata is observable at the caller boundary.
