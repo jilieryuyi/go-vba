@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestRecoveryCoordinatorConcurrentIdenticalPublicationConverges(t *testing.T) {
@@ -122,23 +123,7 @@ func TestRecoveryCoordinatorPublishFailureObservesConcurrentCommit(t *testing.T)
 	}()
 	<-successPublisherEntered
 
-	// Wait until the successful worker has durably committed before allowing
-	// the failed worker to attempt its CommitDecided -> Unknown transition.
-	committed := false
-	for i := 0; i < 100000; i++ {
-		current, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if current.State == HostArgumentTransactionResolutionCommitted {
-			committed = true
-			break
-		}
-	}
-	if !committed {
-		close(releaseFailure)
-		t.Fatal("successful recovery did not persist Committed")
-	}
+	waitForRecoveryState(t, registry, request, HostArgumentTransactionResolutionCommitted, true)
 	close(releaseFailure)
 
 	first := <-outcomes
@@ -170,6 +155,7 @@ func TestRecoveryCoordinatorSuccessfulPublishCanCommitFromConcurrentUnknown(t *t
 	successEntered := make(chan struct{})
 	releaseSuccess := make(chan struct{})
 	type outcome struct {
+		worker string
 		resolution HostArgumentTransactionResolution
 		err error
 	}
@@ -184,7 +170,7 @@ func TestRecoveryCoordinatorSuccessfulPublishCanCommitFromConcurrentUnknown(t *t
 				<-releaseFail
 				return "", errors.New("transient publish failure")
 			})
-		outcomes <- outcome{resolution: resolution, err: err}
+		outcomes <- outcome{worker: "failed", resolution: resolution, err: err}
 	}()
 	<-failEntered
 	go func() {
@@ -194,41 +180,28 @@ func TestRecoveryCoordinatorSuccessfulPublishCanCommitFromConcurrentUnknown(t *t
 				<-releaseSuccess
 				return "committed-after-unknown", nil
 			})
-		outcomes <- outcome{resolution: resolution, err: err}
+		outcomes <- outcome{worker: "successful", resolution: resolution, err: err}
 	}()
 	<-successEntered
 
 	close(releaseFail)
-	unknownPersisted := false
-	for i := 0; i < 100000; i++ {
-		current, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if current.State == HostArgumentTransactionResolutionUnknown && current.CommitDecisionRecorded {
-			unknownPersisted = true
-			break
-		}
-	}
-	if !unknownPersisted {
-		close(releaseSuccess)
-		t.Fatal("failed publisher did not persist Unknown with commit decision")
-	}
+	waitForRecoveryState(t, registry, request, HostArgumentTransactionResolutionUnknown, true)
 	close(releaseSuccess)
 
 	for i := 0; i < 2; i++ {
 		result := <-outcomes
-		if result.err == nil {
-			// The worker whose own publisher failed may still observe the
-			// successful worker's final committed state and return success.
-			if result.resolution.State != HostArgumentTransactionResolutionCommitted {
-				t.Fatalf("nil-error recovery resolution = %+v", result.resolution)
+		switch result.worker {
+		case "failed":
+			if result.err == nil || result.resolution.State != HostArgumentTransactionResolutionUnknown {
+				t.Fatalf("failed worker result = (%+v, %v), want Unknown plus publisher error", result.resolution, result.err)
 			}
-			continue
+		case "successful":
+			if result.err != nil || result.resolution.State != HostArgumentTransactionResolutionCommitted {
+				t.Fatalf("successful worker result = (%+v, %v), want Committed without error", result.resolution, result.err)
+			}
+		default:
+			t.Fatalf("unknown worker label %q", result.worker)
 		}
-		// If the failure worker returned before the competing commit became
-		// visible, it may report its own transport failure. The successful
-		// worker must nevertheless complete the durable transition.
 	}
 	final, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
 	if err != nil {
@@ -238,5 +211,34 @@ func TestRecoveryCoordinatorSuccessfulPublishCanCommitFromConcurrentUnknown(t *t
 		final.ResultToken != "committed-after-unknown" ||
 		!final.CommitDecisionRecorded {
 		t.Fatalf("final recovery resolution = %+v", final)
+	}
+}
+
+
+func waitForRecoveryState(
+	t *testing.T,
+	registry HostArgumentTransactionOperationRegistry,
+	request HostArgumentTransactionOperationRequest,
+	state HostArgumentTransactionResolutionState,
+	commitDecisionRecorded bool,
+) HostArgumentTransactionResolution {
+	t.Helper()
+	deadline := time.NewTimer(5 * time.Second)
+	defer deadline.Stop()
+	ticker := time.NewTicker(time.Millisecond)
+	defer ticker.Stop()
+	for {
+		current, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if current.State == state && current.CommitDecisionRecorded == commitDecisionRecorded {
+			return current
+		}
+		select {
+		case <-deadline.C:
+			t.Fatalf("timed out waiting for state %q (decision=%v); last state=%+v", state, commitDecisionRecorded, current)
+		case <-ticker.C:
+		}
 	}
 }
