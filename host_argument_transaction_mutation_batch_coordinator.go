@@ -121,7 +121,18 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "",
 	)
 	if err != nil {
-		return decided, audit, err
+		// Another recovery worker may have won the same Prepared ->
+		// CommitDecided CAS after our audit. Resolve that race from fresh
+		// durable state instead of reporting a spurious failure to an
+		// operation whose commit decision is already safely recorded.
+		fresh, auditErr := AuditHostArgumentTransactionMutationBatch(ctx, c.registry, c.manifestStore, c.receiptStore, request)
+		if auditErr == nil && fresh.Status == HostArgumentTransactionMutationBatchAuditConsistent &&
+			fresh.Progress.Status == HostArgumentTransactionMutationBatchApplied &&
+			(fresh.Resolution.State == HostArgumentTransactionResolutionCommitDecided || fresh.Resolution.State == HostArgumentTransactionResolutionCommitted) &&
+			fresh.Resolution.CommitDecisionRecorded {
+			return fresh.Resolution, fresh, nil
+		}
+		return decided, audit, errors.Join(err, auditErr)
 	}
 	if err := validateHostArgumentTransactionResolution(request.DomainIdentity, request.OperationID, request.Fingerprint, decided); err != nil {
 		return decided, audit, err
