@@ -410,3 +410,30 @@ func TestEnvironmentCloseRejectsReentrantCloseFromLValueRelease(t *testing.T) {
 		t.Fatalf("pending dependencies after outer Close = %d, want 0", owner.cleanupDependencies.Pending())
 	}
 }
+
+func TestEvaluationContextDoesNotFinishWithEnvironmentLValueDependencyPending(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerEnvironmentLValue)
+	if err != nil {
+		t.Fatalf("register environment l-value dependency: %v", err)
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Close must not mark the context closed while an Environment l-value dependency remains")
+	}
+	if ctx.closed {
+		t.Fatal("context was marked closed with an outstanding Environment l-value dependency")
+	}
+	if token.Owner() != cleanupOwnerEnvironmentLValue {
+		t.Fatalf("pending token owner = %q, want %q", token.Owner(), cleanupOwnerEnvironmentLValue)
+	}
+
+	token.Complete()
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after completing the outstanding dependency: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("context should close after all Environment l-value dependencies complete")
+	}
+}
