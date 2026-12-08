@@ -1,3 +1,14 @@
+## Latest continuation — preserve VBA Err metadata when transaction cleanup also fails
+
+- Added `TestHostTransactionCleanupFailuresPreserveOriginalVBARuntimeMetadata`.
+- The public Host invocation mutates a transactional ByRef value, then raises VBA error 728 with Source `vba.primary.source` and Description `primary VBA failure`.
+- The adapter's Rollback and Close both panic. The regression checks that `MapExecutionError` still exposes the original VBA Number/Source/Description, the structured transaction outcome retains both cleanup panic causes, no Commit is attempted, and the Host value remains unchanged.
+- Test commits: `449d3d9e5e4d7b72d792262316cb2adefd6dea63`, `e258b894ea73c929dc8dbd2d20f49a9af157b1f2`, `7d053269102659bd1f1d09e85bae6c6659c15377`.
+- GitHub Actions for the preceding test commit `e258b894ea73c929dc8dbd2d20f49a9af157b1f2` completed with both Go 1.23 jobs failing, but both job summaries had empty step lists and both log downloads returned BlobNotFound. The latest commit has no status checks yet. Validation is unconfirmed; do not claim tests pass.
+- Next: add the same metadata-preservation coverage for ordinary returned Rollback/Close errors (not only panics), then verify whether `MapExecutionError` preserves all joined causes and error identity through the transaction outcome wrapper.
+
+---
+
 ## Latest continuation — unhandled three-level Err metadata at Host boundary
 
 - Extended `TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack` to pass the propagated error through the public `MapExecutionError` boundary and assert Number=727, Source=`rollback.leaf`, Description=`unhandled leaf failure`.
