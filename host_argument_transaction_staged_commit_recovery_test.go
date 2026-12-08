@@ -191,3 +191,85 @@ func TestRecoverStagedCommitRechecksCancellationAfterPayloadLoad(t *testing.T) {
 		t.Fatalf("registry state changed despite cancellation: %+v", resolution)
 	}
 }
+
+
+func TestRecoverStagedCommitConcurrentWorkersConvergeOnIdempotentPublication(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "staged-commit-concurrent-recovery")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	payloadStore, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(root, "payload"))
+	if err != nil { t.Fatal(err) }
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	payload := validCoordinatorPayload(request)
+	if _, err := StageHostArgumentTransactionPayloadWithManifest(ctx, payloadStore, manifestStore, request, payload); err != nil {
+		t.Fatal(err)
+	}
+	for _, mutation := range payload.Mutations {
+		receipt := HostArgumentTransactionMutationReceipt{
+			DomainIdentity: request.DomainIdentity,
+			OperationID: string(request.OperationID),
+			Fingerprint: request.Fingerprint,
+			Sequence: mutation.Sequence,
+			State: HostArgumentTransactionMutationReceiptApplying,
+			ObservedState: cloneHostArgumentTransactionStateCondition(mutation.ExpectedBefore),
+		}
+		if err := receiptStore.Save(ctx, request, receipt); err != nil { t.Fatal(err) }
+		receipt.State = HostArgumentTransactionMutationReceiptApplied
+		receipt.ObservedState = cloneHostArgumentTransactionStateCondition(mutation.ExpectedAfter)
+		if err := receiptStore.Save(ctx, request, receipt); err != nil { t.Fatal(err) }
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 2
+	entered := make(chan struct{}, workers)
+	release := make(chan struct{})
+	outcomes := make(chan error, workers)
+	var done sync.WaitGroup
+	done.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer done.Done()
+			resolution, _, recoverErr := RecoverStagedHostArgumentTransactionCommit(
+				ctx, registry, payloadStore, manifestStore, receiptStore, request,
+				func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload) (string, error) {
+					entered <- struct{}{}
+					<-release
+					return "same-host-idempotency-token", nil
+				},
+			)
+			if recoverErr != nil {
+				outcomes <- recoverErr
+				return
+			}
+			if resolution.State != HostArgumentTransactionResolutionCommitted ||
+				resolution.ResultToken != "same-host-idempotency-token" {
+				outcomes <- fmt.Errorf("unexpected concurrent resolution: %+v", resolution)
+				return
+			}
+			outcomes <- nil
+		}()
+	}
+	for i := 0; i < workers; i++ { <-entered }
+	close(release)
+	done.Wait()
+	close(outcomes)
+	for recoverErr := range outcomes {
+		if recoverErr != nil { t.Fatal(recoverErr) }
+	}
+	final, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil { t.Fatal(err) }
+	if final.State != HostArgumentTransactionResolutionCommitted ||
+		final.ResultToken != "same-host-idempotency-token" || !final.CommitDecisionRecorded {
+		t.Fatalf("final resolution=%+v", final)
+	}
+}
