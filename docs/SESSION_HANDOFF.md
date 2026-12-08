@@ -2877,3 +2877,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `048b8c68abb2157ae459e6943ccb772dddf406ed`.
 - No GitHub Actions workflow run was returned for this commit; test execution remains unverified.
 - Next: extend Clone handoff coverage to Enumerator/Transaction registrations, then cover Frame and persistent LValue callbacks that enqueue earlier-phase work. Revisit the repeated phase gates only after the matrix is complete.
+
+
+## P10-15 continuation — Clone, Frame, and persistent LValue handoff (2026-12-09)
+
+- Added `TestEvaluationContextCloneCleanupRequeuesEnumeratorAndTransaction`: exercise the real partial-clone rollback handle, then have its Release callback enqueue either Enumerator or Transaction cleanup. The first Close must stop after Clone and preserve the context; the next Close drains the newly registered earlier-phase work.
+- Added `TestEvaluationContextFrameAndLValueCleanupRequeueHostPhase`: both a retained procedure-frame Environment and a persistent LValue Variant own a Host object whose Release callback registers a Host Lease cleanup. The first Close must retain the Project parent; the next Close retries Host before completing teardown.
+- Test commits: Frame/LValue `6443a9352f62cea027e2d6fa06a7785215cad474`; Clone→Enumerator/Transaction `7db4a699507ca340c4092c6585a4ec059b297a31`.
+- No GitHub Actions workflow run was returned for the latest test commit. Tests remain unverified until CI or a local Go 1.23 run provides actionable results.
+- P10-15 callback-handoff matrix now has direct coverage for Host, Enumerator, Transaction, Class_Terminate, Clone, Variant, Frame, persistent LValue, and Static callbacks. Next: audit retry ordering and error classification across all phase gates; determine whether one helper for earlier-phase obligations improves correctness without obscuring phase dependencies.
