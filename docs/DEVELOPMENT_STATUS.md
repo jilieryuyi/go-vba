@@ -1,7 +1,7 @@
 ## 2026-12-08 continuation — array atomicity and concurrency contract tests
 
 - Expanded `internal/runtime/host_argument_transaction_contract_test.go`: synchronized shared Host state, immutable Begin snapshots, atomic scalar/array publication, and Rollback clearing all staging.
-- Added tests for array value+metadata Commit, array conflict preserving a concurrent pair, metadata mismatch rejection, snapshot isolation, and concurrent Commit with one winner.
+- Added tests for array value+metadata Commit, array conflict preserving a concurrent pair, metadata mismatch rejection, snapshot isolation, and concurrent Commit with one winner, and mixed scalar+array conflict with no partial publication.
 - Updated `docs/HOST_TRANSACTION_CONFORMANCE.md` and added devlog `docs/DEVLOG_2026-12-08_ARRAY_CONCURRENCY_CONTRACTS.md`.
 - Commits: `5a7149461f8b816a9ef7bce10d01dd4f0684763c`, `a2f4759176ba188b2238dffbf9c06366408cfe90`, `11de6ffc35decd6ea5f9493d471887921439c1da`.
 - [ ] CI run #15439 was re-queued after both jobs failed without exposed steps/logs/artifacts; latest observed state is queued. Inspect the rerun before claiming validation. No gofmt, test, race, vet, or Windows pass is claimed.
