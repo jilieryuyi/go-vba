@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -119,6 +120,9 @@ func TestArrayTransactionsRollbackCurrentTargetAfterCommittedCleanupFailure(t *t
 			err := ctx.Execute(parseStatementsForContext(operation))
 			if err == nil {
 				t.Fatal("expected injected old-array Release failure")
+			}
+			if strings.Contains(err.Error(), "VBA assignment committed before cleanup error") {
+				t.Fatalf("internal transaction marker leaked into user-facing error: %v", err)
 			}
 
 			for _, name := range []string{"first", "second"} {
