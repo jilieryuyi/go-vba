@@ -354,3 +354,4 @@ func (r *FileHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumen
 
 var _ HostArgumentTransactionOperationRegistry = (*FileHostArgumentTransactionOperationRegistry)(nil)
 var _ HostArgumentTransactionUnknownAbortResolver = (*FileHostArgumentTransactionOperationRegistry)(nil)
+var _ HostArgumentTransactionFencedOperationRegistry = (*FileHostArgumentTransactionOperationRegistry)(nil)
