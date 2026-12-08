@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Cleanup dependency token primitive
+
+- Added `internal/interpreter/cleanup_dependency.go`: a concurrency-safe registry and stable token for each outstanding cleanup obligation. Tokens have unique non-zero IDs, explicit owner labels, ownership transfer without changing obligation count, idempotent completion, and owner-based prerequisite queries.
+- Added `internal/interpreter/cleanup_dependency_test.go`: covers registration/transfer/completion, empty-owner validation, exactly-once concurrent completion, and concurrent transfer/completion convergence.
+- Commits: `568e007` (primitive), `f9ea9b2` (tests).
+- Integration boundary: this is the token primitive only. Existing context cleanup queues and conservative phase barriers are unchanged; no claim is made that Environment/Host teardown is token-scheduled yet.
+- Validation: GitHub Actions returned no push workflow runs for the test commit. Formatting, compilation, focused tests, full tests, race, vet, and Windows Automation are unverified.
+
+---
+
 ## 2026-12-09 continuation — Module and context Static cleanup handoff regressions
 
 - Added `context_cleanup_owner_handoff_test.go` with two end-to-end teardown regressions: module-variable Release registering a Host lease, and context-level procedure Static Release registering a Host lease.
