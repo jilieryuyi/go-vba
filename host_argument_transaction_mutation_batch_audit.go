@@ -71,9 +71,9 @@ func AuditHostArgumentTransactionMutationBatch(
 			audit.Status = HostArgumentTransactionMutationBatchAuditInconsistent
 			audit.Findings = append(audit.Findings, "operation is Committed while its mutation batch contains a Conflict receipt")
 		}
-	case resolution.State == HostArgumentTransactionResolutionCommitted && progress.Status != HostArgumentTransactionMutationBatchApplied:
+	case (resolution.State == HostArgumentTransactionResolutionCommitted || resolution.State == HostArgumentTransactionResolutionCommitDecided || (resolution.State == HostArgumentTransactionResolutionUnknown && resolution.CommitDecisionRecorded)) && progress.Status != HostArgumentTransactionMutationBatchApplied:
 		audit.Status = HostArgumentTransactionMutationBatchAuditInconsistent
-		audit.Findings = append(audit.Findings, "operation is Committed but not every manifest mutation has an Applied receipt")
+		audit.Findings = append(audit.Findings, "operation has an irreversible commit decision but not every manifest mutation has an Applied receipt")
 	case progress.Status != HostArgumentTransactionMutationBatchApplied:
 		audit.Status = HostArgumentTransactionMutationBatchAuditIncomplete
 		audit.Findings = append(audit.Findings, "mutation batch is not fully Applied")
