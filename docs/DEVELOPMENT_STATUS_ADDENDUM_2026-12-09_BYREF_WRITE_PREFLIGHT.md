@@ -150,3 +150,14 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Workflow run `48123128493` for test commit `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31` completed with both Go 1.23 jobs marked failed.
 - Both job records returned `steps=null` and `logs_url=null`. There is no compiler or test output, so this is an infrastructure/runner visibility limitation; the test remains unverified.
+
+
+## P10-7 — retained Host ByRef recovery leases
+
+- Added optional public `HostArgumentRecoveryLease` and internal `ArgumentReferenceRecoveryLease`, separate from the per-invocation lease.
+- A retained compensation task acquires a recovery lease when supported. The lease remains held through retries and is released only after restoration succeeds.
+- Release failures are retryable independently: the task records `restoreCompleted`, so the next retry attempts only lease release and never repeats the already successful restore write.
+- Public adapter composition preserves this capability for scalar and array references, including transaction-backed array wrappers. Legacy references remain compatible and retain their prior lifetime obligations.
+- Added coverage for actual failed-writeback lease acquisition/release and release-only retry without duplicate writes.
+- Commits: runtime `2024308`; public API `f6a598c`; interpreter `65396a1`; tests `26b91b7`; adapter `5f13883`; panic containment `a75a6c9`.
+- CI validation pending usable Go 1.23 runner steps and logs.
