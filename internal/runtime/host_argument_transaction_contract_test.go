@@ -216,7 +216,7 @@ func TestHostArrayTransactionContractCommitsValueAndMetadataTogether(t *testing.
 	arrayTx := tx.(HostArgumentArrayTransaction)
 	got, metadata, err := arrayTx.ReadArray(context.Background(), HostArgumentTransactionLocation{Identity:"items"})
 	if err != nil { t.Fatal(err) }
-	got, err = got.ReDimPreserve([]ArrayBound{{Lower:-2, Upper:2}})
+	got, err = got.ReDim([]ArrayBound{{Lower:-2, Upper:2}}, true)
 	if err != nil { t.Fatal(err) }
 	if err := got.SetArrayAt([]int64{2}, Long(99)); err != nil { t.Fatal(err) }
 	newBounds := []ArrayBound{{Lower:-2, Upper:2}}
@@ -248,7 +248,7 @@ func TestHostArrayTransactionContractConflictPublishesNeitherValueNorMetadata(t 
 	arrayTx := tx.(HostArgumentArrayTransaction)
 	staged, metadata, err := arrayTx.ReadArray(context.Background(), HostArgumentTransactionLocation{Identity:"items"})
 	if err != nil { t.Fatal(err) }
-	staged, err = staged.ReDimPreserve([]ArrayBound{{Lower:0, Upper:3}})
+	staged, err = staged.ReDim([]ArrayBound{{Lower:0, Upper:3}}, true)
 	if err != nil { t.Fatal(err) }
 	metadata.Bounds = []ArrayBound{{Lower:0, Upper:3}}
 	if err := arrayTx.StageArray(context.Background(), HostArgumentTransactionLocation{Identity:"items"}, staged, metadata); err != nil { t.Fatal(err) }
