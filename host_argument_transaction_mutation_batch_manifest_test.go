@@ -224,3 +224,29 @@ func TestFileMutationBatchManifestStoreConcurrentDifferentPublicationHasSingleWi
 	}
 	if matches != 1 { t.Fatalf("persisted manifest must equal exactly one submitted candidate; matches=%d", matches) }
 }
+
+
+func TestFileMutationBatchManifestStoreRetriesDirectorySyncAfterPublication(t *testing.T) {
+	ctx := context.Background()
+	root := filepath.Join(t.TempDir(), "manifests")
+	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-sync-retry")
+	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
+	injected := errors.New("injected manifest directory sync failure")
+	syncCalls := 0
+	store.syncDirectory = func(string) error {
+		syncCalls++
+		if syncCalls == 1 { return injected }
+		return nil
+	}
+	if err := store.SaveBatchManifest(ctx, request, manifest); !errors.Is(err, injected) {
+		t.Fatalf("first SaveBatchManifest error = %v; want injected sync failure", err)
+	}
+	// The manifest is visible after link publication, but the first call did
+	// not confirm directory durability. An identical retry must sync again.
+	if err := store.SaveBatchManifest(ctx, request, manifest); err != nil {
+		t.Fatalf("retry SaveBatchManifest: %v", err)
+	}
+	if syncCalls != 2 { t.Fatalf("directory sync calls = %d; want 2", syncCalls) }
+}
