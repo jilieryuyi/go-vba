@@ -1335,3 +1335,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Validation pending: no local Go execution or gofmt verification. Require real runner allocation and executed steps for the exact code commit.
 - Next: exercise spawn-plus-error/panic paths, verify disposal retry does not repeat successful termination side effects, and audit Static-local mutation during Class_Terminate.
 
+## Latest continuation — Class_Terminate spawn followed by error (2026-12-08)
+
+- Regression commit: `9f26440a796e95a618abc9a12d5d35418cf0357d`.
+- Added `TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminateError`: a Class_Terminate callback creates a child and then returns an injected error.
+- The test requires both the original failed instance and spawned child to remain registered, preserves the original error, and verifies a later Close completes without repeating the spawn callback or child termination.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_SPAWN_ERROR.md`.
+- Validation pending; no local Go tests or gofmt were run.
+
