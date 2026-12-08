@@ -36,3 +36,6 @@ No Go compiler/test runner was executed in this workflow. Formatting, compilatio
 ## Next
 
 Preserve optional Host reference capabilities (identity, lease, versioned compare-and-write, and transaction descriptor) through the public wrapper. Then add end-to-end VBA source tests that pass Host-owned ByRef arguments through a public HostObject method and verify successful write-back and failure rollback.
+
+
+Correction: the interpreter runtime exposes transaction descriptors through `runtime.HostArgumentTransactionReference`, not a standalone `runtime.HostArgumentTransactionIdentity` interface. The public bridge in this slice therefore forwards only the actual runtime scalar capability contracts: `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. Transaction descriptor/coordinator conversion remains a separate pending task. The wrapper exposes these three optional capabilities together only when all are implemented, to avoid masking capabilities through nested interface embedding.
