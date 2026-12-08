@@ -159,3 +159,47 @@ func TestResetModuleStaticLocalsRetainsFailedScopeAfterCleanupHandoff(t *testing
 		t.Fatalf("Static registry still contains %d entries", len(ctx.modules["probe"].staticLocals))
 	}
 }
+
+func TestResetAllModuleStaticLocalsRemovesSharedAliasesBeforeCleanupHandoff(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	state := &singleStaticHandoffState{context: ctx}
+	shared := NewEnvironment()
+	if err := shared.Declare("handoff", runtime.ObjectValue(&singleStaticHandoffObject{state: state}), false); err != nil {
+		t.Fatal(err)
+	}
+	first := &moduleRuntime{
+		module: &ast.Module{Name: "First"},
+		staticLocals: map[string]*Environment{"worker": shared},
+	}
+	second := &moduleRuntime{
+		module: &ast.Module{Name: "Second"},
+		staticLocals: map[string]*Environment{"alias": shared},
+	}
+	ctx.modules["first"] = first
+	ctx.modules["second"] = second
+
+	if err := ctx.ResetAllModuleStaticLocals(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("reset error = %v, want ErrHostCleanupPending", err)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("shared Environment close calls = %d, want 1", state.closeCalls)
+	}
+	if len(first.staticLocals) != 0 || len(second.staticLocals) != 0 {
+		t.Fatalf("successful shared reset left aliases after callback handoff: first=%d second=%d",
+			len(first.staticLocals), len(second.staticLocals))
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("handed-off Host cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+
+	pending := ctx.pendingHostLeaseCleanup
+	ctx.pendingHostLeaseCleanup = nil
+	for _, release := range pending {
+		if err := release(); err != nil {
+			t.Fatalf("drain handed-off Host cleanup: %v", err)
+		}
+	}
+	if state.callbackRuns != 1 {
+		t.Fatalf("handoff callback runs = %d, want 1", state.callbackRuns)
+	}
+}
