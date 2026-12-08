@@ -17469,3 +17469,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Code commit: `9f26440a796e95a618abc9a12d5d35418cf0357d`. Handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_SPAWN_ERROR.md`.
 - No local compilation, tests, or gofmt verification were performed; CI validation is pending.
 
+## 2026-12-08 continuation — Class_Terminate panic-after-spawn
+
+- Added `TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminatePanic` in `internal/interpreter/context_class_terminate_new_instance_test.go`.
+- The test creates a child from Class_Terminate and then panics. It checks errors.Is against the original panic payload, retains both instances, confirms the child is not processed in the original snapshot, and verifies retry completes without repeating child creation.
+- Also corrected the missing `errors` import required by the preceding returned-error regression in this file.
+- Code commit: `e53cbd8e9321c215ade4ffb121af697ebf835471`. Handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_PANIC_AFTER_SPAWN.md`.
+- No local compilation, tests, or gofmt verification were performed; CI validation is pending.
+
