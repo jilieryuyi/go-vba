@@ -6,14 +6,6 @@ import (
 	"fmt"
 )
 
-// HostArgumentTransactionOperationRegistry is the durable reservation and
-// state-transition contract used by the coordinator.
-type HostArgumentTransactionOperationRegistry interface {
-	Reserve(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) (HostArgumentTransactionResolution, bool, error)
-	Get(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string) (HostArgumentTransactionResolution, error)
-	CompareAndTransition(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, expected HostArgumentTransactionResolutionState, next HostArgumentTransactionResolutionState, resultToken string) (HostArgumentTransactionResolution, error)
-}
-
 // HostArgumentTransactionStageFunc performs VBA execution and stages Host
 // changes without publishing them. It returns a publication closure and must
 // not publish as a side effect of staging.
