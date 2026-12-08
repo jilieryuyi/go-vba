@@ -6064,3 +6064,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Bridge recoverable operation reservation, resolution, and read-only status lookup.
 - [ ] Add end-to-end VBA Host callback tests for transaction-backed scalar and array arguments.
 - [ ] Verify the complete bridge with an executed Go test workflow.
+
+
+## 2026-12-08 continuation — operation coordinator process-crash boundary
+
+- [x] Add a child-process crash regression that exits after the durable CommitDecided transition and before the Host publisher returns.
+- [x] Reopen the WAL registry in the parent process and verify CommitDecided survives abrupt child termination.
+- [x] Verify a duplicate Execute returns the recovered resolution and does not re-run VBA staging.
+- [ ] Add child-process crash coverage after durable Prepared reservation but before CommitDecided, including staged-payload ownership and recovery policy.
+- [ ] Add fresh-process reconciliation that consumes the durable staged payload and Host idempotency key without re-executing VBA.
+- [ ] Add cross-process contention around concurrent Execute/Resolve and competing terminal transitions.
+- [ ] Run focused/full Go 1.23 tests, race, vet, and Windows native Automation with readable runner diagnostics.
