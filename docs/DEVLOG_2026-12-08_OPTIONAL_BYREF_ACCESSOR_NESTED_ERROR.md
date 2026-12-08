@@ -28,3 +28,10 @@ The test source has been committed but has not been compiled or executed locally
 ## Follow-up — intermediate handler coverage
 
 The same regression file now includes `TestOptionalByRefNestedMutationUsesIntermediateErrorHandler`. An intermediate procedure installs its own handler, receives a nested mutation/error, records Err.Number=722, and uses Resume Next to continue after the failed call. Omitted default storage remains local; explicitly supplied caller storage is updated. This source has not been compiled or executed.
+
+
+## Follow-up — accessor-local handler matrix
+
+Added `TestOptionalByRefAccessorOwnHandlerResumesAfterNestedMutation` to the regression file. Property Get, Let, and Set each install their own `On Error GoTo` handler, forward an Optional Variant ByRef index to a nested procedure, handle error 723, and resume after the failed call. Both omitted defaults and explicit caller variables are exercised. Assertions verify local default storage, caller write-through, Err.Number, and that accessor handler state does not leak into the caller.
+
+The commit is `a0091c6a83013262c188a89ce38a499cc1f4174f`. This test has not been executed because the associated Actions jobs failed before runner allocation.
