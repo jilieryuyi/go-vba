@@ -140,7 +140,7 @@ func (p HostArgumentTransactionPayload) Validate(request HostArgumentTransaction
 		}
 		if err := validateHostArgumentTransactionStateCondition(*mutation.ExpectedBefore); err != nil { return err }
 		if err := validateHostArgumentTransactionStateCondition(*mutation.ExpectedAfter); err != nil { return err }
-		if mutation.Kind != HostArgumentTransactionMutationInvoke && *mutation.ExpectedBefore == *mutation.ExpectedAfter {
+		if *mutation.ExpectedBefore == *mutation.ExpectedAfter {
 			return fmt.Errorf("%w: mutation %d must change the observed state", ErrHostArgumentTransactionPayloadInvalid, mutation.Sequence)
 		}
 		for _, dependency := range mutation.DependsOn {
@@ -251,4 +251,31 @@ func ClassifyHostArgumentTransactionMutation(mutation HostArgumentTransactionMut
 	if observed == *mutation.ExpectedAfter { return HostArgumentTransactionMutationAlreadyApplied, nil }
 	if observed == *mutation.ExpectedBefore { return HostArgumentTransactionMutationApply, nil }
 	return HostArgumentTransactionMutationConflict, nil
+}
+
+
+// HostArgumentTransactionMutationRecoveryDecision is a read-only recovery
+// decision for one mutation. Decisions preserve payload order.
+type HostArgumentTransactionMutationRecoveryDecision struct {
+	Sequence uint64
+	Disposition HostArgumentTransactionMutationDisposition
+}
+
+// PlanHostArgumentTransactionRecovery classifies every mutation from fresh
+// observations. It returns no partial plan if any observation is missing or
+// conflicts, so callers cannot accidentally apply only a prefix.
+func PlanHostArgumentTransactionRecovery(payload HostArgumentTransactionPayload, observed map[uint64]HostArgumentTransactionStateCondition) ([]HostArgumentTransactionMutationRecoveryDecision, error) {
+	if len(payload.Mutations) == 0 { return nil, fmt.Errorf("%w: payload has no mutations", ErrHostArgumentTransactionPayloadInvalid) }
+	decisions := make([]HostArgumentTransactionMutationRecoveryDecision, 0, len(payload.Mutations))
+	for _, mutation := range payload.Mutations {
+		state, ok := observed[mutation.Sequence]
+		if !ok { return nil, fmt.Errorf("%w: missing Host observation for mutation %d", ErrHostArgumentTransactionPayloadInvalid, mutation.Sequence) }
+		disposition, err := ClassifyHostArgumentTransactionMutation(mutation, state)
+		if err != nil { return nil, err }
+		if disposition == HostArgumentTransactionMutationConflict {
+			return nil, fmt.Errorf("%w: Host state conflicts at mutation %d", ErrHostArgumentTransactionPayloadInvalid, mutation.Sequence)
+		}
+		decisions = append(decisions, HostArgumentTransactionMutationRecoveryDecision{Sequence: mutation.Sequence, Disposition: disposition})
+	}
+	return decisions, nil
 }
