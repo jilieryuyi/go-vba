@@ -2016,3 +2016,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `7c8277f4f21ac1be18dd2a60d83dc3a850a257ec`; devlog `docs/DEVLOG_2026-12-08_MULTILEVEL_UDT_DEFAULT_MEMBER_BYREF.md`.
 - Previous commit `c6ed90a` Actions run #16907 failed with `steps=null` / `logs_url=null`; no local toolchain validation. Check new commit workflow metadata before next step.
 - Next: Host invocation failure after captured UDT references (error propagation/cleanup), then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — Host dispatch failure unwind for UDT ByRef (2026-12-08)
+
+- Added `TestHostDefaultMemberUDTByRefDispatchFailureAllowsContextReuse`: Host receives references to `record.Count` and `record.Items(0)`, returns a sentinel error without writes, and the same EvaluationContext is then reused successfully. Assertions cover original error propagation, unchanged assignment target after failure, and successful retry/writeback.
+- Commits: test `8a3d2f30007bffb01f61eb073f59792760ba0276`; comment cleanup `19b27a3195106514407ae07f6759c8fbefb02671`; devlog `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_DISPATCH_FAILURE.md`.
+- Actions run #16916 failed both Go 1.23 jobs with no steps/logs exposed. Local clone/test was blocked by DNS/network unavailability. Do not claim formatting/build/tests passed.
+- Scope: verifies unwind/context reuse; does not yet establish post-close revocation semantics for references deliberately retained by a Host adapter.
+- Next: clarify and test retained-reference lifetime contract; restore an executable validation runner; then combined WAL/manifest/receipt recovery.
