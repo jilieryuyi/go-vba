@@ -824,3 +824,37 @@ customers = Array(originalCustomer)
 		t.Fatalf("ByRef Variant scalar array element = %p, want replacement object %p", object, replacement)
 	}
 }
+
+
+func TestReconstructedArrayElementCellsShareRevisionByIndex(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	base := &variable{
+		name:  "values",
+		value: runtime.ArrayWithLowerBound([]runtime.Variant{runtime.Long(1), runtime.Long(2)}, 0),
+	}
+	first, err := ctx.arrayElementCellFromBase("values(0)", base, []*ast.Argument{{Value: parseExpressionForContext("0")}})
+	if err != nil { t.Fatal(err) }
+	reconstructed, err := ctx.arrayElementCellFromBase("values(0)", base, []*ast.Argument{{Value: parseExpressionForContext("0")}})
+	if err != nil { t.Fatal(err) }
+	other, err := ctx.arrayElementCellFromBase("values(1)", base, []*ast.Argument{{Value: parseExpressionForContext("1")}})
+	if err != nil { t.Fatal(err) }
+
+	if err := first.assignValue(runtime.Long(10), ast.LetAssignment); err != nil {
+		t.Fatalf("write first array element proxy: %v", err)
+	}
+	if first.revisionCounter().Load() != 1 || reconstructed.revisionCounter().Load() != 1 {
+		t.Fatalf("same array index revisions = first:%d reconstructed:%d, want both 1",
+			first.revisionCounter().Load(), reconstructed.revisionCounter().Load())
+	}
+	if other.revisionCounter().Load() != 0 {
+		t.Fatalf("different array index revision = %d, want 0", other.revisionCounter().Load())
+	}
+	if err := reconstructed.assignValue(runtime.Long(11), ast.LetAssignment); err != nil {
+		t.Fatalf("write reconstructed array element proxy: %v", err)
+	}
+	if first.revisionCounter().Load() != 2 || reconstructed.revisionCounter().Load() != 2 {
+		t.Fatalf("same array index revisions after second write = first:%d reconstructed:%d, want both 2",
+			first.revisionCounter().Load(), reconstructed.revisionCounter().Load())
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
