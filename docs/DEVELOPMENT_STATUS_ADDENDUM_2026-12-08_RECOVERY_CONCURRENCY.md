@@ -47,3 +47,16 @@ Commits:
 - `b0c7d646d4d2b10ec2451d30b93f26a62461f1b9` — test successful publication after Unknown race.
 
 Validation remains subject to GitHub Actions runner availability.
+
+## WAL-backed concurrency regression and test reliability
+
+- Added a recovery race test using two independently opened WAL registry handles sharing the same journal path. Both workers are forced into the idempotent publisher concurrently; both must converge on the same durable Committed result.
+- Replaced bounded busy loops in the recovery race tests with a ticker/deadline helper, so synchronization is based on observable registry state rather than CPU speed.
+- Strengthened the Unknown-race test to identify each worker and assert that the failed publisher leaves Unknown while the successful publisher completes Committed.
+
+Commits:
+- `311f2dd0b35d375507c70fc871b83d35d32a14c5` — fix missing test import.
+- `3891d28f48c69e0dbe58cc198bf2edd0087f0ba1` — deterministic state-wait synchronization and stronger worker assertions.
+- `9c66cc97b2a73a934126daf9ca1ac8ea96ecbbef` — exercise concurrent recovery across WAL handles.
+
+No local Go test execution was performed in this environment. CI runner allocation remains the validation gate.
