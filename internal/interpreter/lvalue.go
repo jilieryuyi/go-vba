@@ -764,10 +764,7 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 			})
 		},
 	}
-	if provider, ok := object.(runtime.HostMemberRevisionProvider); ok {
-		cell.externalDispatchRevision = func() (uint64, error) { return provider.HostMemberRevision(name) }
-	}
-	return cell, nil
+	return bindHostMemberLocationRevision(object, name, nil, cell), nil
 }
 
 // classIndexedPropertyCell creates a live LValue for a class Property Get
