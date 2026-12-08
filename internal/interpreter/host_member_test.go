@@ -6268,3 +6268,52 @@ func TestHostByRefRetryPanicPreservesCompletedAndUnattemptedTaskStates(t *testin
 		t.Fatalf("callback writes = %d/%d/%d, want 1/1/0", completedRef.writes, panicRef.writes, unattemptedRef.writes)
 	}
 }
+
+
+func TestHostByRefRetryCanTargetSingleTaskWithoutTouchingOthers(t *testing.T) {
+	firstFailure := errors.New("first task unavailable")
+	firstRef := &retryableHostByRefReference{
+		identity: "first", value: runtime.Long(10),
+		failures: map[int]error{1: firstFailure},
+	}
+	secondRef := &retryableHostByRefReference{identity: "second", value: runtime.Long(20)}
+	instance := &classInstance{}
+	first := &hostByRefRecovery{argumentIndex: 1, reference: firstRef, original: runtime.Long(1), status: HostByRefCompensationFailed, lastError: firstFailure.Error()}
+	first.id = instance.nextHostByRefRecoveryIDLocked()
+	second := &hostByRefRecovery{argumentIndex: 2, reference: secondRef, original: runtime.Long(2), status: HostByRefCompensationPending}
+	second.id = instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = []*hostByRefRecovery{first, second}
+
+	if err := instance.RetryHostByRefCompensationTask(second.id); err != nil {
+		t.Fatalf("retry second task: %v", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].ID != first.id || tasks[0].Status != HostByRefCompensationFailed {
+		t.Fatalf("tasks after targeted retry = %+v, want only untouched first failed task", tasks)
+	}
+	if firstRef.writes != 0 || secondRef.writes != 1 {
+		t.Fatalf("callback writes = %d/%d, want 0/1", firstRef.writes, secondRef.writes)
+	}
+	if err := instance.RetryHostByRefCompensationTask(second.id); !errors.Is(err, ErrHostByRefCompensationTaskNotFound) {
+		t.Fatalf("retry completed task error = %v, want task-not-found", err)
+	}
+	if err := instance.RetryHostByRefCompensationTask(first.id); err != nil {
+		t.Fatalf("retry first task: %v", err)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending tasks after both targeted retries = %d, want 0", got)
+	}
+	if firstRef.writes != 1 || secondRef.writes != 1 {
+		t.Fatalf("final callback writes = %d/%d, want 1/1", firstRef.writes, secondRef.writes)
+	}
+}
+
+func TestHostByRefRetryUnknownTaskDoesNotStartRetryPass(t *testing.T) {
+	instance := &classInstance{}
+	if err := instance.RetryHostByRefCompensationTask(42); !errors.Is(err, ErrHostByRefCompensationTaskNotFound) {
+		t.Fatalf("unknown task retry error = %v, want task-not-found", err)
+	}
+	if instance.byRefRecoveryActive {
+		t.Fatal("unknown task retry unexpectedly activated a retry pass")
+	}
+}
