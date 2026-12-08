@@ -364,3 +364,61 @@ func TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted(t *testing
 		t.Fatalf("reopened receipt=%+v; want Applied at epoch %d", persisted, secondEpoch)
 	}
 }
+
+
+func TestTerminalConflictReceiptIsNotSilentlyReopenedBySuccessor(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "terminal-conflict-successor-policy")
+	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	first, err := leaseStore.Acquire(ctx, request)
+	if err != nil { t.Fatal(err) }
+	firstEpoch := first.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	firstGuard := hostArgumentTransactionEpochGuardedReceiptStore{
+		store: receiptStore, highWater: leaseStore, leaseValidator: leaseStore,
+		token: first.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken(), epoch: firstEpoch,
+	}
+	mutation := newBatchMutation(1, "before", "after")
+	external, _ := NewHostArgumentTransactionStateCondition(true, []byte("external"))
+	applying := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint, Sequence: 1, RecoveryFencingEpoch: firstEpoch,
+		State: HostArgumentTransactionMutationReceiptApplying,
+		ObservedState: cloneHostArgumentTransactionStateCondition(mutation.ExpectedBefore),
+	}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, firstGuard, request, applying); err != nil { t.Fatal(err) }
+	conflict := applying
+	conflict.State = HostArgumentTransactionMutationReceiptConflictState
+	conflict.ObservedState = &external
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, firstGuard, request, conflict); err != nil { t.Fatal(err) }
+	if err := first.Release(); err != nil { t.Fatal(err) }
+
+	second, err := leaseStore.Acquire(ctx, request)
+	if err != nil { t.Fatal(err) }
+	defer second.Release()
+	secondEpoch := second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	secondGuard := hostArgumentTransactionEpochGuardedReceiptStore{
+		store: receiptStore, highWater: leaseStore, leaseValidator: leaseStore,
+		token: second.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken(), epoch: secondEpoch,
+	}
+	adapter := &batchMutationTestAdapter{
+		states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore},
+	}
+	successorAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, epoch: secondEpoch}
+	got, err := ReconcileHostArgumentTransactionMutation(ctx, secondGuard, request, mutation, successorAdapter)
+	if err != nil { t.Fatalf("terminal conflict should remain a readable fail-closed result: %v", err) }
+	if got.State != HostArgumentTransactionMutationReceiptConflictState || got.RecoveryFencingEpoch != firstEpoch {
+		t.Fatalf("terminal receipt=%+v; want immutable Conflict at original epoch %d", got, firstEpoch)
+	}
+	if adapter.attempts[1] != 0 || len(adapter.applied) != 0 {
+		t.Fatalf("successor attempted Host writes: attempts=%d applied=%v", adapter.attempts[1], adapter.applied)
+	}
+	persisted, err := receiptStore.Load(ctx, request, 1)
+	if err != nil { t.Fatal(err) }
+	if !sameHostArgumentTransactionMutationReceipt(persisted, conflict) {
+		t.Fatalf("terminal conflict changed during successor recovery: %+v", persisted)
+	}
+}
