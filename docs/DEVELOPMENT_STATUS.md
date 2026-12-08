@@ -17384,7 +17384,8 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Added `internal/interpreter/host_byref_property_put_failure_test.go` covering a parsed VBA procedure that passes a Host Property Get l-value ByRef into a Host method, whose write-through Property Put fails with HostError 4631.
 - Assertions cover caller Err.Number/Description/Source, exactly one Property Get and Put, and unchanged host property state after the rejected Put.
-- Commit: `c07a60529130ad2f2a508aaf8ec40b75cbe9a35d`.
+- Initial regression commit: `c07a60529130ad2f2a508aaf8ec40b75cbe9a35d`.
+- Follow-up extends the fixture so the first Property Put fails and the next independent invocation succeeds, asserting the property becomes 99 and getter/setter counts reach two each. Commit: `5b1b7de267b0207aad63812d38c77283ce85324b`.
 - Validation: source committed only; no Go compiler/test runner has executed this test. Keep it unverified.
 - Handoff: `docs/SESSION_HANDOFF_2026-12-08_HOST_BYREF_PROPERTY_PUT_FAILURE.md`.
 ## 2026-12-08 validation and cumulative progress — Host ByRef Property Put failure
