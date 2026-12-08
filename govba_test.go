@@ -2024,3 +2024,27 @@ func TestPublicSessionExposesContextWideHostByRefRecovery(t *testing.T) {
 		t.Fatal("nil Session recovery retry unexpectedly succeeded")
 	}
 }
+
+
+func TestPublicSessionCloseIsIdempotentAndRejectsFurtherExecution(t *testing.T) {
+	session := NewSession()
+	if err := session.RegisterModule("Lifecycle", "Public Sub Ready()\nEnd Sub"); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("second Close should be idempotent: %v", err)
+	}
+	if err := session.RegisterModule("AfterClose", "Public Sub Ready()\nEnd Sub"); !errors.Is(err, ErrSessionClosed) {
+		t.Fatalf("RegisterModule after Close = %v, want ErrSessionClosed", err)
+	}
+	if err := session.RetryHostByRefCompensations(); !errors.Is(err, ErrSessionClosed) {
+		t.Fatalf("recovery after completed Close = %v, want ErrSessionClosed", err)
+	}
+	var nilSession *Session
+	if err := nilSession.Close(); err == nil {
+		t.Fatal("nil Session Close unexpectedly succeeded")
+	}
+}
