@@ -34,6 +34,24 @@ type DispatchReferenceLifecycle interface {
 	ValidateDispatchReference() error
 }
 
+// DispatchReferenceWriteLeaseProvider optionally makes lifecycle acquisition
+// and one caller-storage write atomic with respect to reference invalidation.
+// BeginDispatchReferenceWrite must either fail without granting access or
+// return a lease that keeps the destination writable until Close returns.
+// Implementations commonly hold a per-reference lock for the lease lifetime.
+// The legacy DispatchReference contract remains supported when this capability
+// is absent.
+type DispatchReferenceWriteLeaseProvider interface {
+	BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error)
+}
+
+// DispatchReferenceWriteLease is a short-lived exclusive write capability.
+// Close must release the scope/lock even when WriteDispatchReference fails.
+type DispatchReferenceWriteLease interface {
+	WriteDispatchReference(value Variant) error
+	Close() error
+}
+
 // DispatchReferenceVersion is an optional optimistic-concurrency capability.
 // Implementations must return a monotonically increasing revision for the
 // caller storage location. Bind captures the revision after reading the
@@ -254,15 +272,14 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	written := make([]*AutomationDispatchReferenceBinding, 0, len(staged))
 	for _, item := range staged {
 		binding := item.binding
-		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
-			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err))
+		// A host write may mutate storage before reporting an error. The
+		// scoped helper reports whether a write callback was actually entered,
+		// so an acquisition failure does not create a false compensation task.
+		attempted, err := writeDispatchReferenceScoped(binding.Reference, item.value)
+		if attempted {
+			written = append(written, binding)
 		}
-		// A host Write may mutate caller storage before reporting an error.
-		// Include the current binding in compensation before invoking Write so
-		// the failure path restores both prior writes and this possibly-partial
-		// write in reverse order.
-		written = append(written, binding)
-		if err := writeDispatchReference(binding.Reference, item.value); err != nil {
+		if err != nil {
 			return s.compensate(written, fmt.Errorf("write back Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 		}
 	}
@@ -300,12 +317,8 @@ func (s *AutomationDispatchReferenceSet) RetryCompensation() error {
 	// that order so retries continue to restore caller storage in reverse.
 	for i := 0; i < len(s.compensationPending); i++ {
 		binding := s.compensationPending[i]
-		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
-			result = errors.Join(result, fmt.Errorf("retry restore Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err))
-			failures = append(failures, binding)
-			continue
-		}
-		if err := writeDispatchReference(binding.Reference, binding.initial.Clone()); err != nil {
+		_, err := writeDispatchReferenceScoped(binding.Reference, binding.initial.Clone())
+		if err != nil {
 			result = errors.Join(result, fmt.Errorf("retry restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 			failures = append(failures, binding)
 		}
@@ -319,12 +332,8 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 	var rollbackErrors []error
 	for i := len(written) - 1; i >= 0; i-- {
 		binding := written[i]
-		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
-			rollbackErrors = append(rollbackErrors, fmt.Errorf("restore Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err))
-			s.compensationPending = append(s.compensationPending, binding)
-			continue
-		}
-		if err := writeDispatchReference(binding.Reference, binding.initial.Clone()); err != nil {
+		_, err := writeDispatchReferenceScoped(binding.Reference, binding.initial.Clone())
+		if err != nil {
 			rollbackErrors = append(rollbackErrors, fmt.Errorf("restore Automation ByRef argument %d: %w", binding.ArgumentIndex, err))
 			s.compensationPending = append(s.compensationPending, binding)
 		}
@@ -333,6 +342,80 @@ func (s *AutomationDispatchReferenceSet) compensate(written []*AutomationDispatc
 		return cause
 	}
 	return fmt.Errorf("%w; compensation failures: %w", cause, errors.Join(rollbackErrors...))
+}
+
+
+// writeDispatchReferenceScoped performs one write under an adapter-provided
+// lease when available. The attempted result distinguishes lease acquisition
+// failure (no mutation possible) from a failed/partial write. Legacy adapters
+// retain the lifecycle-check-then-Write behavior.
+func writeDispatchReferenceScoped(reference DispatchReference, value Variant) (attempted bool, err error) {
+	if provider, ok := reference.(DispatchReferenceWriteLeaseProvider); ok {
+		lease, acquireErr := beginDispatchReferenceWrite(provider)
+		if acquireErr != nil {
+			return false, acquireErr
+		}
+		if isNilDispatchReferenceWriteLease(lease) {
+			return false, errors.New("DispatchReferenceWriteLeaseProvider returned a nil lease")
+		}
+		writeErr := writeDispatchReferenceLease(lease, value)
+		closeErr := closeDispatchReferenceWriteLease(lease)
+		return true, errors.Join(writeErr, closeErr)
+	}
+	if err := validateDispatchReferenceLifecycle(reference); err != nil {
+		return false, fmt.Errorf("reference is no longer valid: %w", err)
+	}
+	return true, writeDispatchReference(reference, value)
+}
+
+func beginDispatchReferenceWrite(provider DispatchReferenceWriteLeaseProvider) (lease DispatchReferenceWriteLease, err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			lease = nil
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference.BeginWrite", Value: recover()}
+		}
+	}()
+	lease, err = provider.BeginDispatchReferenceWrite()
+	completed = true
+	return lease, err
+}
+
+func writeDispatchReferenceLease(lease DispatchReferenceWriteLease, value Variant) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReferenceWriteLease.Write", Value: recover()}
+		}
+	}()
+	err = lease.WriteDispatchReference(value)
+	completed = true
+	return err
+}
+
+func closeDispatchReferenceWriteLease(lease DispatchReferenceWriteLease) (err error) {
+	completed := false
+	defer func() {
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReferenceWriteLease.Close", Value: recover()}
+		}
+	}()
+	err = lease.Close()
+	completed = true
+	return err
+}
+
+func isNilDispatchReferenceWriteLease(lease DispatchReferenceWriteLease) bool {
+	if lease == nil {
+		return true
+	}
+	value := reflect.ValueOf(lease)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
 }
 
 // DispatchReferenceCallbackPanicError preserves a panic raised by optional
