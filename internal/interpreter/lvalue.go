@@ -670,7 +670,7 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 		return nil, fmt.Errorf("%w: member %s cannot be used ByRef", ErrUnsupportedMember, name)
 	}
 	identity := externalPropertyReferenceIdentity(object, nil, name, nil)
-	return &variable{
+	cell := &variable{
 		name: name,
 		referenceIdentity: identity,
 		sharedDispatchRevision: context.sharedProxyRevision(identity),
@@ -713,7 +713,11 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 				return letWriter.LetMember(name, arguments[0])
 			})
 		},
-	}, nil
+	}
+	if provider, ok := object.(runtime.HostMemberRevisionProvider); ok {
+		cell.externalDispatchRevision = func() (uint64, error) { return provider.HostMemberRevision(name) }
+	}
+	return cell, nil
 }
 
 // classIndexedPropertyCell creates a live LValue for a class Property Get
