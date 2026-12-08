@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Default-member Set outcome audit and next binding work
+
+- Audited the current `defaultMemberCell` path and the latest parsed regressions. Positional default-member assignment now reaches Host Get/Let/Set contracts; outcome-aware Set preserves post-publication errors and rejects the ambiguous `committed=false, err=nil` result.
+- Marked the existing plan item for named-indexed/default-member Set outcome integration complete based on the committed implementation and parsed tests.
+- Identified the next concrete gaps rather than claiming full default-member parity: default-member Property Let has no explicit commit outcome; named arguments are not preserved on the fallback path; ByRef index argument capture/write-back is not implemented there.
+- No test pass is claimed. The current Actions runner-allocation failures have not produced usable steps/logs; focused and full Linux/Windows execution remain required.
+
+---
+
 ## 2026-12-08 continuation — Default-member Set outcome validation
 
 - Added a parsed regression for `Set obj(5) = Nothing` when an outcome-aware Host writer reports `committed=false, err=nil`.
