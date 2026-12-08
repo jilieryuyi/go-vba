@@ -29,18 +29,17 @@ func TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable(t *testing.
 	sink := &ast.Module{
 		Name: "RetryableTerminationSink", Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
-	}
-	sink.Declarations = []ast.Declaration{
-		&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true,
-			Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "RetryableTerminationSource", IsObject: true}}}},
-		&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
-			Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
-			Body: parseStatementsForContext("receivedCount = receivedCount + 1")},
-		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
-			Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "RetryableTerminationSource", IsObject: true}, Passing: ast.ByVal}},
-			Body: parseStatementsForContext("Set source = item")},
-		&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Detach",
-			Body: parseStatementsForContext("Set source = Nothing")},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "RetryableTerminationSource", IsObject: true}}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("receivedCount = receivedCount + 1")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "RetryableTerminationSource", IsObject: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set source = item")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Detach",
+				Body: parseStatementsForContext("Set source = Nothing")},
+		},
 	}
 	if err := ctx.RegisterClassModules([]*ast.Module{source, sink}); err != nil {
 		t.Fatal(err)
