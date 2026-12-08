@@ -6396,3 +6396,9 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify the first Property Put remains committed when the second Property Put returns an error; the rejected second write leaves its prior value intact.
 - [x] Verify the failing call is handled by On Error Resume Next, Err.Number is non-zero, subsequent VBA statements execute, and the host method/getter/setter call counts are not replayed.
 - [ ] Run the focused regression and full Go 1.23 suite on a functioning CI runner; current Actions jobs have not been scheduled.
+
+- [x] Add parsed-source regression for a Host Property Get l-value passed ByRef, a Host method write-through, and a failing Property Put; assert caller Err metadata and unchanged host value.
+- [ ] Execute the focused test and full Go 1.23 Linux/Windows suites on an allocated runner.
+- [ ] Verify that a failed Property Put leaves no stale reference/lease and that a subsequent independent invocation remains usable.
+- [ ] Confirm the expected Automation error/writeback behavior against a real Host implementation.
+
