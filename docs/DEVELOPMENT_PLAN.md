@@ -5750,3 +5750,21 @@ The per-instance isolation regression is authored; runtime validation remains pe
 - [ ] Execute Windows/amd64 native Automation validation.
 
 The regression coverage is committed; CI execution remains pending. A successful workflow enqueue is not considered test evidence.
+
+
+## 2026-12-08 — Idempotent operation coordinator foundation
+
+- [x] Add a coordinator that accepts a validated immutable operation request.
+- [x] Atomically reserve the operation before invoking the VBA/Host staging callback.
+- [x] Ensure duplicate reservations return the existing resolution and never invoke staging.
+- [x] Require staging to retain a durable payload before returning its publication callback.
+- [x] Persist CommitDecided before Host publication.
+- [x] Persist Committed with an opaque result token after successful publication.
+- [x] Convert staging failures to Unknown without automatic VBA re-execution.
+- [x] Convert publication failures to Unknown while preserving the irreversible commit-decision marker.
+- [x] Add concurrent duplicate-execution, publication ordering, stage-failure, and publication-failure regressions.
+- [ ] Run focused coordinator tests, `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` on a usable Go runner.
+- [ ] Add a durable Host adapter fixture that recovers CommitDecided from staged payload after process restart.
+- [ ] Validate Windows/amd64 native Automation behavior.
+
+The coordinator is an execution-ordering foundation, not a claim of end-to-end exactly-once semantics. Host adapters must durably stage payloads and make publication idempotent; process-restart recovery remains a separate required integration.
