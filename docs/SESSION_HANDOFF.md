@@ -1,3 +1,11 @@
+## CI follow-up — composite property index identity (2026-12-09)
+
+- Run #17551 / ID `48156947462` for commit `c32d2cc5` completed with failure in both Go 1.23 jobs.
+- Both jobs expose `steps: null`; log retrieval returns `BlobNotFound`. This is insufficient to determine whether the failure is in code, runner setup, or log artifact publication.
+- Validation remains unconfirmed. Do not report tests as passing or diagnose the failure without logs.
+
+---
+
 ## P10-3 continuation — composite indexed-property identity (2026-12-09)
 
 - Found that indexed Host/registered-property proxy identity formatted cloned `runtime.Variant` values with `%#v`. Cloning Array and UDT Variants creates fresh cleanup bookkeeping, so equal logical index values could produce different identity strings and fail to group aliases.
