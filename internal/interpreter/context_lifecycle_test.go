@@ -1055,3 +1055,64 @@ func TestEvaluationContextCloseRetriesOlderFailedLeaseBeforeNewRegistration(t *t
 		t.Fatal("context did not close after all lease obligations succeeded")
 	}
 }
+
+
+func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testing.T) {
+	parentState := &environmentOwnedObjectState{}
+	staticState := &environmentOwnedObjectState{failNext: 1}
+	root := newCleanupTestEnvironment(t, parentState)
+	moduleVariables := NewChildEnvironment(root)
+	if err := moduleVariables.Declare("moduleItem", runtime.ObjectValue(&environmentOwnedObject{state: parentState}), false); err != nil {
+		t.Fatal(err)
+	}
+	staticEnvironment := NewChildEnvironment(moduleVariables)
+	if err := staticEnvironment.Declare("staticItem", runtime.ObjectValue(&environmentOwnedObject{state: staticState}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	procedure := &ast.ProcedureDeclaration{Name: "StaticWorker"}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.rootVariables = root
+	ctx.Variables = moduleVariables
+	ctx.modules["staticprobe"] = &moduleRuntime{
+		module: &ast.Module{Name: "StaticProbe"},
+		variables: moduleVariables,
+		staticLocals: map[string]*Environment{"staticworker": staticEnvironment},
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should report the injected Static environment Release failure")
+	}
+	if staticState.releases != 0 {
+		t.Fatalf("failed Static release count = %d, want 0 successful releases", staticState.releases)
+	}
+	if parentState.releases != 0 {
+		t.Fatalf("parent environment released %d references while Static child remained open", parentState.releases)
+	}
+	if ctx.closed || ctx.modules["staticprobe"].variables != moduleVariables {
+		t.Fatal("context discarded the module parent while its Static child remained pending")
+	}
+	if ctx.modules["staticprobe"].staticLocals["staticworker"] != staticEnvironment {
+		t.Fatal("failed Static environment was removed from its retry registry")
+	}
+	if _, err := moduleVariables.findVariable("moduleItem"); err != nil {
+		t.Fatalf("module parent was closed before Static retry: %v", err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("context did not finish teardown after Static retry")
+	}
+	if staticState.releases != 1 {
+		t.Fatalf("Static reference successful releases = %d, want 1", staticState.releases)
+	}
+	if parentState.releases != 2 {
+		t.Fatalf("parent reference releases = %d, want module and project references (2)", parentState.releases)
+	}
+	if _, exists := ctx.modules["staticprobe"].staticLocals["staticworker"]; exists {
+		t.Fatal("successfully closed Static environment remained registered")
+	}
+	_ = procedure
+}
