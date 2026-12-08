@@ -24,12 +24,14 @@ type HostArgumentTransactionMutationAdapter interface {
 }
 
 // HostArgumentTransactionFencedMutationAdapter is an opt-in stronger Host
-// boundary. ApplyMutationWithLeaseToken must atomically verify that token is
-// still the active owner for this operation at the mutation target, then
-// perform the compare-and-apply. A coordinator-side check alone is insufficient.
+// boundary. ApplyMutationWithFencingEpoch must atomically reject epochs lower
+// than the highest accepted epoch for this operation at the mutation target,
+// then perform compare-and-apply in the same Host transaction. Merely checking
+// the epoch in the GoVBA coordinator or before entering the Host transaction
+// does not fence delayed requests.
 type HostArgumentTransactionFencedMutationAdapter interface {
 	HostArgumentTransactionMutationAdapter
-	ApplyMutationWithLeaseToken(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, string) error
+	ApplyMutationWithFencingEpoch(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, uint64) error
 }
 
 
