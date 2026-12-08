@@ -942,7 +942,8 @@ func (r *versionedLeaseAutomationDispatchReference) BeginDispatchReferenceWrite(
 	// Simulate a concurrent writer winning after the unlocked preflight but
 	// before this adapter obtains its exclusive lease.
 	if r.revisionOnBegin != nil {
-		*r.revisionOnBegin++
+		(*r.revisionOnBegin)++
+		*r.automationDispatchReferenceStub.value = Long(42)
 	}
 	return &versionedLeaseAutomationDispatchReferenceLease{reference:r}, nil
 }
@@ -985,8 +986,8 @@ func TestAutomationDispatchReferenceSetChecksRevisionAfterLeaseAcquisition(t *te
 	if reference.begins != 1 || reference.closes != 1 {
 		t.Fatalf("lease begin/close = (%d, %d), want (1, 1)", reference.begins, reference.closes)
 	}
-	if got, _ := value.Int64(); got != 5 {
-		t.Fatalf("caller storage = %d, want concurrent value 5 preserved", got)
+	if got, _ := value.Int64(); got != 42 {
+		t.Fatalf("caller storage = %d, want concurrent value 42 preserved", got)
 	}
 	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetBound || status.PendingCompensations != 0 {
 		t.Fatalf("status after revision conflict = %+v", status)
