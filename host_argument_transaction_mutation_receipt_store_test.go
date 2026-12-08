@@ -163,6 +163,13 @@ func TestFileMutationReceiptStoreRejectsFencingEpochRegression(t *testing.T) {
 }
 
 type staticMutationReceiptEpochHighWater uint64
+
+type staticMutationReceiptLeaseValidator struct{}
+func (staticMutationReceiptLeaseValidator) ValidateActiveRecoveryLease(ctx context.Context, request HostArgumentTransactionOperationRequest, token string, epoch uint64) error {
+	if err := ctx.Err(); err != nil { return err }
+	if token != "active-token" || epoch != 5 { return ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	return nil
+}
 func (h staticMutationReceiptEpochHighWater) CurrentFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest) (uint64, error) {
 	if err := ctx.Err(); err != nil { return 0, err }
 	return uint64(h), nil
@@ -175,7 +182,7 @@ func TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch(t *testing.T) {
 	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
 	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
 	receipt.RecoveryFencingEpoch = 4
-	guard := hostArgumentTransactionEpochGuardedReceiptStore{store: store, highWater: staticMutationReceiptEpochHighWater(5)}
+	guard := hostArgumentTransactionEpochGuardedReceiptStore{store: store, highWater: staticMutationReceiptEpochHighWater(5), leaseValidator: staticMutationReceiptLeaseValidator{}, token: "active-token", epoch: 5}
 	if err := guard.Save(context.Background(), request, receipt); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
 		t.Fatalf("stale receipt save error=%v; want stale epoch rejection", err)
 	}
