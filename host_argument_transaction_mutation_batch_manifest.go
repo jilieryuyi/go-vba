@@ -212,6 +212,7 @@ func LookupHostArgumentTransactionMutationBatchProgress(ctx context.Context, man
 	if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 	if err := manifest.Validate(request); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 	progress := HostArgumentTransactionMutationBatchProgress{Status: HostArgumentTransactionMutationBatchIncomplete, Total: len(manifest.Sequences), Receipts: make([]HostArgumentTransactionMutationReceipt, 0, len(manifest.Sequences))}
+	var highestReceiptEpoch uint64
 	for _, sequence := range manifest.Sequences {
 		if err := ctx.Err(); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 		receipt, loadErr := receiptStore.Load(ctx, request, sequence)
@@ -220,6 +221,10 @@ func LookupHostArgumentTransactionMutationBatchProgress(ctx context.Context, man
 		if loadErr != nil { return HostArgumentTransactionMutationBatchProgress{}, loadErr }
 		if err := ValidateHostArgumentTransactionMutationReceipt(request, receipt); err != nil { return HostArgumentTransactionMutationBatchProgress{}, err }
 		if receipt.Sequence != sequence { return HostArgumentTransactionMutationBatchProgress{}, fmt.Errorf("%w: receipt sequence does not match manifest", ErrHostArgumentTransactionMutationReceiptConflict) }
+		if receipt.RecoveryFencingEpoch < highestReceiptEpoch || (highestReceiptEpoch > 0 && receipt.RecoveryFencingEpoch == 0) {
+			return HostArgumentTransactionMutationBatchProgress{}, fmt.Errorf("%w: receipt fencing epochs regress in manifest sequence order", ErrHostArgumentTransactionMutationReceiptConflict)
+		}
+		if receipt.RecoveryFencingEpoch > highestReceiptEpoch { highestReceiptEpoch = receipt.RecoveryFencingEpoch }
 		progress.Receipts = append(progress.Receipts, receipt)
 		switch receipt.State {
 		case HostArgumentTransactionMutationReceiptApplied: progress.Applied++
