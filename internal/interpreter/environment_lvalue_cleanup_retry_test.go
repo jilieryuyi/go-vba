@@ -311,7 +311,7 @@ func TestEvaluationContextRetriesEnvironmentLValueSnapshotAfterDirectCloseFailur
 	if err != nil {
 		t.Fatalf("retain l-value snapshot: %v", err)
 	}
-	token := owner.lvalueCleanup[0]
+	token := owner.lvalueCleanup[0].token
 
 	if err := owner.Close(); err == nil {
 		t.Fatal("direct Environment.Close should retain the transiently failing snapshot")
