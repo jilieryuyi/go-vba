@@ -125,6 +125,7 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 	if resolved.Kind != ExternalLibraryType || resolved.ExternalType == nil || resolved.ExternalLibrary == nil {
 		return nil, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, typeName)
 	}
+	targetLibrary := resolved.ExternalLibrary
 	target := resolved.ExternalType
 	if target.Kind == typelib.KindCoClass {
 		defaultReference := target.DefaultInterfaceRef
@@ -140,7 +141,7 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 						resolved.ExternalType.Name, defaultReference.Name, resolved.ExternalLibrary.Name)
 				}
 			} else {
-				target, err = p.resolveQualifiedExternalType(defaultReference.Library, defaultReference.Name)
+				targetLibrary, target, err = p.resolveQualifiedExternalType(defaultReference.Library, defaultReference.Name)
 				if err != nil {
 					return nil, fmt.Errorf("external default member resolution: CoClass %s default interface %s: %w",
 						resolved.ExternalType.Name, defaultReference.Name, err)
@@ -161,10 +162,10 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 	}
 	return &Symbol{
 		Name: member.Name, Kind: ExternalMemberSymbol,
-		ExternalLibrary: resolved.ExternalLibrary,
+		ExternalLibrary: targetLibrary,
 		ExternalType: target,
 		ExternalMember: member,
-		ProjectIdentity: resolved.ExternalLibrary.Identity.Key(),
+		ProjectIdentity: targetLibrary.Identity.Key(),
 	}, nil
 }
 
@@ -173,10 +174,11 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 // the semantic registry. Name-only lookup is insufficient here: two referenced
 // libraries may export the same interface name, and choosing either would
 // silently bind a CoClass to the wrong Automation contract.
-func (p *ProjectScopes) resolveQualifiedExternalType(identity *typelib.Identity, name string) (*typelib.Type, error) {
+func (p *ProjectScopes) resolveQualifiedExternalType(identity *typelib.Identity, name string) (*typelib.Library, *typelib.Type, error) {
 	if p == nil || identity == nil || strings.TrimSpace(name) == "" {
-		return nil, fmt.Errorf("%w: incomplete qualified external type reference", ErrInvalidTypeTarget)
+		return nil, nil, fmt.Errorf("%w: incomplete qualified external type reference", ErrInvalidTypeTarget)
 	}
+	var selectedLibrary *typelib.Library
 	var selected *typelib.Type
 	for _, library := range p.ExternalLibraries {
 		if library == nil || library.Identity.Key() != identity.Key() {
@@ -187,12 +189,12 @@ func (p *ProjectScopes) resolveQualifiedExternalType(identity *typelib.Identity,
 			continue
 		}
 		if selected != nil {
-			return nil, fmt.Errorf("%w: %s in Type Library %s", ErrAmbiguousType, name, identity.Key())
+			return nil, nil, fmt.Errorf("%w: %s in Type Library %s", ErrAmbiguousType, name, identity.Key())
 		}
-		selected = externalType
+		selectedLibrary, selected = library, externalType
 	}
 	if selected == nil {
-		return nil, fmt.Errorf("%w: %s in Type Library %s is not loaded", ErrUnknownType, name, identity.Key())
+		return nil, nil, fmt.Errorf("%w: %s in Type Library %s is not loaded", ErrUnknownType, name, identity.Key())
 	}
-	return selected, nil
+	return selectedLibrary, selected, nil
 }
