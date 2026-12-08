@@ -6478,3 +6478,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Add panic-after-spawn coverage and test partially mutated Static locals across failed termination/retry.
 - [ ] Execute focused/full Linux and Windows tests, race, vet, and gofmt with actual CI runners.
 
+## 2026-12-08 — Class_Terminate panic-after-spawn path
+
+- [x] Cover a Class_Terminate callback that creates a child instance and then panics.
+- [x] Assert original panic payload preservation, retention of original and child instances, and retry completion without duplicate child creation.
+- [x] Add the missing errors import required by the returned-error regression in the same test file.
+- [ ] Test Static-local mutation/reset during Class_Terminate and cleanup failure after successful termination.
+- [ ] Execute focused/full Linux and Windows tests, race, vet, and gofmt with actual CI runners.
+
