@@ -87,3 +87,61 @@ func TestClassTerminateHostCleanupHandoffKeepsContextRetryable(t *testing.T) {
 		t.Fatalf("final state: closed=%v closing=%v pending=%d", ctx.closed, ctx.closing, len(ctx.pendingHostLeaseCleanup))
 	}
 }
+
+func TestClassTerminateCannotResetModuleStaticScopesDuringContextTeardown(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	staticEnvironment := NewEnvironment()
+	module := &moduleRuntime{
+		module: &ast.Module{Name: "Standard"},
+		staticLocals: map[string]*Environment{"worker": staticEnvironment},
+	}
+	ctx.modules["standard"] = module
+
+	var nestedResetErr error
+	var terminationCalls int
+	var registryEntriesDuringTerminate int
+	if err := ctx.RegisterBuiltinFunction("AttemptStaticResetDuringTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		registryEntriesDuringTerminate = len(module.staticLocals)
+		nestedResetErr = ctx.ResetModuleStaticLocals("Standard")
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "TerminateStaticResetProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("AttemptStaticResetDuringTerminate()"),
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New TerminateStaticResetProbe")); err != nil {
+		t.Fatalf("construct class instance: %v", err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close should perform its own ordered Static reset after Class_Terminate: %v", err)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate callback calls = %d, want 1", terminationCalls)
+	}
+	if !errors.Is(nestedResetErr, ErrResetDuringExecution) {
+		t.Fatalf("nested Static reset error = %v, want ErrResetDuringExecution", nestedResetErr)
+	}
+	if registryEntriesDuringTerminate != 1 {
+		t.Fatalf("Static registry entries during Class_Terminate = %d, want 1", registryEntriesDuringTerminate)
+	}
+	if len(module.staticLocals) != 0 || !staticEnvironment.closed {
+		t.Fatalf("context teardown did not reset Static storage after termination: entries=%d closed=%v",
+			len(module.staticLocals), staticEnvironment.closed)
+	}
+	if !ctx.closed {
+		t.Fatal("context did not finish teardown")
+	}
+}
