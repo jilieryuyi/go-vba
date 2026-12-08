@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Default-member Set outcome validation
+
+- Added a parsed regression for `Set obj(5) = Nothing` when an outcome-aware Host writer reports `committed=false, err=nil`.
+- The runtime rejects this contradictory/ambiguous success result with `ErrInvalidAssignment`, rather than silently treating the assignment as successful. This complements the existing committed=true/post-publication-error regression.
+- Test commit: `7961b57436c68ecaaa4d2bda9cb30e8e5fef4c7d`.
+- CI remains inconclusive: latest workflow jobs have no runner steps or logs, so no test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — Parsed Host default-member lvalue execution
 
 - Connected ordinary object-call assignment targets such as `obj(2)` to the runtime `DefaultMemberInvoker`, `DefaultMemberLetWriter`, and `DefaultMemberSetWriter` contracts when no registered TypeLib default-property binding handles the call.
