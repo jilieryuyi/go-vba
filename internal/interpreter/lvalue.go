@@ -413,44 +413,6 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 							return nil, nil, lookupErr
 						}
 					}
-					// Chained Automation receivers (for example
-					// application.ActiveDocument.Range(1, 2)) are not limited
-					// to a simple variable. Probe the binding only after
-					// evaluating the receiver once, and only take this path
-					// when a matching external Get and Put/PutRef pair exists.
-					if _, simple := member.Receiver.(*ast.IdentifierExpression); !simple {
-						receiverValue, receiverErr := c.Evaluate(member.Receiver)
-						if receiverErr != nil { return nil, nil, receiverErr }
-						if receiverValue.Kind() == runtime.ObjectKind {
-							receiverObject, objectErr := receiverValue.Object()
-							if objectErr != nil { return nil, nil, objectErr }
-							if _, isClass := receiverObject.(*classInstance); !isClass {
-								get := c.registeredExternalMember(receiverObject, member.Name, typelib.InvokePropertyGet)
-								put := c.registeredExternalMember(receiverObject, member.Name, typelib.InvokePropertyPut)
-								putRef := c.registeredExternalMember(receiverObject, member.Name, typelib.InvokePropertyPutRef)
-								if get != nil && (put != nil || putRef != nil) {
-									cell, handled, cellErr := c.registeredExternalPropertyCell(receiverObject, member.Name, node.Arguments)
-									if cellErr != nil { return nil, nil, cellErr }
-									if handled {
-										value, err = cell.currentValue()
-										if err != nil { return nil, nil, err }
-										if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
-										break
-									}
-								}
-							}
-						}
-						// The receiver has already been evaluated. If it did
-						// not resolve to an indexed external property, continue
-						// with the ordinary value path only for side-effect-free
-						// receiver expressions; otherwise report unsupported
-						// rather than silently evaluating it a second time.
-						if receiverValue.Kind() == runtime.ObjectKind {
-							if _, isIdentifier := member.Receiver.(*ast.IdentifierExpression); !isIdentifier {
-								return nil, nil, fmt.Errorf("%w: chained receiver for %s is not a registered indexed property", ErrUnsupportedMember, member.Name)
-							}
-						}
-					}
 				}
 				if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok && identifier != nil {
 					if base, lookupErr := c.findVisibleVariable(identifier.Name); lookupErr == nil {
