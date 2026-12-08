@@ -206,6 +206,16 @@ func (c *EvaluationContext) Close() error {
 	c.closing = true
 	var result error
 
+	hasPendingContextCleanup := func() bool {
+		return len(c.pendingHostLeaseCleanup) > 0 ||
+			len(c.pendingEnumeratorCleanup) > 0 ||
+			len(c.pendingTransactionCleanup) > 0 ||
+			len(c.pendingCloneCleanup) > 0 ||
+			len(c.pendingVariantCleanup) > 0 ||
+			len(c.pendingFrameCleanup) > 0 ||
+			len(c.pendingLValueCleanup) > 0
+	}
+
 	// Host leases protect external storage, so retry failed unlocks before
 	// invoking class termination or releasing any dependent object graph.
 	// Detach each queue before invoking callbacks. A callback may transfer a
@@ -389,15 +399,6 @@ func (c *EvaluationContext) Close() error {
 		for parent := environment.parent; parent != nil; parent = parent.parent {
 			blockedEnvironments[parent] = struct{}{}
 		}
-	}
-	hasPendingContextCleanup := func() bool {
-		return len(c.pendingHostLeaseCleanup) > 0 ||
-			len(c.pendingEnumeratorCleanup) > 0 ||
-			len(c.pendingTransactionCleanup) > 0 ||
-			len(c.pendingCloneCleanup) > 0 ||
-			len(c.pendingVariantCleanup) > 0 ||
-			len(c.pendingFrameCleanup) > 0 ||
-			len(c.pendingLValueCleanup) > 0
 	}
 	closeEnvironment := func(label string, environment *Environment) error {
 		if environment == nil {
