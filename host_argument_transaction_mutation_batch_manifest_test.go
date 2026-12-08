@@ -123,13 +123,26 @@ func TestLookupMutationBatchProgressDerivesIncompleteAppliedAndConflict(t *testi
 		t.Fatalf("partial progress=%+v", progress)
 	}
 
-	conflict := HostArgumentTransactionMutationReceipt{DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID), Fingerprint: request.Fingerprint, Sequence: 2, State: HostArgumentTransactionMutationReceiptApplying}
-	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, conflict); err != nil { t.Fatal(err) }
-	conflict.State = HostArgumentTransactionMutationReceiptConflictState
-	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, conflict); err != nil { t.Fatal(err) }
+	second := HostArgumentTransactionMutationReceipt{DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID), Fingerprint: request.Fingerprint, Sequence: 2, State: HostArgumentTransactionMutationReceiptApplying}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, second); err != nil { t.Fatal(err) }
+	second.State = HostArgumentTransactionMutationReceiptApplied
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, second); err != nil { t.Fatal(err) }
 	progress, err = LookupHostArgumentTransactionMutationBatchProgress(ctx, manifestStore, receiptStore, request)
 	if err != nil { t.Fatal(err) }
-	if progress.Status != HostArgumentTransactionMutationBatchConflict || progress.Applied != 1 || progress.Conflicts != 1 {
+	if progress.Status != HostArgumentTransactionMutationBatchApplied || progress.Applied != 2 {
+		t.Fatalf("completed progress=%+v", progress)
+	}
+
+	conflictRequest := newCoordinatorTestRequest(t, "mutation-batch-progress-conflict")
+	conflictManifest := mustBatchManifest(t, conflictRequest, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
+	if err := manifestStore.SaveBatchManifest(ctx, conflictRequest, conflictManifest); err != nil { t.Fatal(err) }
+	conflict := HostArgumentTransactionMutationReceipt{DomainIdentity: conflictRequest.DomainIdentity, OperationID: string(conflictRequest.OperationID), Fingerprint: conflictRequest.Fingerprint, Sequence: 1, State: HostArgumentTransactionMutationReceiptApplying}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, conflictRequest, conflict); err != nil { t.Fatal(err) }
+	conflict.State = HostArgumentTransactionMutationReceiptConflictState
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, conflictRequest, conflict); err != nil { t.Fatal(err) }
+	progress, err = LookupHostArgumentTransactionMutationBatchProgress(ctx, manifestStore, receiptStore, conflictRequest)
+	if err != nil { t.Fatal(err) }
+	if progress.Status != HostArgumentTransactionMutationBatchConflict || progress.Applied != 0 || progress.Conflicts != 1 {
 		t.Fatalf("conflict progress=%+v", progress)
 	}
 }
