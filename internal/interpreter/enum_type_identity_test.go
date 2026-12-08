@@ -304,3 +304,43 @@ func TestEnumByRefRejectsPlainLongParameter(t *testing.T) {
 		t.Fatalf("caller Enum = %v, %v; want unchanged 1", got, numberErr)
 	}
 }
+
+
+func TestEnumArrayByRefRejectsPlainLongArrayParameter(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	caller := &ast.Module{
+		Name: "EnumArrayToLongCaller",
+		Declarations: []ast.Declaration{
+			&ast.EnumDeclaration{Name: "Mode", Access: ast.PublicAccess, Members: []*ast.EnumMember{{Name: "Off"}, {Name: "On"}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "modes", Type: &ast.TypeReference{Name: "Mode"}, IsArray: true}}},
+		},
+	}
+	callee := &ast.Module{
+		Name: "EnumArrayToLongCallee",
+		Declarations: []ast.Declaration{
+			procedure("AcceptLongArray", ast.SubProcedure,
+				[]*ast.Parameter{{Name: "values", Passing: ast.ByRef, Type: &ast.TypeReference{Name: "Long"}, IsArray: true}}, nil,
+				"values(0) = 99"),
+		},
+	}
+	if err := ctx.RegisterModule(caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(callee); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule("EnumArrayToLongCaller", parseStatementsForContext("ReDim modes(0 To 0): modes(0) = 1")); err != nil {
+		t.Fatal(err)
+	}
+	err := ctx.ExecuteModule("EnumArrayToLongCaller", parseStatementsForContext("EnumArrayToLongCallee.AcceptLongArray modes"))
+	if err == nil {
+		t.Fatal("ByRef accepted an Enum array for a plain Long array parameter")
+	}
+	value, evalErr := ctx.EvaluateModuleExpression("EnumArrayToLongCaller", parseExpressionForContext("modes(0)"))
+	if evalErr != nil {
+		t.Fatal(evalErr)
+	}
+	if got, numberErr := value.Int64(); numberErr != nil || got != 1 {
+		t.Fatalf("caller Enum array element = %v, %v; want unchanged 1", got, numberErr)
+	}
+}
