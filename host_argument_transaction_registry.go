@@ -362,3 +362,4 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgum
 }
 
 var _ HostArgumentTransactionUnknownAbortResolver = (*MemoryHostArgumentTransactionOperationRegistry)(nil)
+var _ HostArgumentTransactionFencedOperationRegistry = (*MemoryHostArgumentTransactionOperationRegistry)(nil)
