@@ -283,3 +283,30 @@ func TestExternalPropertyReferenceIdentityKeepsOptionalMissingSlotCanonical(t *t
 		t.Fatalf("omitted optional slots should canonicalize across call forms: %#v / %#v", first, second)
 	}
 }
+
+func TestExternalPropertyReferenceIdentityScopesSameNamedTypesByLibraryIdentity(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 31})
+	makeBound := func(guid string) *semantic.BoundExternalMember {
+		identity := typelib.TypeIdentity{
+			Library: typelib.Identity{GUID: guid, Version: "1.0", LCID: "0"},
+			GUID: "{11111111-1111-1111-1111-111111111111}",
+			Name: "IGrid",
+			Kind: typelib.KindDispatch,
+		}
+		return &semantic.BoundExternalMember{
+			LibraryIdentity: identity.Library.Key(),
+			TypeName: "IGrid",
+			TypeIdentity: identity,
+			Member: typelib.Member{Name: "Cell", HasDISPID: true, DISPID: 42},
+		}
+	}
+	first := externalPropertyReferenceIdentity(receiver, makeBound("{AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}"), "Cell", nil)
+	sameLibrary := externalPropertyReferenceIdentity(receiver, makeBound("{aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa}"), "cell", nil)
+	otherLibrary := externalPropertyReferenceIdentity(receiver, makeBound("{BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB}"), "Cell", nil)
+	if first == nil || first != sameLibrary {
+		t.Fatalf("same canonical Type Library type should share identity: %#v / %#v", first, sameLibrary)
+	}
+	if first == otherLibrary {
+		t.Fatal("same-named interfaces from different Type Libraries must not share property identity")
+	}
+}
