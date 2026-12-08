@@ -3846,6 +3846,56 @@ func TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder(t *testing.
 	}
 }
 
+func TestHostDefaultMemberForwardsExternalIndexedPropertyByRefWithoutReevaluation(t *testing.T) {
+	indexed := &indexedPropertyEvaluationOrderHost{}
+	outer := &defaultMemberLValueHost{value: runtime.Long(91)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DEFAULT-MEMBER-EXTERNAL-INDEXED-BYREF}", Version: "1.0", LCID: "0"},
+		Name: "DefaultMemberExternalIndexedByRef",
+		Types: []typelib.Type{{Name: "IIndexedPropertyEvaluationOrderHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "NextIndex", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{{Name: "marker", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}}, ReturnType: "Long"},
+			{Name: "Item", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{{Name: "row", Type: "Long", Direction: typelib.DirectionIn}, {Name: "column", Type: "Long", Direction: typelib.DirectionIn}, {Name: "rhs", Type: "Long", Direction: typelib.DirectionIn}}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+			t.Fatalf("register %s: %v", member.Name, err)
+		}
+	}
+	if err := ctx.DeclareVariable("indexed", runtime.ObjectValue(indexed)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("outer", runtime.ObjectValue(outer)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("result = outer(indexed.Item(indexed.NextIndex(1), indexed.NextIndex(2)))")); err != nil {
+		t.Fatalf("invoke outer default member with external indexed property ByRef argument: %v", err)
+	}
+	if !equalInt64Values(indexed.sequence, []int64{1, 2}) {
+		t.Fatalf("index expressions evaluated %v, want [1 2] exactly once in source order", indexed.sequence)
+	}
+	if len(indexed.getIndices) != 1 || !equalInt64Values(indexed.getIndices[0], []int64{10, 20}) {
+		t.Fatalf("indexed Property Get calls = %v, want one call with [10 20]", indexed.getIndices)
+	}
+	if len(indexed.putIndices) != 1 || !equalInt64Values(indexed.putIndices[0], []int64{10, 20}) {
+		t.Fatalf("indexed Property Put calls = %v, want one call with [10 20]", indexed.putIndices)
+	}
+	if len(indexed.putValues) != 1 || indexed.putValues[0] != 78 {
+		t.Fatalf("indexed Property Put values = %v, want [78] after outer Host increments the ByRef value", indexed.putValues)
+	}
+	if len(outer.namedIndices) != 1 || outer.namedIndices[0].Reference == nil {
+		t.Fatalf("outer default-member arguments = %#v, want one live ByRef reference", outer.namedIndices)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, err := result.Int64(); err != nil || got != 91 {
+		t.Fatalf("outer default-member result = %v, %v; want 91", got, err)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
+
 func equalInt64Values(got, want []int64) bool {
 	if len(got) != len(want) { return false }
 	for i := range want { if got[i] != want[i] { return false } }
