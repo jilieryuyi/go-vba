@@ -25,3 +25,9 @@ Date: 2026-12-09
 ## Verification
 
 Workflow lookup and local Go test execution are still required. Do not treat the changes as verified until CI provides usable test logs.
+
+
+### CI observation — P10-10
+
+- Workflow run `48126916159` for test commit `848cf15df8990b41f908167b286361f8ed1f8d81` reports both Go 1.23 jobs failed.
+- Both job records returned `steps=null` and `logs_url=null`; there is no compiler or test output to diagnose. This is not a passing verification and does not establish a source-level failure.
