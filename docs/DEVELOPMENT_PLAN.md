@@ -7177,3 +7177,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify a same-named member registered under an unrelated library identity is not selected.
 - [x] Verify an unknown explicit canonical host identity never falls back to the legacy name index.
 - [ ] Obtain actionable CI results for the new tests.
+
+## 2026-12-09 — CoClass member lookup and default-member dispatch
+
+- [x] Cover identity-based CoClass traversal with the default interface preceding additional implemented interfaces.
+- [x] Cover Property Get, Property Put, and Property PutRef lookup as distinct invocation kinds on one canonical interface identity.
+- [ ] Add inherited default-member lookup through the CoClass default interface and its base-interface chain.
+- [ ] Define and test ambiguity behavior when multiple additional interfaces expose competing default members.
+- [ ] Exercise the selected default member through actual implicit/default-member dispatch, not only registry lookup.
+- [ ] Run focused and full Go tests on Linux and Windows with actionable CI logs.
