@@ -44,6 +44,9 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(registry, manifestStore, receiptStore, adapter)
 	if err != nil { return nil, err }
 	if isNilInterface(leaseStore) { return nil, fmt.Errorf("%w: recovery lease store is required", ErrInvalidHostArgumentTransaction) }
+	if _, ok := leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark); !ok {
+		return nil, fmt.Errorf("%w: lease store must expose a durable operation fencing epoch high-water mark", ErrInvalidHostArgumentTransaction)
+	}
 	if _, ok := adapter.(HostArgumentTransactionFencedMutationAdapter); !ok {
 		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host-enforced fenced mutation adapter", ErrInvalidHostArgumentTransaction)
 	}
@@ -84,6 +87,8 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 		fenced := c.adapter.(HostArgumentTransactionFencedMutationAdapter)
 		copy := *c
 		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, epoch: provider.FencingEpoch()}
+		highWater := c.leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark)
+		copy.receiptStore = hostArgumentTransactionEpochGuardedReceiptStore{store: c.receiptStore, highWater: highWater}
 		active = &copy
 	}
 	receipts, audit, recoverErr := active.recoverPreparedBatch(ctx, request, mutations)
