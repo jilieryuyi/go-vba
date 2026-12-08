@@ -60,6 +60,7 @@ func DiagnosePropertySignatures(module *ast.Module) []source.Diagnostic {
 					"SEM017", setter, fmt.Sprintf("Property %s must declare a final value parameter", group.name)))
 				continue
 			}
+			diagnostics = append(diagnostics, diagnosePropertySetterValueParameter(group.name, setter)...)
 			if group.get != nil {
 				diagnostics = append(diagnostics, comparePropertyIndexParameters(group.name, group.get, setter)...)
 				diagnostics = append(diagnostics, comparePropertyValueType(group.name, group.get, setter)...)
@@ -68,6 +69,35 @@ func DiagnosePropertySignatures(module *ast.Module) []source.Diagnostic {
 		if group.let != nil && group.set != nil && len(group.let.Parameters) > 0 && len(group.set.Parameters) > 0 {
 			diagnostics = append(diagnostics, compareSetterIndexParameters(group.name, group.let, group.set)...)
 		}
+	}
+	return diagnostics
+}
+
+
+func diagnosePropertySetterValueParameter(name string, setter *ast.ProcedureDeclaration) []source.Diagnostic {
+	if setter == nil || len(setter.Parameters) == 0 {
+		return nil
+	}
+	parameter := setter.Parameters[len(setter.Parameters)-1]
+	if parameter == nil {
+		return []source.Diagnostic{propertySignatureDiagnostic(
+			"SEM026", setter, fmt.Sprintf("Property %s final value parameter cannot be nil", name))}
+	}
+	var diagnostics []source.Diagnostic
+	add := func(code, message string) {
+		diagnostics = append(diagnostics, propertySignatureDiagnostic(code, setter, message))
+	}
+	if parameter.Optional {
+		add("SEM026", fmt.Sprintf("Property %s final value parameter cannot be Optional", name))
+	}
+	if parameter.ParamArray {
+		add("SEM027", fmt.Sprintf("Property %s final value parameter cannot be ParamArray", name))
+	}
+	if parameter.Default != nil {
+		add("SEM028", fmt.Sprintf("Property %s final value parameter cannot declare a default value", name))
+	}
+	if parameter.IsArray && parameter.Passing == ast.ByVal {
+		add("SEM029", fmt.Sprintf("Property %s final array value parameter must be ByRef", name))
 	}
 	return diagnostics
 }
