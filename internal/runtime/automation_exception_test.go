@@ -193,3 +193,36 @@ func TestEnrichAutomationArgumentErrorInfoLeavesNonArgumentErrorsUnchanged(t *te
 	}
 }
 
+
+func TestFormatAutomationArgumentErrorIncludesResolvedParameterContext(t *testing.T) {
+	detail := AutomationArgumentErrorDetail{
+		RawIndex: 2,
+		Name: "Value",
+		Named: true,
+		PropertyValue: true,
+		Direction: "inout",
+		Optional: true,
+	}
+	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
+		InvokeHRESULT: int32(uint32(0x80020005)),
+		ArgumentIndex: 2,
+		HasArgumentIndex: true,
+		ArgumentDetail: &detail,
+	})
+	got := FormatAutomationArgumentError(fmt.Errorf("invoke wrapper: %w", invokeErr))
+	want := `raw rgvarg index 2 (parameter "Value", named argument, property value, direction inout, Optional)`
+	if got != want {
+		t.Fatalf("formatted argument diagnostic = %q, want %q", got, want)
+	}
+}
+
+func TestFormatAutomationArgumentErrorFallsBackToRawIndexWithoutResolvedDetail(t *testing.T) {
+	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
+		ArgumentIndex: 4,
+		HasArgumentIndex: true,
+	})
+	if got, want := FormatAutomationArgumentError(invokeErr), "raw rgvarg index 4"; got != want {
+		t.Fatalf("formatted diagnostic = %q, want %q", got, want)
+	}
+}
+
