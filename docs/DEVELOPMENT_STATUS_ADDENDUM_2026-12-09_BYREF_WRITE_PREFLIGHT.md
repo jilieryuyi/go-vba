@@ -206,3 +206,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Tests: acquisition failure snapshot assertions; new `TestHostByRefRecoveryTaskSnapshotExposesLeaseCleanupState` covers release failure and release-only retry.
 - Commits: implementation `2536b18`; tests `d3f420a`.
 - Workflow lookup for test commit returned no run; no local Go execution was performed. Verification remains pending.
+
+
+### CI observation — P10-9 Recovery Queue observability
+
+- Workflow run `48126255725` for test commit `d3f420ace446340f3d199414eb631519b6b480d2` completed with both Go 1.23 jobs marked failed.
+- Job records returned `steps=null` and `logs_url=null`; no compiler/test output is available. This is not enough to attribute the failure to the source changes, and it is not a passing verification.
