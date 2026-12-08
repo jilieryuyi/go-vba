@@ -17,7 +17,7 @@ The test also checks Err metadata and procedure/execution-frame restoration for 
 
 ## Validation
 
-The test source has been committed but has not been compiled or executed locally. Actions run #16107 (run ID `48017270358`) failed both Go 1.23 jobs without exposing steps or logs (`steps: null`, `logs_url: null`). Retrying the failed jobs was accepted by GitHub but produced the same terminal status and no logs. Fetching the job logs returned BlobNotFound. This is not evidence of a source-level failure or a pass.
+The test source has been committed but has not been compiled or executed locally. Actions run #16107 (run ID `48017270358`) failed both jobs immediately. The API reports `runner_id: 0`, empty `steps`, and no runner name for both Ubuntu and Windows jobs; the retry (attempt 2) has the same state. Job-log retrieval returns `BlobNotFound`. This points to a runner-allocation/service-level failure before any workflow step executes, not a test assertion or compilation failure. No source-level pass/failure can be inferred.
 
 ## Remaining work
 
