@@ -464,6 +464,15 @@ func (r *publicHostArgumentRecoveryLeaseAdapter) AcquireArgumentRecoveryLease() 
 	return r.recoveryLease.AcquireArgumentRecoveryLease()
 }
 
+type publicHostArrayRecoveryLeaseAdapter struct {
+	runtime.ArrayArgumentReference
+	recoveryLease HostArgumentRecoveryLease
+}
+
+func (r *publicHostArrayRecoveryLeaseAdapter) AcquireArgumentRecoveryLease() (func() error, error) {
+	return r.recoveryLease.AcquireArgumentRecoveryLease()
+}
+
 type publicVersionedHostArgumentAdapter struct {
 	runtime.ArgumentReference
 	versioned VersionedHostArgumentReference
@@ -481,7 +490,17 @@ func (r *publicVersionedHostArgumentAdapter) CompareAndWrite(expected string, va
 	return r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
 }
 
-func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.ArgumentReference, error) {
+func adaptPublicHostArgumentReference(reference HostArgumentReference) (adapted runtime.ArgumentReference, err error) {
+	defer func() {
+		if err != nil || isNilPublicHostArgumentReference(reference) { return }
+		recoveryLease, ok := reference.(HostArgumentRecoveryLease)
+		if !ok { return }
+		if array, ok := adapted.(runtime.ArrayArgumentReference); ok {
+			adapted = &publicHostArrayRecoveryLeaseAdapter{ArrayArgumentReference: array, recoveryLease: recoveryLease}
+			return
+		}
+		adapted = &publicHostArgumentRecoveryLeaseAdapter{ArgumentReference: adapted, recoveryLease: recoveryLease}
+	}()
 	if array, ok := reference.(HostArrayArgumentReference); ok {
 		if transactionReference, hasTransactionDescriptor := reference.(HostArgumentTransactionReference); hasTransactionDescriptor {
 			// The transaction descriptor supplies the canonical storage identity
@@ -518,9 +537,6 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 	if lease, ok := reference.(HostArgumentLease); ok {
 		adapted = &publicHostArgumentLeaseAdapter{ArgumentReference: adapted, lease: lease}
 	}
-	if recoveryLease, ok := reference.(HostArgumentRecoveryLease); ok {
-		adapted = &publicHostArgumentRecoveryLeaseAdapter{ArgumentReference: adapted, recoveryLease: recoveryLease}
-	}
 	// Keep the transaction descriptor wrapper outermost so its optional
 	// capability remains visible after other public adapter wrappers.
 	if transactionReference, ok := reference.(HostArgumentTransactionReference); ok {
@@ -537,9 +553,6 @@ func adaptPublicHostArgumentReference(reference HostArgumentReference) (runtime.
 		}
 		if transactionIdentity, ok := reference.(HostArgumentTransactionIdentity); ok {
 			adapted = &publicHostArgumentDescriptorIdentityAdapter{ArgumentReference: adapted, identity: transactionIdentity}
-		}
-		if recoveryLease, ok := reference.(HostArgumentRecoveryLease); ok {
-			adapted = &publicHostArgumentRecoveryLeaseAdapter{ArgumentReference: adapted, recoveryLease: recoveryLease}
 		}
 	}
 
