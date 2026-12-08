@@ -1,3 +1,14 @@
+## Latest continuation — ByRef dynamic-array rank refresh
+
+- Added `TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank` in `internal/interpreter/byref_argument_refresh_test.go`.
+- Scenario: first argument captures a rank-1 array; second argument expression Erases and ReDims the same storage to rank 2; receiving procedure requires a rank-2 ByRef array.
+- Expected result: 91 (84 + 7). This complements the existing erase-to-unallocated refresh test by exercising a live rank change before callee-frame binding.
+- Commit: `bef718bb06612624364d9d17959b3722b4c38882`.
+- Actions #16135 has no job steps/logs for either Windows or Linux; do not claim test pass.
+- Next: inspect adjacent proxy refresh behavior and ensure host-backed getters are not re-invoked during ByRef binding; then obtain a functioning Go 1.23 validation run.
+
+---
+
 ## Latest continuation — Property Get/Set accessor-owned handlers
 
 - Added `TestPropertyGetAndSetOptionalByRefAccessorOwnHandler` in `internal/interpreter/property_get_set_optional_byref_accessor_handler_test.go`.
