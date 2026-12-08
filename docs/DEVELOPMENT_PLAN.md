@@ -6722,5 +6722,7 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add regression cases for matching signatures and the implemented mismatch categories.
 - [x] Define and implement a side-effect-free structural comparison policy for Optional default expressions; compare AST structure while ignoring source spans/line metadata and never evaluate defaults during accessor-family validation.
 - [x] Add regressions for matching and differing Optional identifier defaults, including distinct source line metadata to prove source locations do not affect structural parity.
-- [ ] Add parsed VBA coverage proving invalid accessor families are rejected before any index expression or Host callback is evaluated.
+- [x] Add parsed VBA coverage proving invalid accessor families are rejected before index-expression evaluation; preflight accessor signatures and index arity before evaluating positional or named arguments.
 - [ ] Execute focused tests, full Go 1.23 Linux/Windows suites, race, vet, and gofmt on runners with readable logs.
+
+- [ ] Add explicit With-block implicit-receiver and named-argument preflight regressions; verify both positional and named calls preserve source-order evaluation only after declaration validation.
