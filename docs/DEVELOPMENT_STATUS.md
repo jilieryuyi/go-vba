@@ -17027,3 +17027,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - A subsequent documentation-only push triggered run `47991792062`, which also failed.
 - GitHub exposed the job conclusions but the job-step listing was empty and the job-log download endpoint returned BlobNotFound. The failing command/diagnostic therefore cannot be determined from the available run data.
 - Do not interpret these runs as a test pass, and do not infer the failure cause. The new subprocess test remains unverified until the runner diagnostics can be retrieved or reproduced locally.
+
+
+---
+
+## 2026-12-08 continuation — Prepared reservation crash boundary
+
+- Added `host_argument_transaction_prepared_crash_test.go`. A child process reserves an operation, then exits before invoking VBA staging or saving a payload.
+- The parent reopens the WAL and verifies the operation remains Prepared with no commit decision.
+- The test verifies RecoverCommitDecision rejects Prepared without invoking the publisher, and duplicate Execute returns the existing reservation without invoking Stage.
+- Code commit: `9655f1c2f5078cc6d36d2acd3259d637dcc72aab`.
+- Safety policy: stale Prepared remains fail-closed. Do not automatically replay VBA based only on the absence of a staged payload; the adapter/Host must authoritatively establish that no side effect occurred.
