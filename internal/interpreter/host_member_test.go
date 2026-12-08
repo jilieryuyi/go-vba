@@ -4591,3 +4591,44 @@ func TestRegisteredExternalPropertySetEvaluatesNestedReceiverGettersExactlyOnce(
 	if got != assigned { t.Fatalf("assigned object identity = %p, want %p", got, assigned) }
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+// A failure in an intermediate nested receiver getter must stop l-value
+// resolution before the external PropertyPutRef is dispatched. The already
+// evaluated receiver prefix must not be re-read while propagating the error.
+func TestRegisteredExternalPropertySetStopsAfterNestedReceiverGetterFailure(t *testing.T) {
+	dispatchHost := &propertyDispatchHost{}
+	middle := &countingNestedMemberHost{members: map[string]runtime.Variant{}}
+	root := &countingNestedMemberHost{members: map[string]runtime.Variant{
+		"child": runtime.ObjectValue(middle),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	symbol := propertySymbol(typelib.InvokePropertyPutRef,
+		typelib.Parameter{Name: "rhs", Type: "Object", Direction: typelib.DirectionIn},
+	)
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("root", runtime.ObjectValue(root)); err != nil {
+		t.Fatal(err)
+	}
+	assigned := &testHostObject{}
+	if err := ctx.DeclareVariable("child", runtime.ObjectValue(assigned)); err != nil {
+		t.Fatal(err)
+	}
+
+	err := ctx.Execute(parseStatementsForContext("Set root.Child.Child.Item = child"))
+	if err == nil || !strings.Contains(err.Error(), "unknown nested member child") {
+		t.Fatalf("nested receiver getter error = %v, want unknown nested member child", err)
+	}
+	if root.reads["child"] != 1 || middle.reads["child"] != 1 {
+		t.Fatalf("nested receiver reads = root:%d middle:%d, want exactly one each",
+			root.reads["child"], middle.reads["child"])
+	}
+	if len(dispatchHost.requests) != 0 {
+		t.Fatalf("external dispatch occurred after receiver resolution failed: %+v", dispatchHost.requests)
+	}
+	if closeErr := ctx.Close(); closeErr != nil {
+		t.Fatalf("close context: %v", closeErr)
+	}
+}
