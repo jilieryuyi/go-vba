@@ -6810,3 +6810,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify a failed receiver resolution never reaches the external PropertyPutRef dispatcher.
 - [ ] Add nested external receiver ByRef alias identity coverage for member and array-element l-values.
 - [ ] Execute focused interpreter tests and the full Go 1.23 Linux/Windows suites on runners with actual steps and logs.
+
+
+## 2026-12-08 — nested external indexed Property ByRef receiver identity
+
+- [x] Add parsed-source coverage forwarding a nested Host member's external indexed Property Get as a ByRef argument to a Host default member.
+- [x] Assert each explicit nested receiver occurrence is evaluated once; ByRef capture/write-back must not re-evaluate the indexed property's receiver.
+- [x] Assert the indexed Property Get and Property Put use the same evaluated index vector and the Host mutation is written back to that location.
+- [ ] Extend the same invariant to array-element and UDT-field receivers, including duplicate aliases through separately reconstructed l-value proxies.
+- [ ] Execute focused Host ByRef tests and full Go 1.23 Linux/Windows suites on functioning runners.
