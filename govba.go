@@ -85,13 +85,46 @@ func Object(v HostObject) Value {
 		return Value{inner: runtime.ObjectValue(concrete.inner)}
 	}
 	adapter := &publicHostAdapter{object: v}
-	// Preserve the optional outcome capability without making legacy HostObject
-	// implementations appear outcome-aware. The wrapper is selected only when
-	// the concrete public adapter explicitly implements the stronger contract.
-	if _, ok := v.(HostMemberSetOutcome); ok {
+	_, ordinary := v.(HostMemberSetOutcome)
+	_, indexed := v.(HostIndexedMemberSetOutcome)
+	_, defaultSet := v.(HostDefaultMemberSetOutcome)
+	// Select a concrete wrapper for the exact optional capability set. This
+	// avoids advertising outcome-aware writes that a legacy adapter cannot honor.
+	switch {
+	case ordinary && indexed && defaultSet:
+		return Value{inner: runtime.ObjectValue(&publicHostAllSetOutcomeAdapter{
+			publicHostAdapter: adapter,
+			MemberSetWriterWithOutcome: &publicHostSetOutcomeAdapter{publicHostAdapter: adapter},
+			NamedIndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
+			DefaultMemberSetWriterWithOutcome: &publicHostDefaultSetOutcomeAdapter{publicHostAdapter: adapter},
+		})}
+	case ordinary && indexed:
+		return Value{inner: runtime.ObjectValue(&publicHostOrdinaryIndexedSetOutcomeAdapter{
+			publicHostAdapter: adapter,
+			MemberSetWriterWithOutcome: &publicHostSetOutcomeAdapter{publicHostAdapter: adapter},
+			NamedIndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
+		})}
+	case ordinary && defaultSet:
+		return Value{inner: runtime.ObjectValue(&publicHostOrdinaryDefaultSetOutcomeAdapter{
+			publicHostAdapter: adapter,
+			MemberSetWriterWithOutcome: &publicHostSetOutcomeAdapter{publicHostAdapter: adapter},
+			DefaultMemberSetWriterWithOutcome: &publicHostDefaultSetOutcomeAdapter{publicHostAdapter: adapter},
+		})}
+	case indexed && defaultSet:
+		return Value{inner: runtime.ObjectValue(&publicHostIndexedDefaultSetOutcomeAdapter{
+			publicHostAdapter: adapter,
+			NamedIndexedMemberSetWriterWithOutcome: &publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter},
+			DefaultMemberSetWriterWithOutcome: &publicHostDefaultSetOutcomeAdapter{publicHostAdapter: adapter},
+		})}
+	case ordinary:
 		return Value{inner: runtime.ObjectValue(&publicHostSetOutcomeAdapter{publicHostAdapter: adapter})}
+	case indexed:
+		return Value{inner: runtime.ObjectValue(&publicHostIndexedSetOutcomeAdapter{publicHostAdapter: adapter})}
+	case defaultSet:
+		return Value{inner: runtime.ObjectValue(&publicHostDefaultSetOutcomeAdapter{publicHostAdapter: adapter})}
+	default:
+		return Value{inner: runtime.ObjectValue(adapter)}
 	}
-	return Value{inner: runtime.ObjectValue(adapter)}
 }
 
 // Clone returns a deep copy of language-owned payloads while preserving
@@ -298,6 +331,19 @@ type HostMemberReaderWithNamedArguments interface {
 // not implement parameterized member reads and VBA supplies getter arguments.
 var ErrHostMemberNamedArgumentsUnsupported = fmt.Errorf("govba: HostObject does not support named-argument member reads")
 
+// HostIndexedMemberSetOutcome is an optional extension for named or
+// positional indexed Property Set operations. arguments contains only the
+// index parameters; value is the assigned object reference.
+type HostIndexedMemberSetOutcome interface {
+	SetMemberWithNamedArgumentsWithOutcome(name string, arguments []CallArgument, value Value) (committed bool, err error)
+}
+
+// HostDefaultMemberSetOutcome is an optional extension for Property Set
+// operations through an object's default member.
+type HostDefaultMemberSetOutcome interface {
+	SetDefaultWithArgumentsWithOutcome(arguments []CallArgument, value Value) (committed bool, err error)
+}
+
 // HostMemberSetOutcome is an optional extension for adapters that can report
 // whether a Property Set actually published its assigned object reference.
 // When committed is false, the adapter guarantees that storage was not changed.
@@ -312,16 +358,52 @@ type HostMemberSetOutcome interface {
 // whether a failed Property Set changed external storage.
 var ErrHostMemberWriteOutcomeUnknown = errors.New("govba: Host member write outcome is unknown")
 
-type publicHostSetOutcomeAdapter struct {
-	*publicHostAdapter
-}
-
+type publicHostSetOutcomeAdapter struct { *publicHostAdapter }
 func (a *publicHostSetOutcomeAdapter) SetMemberWithOutcome(name string, value runtime.Variant) (bool, error) {
 	setter, ok := a.object.(HostMemberSetOutcome)
-	if !ok {
-		return false, ErrHostMemberWriteOutcomeUnknown
-	}
+	if !ok { return false, ErrHostMemberWriteOutcomeUnknown }
 	return setter.SetMemberWithOutcome(name, Value{inner: value.Clone()})
+}
+
+type publicHostIndexedSetOutcomeAdapter struct { *publicHostAdapter }
+func (a *publicHostIndexedSetOutcomeAdapter) SetMemberWithNamedArgumentsWithOutcome(name string, arguments []runtime.NamedArgument, value runtime.Variant) (bool, error) {
+	setter, ok := a.object.(HostIndexedMemberSetOutcome)
+	if !ok { return false, ErrHostMemberWriteOutcomeUnknown }
+	publicArgs := make([]CallArgument, len(arguments))
+	for i, argument := range arguments {
+		publicArgs[i] = CallArgument{Name: argument.Name, Value: Value{inner: argument.Value.Clone()}}
+		if argument.Reference != nil { publicArgs[i].Reference = publicArgumentReference(argument.Reference) }
+	}
+	return setter.SetMemberWithNamedArgumentsWithOutcome(name, publicArgs, Value{inner: value.Clone()})
+}
+
+type publicHostDefaultSetOutcomeAdapter struct { *publicHostAdapter }
+func (a *publicHostDefaultSetOutcomeAdapter) SetDefaultWithArgumentsWithOutcome(arguments []runtime.Variant, value runtime.Variant) (bool, error) {
+	setter, ok := a.object.(HostDefaultMemberSetOutcome)
+	if !ok { return false, ErrHostMemberWriteOutcomeUnknown }
+	return setter.SetDefaultWithArgumentsWithOutcome(runtimeValuesToCallArguments(arguments), Value{inner: value.Clone()})
+}
+
+type publicHostOrdinaryIndexedSetOutcomeAdapter struct {
+	*publicHostAdapter
+	runtime.MemberSetWriterWithOutcome
+	runtime.NamedIndexedMemberSetWriterWithOutcome
+}
+type publicHostOrdinaryDefaultSetOutcomeAdapter struct {
+	*publicHostAdapter
+	runtime.MemberSetWriterWithOutcome
+	runtime.DefaultMemberSetWriterWithOutcome
+}
+type publicHostIndexedDefaultSetOutcomeAdapter struct {
+	*publicHostAdapter
+	runtime.NamedIndexedMemberSetWriterWithOutcome
+	runtime.DefaultMemberSetWriterWithOutcome
+}
+type publicHostAllSetOutcomeAdapter struct {
+	*publicHostAdapter
+	runtime.MemberSetWriterWithOutcome
+	runtime.NamedIndexedMemberSetWriterWithOutcome
+	runtime.DefaultMemberSetWriterWithOutcome
 }
 
 // HostObject is the public invocation contract for VBA class instances and
