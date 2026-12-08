@@ -266,6 +266,7 @@ type EvaluationContext struct {
 	pendingFrameCleanup      []*Environment
 	pendingVariantCleanup    []runtime.Variant
 	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
+	cloneCleanupTokens       map[*runtime.PendingObjectReferenceCleanup]*CleanupDependencyToken
 	pendingLValueCleanup     []runtime.Variant
 	pendingHostLeaseCleanup  []func() error
 	pendingEnumeratorCleanup []func() error
