@@ -1061,6 +1061,11 @@ func externalPropertySetterIndexArguments(
 		if source.Missing && !target.Optional {
 			return nil, fmt.Errorf("%w: setter index parameter %q is required but the getter index was omitted", ErrUnsupportedArgument, target.Name)
 		}
+		if source.Missing && (source.Parameter.HasDefault != target.HasDefault ||
+			(source.Parameter.HasDefault && !reflect.DeepEqual(source.Parameter.Default, target.Default))) {
+			return nil, fmt.Errorf("%w: omitted property index parameter %d has incompatible getter/setter defaults",
+				ErrUnsupportedArgument, i+1)
+		}
 		if source.Parameter.IsParamArray {
 			for _, value := range source.Variadic {
 				result = append(result, semantic.ExternalArgument{Value: value})
