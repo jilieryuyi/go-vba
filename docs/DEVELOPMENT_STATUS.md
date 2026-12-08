@@ -18132,3 +18132,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a Host default-member regression for duplicate references to `invoice.Item.Values(0)`, covering a UDT field chain followed by an array-element projection. It checks alias identity and writeback through the full parent chain.
 - Commit: `7c8277f4f21ac1be18dd2a60d83dc3a850a257ec`; devlog: `docs/DEVLOG_2026-12-08_MULTILEVEL_UDT_DEFAULT_MEMBER_BYREF.md`.
 - Prior test commit `c6ed90a` Actions run #16907 failed with both jobs exposing null steps/logs; no local Go validation. New commit workflow result pending lookup.
+
+
+## 2026-12-08 continuation — Host dispatch failure unwind for UDT ByRef
+
+- Added a regression where a Host default-member adapter receives ByRef references to a UDT scalar field and a UDT array-field element, then returns a sentinel dispatch error. The test checks error propagation, unchanged assignment target, and successful reuse of the same EvaluationContext on a later invocation.
+- Commits: test `8a3d2f30007bffb01f61eb073f59792760ba0276`; comment cleanup `19b27a3195106514407ae07f6759c8fbefb02671`; devlog `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_DISPATCH_FAILURE.md`.
+- Actions run #16916 failed both Go 1.23 jobs with `steps=null` and `logs_url=null`. A local clone/test attempt was blocked by unavailable DNS/network. Formatting/build/test/race/vet/Windows validation remains unverified.
+- Scope note: this verifies invocation unwind and context reuse, not revocation of a Host-retained reference after scope close. That lifetime contract needs separate explicit coverage.
