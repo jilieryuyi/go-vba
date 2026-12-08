@@ -381,3 +381,4 @@ func (r *WALHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgument
 
 var _ HostArgumentTransactionOperationRegistry = (*WALHostArgumentTransactionOperationRegistry)(nil)
 var _ HostArgumentTransactionUnknownAbortResolver = (*WALHostArgumentTransactionOperationRegistry)(nil)
+var _ HostArgumentTransactionFencedOperationRegistry = (*WALHostArgumentTransactionOperationRegistry)(nil)
