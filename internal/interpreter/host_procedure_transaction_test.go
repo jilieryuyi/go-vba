@@ -1691,16 +1691,15 @@ func (tx *atomicHostTransaction) ReadArray(_ context.Context, location runtime.H
 	return value.Clone(), metadata.Clone(), nil
 }
 func (tx *atomicHostTransaction) StageArray(_ context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
+	if tx.owner.stageArrayMutateBeforeFailure &&
+		(tx.owner.stageArrayErr != nil || tx.owner.panicStageArrayCause != nil || tx.owner.panicStageArray) {
+		tx.stagedArrays[location.Identity] = value.Clone()
+		tx.stagedArrayMetadata[location.Identity] = metadata.Clone()
+	}
 	if tx.owner.panicStageArrayCause != nil { panic(tx.owner.panicStageArrayCause) }
 	if tx.owner.panicStageArray { panic("stage array exploded") }
-	if !tx.allowed[location.Identity] { return fmt.Errorf("undeclared location %q", location.Identity) }
-	if tx.owner.stageArrayErr != nil {
-		if tx.owner.stageArrayMutateBeforeFailure {
-			tx.stagedArrays[location.Identity] = value.Clone()
-			tx.stagedArrayMetadata[location.Identity] = metadata.Clone()
-		}
-		return tx.owner.stageArrayErr
-	}
+	if tx.owner.stageArrayErr != nil { return tx.owner.stageArrayErr }
 	tx.stagedArrays[location.Identity] = value.Clone()
 	tx.stagedArrayMetadata[location.Identity] = metadata.Clone()
 	return nil
