@@ -74,24 +74,34 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 		firstLeases, request, "test supervisor simulated stale-owner reclamation"); err != nil { t.Fatal(err) }
 
-	secondResolution, err := secondCoordinator.RecoverCommitDecisionWithLease(context.Background(), request, secondLeases,
-		func(ctx context.Context, got HostArgumentTransactionOperationRequest, token string, epoch uint64) (string, error) {
-			if epoch != 2 { t.Fatalf("second Host publisher epoch=%d; want 2", epoch) }
-			if err := secondLeases.ValidateActiveRecoveryLease(ctx, got, token, epoch); err != nil { t.Fatalf("second Host write validation: %v", err) }
-			current, getErr := secondRegistry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
-			if getErr != nil { t.Fatal(getErr) }
-			if current.RecoveryFencingEpoch != 2 {
-				t.Fatalf("second publisher observed epoch=%d; want 2", current.RecoveryFencingEpoch)
-			}
-			return "new-owner-result", nil
-		})
-	if err != nil { t.Fatalf("second owner recovery: %v", err) }
-	if secondResolution.State != HostArgumentTransactionResolutionCommitted ||
-		secondResolution.RecoveryFencingEpoch != 2 ||
-		secondResolution.ResultToken != "new-owner-result" {
-		t.Fatalf("second owner resolution=%+v; want committed epoch 2", secondResolution)
-	}
+	secondPublisherEntered := make(chan struct{})
+	releaseSecondPublisher := make(chan struct{})
+	secondOutcome := make(chan struct {
+		resolution HostArgumentTransactionResolution
+		err error
+	}, 1)
+	go func() {
+		resolution, recoverErr := secondCoordinator.RecoverCommitDecisionWithLease(context.Background(), request, secondLeases,
+			func(ctx context.Context, got HostArgumentTransactionOperationRequest, token string, epoch uint64) (string, error) {
+				if epoch != 2 { return "", errors.New("second Host publisher received unexpected epoch") }
+				if err := secondLeases.ValidateActiveRecoveryLease(ctx, got, token, epoch); err != nil { return "", err }
+				current, getErr := secondRegistry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+				if getErr != nil { return "", getErr }
+				if current.RecoveryFencingEpoch != 2 { return "", errors.New("second publisher did not observe epoch 2") }
+				close(secondPublisherEntered)
+				<-releaseSecondPublisher
+				return "new-owner-result", nil
+			})
+		secondOutcome <- struct {
+			resolution HostArgumentTransactionResolution
+			err error
+		}{resolution, recoverErr}
+	}()
+	<-secondPublisherEntered
 
+	// Owner 2 has published epoch 2 and still holds its active lease. Resume
+	// owner 1 now: its old token must fail at the Host boundary while owner 2
+	// is still active, not merely after owner 2 has completed and released.
 	close(releaseFirstPublisher)
 	select {
 	case first := <-firstOutcome:
@@ -99,16 +109,33 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 		if !errors.Is(hostWriteErr, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
 			t.Fatalf("stale Host write validation=%v; want stale epoch rejection", hostWriteErr)
 		}
-		if first.err != nil {
-			t.Fatalf("delayed first owner should converge on the durable successor commit: %v", first.err)
-		}
-		if first.resolution.State != HostArgumentTransactionResolutionCommitted ||
-			first.resolution.RecoveryFencingEpoch != 2 ||
-			first.resolution.ResultToken != "new-owner-result" {
-			t.Fatalf("delayed first owner resolution=%+v; want authoritative epoch-2 commit", first.resolution)
+		if first.err == nil { t.Fatal("delayed first owner must not report success for its rejected Host publication") }
+		if first.resolution.State != HostArgumentTransactionResolutionCommitDecided ||
+			first.resolution.RecoveryFencingEpoch != 2 {
+			t.Fatalf("delayed first owner resolution=%+v; want CommitDecided at successor epoch 2", first.resolution)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for delayed first owner")
+	}
+
+	// The old owner's Release must not remove or invalidate the successor's
+	// still-active marker.
+	currentLease, err := os.ReadFile(secondLeases.leasePath(request))
+	if err != nil { t.Fatalf("successor lease marker disappeared: %v", err) }
+	var successor hostArgumentTransactionMutationBatchRecoveryLeaseRecord
+	if err := json.Unmarshal(currentLease, &successor); err != nil { t.Fatal(err) }
+	if successor.Epoch != 2 { t.Fatalf("active successor lease epoch=%d; want 2", successor.Epoch) }
+	if err := secondLeases.ValidateActiveRecoveryLease(context.Background(), request, successor.Token, 2); err != nil {
+		t.Fatalf("successor lease invalid after stale owner release: %v", err)
+	}
+
+	close(releaseSecondPublisher)
+	second := <-secondOutcome
+	if second.err != nil { t.Fatalf("second owner recovery: %v", second.err) }
+	if second.resolution.State != HostArgumentTransactionResolutionCommitted ||
+		second.resolution.RecoveryFencingEpoch != 2 ||
+		second.resolution.ResultToken != "new-owner-result" {
+		t.Fatalf("second owner resolution=%+v; want committed epoch 2", second.resolution)
 	}
 
 	final, err := firstRegistry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
