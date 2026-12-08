@@ -669,6 +669,14 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	if object == nil {
 		return nil
 	}
+	// Interface projections are transparent views of one Host storage
+	// receiver. Canonicalize them before choosing pointer/adapter identity so
+	// separately-created views do not split one property into distinct cells.
+	canonical, err := unwrapExternalInterfaceViews(object)
+	if err != nil || canonical == nil {
+		return nil
+	}
+	object = canonical
 	receiver := any(nil)
 	value := reflect.ValueOf(object)
 	// A Go interface containing a comparable struct is compared by value, not
