@@ -1,0 +1,33 @@
+# Environment DispatchReference write lease
+
+Date: 2026-12-09
+
+## Problem
+
+The Runtime already supported an optional `DispatchReferenceWriteLeaseProvider`, but Environment-backed interpreter references only implemented lifecycle validation and immediate writes. A Close operation could therefore race the interval between reference validation and the caller-storage write.
+
+## Implementation
+
+- Added an Environment lifecycle `sync.RWMutex` dedicated to dispatch-reference access.
+- Reads and lifecycle validation hold a read lock while accessing the declaring scope.
+- `BeginDispatchReferenceWrite` acquires and retains that read lock until the lease closes; the lease performs the normal VBA assignment path.
+- Direct `DispatchReference.Write` delegates to the lease path.
+- `Environment.Close` uses `TryLock` to publish scope expiry exclusively. If a lease is active, Close returns `ErrEnvironmentClosing` immediately rather than blocking. This is intentional: Host callbacks during a leased write may re-enter Close on the same goroutine.
+- After scope expiry is published, no new dispatch lease can start. Cleanup callbacks run after releasing the lifecycle lock, preserving the existing reentrant-cleanup guard.
+
+## Contract boundary
+
+This lock protects the dispatch-reference read/write and Environment-close boundary. It does not make general Environment operations thread-safe, does not serialize unrelated assignment paths, and does not provide a transaction across multiple ByRef arguments. Per-cell revision snapshots remain a separate follow-up.
+
+## Regression coverage
+
+- Active lease prevents scope teardown; Close returns `ErrEnvironmentClosing`.
+- A write succeeds while its lease is active.
+- After lease release, Environment.Close succeeds and the old reference becomes invalid.
+- Lease Close is idempotent.
+
+## Verification
+
+Implementation: `f2612cd`, `4f57e23`, `63fba21`. Tests: `bb0bfea`.
+
+No Go test, race, vet, or Windows native Automation pass is claimed until a runner returns actual step output.
