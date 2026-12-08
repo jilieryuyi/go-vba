@@ -6534,6 +6534,20 @@ func TestHostByRefRecoveryLeaseAcquisitionFailureRetriesBeforeRestore(t *testing
 		t.Fatalf("writes=%d acquisitions=%d releases=%d pending=%d, want 1/2/1/0", base.writes, reference.acquisitions, reference.releases, instance.PendingHostByRefCompensations())
 	}
 }
+func TestHostByRefCompensationQueueStats(t *testing.T) {
+	instance := &classInstance{}
+	instance.pendingByRefRecovery = []*hostByRefRecovery{
+		{status: HostByRefCompensationPending, failureKind: HostByRefCompensationFailureAcquireError, recoveryLease: &testArgumentRecoveryLease{}},
+		{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureWriteError, restoreCompleted: true},
+		{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureReleaseError, recoveryLease: &testArgumentRecoveryLease{}, recoveryLeaseRelease: func() error { return nil }, restoreCompleted: true},
+		{status: HostByRefCompensationRetrying, failureKind: HostByRefCompensationFailurePanic},
+	}
+	stats := instance.HostByRefCompensationQueueStats()
+	want := HostByRefCompensationQueueStats{Total: 4, Pending: 1, Retrying: 1, Failed: 2, RecoveryLeaseSupported: 2, RecoveryLeaseHeld: 1, RestoreCompleted: 2, AcquireErrors: 1, WriteErrors: 1, ReleaseErrors: 1, Panics: 1}
+	if stats != want { t.Fatalf("queue stats = %+v, want %+v", stats, want) }
+	if got := (&classInstance{}).HostByRefCompensationQueueStats(); got != (HostByRefCompensationQueueStats{}) { t.Fatalf("empty queue stats = %+v, want zero", got) }
+}
+
 func TestHostByRefRecoveryTaskSnapshotExposesLeaseCleanupState(t *testing.T) {
 	instance := &classInstance{}
 	base := &retryableHostByRefReference{identity: "snapshot-lease-state", value: runtime.Long(40)}
