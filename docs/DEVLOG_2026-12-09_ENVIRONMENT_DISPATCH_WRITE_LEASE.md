@@ -47,3 +47,12 @@ No Go test, race, vet, or Windows native Automation pass is claimed until a runn
 
 - Direct DispatchReference.Write now defers lease release, ensuring the exclusive Environment dispatch lock is released even if a Host/proxy callback panics. Runtime-managed writes already guard callbacks and close acquired leases on their error path.
 - Fix commit: `59ab4db`.
+
+## Same-Environment multi-argument ByRef batch lease
+
+- Runtime can now recognize references sharing one storage-domain identity and acquire a single batch write lease for the full ByRef set.
+- Environment references share their declaring Environment as the domain. All captured revisions are checked under the exclusive lease before the first write; writes then run under that same lease.
+- A failed write triggers reverse-order restoration under the still-held lease. Any failed restoration is retained for the existing explicit compensation retry API.
+- Added multi-variable success, stale-version preflight, and compensation retry coverage.
+- This does not claim atomicity across unrelated Environments or legacy Host references, nor general Environment thread safety.
+- Commits: runtime `d5acf66`, `ba15765`, `043cbe0`, `d30c77d`; interpreter `85487db`; tests `44ad485`, `c80b056`, `ac5f87e`, `830239b`.
