@@ -77,6 +77,13 @@ concurrent callers.
 | Completed | Reject re-execution and expose the stored terminal result through the adapter's recovery/query surface | Reject as fingerprint mismatch |
 | Outcome unknown | Do not execute again; require reconciliation | Reject as fingerprint mismatch |
 
+A successful Rollback marks the reservation as aborted and may release the
+execution claim so the same OperationID and fingerprint can be attempted again.
+This is safe only when the adapter can prove that Rollback discarded all
+staged writes and that no non-transactional side effects escaped. A failed or
+panicking Rollback must not be treated as aborted; it remains unresolved and
+must not silently grant a second execution owner.
+
 The current `BeginOperation` method returns only a transaction handle and an
 error. It is sufficient to prevent a duplicate execution owner when the
 adapter reports non-owner states as errors, but it does not itself return a
