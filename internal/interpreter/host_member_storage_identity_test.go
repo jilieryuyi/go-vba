@@ -204,3 +204,28 @@ func TestExternalPropertyReferenceIdentityForNestedArrayValuedIndexArguments(t *
 		t.Fatalf("equal nested array-valued index arguments should share identity: %#v / %#v", first, repeated)
 	}
 }
+
+func TestExternalPropertyReferenceIdentityForUDTValuedIndexArguments(t *testing.T) {
+	receiver := runtime.Object(&struct{ ID int }{ID: 13})
+	udtIndex := func(first, second int32) runtime.Variant {
+		return runtime.UserDefined(map[string]runtime.Variant{
+			"First": runtime.Long(first),
+			"Second": runtime.Long(second),
+		})
+	}
+	first := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{
+		{Name: "Index", Value: udtIndex(4, 9)},
+	})
+	repeated := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{
+		{Name: "Index", Value: udtIndex(4, 9)},
+	})
+	different := externalPropertyReferenceIdentity(receiver, nil, "Item", []semantic.ExternalArgument{
+		{Name: "Index", Value: udtIndex(4, 10)},
+	})
+	if first == nil || first != repeated {
+		t.Fatalf("equal UDT-valued index arguments should share identity: %#v / %#v", first, repeated)
+	}
+	if first == different {
+		t.Fatal("different UDT-valued index arguments must not share identity")
+	}
+}
