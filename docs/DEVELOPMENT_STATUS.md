@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — intermediate handler and Optional ByRef accessor error matrix
+
+- Extended `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go` with an intermediate procedure that has its own `On Error GoTo` handler while a nested procedure mutates a forwarded Optional Variant ByRef argument and raises error 722.
+- The test covers both omitted-default local storage and explicitly supplied caller storage, and asserts that the intermediate handler receives the error, resumes after the failed call, and restores the procedure frames.
+- Property Get/Let/Set accessor matrix coverage remains in the same test file (error 721).
+- Latest test commits: `9cba6bbc3ea0629aa851dee19cc4e595423d16ca`, `857af90b0e31ca187dcf1c775a7d584dba4897f5`, `5ce8ec1828c9042bf4f148439efc2a44f1af9866`, `0d763871e4d9b41cb6f56c4277140c2691c57542`.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_ACCESSOR_NESTED_ERROR.md`.
+- Validation remains pending: no successful Go test execution is available. Recent Actions runs fail before exposing job steps/logs.
+
+---
+
 ## 2026-12-08 continuation — Optional ByRef accessor error unwinding
 
 - Added `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go` covering Property Get, Property Let, and Property Set.
