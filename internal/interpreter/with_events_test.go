@@ -970,3 +970,70 @@ func TestWithEventsSuccessfulReplacementDetachesOldSourceAndNothingDetachesNewSo
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+// A handler may detach its own WithEvents source re-entrantly. The active
+// callback lease must allow the current handler to finish while generation
+// invalidation prevents any later callback from the old source.
+func TestWithEventsHandlerCanDetachItsOwnSourceReentrantly(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "ReentrantDetachSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+		},
+	}
+	sinkClass := &ast.Module{
+		Name: "ReentrantDetachSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true, Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "ReentrantDetachSource", IsObject: true}}}},
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}}},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}, Body: parseStatementsForContext("lastValue = value\nSet source = Nothing")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Attach", Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "ReentrantDetachSource", IsObject: true}, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set source = item")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue", ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue")},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{sourceClass, sinkClass}); err != nil {
+		t.Fatalf("register re-entrant event fixtures: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New ReentrantDetachSource"))
+	if err != nil { t.Fatalf("create source: %v", err) }
+	sink, err := ctx.Evaluate(parseExpressionForContext("New ReentrantDetachSink"))
+	if err != nil { t.Fatalf("create sink: %v", err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("sink", sink); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("sink.Attach source")); err != nil {
+		t.Fatalf("attach source: %v", err)
+	}
+	sourceObject, err := source.Object()
+	if err != nil { t.Fatal(err) }
+	sourceInstance := sourceObject.(*classInstance)
+	if got := len(sourceInstance.listeners["changed"]); got != 1 {
+		t.Fatalf("listeners before re-entrant detach = %d, want 1", got)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("source.Fire 41")); err != nil {
+		t.Fatalf("fire event whose handler detaches itself: %v", err)
+	}
+	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := last.Int64(); valueErr != nil || got != 41 {
+		t.Fatalf("handler result after self-detach = %v, %v; want 41", last, valueErr)
+	}
+	if got := len(sourceInstance.listeners["changed"]); got != 0 {
+		t.Fatalf("listeners after re-entrant detach = %d, want 0", got)
+	}
+	if err := ctx.Execute(parseStatementsForContext("source.Fire 99")); err != nil {
+		t.Fatalf("fire source after re-entrant detach: %v", err)
+	}
+	last, err = ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := last.Int64(); valueErr != nil || got != 41 {
+		t.Fatalf("handler ran after re-entrant detach: value=%v err=%v, want unchanged 41", last, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
