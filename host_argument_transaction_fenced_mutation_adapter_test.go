@@ -3,7 +3,8 @@ package govba
 import (
 	"context"
 	"errors"
-	"reflect"\n\t"path/filepath"
+	"reflect"
+	"path/filepath"
 	"testing"
 )
 
