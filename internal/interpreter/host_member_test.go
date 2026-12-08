@@ -5530,3 +5530,54 @@ func TestHostDefaultMemberByRefFromNestedUDTArrayFieldElement(t *testing.T) {
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+// Multidimensional parent and nested arrays must preserve their declared
+// non-zero/negative bounds while forwarding the final element as Host ByRef.
+func TestHostDefaultMemberByRefFromMultidimensionalNestedUDTArrayField(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "DefaultMemberMultidimensionalNestedUDTArrayField",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{{
+				Name: "Items", Type: longType, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{}},
+			}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records", Type: &ast.TypeReference{Name: "Record"}, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{}, {}},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	host := &defaultMemberLValueHost{value: runtime.Long(12)}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext(
+		"ReDim records(1 To 2, -1 To 0)\n"+
+			"ReDim records(2, 0).Items(-2 To -1)\n"+
+			"records(2, 0).Items(-2) = 7")); err != nil {
+		t.Fatalf("initialize multidimensional nested arrays: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("obj(records(2, 0).Items(-2))")); err != nil {
+		t.Fatalf("invoke default member with multidimensional nested element: %v", err)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("Host did not receive multidimensional nested ByRef: %#v", host.namedIndices)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("records(2, 0).Items(-2)"))
+	if err != nil { t.Fatalf("read multidimensional nested element: %v", err) }
+	if got, valueErr := value.Int64(); valueErr != nil || got != 8 {
+		t.Fatalf("records(2, 0).Items(-2) = %v (%v), want 8", value, valueErr)
+	}
+	array, err := ctx.Evaluate(parseExpressionForContext("records"))
+	if err != nil { t.Fatal(err) }
+	bounds, err := array.ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 2 || bounds[0].Lower != 1 || bounds[0].Upper != 2 || bounds[1].Lower != -1 || bounds[1].Upper != 0 {
+		t.Fatalf("parent array bounds = %#v, want [1..2, -1..0]", bounds)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
