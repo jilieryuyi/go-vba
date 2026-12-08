@@ -67,10 +67,29 @@ func (e *HostByRefCompensationPanicError) Error() string {
 	return fmt.Sprintf("retry restore ByRef argument %d panicked: %v", e.ArgumentIndex, e.PanicValue)
 }
 
+// HostByRefCompensationStatus describes the lifecycle of one retained restore.
+type HostByRefCompensationStatus string
+
+const (
+	HostByRefCompensationPending HostByRefCompensationStatus = "pending"
+	HostByRefCompensationRetrying HostByRefCompensationStatus = "retrying"
+	HostByRefCompensationFailed HostByRefCompensationStatus = "failed"
+)
+
+// HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
+// Task IDs are unique within one class instance's lifetime.
+type HostByRefCompensationTask struct {
+	ID uint64
+	ArgumentIndex int
+	Status HostByRefCompensationStatus
+}
+
 type hostByRefRecovery struct {
+	id uint64
 	argumentIndex int
 	reference runtime.ArgumentReference
 	original runtime.Variant
+	status HostByRefCompensationStatus
 }
 
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
@@ -84,6 +103,28 @@ func (o *classInstance) PendingHostByRefCompensations() int {
 	return len(o.pendingByRefRecovery)
 }
 
+// HostByRefCompensationTasks returns stable task identifiers and lifecycle
+// states without invoking Host callbacks.
+func (o *classInstance) HostByRefCompensationTasks() []HostByRefCompensationTask {
+	if o == nil { return nil }
+	o.byRefRecoveryMu.Lock()
+	defer o.byRefRecoveryMu.Unlock()
+	tasks := make([]HostByRefCompensationTask, 0, len(o.pendingByRefRecovery))
+	for _, item := range o.pendingByRefRecovery {
+		if item == nil { continue }
+		tasks = append(tasks, HostByRefCompensationTask{
+			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status,
+		})
+	}
+	return tasks
+}
+
+func (o *classInstance) nextHostByRefRecoveryIDLocked() uint64 {
+	o.nextByRefRecoveryID++
+	if o.nextByRefRecoveryID == 0 { o.nextByRefRecoveryID++ }
+	return o.nextByRefRecoveryID
+}
+
 // RetryHostByRefCompensation retries retained restores in their original
 // reverse-publication order. Host callbacks run without the recovery mutex held.
 func (o *classInstance) RetryHostByRefCompensation() (result error) {
@@ -95,6 +136,9 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 	}
 	o.byRefRecoveryActive = true
 	pending := append([]*hostByRefRecovery(nil), o.pendingByRefRecovery...)
+	for _, item := range pending {
+		if item != nil { item.status = HostByRefCompensationRetrying }
+	}
 	o.byRefRecoveryMu.Unlock()
 	currentArgumentIndex := 0
 	defer func() {
@@ -103,6 +147,13 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 				ArgumentIndex: currentArgumentIndex,
 				PanicValue: recovered,
 			}
+			o.byRefRecoveryMu.Lock()
+			for _, item := range pending {
+				if item != nil && item.status == HostByRefCompensationRetrying {
+					item.status = HostByRefCompensationFailed
+				}
+			}
+			o.byRefRecoveryMu.Unlock()
 		}
 		o.byRefRecoveryMu.Lock()
 		o.byRefRecoveryActive = false
@@ -115,6 +166,7 @@ func (o *classInstance) RetryHostByRefCompensation() (result error) {
 		if item == nil { continue }
 		currentArgumentIndex = item.argumentIndex
 		if err := item.reference.Write(item.original.Clone()); err != nil {
+			item.status = HostByRefCompensationFailed
 			failed = append(failed, item)
 			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
 		}
@@ -148,6 +200,7 @@ type classInstance struct {
 	pendingArgumentCells []*variable
 	byRefRecoveryMu      sync.Mutex
 	pendingByRefRecovery []*hostByRefRecovery
+	nextByRefRecoveryID  uint64
 	byRefRecoveryActive  bool
 	initialized          bool
 	terminating          bool
@@ -2309,6 +2362,11 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			}
 			if len(pending) > 0 {
 				o.byRefRecoveryMu.Lock()
+				for _, item := range pending {
+					if item == nil { continue }
+					item.id = o.nextHostByRefRecoveryIDLocked()
+					item.status = HostByRefCompensationPending
+				}
 				o.pendingByRefRecovery = append(o.pendingByRefRecovery, pending...)
 				pendingCount := len(o.pendingByRefRecovery)
 				o.byRefRecoveryMu.Unlock()
