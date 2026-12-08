@@ -6741,3 +6741,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover Optional/defaulted external indexed Property arguments, including omitted index positions and source-order evaluation.
 - [ ] Design and implement chained external receiver ByRef forwarding without evaluating receiver expressions more than once; preserve value-only semantics when no assignable indexed Property can be resolved.
 - [ ] Verify that failed Get never invokes Put, failed Put preserves the original error, and Resume Next resumes at the correct following statement with Err populated.
+
+
+## 2026-12-08 — Optional/defaulted indexed Property argument evaluation
+
+- [x] Extend the indexed Property evaluation-order regression with matching Optional `layer` parameters and a default value on Get and Let signatures.
+- [x] Omit the Optional index in positional and named calls, including explicit and With receivers; assert the Host receives the default value for both Get and Put.
+- [ ] Cover omitted middle Optional arguments followed by later named arguments and verify both source-order evaluation and final parameter-slot mapping.
+- [ ] Execute focused and full Go 1.23 Linux/Windows suites with readable runner logs.
