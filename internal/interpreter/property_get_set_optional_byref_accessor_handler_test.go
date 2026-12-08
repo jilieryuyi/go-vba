@@ -14,22 +14,22 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
 	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
 	tests := []struct {
-		name string
-		kind ast.ProcedureKind
-		property string
-		returnType *ast.TypeReference
-		parameters []*ast.Parameter
-		omittedCall string
+		name         string
+		kind         ast.ProcedureKind
+		property     string
+		returnType   *ast.TypeReference
+		parameters   []*ast.Parameter
+		omittedCall  string
 		suppliedCall string
-		body string
+		body         string
 	}{
 		{
 			name: "Property Get", kind: ast.PropertyGetProcedure, property: "Value",
-			returnType: variantType,
-			parameters: []*ast.Parameter{{Name: "index", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef}},
-			omittedCall: "observed = item.Value",
+			returnType:   variantType,
+			parameters:   []*ast.Parameter{{Name: "index", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef}},
+			omittedCall:  "observed = item.Value",
 			suppliedCall: "observed = item.Value(callerValue)",
-			body: "On Error GoTo Handler\nMutateThenRaise index\nValue = captured\nExit Property\nHandler:\nhandledNumber = Err.Number\nResume Next",
+			body:         "On Error GoTo Handler\nMutateThenRaise index\nValue = captured\nExit Property\nHandler:\nhandledNumber = Err.Number\nResume Next",
 		},
 		{
 			name: "Property Set", kind: ast.PropertySetProcedure, property: "Child",
@@ -37,9 +37,9 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 				{Name: "index", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef},
 				{Name: "newValue", Type: objectType, Passing: ast.ByVal},
 			},
-			omittedCall: "Set item.Child = child",
+			omittedCall:  "Set item.Child = child",
 			suppliedCall: "Set item.Child(index:=callerValue) = child",
-			body: "On Error GoTo Handler\nMutateThenRaise index\nExit Property\nHandler:\nhandledNumber = Err.Number\nResume Next",
+			body:         "On Error GoTo Handler\nMutateThenRaise index\nExit Property\nHandler:\nhandledNumber = Err.Number\nResume Next",
 		},
 	}
 	for _, tt := range tests {
@@ -57,7 +57,7 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 					&ast.ProcedureDeclaration{
 						Kind: ast.SubProcedure, Name: "MutateThenRaise",
 						Parameters: []*ast.Parameter{{Name: "target", Type: variantType, Passing: ast.ByRef}},
-						Body: parseStatementsForContext("target = target + 1\ncaptured = target\nErr.Raise 723, \"property.accessor.nested\", \"nested mutation failed\""),
+						Body:       parseStatementsForContext("target = target + 1\ncaptured = target\nErr.Raise 723, \"property.accessor.nested\", \"nested mutation failed\""),
 					},
 					&ast.ProcedureDeclaration{
 						Kind: tt.kind, Name: tt.property, ReturnType: tt.returnType,
@@ -73,39 +73,57 @@ func TestPropertyGetAndSetOptionalByRefAccessorOwnHandler(t *testing.T) {
 					},
 				},
 			}
-			if err := ctx.RegisterClassModule(module); err != nil { t.Fatalf("register class: %v", err) }
+			if err := ctx.RegisterClassModule(module); err != nil {
+				t.Fatalf("register class: %v", err)
+			}
 			instance, err := ctx.Evaluate(parseExpressionForContext("New OptionalByRefAccessorOwnHandler"))
-			if err != nil { t.Fatalf("create class: %v", err) }
-			if err := ctx.DeclareVariable("item", instance); err != nil { t.Fatal(err) }
-			if err := ctx.DeclareVariable("callerValue", runtime.Long(30)); err != nil { t.Fatal(err) }
-			if err := ctx.DeclareVariable("child", runtime.ObjectValue(&testHostObject{})); err != nil { t.Fatal(err) }
-			if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatalf("create class: %v", err)
+			}
+			if err := ctx.DeclareVariable("item", instance); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("callerValue", runtime.Long(30)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("child", runtime.ObjectValue(&testHostObject{})); err != nil {
+				t.Fatal(err)
+			}
+			if err := ctx.DeclareVariable("observed", runtime.Long(0)); err != nil {
+				t.Fatal(err)
+			}
+			for name, value := range map[string]runtime.Variant{
+				"omittedCaptured":    runtime.Long(0),
+				"callerAfterOmitted": runtime.Long(0),
+				"suppliedCaptured":   runtime.Long(0),
+			} {
+				if err := ctx.DeclareVariable(name, value); err != nil {
+					t.Fatal(err)
+				}
+			}
 
 			program := parseStatementsForContext(
 				tt.omittedCall + "\n" +
-				"omittedCaptured = item.Captured\n" +
-				"callerAfterOmitted = callerValue\n" +
-				tt.suppliedCall + "\n" +
-				"suppliedCaptured = item.Captured",
+					"omittedCaptured = item.Captured\n" +
+					"callerAfterOmitted = callerValue\n" +
+					tt.suppliedCall + "\n" +
+					"suppliedCaptured = item.Captured",
 			)
-			for name, value := range map[string]runtime.Variant{
-				"omittedCaptured": runtime.Long(0),
-				"callerAfterOmitted": runtime.Long(0),
-				"suppliedCaptured": runtime.Long(0),
-			} {
-				if err := ctx.DeclareVariable(name, value); err != nil { t.Fatal(err) }
+			if err := ctx.Execute(program); err != nil {
+				t.Fatalf("accessor handler should consume nested errors: %v", err)
 			}
-			if err := ctx.Execute(program); err != nil { t.Fatalf("accessor handler should consume nested errors: %v", err) }
 
 			for name, want := range map[string]int64{
-				"omittedCaptured": 11,
+				"omittedCaptured":    11,
 				"callerAfterOmitted": 30,
-				"suppliedCaptured": 31,
-				"callerValue": 31,
+				"suppliedCaptured":   31,
+				"callerValue":        31,
 				"item.HandledNumber": 723,
 			} {
 				value, readErr := ctx.Evaluate(parseExpressionForContext(name))
-				if readErr != nil { t.Fatalf("read %s: %v", name, readErr) }
+				if readErr != nil {
+					t.Fatalf("read %s: %v", name, readErr)
+				}
 				if got, convErr := value.Int64(); convErr != nil || got != want {
 					t.Errorf("%s = %v (%v), want %d", name, value, convErr, want)
 				}
