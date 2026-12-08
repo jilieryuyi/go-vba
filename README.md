@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+| [Fencing epoch publication contract](docs/DEVLOG_2026-12-08_FENCING_EPOCH_PUBLICATION.md) | Monotonic epoch publication and exact published-owner validation across registry implementations |
+
 | [Array preflight early-exit ownership](docs/DEVLOG_2026-12-08_ARRAY_PREFLIGHT_EARLY_EXIT_OWNERSHIP.md) | Regression matrix for later-invalid and duplicate multi-target ReDim/Erase cleanup exits |
 
 | Document | Purpose |
