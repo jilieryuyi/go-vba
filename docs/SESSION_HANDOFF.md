@@ -1871,3 +1871,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Regression tests in `internal/interpreter/indexed_property_default_expression_test.go` cover qualified type mismatches, fixed-length/object distinctions, and array-bound mismatches.
 - Runtime commit: `a06803d55834f72a3f5e2fdb9b8fd3c668120ce1`; test commits: `fb1901b0de5e9947fcfdfc33fa0ccf5182fe2a74`, `37d78281ce70445f263fcdf4f57ef0da26c1f9f3`; devlog commit: `c5a1076826828c5beeff7ba2d7ac3b4aff5b6c9b`.
 - Validation is pending. No compilation, gofmt, focused/full test, race, or vet pass is established.
+
+
+## CI refresh — complete indexed Property type-shape validation (2026-12-08)
+
+- Actions run #16853 (ID `48090725674`) for runtime commit `a06803d55834f72a3f5e2fdb9b8fd3c668120ce1` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs again returned `steps=null` and `logs_url=null`. No test execution or source-level failure can be established from this run.
