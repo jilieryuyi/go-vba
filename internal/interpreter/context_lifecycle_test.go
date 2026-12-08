@@ -1153,3 +1153,101 @@ func TestEvaluationContextRetainsProjectParentWhileContextStaticCleanupFails(t *
 		t.Fatal("successfully closed context Static environment remained registered")
 	}
 }
+
+
+type lifecycleCleanupOwner struct {
+	onRelease func() error
+	releases int
+}
+
+type lifecycleCleanupLease struct {
+	owner *lifecycleCleanupOwner
+}
+
+func (owner *lifecycleCleanupOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &lifecycleCleanupLease{owner: owner}, nil
+}
+
+func (lease *lifecycleCleanupLease) Close() error {
+	if lease == nil || lease.owner == nil {
+		return nil
+	}
+	lease.owner.releases++
+	if lease.owner.onRelease != nil {
+		return lease.owner.onRelease()
+	}
+	return nil
+}
+
+func TestEvaluationContextStaticReleaseDefersNewHostCleanupBeforeNextStaticScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var callbackOrder []string
+	firstOwner := &lifecycleCleanupOwner{}
+	firstOwner.onRelease = func() error {
+		callbackOrder = append(callbackOrder, "static-a-release")
+		ctx.retainPendingHostLeaseCleanup(func() error {
+			callbackOrder = append(callbackOrder, "new-host-cleanup")
+			return nil
+		})
+		return nil
+	}
+	secondOwner := &lifecycleCleanupOwner{
+		onRelease: func() error {
+			callbackOrder = append(callbackOrder, "static-b-release")
+			return nil
+		},
+	}
+	root := NewEnvironment()
+	ctx.rootVariables = root
+	ctx.Variables = root
+	moduleVariables := NewChildEnvironment(root)
+	ctx.modules["reentrantstatic"] = &moduleRuntime{
+		module: &ast.Module{Name: "ReentrantStatic"},
+		variables: moduleVariables,
+		staticLocals: make(map[string]*Environment),
+	}
+
+	firstStatic := NewChildEnvironment(moduleVariables)
+	if err := firstStatic.Declare("item", runtime.ObjectValue(firstOwner), false); err != nil {
+		t.Fatal(err)
+	}
+	secondStatic := NewChildEnvironment(moduleVariables)
+	if err := secondStatic.Declare("item", runtime.ObjectValue(secondOwner), false); err != nil {
+		t.Fatal(err)
+	}
+	ctx.modules["reentrantstatic"].staticLocals["a"] = firstStatic
+	ctx.modules["reentrantstatic"].staticLocals["b"] = secondStatic
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close error = %v, want newly registered Host cleanup pending", err)
+	}
+	if len(callbackOrder) != 1 || callbackOrder[0] != "static-a-release" {
+		t.Fatalf("first teardown callback order = %v, want only first Static release", callbackOrder)
+	}
+	if firstOwner.releases != 1 || secondOwner.releases != 0 {
+		t.Fatalf("Static lease releases after first pass: first=%d second=%d, want 1 and 0", firstOwner.releases, secondOwner.releases)
+	}
+	if ctx.modules["reentrantstatic"].staticLocals["b"] != secondStatic {
+		t.Fatal("later Static environment was removed while newly registered Host cleanup was pending")
+	}
+	if _, err := moduleVariables.findVariable("missing"); !errors.Is(err, ErrUnknownVariable) {
+		// A live environment should report a normal lookup miss, not a closed scope.
+		t.Fatalf("module environment lookup error = %v, want ordinary unknown-variable error", err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	want := []string{"static-a-release", "new-host-cleanup", "static-b-release"}
+	if len(callbackOrder) != len(want) {
+		t.Fatalf("final callback order = %v, want %v", callbackOrder, want)
+	}
+	for i := range want {
+		if callbackOrder[i] != want[i] {
+			t.Fatalf("final callback order = %v, want %v", callbackOrder, want)
+		}
+	}
+	if firstOwner.releases != 1 || secondOwner.releases != 1 || !ctx.closed {
+		t.Fatalf("final teardown state: first=%d second=%d closed=%v", firstOwner.releases, secondOwner.releases, ctx.closed)
+	}
+}
