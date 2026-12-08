@@ -18147,3 +18147,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a regression passing `record.Count` and `record.Items(0)` ByRef into a VBA procedure, then forwarding both parameters to a Host default-member invocation. The Host writes must reach the original caller UDT storage.
 - Commits: test `4bf34496d54ace42398316c55f7692a3562936aa`; comment cleanup `a8d3f68fef183737f37c0093a7d988a4a273695c`; devlog `docs/DEVLOG_2026-12-08_PROCEDURE_TO_HOST_UDT_BYREF.md`.
 - No workflow run was returned for the comment-only cleanup commit. Preceding run #16916 failed both Go 1.23 jobs with `steps=null` and `logs_url=null`; local clone/test was blocked by DNS/network. No formatting/build/test/race/vet/Windows success is claimed.
+
+
+## 2026-12-08 continuation — nested UDT ByRef parent replacement
+
+- Added `TestHostDefaultMemberNestedUDTByRefTracksParentFieldReplacement`: captures `root.Child.Count` as a Host ByRef argument, replaces `root.Child` during the Host callback, then writes through the captured reference. The intended storage-path semantics require the write to reach the replacement child, not a stale child snapshot.
+- Commit: `da8c61183bbffc3f318a76334ae72aed78695135`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
+- Actions run #16925 was queued at handoff time. No executed test output yet; earlier runner failures exposed no steps/logs. Local clone/test remains blocked by DNS/network. No formatting/build/test/race/vet/Windows pass is claimed.
