@@ -222,3 +222,19 @@ func TestDiagnosePropertySignaturesAcceptsByRefArraySetterValue(t *testing.T) {
 		t.Fatalf("valid ByRef array setter produced diagnostics: %#v", diagnostics)
 	}
 }
+
+
+func TestDiagnosePropertySignaturesHandlesNilSetterValueParameter(t *testing.T) {
+	getter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyGetProcedure,
+		ReturnType: &ast.TypeReference{Name: "String"},
+	}
+	setter := &ast.ProcedureDeclaration{
+		Name: "Item", Kind: ast.PropertyLetProcedure,
+		Parameters: []*ast.Parameter{nil},
+	}
+	diagnostics := DiagnosePropertySignatures(&ast.Module{Declarations: []ast.Declaration{getter, setter}})
+	if len(diagnostics) != 1 || diagnostics[0].Code != "SEM026" {
+		t.Fatalf("diagnostics = %#v, want one SEM026 without panic", diagnostics)
+	}
+}
