@@ -16431,3 +16431,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test: `internal/semantic/external_binding_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_ALIAS_PRESERVATION.md`.
 - Commit: `3c9c0a461a9c319236a786b9216a3278a6e12bf3`.
+
+## 2026-12-08 continuation — Missing Optional ByRef dispatch isolation
+
+- [x] Reject Automation dispatch arguments marked Missing when they also carry a ByRef flag or reference handle.
+- [x] Add regression coverage for a forged direct DispatchRequest that bypasses semantic argument binding.
+- [x] Verify rejection leaves the referenced caller Variant unchanged.
+- [ ] Run gofmt, focused runtime tests, full `go test ./...`, race, vet, and Windows native Automation validation when a runner is available.
+- Implementation: `internal/runtime/dispatch_arguments.go`.
+- Test: `internal/runtime/dispatch_arguments_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_MISSING_OPTIONAL_BYREF_DISPATCH_ISOLATION.md`.
+- Validation remains pending; no test pass is claimed.
