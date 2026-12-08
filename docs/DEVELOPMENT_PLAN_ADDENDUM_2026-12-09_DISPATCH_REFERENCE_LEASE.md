@@ -66,3 +66,10 @@ Date: 2026-12-09
 
 - [x] Contain a panic during a later cross-domain batch lease acquisition, release earlier acquired leases in reverse order, and verify no writes begin.
 - [x] Document adapter cleanup responsibility when acquisition panics and the runtime's at-most-once Close behavior after uncertain release.
+
+## Dispatch reference set concurrency boundary
+
+- [x] Serialize WriteBack, Discard, RetryCompensation, Status, and Bindings through a per-set mutex so competing lifecycle operations cannot publish or compensate concurrently.
+- [x] Add deterministic regression coverage proving concurrent WriteBack calls perform at most one host publication.
+- [x] Document that callbacks run under the lifecycle lock and must not re-enter the same set; Cell editing must finish before WriteBack begins.
+- [ ] Extend concurrency tests to WriteBack versus Discard/RetryCompensation and run the race detector on a functioning runner.
