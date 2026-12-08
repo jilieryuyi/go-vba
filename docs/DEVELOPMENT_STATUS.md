@@ -16910,3 +16910,9 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Commits: `4d0da813`, `53ced33a`, `48b190ee`, `28ea1b61`, `2727dd02`, `ad516bf9`.
 - Validation is not yet verified: GitHub file commits do not execute Go. Gofmt, focused/full tests, race, vet, and Windows native Automation require a functioning runner with readable logs.
 - Next: child-process crash/restart and multi-process manifest publication/resume; then integrate progress lookup with the real interpreter Host mutation boundary.
+
+## 2026-12-08 continuation — concurrent manifest publication
+
+- Added concurrent file-store publication tests using independent store instances: identical concurrent writes are idempotent; competing different mutation sets produce exactly one winner and one manifest conflict.
+- Commit: `38d0c37400829a079c978be569a7da6feb34a2b7`.
+- Tests are source-added but not executed in this workflow. Gofmt, focused/full tests, race, vet, and subprocess crash/restart remain unverified.
