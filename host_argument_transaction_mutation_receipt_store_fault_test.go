@@ -84,3 +84,35 @@ func TestFileMutationReceiptStoreDirectorySyncFailureIsObservableAfterPublicatio
 		t.Fatalf("directory sync calls = %d, want 2 (initial failure and retry)", syncCalls)
 	}
 }
+
+
+func TestAdvanceAppliedReceiptRetriesDirectorySyncAfterPublication(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "receipt-terminal-sync-retry")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	after, err := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	if err != nil { t.Fatal(err) }
+	applying := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, applying); err != nil {
+		t.Fatal(err)
+	}
+	applied := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplied, after)
+	injected := errors.New("injected terminal receipt directory sync failure")
+	syncCalls := 0
+	store.syncDirectory = func(string) error {
+		syncCalls++
+		if syncCalls == 1 { return injected }
+		return nil
+	}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, applied); !errors.Is(err, injected) {
+		t.Fatalf("first terminal Advance error = %v; want injected sync failure", err)
+	}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, applied); err != nil {
+		t.Fatalf("terminal Advance retry: %v", err)
+	}
+	if syncCalls != 2 { t.Fatalf("directory sync calls = %d; want 2", syncCalls) }
+}
