@@ -98,3 +98,28 @@ func TestEnvironmentDispatchReferenceResolvesParentStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestEnvironmentDispatchReferencePreservesConstantProtection(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.Declare("fixed", runtime.Long(5), true); err != nil {
+		t.Fatal(err)
+	}
+	ref, err := env.DispatchReference("fixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ref.Write(runtime.Long(6)); !errors.Is(err, ErrConstantAssignment) {
+		t.Fatalf("write to constant = %v, want ErrConstantAssignment", err)
+	}
+	value, err := env.Get("fixed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 5 {
+		t.Fatalf("constant value = %d, want 5", got)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
