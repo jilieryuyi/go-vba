@@ -16442,3 +16442,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Test: `internal/runtime/dispatch_arguments_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_MISSING_OPTIONAL_BYREF_DISPATCH_ISOLATION.md`.
 - Validation remains pending; no test pass is claimed.
+
+## 2026-12-08 continuation — native Missing ByRef preflight
+
+- [x] Add a final Missing/ByRef consistency guard at the Windows native `DISPPARAMS` builder entry point.
+- [x] Reject invalid Missing slots before caller reference reads, native cell allocation, or scope ownership.
+- [x] Add Windows/amd64 regression coverage proving caller storage remains unchanged.
+- [ ] Execute Windows native Automation tests and the full Go test matrix when GitHub runners are available; no pass is claimed yet.
+- Implementation: `internal/runtime/automation_dispatch_windows.go`.
+- Test: `internal/runtime/automation_dispatch_windows_test.go`.
+- Devlog: `docs/DEVLOG_2026-12-08_NATIVE_MISSING_BYREF_PREFLIGHT.md`.
