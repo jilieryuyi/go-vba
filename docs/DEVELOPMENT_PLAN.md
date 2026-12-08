@@ -6978,3 +6978,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert Host receives a live argument reference and mutation reaches the nested array element.
 - [ ] Run focused test and full Go 1.23 Linux/Windows suites; verify gofmt, race, and vet on functioning CI.
 - [ ] Extend to multidimensional nested array fields and replacement/Erase during argument evaluation.
+
+
+## 2026-12-09 — Multidimensional nested UDT array ByRef
+
+- [x] Add Host default-member ByRef coverage for a two-dimensional UDT array containing a dynamic array field.
+- [x] Exercise non-zero and negative lower bounds (`records(2, 0).Items(-2)`) and assert the parent bounds survive the write.
+- [ ] Execute focused and full Go suites; validate syntax and runtime behavior on a functioning runner.
+- [ ] Add receiver replacement and erase/reallocation during Host argument evaluation, including stale-reference detection.
