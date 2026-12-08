@@ -129,3 +129,10 @@ Added `TestBatchCommitDecisionDoesNotPublishAfterAuditCancellation`. It first re
 Hardened `RecordCommitDecision` against a concurrent worker winning the registry compare-and-transition after this worker completed its Applied-batch audit. A failed CAS now triggers a fresh audit against the registry, immutable manifest, and durable receipts. The call is treated as successful only when the fresh snapshot is consistent, every mutation remains Applied, and the registry is already `CommitDecided` or `Committed` with its irreversible decision marker recorded. Other races and inconsistent snapshots remain errors.
 
 Added `TestBatchCommitDecisionReconcilesConcurrentCASWinner`, which simulates a registry transition becoming durable while its caller receives a conflict response. The coordinator must reload and verify the durable winner rather than incorrectly reporting that the commit decision failed.
+
+
+## Manifest publication cancellation semantics
+
+Aligned the file-backed batch manifest store with the receipt journal's ambiguous-publication contract. Once the immutable manifest link is published, the directory sync is always completed; after that durability attempt, the store now rechecks the caller context and reports cancellation rather than silently returning success. This preserves the important distinction between a failed pre-publication operation and a possibly durable publication whose caller must reload before retrying.
+
+Added `TestFileMutationBatchManifestStoreReportsCancellationAfterPublicationSync`: the injected directory-sync hook cancels the context after publication, the save reports `context.Canceled`, and a fresh context can reload the exact manifest and complete an idempotent durability retry.
