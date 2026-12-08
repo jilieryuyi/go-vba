@@ -16592,3 +16592,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Restore actionable CI diagnostics or run the suite on a working Windows/amd64 and Linux Go 1.23 runner.
 
 ---
+
+## 2026-12-08 continuation — preserve Invoke exception on deferred-fill failure
+
+- [x] Added Windows/amd64 integration test `TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFails`.
+- The fixture returns `DISP_E_EXCEPTION`, populates partial EXCEPINFO in the deferred callback, then returns a failing callback HRESULT. It verifies the original Invoke HRESULT and readable partial metadata remain available through `AutomationExceptionError`, while the callback failure is still discoverable in the joined error.
+- Test commit: `9746e7f84d5e60a77f4b2f8712c1fcf5373bd5f8`.
+- Devlog commit: `c0dca96219aa00f0a0b881bf4dfca694793486e2`.
+- [ ] Run gofmt and Windows/amd64 focused tests, then full cross-platform suite/race/vet. No test pass is claimed.
+
+---
