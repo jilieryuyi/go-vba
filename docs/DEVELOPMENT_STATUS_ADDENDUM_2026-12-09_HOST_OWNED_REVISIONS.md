@@ -44,6 +44,6 @@ The new regression test verifies that two named indexed locations return distinc
 
 ## Limits
 
-The provider is an opt-in contract. Host implementations must synchronize their revision reads with Host mutations; GoVBA cannot make an unsynchronized Host object safe. Registered Type Library property proxies now pass their evaluated index arguments through the same contract. Further work remains for nested host proxy chains and for adapter-level tests that exercise real Automation write-back under concurrent Host mutation.
+The provider is an opt-in contract. Host implementations must synchronize their revision reads with Host mutations; GoVBA cannot make an unsynchronized Host object safe. The ordinary Host member proxy now uses the same binding helper as indexed/default/external proxies, preferring the argument-aware provider and falling back to the legacy member-only provider only for scalar locations. The test Host adapter uses an RWMutex, and a concurrent mutation/revision-read regression test checks monotonicity and the final revision. Registered Type Library property proxies now pass their evaluated index arguments through the same contract. Further work remains for nested host proxy chains and for adapter-level tests that exercise real Automation write-back under concurrent Host mutation.
 
 No local Go test, race-detector, or Windows Automation execution is available in this session. CI must be inspected before claiming verification.
