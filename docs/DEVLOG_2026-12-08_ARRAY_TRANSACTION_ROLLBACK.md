@@ -39,3 +39,7 @@ The committed-assignment signal is now represented by a typed wrapper that prese
 ## Duplicate ByRef aliases across rank-changing ReDim
 
 Added an integration regression for passing the same dynamic array to two ByRef array parameters. The callee erases the array through the first alias, reallocates it as a two-dimensional array through the second alias, then writes through the first alias using the new rank. This exercises caller storage identity, alias visibility, and rank/bounds refresh across Erase plus ReDim, rather than only checking scalar element aliasing or Host versioned-array commit behavior.
+
+## Duplicate ByRef aliases across ReDim Preserve
+
+Added an interpreter integration regression that passes the same two-dimensional dynamic array to two ByRef array parameters, expands the final dimension with ReDim Preserve through the first alias, and then reads the preserved element and writes through the second alias. The assertion verifies both preservation of existing data and visibility of the new upper bound through the second alias. This complements the Erase plus rank-changing ReDim case.
