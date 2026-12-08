@@ -425,3 +425,71 @@ func TestEnvironmentAutomationBatchRejectsStaleDestinationBeforeAnyWrite(t *test
 		t.Fatal(err)
 	}
 }
+
+
+func TestEnvironmentAutomationBatchCompensatesEarlierWritesAndRetainsFailedRestore(t *testing.T) {
+	env := NewEnvironment()
+	if err := env.DeclareTyped("left", runtime.Long(1), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.DeclareTyped("right", runtime.Long(2), runtime.LongKind, false); err != nil {
+		t.Fatal(err)
+	}
+	left, err := env.DispatchReference("left")
+	if err != nil {
+		t.Fatal(err)
+	}
+	right, err := env.DispatchReference("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rightCell, err := env.findVariable("right")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rightCell.writeValue = func(runtime.Variant, ast.AssignmentKind) error {
+		return errors.New("injected proxy write failure")
+	}
+	set, err := runtime.BindAutomationDispatchReferences(
+		[]runtime.DispatchArgument{
+			{Name: "left", ByReference: true, Reference: left},
+			{Name: "right", ByReference: true, Reference: right},
+		},
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4, runtime.AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[0].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(10)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.ByArgument[1].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(20)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := set.WriteBack(); err == nil {
+		t.Fatal("batch write unexpectedly succeeded")
+	}
+	status := set.Status()
+	if status.Outcome != runtime.AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 1 {
+		t.Fatalf("batch failure status = %+v, want failed with one pending compensation", status)
+	}
+	leftValue, err := env.Get("left")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := leftValue.Int64(); got != 1 {
+		t.Fatalf("earlier write was not compensated: left = %d", got)
+	}
+	// The failed destination's retry callback is now healthy. Recovery must
+	// discharge the retained obligation without replaying the whole batch.
+	rightCell.writeValue = nil
+	if err := set.RetryCompensation(); err != nil {
+		t.Fatalf("retry batch compensation: %v", err)
+	}
+	if status := set.Status(); status.PendingCompensations != 0 || !status.CompensationComplete {
+		t.Fatalf("compensation status after retry = %+v", status)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
