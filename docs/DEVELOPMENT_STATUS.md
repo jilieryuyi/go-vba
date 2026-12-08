@@ -16525,3 +16525,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - [ ] Run gofmt, focused runtime tests, full `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows/amd64 native Automation tests. No test pass is claimed.
 
 ---
+
+## 2026-12-08 CI follow-up — COM argument metadata identity guard
+
+- Push workflow run `47958469542` for regression commit `1c8c16a6c400cd2873123b031cc942cce98dead4` initially failed both Linux and Windows jobs with no step summaries or logs.
+- A failed-job rerun was requested; the latest observed run state is `queued`. This is not a test result.
+- [ ] Inspect the rerun after jobs start; require actual `gofmt`, focused/full Go tests, race, vet, and Windows native Automation evidence before marking validation complete.
+
+---
