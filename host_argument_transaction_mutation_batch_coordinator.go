@@ -109,6 +109,13 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 	if audit.Progress.Status != HostArgumentTransactionMutationBatchApplied {
 		return audit.Resolution, audit, fmt.Errorf("%w: every mutation must be Applied before commit decision", ErrInvalidHostArgumentTransactionState)
 	}
+	// Auditing reads multiple durable stores. Cancellation may arrive after
+	// the final receipt read but before the irreversible registry transition.
+	// Recheck at the decision boundary so a cancelled caller cannot publish
+	// CommitDecided based on an audit it no longer owns.
+	if err := ctx.Err(); err != nil {
+		return audit.Resolution, audit, err
+	}
 	decided, err := c.registry.CompareAndTransition(
 		request.DomainIdentity, request.OperationID, request.Fingerprint,
 		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "",
