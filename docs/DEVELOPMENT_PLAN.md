@@ -5647,3 +5647,14 @@ Validation is pending until the workflow allocates runners and reports actual te
 - [ ] Execute Windows/amd64 native Automation validation.
 
 GitHub Actions run 47969621891 failed before runner allocation on both platforms (`runner_id=0`, no steps). Validation remains pending; this is not evidence of a source-level test failure or success.
+
+## 2026-12-08 — Reentrant activation cleanup registration
+
+- [x] Cover a Release callback registering a new procedure activation while the detached activation cleanup batch is being drained.
+- [x] Require the newly registered activation to remain queued and prevent premature context closure.
+- [x] Require a subsequent Close to release the callback-enqueued activation exactly once.
+- [ ] Execute the focused interpreter regression on an allocated Go runner.
+- [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Execute Windows/amd64 native Automation validation.
+
+Validation remains pending until CI obtains usable runners and executes the test steps.
