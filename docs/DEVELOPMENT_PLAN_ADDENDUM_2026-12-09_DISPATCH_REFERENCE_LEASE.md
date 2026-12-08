@@ -89,3 +89,12 @@ Date: 2026-12-09
 - [x] Add an interpreter integration regression proving a single lease blocks a batch lease and a batch lease blocks a single lease for the same Environment.
 - [ ] Extend the audit to proxy l-values and native Automation adapters; distinguish Environment lifecycle locking from external caller-storage synchronization.
 - [ ] Execute focused interpreter/runtime tests and race detector on functioning Linux and Windows runners.
+
+
+## Environment Close lease fencing
+
+- [x] Verify Environment.Close rejects teardown while a single-reference write lease is active.
+- [x] Verify Environment.Close rejects teardown while a batch write lease is active.
+- [x] Verify both lease types release the same lifecycle lock and permit a subsequent Close.
+- [x] Verify closed Environments reject new single and batch lease acquisition.
+- [ ] Execute focused interpreter tests, full Go 1.23 Linux/Windows suites, and race detector on functioning runners.
