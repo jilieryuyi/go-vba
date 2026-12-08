@@ -144,3 +144,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Added `TestHostByRefRecoveryUsesRetainedReferenceNotInvocationIdentity`, which changes the invocation identity after enqueue and proves retry continues through the exact retained reference object.
 - Regression: `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31`; contract: `34bcd474fd297204a1dd233c02f5c0f3689069df`.
 - CI validation is pending usable Go 1.23 runner steps and logs.
+
+
+### CI observation — P10-6 retained reference identity regression
+
+- Workflow run `48123128493` for test commit `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31` completed with both Go 1.23 jobs marked failed.
+- Both job records returned `steps=null` and `logs_url=null`. There is no compiler or test output, so this is an infrastructure/runner visibility limitation; the test remains unverified.
