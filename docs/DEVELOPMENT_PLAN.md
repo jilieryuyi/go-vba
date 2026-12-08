@@ -5973,3 +5973,15 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [ ] Add deterministic multi-process batch recovery and concurrent terminal publication tests around these executor-level races.
 - [ ] Add a durable batch manifest/status record (batch identity + ordered mutation digest + terminal completion) before exposing whole-transaction completion as an API guarantee.
 - [ ] Obtain actionable Go 1.23 Linux/Windows test, race, vet, and native Automation results; current workflow jobs have not exposed step details/logs.
+
+
+## 2026-12-08 continuation — immutable batch manifest
+
+- [x] Add a batch manifest binding (domain, operation ID, request fingerprint) to the exact ordered mutation digest and sequence list.
+- [x] Add a file-backed manifest store with create-only atomic publication; competing attempts to replace a manifest with different content fail closed.
+- [x] Add `ReconcileHostArgumentTransactionMutationsWithManifest`: persist or verify the immutable manifest before any Host mutation can run, then delegate to the established per-mutation recovery state machine.
+- [x] Share batch preflight validation between manifest creation and execution so malformed sequences/dependencies are rejected before persistence or Host access.
+- [x] Test manifest persistence across store reopen, tampered mutation rejection, and fail-before-Host behavior when a caller retries an operation with changed batch content.
+- [ ] Add checksum/envelope versioning and corruption-focused manifest journal tests.
+- [ ] Add batch-level status lookup that derives progress from the immutable sequence manifest and per-mutation receipts; distinguish incomplete, applied, and conflict without claiming cross-mutation atomic rollback.
+- [ ] Add process-kill and multi-process races for manifest publication and batch resume.
