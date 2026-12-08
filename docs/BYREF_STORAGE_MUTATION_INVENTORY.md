@@ -13,7 +13,7 @@ This inventory records the mutation surfaces that must participate in any future
 | Environment teardown | `Environment.Close` in `environment.go` | Marks the Environment closed before callbacks, walks owned cells in reverse declaration order, releases owned values, clears successful cells, retries cleanup, then releases indexed l-value snapshots. | Close and assignment must coordinate at the owner Environment/cell level. Reentrant Release callbacks constrain lock scope and lock ordering. |
 | Proxy l-values | `internal/interpreter/lvalue.go` and proxy constructors in the interpreter | `variable.readValue` / `writeValue` delegate to properties, indexed members, default members, UDT fields, or host objects. | Callbacks may re-enter interpreter/host code. Do not hold a broad Environment lock while invoking arbitrary proxy callbacks. Proxy identity must remain stable across reconstructed wrappers. |
 | Array declaration mutation | `internal/interpreter/arrays.go` | ReDim/Erase stage detached variable copies, commit through `assignValue`, and compensate committed cells in reverse order when a later write fails. Declaration rank metadata is committed after backing cells succeed. | The protocol must include array value and rank metadata, and preserve statement-level multi-cell commit/rollback semantics. |
-| Class-host ByRef staging | `internal/interpreter/class_runtime.go` | Host ByRef arguments are grouped by reference identity; closure-backed group values are updated and mirrored into alias cells, then committed to host references with rollback on failure. | Group state and alias-cell snapshots form one logical storage unit; direct alias-cell writes currently bypass `assignValue`. |
+| Class-host ByRef staging | `internal/interpreter/class_runtime.go` | Host ByRef arguments are grouped by reference identity and checked for compatible parameter declaration types; closure-backed group values are updated and mirrored into alias cells, then committed to host references with rollback on failure. The alias-cell mirror currently writes `cell.value` directly rather than passing through `assignValue`, because the closure is the shared staging store. | Group state and alias-cell snapshots form one logical storage unit; direct alias-cell writes currently bypass `assignValue`. |
 | Temporary argument cleanup | `class_runtime.go` | Temporary ByRef cells may own object references; cleanup retries are retained on the class instance. | Cleanup queues and temporary-cell ownership must be coordinated with disposal and callback reentrancy. |
 
 ## Important non-equivalences
@@ -26,7 +26,7 @@ This inventory records the mutation surfaces that must participate in any future
 
 ## Work required before introducing shared locks
 
-1. Finish a repository-wide inventory of every direct write to `variable.value`, every `readValue` / `writeValue` closure, and every mutation of ownership/cleanup metadata.
+1. Finish a repository-wide inventory of every direct write to `variable.value`, every `readValue` / `writeValue` closure, and every mutation of ownership/cleanup metadata. The current scan confirms direct writes in `class_runtime.go` for ByRef initial snapshots, shared staged alias mirrors, and temporary-cell cleanup; Environment assignment/teardown and array detached staging are separately accounted for.
 2. Define a storage abstraction that covers value, declared-type metadata, identity, ownership, and pending cleanup obligations without invoking host callbacks under broad locks.
 3. Establish lock ordering for Environment, class-instance disposal, array transaction, and host-reference leases.
 4. Add reentrancy tests for callbacks that read, assign, close, dispose, and enqueue cleanup while a write is in progress.
@@ -35,3 +35,7 @@ This inventory records the mutation surfaces that must participate in any future
 ## Current boundary
 
 The current implementation improves deterministic ByRef assignment preflight and preserves the existing write/compensation behavior for callbacks that can still fail during commit. Environment and class-instance storage are not claimed to be generally safe for concurrent mutation.
+
+## Focused alias-path regression
+
+`TestHostClassInvocationDuplicateByRefArgumentsShareEnvironmentStorage` exercises the host-facing class invocation path with two typed ByRef parameters backed by the same Environment reference. It verifies immediate alias visibility and consistent returned argument snapshots. This is separate from the language-level duplicate-interface alias test.
