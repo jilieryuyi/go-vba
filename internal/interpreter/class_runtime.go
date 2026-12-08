@@ -73,7 +73,7 @@ func (o *classInstance) PendingHostByRefCompensations() int {
 // RetryHostByRefCompensation retries retained restores in their original
 // reverse-publication order. Host callbacks run without the recovery mutex held.
 func (o *classInstance) RetryHostByRefCompensation() error {
-	if err := o.ensureAlive(); err != nil { return err }
+	if o == nil { return ErrObjectDisposed }
 	o.byRefRecoveryMu.Lock()
 	if o.byRefRecoveryActive {
 		o.byRefRecoveryMu.Unlock()
