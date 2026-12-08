@@ -5992,6 +5992,11 @@ func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
 		t.Fatalf("pending compensation count error=%d instance=%d, want 1",
 			writebackErr.PendingCompensations, instance.PendingHostByRefCompensations())
 	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].ID == 0 || tasks[0].ArgumentIndex != 1 ||
+		tasks[0].Status != HostByRefCompensationPending {
+		t.Fatalf("initial task snapshot = %+v, want one identified pending task for argument 1", tasks)
+	}
 	if retryErr := instance.RetryHostByRefCompensation(); retryErr != nil {
 		t.Fatalf("retry compensation: %v", retryErr)
 	}
@@ -6192,7 +6197,13 @@ func TestHostByRefRetryKeepsOlderFailuresAheadOfConcurrentEntries(t *testing.T) 
 	go func() { retryDone <- instance.RetryHostByRefCompensation() }()
 	<-oldReference.entered
 
+	inFlight := instance.HostByRefCompensationTasks()
+	if len(inFlight) != 1 || inFlight[0].Status != HostByRefCompensationRetrying {
+		t.Fatalf("in-flight task snapshot = %+v, want retrying", inFlight)
+	}
 	instance.byRefRecoveryMu.Lock()
+	newItem.id = instance.nextHostByRefRecoveryIDLocked()
+	newItem.status = HostByRefCompensationPending
 	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, newItem)
 	instance.byRefRecoveryMu.Unlock()
 	close(oldReference.release)
@@ -6208,5 +6219,11 @@ func TestHostByRefRetryKeepsOlderFailuresAheadOfConcurrentEntries(t *testing.T) 
 	if instance.pendingByRefRecovery[0] != oldItem || instance.pendingByRefRecovery[1] != newItem {
 		t.Fatalf("pending queue order = [%p, %p], want older entry %p before newer entry %p",
 			instance.pendingByRefRecovery[0], instance.pendingByRefRecovery[1], oldItem, newItem)
+	}
+	if oldItem.status != HostByRefCompensationFailed || newItem.status != HostByRefCompensationPending {
+		t.Fatalf("retained task states = %q/%q, want failed/pending", oldItem.status, newItem.status)
+	}
+	if oldItem.id == 0 || newItem.id == 0 || oldItem.id == newItem.id {
+		t.Fatalf("task IDs = %d/%d, want distinct non-zero IDs", oldItem.id, newItem.id)
 	}
 }
