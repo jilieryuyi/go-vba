@@ -84,3 +84,95 @@ func TestEvaluationContextCloseRetainsStaticParentsUntilStaticRetrySucceeds(t *t
 		t.Fatal("context did not close after all dependent environments were released")
 	}
 }
+
+func TestEvaluationContextCloseRetainsModuleAndRootAfterModuleVariableCleanupEnqueue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	moduleVariables := NewChildEnvironment(root)
+	ctx.modules["probe"] = &moduleRuntime{module: &ast.Module{Name: "Probe"}, variables: moduleVariables}
+
+	cell := &variable{name: "moduleResource", ownerEnvironment: moduleVariables}
+	lateCalls := 0
+	late := ownedCleanupVariant(t, &reentrantVariableCleanupLease{close: func() error {
+		lateCalls++
+		return nil
+	}})
+	firstCalls := 0
+	first := ownedCleanupVariant(t, &reentrantVariableCleanupLease{close: func() error {
+		firstCalls++
+		if firstCalls == 1 {
+			cell.pendingObjectCleanup = append(cell.pendingObjectCleanup, late)
+		}
+		return nil
+	}})
+	cell.pendingObjectCleanup = []runtime.Variant{first}
+	moduleVariables.values["moduleresource"] = cell
+	moduleVariables.order = append(moduleVariables.order, cell)
+
+	if err := ctx.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first context Close error = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if ctx.closed || ctx.rootVariables != root || ctx.modules["probe"].variables != moduleVariables || root.closed || moduleVariables.closed {
+		t.Fatal("module or root Environment was detached while module variable cleanup remained pending")
+	}
+	if firstCalls != 1 || lateCalls != 0 || len(cell.pendingObjectCleanup) != 1 {
+		t.Fatalf("first close: first=%d late=%d pending=%d, want 1/0/1", firstCalls, lateCalls, len(cell.pendingObjectCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close: %v", err)
+	}
+	if !ctx.closed || lateCalls != 1 || len(cell.pendingObjectCleanup) != 0 {
+		t.Fatalf("retry: closed=%v late=%d pending=%d, want true/1/0", ctx.closed, lateCalls, len(cell.pendingObjectCleanup))
+	}
+}
+
+func TestEvaluationContextCloseRetainsModuleAndRootAfterStaticVariableCleanupEnqueue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	moduleVariables := NewChildEnvironment(root)
+	staticEnvironment := NewChildEnvironment(moduleVariables)
+	ctx.modules["probe"] = &moduleRuntime{
+		module: &ast.Module{Name: "Probe"},
+		variables: moduleVariables,
+		staticLocals: map[string]*Environment{"worker": staticEnvironment},
+	}
+
+	cell := &variable{name: "staticResource", ownerEnvironment: staticEnvironment}
+	lateCalls := 0
+	late := ownedCleanupVariant(t, &reentrantVariableCleanupLease{close: func() error {
+		lateCalls++
+		return nil
+	}})
+	firstCalls := 0
+	first := ownedCleanupVariant(t, &reentrantVariableCleanupLease{close: func() error {
+		firstCalls++
+		if firstCalls == 1 {
+			cell.pendingObjectCleanup = append(cell.pendingObjectCleanup, late)
+		}
+		return nil
+	}})
+	cell.pendingObjectCleanup = []runtime.Variant{first}
+	staticEnvironment.values["staticresource"] = cell
+	staticEnvironment.order = append(staticEnvironment.order, cell)
+
+	if err := ctx.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first context Close error = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	module := ctx.modules["probe"]
+	if ctx.closed || ctx.rootVariables != root || module.variables != moduleVariables ||
+		module.staticLocals["worker"] != staticEnvironment ||
+		root.closed || moduleVariables.closed || staticEnvironment.closed {
+		t.Fatal("Static, Module, or root Environment was detached while Static variable cleanup remained pending")
+	}
+	if firstCalls != 1 || lateCalls != 0 || len(cell.pendingObjectCleanup) != 1 {
+		t.Fatalf("first close: first=%d late=%d pending=%d, want 1/0/1", firstCalls, lateCalls, len(cell.pendingObjectCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close: %v", err)
+	}
+	if !ctx.closed || lateCalls != 1 || len(cell.pendingObjectCleanup) != 0 {
+		t.Fatalf("retry: closed=%v late=%d pending=%d, want true/1/0", ctx.closed, lateCalls, len(cell.pendingObjectCleanup))
+	}
+}
