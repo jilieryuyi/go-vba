@@ -18077,3 +18077,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This is a tested convergence guarantee, not cross-store linearizability. Host-side atomic fencing remains the authority for side effects.
 - Devlog: `docs/DEVLOG_2026-12-08_RECEIPT_HANDOFF_RACE_CONVERGENCE.md`.
 - Go formatting/test execution remains unverified pending functioning CI runners.
+
+
+## 2026-12-08 — Host effect recovery after receipt reopen
+
+- Added `TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect`.
+- Models crash after Epoch-1 Host effect but before Applied receipt publication: durable receipt remains Applying, file receipt store is reopened, and successor Epoch 2 recovers by re-observing Host ExpectedAfter.
+- Asserts no replay (exactly one Host apply attempt/effect), Host remains ExpectedAfter, and reopened durable receipt converges to Applied at successor Epoch 2.
+- Devlog: `docs/DEVLOG_2026-12-08_HOST_EFFECT_RECEIPT_REOPEN_RECOVERY.md`.
+- Go formatting/test execution remains pending functioning CI runners.
