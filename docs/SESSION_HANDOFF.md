@@ -1748,3 +1748,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Go formatting and tests remain unverified; Actions runner allocation failures continue to block execution.
 
 - Latest Actions run 48085720883 (head 123d0a0ea1c2bdfa9acb353cff7875580d679dab) failed both Go 1.23 Linux and Windows jobs before runner allocation: runner_id=0 and steps=[]. This is infrastructure-level failure, not a source test result; no tests are claimed passing.
+
+
+## Latest continuation — mutation and receipt handoff fencing (2026-12-08)
+
+- Added two regressions to host_argument_transaction_fenced_mutation_adapter_test.go: TestLeaseBoundAdapterRejectsDelayedEpochAfterSuccessorAccepted (epoch-1 adapter rejected after Host accepts epoch 2, no state/effect change) and TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff (epoch-1 receipt save started after epoch-2 acquisition is rejected, no journal receipt appears, successor lease remains valid).
+- Retained the stale-epoch-before-apply and same-epoch idempotency tests. Corrected the import block after reviewing the committed source.
+- Commits: tests 566e90f1b867ff87815c468a873d46a50e94f17c; import correction e7f4217466709353315aa9994cfa073de78d51f4; devlog 5dc762e808fd35a9e8a2062ede8e6f22fd95f56b; status/plan/README updates d1f251ce92a2adaf45eb17e57062a2be73e6a328, a6a13c37be07cdfe8a0dd4a966b5bfcae7cda9ff, d48d2117fb05404574efabbf2072675af67676e5.
+- Critical limitation: receipt guard performs lease/high-water preflight before receipt journal Save. The new regression tests stale Save after epoch-2 acquisition; they do not close the TOCTOU race if lease ownership changes between preflight and receipt publication. Receipt publication is not yet linearizable with lease acquisition. Host mutation itself must still be fenced atomically by the Host adapter.
+- Next: investigate an operation-scoped serialization primitive shared by lease ownership changes and receipt publication, or formally keep receipts as non-authoritative progress metadata and ensure every recovery path can safely reconcile stale receipts against authoritative Host state. Add crash/reopen tests around that decision.
+- Go formatting/tests remain unverified; no CI pass is claimed.
