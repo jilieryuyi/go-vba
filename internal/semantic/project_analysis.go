@@ -299,3 +299,28 @@ func ValidateProjectSemantics(model *project.Project) (*ProjectAnalysis, error) 
 	}
 	return analysis, nil
 }
+
+
+// ResolveTypeReference resolves a type using the complete project-analysis
+// context. Qualified references must go through the reference graph; resolving
+// only their short name in ProjectScopes could accidentally bind a same-named
+// local declaration from a different project.
+func (p *ProjectAnalysis) ResolveTypeReference(moduleName string, reference *ast.TypeReference) (ResolvedType, error) {
+	if p == nil || p.Scopes == nil || reference == nil {
+		return ResolvedType{}, ErrUnknownType
+	}
+	if len(reference.ProjectAliases) > 0 || reference.ModuleName != "" {
+		if p.References == nil {
+			return ResolvedType{}, fmt.Errorf("%w: qualified type reference has no project reference resolver", ErrUnknownType)
+		}
+		resolved, err := p.References.ResolveQualifiedTypeReference(reference)
+		if err != nil {
+			return ResolvedType{}, err
+		}
+		if err := resolved.Validate(); err != nil {
+			return ResolvedType{}, err
+		}
+		return resolved, nil
+	}
+	return p.Scopes.ResolveTypeReference(moduleName, reference)
+}
