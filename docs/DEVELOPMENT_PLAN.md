@@ -6854,3 +6854,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Correct both mixed Host/UDT tests to expect 6: the second alias observes the first alias's committed value before evaluating `first + second`.
 - [x] Remove an unused local declaration that would cause a Go compile error.
 - [ ] Execute the focused tests and full Go 1.23 suites on functioning Linux and Windows runners.
+
+
+## 2026-12-08 — indexed external Property over nested UDT ByRef storage
+
+- [x] Add an Automation indexed Property Get/Put fixture whose Get returns a UDT value.
+- [x] Pass the same nested UDT scalar field from two separately evaluated indexed-property expressions as ByRef arguments.
+- [x] Verify Host receiver evaluation, indexed Property Get/Put counts, and the final nested UDT field value.
+- [ ] Validate the regression on functioning Linux and Windows Go 1.23 runners; investigate any semantic mismatch rather than weakening alias assertions.
