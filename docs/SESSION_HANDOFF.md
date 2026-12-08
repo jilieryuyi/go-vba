@@ -1,3 +1,15 @@
+## Latest continuation — Close panic retry preserves successful Commit outcome
+
+- Added `TestClosePanicRetryPreservesSuccessfulCommitOutcome` in `internal/interpreter/host_procedure_transaction_outcome_test.go`.
+- Scenario: Commit succeeds and publishes the transaction; the first Close panics; a later explicit Close retry succeeds; repeating the completed retry callback is idempotent.
+- Assertions: transaction state remains `committed`; Commit remains attempted and successful; CommitOutcomeUnknown stays false; Rollback is never attempted; the original Close panic remains discoverable in the initial structured error; lifecycle counts are Commit/Rollback/Close = 1/0/2.
+- This completes the three terminal Commit outcome variants for Close retry isolation: successful Commit, unknown Commit outcome, and failed Rollback.
+- Implementation/test commit: `70885ab748c2823fe522315b25d2a8efc37bfbfd`.
+- Validation: not executed in this workflow. No gofmt, focused test, full suite, race, vet, or Windows native result is claimed.
+- Next: extract a reusable Host transaction adapter conformance suite at the public runtime boundary, covering successful Commit, Rollback, failed/unknown Commit, Stage failure, and Close retry without importing interpreter fixtures into the public runtime package.
+
+---
+
 ## Latest continuation — Close panic retry preserves unknown Commit outcome
 
 - Added `TestClosePanicRetryPreservesUnknownCommitOutcome` in `internal/interpreter/host_procedure_transaction_outcome_test.go`.
