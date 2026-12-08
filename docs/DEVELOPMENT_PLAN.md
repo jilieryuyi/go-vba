@@ -7170,3 +7170,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Resolve qualified base interfaces to canonical identities during registration.
 - [x] Reuse the canonical inheritance graph validator to reject cross-library inheritance cycles atomically.
 - [ ] Obtain focused/full test results from a CI run with actionable logs.
+
+## 2026-12-09 — Inherited member identity coverage
+
+- [x] Add direct interpreter-level regression coverage proving a derived external interface resolves a member from its qualified base interface by canonical identity.
+- [x] Verify a same-named member registered under an unrelated library identity is not selected.
+- [x] Verify an unknown explicit canonical host identity never falls back to the legacy name index.
+- [ ] Obtain actionable CI results for the new tests.
