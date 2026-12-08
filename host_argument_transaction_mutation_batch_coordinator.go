@@ -47,6 +47,9 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	if _, ok := leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark); !ok {
 		return nil, fmt.Errorf("%w: lease store must expose a durable operation fencing epoch high-water mark", ErrInvalidHostArgumentTransaction)
 	}
+	if _, ok := leaseStore.(HostArgumentTransactionMutationRecoveryLeaseValidator); !ok {
+		return nil, fmt.Errorf("%w: lease store must validate active recovery lease ownership", ErrInvalidHostArgumentTransaction)
+	}
 	if _, ok := adapter.(HostArgumentTransactionFencedMutationAdapter); !ok {
 		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host-enforced fenced mutation adapter", ErrInvalidHostArgumentTransaction)
 	}
@@ -81,14 +84,16 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 	active := c
 	if lease != nil {
 		provider, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
-		if !ok || provider.FencingEpoch() == 0 {
+		tokenProvider, tokenOK := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
+		if !ok || provider.FencingEpoch() == 0 || !tokenOK || tokenProvider.OwnershipToken() == "" {
 			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(fmt.Errorf("%w: lease does not expose a positive Host-verifiable fencing epoch", ErrInvalidHostArgumentTransaction), lease.Release())
 		}
 		fenced := c.adapter.(HostArgumentTransactionFencedMutationAdapter)
 		copy := *c
 		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, epoch: provider.FencingEpoch()}
 		highWater := c.leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark)
-		copy.receiptStore = hostArgumentTransactionEpochGuardedReceiptStore{store: c.receiptStore, highWater: highWater}
+		validator := c.leaseStore.(HostArgumentTransactionMutationRecoveryLeaseValidator)
+		copy.receiptStore = hostArgumentTransactionEpochGuardedReceiptStore{store: c.receiptStore, highWater: highWater, leaseValidator: validator, token: tokenProvider.OwnershipToken(), epoch: provider.FencingEpoch()}
 		active = &copy
 	}
 	receipts, audit, recoverErr := active.recoverPreparedBatch(ctx, request, mutations)
