@@ -777,6 +777,25 @@ func TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler(t *testi
 					t.Errorf("%s = %v, %v; want %d", name, value, valueErr, want)
 				}
 			}
+			wantMetadata := map[string]string{
+				"rootErrorSource": "leaf.origin", "rootErrorDescription": "leaf failure",
+			}
+			if test.middleHandlesLeaf {
+				wantMetadata["middleErrorSource"] = "leaf.origin"
+				wantMetadata["middleErrorDescription"] = "leaf failure"
+				wantMetadata["rootErrorSource"] = "root.after.middle"
+				wantMetadata["rootErrorDescription"] = "root handler remains enabled"
+			}
+			for name, want := range wantMetadata {
+				value, resolveErr := evaluation.Resolve(name)
+				if resolveErr != nil {
+					t.Fatalf("resolve %s: %v", name, resolveErr)
+				}
+				got, valueErr := value.StringValue()
+				if valueErr != nil || got != want {
+					t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
+				}
+			}
 			if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
 				coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
 				t.Errorf("Host transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
@@ -821,13 +840,13 @@ func TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership(t *testi
 			middleBody := "value = value + 1\nLeafRaisesError\nafterLeaf = 1"
 			if test.middleHandlesLeaf {
 				middleBody = "On Error GoTo MiddleFailed\n" + middleBody +
-					"\nExit Sub\nMiddleFailed:\nmiddleErrorNumber = Err.Number\nResume Next"
+					"\nExit Sub\nMiddleFailed:\nmiddleErrorNumber = Err.Number\nmiddleErrorSource = Err.Source\nmiddleErrorDescription = Err.Description\nResume Next"
 			}
 			rootBody := "On Error GoTo RootFailed\nMiddleCallsLeaf value\nafterMiddle = 1\n"
 			if test.middleHandlesLeaf {
 				rootBody += "Err.Raise 726, \"root.after.middle\", \"root handler remains enabled\"\n"
 			}
-			rootBody += "Exit Sub\nRootFailed:\nrootErrorNumber = Err.Number\nResume Next"
+			rootBody += "Exit Sub\nRootFailed:\nrootErrorNumber = Err.Number\nrootErrorSource = Err.Source\nrootErrorDescription = Err.Description\nResume Next"
 
 			module := &ast.Module{
 				Name: "HostThreeLevel" + test.name,
@@ -848,7 +867,11 @@ func TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership(t *testi
 			}
 			for name, initial := range map[string]runtime.Variant{
 				"middleErrorNumber": runtime.Long(0),
+				"middleErrorSource": runtime.String(""),
+				"middleErrorDescription": runtime.String(""),
 				"rootErrorNumber": runtime.Long(0),
+				"rootErrorSource": runtime.String(""),
+				"rootErrorDescription": runtime.String(""),
 				"afterLeaf": runtime.Long(0),
 				"afterMiddle": runtime.Long(0),
 			} {
