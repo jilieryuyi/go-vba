@@ -5962,3 +5962,14 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [ ] Add child-process batch recovery after a crash between two mutation sequences and verify already-Applied steps are not replayed.
 - [ ] Add durable batch-level terminal state / completion query so callers can distinguish all-steps-complete from partial progress without scanning individual receipts.
 - [ ] Run Go 1.23 focused/full/race/vet and Windows native Automation on functioning runners; current Actions jobs expose no step details or logs.
+
+
+## 2026-12-08 continuation — batch restart semantics and receipt-race observation
+
+- [x] Add an interruption/restart regression: mutation 1 is Applied, mutation 2 remains Applying after a definitive no-effect failure, and mutation 3 has no receipt yet.
+- [x] Re-run the batch and verify mutation 1 is not applied again, mutation 2 completes, and mutation 3 then executes in order.
+- [x] Fix the initial receipt publication race: when another worker wins Applying publication, discard the pre-publication Host snapshot and perform a fresh authoritative observation before deciding whether to apply.
+- [x] Improve competing terminal receipt handling: return the durable terminal receipt and surface a typed receipt conflict when it differs from the local proposed transition.
+- [ ] Add deterministic multi-process batch recovery and concurrent terminal publication tests around these executor-level races.
+- [ ] Add a durable batch manifest/status record (batch identity + ordered mutation digest + terminal completion) before exposing whole-transaction completion as an API guarantee.
+- [ ] Obtain actionable Go 1.23 Linux/Windows test, race, vet, and native Automation results; current workflow jobs have not exposed step details/logs.
