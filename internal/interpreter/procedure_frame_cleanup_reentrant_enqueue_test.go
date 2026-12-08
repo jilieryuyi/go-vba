@@ -23,7 +23,7 @@ func (*activationCleanupEnqueueObject) VBATypeName() string {
 }
 
 func (o *activationCleanupEnqueueObject) CloneAutomationObjectReference() (runtime.Object, error) {
-	return &activationCleanupEnqueueObject{ctx: o.ctx, state: o.state, enqueue: o.enqueue}, nil
+	return &activationCleanupEnqueueObject{ctx: o.ctx, state: o.state, nextState: o.nextState, enqueue: o.enqueue}, nil
 }
 
 func (o *activationCleanupEnqueueObject) Close() error {
@@ -33,7 +33,7 @@ func (o *activationCleanupEnqueueObject) Close() error {
 		next := NewEnvironment()
 		if err := next.Declare("owned", runtime.ObjectValue(&activationCleanupEnqueueObject{
 			ctx: o.ctx,
-			state: &activationCleanupEnqueueState{},
+			state: o.nextState,
 		}), false); err != nil {
 			return err
 		}
@@ -46,10 +46,12 @@ func (o *activationCleanupEnqueueObject) Close() error {
 func TestContextCloseRetainsActivationEnqueuedDuringDetachedCleanup(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	state := &activationCleanupEnqueueState{}
+	nextState := &activationCleanupEnqueueState{}
 	first := NewEnvironment()
 	if err := first.Declare("owned", runtime.ObjectValue(&activationCleanupEnqueueObject{
 		ctx: ctx,
 		state: state,
+		nextState: nextState,
 		enqueue: true,
 	}), false); err != nil {
 		t.Fatalf("declare first activation object: %v", err)
@@ -75,6 +77,9 @@ func TestContextCloseRetainsActivationEnqueuedDuringDetachedCleanup(t *testing.T
 	}
 	if len(ctx.pendingFrameCleanup) != 0 {
 		t.Fatalf("pending activation frames after retry = %d, want 0", len(ctx.pendingFrameCleanup))
+	}
+	if nextState.attempts != 1 || nextState.releases != 1 {
+		t.Fatalf("callback-enqueued activation attempts/releases = %d/%d, want 1/1", nextState.attempts, nextState.releases)
 	}
 	if !ctx.closed {
 		t.Fatal("context was not closed after all callback-enqueued cleanup completed")
