@@ -243,6 +243,89 @@ func (*testRuntimeLeaseVersionReference) AcquireArgumentLease() (func() error, e
 func (*testRuntimeLeaseVersionReference) ReadWithVersion() (runtime.Variant, string, error) { return Long(3).inner, "v1", nil }
 func (*testRuntimeLeaseVersionReference) CompareAndWrite(string, runtime.Variant) (string, error) { return "v2", nil }
 
+type testRuntimeTransaction struct {
+	value runtime.Variant
+	reads, stages, commits, rollbacks, closes int
+}
+func (t *testRuntimeTransaction) Read(_ context.Context, _ runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	t.reads++
+	return t.value.Clone(), nil
+}
+func (t *testRuntimeTransaction) Stage(_ context.Context, _ runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	t.stages++
+	t.value = value.Clone()
+	return nil
+}
+func (t *testRuntimeTransaction) Commit(context.Context) error { t.commits++; return nil }
+func (t *testRuntimeTransaction) Rollback(context.Context) error { t.rollbacks++; return nil }
+func (t *testRuntimeTransaction) Close() error { t.closes++; return nil }
+
+type testRuntimeTransactionCoordinator struct {
+	tx *testRuntimeTransaction
+	identity string
+	domain string
+	locations []runtime.HostArgumentTransactionLocation
+}
+func (c *testRuntimeTransactionCoordinator) Identity() string { return c.identity }
+func (c *testRuntimeTransactionCoordinator) Begin(_ context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	c.domain = domain
+	c.locations = append([]runtime.HostArgumentTransactionLocation(nil), locations...)
+	return c.tx, nil
+}
+
+type testRuntimeTransactionalReference struct {
+	*testRuntimeArgumentReference
+	coordinator runtime.HostArgumentTransactionCoordinator
+	handle any
+}
+func (r *testRuntimeTransactionalReference) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	return runtime.HostArgumentTransactionDescriptor{
+		Coordinator: r.coordinator,
+		CoordinatorID: r.coordinator.Identity(),
+		DomainIdentity: "workbook-domain",
+		Location: runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: r.handle},
+	}, nil
+}
+
+func TestPublicArgumentReferenceBridgesRuntimeTransactionDescriptorAndLifecycle(t *testing.T) {
+	handle := &struct{ marker string }{marker: "opaque"}
+	tx := &testRuntimeTransaction{value: Long(7).inner}
+	coordinator := &testRuntimeTransactionCoordinator{tx: tx, identity: "runtime-coordinator"}
+	reference := &testRuntimeTransactionalReference{
+		testRuntimeArgumentReference: &testRuntimeArgumentReference{value: Long(7).inner},
+		coordinator: coordinator,
+		handle: handle,
+	}
+	publicReference := publicArgumentReference(reference)
+	transactional, ok := publicReference.(HostArgumentTransactionReference)
+	if !ok { t.Fatal("public reference does not expose HostArgumentTransactionReference") }
+	publicCoordinator, domain, location, err := transactional.HostArgumentTransactionDescriptor()
+	if err != nil { t.Fatalf("descriptor conversion: %v", err) }
+	if publicCoordinator.Identity() != "runtime-coordinator" || domain != "workbook-domain" {
+		t.Fatalf("descriptor coordinator/domain = %q/%q", publicCoordinator.Identity(), domain)
+	}
+	if location.Identity() != "sheet1!A1" || location.Handle() != handle {
+		t.Fatalf("descriptor location = %q/%v; opaque handle not preserved", location.Identity(), location.Handle())
+	}
+	publicTx, err := publicCoordinator.Begin(context.Background(), domain, []HostArgumentLocation{location})
+	if err != nil { t.Fatalf("begin transaction: %v", err) }
+	got, err := publicTx.Read(context.Background(), location)
+	if err != nil { t.Fatalf("transaction read: %v", err) }
+	if n, _ := got.Int64(); n != 7 { t.Fatalf("read value = %d, want 7", n) }
+	if err := publicTx.Stage(context.Background(), location, Long(19)); err != nil { t.Fatalf("transaction stage: %v", err) }
+	if err := publicTx.Commit(context.Background()); err != nil { t.Fatalf("transaction commit: %v", err) }
+	if err := publicTx.Rollback(context.Background()); err != nil { t.Fatalf("transaction rollback: %v", err) }
+	if err := publicTx.Close(); err != nil { t.Fatalf("transaction close: %v", err) }
+	if coordinator.domain != domain || len(coordinator.locations) != 1 ||
+		coordinator.locations[0].Identity != "sheet1!A1" || coordinator.locations[0].Handle != handle {
+		t.Fatalf("runtime Begin received wrong domain/locations: %q %#v", coordinator.domain, coordinator.locations)
+	}
+	if tx.reads != 1 || tx.stages != 1 || tx.commits != 1 || tx.rollbacks != 1 || tx.closes != 1 {
+		t.Fatalf("transaction lifecycle counts = read:%d stage:%d commit:%d rollback:%d close:%d",
+			tx.reads, tx.stages, tx.commits, tx.rollbacks, tx.closes)
+	}
+}
+
 func TestPublicArgumentReferencePreservesPartialCapabilitySets(t *testing.T) {
 	cases := []struct {
 		name string
