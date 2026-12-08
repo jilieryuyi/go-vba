@@ -1249,7 +1249,7 @@ func (r *batchDispatchReference) ReadDispatchReferenceSnapshot() (Variant, uint6
 func (r *batchDispatchReference) DispatchReferenceWriteBatchIdentity() any {
 	r.batchIdentityCalls++
 	if r.driftBatchIdentity && r.batchIdentityCalls > 1 {
-		return fmt.Sprintf("drifted-domain-%d", r.batchIdentityCalls)
+		return "drifted-domain"
 	}
 	return r.domain.identity
 }
