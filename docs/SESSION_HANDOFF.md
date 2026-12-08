@@ -720,3 +720,16 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Additional hardening: typed-nil runtime coordinators are rejected with `isNilInterface`, not only a plain nil interface check. Commit: `a4748a35`.
+
+
+---
+
+## Latest continuation — operation coordinator process-crash boundary
+
+- Code commit: `651b3f7e537d46fa032b7512b70ca0586788c321`.
+- Added a subprocess regression that terminates after the durable `CommitDecided` transition and before the Host publisher returns.
+- Parent process reopens the WAL registry and verifies `CommitDecided` is durable; duplicate Execute returns the same resolution and does not invoke Stage.
+- Devlog: `docs/DEVLOG_2026-12-08_COORDINATOR_PROCESS_CRASH.md`.
+- Push workflow lookup returned no runs. No local Go validation is confirmed; do not claim this test passes until it runs on a functioning Go 1.23 runner.
+- This is a persistence/duplicate-execution regression, not a complete Host publication recovery test.
+- Next: add crash after Prepared/before CommitDecided, then implement fresh-process staged-payload reconciliation keyed by domain, OperationID, fingerprint, and mutation sequence without re-executing VBA.
