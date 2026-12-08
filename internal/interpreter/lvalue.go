@@ -369,6 +369,31 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 			// the parser (items(0)). It is an l-value only when the callee is
 			// a visible array variable; ordinary function calls stay values.
 			if node != nil {
+				if member, ok := node.Callee.(*ast.MemberExpression); ok && member != nil {
+					// Keep this preflight side-effect free: only a simple visible
+					// object variable can be inspected without evaluating a
+					// potentially effectful receiver twice.
+					if receiverName, simple := member.Receiver.(*ast.IdentifierExpression); simple && receiverName != nil {
+						if receiverCell, lookupErr := c.findVisibleVariable(receiverName.Name); lookupErr == nil {
+							receiverValue, readErr := receiverCell.currentValue()
+							if readErr != nil { return nil, nil, readErr }
+							if receiverValue.Kind() == runtime.ObjectKind {
+								object, objectErr := receiverValue.Object()
+								if objectErr != nil { return nil, nil, objectErr }
+								if instance, isClass := object.(*classInstance); isClass && instance.findProcedure(member.Name, ast.PropertyGetProcedure) != nil {
+									cell, resolveErr := c.resolveLValue(argument.Value)
+									if resolveErr != nil { return nil, nil, resolveErr }
+									value, err = cell.currentValue()
+									if err != nil { return nil, nil, err }
+									if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
+									break
+								}
+							}
+						} else if !errors.Is(lookupErr, ErrUnknownVariable) {
+							return nil, nil, lookupErr
+						}
+					}
+				}
 				if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok && identifier != nil {
 					if base, lookupErr := c.findVisibleVariable(identifier.Name); lookupErr == nil {
 						current, readErr := base.currentValue()
@@ -650,7 +675,9 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 	letter := instance.findProcedure(name, ast.PropertyLetProcedure)
 	setter := instance.findProcedure(name, ast.PropertySetProcedure)
 	if letter == nil && setter == nil {
-		return nil, true, fmt.Errorf("%w: indexed Property Get %s has no matching Let or Set accessor", ErrUnsupportedMember, name)
+		// A read-only Property Get remains a value expression. It is not
+		// writable caller storage and therefore must not be exposed ByRef.
+		return nil, false, nil
 	}
 	// A property setter has one additional value parameter. Reject an
 	// obviously incompatible overload before constructing a writable cell;
