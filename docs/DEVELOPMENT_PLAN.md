@@ -1,3 +1,9 @@
+## 2026-12-08 — Optional ByRef Variant Missing state
+
+- [x] Add Property Get coverage for omitted Optional Variant ByRef, named omitted placeholder, explicit Empty, and explicit Nothing using IsMissing.
+- [ ] Run the focused Optional ByRef Property Get test and the Property Let/Set optional binding suite on an allocated Go runner.
+- [ ] Investigate only failures reproduced by local or CI execution.
+
 ## 2026-12-08 — Named Property Let temporary boundary
 
 - [x] Cover Property Let's distinct setter path with named/reordered arguments, a parenthesized ByRef temporary, a true caller ByRef slot, nested forwarding, and caller Resume Next.
