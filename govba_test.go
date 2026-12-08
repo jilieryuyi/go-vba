@@ -118,6 +118,9 @@ func TestPublicValueExposesDateAndUDTFields(t *testing.T) {
 
 type testPublicHostObject struct {
 	value int64
+	defaultInvokeArguments []CallArgument
+	defaultAssignmentArguments []CallArgument
+	defaultAssignmentKinds []AssignmentKind
 }
 
 func (o *testPublicHostObject) VBATypeName() string { return "ExternalWidget" }
@@ -173,12 +176,15 @@ func (o *testPublicHostObject) AssignPropertyWithNamedArguments(name string, arg
 }
 func (o *testPublicHostObject) DefaultMemberName() (string, error) { return "Item", nil }
 func (o *testPublicHostObject) InvokeDefaultMemberWithNamedArguments(arguments []CallArgument) (Value, []CallArgument, error) {
+	o.defaultInvokeArguments = append([]CallArgument(nil), arguments...)
 	if len(arguments) != 1 { return Value{}, nil, fmt.Errorf("Item expects one index") }
 	index, err := arguments[0].Value.Int64()
 	if err != nil { return Value{}, nil, err }
 	return Long(int32(o.value + index)), arguments, nil
 }
 func (o *testPublicHostObject) AssignDefaultPropertyWithNamedArguments(arguments []CallArgument, kind AssignmentKind) ([]CallArgument, error) {
+	o.defaultAssignmentArguments = append([]CallArgument(nil), arguments...)
+	o.defaultAssignmentKinds = append(o.defaultAssignmentKinds, kind)
 	if len(arguments) != 2 { return nil, fmt.Errorf("Item assignment expects index and value") }
 	value, err := arguments[1].Value.Int64()
 	if err != nil { return nil, err }
@@ -409,6 +415,38 @@ func TestPublicCallArgumentConversionsPreserveByRefReferences(t *testing.T) {
 	if err := exposed.Write(Long(8)); err != nil { t.Fatal(err) }
 	if got, _ := runtimeRef.value.Int64(); got != 8 { t.Fatalf("runtime reference value=%d; want 8", got) }
 }
+func TestPublicHostAdapterBridgesNamedDefaultMemberGetLetAndSet(t *testing.T) {
+	object := &testPublicHostObject{value: 40}
+	adapter := &publicHostAdapter{object: object}
+
+	got, err := adapter.InvokeDefaultWithNamedArguments([]runtime.NamedArgument{{Name: "Index", Value: Long(2).inner}})
+	if err != nil { t.Fatalf("named default Get: %v", err) }
+	if n, err := got.Int64(); err != nil || n != 42 { t.Fatalf("named default Get = %d, %v; want 42", n, err) }
+	if len(object.defaultInvokeArguments) != 1 || object.defaultInvokeArguments[0].Name != "Index" {
+		t.Fatalf("public default Get arguments = %#v; want Index named argument", object.defaultInvokeArguments)
+	}
+
+	if err := adapter.LetDefaultWithNamedArguments([]runtime.NamedArgument{{Name: "Index", Value: Long(1).inner}}, Long(55).inner); err != nil {
+		t.Fatalf("named default Let: %v", err)
+	}
+	if object.value != 55 || object.defaultAssignmentKinds[len(object.defaultAssignmentKinds)-1] != LetAssignment {
+		t.Fatalf("named default Let value/kind = %d/%v; want 55/Let", object.value, object.defaultAssignmentKinds)
+	}
+	if len(object.defaultAssignmentArguments) != 2 || object.defaultAssignmentArguments[0].Name != "Index" {
+		t.Fatalf("public default Let arguments = %#v; want named index followed by value", object.defaultAssignmentArguments)
+	}
+
+	if err := adapter.SetDefaultWithNamedArguments([]runtime.NamedArgument{{Name: "Index", Value: Long(3).inner}}, Long(66).inner); err != nil {
+		t.Fatalf("named default Set: %v", err)
+	}
+	if object.value != 66 || object.defaultAssignmentKinds[len(object.defaultAssignmentKinds)-1] != SetAssignment {
+		t.Fatalf("named default Set value/kind = %d/%v; want 66/Set", object.value, object.defaultAssignmentKinds)
+	}
+	if len(object.defaultAssignmentArguments) != 2 || object.defaultAssignmentArguments[0].Name != "Index" {
+		t.Fatalf("public default Set arguments = %#v; want named index followed by value", object.defaultAssignmentArguments)
+	}
+}
+
 func TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads(t *testing.T) {
 	object := &testPublicHostObject{value: 40}
 	adapter := &publicHostAdapter{object: object}
