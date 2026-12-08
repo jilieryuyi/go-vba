@@ -1,3 +1,9 @@
+## CI result — caller declaration type correction
+
+- Workflow #15937 for fix commit `b3ce6786` completed with failures in both Go 1.23 and Windows native Automation.
+- No job steps or per-job log URLs were returned. The failure cause remains unknown. The corrected source is not validated by CI or local execution.
+
+---
 ## Follow-up correction — caller declaration type
 
 - Corrected the new caller module in `class_interface_property_byref_writeback_test.go` to use `[]ast.Declaration`, matching `ast.Module.Declarations`; the first test commit used the wrong slice element type.
