@@ -159,3 +159,46 @@ func TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve(t *t
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+// Multi-target array statements must recognize that two ByRef parameter
+// names can denote the same caller storage. Treating them as independent
+// targets would stage two competing descriptors for one array cell.
+func TestDuplicateByRefArrayAliasesAreRejectedAtomically(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	defer func() {
+		if err := ctx.Close(); err != nil {
+			t.Errorf("close context: %v", err)
+		}
+	}()
+	arrayParameter := func(name string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name, Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByRef, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{}},
+		}
+	}
+	module := &ast.Module{
+		Name: "DuplicateByRefArrayTargets",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("TryDuplicateReDim", ast.SubProcedure, []*ast.Parameter{
+				arrayParameter("first"), arrayParameter("second"),
+			}, nil, "On Error Resume Next\nReDim first(0 To 2), second(0 To 3)"),
+			procedure("TryDuplicateErase", ast.SubProcedure, []*ast.Parameter{
+				arrayParameter("first"), arrayParameter("second"),
+			}, nil, "On Error Resume Next\nErase first, second"),
+			procedure("RunDuplicateTargetScenario", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Dim values() As Long\nReDim values(0 To 1)\nvalues(1) = 29\nTryDuplicateReDim values, values\nTryDuplicateErase values, values\nRunDuplicateTargetScenario = values(1) + UBound(values) * 100"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("RunDuplicateTargetScenario()"))
+	if err != nil {
+		t.Fatalf("invoke duplicate-target scenario: %v", err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 129 {
+		t.Fatalf("RunDuplicateTargetScenario() = %v (%v), want 129; duplicate aliases must not resize or erase the caller array", got, numberErr)
+	}
+}
