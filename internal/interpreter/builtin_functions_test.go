@@ -946,3 +946,54 @@ func TestVBAByteStringIntrinsics(t *testing.T) {
 		}
 	}
 }
+
+func TestVBAArrayIntrinsicUsesModuleOptionBase(t *testing.T) {
+	for _, test := range []struct {
+		base int
+		wantLower int64
+	}{
+		{base: 0, wantLower: 0},
+		{base: 1, wantLower: 1},
+	} {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{Base: test.base})
+		value, err := ctx.Evaluate(parseExpressionForContext(`Array("alpha", 42)`))
+		if err != nil {
+			t.Fatalf("Option Base %d: %v", test.base, err)
+		}
+		bounds, err := value.ArrayBounds()
+		if err != nil || len(bounds) != 1 || bounds[0].Lower != test.wantLower || bounds[0].Upper != test.wantLower+1 {
+			t.Fatalf("Option Base %d bounds = %#v (err %v)", test.base, bounds, err)
+		}
+		first, err := value.ArrayAt([]int64{test.wantLower})
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, err := first.Text()
+		if err != nil || text != "alpha" {
+			t.Fatalf("first Array element = %q (err %v)", text, err)
+		}
+		second, err := value.ArrayAt([]int64{test.wantLower + 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		number, err := second.Int64()
+		if err != nil || number != 42 {
+			t.Fatalf("second Array element = %d (err %v)", number, err)
+		}
+	}
+}
+
+func TestVBAArrayIntrinsicEmptyArray(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Base: 1})
+	value, err := ctx.Evaluate(parseExpressionForContext(`Array()`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value.Kind() != runtime.ArrayKind {
+		t.Fatalf("Array() kind = %v, want Array", value.Kind())
+	}
+	bounds, err := value.ArrayBounds()
+	if err != nil || len(bounds) != 1 || bounds[0].Lower != 1 || bounds[0].Upper != 0 {
+		t.Fatalf("Array() bounds = %#v (err %v)", bounds, err)
+	}
+}
