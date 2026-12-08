@@ -7261,3 +7261,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Cover persistent LValue cleanup callback registering Host Lease work and preserving the Project parent.
 - [ ] Audit repeated phase gates and error classification; consolidate only where the dependency rule remains explicit.
 - [ ] Obtain actionable Go 1.23 Linux/Windows test results.
+
+
+## 2026-12-09 — P10-15 cleanup phase dependency audit
+
+- [x] Centralize earlier-phase queue predicates for Clone, Variant, Frame, and persistent LValue boundaries.
+- [x] Keep current-phase queues out of their own prerequisite predicate.
+- [x] Verify dependency truth table for Host, Enumerator, Transaction, Clone, Variant, Frame, and LValue queues.
+- [x] Make dependency predicates nil-safe.
+- [ ] Audit CloseAllFiles, Environment.Close, and Class_Terminate error propagation for hidden cleanup handoffs.
+- [ ] Obtain actionable Go 1.23 Linux/Windows test results.
