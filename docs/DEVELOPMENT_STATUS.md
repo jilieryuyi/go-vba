@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Host transaction contract baseline
+
+- Added `internal/runtime/host_argument_transaction_contract_test.go` with reference contract tests for atomic multi-location Commit, conflict-without-partial-publication, and Rollback discard.
+- Added `docs/HOST_TRANSACTION_CONFORMANCE.md` documenting adapter obligations, including COM apartment dispatch and retryable Close ownership.
+- Devlog: `docs/DEVLOG_2026-12-08_HOST_TRANSACTION_CONFORMANCE.md`.
+- Commits: `256805ec7a62a2c0b04b7f40f751ff10505d4a75`, `cfff774dbc54948d11733da1abe1205febfdd339`.
+- [ ] Run gofmt, focused runtime/interpreter tests, full suite, race, vet, and Windows native Automation validation. No test pass is claimed; no push workflow was returned at lookup time.
+- Limitation: reference contract tests establish expected semantics but do not certify an external production adapter.
+
+---
+
 ## 2026-12-08 continuation — successful Commit Close retry isolation
 
 - Added `TestClosePanicRetryPreservesSuccessfulCommitOutcome`: a successful Commit followed by a panicking Close and successful explicit Close retry.
