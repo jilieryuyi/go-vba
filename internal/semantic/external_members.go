@@ -126,12 +126,33 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 		return nil, fmt.Errorf("%w: %s", ErrInvalidTypeTarget, typeName)
 	}
 	target := resolved.ExternalType
-	if target.Kind == typelib.KindCoClass && strings.TrimSpace(target.DefaultInterface) != "" {
-		var ok bool
-		target, ok = resolved.ExternalLibrary.FindType(target.DefaultInterface)
-		if !ok {
-			return nil, fmt.Errorf("external default member resolution: CoClass %s references missing default interface %s",
-				resolved.ExternalType.Name, resolved.ExternalType.DefaultInterface)
+	if target.Kind == typelib.KindCoClass {
+		defaultReference := target.DefaultInterfaceRef
+		if defaultReference != nil {
+			if strings.TrimSpace(defaultReference.Name) == "" {
+				return nil, fmt.Errorf("external default member resolution: CoClass %s has an empty default interface reference", target.Name)
+			}
+			if defaultReference.Library == nil {
+				var ok bool
+				target, ok = resolved.ExternalLibrary.FindType(defaultReference.Name)
+				if !ok {
+					return nil, fmt.Errorf("external default member resolution: CoClass %s references missing default interface %s in library %s",
+						resolved.ExternalType.Name, defaultReference.Name, resolved.ExternalLibrary.Name)
+				}
+			} else {
+				target, err = p.resolveQualifiedExternalType(defaultReference.Library, defaultReference.Name)
+				if err != nil {
+					return nil, fmt.Errorf("external default member resolution: CoClass %s default interface %s: %w",
+						resolved.ExternalType.Name, defaultReference.Name, err)
+				}
+			}
+		} else if strings.TrimSpace(target.DefaultInterface) != "" {
+			var ok bool
+			target, ok = resolved.ExternalLibrary.FindType(target.DefaultInterface)
+			if !ok {
+				return nil, fmt.Errorf("external default member resolution: CoClass %s references missing default interface %s in library %s",
+					resolved.ExternalType.Name, resolved.ExternalType.DefaultInterface, resolved.ExternalLibrary.Name)
+			}
 		}
 	}
 	member, ok := target.FindDefaultMember(invokeKind)
@@ -145,4 +166,31 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 		ExternalMember: member,
 		ProjectIdentity: resolved.ExternalLibrary.Identity.Key(),
 	}, nil
+}
+
+
+// resolveQualifiedExternalType resolves a TypeLib-qualified type identity from
+// the semantic registry. Name-only lookup is insufficient here: two referenced
+// libraries may export the same interface name, and choosing either would
+// silently bind a CoClass to the wrong Automation contract.
+func (p *ProjectScopes) resolveQualifiedExternalType(identity *typelib.Identity, name string) (*typelib.Type, error) {
+	if p == nil || identity == nil || strings.TrimSpace(name) == "" {
+		return nil, fmt.Errorf("%w: incomplete qualified external type reference", ErrInvalidTypeTarget)
+	}
+	var selected *typelib.Type
+	for _, descriptor := range p.LookupTypesByName(name) {
+		library := descriptor.Resolved.ExternalLibrary
+		externalType := descriptor.Resolved.ExternalType
+		if library == nil || externalType == nil || library.Identity.Key() != identity.Key() {
+			continue
+		}
+		if selected != nil {
+			return nil, fmt.Errorf("%w: %s in Type Library %s", ErrAmbiguousType, name, identity.Key())
+		}
+		selected = externalType
+	}
+	if selected == nil {
+		return nil, fmt.Errorf("%w: %s in Type Library %s is not loaded", ErrUnknownType, name, identity.Key())
+	}
+	return selected, nil
 }
