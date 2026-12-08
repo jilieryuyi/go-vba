@@ -145,7 +145,9 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		"StrReverse":  builtinStrReverse,
 		"Space":       builtinSpace,
 		"String":      builtinStringRepeat,
+		"AscB":        builtinAscB,
 		"AscW":        builtinAscW,
+		"ChrB":        builtinChrB,
 		"ChrW":        builtinChrW,
 		"InStrRev": func(args []runtime.Variant) (runtime.Variant, error) { return builtinInStrRev(args, c.Options.Compare) },
 		"Abs":         builtinMathUnary("Abs", math.Abs),
@@ -920,6 +922,39 @@ func builtinStrReverse(arguments []runtime.Variant) (runtime.Variant, error) {
 		runes[left], runes[right] = runes[right], runes[left]
 	}
 	return runtime.String(string(runes)), nil
+}
+
+// builtinAscB returns the low-order byte of the first UTF-16 code unit.
+// BSTR storage is UTF-16 little-endian on the Windows Automation ABI; keeping
+// this operation explicit avoids confusing byte-oriented and code-point APIs.
+func builtinAscB(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("AscB", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinStringArgument("AscB", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	units := utf16.Encode([]rune(value))
+	if len(units) == 0 {
+		return runtime.Variant{}, runtime.ErrTypeMismatch
+	}
+	return runtime.Integer(int16(byte(units[0]))), nil
+}
+
+// builtinChrB constructs a one-code-unit string from a byte value.
+func builtinChrB(arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := requireBuiltinArity("ChrB", arguments, 1, 1); err != nil {
+		return runtime.Variant{}, err
+	}
+	value, err := builtinIntegerArgument("ChrB", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	if value < 0 || value > 255 {
+		return runtime.Variant{}, runtime.ErrOverflow
+	}
+	return runtime.String(string(rune(value))), nil
 }
 
 // builtinAscW returns the first UTF-16 code unit as a signed VBA Integer.
