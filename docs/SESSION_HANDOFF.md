@@ -1561,3 +1561,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - CI run #16508 for `4beb4c2` failed both Go 1.23 jobs without exposing steps/logs; the final test commit has no push run returned yet. Do not claim validation. Local Go toolchain execution was unavailable.
 - Next: add parsed VBA coverage that rejects an incompatible accessor family before index-expression side effects or Host callbacks; then obtain actual Linux/Windows Go 1.23, race, vet, and gofmt results.
 - Current plan checklist: 1914/3057 (62.61%), task completion only.
+
+
+## Latest continuation — indexed Property declaration preflight before argument evaluation (2026-12-08)
+
+- `validateClassIndexedPropertyTarget` checks the indexed Property Get/Let/Set family and index arity without evaluating caller arguments. Both explicit member receivers and implicit With receivers call it before evaluating named or positional index arguments.
+- `classIndexedPropertyCell` still validates defensively after argument capture.
+- Parsed regression: `TestIndexedPropertyAccessorMismatchPreflightDoesNotEvaluateIndex` uses a mismatched Get/Let index parameter name and a division-by-zero index expression; expected result is `ErrUnsupportedArgument`, not division-by-zero.
+- Commits: `e2624a3fa01b103903b4c9f79689c17af80f7fe2`, `98ee12a7ee4f872d7a78de5f4d33d4b8a6f0d4d1`.
+- CI run #16514 failed both Go 1.23 jobs without exposing logs or steps. Treat as inconclusive runner failure; no successful test execution is established.
+- Next: add With-block implicit receiver and named-argument regressions; extend the preflight to other l-value consumers only if they share the same early-evaluation hazard. Then pursue readable Linux/Windows test logs, race, vet, and gofmt.
+- Current task checklist: 1915/3058 (62.62%), not VBA compatibility.
