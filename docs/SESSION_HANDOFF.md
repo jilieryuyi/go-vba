@@ -1,3 +1,14 @@
+## P10-3 follow-up — callback-enqueued Environment l-value cleanup (2026-12-09)
+
+- Added a cleanup-only Environment registration path for l-value snapshots transferred by Release callbacks during Close; ordinary execution remains blocked from registering into a closing scope.
+- Environment.Close now reports `ErrEnvironmentCleanupPending` when callback-enqueued l-value/clone work remains. This error propagates through `closeTrackedEnvironment`, keeping the context's Environment pointer and parent dependencies attached.
+- Added Environment-level and EvaluationContext-level regressions for callback-enqueued snapshots and retry behavior.
+- Commits: `e50df625`, `0d0809a0`, `4391e50b`, `44283a04`, `0036dc58`.
+- CI run #17843 failed in both jobs, but GitHub returned no job steps and log downloads returned BlobNotFound. Failure cause is unknown; no local test pass is claimed.
+- Next: audit clone rollback and variable cleanup callback transfer paths, add module/Static callback coverage, and obtain usable test logs.
+
+---
+
 ## P10-3 follow-up — Module and Static Environment l-value dependency coverage (2026-12-09)
 
 - Added `TestEvaluationContextRetainsModuleAndStaticEnvironmentsWhileLValueDependencyIsPending`.
