@@ -126,3 +126,38 @@ func TestHostArgumentTransactionRegistryConformance(t *testing.T) {
 		})
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryFencingCannotBeBypassed(t *testing.T) {
+	factories := []struct {
+		name string
+		open func(*testing.T) (HostArgumentTransactionOperationRegistry, func())
+	}{
+		{name:"memory", open:func(t *testing.T)(HostArgumentTransactionOperationRegistry,func()){ return NewMemoryHostArgumentTransactionOperationRegistry(),func(){} }},
+		{name:"file", open:func(t *testing.T)(HostArgumentTransactionOperationRegistry,func()){ r,err:=OpenFileHostArgumentTransactionOperationRegistry(filepath.Join(t.TempDir(),"registry.json")); if err!=nil{t.Fatal(err)}; return r,func(){} }},
+		{name:"wal", open:func(t *testing.T)(HostArgumentTransactionOperationRegistry,func()){ r,err:=OpenWALHostArgumentTransactionOperationRegistry(filepath.Join(t.TempDir(),"registry.wal")); if err!=nil{t.Fatal(err)}; return r,func(){if err:=r.Close();err!=nil{t.Error(err)}} }},
+	}
+	for _, factory := range factories { t.Run(factory.name,func(t *testing.T){
+		registry,closeRegistry:=factory.open(t); defer closeRegistry()
+		fenced,ok:=registry.(HostArgumentTransactionFencedOperationRegistry); if !ok {t.Fatal("missing fenced registry capability")}
+		id:=newRegistryTestID(t,"fenced-no-bypass-"+factory.name)
+		if _,_,err:=registry.Reserve("workbook",id,registryTestFingerprint);err!=nil{t.Fatal(err)}
+		if _,err:=fenced.AdvanceFencingEpoch("workbook",id,registryTestFingerprint,7);err!=nil{t.Fatal(err)}
+		if _,err:=registry.CompareAndTransition("workbook",id,registryTestFingerprint,HostArgumentTransactionResolutionPrepared,HostArgumentTransactionResolutionUnknown,"");!errors.Is(err,ErrHostArgumentTransactionMutationReceiptStaleEpoch){t.Fatalf("unfenced transition error=%v",err)}
+		if _,err:=fenced.CompareAndTransitionWithFencingEpoch("workbook",id,registryTestFingerprint,HostArgumentTransactionResolutionPrepared,HostArgumentTransactionResolutionUnknown,"",6);!errors.Is(err,ErrHostArgumentTransactionMutationReceiptStaleEpoch){t.Fatalf("stale fenced transition error=%v",err)}
+		if _,err:=fenced.CompareAndTransitionWithFencingEpoch("workbook",id,registryTestFingerprint,HostArgumentTransactionResolutionPrepared,HostArgumentTransactionResolutionUnknown,"",7);err!=nil{t.Fatal(err)}
+		if _,err:=fenced.AdvanceFencingEpoch("workbook",id,registryTestFingerprint,8);err!=nil{t.Fatal(err)}
+		if _,err:=fenced.CompareAndTransitionWithFencingEpoch("workbook",id,registryTestFingerprint,HostArgumentTransactionResolutionUnknown,HostArgumentTransactionResolutionCommitted,"result",7);!errors.Is(err,ErrHostArgumentTransactionMutationReceiptStaleEpoch){t.Fatalf("old owner commit error=%v",err)}
+		if _,err:=fenced.CompareAndTransitionWithFencingEpoch("workbook",id,registryTestFingerprint,HostArgumentTransactionResolutionUnknown,HostArgumentTransactionResolutionCommitted,"result",8);err!=nil{t.Fatal(err)}
+
+		abortID:=newRegistryTestID(t,"fenced-abort-"+factory.name)
+		if _,_,err:=registry.Reserve("workbook",abortID,registryTestFingerprint);err!=nil{t.Fatal(err)}
+		if _,err:=fenced.AdvanceFencingEpoch("workbook",abortID,registryTestFingerprint,3);err!=nil{t.Fatal(err)}
+		if _,err:=fenced.CompareAndTransitionWithFencingEpoch("workbook",abortID,registryTestFingerprint,HostArgumentTransactionResolutionPrepared,HostArgumentTransactionResolutionUnknown,"",3);err!=nil{t.Fatal(err)}
+		evidence:=HostArgumentTransactionAbortEvidence{Authority:"host-wal",Reference:"fenced-abort-proof"}
+		resolver:=registry.(HostArgumentTransactionUnknownAbortResolver)
+		if _,err:=resolver.ResolveUnknownHostArgumentTransactionAsAborted("workbook",abortID,registryTestFingerprint,evidence);!errors.Is(err,ErrHostArgumentTransactionMutationReceiptStaleEpoch){t.Fatalf("unfenced abort error=%v",err)}
+		aborted,err:=fenced.ResolveUnknownHostArgumentTransactionAsAbortedWithFencingEpoch("workbook",abortID,registryTestFingerprint,evidence,3)
+		if err!=nil||aborted.State!=HostArgumentTransactionResolutionAborted||aborted.RecoveryFencingEpoch!=3{t.Fatalf("fenced abort=(%+v,%v)",aborted,err)}
+	})}
+}
