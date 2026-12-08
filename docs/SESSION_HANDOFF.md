@@ -1,3 +1,11 @@
+## P10-3 follow-up — cross-set test signal ordering correction (2026-12-09)
+
+- Corrected the strengthened cross-set regression to consume the first provider-attempt signal as well as the first successful-acquisition signal before launching set two. This ensures the subsequent attempt signal unambiguously belongs to set two.
+- Commit: `d77411b`.
+- The test now checks the second acquisition cannot occur until set one's shared-domain lease is released. CI rerun is pending; no test pass claimed.
+
+---
+
 ## P10-3 continuation — deterministic cross-set storage-domain exclusion (2026-12-09)
 
 - Strengthened `TestAutomationDispatchReferenceDifferentSetsShareAdapterBatchDomainLock` in `internal/runtime/automation_dispatch_reference_test.go`.
