@@ -2830,3 +2830,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Injects a one-shot Release failure and verifies the project environment remains usable and its owned reference is retained until a later `Close` retries the Static child successfully.
 - Test commit: `35f0696c3ce582cbfc6c981bb4cb94779fabc095`.
 - CI validation is pending; retain the existing rule that a failure conclusion without job steps/logs is inconclusive.
+
+
+## P10-14 continuation — Static cleanup callback handoff (2026-12-09)
+
+- Added `TestEvaluationContextStaticReleaseDefersNewHostCleanupBeforeNextStaticScope` with a test `ObjectReferenceOwner` whose lease-release callback registers a fresh Host lease cleanup obligation during module Static teardown.
+- The regression asserts that the first Static scope is released once, the newly registered Host cleanup is not run in the same detached phase, the later Static scope remains registered and unreleased, and module/project parents remain usable. A second `Close` must drain the newly registered Host obligation before releasing the later Static scope.
+- Test commit: `40547cb38844abc5ef7bcaeb056875a458b5b6c7`.
+- Workflow run `48167497085` completed with both Go 1.23 jobs marked failed but `steps=null` and `logs_url=null`; no actionable compiler/test output is available. Verification remains inconclusive.
+- Next: add equivalent callback-handoff coverage for context-level Static storage and verify deterministic teardown order across multiple module registries. Then audit each cleanup queue for callbacks that enqueue work into an earlier phase after that phase has already drained.
