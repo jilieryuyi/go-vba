@@ -1834,6 +1834,16 @@ func TestPublicHostAdapterPreservesIndexedAndDefaultSetOutcomes(t *testing.T) {
 	object, err := objectValue.inner.Object()
 	if err != nil { t.Fatal(err) }
 
+	positional, ok := object.(runtime.IndexedMemberSetWriterWithOutcome)
+	if !ok { t.Fatal("public adapter did not expose indexed lvalue outcome capability") }
+	committed, err := positional.SetMemberWithArgumentsWithOutcome("Item", []runtime.Variant{Long(2).inner}, String("positional").inner)
+	if !committed || !errors.Is(err, writeErr) {
+		t.Fatalf("positional indexed outcome=(%v,%v), want (true, original error)", committed, err)
+	}
+	if host.indexedCalls != 1 || len(host.lastIndexed) != 2 || host.lastIndexed[0].Name != "" {
+		t.Fatalf("positional indexed arguments not preserved: calls=%d args=%#v", host.indexedCalls, host.lastIndexed)
+	}
+
 	indexed, ok := object.(runtime.NamedIndexedMemberSetWriterWithOutcome)
 	if !ok { t.Fatal("public adapter masked indexed outcome capability") }
 	committed, err := indexed.SetMemberWithNamedArgumentsWithOutcome("Item", []runtime.NamedArgument{
@@ -1842,7 +1852,7 @@ func TestPublicHostAdapterPreservesIndexedAndDefaultSetOutcomes(t *testing.T) {
 	if !committed || !errors.Is(err, writeErr) {
 		t.Fatalf("indexed outcome=(%v,%v), want (true, original error)", committed, err)
 	}
-	if host.indexedCalls != 1 || len(host.lastIndexed) != 2 ||
+	if host.indexedCalls != 2 || len(host.lastIndexed) != 2 ||
 		host.lastIndexed[0].Name != "Index" || host.lastIndexed[1].Value.Kind() != StringValueKind {
 		t.Fatalf("indexed arguments not preserved: calls=%d args=%#v", host.indexedCalls, host.lastIndexed)
 	}
