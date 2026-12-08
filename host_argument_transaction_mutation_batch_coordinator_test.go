@@ -120,3 +120,60 @@ func TestBatchAuditRejectsCommitDecidedWithMissingReceipt(t *testing.T) {
 		t.Fatalf("audit=%+v err=%v; want inconsistent", audit, err)
 	}
 }
+
+
+type cancelAfterReceiptAuditStore struct {
+	HostArgumentTransactionMutationReceiptStore
+	cancel context.CancelFunc
+}
+
+func (s cancelAfterReceiptAuditStore) Load(ctx context.Context, request HostArgumentTransactionOperationRequest, sequence uint64) (HostArgumentTransactionMutationReceipt, error) {
+	receipt, err := s.HostArgumentTransactionMutationReceiptStore.Load(ctx, request, sequence)
+	s.cancel()
+	return receipt, err
+}
+
+func TestBatchCommitDecisionDoesNotPublishAfterAuditCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "batch-commit-decision-cancel-after-audit")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mutation := newBatchMutation(1, "before", "after")
+	adapter := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore}}
+	normalCoordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(registry, manifestStore, receiptStore, adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := normalCoordinator.RecoverPreparedBatch(context.Background(), request, []HostArgumentTransactionMutation{mutation}); err != nil {
+		t.Fatal(err)
+	}
+
+	cancellingStore := cancelAfterReceiptAuditStore{HostArgumentTransactionMutationReceiptStore: receiptStore, cancel: cancel}
+	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(registry, manifestStore, cancellingStore, adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = coordinator.RecordCommitDecision(ctx, request)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("RecordCommitDecision error=%v, want context.Canceled", err)
+	}
+	resolution, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolution.State != HostArgumentTransactionResolutionPrepared || resolution.CommitDecisionRecorded {
+		t.Fatalf("resolution after cancelled audit = %+v; want unchanged Prepared", resolution)
+	}
+}
