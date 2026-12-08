@@ -2155,12 +2155,13 @@ func (tx *panicOnceCloseHostTransaction) Close() error {
 
 type partialBeginPanicCloseCoordinator struct {
 	*atomicHostTransactionCoordinator
+	panicCause error
 }
 
 func (c *partialBeginPanicCloseCoordinator) Begin(ctx context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
 	tx, err := c.atomicHostTransactionCoordinator.Begin(ctx, domain, locations)
 	if tx == nil { return nil, err }
-	return &panicOnceCloseHostTransaction{HostArgumentTransaction:tx, panicCause:errors.New("partial Begin Close panic")}, err
+	return &panicOnceCloseHostTransaction{HostArgumentTransaction:tx, panicCause:c.panicCause}, err
 }
 
 func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *testing.T) {
@@ -2183,7 +2184,7 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 		beginErr:beginErr,
 		returnTransactionOnBeginError:true,
 	}
-	coordinator := &partialBeginPanicCloseCoordinator{atomicHostTransactionCoordinator:base}
+	coordinator := &partialBeginPanicCloseCoordinator{atomicHostTransactionCoordinator:base, panicCause:closePanic}
 	// The wrapper's panic payload is checked independently from the Begin error.
 	reference := &atomicHostTransactionReference{
 		coordinator:coordinator,
@@ -2194,7 +2195,7 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 		{Value:runtime.Empty(), Reference:reference},
 	})
 	if !errors.Is(err, beginErr) { t.Fatalf("invocation error = %v, want original Begin error", err) }
-	if !strings.Contains(err.Error(), "Close panicked") { t.Fatalf("invocation error = %v, want partial transaction Close panic", err) }
+	if !errors.Is(err, closePanic) { t.Fatalf("invocation error = %v, want Close panic cause", err) }
 	if base.beginCalls != 1 || base.rollbackCalls != 0 || base.closeCalls != 1 {
 		t.Fatalf("Begin/Rollback/Close = %d/%d/%d, want 1/0/1", base.beginCalls, base.rollbackCalls, base.closeCalls)
 	}
@@ -2208,7 +2209,7 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 	if base.closeCalls != 2 {
 		t.Fatalf("Close calls after teardown retry = %d, want 2", base.closeCalls)
 	}
-	_ = closePanic
+	
 }
 
 func TestHostProcedureUsesOneAtomicTransactionForAllScalarByRefArguments(t *testing.T) {
