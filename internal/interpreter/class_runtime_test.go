@@ -3777,3 +3777,81 @@ func TestConcurrentReferenceLeaseCloseDoesNotEnterDisposalTwice(t *testing.T) {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+func TestParentDisposalRetriesThreeLevelGrandchildCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"ThreeLevelGrandchild", "ThreeLevelChild", "ThreeLevelParent"} {
+		if err := ctx.RegisterClassModule(&ast.Module{
+			Name: name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("")},
+			},
+		}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+
+	newInstance := func(name string) (*classInstance, runtime.Variant) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
+		if err != nil {
+			t.Fatalf("construct %s: %v", name, err)
+		}
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("get %s object: %v", name, err)
+		}
+		instance, ok := object.(*classInstance)
+		if !ok {
+			t.Fatalf("%s object type = %T, want *classInstance", name, object)
+		}
+		return instance, value
+	}
+
+	grandchild, _ := newInstance("ThreeLevelGrandchild")
+	child, _ := newInstance("ThreeLevelChild")
+	parent, parentValue := newInstance("ThreeLevelParent")
+
+	probe := &classDisposalProbe{failures: 1}
+	if err := grandchild.fields.Declare("transientOwner", runtime.ObjectValue(probe), false); err != nil {
+		t.Fatalf("declare grandchild cleanup probe: %v", err)
+	}
+	if err := child.fields.Declare("grandchild", runtime.ObjectValue(grandchild), false); err != nil {
+		t.Fatalf("child takes ownership of grandchild: %v", err)
+	}
+	if err := parent.fields.Declare("child", runtime.ObjectValue(child), false); err != nil {
+		t.Fatalf("parent takes ownership of child: %v", err)
+	}
+
+	firstErr := ctx.ReleaseObject(parentValue)
+	if firstErr == nil {
+		t.Fatal("first parent release should report grandchild cleanup failure")
+	}
+	if probe.closeCalls != 1 {
+		t.Fatalf("grandchild cleanup calls after first release = %d, want 1", probe.closeCalls)
+	}
+	if grandchild.disposed || child.disposed || parent.disposed {
+		t.Fatalf("ancestor chain marked disposed despite grandchild cleanup failure: grandchild=%t child=%t parent=%t",
+			grandchild.disposed, child.disposed, parent.disposed)
+	}
+	if !grandchild.terminationDone || !child.terminationDone || !parent.terminationDone {
+		t.Fatalf("one-shot termination state not preserved: grandchild=%t child=%t parent=%t",
+			grandchild.terminationDone, child.terminationDone, parent.terminationDone)
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("retry parent disposal after grandchild cleanup failure: %v", err)
+	}
+	if probe.closeCalls != 2 {
+		t.Fatalf("grandchild cleanup calls after retry = %d, want 2", probe.closeCalls)
+	}
+	if !grandchild.disposed || !child.disposed || !parent.disposed {
+		t.Fatalf("three-level disposal incomplete: grandchild=%t child=%t parent=%t",
+			grandchild.disposed, child.disposed, parent.disposed)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
