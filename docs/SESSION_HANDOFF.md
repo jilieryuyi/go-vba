@@ -1300,3 +1300,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Follow-up: decide how to safely garbage-collect temp files left by a crash before Link. Do not delete them during ordinary Save while another Save may be writing under the shared directory lease.
 
 - Validation blocker persists: latest Actions run `47994535187` failed before runner allocation (`runner_id=0`, zero steps); local `git clone` was blocked by DNS resolution for github.com. Do not claim compilation or tests passed. Re-run CI once runner allocation/network is restored.
+
+---
+
+## Latest continuation — earlier-phase cleanup obligations enqueued during teardown (2026-12-08)
+
+- Regression commit: `339337b234c02762f7f6cb3ac5b20e32cb4a60f8`.
+- Added table-driven coverage for Host ByRef lease, Host enumerator, and rejected Host transaction cleanup obligations registered by a root-environment cleanup callback after their normal teardown phases have already drained.
+- The test requires the first `Close` to retain each obligation without invoking it inline, keep the context retryable, and the second `Close` to invoke it exactly once.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_EARLIER_PHASE_CLEANUP_ENQUEUE.md`.
+- Validation is pending. The preceding Actions run had `runner_id=0` and empty job steps; check the run for the code commit and do not infer a test result.
+- Next: audit late enqueue into clone, Variant, activation-frame, and persistent-lvalue cleanup queues; validate on Go 1.23 Linux and Windows when runners are allocated.
+
