@@ -1,3 +1,14 @@
+## Latest continuation — nested duplicate ByRef alias through Property Let
+
+- Added `TestPropertyLetNestedForwardingPreservesDuplicateByRefAliasOnResumeNext`: the same caller variable is supplied to two ByRef Property Let index parameters, forwarded through an additional procedure frame, mutated sequentially through both aliases, and followed by error 783.
+- Caller `On Error Resume Next` captures Err.Number and continues. Expected final value 116 proves both forwarded formals observe the same caller cell, rather than independent copies. Assertions cover Err metadata, frame restoration, and handler cleanup.
+- Explicitly declared the captured error variable for `Option Explicit`.
+- Commits: `b68735c0` (initial test), `72431ab87facb3a20604635dade4870099043164` (declaration fix), `35456c4ed6a653f850b5eb62cf3b6670d7ced636` (devlog).
+- Validation unverified: no local Go run; Actions still fail before runner assignment, and job-log downloads return 404.
+- Next: inspect Property Set's implicit value parameter and add equivalent duplicate-alias/object-slot coverage without assuming Let/Set binding is identical.
+
+---
+
 ## Latest continuation — nested Property Let/Set ByRef Resume Next forwarding
 
 - Extended `TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext` so Property Let and Property Set each forward both ByRef arguments through an intermediate standard-module procedure before mutation and error.
