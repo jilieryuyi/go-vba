@@ -263,7 +263,7 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 	for i, value := range copied {
 		identityArguments[i] = semantic.ExternalArgument{Value: value}
 	}
-	return context.attachProxyRevision(&variable{
+	cell := context.attachProxyRevision(&variable{
 		name: "(default member)",
 		referenceIdentity: externalPropertyReferenceIdentity(object, nil, "(default member)", identityArguments),
 		readValue: func() (runtime.Variant, error) {
@@ -311,7 +311,8 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 				return letWriter.LetDefaultWithArguments(indices, assigned)
 			})
 		},
-	}), nil
+	})
+	return bindHostMemberLocationRevision(object, name, namedValuesFromVariants(copied), cell), nil
 }
 
 
@@ -508,7 +509,7 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 	for i, argument := range evaluated {
 		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i], Reference: argument.Reference}
 	}
-	return context.attachProxyRevision(&variable{
+	cell := context.attachProxyRevision(&variable{
 		name: "(named default member)",
 		referenceIdentity: externalPropertyReferenceIdentity(object, nil, "(default member)", identityArguments),
 		readValue: func() (runtime.Variant, error) {
@@ -545,7 +546,8 @@ func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, a
 				return letWriter.LetDefaultWithNamedArguments(args, assigned)
 			})
 		},
-	}, nil
+	}
+	return bindHostMemberLocationRevision(object, name, copied, cell), nil
 }
 
 func hasNamedIndexedArgument(arguments []*ast.Argument) bool {
@@ -658,6 +660,30 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 			return base.assignValue(array, ast.LetAssignment)
 		},
 	}), nil
+}
+
+
+func namedValuesFromVariants(values []runtime.Variant) []runtime.NamedArgument {
+	arguments := make([]runtime.NamedArgument, len(values))
+	for i, value := range values { arguments[i] = runtime.NamedArgument{Value: value} }
+	return arguments
+}
+
+// bindHostMemberLocationRevision connects a proxy to the Host's authoritative
+// version for its exact member/index location. Argument snapshots are detached
+// from caller-owned values before they are captured by the callback.
+func bindHostMemberLocationRevision(object runtime.Object, memberName string, arguments []runtime.NamedArgument, cell *variable) *variable {
+	if cell == nil { return nil }
+	provider, ok := object.(runtime.HostMemberLocationRevisionProvider)
+	if !ok { return cell }
+	copied := make([]runtime.NamedArgument, len(arguments))
+	for i, argument := range arguments {
+		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone()}
+	}
+	cell.externalDispatchRevision = func() (uint64, error) {
+		return provider.HostMemberLocationRevision(memberName, copied)
+	}
+	return cell
 }
 
 func hostMemberCell(context *EvaluationContext, object runtime.Object, name string) (*variable, error) {
@@ -972,7 +998,7 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 	for i, argument := range copied {
 		identityArguments[i] = semantic.ExternalArgument{Value: argument}
 	}
-	return context.attachProxyRevision(&variable{
+	cell := context.attachProxyRevision(&variable{
 		name: name,
 		referenceIdentity: externalPropertyReferenceIdentity(object, nil, name, identityArguments),
 		readValue: func() (runtime.Variant, error) {
@@ -1015,7 +1041,8 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 				return letWriter.LetMemberWithArguments(name, owned[:len(owned)-1], owned[len(owned)-1])
 			})
 		},
-	}), nil
+	})
+	return bindHostMemberLocationRevision(object, name, namedValuesFromVariants(copied), cell), nil
 }
 
 func namedIndexedMemberCell(context *EvaluationContext, object runtime.Object, name string, arguments []runtime.NamedArgument) (*variable, error) {
@@ -1043,7 +1070,7 @@ func namedIndexedMemberCell(context *EvaluationContext, object runtime.Object, n
 	for i, argument := range arguments {
 		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i]}
 	}
-	return context.attachProxyRevision(&variable{
+	cell := context.attachProxyRevision(&variable{
 		name: name,
 		referenceIdentity: externalPropertyReferenceIdentity(object, nil, name, identityArguments),
 		readValue: func() (runtime.Variant, error) {
@@ -1084,7 +1111,8 @@ func namedIndexedMemberCell(context *EvaluationContext, object runtime.Object, n
 				return letWriter.LetMemberWithNamedArguments(name, args, assigned)
 			})
 		},
-	}), nil
+	})
+	return bindHostMemberLocationRevision(object, name, copied, cell), nil
 }
 
 var ErrNotUDTFieldTarget = errors.New("expression is not a UDT field storage target")
