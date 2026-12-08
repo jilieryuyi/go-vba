@@ -1001,3 +1001,65 @@ func TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack(t *testing.T) {
 		t.Error("handler-active state leaked after unhandled three-level error")
 	}
 }
+
+
+func TestHostTransactionCleanupFailuresPreserveOriginalVBARuntimeMetadata(t *testing.T) {
+	rollbackCause := errors.New("adapter rollback failed after VBA exception")
+	closeCause := errors.New("adapter close failed after VBA exception")
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionCleanupPreservesVBAMetadata",
+		"value = value + 1\nErr.Raise 728, \"vba.primary.source\", \"primary VBA failure\"",
+	)
+	coordinator.panicRollbackCause = rollbackCause
+	coordinator.panicCloseCause = closeCause
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionCleanupPreservesVBAMetadata",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded after VBA exception and transaction cleanup failures")
+	}
+
+	mapped := MapExecutionError(err)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil for aggregated transaction failure")
+	}
+	if mapped.Number != 728 || mapped.Source != "vba.primary.source" ||
+		mapped.Description != "primary VBA failure" {
+		t.Errorf("mapped primary VBA metadata = (%d, %q, %q); want (728, vba.primary.source, primary VBA failure)",
+			mapped.Number, mapped.Source, mapped.Description)
+	}
+
+	for _, cause := range []error{ErrUnknownIdentifier, rollbackCause, closeCause} {
+		if errors.Is(err, cause) {
+			t.Errorf("unexpected error cause %v", cause)
+		}
+	}
+	if !errors.Is(err, rollbackCause) || !errors.Is(err, closeCause) {
+		t.Errorf("aggregate error %v lost rollback or Close failure", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
+	}
+	if !errors.Is(transactionErr.Outcome.PrimaryError, errVBAErrorNumber(728)) {
+		// The structured primary error is checked by its mapped metadata below;
+		// do not require an implementation-specific concrete error wrapper.
+		primary := MapExecutionError(transactionErr.Outcome.PrimaryError)
+		if primary == nil || primary.Number != 728 || primary.Source != "vba.primary.source" ||
+			primary.Description != "primary VBA failure" {
+			t.Errorf("transaction primary error metadata = %#v", primary)
+		}
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Errorf("Host value after rollback = %d, want original value 10", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
+		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Errorf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
