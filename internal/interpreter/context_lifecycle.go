@@ -37,6 +37,7 @@ const (
 	cleanupOwnerEnvironment = "context:environment"
 	cleanupOwnerProcedureFrame = "context:procedure-frame"
 	cleanupOwnerCloneRollback = "context:clone-rollback"
+	cleanupOwnerVariant = "context:variant"
 )
 
 // trackCleanupObligation binds a retry callback to one stable dependency token.
@@ -96,6 +97,17 @@ func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() 
 		token.Complete()
 		return nil
 	}
+}
+
+func (c *EvaluationContext) trackVariantCleanup(value runtime.Variant) trackedVariantCleanup {
+	if c.cleanupDependencies == nil {
+		c.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	token, err := c.cleanupDependencies.Register(cleanupOwnerVariant)
+	if err != nil {
+		return trackedVariantCleanup{value: value}
+	}
+	return trackedVariantCleanup{value: value, token: token}
 }
 
 func (c *EvaluationContext) retainPendingCloneCleanup(cleanup *runtime.PendingObjectReferenceCleanup) {
@@ -284,6 +296,7 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 		len(c.pendingTransactionCleanup) > 0 ||
 		len(c.pendingCloneCleanup) > 0 ||
 		len(c.pendingVariantCleanup) > 0 ||
+		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerVariant) > 0) ||
 		len(c.pendingFrameCleanup) > 0 ||
 		len(c.pendingLValueCleanup) > 0 ||
 		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0)
@@ -317,7 +330,8 @@ func (c *EvaluationContext) hasPendingCleanupBeforeVariant() bool {
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeFrame() bool {
-	return c != nil && (c.hasPendingCleanupBeforeVariant() || len(c.pendingVariantCleanup) > 0)
+	return c != nil && (c.hasPendingCleanupBeforeVariant() || len(c.pendingVariantCleanup) > 0 ||
+		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerVariant) > 0))
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeLValue() bool {
@@ -482,9 +496,12 @@ func (c *EvaluationContext) Close() error {
 	// panicked), retain the exact Variant graph and retry before parent scopes.
 	pendingVariants := c.pendingVariantCleanup
 	c.pendingVariantCleanup = nil
-	remainingVariants, cleanupErr := drainContextCleanupBatch(pendingVariants, func(value runtime.Variant) error {
-		if err := closeOwnedObjectReferencesSafely(value); err != nil {
+	remainingVariants, cleanupErr := drainContextCleanupBatch(pendingVariants, func(entry trackedVariantCleanup) error {
+		if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
 			return fmt.Errorf("retry temporary Host value cleanup: %w", err)
+		}
+		if entry.token != nil {
+			entry.token.Complete()
 		}
 		return nil
 	})
