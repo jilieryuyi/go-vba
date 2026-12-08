@@ -30,9 +30,12 @@ func TestRecoverStagedCommitValidatesPayloadAndPublishesOnce(t *testing.T) {
 			OperationID: string(request.OperationID),
 			Fingerprint: request.Fingerprint,
 			Sequence: mutation.Sequence,
-			State: HostArgumentTransactionMutationReceiptApplied,
-			ObservedState: cloneHostArgumentTransactionStateCondition(mutation.ExpectedAfter),
+			State: HostArgumentTransactionMutationReceiptApplying,
+			ObservedState: cloneHostArgumentTransactionStateCondition(mutation.ExpectedBefore),
 		}
+		if err := receiptStore.Save(ctx, request, receipt); err != nil { t.Fatal(err) }
+		receipt.State = HostArgumentTransactionMutationReceiptApplied
+		receipt.ObservedState = cloneHostArgumentTransactionStateCondition(mutation.ExpectedAfter)
 		if err := receiptStore.Save(ctx, request, receipt); err != nil { t.Fatal(err) }
 	}
 	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
