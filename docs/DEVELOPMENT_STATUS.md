@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — ByRef type compatibility contract
+
+- Added `docs/compatibility/BYREF_ARGUMENT_TYPE_COMPATIBILITY.md` to record the VBA-specific ByRef type identity contract before changing runtime binding.
+- Grounded the key rule in Microsoft's documentation: ordinary ByRef requires the precise expected type; explicit parenthesization evaluates a temporary and permits conversion without writing back to the original variable.
+- The note identifies the next implementation boundary: inspect canonical l-value declared-type metadata, then add a side-effect-free compatibility preflight. It explicitly keeps Variant, object/interface, enum, UDT, fixed-string, and array cases distinct.
+- Documentation commit: `272b4baa8846a7708a92092a2ea3282c5041294a`.
+- No runtime behavior was changed in this documentation-only step. CI/runtime test status remains unverified.
+
+---
+
 ## 2026-12-08 continuation — named-argument normalization regression
 
 - Extended `argument_binding_order_test.go` with a positive case proving that a named argument with surrounding whitespace is normalized before source procedure parameter lookup.
