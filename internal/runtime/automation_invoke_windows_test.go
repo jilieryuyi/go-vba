@@ -1347,3 +1347,61 @@ func TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("close deferred EXCEPINFO scope: %v", err) }
 }
+
+
+func TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFails(t *testing.T) {
+	originalInvoke := nativeAutomationInvokeSyscallN
+	originalFill := deferredEXCEPInfoFillCall
+	defer func() {
+		nativeAutomationInvokeSyscallN = originalInvoke
+		deferredEXCEPInfoFillCall = originalFill
+	}()
+	allocate := func(value string) uintptr {
+		native, err := AllocNativeAutomationBSTR(NewAutomationBSTR(value))
+		if err != nil { t.Fatal(err) }
+		pointer, err := native.TransferToVariant()
+		if err != nil { t.Fatal(err) }
+		return pointer
+	}
+	fillCalls := 0
+	deferredEXCEPInfoFillCall = func(callback, pointer uintptr) uintptr {
+		fillCalls++
+		if callback != 0x5678 { t.Fatalf("deferred callback=%#x want=0x5678", callback) }
+		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(pointer))
+		info.wCode = 37
+		info.scode = int32(uint32(0x80020009))
+		info.bstrSource = allocate("Partial.Deferred.Server")
+		info.bstrDescription = allocate("partial diagnostic retained")
+		return uintptr(uint32(0x80004005))
+	}
+	nativeAutomationInvokeSyscallN = func(_ uintptr, args ...uintptr) (uintptr, uintptr, syscall.Errno) {
+		if len(args) != 9 { t.Fatalf("Invoke argument count=%d want=9", len(args)) }
+		info := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
+		info.pfnDeferredFillIn = 0x5678
+		return uintptr(uint32(0x80020009)), 0, 0
+	}
+	var vtable [7]uintptr
+	vtable[6] = 0x1234
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	var scope AutomationResourceScope
+	_, invokeErr := InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+		DISPID: 8, Flags: AutomationDispatchMethod,
+	}, &scope)
+	if invokeErr == nil { t.Fatal("DISP_E_EXCEPTION unexpectedly succeeded") }
+	if fillCalls != 1 { t.Fatalf("deferred fill calls=%d want=1", fillCalls) }
+	var automationError *AutomationExceptionError
+	if !errors.As(invokeErr, &automationError) {
+		t.Fatalf("primary Automation exception was lost: %v", invokeErr)
+	}
+	info := automationError.Info
+	if uint32(info.InvokeHRESULT) != 0x80020009 || info.WCode != 37 ||
+		uint32(info.SCODE) != 0x80020009 || info.Source != "Partial.Deferred.Server" ||
+		info.Description != "partial diagnostic retained" {
+		t.Fatalf("partial deferred EXCEPINFO metadata=%#v", info)
+	}
+	if !strings.Contains(invokeErr.Error(), "deferred fill-in failed") {
+		t.Fatalf("deferred callback failure is not discoverable: %v", invokeErr)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("close failed deferred-fill scope: %v", err) }
+}
