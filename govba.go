@@ -489,7 +489,6 @@ func (r *internalHostArgumentReference) Write(value Value) error {
 type internalHostArgumentCapabilities interface {
 	HostArgumentReference
 	HostArgumentReferenceIdentity
-	HostArgumentTransactionIdentity
 	HostArgumentLease
 	VersionedHostArgumentReference
 }
@@ -497,16 +496,12 @@ type internalHostArgumentCapabilities interface {
 type internalHostArgumentCapabilityAdapter struct {
 	HostArgumentReference
 	identity runtime.ArgumentReferenceIdentity
-	transaction runtime.HostArgumentTransactionIdentity
 	lease runtime.ArgumentReferenceLease
 	versioned runtime.VersionedArgumentReference
 }
 
 func (r *internalHostArgumentCapabilityAdapter) ArgumentReferenceIdentity() string {
 	return r.identity.ArgumentReferenceIdentity()
-}
-func (r *internalHostArgumentCapabilityAdapter) HostArgumentTransactionIdentity() string {
-	return r.transaction.HostArgumentTransactionIdentity()
 }
 func (r *internalHostArgumentCapabilityAdapter) AcquireArgumentLease() (func() error, error) {
 	return r.lease.AcquireArgumentLease()
@@ -527,13 +522,12 @@ func (r *internalHostArgumentCapabilityAdapter) CompareAndWrite(expectedVersion 
 func publicArgumentReference(reference runtime.ArgumentReference) HostArgumentReference {
 	base := &internalHostArgumentReference{reference: reference}
 	identity, hasIdentity := reference.(runtime.ArgumentReferenceIdentity)
-	transaction, hasTransaction := reference.(runtime.HostArgumentTransactionIdentity)
 	lease, hasLease := reference.(runtime.ArgumentReferenceLease)
 	versioned, hasVersioned := reference.(runtime.VersionedArgumentReference)
-	if hasIdentity && hasTransaction && hasLease && hasVersioned {
+	if hasIdentity && hasLease && hasVersioned {
 		return &internalHostArgumentCapabilityAdapter{
 			HostArgumentReference: base,
-			identity: identity, transaction: transaction, lease: lease, versioned: versioned,
+			identity: identity, lease: lease, versioned: versioned,
 		}
 	}
 	return base
