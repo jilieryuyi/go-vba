@@ -1,3 +1,14 @@
+## Latest continuation — nested duplicate ByRef alias through Property Set
+
+- Added `TestPropertySetNestedDuplicateByRefIndicesResumeNextKeepsAssignedObjectIsolated`.
+- The same caller Long variable is supplied twice to ByRef index formals of an indexed Property Set and forwarded through another procedure frame. The inner procedure mutates both aliases and raises error 784; caller Resume Next captures the error and continues.
+- Expected final index value 116 proves shared-cell aliasing. The explicit ByVal implicit assigned-object parameter is checked for unchanged caller object identity. Err metadata, frame restoration, and handler cleanup are asserted.
+- Commit: `cbf202405f18ca0fe9cc758df684f8529ea23ea1`; devlog: `a32e2594dfa61756b64ae7eeeec484d4d533a62d`.
+- Validation remains unverified: no local Go execution; recent Actions jobs fail before runner assignment with zero steps.
+- Next: audit the broader binding matrix (duplicate actuals, parentheses-forced temporaries, named/reordered arguments, and implicit Property Set value) and obtain actual runner-backed test results before treating this area as complete.
+
+---
+
 ## Latest continuation — nested duplicate ByRef alias through Property Let
 
 - Added `TestPropertyLetNestedForwardingPreservesDuplicateByRefAliasOnResumeNext`: the same caller variable is supplied to two ByRef Property Let index parameters, forwarded through an additional procedure frame, mutated sequentially through both aliases, and followed by error 783.
