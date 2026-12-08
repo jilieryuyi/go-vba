@@ -87,6 +87,14 @@ must not silently grant a second execution owner.
 
 ### Read-only operation status lookup
 
+The public adapter contract separates reconciliation from observation:
+`HostArgumentTransactionRecovery.ResolveHostArgumentTransaction` may advance
+a durable CommitDecided operation, while
+`HostArgumentTransactionStatusLookup.LookupHostArgumentTransaction` is
+strictly read-only and must never publish data or transition registry state.
+Runtime's `HostArgumentOperationRecoveryCoordinator.LookupOperation` bridge
+must use only the latter capability; it must never call the mutating resolver.
+
 Adapters may additionally implement `HostArgumentOperationRecoveryCoordinator`. Its lookup accepts a typed `HostArgumentOperationLookup` containing Domain, OperationID, and Fingerprint.
 Its `LookupOperation` capability is read-only: it must not create a reservation,
 start execution, or change an operation's state. It returns `reserved`, `commit-decided`, `completed`, `aborted`, or
@@ -98,7 +106,7 @@ a durable commit decision is irreversible and must never be reconciled as
 Aborted. A wrong fingerprint wraps `ErrHostArgumentOperationFingerprintMismatch`;
 an unknown ID or domain wraps `ErrHostArgumentOperationNotFound`. A cancelled lookup returns the context error.
 
-Status lookup is deliberately separate from result replay. A completed status
+Status lookup is deliberately separate from both reconciliation and result replay. A completed status
 proves only that the adapter's durable ledger recorded completion; it does not
 supply the original VBA return value or ByRef output values. Do not replay a
 partial result. A future result capability must atomically persist and return
