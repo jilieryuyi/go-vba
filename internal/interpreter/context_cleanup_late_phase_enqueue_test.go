@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -172,6 +173,70 @@ func TestEvaluationContextCloseRetainsVariantAndLValueObligationsEnqueuedByRootC
 					cleanupCalls, test.pending(ctx), ctx.closed)
 			}
 		})
+	}
+}
+
+type lateCloneCleanupObject struct {
+	calls int
+}
+
+func (o *lateCloneCleanupObject) Close() error {
+	o.calls++
+	if o.calls == 1 {
+		return errors.New("injected partial clone cleanup failure")
+	}
+	return nil
+}
+
+type lateCloneCleanupSource struct {
+	partial runtime.Object
+	cloneErr error
+}
+
+func (s *lateCloneCleanupSource) CloneAutomationObjectReference() (runtime.Object, error) {
+	return s.partial, s.cloneErr
+}
+
+func TestEvaluationContextCloseRetainsCloneCleanupEnqueuedByRootCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	partial := &lateCloneCleanupObject{}
+	cloneFailure := errors.New("injected partial clone failure")
+	var cloneCleanupCalls int
+	if err := ctx.Variables.Declare("trigger", runtime.ObjectValue(&teardownReentrantObject{
+		onClose: func() {
+			_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&lateCloneCleanupSource{
+				partial: partial,
+				cloneErr: cloneFailure,
+			}))
+			var pending *runtime.PendingObjectReferenceCleanup
+			if !errors.As(cloneErr, &pending) {
+				t.Errorf("clone error = %v, want PendingObjectReferenceCleanup", cloneErr)
+				return
+			}
+			ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, pending)
+		},
+	}), false); err != nil {
+		t.Fatalf("declare root cleanup trigger: %v", err)
+	}
+
+	err := ctx.Close()
+	if err == nil || !strings.Contains(err.Error(), "registered during context teardown") {
+		t.Fatalf("first Close error = %v, want deferred clone cleanup obligation", err)
+	}
+	if partial.calls != 1 || len(ctx.pendingCloneCleanup) != 1 || ctx.closed || !ctx.closing {
+		t.Fatalf("after first Close: partial releases=%d pending=%d closed=%v closing=%v",
+			partial.calls, len(ctx.pendingCloneCleanup), ctx.closed, ctx.closing)
+	}
+	if cloneCleanupCalls != 0 {
+		t.Fatalf("unexpected clone cleanup callback count = %d", cloneCleanupCalls)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry clone cleanup: %v", err)
+	}
+	if partial.calls != 2 || len(ctx.pendingCloneCleanup) != 0 || !ctx.closed {
+		t.Fatalf("after retry: partial releases=%d pending=%d closed=%v",
+			partial.calls, len(ctx.pendingCloneCleanup), ctx.closed)
 	}
 }
 
