@@ -1,10 +1,90 @@
 package govba
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 )
+
+type recoveryLookupFixture struct {
+	resolution HostArgumentTransactionResolution
+	lookupCalls int
+	resolveCalls int
+	panicValue any
+}
+
+func (f *recoveryLookupFixture) LookupHostArgumentTransaction(
+	ctx context.Context,
+	domain string,
+	operationID HostArgumentTransactionOperationID,
+	fingerprint string,
+) (HostArgumentTransactionResolution, error) {
+	f.lookupCalls++
+	if f.panicValue != nil { panic(f.panicValue) }
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionResolution{}, err }
+	if domain != "workbook" || operationID != f.resolution.OperationID || fingerprint != f.resolution.Fingerprint {
+		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
+	}
+	return f.resolution, nil
+}
+
+func (f *recoveryLookupFixture) ResolveHostArgumentTransaction(
+	context.Context, string, HostArgumentTransactionOperationID, string,
+) (HostArgumentTransactionResolution, error) {
+	f.resolveCalls++
+	return HostArgumentTransactionResolution{}, errors.New("mutating resolver must not be used by Lookup")
+}
+
+func TestHostArgumentTransactionOperationRequestLookupIsReadOnly(t *testing.T) {
+	id, err := NewHostArgumentTransactionOperationID("lookup-operation")
+	if err != nil { t.Fatal(err) }
+	fingerprint := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	request := HostArgumentTransactionOperationRequest{
+		OperationID:id, CoordinatorIdentity:"coordinator", DomainIdentity:"workbook",
+		OperationKind:"invoke", Locations:[]HostArgumentLocation{
+			{identity:"sheet1!A1", handle:"opaque"},
+		}, Fingerprint:fingerprint,
+	}
+	fixture := &recoveryLookupFixture{resolution:HostArgumentTransactionResolution{
+		State:HostArgumentTransactionResolutionCommitDecided,
+		OperationID:id, Fingerprint:fingerprint, CommitDecisionRecorded:true,
+	}}
+	got, err := request.Lookup(fixture, context.Background())
+	if err != nil { t.Fatal(err) }
+	if got.State != HostArgumentTransactionResolutionCommitDecided {
+		t.Fatalf("lookup state = %q, want CommitDecided", got.State)
+	}
+	if fixture.lookupCalls != 1 || fixture.resolveCalls != 0 {
+		t.Fatalf("lookup calls = %d, Resolve calls = %d; want 1 and 0", fixture.lookupCalls, fixture.resolveCalls)
+	}
+}
+
+func TestHostArgumentTransactionOperationRequestLookupHandlesPanicAndCancellation(t *testing.T) {
+	id, err := NewHostArgumentTransactionOperationID("lookup-operation")
+	if err != nil { t.Fatal(err) }
+	fingerprint := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	request := HostArgumentTransactionOperationRequest{
+		OperationID:id, CoordinatorIdentity:"coordinator", DomainIdentity:"workbook",
+		OperationKind:"invoke", Locations:[]HostArgumentLocation{{identity:"sheet1!A1", handle:"opaque"}},
+		Fingerprint:fingerprint,
+	}
+	fixture := &recoveryLookupFixture{resolution:HostArgumentTransactionResolution{
+		State:HostArgumentTransactionResolutionUnknown, OperationID:id, Fingerprint:fingerprint,
+	}}
+	fixture.panicValue = errors.New("lookup panic")
+	if _, err := request.Lookup(fixture, context.Background()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("panic lookup error = %v", err)
+	}
+	fixture.panicValue = nil
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	calls := fixture.lookupCalls
+	if _, err := request.Lookup(fixture, ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled lookup error = %v", err)
+	}
+	if fixture.lookupCalls != calls { t.Fatal("cancelled lookup called adapter") }
+}
 
 func TestNewHostArgumentTransactionOperationIDTrimsAndRejectsEmpty(t *testing.T) {
 	id, err := NewHostArgumentTransactionOperationID("  request-2026-0001  ")
