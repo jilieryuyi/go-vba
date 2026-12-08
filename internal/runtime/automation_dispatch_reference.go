@@ -34,6 +34,14 @@ type DispatchReferenceLifecycle interface {
 	ValidateDispatchReference() error
 }
 
+// DispatchReferenceWriteValidator optionally rejects writes that are known to
+// be invalid before the runtime publishes any ByRef destination. Validation
+// must be read-only and repeatable. It complements lifecycle validation for
+// constraints such as VBA Const protection; it does not replace Write checks.
+type DispatchReferenceWriteValidator interface {
+	ValidateDispatchReferenceWrite() error
+}
+
 // DispatchReferenceWriteLeaseProvider optionally makes lifecycle acquisition
 // and one caller-storage write atomic with respect to reference invalidation.
 // BeginDispatchReferenceWrite must either fail without granting access or
@@ -236,6 +244,11 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	for _, binding := range s.bindings {
 		if err := validateDispatchReferenceLifecycle(binding.Reference); err != nil {
 			return fmt.Errorf("preflight Automation ByRef argument %d: reference is no longer valid: %w", binding.ArgumentIndex, err)
+		}
+	}
+for _, binding := range s.bindings {
+		if err := validateDispatchReferenceWrite(binding.Reference); err != nil {
+			return fmt.Errorf("preflight Automation ByRef argument %d: destination is not writable: %w", binding.ArgumentIndex, err)
 		}
 	}
 	for _, binding := range s.bindings {
@@ -635,6 +648,22 @@ func isNilDispatchReference(reference DispatchReference) bool {
 // validateDispatchReferenceLifecycle checks optional reference lifetime
 // metadata. A panic is converted to an ordinary error so adapter callbacks do
 // not escape the runtime's compensation error path.
+func validateDispatchReferenceWrite(reference DispatchReference) (err error) {
+	validator, ok := reference.(DispatchReferenceWriteValidator)
+	if !ok {
+		return nil
+	}
+	completed := false
+	defer func() {
+		if !completed {
+			err = &DispatchReferenceCallbackPanicError{Operation: "DispatchReference write validation", Value: recover()}
+		}
+	}()
+	err = validator.ValidateDispatchReferenceWrite()
+	completed = true
+	return err
+}
+
 func validateDispatchReferenceLifecycle(reference DispatchReference) (err error) {
 	lifecycle, ok := reference.(DispatchReferenceLifecycle)
 	if !ok {
