@@ -310,3 +310,12 @@
 - Added `TestAutomationEventStagingPreflightsAllReferencesBeforeCreatingStagedSet`: first reference is valid, second is already expired; verifies both preflights happen, no staged set is returned, and neither reference is read or written.
 - Commits: `6b1b0012fd965bc8541ccdc2f46cf24131a7d711` (implementation), `9d2aeb46b75bead5d3ae0b5bc7ba81408028c355` (test).
 - Validation: source-level inspection only; no local Go toolchain execution. The prior Actions runner-allocation failure remains the latest known CI state; re-check on the next pass.
+
+
+## Latest continuation — two-phase Automation event write-back preflight
+
+- Changed `writeBackAutomationEventArguments` to validate the complete eligible ByRef/out-or-inout reference set before reading any caller-owned snapshot. Snapshot collection and transactional writes now begin only after all lifecycle checks succeed.
+- This closes the read-side-effect gap where an early valid reference could be read before a later expired reference rejected the same write-back operation.
+- Added `TestAutomationEventWriteBackPreflightsAllReferencesBeforeSnapshots`: first reference valid, second expired; asserts both lifecycle checks run and neither reference is read or written.
+- Commits: `badd23c0c0c3dc2c638fb119867c2fc386305971` (implementation), `d472f54416944686dd2fe0668db1ced4e05a211e` (test).
+- Validation remains source-level only until a runner-backed CI execution is available; no local Go tests were run.
