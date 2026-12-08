@@ -569,17 +569,23 @@ func applyPublicDefaultMemberArgumentUpdates(original, updated []CallArgument) e
 	var result error
 	for i := range original {
 		if original[i].Reference == nil { continue }
+		changed, compareErr := original[i].Value.inner.Equal(updated[i].Value.inner)
+		if compareErr != nil {
+			result = errors.Join(result, fmt.Errorf("govba: compare returned default-member ByRef argument %d: %w", i+1, compareErr))
+			continue
+		}
+		if !changed { continue } // The Host either wrote through Reference or left the value unchanged.
 		current, readErr := original[i].Reference.Read()
 		if readErr != nil {
 			result = errors.Join(result, fmt.Errorf("govba: inspect default-member ByRef argument %d after Host call: %w", i+1, readErr))
 			continue
 		}
-		equal, compareErr := current.inner.Equal(updated[i].Value.inner)
-		if compareErr != nil {
-			result = errors.Join(result, fmt.Errorf("govba: compare default-member ByRef argument %d after Host call: %w", i+1, compareErr))
+		alreadyWritten, currentCompareErr := current.inner.Equal(updated[i].Value.inner)
+		if currentCompareErr != nil {
+			result = errors.Join(result, fmt.Errorf("govba: compare default-member ByRef argument %d after Host call: %w", i+1, currentCompareErr))
 			continue
 		}
-		if equal { continue }
+		if alreadyWritten { continue }
 		if err := original[i].Reference.Write(updated[i].Value); err != nil {
 			result = errors.Join(result, fmt.Errorf("govba: write back default-member ByRef argument %d: %w", i+1, err))
 		}
