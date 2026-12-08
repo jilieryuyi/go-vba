@@ -2134,3 +2134,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Next: inspect CI retry, then examine whether the DispatchReference lifecycle interface should offer an atomic scoped operation/lease callback rather than a check-then-write pair. Any API change must preserve compatibility with existing adapters and should be justified by a concrete concurrent invalidation test.
 
 - Run #16992 attempt 2 also completed without allocating runners: both jobs still report `runner_id=0`, empty `runner_name`, and `steps=[]`. This CI result provides no evidence about compilation or test correctness.
+
+
+## P10-3 continuation — atomic DispatchReference write lease (2026-12-09)
+
+- Added optional `DispatchReferenceWriteLeaseProvider` / `DispatchReferenceWriteLease` capability in `internal/runtime/automation_dispatch_reference.go`. The provider atomically acquires a write scope or rejects; the returned lease keeps the destination writable until `Close`.
+- `AutomationDispatchReferenceSet` uses the scoped helper for forward write-back, immediate compensation, and compensation retries. Legacy adapters retain lifecycle validation followed by `DispatchReference.Write`.
+- The helper distinguishes lease acquisition failure from an attempted write, so an acquisition failure does not create a false compensation obligation. Acquire/write/close panics are converted to callback errors.
+- Tests cover successful begin/write/close order and expiry at lease acquisition after set-wide preflight. This is per-destination atomicity, not multi-argument transaction atomicity; host adapters must implement the lock/lease correctly.
+- Commits: implementation `dcd14016bd9f2c9b489c045f7446cf5b4653d3eb`; final lease tests `bb85358fc40e8592abb5004188330fcac27c16d4`; devlog `c9a193a3ca2294886f7fe42e05040a1b21ad43e8`; status `2be59b89b29806f2aa78109d3fade6d11854ffde`.
+- CI validation pending. Next: test lease close failures/panics and compensation behavior, then evaluate a real adapter implementation path.
