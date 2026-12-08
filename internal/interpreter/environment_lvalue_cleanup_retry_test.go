@@ -471,3 +471,42 @@ func TestEvaluationContextRetainsEnvironmentWhileLValueDependencyIsPending(t *te
 		t.Fatal("context should finish teardown after the dependency is completed")
 	}
 }
+
+// Pending indexed l-value snapshots can retain references into a nested
+// activation. Context teardown must therefore preserve both that activation
+// and every lexical parent until the context-wide dependency is discharged.
+func TestEvaluationContextRetainsNestedEnvironmentChainWhileLValueDependencyIsPending(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	child := NewChildEnvironment(root)
+	ctx.Variables = child
+
+	if root == nil || child.parent != root {
+		t.Fatal("test requires a child Environment linked to the context root")
+	}
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerEnvironmentLValue)
+	if err != nil {
+		t.Fatalf("register Environment l-value dependency: %v", err)
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Close must report the outstanding nested Environment l-value dependency")
+	}
+	if ctx.closed {
+		t.Fatal("context must remain retryable while nested l-value cleanup is pending")
+	}
+	if child.closed || root.closed {
+		t.Fatalf("nested Environment chain was released prematurely: child.closed=%v root.closed=%v", child.closed, root.closed)
+	}
+	if ctx.Variables != child || ctx.rootVariables != root {
+		t.Fatal("context detached a nested Environment or its lexical parent while cleanup was pending")
+	}
+
+	token.Complete()
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after completing nested Environment dependency: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("context should finish teardown after nested Environment dependency completes")
+	}
+}
