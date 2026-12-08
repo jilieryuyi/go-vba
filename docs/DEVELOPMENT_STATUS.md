@@ -16514,3 +16514,14 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests: `internal/runtime/automation_exception_test.go`.
 - Devlog: `docs/DEVLOG_2026-12-08_ENRICHED_COM_ARGUMENT_DIAGNOSTICS.md`.
 - CI validation pending; no test pass is claimed.
+
+## 2026-12-08 continuation — COM argument metadata identity guard
+
+- `FormatAutomationArgumentError` now displays resolved parameter metadata only when `ArgumentDetail.RawIndex` equals the authoritative raw `puArgErr` index.
+- Stale or mismatched metadata falls back to the raw-index-only diagnostic, preventing a parameter name from being attributed to another `DISPPARAMS.rgvarg` slot.
+- Implementation: `internal/runtime/automation_exception.go` (commit `fe96dbb03791ef7376e40dc778ad6ca84d7a61a8`).
+- Regression: `TestFormatAutomationArgumentErrorIgnoresMismatchedResolvedMetadata` in `internal/runtime/automation_exception_test.go` (commit `1c8c16a6c400cd2873123b031cc942cce98dead4`).
+- Devlog: `docs/DEVLOG_2026-12-08_COM_ARGUMENT_METADATA_IDENTITY_GUARD.md`.
+- [ ] Run gofmt, focused runtime tests, full `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows/amd64 native Automation tests. No test pass is claimed.
+
+---
