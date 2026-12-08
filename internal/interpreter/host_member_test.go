@@ -6480,3 +6480,39 @@ func TestClassInstanceReferenceLeaseRetriesAfterByRefRecovery(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestHostByRefRecoveryUsesRetainedReferenceNotInvocationIdentity(t *testing.T) {
+	instance := &classInstance{}
+	original := &retryableHostByRefReference{identity: "location-generation-1", value: runtime.Long(99)}
+	replacement := &retryableHostByRefReference{identity: "location-generation-2", value: runtime.Long(500)}
+	item := &hostByRefRecovery{
+		argumentIndex: 2,
+		reference: original,
+		original: runtime.Long(17),
+		status: HostByRefCompensationPending,
+	}
+	instance.byRefRecoveryMu.Lock()
+	item.id = instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	instance.byRefRecoveryMu.Unlock()
+
+	// ArgumentReferenceIdentity is scoped to one invocation. Changing the
+	// adapter's invocation token must not redirect a retained task to another
+	// wrapper or a newly allocated storage location.
+	original.identity = "location-generation-2"
+	if err := instance.RetryHostByRefCompensationTask(item.id); err != nil {
+		t.Fatalf("retry retained reference: %v", err)
+	}
+	got, err := original.value.Int64()
+	if err != nil { t.Fatal(err) }
+	if got != 17 { t.Fatalf("original reference value = %d, want restored value 17", got) }
+	replacementValue, err := replacement.value.Int64()
+	if err != nil { t.Fatal(err) }
+	if replacementValue != 500 {
+		t.Fatalf("replacement reference value = %d, want untouched value 500", replacementValue)
+	}
+	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
+		t.Fatalf("pending compensation count = %d, want 0", pending)
+	}
+}
