@@ -16948,3 +16948,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Tests cover public/internal reference round-trip writes and reference retention for parameterized Property Get.
 - Commits: `aac43238` (API/conversion), `16a80045` (round-trip tests), `c4395b51` (getter bridge), `dddc5ea6` (getter reference test).
 - Remaining gap: optional reference capabilities such as identity, leases, versioned writes, and transaction descriptors are not yet surfaced by the new generic wrapper; end-to-end execution and Go validation remain pending.
+
+
+### Follow-up: optional scalar-reference capability forwarding
+
+- Added a public wrapper for the complete scalar capability set: reference identity, transaction identity, invocation lease, and versioned compare-and-write. The wrapper delegates to the original interpreter reference and converts `Value`/`Variant` without copying storage semantics.
+- Added regression coverage for identity values, lease acquisition/release, version reads, and compare-and-write.
+- Important limitation: this implementation advertises the optional set only when all four capabilities are present. Partial capability subsets and the transaction descriptor/coordinator contract are not yet bridged. This is deliberately conservative to avoid falsely claiming a guarantee through a wrapper that masks another optional interface.
+- Code commits: `23079ad5`, `f7f2dcd6`, `ccc37001`.
