@@ -3472,3 +3472,57 @@ func TestHostDefaultMemberInvocationForwardsAliasedArrayElementReferences(t *tes
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+func TestHostDefaultMemberInvocationForwardsClassIndexedPropertyByRefReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceModule := &ast.Module{
+		Name: "IndexedByRefPropertySource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType, Body: parseStatementsForContext("Item = stored + index"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("stored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceModule); err != nil { t.Fatalf("register indexed property class: %v", err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefPropertySource"))
+	if err != nil { t.Fatalf("create indexed property object: %v", err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("source.Item(2) = 10")); err != nil {
+		t.Fatalf("initialize indexed property: %v", err)
+	}
+	host := &defaultMemberLValueHost{value: runtime.Long(94)}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("result = obj(source.Item(2))")); err != nil {
+		t.Fatalf("pass indexed class property ByRef to default member: %v", err)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("default member did not receive indexed class property reference: %#v", host.namedIndices)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("source.Item(2)"))
+	if err != nil { t.Fatalf("read indexed property after ByRef writeback: %v", err) }
+	if got, valueErr := value.Int64(); valueErr != nil || got != 15 {
+		t.Fatalf("source.Item(2) after Host ByRef writeback = %v (%v), want 15", value, valueErr)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := result.Int64(); valueErr != nil || got != 94 {
+		t.Fatalf("default member result = %v (%v), want 94", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
