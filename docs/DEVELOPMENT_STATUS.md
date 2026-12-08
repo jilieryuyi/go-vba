@@ -1,3 +1,15 @@
+## 2026-12-09 continuation — EvaluationContext external cleanup token integration
+
+- Added a per-context `CleanupDependencyRegistry` and connected the Host lease, enumerator, and rejected-transaction cleanup handoff APIs to stable tokens.
+- A callback's token remains outstanding when release returns an error or panics; the same wrapped callback and token are retained for the next Close pass. Successful callback completion discharges the token exactly once.
+- `hasPendingExternalCleanup` now consults outstanding token owners as well as retaining queue-length checks as a defensive compatibility guard. Existing phase barriers remain in place.
+- Added integration tests for failed Host lease release followed by successful retry, and token registration for enumerator/transaction cleanup.
+- Commits: `55547cf` (context registry), `9d87de0` (handoff integration), `f7b889d` / `6eb627b` (tests/import correction).
+- Scope boundary: Environment-owned variable releases, Static/frame/Variant/l-value queues, and parent-scope scheduling are not yet token-backed. No global scheduler or phase-barrier removal is claimed.
+- Validation: no local Go toolchain execution was performed. CI results must be checked; formatting, compilation, focused/full tests, race, vet, and Windows Automation remain unverified.
+
+---
+
 ## 2026-12-09 continuation — Cleanup dependency token primitive
 
 - Added `internal/interpreter/cleanup_dependency.go`: a concurrency-safe registry and stable token for each outstanding cleanup obligation. Tokens have unique non-zero IDs, explicit owner labels, ownership transfer without changing obligation count, idempotent completion, and owner-based prerequisite queries.
