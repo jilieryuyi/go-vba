@@ -1,0 +1,37 @@
+# ByRef storage mutation inventory
+
+Date: 2026-12-09
+
+This inventory records the mutation surfaces that must participate in any future shared storage protocol. It is intentionally an audit checkpoint, not a claim that the interpreter is already concurrency-safe.
+
+## Confirmed storage paths
+
+| Surface | Current implementation | Mutation / lifecycle behavior | Synchronization implication |
+|---|---|---|---|
+| Ordinary Environment variable | `internal/interpreter/environment.go`: `variable.assignValue`, `prepareAssignment`, `replaceOwnedValue` | Pure validation/coercion is separated from commit. Commit clones owned object references, swaps `variable.value`, then releases the previous graph; failed releases are retained for retry. | A lock must cover value swap, ownership flags, and pending-cleanup queues as one state transition. |
+| Environment ByRef bridge | `internal/interpreter/dispatch_reference.go` | Reads and writes the original variable cell; checks Environment lifecycle and uses `prepareAssignment` for value-aware preflight. | The bridge must share the same lock as ordinary assignment and Environment.Close; an adapter-only mutex is insufficient. |
+| Environment teardown | `Environment.Close` in `environment.go` | Marks the Environment closed before callbacks, walks owned cells in reverse declaration order, releases owned values, clears successful cells, retries cleanup, then releases indexed l-value snapshots. | Close and assignment must coordinate at the owner Environment/cell level. Reentrant Release callbacks constrain lock scope and lock ordering. |
+| Proxy l-values | `internal/interpreter/lvalue.go` and proxy constructors in the interpreter | `variable.readValue` / `writeValue` delegate to properties, indexed members, default members, UDT fields, or host objects. | Callbacks may re-enter interpreter/host code. Do not hold a broad Environment lock while invoking arbitrary proxy callbacks. Proxy identity must remain stable across reconstructed wrappers. |
+| Array declaration mutation | `internal/interpreter/arrays.go` | ReDim/Erase stage detached variable copies, commit through `assignValue`, and compensate committed cells in reverse order when a later write fails. Declaration rank metadata is committed after backing cells succeed. | The protocol must include array value and rank metadata, and preserve statement-level multi-cell commit/rollback semantics. |
+| Class-host ByRef staging | `internal/interpreter/class_runtime.go` | Host ByRef arguments are grouped by reference identity; closure-backed group values are updated and mirrored into alias cells, then committed to host references with rollback on failure. | Group state and alias-cell snapshots form one logical storage unit; direct alias-cell writes currently bypass `assignValue`. |
+| Temporary argument cleanup | `class_runtime.go` | Temporary ByRef cells may own object references; cleanup retries are retained on the class instance. | Cleanup queues and temporary-cell ownership must be coordinated with disposal and callback reentrancy. |
+
+## Important non-equivalences
+
+- `variable.value` is not the only storage location: proxy callbacks, closure-backed host argument groups, array transactions, and object ownership queues are also state.
+- `variable.storageIdentity()` identifies aliases but does not provide synchronization.
+- `AutomationReferenceCell` has its own mutex and transaction coordinator. Those locks protect the Automation staging cell, not the interpreter's Environment variable or host object.
+- `DispatchReferenceWriteValidator` is a read-only preflight capability. It does not reserve a destination or make a later write atomic.
+- `DispatchReferenceWriteLeaseProvider` can protect a host adapter's destination only if its lease and the underlying normal assignment/cleanup paths share the same synchronization boundary.
+
+## Work required before introducing shared locks
+
+1. Finish a repository-wide inventory of every direct write to `variable.value`, every `readValue` / `writeValue` closure, and every mutation of ownership/cleanup metadata.
+2. Define a storage abstraction that covers value, declared-type metadata, identity, ownership, and pending cleanup obligations without invoking host callbacks under broad locks.
+3. Establish lock ordering for Environment, class-instance disposal, array transaction, and host-reference leases.
+4. Add reentrancy tests for callbacks that read, assign, close, dispose, and enqueue cleanup while a write is in progress.
+5. Only then add per-cell or per-owner synchronization and revision snapshots; do not add an isolated mutex around `DispatchReference.Write`.
+
+## Current boundary
+
+The current implementation improves deterministic ByRef assignment preflight and preserves the existing write/compensation behavior for callbacks that can still fail during commit. Environment and class-instance storage are not claimed to be generally safe for concurrent mutation.
