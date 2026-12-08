@@ -1137,10 +1137,12 @@ type validatingAutomationDispatchReference struct {
 	validationErr error
 	panicValidation bool
 	validations int
+	validatedValues []Variant
 }
 
-func (r *validatingAutomationDispatchReference) ValidateDispatchReferenceWrite(_ Variant) error {
+func (r *validatingAutomationDispatchReference) ValidateDispatchReferenceWrite(value Variant) error {
 	r.validations++
+	r.validatedValues = append(r.validatedValues, value.Clone())
 	if r.panicValidation { panic("validator panic") }
 	return r.validationErr
 }
@@ -1170,6 +1172,12 @@ func TestAutomationDispatchReferenceWriteValidatorPreflightsAllDestinations(t *t
 		t.Fatalf("writes after failed preflight = (%d, %d), want (0, 0)", first.writes, second.writes)
 	}
 	if second.validations != 1 { t.Fatalf("validator calls = %d, want 1", second.validations) }
+	if len(second.validatedValues) != 1 {
+		t.Fatalf("validated values = %d, want 1", len(second.validatedValues))
+	}
+	if got, err := second.validatedValues[0].Int64(); err != nil || got != 11 {
+		t.Fatalf("validator received value %v (%v), want staged Long 11", second.validatedValues[0], err)
+	}
 	if status := set.Status(); status.Outcome != AutomationDispatchReferenceSetBound || !status.CompensationComplete {
 		t.Fatalf("status = %+v, want Bound with no compensation", status)
 	}
