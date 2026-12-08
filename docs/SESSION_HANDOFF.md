@@ -1,3 +1,15 @@
+## Latest continuation — Close panic retry preserves unknown Commit outcome
+
+- Added `TestClosePanicRetryPreservesUnknownCommitOutcome` in `internal/interpreter/host_procedure_transaction_outcome_test.go`.
+- Scenario: Commit returns `ErrHostArgumentCommitOutcomeUnknown`; the first Close panics; a later explicit Close retry succeeds; invoking the completed retry callback again is idempotent.
+- Assertions: transaction state remains `commit-outcome-unknown`; Commit remains attempted but not reported successful; original Commit transport cause and Close panic cause remain discoverable; Rollback is never attempted; lifecycle counts are Commit/Rollback/Close = 1/0/2.
+- This complements the previous Rollback-failure/Close-retry test: cleanup retry cannot rewrite either a failed Rollback or an unknown Commit outcome.
+- Commit: `5b84c3251551dbe02f35b7026b92ddd26cdd0e12`.
+- Validation: no local Go test execution confirmed. CI must be checked before claiming a pass.
+- Next: test the same cleanup isolation after a successful Commit and Close panic, then start extracting a reusable Host transaction adapter contract suite.
+
+---
+
 ## Latest continuation — Close retry is isolated from failed Rollback
 
 - Added `TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation`. It simulates Rollback failing while private staging remains unresolved, followed by a failed initial Close and a successful Close retry.
