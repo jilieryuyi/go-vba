@@ -459,6 +459,54 @@ func TestRegisteredExternalPropertySetUsesDispatchPropertyPutRef(t *testing.T) {
 	}
 }
 
+func TestRegisteredExternalOptionalMiddleArgumentMapsLaterNamedArgument(t *testing.T) {
+	host := &registeredExternalDispatchHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{AUTOMATION-OPTIONAL-MIDDLE}", Version: "1.0", LCID: "0"},
+		Name: "AutomationOptionalMiddle",
+		Types: []typelib.Type{{Name: "IWidget", Kind: typelib.KindDispatch, Members: []typelib.Member{{
+			Name: "Probe", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod,
+			Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "middle", Type: "Long", Direction: typelib.DirectionIn, Optional: true, HasDefault: true, Default: int64(17)},
+				{Name: "last", Type: "Long", Direction: typelib.DirectionIn},
+			},
+		}}}},
+	}
+	member := &library.Types[0].Members[0]
+	symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+	if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("obj.Probe(11, last:=33)")); err != nil {
+		t.Fatalf("invoke external member with omitted middle Optional and later named argument: %v", err)
+	}
+	request := host.request
+	if !host.called || request.MemberName != "Probe" || request.InvokeKind != runtime.DispatchInvokeMethod {
+		t.Fatalf("dispatch request = %+v, called=%v; want Probe method", request, host.called)
+	}
+	if len(request.Arguments) != 3 {
+		t.Fatalf("Automation argument slots = %+v, want first/middle/last", request.Arguments)
+	}
+	if request.Arguments[0].Name != "first" || request.Arguments[1].Name != "middle" || request.Arguments[2].Name != "last" {
+		t.Fatalf("Automation slot names = %+v, want first/middle/last in signature order", request.Arguments)
+	}
+	if got, err := request.Arguments[0].Value.Int64(); err != nil || got != 11 {
+		t.Fatalf("first slot = %v, %v; want 11", request.Arguments[0].Value, err)
+	}
+	if !request.Arguments[1].Missing || request.Arguments[1].Default.Kind() != runtime.LongKind {
+		t.Fatalf("omitted middle Optional slot = %+v, want Missing with Long default", request.Arguments[1])
+	}
+	if got, err := request.Arguments[1].Default.Int64(); err != nil || got != 17 {
+		t.Fatalf("middle Optional default = %v, %v; want 17", request.Arguments[1].Default, err)
+	}
+	if got, err := request.Arguments[2].Value.Int64(); err != nil || got != 33 {
+		t.Fatalf("later named slot = %v, %v; want 33", request.Arguments[2].Value, err)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
+
 func TestRegisteredExternalOptionalMissingIsPreservedAsMissing(t *testing.T) {
 	host := &registeredExternalDispatchHost{}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
