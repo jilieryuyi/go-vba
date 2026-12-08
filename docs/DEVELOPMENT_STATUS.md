@@ -18208,3 +18208,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The first argument captures `records(0).Items(0)`; evaluation of the second argument erases and reallocates the same nested dynamic array, seeds the replacement element with 40, and returns. Host dispatch then writes through the previously captured reference; the test expects the replacement element to become 41.
 - Test commit: `9e1ccac33bbc845860494bcbadc984105e21dbc2`.
 - This is a regression test, not a verified fix. Focused execution, full suite, gofmt, race, vet, and Windows Automation remain unverified until CI provides usable runner logs.
+
+
+## 2026-12-09 continuation — Parent UDT replacement during Host argument evaluation
+
+- Added `TestHostDefaultMemberByRefRefreshesAfterParentUDTArrayElementReplacement` to `internal/interpreter/host_member_test.go`.
+- The first argument captures `records(0).Value`; evaluation of the later argument passes `records(0)` ByRef to a VBA function that replaces the complete UDT value with `replacement`. Host then increments the captured field reference, and the test expects the replacement field to contain 41.
+- Test commit: `185efa7d6e9353f48dda8200e839bd7d8fda0cee`.
+- This test is not yet executed. In particular, UDT ByRef parameter assignment and the exact argument-evaluation/refresh semantics require confirmation from a functioning Go test runner.
