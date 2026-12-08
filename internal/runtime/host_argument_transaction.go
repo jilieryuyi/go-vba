@@ -57,6 +57,37 @@ type HostArgumentOperationCoordinator interface {
 	BeginOperation(context.Context, string, HostArgumentTransactionOperation, []HostArgumentTransactionLocation) (HostArgumentTransaction, error)
 }
 
+
+type HostArgumentOperationStatus string
+
+const (
+	HostArgumentOperationStatusReserved  HostArgumentOperationStatus = "reserved"
+	HostArgumentOperationStatusCompleted HostArgumentOperationStatus = "completed"
+	HostArgumentOperationStatusAborted   HostArgumentOperationStatus = "aborted"
+	HostArgumentOperationStatusUnknown   HostArgumentOperationStatus = "outcome-unknown"
+)
+
+// HostArgumentOperationRecord is the adapter's durable view of one
+// recoverable invocation. It intentionally reports status only: a coordinator
+// must not claim a completed result can be replayed unless it also persists
+// the complete invocation result (including ByRef outputs) under a separately
+// specified result contract.
+type HostArgumentOperationRecord struct {
+	OperationID string
+	Fingerprint string
+	Status      HostArgumentOperationStatus
+}
+
+// HostArgumentOperationRecoveryCoordinator is an optional query capability
+// for adapters implementing HostArgumentOperationCoordinator. Lookup must be
+// side-effect-free and must never create or reacquire an execution reservation.
+// A fingerprint mismatch must be rejected rather than returning another
+// invocation's state. A missing operation should return a stable not-found
+// error; an unknown outcome must remain distinguishable from an aborted one.
+type HostArgumentOperationRecoveryCoordinator interface {
+	LookupOperation(context.Context, string, string, string) (HostArgumentOperationRecord, error)
+}
+
 // HostArgumentTransactionCoordinator begins one transaction over the complete
 // location set. Identity must return a non-empty, stable identifier for the
 // coordinator instance; it must not vary between calls during one invocation.
