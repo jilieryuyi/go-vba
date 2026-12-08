@@ -418,6 +418,12 @@ func containsHostByRefRecovery(items []*hostByRefRecovery, target *hostByRefReco
 	return false
 }
 
+// ErrClassTerminateFailed reports that the one-shot VBA Class_Terminate
+// callback returned an error or panicked. Instance resource cleanup still runs;
+// callers must not retry the callback, but may inspect this error separately
+// from retryable resource-cleanup failures.
+var ErrClassTerminateFailed = errors.New("VBA Class_Terminate callback failed")
+
 type classInstance struct {
 	context              *EvaluationContext
 	class                *classDefinition
@@ -3304,7 +3310,7 @@ func (o *classInstance) dispose() error {
 	}
 	cleanupErr := o.finishDisposeUnderGuard()
 	if terminationErr != nil {
-		terminationErr = fmt.Errorf("Class_Terminate %s: %w", o.class.module.Name, terminationErr)
+		terminationErr = fmt.Errorf("%w: Class_Terminate %s: %w", ErrClassTerminateFailed, o.class.module.Name, terminationErr)
 	}
 	return errors.Join(terminationErr, cleanupErr)
 }
