@@ -2504,3 +2504,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting` to verify a panicking release callback remains queued as `release_error`, preserves `restoreCompleted`, and can be retried without another restore write (test commit `38346a5`).
 - Corrected phase-aware panic bookkeeping so a panic from the restore `Write` callback remains classified as `panic`, while acquisition and release callback failures retain their dedicated `acquire_error` / `release_error` classifications (interpreter commit `c714426`).
 - Workflow lookup for `c714426b9854e5d98651c4a032799fd33d23ed7b` returned no run at lookup time. The previous run `48125377388` had failed conclusions but no steps/logs. This round remains CI-unverified.
+
+
+## P10-9 continuation — Recovery Queue task observability (2026-12-09)
+
+- Read-only `HostByRefCompensationTask` now exposes `RecoveryLeaseSupported`, `RecoveryLeaseHeld`, and `RestoreCompleted`.
+- These fields let a host inspect whether an adapter supports durable recovery pinning, whether a lease is currently held, and whether only lease cleanup remains after a successful restore.
+- Retry path synchronizes snapshot-visible field updates under `byRefRecoveryMu`.
+- Regression test `TestHostByRefRecoveryTaskSnapshotExposesLeaseCleanupState`; acquisition-failure test also asserts the unsupported-held/completed state precisely.
+- Commits `2536b18`, `d3f420a`.
+- Workflow lookup returned no run; no local Go test execution available in this session. Verify with CI before treating as green.
