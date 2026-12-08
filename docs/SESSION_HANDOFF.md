@@ -2322,3 +2322,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Implementation commit: `44ac1cbfb7c14a5d1f1ab1246317abbd4cb1a650`; test commit: `9537ba40339cea5eab223fe3134c36c86f449b09`; devlog commit: `f967c983c0cb0484a347fc93f6f72ca4c2d36c0b`.
 - Important adapter contract: a panic may occur after a Host has applied a write. The retained restore must be idempotent or reconciled before retry; panic containment does not prove the callback had no side effects.
 - Validation remains pending successful Go 1.23 CI execution.
+
+
+## P10-3 continuation — concurrent recovery queue ordering (2026-12-09)
+
+- Fixed a queue merge ordering bug: when a retry pass runs Host callbacks without the mutex, newer failed-compensation entries can be appended concurrently. If older snapshot entries fail again, they now remain ahead of those newer entries.
+- Added `TestHostByRefRetryKeepsOlderFailuresAheadOfConcurrentEntries`, using a blocked callback to deterministically exercise the interleaving.
+- Devlog: `docs/DEVLOG_2026-12-09_BYREF_RECOVERY_QUEUE_ORDER.md`.
+- Implementation commit: `194d81fbe87b7d0dcd8259e2dff7a16cc8de0c60`; test commit: `13aadcb3f9930cc4928e7d5564b9642e30a9c8af`; devlog commit: `d2c380a6039a969c108eecbeb0118e3974bcc9c9`.
+- Validation remains pending a functioning Go 1.23 Actions runner.
