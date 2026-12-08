@@ -45,7 +45,7 @@ func (c *HostArgumentTransactionOperationCoordinator) Execute(
 	request HostArgumentTransactionOperationRequest,
 	stage HostArgumentTransactionStageFunc,
 ) (HostArgumentTransactionResolution, error) {
-	if c == nil || c.registry == nil || stage == nil {
+	if c == nil || isNilInterface(c.registry) || stage == nil {
 		return HostArgumentTransactionResolution{}, fmt.Errorf("%w: coordinator and stage callback are required", ErrInvalidHostArgumentTransaction)
 	}
 	if ctx == nil {
@@ -75,7 +75,7 @@ func (c *HostArgumentTransactionOperationCoordinator) Execute(
 		return prepared, fmt.Errorf("%w: newly reserved operation is %q, want Prepared", ErrInvalidHostArgumentTransaction, prepared.State)
 	}
 
-	publish, err := stage(ctx)
+	publish, err := callHostArgumentTransactionStage(stage, ctx)
 	if err != nil {
 		unknown, transitionErr := c.registry.CompareAndTransition(domainIdentity, operationID, requestFingerprint,
 			HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionUnknown, "")
@@ -101,7 +101,7 @@ func (c *HostArgumentTransactionOperationCoordinator) Execute(
 		return decided, err
 	}
 
-	resultToken, publishErr := publish(ctx)
+	resultToken, publishErr := callHostArgumentTransactionPublish(publish, ctx)
 	if publishErr != nil {
 		unknown, transitionErr := c.registry.CompareAndTransition(domainIdentity, operationID, requestFingerprint,
 			HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionUnknown, "")
@@ -125,3 +125,29 @@ func (c *HostArgumentTransactionOperationCoordinator) Execute(
 }
 
 var _ HostArgumentTransactionOperationRegistry = (*MemoryHostArgumentTransactionOperationRegistry)(nil)
+
+
+// callHostArgumentTransactionStage converts adapter panics into ordinary
+// errors so Execute can persist Unknown rather than leaving a stranded Prepared
+// reservation.
+func callHostArgumentTransactionStage(stage HostArgumentTransactionStageFunc, ctx context.Context) (publish HostArgumentTransactionPublishFunc, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			publish = nil
+			err = fmt.Errorf("govba: Host argument transaction staging panicked: %v", recovered)
+		}
+	}()
+	return stage(ctx)
+}
+
+// callHostArgumentTransactionPublish converts publication panics into errors;
+// the caller then records Unknown while preserving CommitDecisionRecorded.
+func callHostArgumentTransactionPublish(publish HostArgumentTransactionPublishFunc, ctx context.Context) (resultToken string, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			resultToken = ""
+			err = fmt.Errorf("govba: Host argument transaction publication panicked: %v", recovered)
+		}
+	}()
+	return publish(ctx)
+}
