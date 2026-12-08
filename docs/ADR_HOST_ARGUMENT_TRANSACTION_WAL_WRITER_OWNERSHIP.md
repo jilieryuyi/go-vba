@@ -52,7 +52,7 @@ Implemented in commits `2dfa2a7`, `0b528ac`, `87cff4e` and follow-up crash-test 
 - Same-process handles share a reference-counted lease.
 - The final handle removes only the exact marker bytes it originally created.
 - A competing process receives `ErrHostArgumentTransactionWALWriterOwned` with marker details.
-- A crash-left marker is not auto-stolen. `RemoveVerifiedStaleHostArgumentTransactionWALWriterLease` requires a non-empty caller verification record and deliberately does not guess process liveness.
+- A crash-left marker is not auto-stolen. `RemoveVerifiedStaleHostArgumentTransactionWALWriterLease` requires a non-empty caller verification record and deliberately does not guess process liveness. It can also remove a truncated marker left by a crash during initial marker creation, but rejects a valid marker that identifies a different WAL path or unsupported version.
 - Added subprocess contention, shared-handle lifecycle, crash-left marker and explicit cleanup tests.
 - Existing process-crash recovery tests now explicitly clear the stale marker only after observing the child process exit.
 
