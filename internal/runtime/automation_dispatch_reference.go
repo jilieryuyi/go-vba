@@ -60,6 +60,22 @@ type DispatchReferenceWriteLease interface {
 	Close() error
 }
 
+// DispatchReferenceWriteBatchProvider allows several references owned by one
+// storage domain to share a single exclusive write lease. The identity must be
+// comparable and equal for references whose writes share the same lock.
+type DispatchReferenceWriteBatchProvider interface {
+	DispatchReferenceWriteBatchIdentity() any
+	BeginDispatchReferenceWriteBatch(references []DispatchReference) (DispatchReferenceWriteBatchLease, error)
+}
+
+// DispatchReferenceWriteBatchLease pins one storage domain while validating
+// revisions and publishing multiple distinct caller locations.
+type DispatchReferenceWriteBatchLease interface {
+	DispatchReferenceVersion(reference DispatchReference) (uint64, error)
+	WriteDispatchReference(reference DispatchReference, value Variant) error
+	Close() error
+}
+
 // DispatchReferenceWriteLeaseVersion exposes the revision observed while the
 // write lease is held. When a reference supports both DispatchReferenceVersion
 // and DispatchReferenceWriteLeaseProvider, the runtime requires this capability
@@ -292,6 +308,15 @@ func (s *AutomationDispatchReferenceSet) WriteBack() error {
 	for _, item := range staged {
 		if err := validateDispatchReferenceWrite(item.binding.Reference, item.value); err != nil {
 			return fmt.Errorf("preflight Automation ByRef argument %d: destination rejected value: %w", item.binding.ArgumentIndex, err)
+		}
+	}
+
+	// References sharing one advertised storage domain can be committed
+	// under a single lease. This prevents other dispatch operations in that
+	// domain from interleaving between argument writes.
+	if len(staged) > 1 {
+		if handled, batchErr := s.writeBackBatch(staged); handled {
+			return batchErr
 		}
 	}
 
