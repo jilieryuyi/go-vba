@@ -5658,3 +5658,14 @@ GitHub Actions run 47969621891 failed before runner allocation on both platforms
 - [ ] Execute Windows/amd64 native Automation validation.
 
 Validation remains pending until CI obtains usable runners and executes the test steps.
+
+## 2026-12-08 — Late-phase cleanup registration
+
+- [x] Cover root/current environment cleanup registering a pending activation after the activation cleanup phase has passed.
+- [x] Assert that cross-phase work is retained and prevents premature context closure.
+- [x] Assert a subsequent Close drains the late activation exactly once.
+- [ ] Execute focused interpreter tests on an allocated Go runner.
+- [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Execute Windows/amd64 native Automation validation.
+
+Validation remains pending; authored regression tests are not treated as passing tests.
