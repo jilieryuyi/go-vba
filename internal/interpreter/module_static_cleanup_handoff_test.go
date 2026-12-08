@@ -365,3 +365,48 @@ func TestContextCloseKeepsEarlierModuleProgressWhenLaterStaticFails(t *testing.T
 		t.Fatal("failed Environment retained a context Static alias after successful retry")
 	}
 }
+
+func TestResetModuleStaticLocalsRetainsAndRemovesCrossModuleAliasesAcrossRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	state := &failOnceStaticCloseState{}
+	shared := NewEnvironment()
+	if err := shared.Declare("resource", runtime.ObjectValue(&failOnceStaticCloseObject{state: state}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	target := &moduleRuntime{
+		module:       &ast.Module{Name: "Target"},
+		staticLocals: map[string]*Environment{"worker": shared},
+	}
+	other := &moduleRuntime{
+		module:       &ast.Module{Name: "Other"},
+		staticLocals: map[string]*Environment{"alias": shared},
+	}
+	ctx.modules["target"] = target
+	ctx.modules["other"] = other
+	procedure := &ast.ProcedureDeclaration{Name: "SharedProcedure"}
+	ctx.staticLocals[procedure] = shared
+
+	if err := ctx.ResetModuleStaticLocals("Target"); err == nil {
+		t.Fatal("first reset should report the injected Static cleanup failure")
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("first reset close calls = %d, want 1", state.closeCalls)
+	}
+	if target.staticLocals["worker"] != shared || other.staticLocals["alias"] != shared || ctx.staticLocals[procedure] != shared {
+		t.Fatal("failed Static Environment lost an alias in one of the registries")
+	}
+
+	if err := ctx.ResetModuleStaticLocals("Target"); err != nil {
+		t.Fatalf("retry reset should close the retained Static Environment: %v", err)
+	}
+	if state.closeCalls != 2 {
+		t.Fatalf("retry close calls = %d, want 2", state.closeCalls)
+	}
+	if len(target.staticLocals) != 0 || len(other.staticLocals) != 0 {
+		t.Fatalf("successful retry left module aliases: target=%d other=%d", len(target.staticLocals), len(other.staticLocals))
+	}
+	if _, exists := ctx.staticLocals[procedure]; exists {
+		t.Fatal("successful retry left a context-level Static alias")
+	}
+}
