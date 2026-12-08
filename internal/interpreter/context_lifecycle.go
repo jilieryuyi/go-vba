@@ -315,6 +315,15 @@ func (c *EvaluationContext) Close() error {
 		))
 	}
 
+	// Class_Terminate is user code and may transfer cleanup work into a phase
+	// that has already drained. Do not advance to file/Clone/Variant teardown
+	// until those earlier obligations have been retried on a fresh Close pass.
+	if len(c.pendingHostLeaseCleanup) > 0 ||
+		len(c.pendingEnumeratorCleanup) > 0 ||
+		len(c.pendingTransactionCleanup) > 0 {
+		return errors.Join(result, ErrHostCleanupPending)
+	}
+
 	if err := c.CloseAllFiles(); err != nil {
 		// File streams may be backed by Host storage that is also reachable
 		// through procedure frames, Variant graphs, or module environments.
