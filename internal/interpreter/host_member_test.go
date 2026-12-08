@@ -3967,3 +3967,68 @@ func TestHostNamedDefaultMemberLetForwardsByRefArgumentReference(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+type namedDefaultMemberByRefSetHost struct {
+	*defaultMemberLValueHost
+}
+
+func (o *namedDefaultMemberByRefSetHost) SetDefaultWithNamedArguments(arguments []runtime.NamedArgument, value runtime.Variant) error {
+	o.setCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	for _, argument := range arguments {
+		if argument.Reference == nil {
+			return fmt.Errorf("named default-member Set argument %q has no ByRef reference", argument.Name)
+		}
+		current, err := argument.Reference.Read()
+		if err != nil {
+			return err
+		}
+		number, err := current.Int64()
+		if err != nil {
+			return err
+		}
+		if err := argument.Reference.Write(runtime.Long(int32(number + 20))); err != nil {
+			return err
+		}
+	}
+	o.value = value.Clone()
+	return nil
+}
+
+func TestHostNamedDefaultMemberSetForwardsByRefArgumentReference(t *testing.T) {
+	base := &defaultMemberLValueHost{value: runtime.Nothing()}
+	host := &namedDefaultMemberByRefSetHost{defaultMemberLValueHost: base}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("indexValue", runtime.Long(6)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set obj(index:=indexValue) = Nothing")); err != nil {
+		t.Fatalf("assign named default member with Set: %v", err)
+	}
+	if host.setCalls != 1 {
+		t.Fatalf("named default-member Set calls = %d, want 1", host.setCalls)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Name != "index" || host.namedIndices[0].Reference == nil {
+		t.Fatalf("named Set arguments = %#v; want index with live ByRef reference", host.namedIndices)
+	}
+	index, err := ctx.Resolve("indexValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := index.Int64(); err != nil || got != 26 {
+		t.Fatalf("indexValue after Set ByRef write = %v, %v; want 26", got, err)
+	}
+	if host.value.Kind() != runtime.NothingKind {
+		t.Fatalf("default member Set value kind = %s, want Nothing", host.value.Kind())
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil {
+		t.Fatal(err)
+	}
+}
