@@ -209,3 +209,77 @@ func TestIndexedHostPropertySetCommittedErrorIsMarked(t *testing.T) {
  if got, _ := host.value.Int64(); got != 9 { t.Fatalf("published indexed Set value = %d, want 9", got) }
  if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+
+// A Set outcome of (false, nil) is contradictory: the adapter claims that no
+// publication occurred but also reports success. The interpreter must reject
+// this contract violation rather than silently treating the assignment as done.
+type noCommitOutcomeSetHost struct {
+	calls int
+}
+
+func (h *noCommitOutcomeSetHost) ReadMember(name string) (runtime.Variant, error) {
+	return runtime.Nothing(), nil
+}
+
+func (h *noCommitOutcomeSetHost) SetMemberWithOutcome(name string, value runtime.Variant) (bool, error) {
+	h.calls++
+	return false, nil
+}
+
+func TestHostMemberPropertySetRejectsNoCommitWithoutError(t *testing.T) {
+	host := &noCommitOutcomeSetHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cell, err := hostMemberCell(ctx, host, "Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = cell.writeValue(runtime.Long(7), ast.SetAssignment)
+	if !errors.Is(err, ErrInvalidAssignment) {
+		t.Fatalf("Set error = %v, want ErrInvalidAssignment", err)
+	}
+	if errors.Is(err, errAssignmentCommitted) {
+		t.Fatalf("Set error = %v, must not carry committed marker", err)
+	}
+	if host.calls != 1 {
+		t.Fatalf("Set calls = %d, want 1", host.calls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type noCommitIndexedOutcomeSetHost struct {
+	calls int
+}
+
+func (h *noCommitIndexedOutcomeSetHost) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	return runtime.Nothing(), nil
+}
+
+func (h *noCommitIndexedOutcomeSetHost) SetMemberWithArgumentsWithOutcome(name string, arguments []runtime.Variant, value runtime.Variant) (bool, error) {
+	h.calls++
+	return false, nil
+}
+
+func TestIndexedHostPropertySetRejectsNoCommitWithoutError(t *testing.T) {
+	host := &noCommitIndexedOutcomeSetHost{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	cell, err := indexedMemberCell(ctx, host, "Item", []runtime.Variant{runtime.Long(3)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = cell.writeValue(runtime.Long(9), ast.SetAssignment)
+	if !errors.Is(err, ErrInvalidAssignment) {
+		t.Fatalf("indexed Set error = %v, want ErrInvalidAssignment", err)
+	}
+	if errors.Is(err, errAssignmentCommitted) {
+		t.Fatalf("indexed Set error = %v, must not carry committed marker", err)
+	}
+	if host.calls != 1 {
+		t.Fatalf("indexed Set calls = %d, want 1", host.calls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
