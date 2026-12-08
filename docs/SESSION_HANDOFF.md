@@ -1,3 +1,13 @@
+## Latest continuation — Optional Variant ByRef defaults across Get/Let/Set
+
+- Added `property_set_optional_byref_variant_default_test.go` and `property_get_optional_byref_variant_default_test.go`; Property Let coverage was added in the immediately preceding batch.
+- All three accessors now have a test for omitted Optional Variant ByRef defaults being local and explicit supplied variables retaining ByRef aliasing/write-back.
+- Commits: Set `9b7fc8f2194a19f205422664060ebcc2f9f73118`; Get `4c6cfad9c7aaa0a1298a1ab7ba905d7c653e011f`.
+- Devlog: `docs/DEVLOG_2026-12-08_PROPERTY_ACCESSOR_OPTIONAL_VARIANT_DEFAULTS.md`.
+- Tests remain unexecuted; prior CI jobs had no runner steps. Next inspect shared binder/property dispatch for nested forwarding and error-path consistency before changing runtime code.
+
+---
+
 ## Latest continuation — Property Let Optional Variant ByRef default
 
 - Added `internal/interpreter/property_let_optional_byref_variant_default_test.go`.
