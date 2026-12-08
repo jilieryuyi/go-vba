@@ -99,6 +99,12 @@ type HostByRefCompensationTask struct {
 	Attempts uint64
 	// FailureKind distinguishes an ordinary callback error from an uncertain panic outcome.
 	FailureKind HostByRefCompensationFailureKind
+	// RecoveryLeaseSupported reports whether the adapter exposes a long-lived recovery lease.
+	RecoveryLeaseSupported bool
+	// RecoveryLeaseHeld reports whether this task currently retains the lease release callback.
+	RecoveryLeaseHeld bool
+	// RestoreCompleted reports that the original value was restored and only lease cleanup may remain.
+	RestoreCompleted bool
 }
 
 type hostByRefRecovery struct {
@@ -158,6 +164,9 @@ func (o *classInstance) HostByRefCompensationTasks() []HostByRefCompensationTask
 		if item == nil { continue }
 		tasks = append(tasks, HostByRefCompensationTask{
 			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status, LastError: item.lastError, Attempts: item.attempts, FailureKind: item.failureKind,
+			RecoveryLeaseSupported: item.recoveryLease != nil,
+			RecoveryLeaseHeld: item.recoveryLeaseRelease != nil,
+			RestoreCompleted: item.restoreCompleted,
 		})
 	}
 	return tasks
@@ -271,7 +280,9 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 					failures = append(failures, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
 					continue
 				}
+				o.byRefRecoveryMu.Lock()
 				item.recoveryLeaseRelease = release
+				o.byRefRecoveryMu.Unlock()
 			}
 			currentFailureKind = HostByRefCompensationFailurePanic
 			if err := item.reference.Write(item.original.Clone()); err != nil {
@@ -283,7 +294,9 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
 				continue
 			}
+			o.byRefRecoveryMu.Lock()
 			item.restoreCompleted = true
+			o.byRefRecoveryMu.Unlock()
 		}
 		if item.recoveryLeaseRelease != nil {
 			currentFailureKind = HostByRefCompensationFailureReleaseError
@@ -296,7 +309,9 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				failures = append(failures, fmt.Errorf("release ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
 				continue
 			}
+			o.byRefRecoveryMu.Lock()
 			item.recoveryLeaseRelease = nil
+			o.byRefRecoveryMu.Unlock()
 		}
 		completed[item] = true
 	}
