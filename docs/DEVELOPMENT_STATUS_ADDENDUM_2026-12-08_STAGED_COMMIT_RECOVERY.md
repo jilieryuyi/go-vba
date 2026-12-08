@@ -22,6 +22,7 @@ After successful publication it performs another cross-store audit. The publishe
 
 - `05d261903ecca0a544af9c095c0c7ef4d76421db` — recovery integration.
 - `41a47970baabe97c72fd6e2e00e2623ef73ff886` — integration tests.
+- `30f85f01e7c17df53c383886e57c1b83821a8b55` — ensure test receipts use the valid Applying → Applied journal history.
 
 ## Validation
 
