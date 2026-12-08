@@ -1,3 +1,10 @@
+## CI result — nested interface Property Get ByRef write-back
+
+- Workflow #15930 for test commit `e8b0bab7` completed with failures in both Go 1.23 and Windows native Automation jobs.
+- GitHub returned no step summaries and no per-job log URLs. The failure cause remains unknown and cannot be attributed to this test.
+- No local Go toolchain execution is confirmed; keep this change unverified.
+
+---
 ## Latest continuation — nested interface Property Get ByRef write-back
 
 - Extended `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter` in `internal/interpreter/class_interface_property_byref_writeback_test.go`.
