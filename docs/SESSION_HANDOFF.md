@@ -3029,3 +3029,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `c85fa25c`.
 - CI status for this test commit is pending. The preceding workflow retry for run #17901 again failed without downloadable job logs; do not infer a code failure or claim test success.
 - Next: continue the shared-storage protocol work only after the direct-mutation and cleanup ownership inventory is complete; prioritize alias identity, assignment/cleanup coordination, and reentrant callback lock ordering.
+
+## P10-4 continuation — staged Host ByRef alias revision publication (2026-12-09)
+
+- Centralized closure-backed Host ByRef alias snapshot publication in `variable.publishStagedAliasSnapshot`.
+- Initial staging does not advance revisions. During a write, `assignValue` already advances the initiating cell, while sibling alias cells now advance when their snapshots are mirrored.
+- Added `TestVariablePublishStagedAliasSnapshotAdvancesOnlyChangedAliasRevision`.
+- Commits: helper `d0ae8110`; Host ByRef integration `6ff1d098` and `b9b96c5c`; regression `0d4e1e10`; inventory `a8812aff`.
+- CI verification is pending. This does not claim concurrency safety or atomic multi-location publication.
+- Next: add an end-to-end duplicate-ByRef class Host regression that observes revision changes through the real invocation path, then finish classifying remaining direct `variable.value` writes before introducing shared synchronization.
