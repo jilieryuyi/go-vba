@@ -1,3 +1,14 @@
+## P10-3 / P10 teardown continuation — Environment l-value dependency gate (2026-12-09)
+
+- Identified a phase-ordering gap: the final `EvaluationContext.Close` guard already noticed outstanding `cleanupOwnerEnvironmentLValue` tokens, but `hasPendingCleanupObligations` did not. The context could therefore close root/dependent Environments before the final guard returned a retryable error.
+- Updated `hasPendingCleanupObligations` to treat Environment-owned l-value tokens as live dependencies, so parent Environment graphs remain attached until the token is completed.
+- Added `TestEvaluationContextRetainsEnvironmentWhileLValueDependencyIsPending`, which asserts the root Environment remains open and attached during the failed Close, then verifies a later Close succeeds after token completion.
+- Commits: implementation `c4d1ad91`; regression `cfec393c`.
+- No push workflow run was returned for the test commit. Compile/test/race validation remains pending; no pass is claimed.
+- Next: cover module, Static, and nested parent Environment graphs plus callback-enqueued l-value cleanup; then run focused/full tests, vet, and race validation.
+
+---
+
 ## Inherited member lookup follow-up (2026-12-09)
 
 - Added direct runtime-resolution coverage for a member declared on a cross-library base interface and requested through a derived interface's canonical identity.
