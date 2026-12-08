@@ -116,7 +116,15 @@ func ReconcileHostArgumentTransactionMutation(
 			return HostArgumentTransactionMutationReceipt{}, err
 		}
 		switch receipt.State {
-		case HostArgumentTransactionMutationReceiptApplied, HostArgumentTransactionMutationReceiptConflictState:
+		case HostArgumentTransactionMutationReceiptApplied:
+			// Applied is terminal evidence that the expected Host state was
+			// observed and durably recorded. A successor must not replay it.
+			return receipt, nil
+		case HostArgumentTransactionMutationReceiptConflictState:
+			// Conflict is deliberately fail-closed and terminal. A higher
+			// recovery epoch does not erase evidence of an unexpected Host
+			// state; resolving it requires an explicit operator/domain repair
+			// workflow, not automatic reconciliation under a new lease.
 			return receipt, nil
 		case HostArgumentTransactionMutationReceiptApplying:
 			// A new recovery owner upgrades the in-flight receipt before it
