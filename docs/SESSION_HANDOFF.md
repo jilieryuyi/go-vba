@@ -2813,3 +2813,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test file: `internal/interpreter/external_inherited_member_identity_test.go`; commit `083deb2f`.
 - Validation remains unverified. The repository's recent Actions runs have not provided usable Go job logs; do not claim compilation or test success.
 - Next: test inherited default-member selection through a CoClass default interface and its base interfaces, including ambiguity when two non-default interfaces expose the same default member. Then connect the result to actual default-member dispatch rather than lookup-only assertions.
+
+## P10-14 continuation — Static child cleanup dependency regression (2026-12-09)
+
+- Added `TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails`.
+- Injects a one-shot Release failure in a module procedure Static environment and verifies the failed Static environment remains registered, its module/project ancestors remain usable, and parent references are not released during the failed pass.
+- A subsequent `Close` retries the exact Static environment, then closes the module and project environments; the test asserts each owned reference is released once.
+- Test commits: `215c9891` and fixture cleanup `5dcbacda`.
+- Workflow run `48166875493` for `215c9891` reports both Go 1.23 jobs failed but exposes no steps/logs (`steps=null`, `logs_url=null`). This does not establish a source-level failure or a pass. The final fixture cleanup commit has not yet been validated by a usable run.
+- Next: extend the dependency matrix to context-level Static scopes and callback reentrancy that registers fresh cleanup work during Static reset; then cover each detached cleanup queue's retry ordering with focused tests.
