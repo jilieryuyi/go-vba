@@ -60,3 +60,6 @@ Commits:
 - `9c66cc97b2a73a934126daf9ca1ac8ea96ecbbef` — exercise concurrent recovery across WAL handles.
 
 No local Go test execution was performed in this environment. CI runner allocation remains the validation gate.
+
+- A final scheduling review relaxed the failed-worker test to accept both valid outcomes: observing durable Unknown before the successful worker commits, or observing the matching Committed result afterward. The successful worker is still required to finish Committed with the exact token.
+- Commit: `bef011157a1fc5787719e5c91e536f6db4405b49`.
