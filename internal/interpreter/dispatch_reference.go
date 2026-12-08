@@ -101,6 +101,83 @@ func (r *environmentDispatchReference) BeginDispatchReferenceWrite() (runtime.Di
 	return &environmentDispatchReferenceWriteLease{reference: r, owner: owner}, nil
 }
 
+// DispatchReferenceWriteBatchIdentity groups cells owned by this Environment.
+// The Environment pointer is comparable and all its dispatch references share
+// the same lifecycle/write lock.
+func (r *environmentDispatchReference) DispatchReferenceWriteBatchIdentity() any {
+	if r == nil || r.cell == nil {
+		return nil
+	}
+	return r.cell.ownerEnvironment
+}
+
+func (r *environmentDispatchReference) BeginDispatchReferenceWriteBatch(references []runtime.DispatchReference) (runtime.DispatchReferenceWriteBatchLease, error) {
+	owner, err := r.owner()
+	if err != nil {
+		return nil, err
+	}
+	if len(references) == 0 {
+		return nil, fmt.Errorf("dispatch write batch is empty")
+	}
+	for _, reference := range references {
+		cellReference, ok := reference.(*environmentDispatchReference)
+		if !ok || cellReference == nil || cellReference.cell == nil || cellReference.cell.ownerEnvironment != owner {
+			return nil, fmt.Errorf("dispatch write batch contains a reference from another storage domain")
+		}
+	}
+	owner.dispatchMu.Lock()
+	if owner.closed {
+		owner.dispatchMu.Unlock()
+		return nil, ErrEnvironmentClosed
+	}
+	return &environmentDispatchReferenceWriteBatchLease{owner: owner}, nil
+}
+
+type environmentDispatchReferenceWriteBatchLease struct {
+	owner  *Environment
+	closed bool
+}
+
+func (l *environmentDispatchReferenceWriteBatchLease) cell(reference runtime.DispatchReference) (*variable, error) {
+	if l == nil || l.closed || l.owner == nil {
+		return nil, ErrEnvironmentClosed
+	}
+	cellReference, ok := reference.(*environmentDispatchReference)
+	if !ok || cellReference == nil || cellReference.cell == nil || cellReference.cell.ownerEnvironment != l.owner {
+		return nil, fmt.Errorf("dispatch reference does not belong to leased Environment")
+	}
+	return cellReference.cell, nil
+}
+
+func (l *environmentDispatchReferenceWriteBatchLease) DispatchReferenceVersion(reference runtime.DispatchReference) (uint64, error) {
+	cell, err := l.cell(reference)
+	if err != nil {
+		return 0, err
+	}
+	return cell.dispatchRevision.Load(), nil
+}
+
+func (l *environmentDispatchReferenceWriteBatchLease) WriteDispatchReference(reference runtime.DispatchReference, value runtime.Variant) error {
+	cell, err := l.cell(reference)
+	if err != nil {
+		return err
+	}
+	kind := ast.LetAssignment
+	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
+		kind = ast.SetAssignment
+	}
+	return cell.assignValue(value, kind)
+}
+
+func (l *environmentDispatchReferenceWriteBatchLease) Close() error {
+	if l == nil || l.closed {
+		return nil
+	}
+	l.closed = true
+	l.owner.dispatchMu.Unlock()
+	return nil
+}
+
 type environmentDispatchReferenceWriteLease struct {
 	reference *environmentDispatchReference
 	owner     *Environment
@@ -190,6 +267,8 @@ var _ runtime.DispatchReferenceIdentity = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceLifecycle = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceWriteValidator = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceWriteLeaseProvider = (*environmentDispatchReference)(nil)
+var _ runtime.DispatchReferenceWriteBatchProvider = (*environmentDispatchReference)(nil)
+var _ runtime.DispatchReferenceWriteBatchLease = (*environmentDispatchReferenceWriteBatchLease)(nil)
 var _ runtime.DispatchReferenceWriteLeaseVersion = (*environmentDispatchReferenceWriteLease)(nil)
 var _ runtime.DispatchReferenceVersion = (*environmentDispatchReference)(nil)
 var _ runtime.DispatchReferenceSnapshot = (*environmentDispatchReference)(nil)
