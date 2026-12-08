@@ -14,6 +14,10 @@ The tests execute normal VBA expressions through `EvaluationContext.Evaluate`, r
 
 Added `TestStaticResetRejectedDuringProcedureExecution` for both `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals`. A builtin invoked from inside a procedure attempts the reset; the test requires `ErrResetDuringExecution`, then invokes the same procedure again and verifies its Static counter continues from 1 to 2.
 
+## Class-instance Static ownership regression
+
+Added `internal/interpreter/class_static_instance_isolation_test.go`. Two instances of the same class call the same method, which declares `Static count As Long`. The expected sequence is `first`: 1, 2, 3 and `second`: 1, 2. This verifies method-level Static storage is owned by the class instance rather than shared globally by the class procedure declaration.
+
 ## Validation
 
 Authored and committed; not executed yet. The latest CI history has shown runner allocation failures (`runner_id=0`, empty steps). Do not treat the test as passing until a real Go runner executes it.
