@@ -4032,3 +4032,42 @@ func TestHostNamedDefaultMemberSetForwardsByRefArgumentReference(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+
+func TestHostDefaultMemberNamedByRefAliasesShareCallerStorage(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(77)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sharedIndex", runtime.Long(3)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("result = obj(column:=sharedIndex, row:=sharedIndex)")); err != nil {
+		t.Fatalf("invoke default member with aliased ByRef arguments: %v", err)
+	}
+	if len(host.namedIndices) != 2 {
+		t.Fatalf("Host received %d named arguments, want 2", len(host.namedIndices))
+	}
+	for i, name := range []string{"column", "row"} {
+		if host.namedIndices[i].Name != name || host.namedIndices[i].Reference == nil {
+			t.Fatalf("argument %d = %#v; want %s with ByRef reference", i, host.namedIndices[i], name)
+		}
+	}
+	shared, err := ctx.Resolve("sharedIndex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := shared.Int64(); err != nil || got != 5 {
+		t.Fatalf("aliased caller variable after two Host writes = %v, %v; want 5", got, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil {
+		t.Fatal(err)
+	}
+}
