@@ -16,7 +16,7 @@ The existing identity tests covered the identity helper and direct Host member c
 
 ## Validation
 
-The regression is committed, but it has not been compiled or executed in this environment. Do not treat commit creation or a queued/runner-allocation-failed Actions run as a passing test result. The required next evidence is an allocated Go 1.23 Linux runner, followed by Windows validation where applicable.
+The regression is committed, but it has not been compiled or executed. Push workflow run #16457 (run ID `48053541552`) failed both Go 1.23 jobs immediately: each reports `runner_id=0`, an empty `steps` array, and no runner name. This is a runner-allocation failure, not a source-level test result. The required next evidence is an allocated Go 1.23 Linux runner, followed by Windows validation where applicable.
 
 ## Commit
 
