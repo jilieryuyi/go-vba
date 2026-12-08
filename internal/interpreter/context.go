@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -332,6 +333,23 @@ type EvaluationContext struct {
 // sharedProxyRevision returns the revision counter for a stable Host l-value
 // identity. The registry is scoped to the EvaluationContext, so identities
 // cannot leak across independent interpreter sessions.
+
+// attachProxyRevision binds a reconstructed proxy cell to the context-scoped
+// revision counter for its stable storage identity. Non-comparable or absent
+// identities deliberately retain their private counter rather than risking
+// an unsafe map key or merging unrelated host locations.
+func (c *EvaluationContext) attachProxyRevision(cell *variable) *variable {
+	if c == nil || cell == nil || cell.referenceIdentity == nil {
+		return cell
+	}
+	typeOf := reflect.TypeOf(cell.referenceIdentity)
+	if typeOf == nil || !typeOf.Comparable() {
+		return cell
+	}
+	cell.sharedDispatchRevision = c.sharedProxyRevision(cell.referenceIdentity)
+	return cell
+}
+
 func (c *EvaluationContext) sharedProxyRevision(identity any) *atomic.Uint64 {
 	if c == nil || identity == nil {
 		return nil
