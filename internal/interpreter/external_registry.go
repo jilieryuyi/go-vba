@@ -498,6 +498,7 @@ func (reference *externalVariableReference) DispatchReferenceIdentity() any {
 }
 
 type externalObjectIdentityKey struct {
+	typeOf   reflect.Type
 	identity string
 }
 
@@ -695,7 +696,7 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 		if !ok {
 			return nil
 		}
-		receiver = externalObjectIdentityKey{identity: identity}
+		receiver = externalObjectIdentityKey{typeOf: value.Type(), identity: identity}
 	}
 	argumentKey := ""
 	if bound != nil {
