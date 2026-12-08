@@ -184,6 +184,30 @@ func TestBindExternalMemberRejectsInconsistentAutomationMetadata(t *testing.T) {
 				member.Parameters = []typelib.Parameter{{Name: "mode", Type: "Long", HasDefault: true, Default: int64(1)}}
 			},
 		},
+		{
+			name: "property setter assigned value ByRef",
+			edit: func(member *typelib.Member) {
+				member.Kind = typelib.MemberProperty
+				member.InvokeKind = typelib.InvokePropertyPut
+				member.Parameters = []typelib.Parameter{{Name: "value", Type: "Variant", ByReference: true}}
+			},
+		},
+		{
+			name: "property setter assigned value output-only",
+			edit: func(member *typelib.Member) {
+				member.Kind = typelib.MemberProperty
+				member.InvokeKind = typelib.InvokePropertyPut
+				member.Parameters = []typelib.Parameter{{Name: "value", Type: "Variant", Direction: typelib.DirectionOut, ByReference: true}}
+			},
+		},
+		{
+			name: "property setter assigned value input-output",
+			edit: func(member *typelib.Member) {
+				member.Kind = typelib.MemberProperty
+				member.InvokeKind = typelib.InvokePropertyPutRef
+				member.Parameters = []typelib.Parameter{{Name: "value", Type: "IDispatch", Direction: typelib.DirectionInOut, ByReference: true}}
+			},
+		},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
