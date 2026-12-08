@@ -5,6 +5,7 @@
 - [x] Verify same-named Static locals in different procedures remain isolated.
 - [x] Verify Static writes survive an error raised by the deepest recursive activation and remain visible to a later invocation.
 - [x] Verify module-level and all-module Static resets are rejected during an active procedure call without invalidating the active persistent environment.
+- [x] Verify class method Static locals persist within one instance but are isolated from another instance of the same class.
 - [ ] Run focused Static-local tests on an allocated Go runner.
 - [ ] Run `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 - [ ] Run Windows/amd64 native Automation validation.
