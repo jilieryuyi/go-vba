@@ -1343,3 +1343,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_SPAWN_ERROR.md`.
 - Validation pending; no local Go tests or gofmt were run.
 
+## Latest continuation — Class_Terminate panic after child construction (2026-12-08)
+
+- Code commit: `e53cbd8e9321c215ade4ffb121af697ebf835471`.
+- Added `TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminatePanic`: Class_Terminate creates an owned child and then panics; the test requires the original panic payload to remain discoverable via errors.Is, both instances to remain registered, and a later Close to finish without repeating the spawn callback.
+- Fixed the missing `errors` import required by the earlier returned-error regression in the same test file.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_PANIC_AFTER_SPAWN.md`.
+- Validation pending: no local Go test or gofmt execution.
+
