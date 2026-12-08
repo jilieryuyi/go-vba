@@ -1,3 +1,11 @@
+## P10-2 verification note
+
+- Latest docs commit: `4cae6a9d33e668251b97008b1fa59996d8568378`; latest code commit in this batch: `770807d54614fb12796ae1e254afe54234816fbb`.
+- Actions run #16432 failed both jobs before returning steps/logs. No compile/test result is confirmed. Local clone/test was unavailable due network DNS resolution failure.
+- P10-3 next: design and implement ByRef index argument capture/write-back for named and positional default-member l-values, preserving caller storage identity, one-time expression evaluation, alias semantics, and cleanup on failure.
+
+---
+
 ## Latest continuation — Named default-member arguments (P10-2)
 
 - Runtime contracts added: `NamedDefaultMemberInvoker`, `NamedDefaultMemberLetWriter`, `NamedDefaultMemberSetWriter`, plus optional outcome-aware Set writer.
