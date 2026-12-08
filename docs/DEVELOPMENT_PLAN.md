@@ -5881,3 +5881,6 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Validate every historical journal entry on Load and before Save, not only the newest record.
 - [x] Verify each historical checksum, request binding, sequence, and legal state transition.
 - [x] Reject a journal whose earlier version was altered even when its newest version remains intact.
+
+
+- [x] Complete the receipt directory durability sync after link publication even if the caller context is cancelled; cancellation is returned only after the publication durability step, and callers are instructed to reload before retrying.
