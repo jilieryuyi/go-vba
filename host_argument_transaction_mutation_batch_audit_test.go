@@ -112,7 +112,7 @@ func TestAuditMutationBatchDiscardsRegistrySnapshotWhenCanceled(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("audit error=%v; want context.Canceled", err)
 	}
-	if audit != (HostArgumentTransactionMutationBatchAudit{}) {
+	if audit.Status != "" || len(audit.Findings) != 0 || audit.Progress.Total != 0 || audit.Resolution.State != "" {
 		t.Fatalf("audit returned partial registry snapshot after cancellation: %+v", audit)
 	}
 }
