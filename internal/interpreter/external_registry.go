@@ -2226,5 +2226,19 @@ func (c *EvaluationContext) registeredExternalDefaultPropertyCell(
 		}
 		return err
 	}
-	return &variable{name: memberName + " (default member)", readValue: read, writeValue: write}, true, nil
+	identityBound := getBound
+	if identityBound == nil {
+		identityBound = putBound
+	}
+	if identityBound == nil {
+		identityBound = putRefBound
+	}
+	var referenceIdentity any
+	if identityBound != nil {
+		referenceIdentity = externalPropertyReferenceIdentity(object, identityBound, memberName, supplied)
+	}
+	return &variable{
+		name: memberName + " (default member)", readValue: read, writeValue: write,
+		referenceIdentity: referenceIdentity,
+	}, true, nil
 }
