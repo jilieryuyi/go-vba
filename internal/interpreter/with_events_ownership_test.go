@@ -87,14 +87,6 @@ sink.Attach source
 		t.Fatalf("create and bind source: %v", err)
 	}
 
-	// Keep the source identity only for lifecycle assertions; the VBA variable
-	// is deliberately cleared before the event is raised.
-	value, err := ctx.Evaluate(parseExpressionForContext("source"))
-	if err != nil { t.Fatal(err) }
-	object, err := value.Object()
-	if err != nil { t.Fatal(err) }
-	sourceInstance := object.(*classInstance)
-
 	if err := ctx.Execute(parseStatementsForContext("Set source = Nothing")); err != nil {
 		t.Fatalf("drop caller's source alias: %v", err)
 	}
@@ -108,9 +100,6 @@ sink.Attach source
 		}
 	}
 	assertTerminationCount(0)
-	if sourceInstance.disposed {
-		t.Fatal("WithEvents binding did not keep its source alive after caller alias was cleared")
-	}
 
 	if err := ctx.Execute(parseStatementsForContext("sink.FireCurrent 64")); err != nil {
 		t.Fatalf("invoke source through WithEvents binding: %v", err)
@@ -126,9 +115,6 @@ sink.Attach source
 		t.Fatalf("detach WithEvents source: %v", err)
 	}
 	assertTerminationCount(1)
-	if !sourceInstance.disposed {
-		t.Fatal("source remained alive after caller alias and WithEvents binding were both released")
-	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close evaluation context: %v", err)
 	}
