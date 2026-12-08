@@ -33,3 +33,5 @@ No Go compiler or test runner was executed in this workflow. The code and test a
 Transactional public references also preserve each of the seven scalar capability subsets. The descriptor wrapper is composed with matching concrete wrappers; it does not mask Identity, Lease, or Versioned interfaces. The transaction location identity is the canonical public alias identity. Regression assertions verify that the transactional test reference still exposes Identity, Lease, and Versioned capabilities.
 
 Additional commits: `4bf6bf63`, `a25ea6bc`.
+
+Typed-nil runtime coordinators are rejected explicitly. Commit: `a4748a35`.
