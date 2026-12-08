@@ -182,12 +182,17 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	currentArgumentIndex := 0
 	var currentItem *hostByRefRecovery
 	completed := make(map[*hostByRefRecovery]bool, len(pending))
+	failures := make([]error, 0)
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			result = &HostByRefCompensationPanicError{
+			panicErr := &HostByRefCompensationPanicError{
 				ArgumentIndex: currentArgumentIndex,
 				PanicValue: recovered,
 			}
+			// Preserve ordinary callback failures observed earlier in this pass.
+			// The task snapshots retain their individual states, while the returned
+			// error must also report the complete outcome of this retry attempt.
+			result = errors.Join(result, errors.Join(failures...), panicErr)
 			o.byRefRecoveryMu.Lock()
 			// A callback that returned successfully is complete and must not be
 			// replayed. The callback active at panic time has an uncertain outcome;
@@ -215,7 +220,6 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		o.byRefRecoveryMu.Unlock()
 	}()
 
-	failures := make([]error, 0)
 	for _, item := range pending {
 		if item == nil { continue }
 		currentItem = item
