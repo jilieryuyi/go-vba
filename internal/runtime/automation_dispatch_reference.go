@@ -941,8 +941,8 @@ func (s *AutomationDispatchReferenceSet) writeBackBatchDomains(staged []automati
 		// leases have had their Close callback.
 		if failure == nil {
 			s.outcome = AutomationDispatchReferenceSetWriteBackFailed
-			for _, item := range written {
-				s.compensationPending = append(s.compensationPending, item.binding)
+			for index := len(written) - 1; index >= 0; index-- {
+				s.compensationPending = append(s.compensationPending, written[index].binding)
 			}
 		}
 	}
