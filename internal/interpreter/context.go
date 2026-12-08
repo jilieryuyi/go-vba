@@ -330,10 +330,6 @@ type EvaluationContext struct {
 }
 
 
-// sharedProxyRevision returns the revision counter for a stable Host l-value
-// identity. The registry is scoped to the EvaluationContext, so identities
-// cannot leak across independent interpreter sessions.
-
 // attachProxyRevision binds a reconstructed proxy cell to the context-scoped
 // revision counter for its stable storage identity. Non-comparable or absent
 // identities deliberately retain their private counter rather than risking
@@ -350,6 +346,9 @@ func (c *EvaluationContext) attachProxyRevision(cell *variable) *variable {
 	return cell
 }
 
+// sharedProxyRevision returns the revision counter for a stable proxy identity.
+// The registry is scoped to this EvaluationContext, so independent interpreter
+// sessions never share version state.
 func (c *EvaluationContext) sharedProxyRevision(identity any) *atomic.Uint64 {
 	if c == nil || identity == nil {
 		return nil
