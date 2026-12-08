@@ -6420,3 +6420,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert a retry invokes only failed release callbacks, preserves LIFO order, and becomes idempotent after all obligations are discharged.
 - [ ] Execute the focused lease tests and full Go 1.23 Linux/Windows suites on functioning runners.
 
+## 2026-12-08 — Partial lease acquisition error cleanup retry
+
+- [x] Acquire the first Host lease and inject a later lease acquisition error.
+- [x] Inject a transient failure while unwinding the already-acquired lease; assert both acquisition and cleanup causes remain discoverable.
+- [x] Assert the procedure body and Host write-back do not run after incomplete acquisition.
+- [x] Transfer the exact failed cleanup obligation to EvaluationContext and retry it during Context.Close.
+- [ ] Execute focused lease tests, full Go 1.23 Linux/Windows suites, race, and vet on runners with readable logs.
+
