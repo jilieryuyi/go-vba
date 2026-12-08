@@ -6281,3 +6281,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add an intermediate procedure with an active error handler to the nested ByRef failure matrix.
 - [ ] Run focused accessor tests and full Go 1.23 Linux/Windows suites on a functioning runner.
 - [ ] Confirm the covered error/storage semantics against Microsoft VBA.
+
+## 2026-12-08 — accessor-local Optional ByRef handler matrix
+
+- [x] Add Property Get/Let/Set cases with accessor-local `On Error GoTo` handlers and nested Optional Variant ByRef mutation followed by error 723.
+- [x] Verify `Resume Next` resumes after the failed nested call, preserving default-local versus explicit-caller storage.
+- [x] Verify accessor handler state does not leak into the caller.
+- [ ] Execute focused Optional ByRef tests and the complete Go 1.23 suite on an allocated runner.
+- [ ] Verify the expected VBA behavior against Microsoft Office VBA reference execution.
