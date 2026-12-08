@@ -802,3 +802,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - New cross-store boundary test: `host_argument_transaction_staging_cross_store_crash_test.go` kills a child after payload Save completes but before CommitDecided. Expected invariant: durable payload may exist while WAL is Prepared, but recovery must not publish it. This closes the important "payload saved, decision not recorded" window.
+
+- Staging writer lease manager now reference-counts concurrent same-process Save calls for the same canonical root. Cleanup checks this manager and refuses to remove a live in-process marker.
