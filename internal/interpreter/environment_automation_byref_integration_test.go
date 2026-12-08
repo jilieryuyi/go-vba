@@ -431,4 +431,44 @@ func TestEnvironmentProxyWriteFailureInvalidatesPendingAutomationByRefSnapshot(t
 	if status := set.Status(); status.PendingCompensations != 0 {
 		t.Fatalf("stale preflight rejection created compensation: %+v", status)
 	}
+
+	// The failed callback attempt is still a revision boundary, even though
+	// the interpreter cannot observe or roll back its external side effects.
+	snapshot := reference.(runtime.DispatchReferenceSnapshot)
+	_, revision, err := snapshot.ReadDispatchReferenceSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if revision != 1 {
+		t.Fatalf("revision after failed proxy callback = %d, want 1", revision)
+	}
+
+	// A fresh invocation must be able to bind against the new revision and
+	// successfully publish once the Host setter becomes available again.
+	cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+		cell.value = value.Clone()
+		return nil
+	}
+	fresh, err := runtime.BindAutomationDispatchReferences(
+		[]runtime.DispatchArgument{{Name: "counter", ByReference: true, Reference: reference}},
+		[]runtime.AutomationVARTYPE{runtime.AutomationVTI4},
+	)
+	if err != nil {
+		t.Fatalf("bind fresh reference after failed proxy write: %v", err)
+	}
+	if err := fresh.ByArgument[0].Cell.Write(runtime.AutomationValue{
+		VARTYPE: runtime.AutomationVTI4, Value: int32(13),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := fresh.WriteBack(); err != nil {
+		t.Fatalf("fresh WriteBack after failed proxy callback: %v", err)
+	}
+	value, err := env.Get("counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Int64(); got != 13 {
+		t.Fatalf("caller value after fresh WriteBack = %d, want 13", got)
+	}
 }
