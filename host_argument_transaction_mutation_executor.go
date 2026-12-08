@@ -141,6 +141,12 @@ func ReconcileHostArgumentTransactionMutation(
 			if err := validateHostArgumentTransactionStateCondition(observed); err != nil {
 				return receipt, err
 			}
+			// The race-recovery observation is another external call and can
+			// also outlive cancellation. Do not proceed to conditional apply
+			// after the winning worker's receipt has been reloaded.
+			if err := ctx.Err(); err != nil {
+				return receipt, err
+			}
 		} else {
 			receipt = initial
 		}
