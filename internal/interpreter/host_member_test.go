@@ -5994,7 +5994,7 @@ func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
 	}
 	tasks := instance.HostByRefCompensationTasks()
 	if len(tasks) != 1 || tasks[0].ID == 0 || tasks[0].ArgumentIndex != 1 ||
-		tasks[0].Status != HostByRefCompensationPending || tasks[0].LastError == "" || tasks[0].Attempts != 1 {
+		tasks[0].Status != HostByRefCompensationPending || tasks[0].LastError == "" || tasks[0].Attempts != 1 || tasks[0].FailureKind != HostByRefCompensationFailureWriteError {
 		t.Fatalf("initial task snapshot = %+v, want identified pending task with compensation error", tasks)
 	}
 	if retryErr := instance.RetryHostByRefCompensation(); retryErr != nil {
@@ -6258,7 +6258,7 @@ func TestHostByRefRetryPanicPreservesCompletedAndUnattemptedTaskStates(t *testin
 	if len(tasks) != 2 {
 		t.Fatalf("retained tasks = %+v, want panicking and unattempted only", tasks)
 	}
-	if tasks[0].ArgumentIndex != 2 || tasks[0].Status != HostByRefCompensationFailed || tasks[0].LastError == "" || tasks[0].Attempts != 1 {
+	if tasks[0].ArgumentIndex != 2 || tasks[0].Status != HostByRefCompensationFailed || tasks[0].LastError == "" || tasks[0].Attempts != 1 || tasks[0].FailureKind != HostByRefCompensationFailurePanic {
 		t.Fatalf("panicking task = %+v, want failed argument 2 with diagnostic", tasks[0])
 	}
 	if tasks[1].ArgumentIndex != 3 || tasks[1].Status != HostByRefCompensationPending {
