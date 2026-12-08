@@ -3055,3 +3055,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added focused tests for adapter-vs-position namespace separation, equal adapter identity grouping, distinct identity separation, and independent legacy references.
 - This is an invocation-local identity improvement only. It does not introduce shared cross-invocation locks or concurrent mutation guarantees.
 - Next: inspect and type the runtime-wide identity surfaces for Environment-owned cells, Host proxy paths, and UDT/array nested paths without breaking existing public adapter contracts.
+
+## P10-4.2 — nested proxy identity validation (2026-12-09)
+
+- Fixed a subtle panic risk in `attachProxyRevision`: the outer `variableStoragePath` struct can be type-comparable while its `parent any` dynamically contains a slice/map, making it unsafe as a `map[any]` key.
+- Added recursive comparability validation for interface values nested in structs/arrays; unsafe identities retain a private revision counter.
+- Added tests for slice-backed parent, deeply nested map-backed parent, and valid pointer-backed nested identity.
+- Added `DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_NESTED_STORAGE_IDENTITY.md` and updated the mutation inventory.
+- Next: audit identity constructors and their equivalence contracts across UDT fields, array elements, default-member cells, and external Host members.
