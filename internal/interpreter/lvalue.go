@@ -168,6 +168,7 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 					if cell, handled, cellErr := c.registeredExternalDefaultPropertyCell(object, node.Arguments); handled {
 						return cell, cellErr
 					}
+					return defaultMemberCell(c, object, node.Arguments)
 				}
 			} else if !errors.Is(lookupErr, ErrUnknownVariable) {
 				return nil, lookupErr
@@ -194,6 +195,66 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 	}
 }
 
+
+
+func defaultMemberCell(context *EvaluationContext, object runtime.Object, arguments []*ast.Argument) (*variable, error) {
+	invoker, canRead := object.(runtime.DefaultMemberInvoker)
+	letWriter, canLet := object.(runtime.DefaultMemberLetWriter)
+	setWriter, canSet := object.(runtime.DefaultMemberSetWriter)
+	setOutcomeWriter, canSetWithOutcome := object.(runtime.DefaultMemberSetWriterWithOutcome)
+	if !canRead || (!canLet && !canSet && !canSetWithOutcome) {
+		return nil, fmt.Errorf("%w: object default member does not expose matching Get and assignment capabilities", ErrUnsupportedMember)
+	}
+	if context == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	indices, err := context.evaluateIndexedArguments(arguments)
+	if err != nil {
+		return nil, err
+	}
+	copied, err := context.retainLValueVariantSnapshots(indices)
+	if err != nil {
+		return nil, err
+	}
+	identityArguments := make([]semantic.ExternalArgument, len(copied))
+	for i, value := range copied {
+		identityArguments[i] = semantic.ExternalArgument{Value: value}
+	}
+	return &variable{
+		name: "(default member)",
+		referenceIdentity: externalPropertyReferenceIdentity(object, nil, "(default member)", identityArguments),
+		readValue: func() (runtime.Variant, error) {
+			return invoker.InvokeDefault(copied)
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			callValues := append(append([]runtime.Variant(nil), copied...), value)
+			return context.invokeHostMemberSetter(callValues, func(owned []runtime.Variant) error {
+				indices := owned[:len(owned)-1]
+				assigned := owned[len(owned)-1]
+				if kind == ast.SetAssignment {
+					if canSetWithOutcome {
+						committed, err := setOutcomeWriter.SetDefaultWithArgumentsWithOutcome(indices, assigned)
+						if committed && err != nil {
+							return markAssignmentCommitted(err)
+						}
+						if !committed && err == nil {
+							return fmt.Errorf("%w: default-member Host Set reported no commit without an error", ErrInvalidAssignment)
+						}
+						return err
+					}
+					if !canSet {
+						return fmt.Errorf("%w: object default member does not support Set", ErrUnsupportedMember)
+					}
+					return setWriter.SetDefaultWithArguments(indices, assigned)
+				}
+				if !canLet {
+					return fmt.Errorf("%w: object default member does not support Let", ErrUnsupportedMember)
+				}
+				return letWriter.LetDefaultWithArguments(indices, assigned)
+			})
+		},
+	}, nil
+}
 
 func hasNamedIndexedArgument(arguments []*ast.Argument) bool {
 	for _, argument := range arguments { if argument != nil && argument.Name != "" { return true } }
