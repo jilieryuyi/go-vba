@@ -17985,3 +17985,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `705faa317e4d438daff4cd0021728acb9d24e9d9`.
 - Scope is deliberately limited to request construction; live COM integration is not claimed. Actions remains inconclusive because jobs terminate without step logs.
 - Next: add full interpreter-level external Property Set coverage and nested receiver exactly-once regression.
+
+
+## 2026-12-08 continuation — imported Type Library to indexed PropertyPutRef request
+
+- Added a host-neutral integration fixture that imports an Office-style Type Library descriptor containing indexed PropertyPutRef (required Row, Optional Layer default 17, required Column, object Value).
+- Verified the imported metadata survives request construction: library/type/member/DISPID, invoke kind, parameter order, Missing/default metadata, final property-value marker, and object identity.
+- Commit: `5926c85ad4ef41089e99503b0c86a3690fea19f7`.
+- This does not claim native COM execution. Actions runner startup failures remain unresolved.
