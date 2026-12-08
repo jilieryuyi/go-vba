@@ -99,3 +99,10 @@ Date: 2026-12-09
 - [x] Verify both lease types release the same lifecycle lock and permit a subsequent Close.
 - [x] Verify closed Environments reject new single and batch lease acquisition.
 - [ ] Execute focused interpreter tests, full Go 1.23 Linux/Windows suites, and race detector on functioning runners.
+
+
+## Deterministic cross-set lease exclusion
+
+- [x] Strengthen the cross-set shared-domain test with explicit attempt/acquisition signals.
+- [x] Assert the second set is blocked while the first set owns the shared domain lease, before releasing the first lease.
+- [ ] Execute focused runtime tests and race detector on a functioning runner.
