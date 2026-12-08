@@ -1,3 +1,13 @@
+## Latest continuation — Property Get/Set accessor-owned handlers
+
+- Added `TestPropertyGetAndSetOptionalByRefAccessorOwnHandler` in `internal/interpreter/property_get_set_optional_byref_accessor_handler_test.go`.
+- Covers Property Get and Property Set local handlers, nested Optional Variant ByRef mutation then error 723, Resume Next, default-local versus explicit-caller storage, and frame/handler-state restoration.
+- Commit: `87e05a1db015d96c8c67a43bedfdaa25f5fd15ee`.
+- No successful Go test execution is claimed. CI has repeatedly failed before runner allocation (runner_id=0, no steps/logs).
+- Next: inspect actual parameter binding and resume-state implementation for concrete defects; avoid adding only more near-duplicate tests. Restore a functioning validation runner before relying on regression results.
+
+---
+
 ## Latest continuation — Property Let accessor-owned error handler
 
 - Added `TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage` in `internal/interpreter/property_let_optional_byref_accessor_handler_test.go`.
