@@ -181,6 +181,8 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds(t *testing.T
 	}
 }
 
+var errIndexedByRefFrameReturned = errors.New("indexed ByRef frame error")
+
 func TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	state := &indexedByRefLeaseState{}
@@ -227,7 +229,7 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError(t *te
 		// The last acquired object reference at this boundary is the
 		// persistent indexed-l-value snapshot retained for the ByRef proxy.
 		state.failCloneID = state.lastCloneID
-		return runtime.Variant{}, errors.New("indexed ByRef frame error")
+		return runtime.Variant{}, errIndexedByRefFrameReturned
 	}); err != nil {
 		t.Fatalf("register error builtin: %v", err)
 	}
@@ -236,7 +238,7 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError(t *te
 	if err != nil {
 		t.Fatalf("create indexed property object: %v", err)
 	}
-	worker, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefPanicService"))
+	worker, err := ctx.Evaluate(parseExpressionForContext("New IndexedByRefErrorService"))
 	if err != nil {
 		t.Fatalf("create service object: %v", err)
 	}
@@ -260,7 +262,7 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError(t *te
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "ForwardTarget",
 				Parameters: []*ast.Parameter{{Name: "target", Type: longType, Passing: ast.ByRef}},
-				Body: parseStatementsForContext("worker.MutateThenPanic target"),
+				Body: parseStatementsForContext("worker.MutateThenFail target"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "Run",
@@ -273,7 +275,7 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError(t *te
 	}
 
 	executeErr := ctx.Execute(parseStatementsForContext("Run"))
-	if !errors.Is(executeErr, errors.New("indexed ByRef frame error")) {
+	if !errors.Is(executeErr, errIndexedByRefFrameReturned) {
 		t.Fatalf("execution error = %v, want forwarded call error", executeErr)
 	}
 	if ctx.Variables != ctx.rootVariables {
