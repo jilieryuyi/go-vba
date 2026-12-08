@@ -6118,3 +6118,17 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add subprocess contention, same-process handle lifecycle, crash-left marker, and verified cleanup tests.
 - [ ] Validate gofmt, race, Go 1.23 Linux and Windows tests in a functioning CI runner.
 - [ ] Add stronger native Windows directory-entry durability if required by the supported durability contract.
+
+
+## 2026-12-08 continuation — Staging Store cross-process mutation ownership
+
+- [x] Canonicalize the staging root after creating it, so symlink aliases share one local identity.
+- [x] Acquire a per-directory exclusive writer marker before every file-store Save mutation.
+- [x] Keep Save's atomic no-replace hard-link publication and immutable payload binding.
+- [x] Sync the marker and its directory entry using the existing platform abstraction.
+- [x] Release only when the marker bytes still match the lease created by this Save.
+- [x] Refuse a competing process with `ErrHostArgumentTransactionStagingWriterOwned`.
+- [x] Add explicit verified stale-marker cleanup; no PID liveness guessing or automatic stealing.
+- [x] Add independent-process contention, crash-left marker, and explicit cleanup tests.
+- [ ] Validate race detector and Go 1.23 Linux/Windows test suites in a functioning runner.
+- [ ] Extend combined WAL + staging recovery tests to inject crashes at each cross-store boundary.
