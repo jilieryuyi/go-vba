@@ -1,0 +1,24 @@
+# Session handoff — recursive Static storage (2026-12-08)
+
+## Latest work
+
+`internal/interpreter/procedure_static_recursive_storage_test.go` adds two end-to-end language tests:
+
+1. `CountRecursiveStatic` increments a Static local from nested recursive activations and proves the same storage persists over later calls.
+2. `FirstStaticOwner` and `SecondStaticOwner` each declare `Static value`; their values must evolve independently (1, 10, 2, 20).
+
+The tests use `EvaluationContext.Evaluate` to exercise the normal VBA call path.
+
+## Validation
+
+Not executed. Check CI for allocated runners and actual test steps. Previous runs have failed before execution with `runner_id=0`.
+
+## Next work
+
+- Execute focused Static tests, then the complete Go suite and race/vet checks.
+- Extend Static lifetime coverage to nested procedure callbacks and module reset while recursive calls have unwound.
+- Continue ByRef ownership and Host Adapter integration only after validating these language semantics.
+
+## Architecture boundary
+
+GoVBA implements VBA runtime semantics. The user's existing Go Office kernel remains the document/application engine; integration belongs in a Host Adapter.
