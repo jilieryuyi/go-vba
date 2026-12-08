@@ -1304,3 +1304,57 @@ func TestEvaluationContextVariantCleanupRequeuesEarlierHostPhase(t *testing.T) {
 		t.Fatalf("final state: root.closed=%v context.closed=%v, want both closed", root.closed, ctx.closed)
 	}
 }
+
+
+func TestEvaluationContextContextStaticReleaseDefersNewHostCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := NewEnvironment()
+	ctx.rootVariables = root
+	ctx.Variables = root
+	var order []string
+	owner := &lifecycleCleanupOwner{
+		onRelease: func() error {
+			order = append(order, "context-static-release")
+			ctx.retainPendingHostLeaseCleanup(func() error {
+				order = append(order, "host-retry")
+				return nil
+			})
+			return nil
+		},
+	}
+	procedure := &ast.ProcedureDeclaration{Name: "ContextStaticWorker"}
+	staticEnvironment := NewChildEnvironment(root)
+	if err := staticEnvironment.Declare("item", runtime.ObjectValue(owner), false); err != nil {
+		t.Fatal(err)
+	}
+	ctx.staticLocals[procedure] = staticEnvironment
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close error = %v, want newly registered Host cleanup pending", err)
+	}
+	if len(order) != 1 || order[0] != "context-static-release" {
+		t.Fatalf("first cleanup order = %v, want only Context Static release", order)
+	}
+	if root.closed || ctx.closed {
+		t.Fatal("project environment or context closed before newly registered Host cleanup")
+	}
+	if _, exists := ctx.staticLocals[procedure]; exists {
+		t.Fatal("successfully released Context Static environment remained registered")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	want := []string{"context-static-release", "host-retry"}
+	if len(order) != len(want) {
+		t.Fatalf("final cleanup order = %v, want %v", order, want)
+	}
+	for i := range want {
+		if order[i] != want[i] {
+			t.Fatalf("final cleanup order = %v, want %v", order, want)
+		}
+	}
+	if !root.closed || !ctx.closed {
+		t.Fatalf("final state: root.closed=%v context.closed=%v, want both closed", root.closed, ctx.closed)
+	}
+}
