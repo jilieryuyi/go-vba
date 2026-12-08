@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -208,6 +209,8 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&record); err != nil { return fmt.Errorf("%w: invalid active recovery lease record: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF { return fmt.Errorf("%w: trailing active recovery lease data", ErrHostArgumentTransactionMutationReceiptStaleEpoch) }
 	if record.Version != 2 || record.Domain != request.DomainIdentity || record.OperationID != string(request.OperationID) ||
 		record.Fingerprint != request.Fingerprint || record.Token != token || record.Epoch != epoch {
 		return ErrHostArgumentTransactionMutationReceiptStaleEpoch
