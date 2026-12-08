@@ -1181,3 +1181,72 @@ func TestHostEventSubscriptionContainsPanicAndUnsubscribeIsIdempotent(t *testing
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+// Event dispatch uses a stable snapshot: subscriptions removed or added by a
+// callback affect the next event, not the dispatch already in progress.
+func TestEventDispatchUsesStableSnapshotWhenHandlersMutateSubscriptions(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceClass := &ast.Module{
+		Name: "StableSnapshotEventSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.EventDeclaration{Access: ast.PublicAccess, Name: "Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("RaiseEvent Changed(value)")},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceClass); err != nil { t.Fatal(err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New StableSnapshotEventSource"))
+	if err != nil { t.Fatal(err) }
+
+	var calls []string
+	var unsubscribeSecond func()
+	var unsubscribeThird func()
+	var subscribeErr error
+	_, err = ctx.SubscribeEvent(source, "Changed", func([]runtime.Variant) error {
+		calls = append(calls, "first")
+		if unsubscribeSecond != nil {
+			unsubscribeSecond()
+			unsubscribeSecond = nil
+		}
+		if unsubscribeThird == nil {
+			unsubscribeThird, subscribeErr = func() (func(), error) {
+				return ctx.SubscribeEvent(source, "Changed", func([]runtime.Variant) error {
+					calls = append(calls, "third")
+					return nil
+				})
+			}()
+		}
+		return subscribeErr
+	})
+	if err != nil { t.Fatalf("subscribe first handler: %v", err) }
+	unsubscribeSecond, err = ctx.SubscribeEvent(source, "Changed", func([]runtime.Variant) error {
+		calls = append(calls, "second")
+		return nil
+	})
+	if err != nil { t.Fatalf("subscribe second handler: %v", err) }
+
+	if err := ctx.Execute(parseStatementsForContext("")); err != nil {
+		t.Fatalf("empty execution setup: %v", err)
+	}
+	if err := ctx.DeclareVariable("stableSnapshotSource", source); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("stableSnapshotSource.Fire 1")); err != nil {
+		t.Fatalf("first event dispatch: %v", err)
+	}
+	if got, want := strings.Join(calls, ","), "first,second"; got != want {
+		t.Fatalf("first dispatch order = %q, want %q", got, want)
+	}
+
+	calls = nil
+	if err := ctx.Execute(parseStatementsForContext("stableSnapshotSource.Fire 2")); err != nil {
+		t.Fatalf("second event dispatch: %v", err)
+	}
+	if got, want := strings.Join(calls, ","), "first,third"; got != want {
+		t.Fatalf("second dispatch order = %q, want %q", got, want)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
