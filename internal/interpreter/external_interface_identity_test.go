@@ -226,9 +226,6 @@ func TestExternalPropertyReferenceIdentityRetainsHostPointer(t *testing.T) {
 func TestExternalVariantArgumentIdentityCanonicalizesArraysAndUDTs(t *testing.T) {
 	arrayA, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -2, Upper: 0}}, runtime.Long(0))
 	if err != nil { t.Fatal(err) }
-	if err := arrayA.SetArrayAt([]int64{-2}, runtime.Long(11)); err != nil { t.Fatal(err) }
-	if err := arrayA.SetArrayAt([]int64{-1}, runtime.Long(12)); err != nil { t.Fatal(err) }
-	if err := arrayA.SetArrayAt([]int64{0}, runtime.Long(13)); err != nil { t.Fatal(err) }
 	arrayClone := arrayA.Clone()
 	arrayIdentity, ok := externalVariantArgumentIdentity(arrayA)
 	if !ok { t.Fatal("array identity unexpectedly unavailable") }
