@@ -84,6 +84,23 @@ staged writes and that no non-transactional side effects escaped. A failed or
 panicking Rollback must not be treated as aborted; it remains unresolved and
 must not silently grant a second execution owner.
 
+
+### Read-only operation status lookup
+
+Adapters may additionally implement `HostArgumentOperationRecoveryCoordinator`.
+Its `LookupOperation` capability is read-only: it must not create a reservation,
+start execution, or change an operation's state. It returns one of
+`reserved`, `completed`, `aborted`, or `outcome-unknown`, scoped by domain,
+OperationID, and the exact Fingerprint. A wrong fingerprint is a conflict; an
+unknown ID or domain is not-found. A cancelled lookup returns the context error.
+
+Status lookup is deliberately separate from result replay. A completed status
+proves only that the adapter's durable ledger recorded completion; it does not
+supply the original VBA return value or ByRef output values. Do not replay a
+partial result. A future result capability must atomically persist and return
+the complete observable invocation result, including ByRef outputs, and must
+define serialization/version compatibility.
+
 The current `BeginOperation` method returns only a transaction handle and an
 error. It is sufficient to prevent a duplicate execution owner when the
 adapter reports non-owner states as errors, but it does not itself return a
