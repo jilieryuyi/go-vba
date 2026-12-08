@@ -6537,9 +6537,9 @@ func TestHostByRefRecoveryLeaseAcquisitionFailureRetriesBeforeRestore(t *testing
 func TestHostByRefCompensationQueueStats(t *testing.T) {
 	instance := &classInstance{}
 	instance.pendingByRefRecovery = []*hostByRefRecovery{
-		{status: HostByRefCompensationPending, failureKind: HostByRefCompensationFailureAcquireError, recoveryLease: &testArgumentRecoveryLease{}},
+		{status: HostByRefCompensationPending, failureKind: HostByRefCompensationFailureAcquireError, recoveryLease: &recoveryLeaseHostByRefReference{retryableHostByRefReference: &retryableHostByRefReference{}}},
 		{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureWriteError, restoreCompleted: true},
-		{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureReleaseError, recoveryLease: &testArgumentRecoveryLease{}, recoveryLeaseRelease: func() error { return nil }, restoreCompleted: true},
+		{status: HostByRefCompensationFailed, failureKind: HostByRefCompensationFailureReleaseError, recoveryLease: &recoveryLeaseHostByRefReference{retryableHostByRefReference: &retryableHostByRefReference{}}, recoveryLeaseRelease: func() error { return nil }, restoreCompleted: true},
 		{status: HostByRefCompensationRetrying, failureKind: HostByRefCompensationFailurePanic},
 	}
 	stats := instance.HostByRefCompensationQueueStats()
