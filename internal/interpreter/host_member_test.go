@@ -6482,6 +6482,99 @@ func TestClassInstanceReferenceLeaseRetriesAfterByRefRecovery(t *testing.T) {
 }
 
 
+type recoveryLeaseHostByRefReference struct {
+	*retryableHostByRefReference
+	acquisitions int
+	releases int
+	releaseErr error
+}
+
+func (r *recoveryLeaseHostByRefReference) AcquireArgumentRecoveryLease() (func() error, error) {
+	r.acquisitions++
+	return func() error {
+		r.releases++
+		return r.releaseErr
+	}, nil
+}
+
+func TestHostByRefRecoveryLeaseHeldUntilRestoreCompletes(t *testing.T) {
+	instance := &classInstance{}
+	writeErr := errors.New("restore temporarily unavailable")
+	base := &retryableHostByRefReference{
+		identity: "recovery-lease-target",
+		value: runtime.Long(99),
+		failures: map[int]error{1: writeErr},
+	}
+	reference := &recoveryLeaseHostByRefReference{retryableHostByRefReference: base}
+	item := &hostByRefRecovery{
+		argumentIndex: 1,
+		reference: reference,
+		original: runtime.Long(12),
+		status: HostByRefCompensationPending,
+	}
+	instance.byRefRecoveryMu.Lock()
+	item.id = instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	instance.byRefRecoveryMu.Unlock()
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry restore: %v", err)
+	}
+	if reference.acquisitions != 0 || reference.releases != 0 {
+		t.Fatalf("lease activity before retained lease acquisition: acquisitions=%d releases=%d", reference.acquisitions, reference.releases)
+	}
+	// Simulate the initial failed compensation path acquiring the long-lived lease.
+	release, err := reference.AcquireArgumentRecoveryLease()
+	if err != nil { t.Fatal(err) }
+	item.recoveryLeaseRelease = release
+	item.restoreCompleted = false
+	base.failures = nil
+	base.writes = 0
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry with recovery lease: %v", err)
+	}
+	if reference.acquisitions != 1 || reference.releases != 1 {
+		t.Fatalf("lease activity = %d/%d, want 1/1", reference.acquisitions, reference.releases)
+	}
+	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
+		t.Fatalf("pending tasks = %d, want 0", pending)
+	}
+}
+
+func TestHostByRefRecoveryLeaseReleaseRetriesWithoutRewriting(t *testing.T) {
+	instance := &classInstance{}
+	releaseErr := errors.New("lease release temporarily unavailable")
+	base := &retryableHostByRefReference{identity: "recovery-lease-release", value: runtime.Long(44)}
+	reference := &recoveryLeaseHostByRefReference{retryableHostByRefReference: base, releaseErr: releaseErr}
+	release, err := reference.AcquireArgumentRecoveryLease()
+	if err != nil { t.Fatal(err) }
+	item := &hostByRefRecovery{
+		argumentIndex: 1, reference: reference, original: runtime.Long(7),
+		status: HostByRefCompensationPending, recoveryLeaseRelease: release,
+	}
+	instance.byRefRecoveryMu.Lock()
+	item.id = instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	instance.byRefRecoveryMu.Unlock()
+
+	if err := instance.RetryHostByRefCompensation(); !errors.Is(err, releaseErr) {
+		t.Fatalf("first retry = %v, want release error", err)
+	}
+	if !item.restoreCompleted || base.writes != 1 || instance.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("after release failure: restoreCompleted=%t writes=%d pending=%d", item.restoreCompleted, base.writes, instance.PendingHostByRefCompensations())
+	}
+	reference.releaseErr = nil
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry release: %v", err)
+	}
+	if base.writes != 1 {
+		t.Fatalf("restore writes = %d, want exactly 1; release retry must not rewrite", base.writes)
+	}
+	if reference.releases != 2 || instance.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("releases=%d pending=%d, want 2/0", reference.releases, instance.PendingHostByRefCompensations())
+	}
+}
+
 func TestHostByRefRecoveryUsesRetainedReferenceNotInvocationIdentity(t *testing.T) {
 	instance := &classInstance{}
 	original := &retryableHostByRefReference{identity: "location-generation-1", value: runtime.Long(99)}
