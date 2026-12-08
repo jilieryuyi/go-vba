@@ -1,3 +1,13 @@
+## P10-3 follow-up — nested Environment l-value dependency coverage (2026-12-09)
+
+- Added `TestEvaluationContextRetainsNestedEnvironmentChainWhileLValueDependencyIsPending`.
+- The regression installs a child Environment over the context root and holds an outstanding Environment l-value cleanup token. A failed context Close must leave both child and root open and attached; after token completion, a later Close must finish.
+- Commit: `831a835a8e5b349c9017ec1e0ab84f9be7da4346`.
+- CI/test validation is pending; no pass is claimed.
+- Next: cover module and procedure Static Environments, then callback-enqueued l-value cleanup during Close.
+
+---
+
 ## P10-3 / P10 teardown continuation — Environment l-value dependency gate (2026-12-09)
 
 - Identified a phase-ordering gap: the final `EvaluationContext.Close` guard already noticed outstanding `cleanupOwnerEnvironmentLValue` tokens, but `hasPendingCleanupObligations` did not. The context could therefore close root/dependent Environments before the final guard returned a retryable error.
