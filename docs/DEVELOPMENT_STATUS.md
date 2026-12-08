@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Host Property Get read count
+
+- Added `TestByRefHostPropertyGetterIsNotRepeatedDuringArgumentBinding` in `internal/interpreter/host_member_test.go`.
+- The test captures a Host Property l-value as the first ByRef argument; a later argument expression changes that property.
+- Asserts exactly one getter invocation during argument capture, one setter invocation for the later expression, and no extra getter from ByRef preflight.
+- Commit: `bd1671f76ed16bf0c1e0b60c120fcd146e7a7460`.
+- Execution has not yet been verified on a functioning CI runner.
+
+---
+
 ## 2026-12-08 continuation — ByRef dynamic-array rank refresh
 
 - Added `TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank` to `internal/interpreter/byref_argument_refresh_test.go`.
