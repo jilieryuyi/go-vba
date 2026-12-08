@@ -5951,3 +5951,14 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Add regressions for determinism, operation/sequence scoping, and rejection of sequence zero.
 - [ ] Require Host adapters to pass this key to a Host-side deduplication/conditional mutation mechanism; the key alone cannot guarantee exactly-once effects.
 - [ ] Execute focused and full tests, race tests, vet, and Windows native Automation on actual Go 1.23 runners.
+
+
+## 2026-12-08 continuation — ordered multi-mutation transaction execution
+
+- [x] Add a batch reconciler that validates strictly increasing mutation sequences and verifies each dependency refers to a unique earlier mutation in the same batch.
+- [x] Reuse the durable single-mutation reconciler for every step; do not duplicate Host observation, conditional apply, or receipt recovery logic.
+- [x] Stop immediately on the first conflict/error and do not create or execute receipts for dependent/later mutations.
+- [x] Add tests for ordered three-step execution, per-step durable Applied receipts, conflict fail-stop behavior, and preflight rejection of missing dependencies.
+- [ ] Add child-process batch recovery after a crash between two mutation sequences and verify already-Applied steps are not replayed.
+- [ ] Add durable batch-level terminal state / completion query so callers can distinguish all-steps-complete from partial progress without scanning individual receipts.
+- [ ] Run Go 1.23 focused/full/race/vet and Windows native Automation on functioning runners; current Actions jobs expose no step details or logs.
