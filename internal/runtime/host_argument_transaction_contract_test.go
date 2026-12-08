@@ -390,6 +390,7 @@ func TestHostTransactionContractMixedScalarArrayConflictPublishesNeither(t *test
 
 
 var (
+	errContractOperationNotFound = errors.New("operation not found")
 	errContractOperationInProgress = errors.New("operation is already in progress")
 	errContractOperationFingerprintMismatch = errors.New("operation ID fingerprint mismatch")
 	errContractOperationAlreadyCompleted = errors.New("operation is already completed")
@@ -406,6 +407,7 @@ const (
 )
 
 type contractOperationRecord struct {
+	domain      string
 	fingerprint string
 	state       contractOperationState
 }
@@ -459,6 +461,7 @@ func (c *contractOperationCoordinator) BeginOperation(
 		}
 	} else {
 		c.operations[operation.OperationID] = contractOperationRecord{
+			domain: domain,
 			fingerprint: operation.Fingerprint,
 			state:       contractOperationReserved,
 		}
@@ -488,6 +491,44 @@ func (c *contractOperationCoordinator) BeginOperation(
 		HostArgumentTransaction: tx,
 		owner: c,
 		operationID: operation.OperationID,
+	}, nil
+}
+
+func (c *contractOperationCoordinator) LookupOperation(
+	ctx context.Context,
+	domain string,
+	operationID string,
+	fingerprint string,
+) (HostArgumentOperationRecord, error) {
+	if err := ctx.Err(); err != nil {
+		return HostArgumentOperationRecord{}, err
+	}
+	c.operationMu.Lock()
+	defer c.operationMu.Unlock()
+	record, ok := c.operations[operationID]
+	if !ok || record.domain != domain {
+		return HostArgumentOperationRecord{}, errContractOperationNotFound
+	}
+	if record.fingerprint != fingerprint {
+		return HostArgumentOperationRecord{}, errContractOperationFingerprintMismatch
+	}
+	var status HostArgumentOperationStatus
+	switch record.state {
+	case contractOperationReserved:
+		status = HostArgumentOperationStatusReserved
+	case contractOperationCompleted:
+		status = HostArgumentOperationStatusCompleted
+	case contractOperationAborted:
+		status = HostArgumentOperationStatusAborted
+	case contractOperationUnknown:
+		status = HostArgumentOperationStatusUnknown
+	default:
+		return HostArgumentOperationRecord{}, errors.New("invalid operation ledger state")
+	}
+	return HostArgumentOperationRecord{
+		OperationID: operationID,
+		Fingerprint: record.fingerprint,
+		Status: status,
 	}, nil
 }
 
@@ -561,6 +602,54 @@ func TestHostOperationContractRejectsDuplicateExecutionOwner(t *testing.T) {
 	}
 	if err := first.Rollback(context.Background()); err != nil { t.Fatal(err) }
 	if err := first.Close(); err != nil { t.Fatal(err) }
+}
+
+func TestHostOperationRecoveryLookupReportsDurableStateWithoutReserving(t *testing.T) {
+	coordinator := newContractOperationCoordinator()
+	cases := []struct {
+		name string
+		state contractOperationState
+		want HostArgumentOperationStatus
+	}{
+		{name:"reserved", state:contractOperationReserved, want:HostArgumentOperationStatusReserved},
+		{name:"completed", state:contractOperationCompleted, want:HostArgumentOperationStatusCompleted},
+		{name:"aborted", state:contractOperationAborted, want:HostArgumentOperationStatusAborted},
+		{name:"unknown", state:contractOperationUnknown, want:HostArgumentOperationStatusUnknown},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			id := "lookup-" + tc.name
+			coordinator.operationMu.Lock()
+			coordinator.operations[id] = contractOperationRecord{domain:"book", fingerprint:"fingerprint", state:tc.state}
+			coordinator.operationMu.Unlock()
+			got, err := coordinator.LookupOperation(context.Background(), "book", id, "fingerprint")
+			if err != nil { t.Fatal(err) }
+			if got.OperationID != id || got.Fingerprint != "fingerprint" || got.Status != tc.want {
+				t.Fatalf("lookup = %+v, want status %q", got, tc.want)
+			}
+			if _, err := coordinator.BeginOperation(context.Background(), "book", HostArgumentTransactionOperation{OperationID:id, Fingerprint:"fingerprint"}, nil); tc.state == contractOperationReserved && !errors.Is(err, errContractOperationInProgress) {
+				t.Fatalf("lookup mutated reservation state: BeginOperation error = %v", err)
+			}
+		})
+	}
+}
+
+func TestHostOperationRecoveryLookupRejectsWrongFingerprintAndUnknownDomain(t *testing.T) {
+	coordinator := newContractOperationCoordinator()
+	coordinator.operationMu.Lock()
+	coordinator.operations["operation-lookup"] = contractOperationRecord{domain:"book-a", fingerprint:"fingerprint-a", state:contractOperationUnknown}
+	coordinator.operationMu.Unlock()
+	if _, err := coordinator.LookupOperation(context.Background(), "book-a", "operation-lookup", "fingerprint-b"); !errors.Is(err, errContractOperationFingerprintMismatch) {
+		t.Fatalf("wrong fingerprint lookup error = %v, want mismatch", err)
+	}
+	if _, err := coordinator.LookupOperation(context.Background(), "book-b", "operation-lookup", "fingerprint-a"); !errors.Is(err, errContractOperationNotFound) {
+		t.Fatalf("wrong domain lookup error = %v, want not found", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := coordinator.LookupOperation(ctx, "book-a", "operation-lookup", "fingerprint-a"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled lookup error = %v, want context.Canceled", err)
+	}
 }
 
 func TestHostOperationContractSuccessfulRollbackReleasesReservationForRetry(t *testing.T) {
