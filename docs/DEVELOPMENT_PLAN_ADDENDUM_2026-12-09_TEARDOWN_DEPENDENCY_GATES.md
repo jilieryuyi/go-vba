@@ -62,3 +62,13 @@ Date: 2026-12-09
 - [ ] Define and implement explicit cleanup dependency token ownership and transfer semantics.
 - [ ] Replace conservative global barriers only after token-aware scheduling has equivalent failure, retry, reentrancy, and independent-branch coverage.
 - [ ] Run focused/full/race/vet/gofmt and Windows Automation validation.
+
+
+## P10-18 continuation — explicit dependency token primitive
+
+- [x] Add a concurrency-safe `CleanupDependencyRegistry` and pointer-based `CleanupDependencyToken` with unique IDs, owner inspection, ownership transfer, idempotent completion, pending counts, and prerequisite-owner queries.
+- [x] Add tests for registration, unique identity, transfer without changing outstanding count, empty-owner rejection, idempotent completion, and concurrent transfer/completion convergence.
+- [ ] Integrate token registration with actual Environment/Host cleanup ownership; queue entries must retain their token until the callback succeeds.
+- [ ] Make teardown phase scheduling consult dependency tokens, preserving current conservative barriers as fallback.
+- [ ] Add token-aware failure/retry and reentrant callback integration tests before removing any existing queue barrier.
+- [ ] Run gofmt, focused tests, full suite, race, vet, and Windows Automation validation.
