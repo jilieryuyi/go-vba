@@ -45,9 +45,9 @@ type HostArgumentTransactionRegistryWALEntry struct {
 }
 
 // HostArgumentTransactionRegistryWAL is an append-only, checksummed journal
-// for registry records. It is process-local: callers must not open the same
-// path for writing from multiple processes. A failed Sync poisons the instance
-// because durability of the just-appended frame is then uncertain.
+// for registry records. A fail-closed writer lease excludes independent
+// processes; handles in one process share a reference-counted lease and path
+// mutex. A failed Sync poisons the instance because durability is uncertain.
 type HostArgumentTransactionRegistryWAL struct {
 	mu sync.Mutex
 	path string
