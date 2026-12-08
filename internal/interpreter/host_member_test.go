@@ -6493,6 +6493,7 @@ type recoveryLeaseHostByRefReference struct {
 	releases int
 	releaseErr error
 	acquireErr error
+	releasePanic bool
 }
 
 func (r *recoveryLeaseHostByRefReference) AcquireArgumentRecoveryLease() (func() error, error) {
@@ -6500,6 +6501,7 @@ func (r *recoveryLeaseHostByRefReference) AcquireArgumentRecoveryLease() (func()
 	if r.acquireErr != nil { return nil, r.acquireErr }
 	return func() error {
 		r.releases++
+		if r.releasePanic { panic("release callback panic") }
 		return r.releaseErr
 	}, nil
 }
@@ -6566,6 +6568,30 @@ func TestHostByRefRecoveryLeaseReleaseRetriesWithoutRewriting(t *testing.T) {
 	}
 }
 
+func TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting(t *testing.T) {
+	instance := &classInstance{}
+	base := &retryableHostByRefReference{identity: "recovery-lease-release-panic", value: runtime.Long(90)}
+	reference := &recoveryLeaseHostByRefReference{retryableHostByRefReference: base, releasePanic: true}
+	release, err := reference.AcquireArgumentRecoveryLease()
+	if err != nil { t.Fatal(err) }
+	item := &hostByRefRecovery{
+		argumentIndex: 1, reference: reference, original: runtime.Long(6),
+		status: HostByRefCompensationPending, recoveryLeaseRelease: release,
+	}
+	instance.byRefRecoveryMu.Lock()
+	item.id = instance.nextHostByRefRecoveryIDLocked()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	instance.byRefRecoveryMu.Unlock()
+	if err := instance.RetryHostByRefCompensation(); err == nil { t.Fatal("expected release panic to be reported") }
+	if !item.restoreCompleted || item.failureKind != HostByRefCompensationFailureReleaseError || base.writes != 1 || instance.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("after release panic: restored=%t failure=%s writes=%d pending=%d", item.restoreCompleted, item.failureKind, base.writes, instance.PendingHostByRefCompensations())
+	}
+	reference.releasePanic = false
+	if err := instance.RetryHostByRefCompensation(); err != nil { t.Fatalf("retry release after panic: %v", err) }
+	if base.writes != 1 || reference.releases != 2 || instance.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("writes=%d releases=%d pending=%d, want 1/2/0", base.writes, reference.releases, instance.PendingHostByRefCompensations())
+	}
+}
 func TestHostByRefRecoveryUsesRetainedReferenceNotInvocationIdentity(t *testing.T) {
 	instance := &classInstance{}
 	original := &retryableHostByRefReference{identity: "location-generation-1", value: runtime.Long(99)}
