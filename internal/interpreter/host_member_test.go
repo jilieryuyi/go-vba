@@ -3957,6 +3957,39 @@ func TestHostDefaultMemberForwardsExternalIndexedPropertyByRefWithoutReevaluatio
 	if number, numberErr := continued.Int64(); numberErr != nil || number != 1 {
 		t.Fatalf("continued = %v (%v), want 1 after Resume Next", continued, numberErr)
 	}
+	// A failed indexed Property Get must also be handled by Resume Next
+	// before the outer default-member Host receives the ByRef argument.
+	indexed.putErr = nil
+	indexed.getErr = errors.New("indexed Property Get handled by Resume Next")
+	if err := ctx.DeclareVariable("capturedGetError", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("continuedGet", runtime.Long(0)); err != nil { t.Fatal(err) }
+	getModule := &ast.Module{
+		Name: "ExternalIndexedByRefGetResumeNext",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure, Name: "RunGetFailure",
+			Body: parseStatementsForContext("On Error Resume Next\nresult = outer(indexed.Item(indexed.NextIndex(1), indexed.NextIndex(2)))\ncapturedGetError = Err.Number\ncontinuedGet = 1"),
+		}},
+	}
+	if err := ctx.RegisterModule(getModule); err != nil { t.Fatalf("register Get Resume Next module: %v", err) }
+	getCallsBefore := len(indexed.getIndices)
+	putCallsBefore := len(indexed.putIndices)
+	if err := ctx.Execute(parseStatementsForContext("RunGetFailure")); err != nil {
+		t.Fatalf("Resume Next should handle external indexed Property Get failure: %v", err)
+	}
+	capturedGet, err := ctx.Resolve("capturedGetError")
+	if err != nil { t.Fatal(err) }
+	if number, numberErr := capturedGet.Int64(); numberErr != nil || number == 0 {
+		t.Fatalf("captured Get Err.Number = %v (%v), want non-zero", capturedGet, numberErr)
+	}
+	continuedGet, err := ctx.Resolve("continuedGet")
+	if err != nil { t.Fatal(err) }
+	if number, numberErr := continuedGet.Int64(); numberErr != nil || number != 1 {
+		t.Fatalf("continuedGet = %v (%v), want 1 after Resume Next", continuedGet, numberErr)
+	}
+	if len(indexed.getIndices) != getCallsBefore+1 || len(indexed.putIndices) != putCallsBefore {
+		t.Fatalf("Get/Put calls after handled Get failure = %d/%d, want %d/%d", len(indexed.getIndices), len(indexed.putIndices), getCallsBefore+1, putCallsBefore)
+	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context after Host accessor failures: %v", err) }
 }
 
