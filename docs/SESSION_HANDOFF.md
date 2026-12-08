@@ -1968,3 +1968,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a negative test for an unknown project alias on a dynamic UDT array.
 - Commits: `6a0d7d2`, `8957870`, `a831cb0`; devlog `9f93e3cb8922000c4f1531b4873e35e1e4e5c9a2`.
 - No local Go toolchain validation was performed; do not claim formatting, compilation, or tests passed.
+
+
+## CI refresh — unresolved UDT array element fix (2026-12-08)
+
+- Actions run #16889 (ID `48093761426`) for production commit `8957870dc3f824245dc087c22a9de9b413094979` completed with failure in both Go 1.23 and Windows native Automation jobs.
+- Both job records expose `steps=null` and `logs_url=null`; no diagnostic output is available and it is not possible to establish whether compilation/tests began.
+- This is not evidence of a source-level regression. Local validation is unavailable; validation remains unresolved.
