@@ -1,3 +1,12 @@
+## Latest continuation — Property Let Optional Variant ByRef default
+
+- Added `internal/interpreter/property_let_optional_byref_variant_default_test.go`.
+- The test asserts an omitted Optional Variant ByRef default is local to the accessor (mutations do not affect caller storage), while an explicitly supplied variable aliases caller storage and is updated.
+- Commit: `141c9578e85b672bd81d8ef21f4e9ab283c7c9dc`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_LET_OPTIONAL_VARIANT_DEFAULT.md`.
+- No compile/test result is available yet. Continue by adding the equivalent Property Set case, then Get, and seek real CI execution.
+
+---
+
 ## Latest continuation — Property Set Optional ByRef Variant Missing state
 
 - Added `internal/interpreter/property_set_optional_byref_variant_missing_test.go`; the Property Set accessor now has explicit test cases for omitted, named-omitted, Empty, and Nothing index values.
