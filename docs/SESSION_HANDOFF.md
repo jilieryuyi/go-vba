@@ -2331,3 +2331,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Devlog: `docs/DEVLOG_2026-12-09_BYREF_RECOVERY_QUEUE_ORDER.md`.
 - Implementation commit: `194d81fbe87b7d0dcd8259e2dff7a16cc8de0c60`; test commit: `13aadcb3f9930cc4928e7d5564b9642e30a9c8af`; devlog commit: `d2c380a6039a969c108eecbeb0118e3974bcc9c9`.
 - Validation remains pending a functioning Go 1.23 Actions runner.
+
+
+## P10-3 continuation — public Host ByRef recovery API (2026-12-09)
+
+- Added optional public capability `govba.HostByRefRecoveryManager` with pending-count and retry methods. GoVBA class objects returned from `Session.NewObject` expose it through their public wrapper.
+- Added public aliases for `HostByRefWritebackError` and `HostByRefCompensationPanicError`, plus `ErrHostByRefRecoveryUnsupported` for objects without an interpreter-owned recovery queue.
+- Kept the base `HostObject` interface unchanged for compatibility.
+- Added `TestPublicClassObjectExposesHostByRefRecoveryManager` and `TestPublicHostObjectReportsUnsupportedByRefRecovery`.
+- Devlog: `docs/DEVLOG_2026-12-09_PUBLIC_BYREF_RECOVERY_API.md`.
+- API commit: `8cf9051f1d60df39e2d39a2cbf4ba6fe3de05f7c`; tests commit: `077298d5d049e3d7ebd50b2e5b442111c72152e2`; devlog commit: `f40e1d1d23089a881a4d5de97518960563f6a04e`.
+- Queue-order fix/test/devlog commits: `194d81fbe87b7d0dcd8259e2dff7a16cc8de0c60`, `13aadcb3f9930cc4928e7d5564b9642e30a9c8af`, `d2c380a6039a969c108eecbeb0118e3974bcc9c9`.
+- Validation remains pending actual Go 1.23 execution.
