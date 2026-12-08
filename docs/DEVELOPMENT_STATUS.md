@@ -17892,3 +17892,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Current checklist: 1915/3058 (62.62%), registered task completion only.
 
 - CI refresh: runs #16515 (test commit `98ee12a`), #16516 (plan commit `3afbc23`), and #16517 (status commit `933253c`) all completed with failure on both Go 1.23 jobs. Job metadata again exposed no steps or logs; the failures remain unclassified and cannot be used as evidence of a source compile/test failure or success.
+
+
+## 2026-12-08 continuation — With and named indexed Property preflight regressions
+
+- Expanded `TestIndexedPropertyAccessorMismatchPreflightDoesNotEvaluateIndex` into table-driven cases covering explicit positional, explicit named, implicit With positional, and implicit With named indexed Property assignment.
+- Every case uses a division-by-zero index expression and a Get/Let parameter-name mismatch. The expected `ErrUnsupportedArgument` demonstrates declaration validation happens before argument evaluation across both receiver paths and both argument forms.
+- Test commit: `63a88b3653162f6a60ba630ede3ea522953a2b07`.
+- Actions run #16520 (ID 48058755777) failed both Go 1.23 jobs, but GitHub again returned no steps or logs (`steps=null`, `logs_url=null`). This is inconclusive; no compile/test pass is claimed.
+- Current task checklist: 1916/3059 (62.63%), registered task completion only; not a VBA compatibility percentage.
