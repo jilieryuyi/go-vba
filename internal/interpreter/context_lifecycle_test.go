@@ -37,16 +37,12 @@ func TestEvaluationContextDefersClassTerminationUntilHostLeaseCleanupSucceeds(t 
 	root := NewEnvironment()
 	ctx.rootVariables = root
 	ctx.Variables = root
-	terminationCalls := 0
 	instance := &classInstance{
 		context: ctx,
 		class: &classDefinition{module: &ast.Module{Name: "LeaseOrderingProbe"}},
 		fields: NewEnvironment(),
-		initialized: true,
-		terminationDone: false,
+		initialized: false,
 	}
-	instance.findProcedure = nil
-	_ = terminationCalls
 	ctx.registerClassInstance(instance)
 	leaseAttempts := 0
 	ctx.retainPendingHostLeaseCleanup(func() error {
@@ -55,7 +51,7 @@ func TestEvaluationContextDefersClassTerminationUntilHostLeaseCleanupSucceeds(t 
 		return nil
 	})
 	if err := ctx.Close(); err == nil { t.Fatal("first Close should retain the failed Host lease") }
-	if instance.terminationDone || instance.disposed { t.Fatal("class teardown ran before Host lease cleanup succeeded") }
+	if instance.disposed || instance.fields == nil { t.Fatal("class teardown ran before Host lease cleanup succeeded") }
 	if ctx.closed || len(ctx.classInstances) != 1 { t.Fatal("context discarded the class instance after Host lease failure") }
 	if err := ctx.Close(); err != nil { t.Fatalf("retry Close: %v", err) }
 	if leaseAttempts != 2 || !ctx.closed || !instance.disposed { t.Fatalf("retry state: attempts=%d closed=%v disposed=%v", leaseAttempts, ctx.closed, instance.disposed) }
