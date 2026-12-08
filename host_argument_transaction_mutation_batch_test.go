@@ -191,3 +191,34 @@ func TestBatchMutationHostAdapterRejectsDelayedStaleEpoch(t *testing.T) {
 	}
 	if adapter.attempts[1] != 1 { t.Fatalf("stale epoch reached mutation body: attempts=%d", adapter.attempts[1]) }
 }
+
+func TestMutationRecoveryUpgradesApplyingReceiptToNewOwnerEpoch(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "receipt-upgrade-new-owner")
+	mutation := newBatchMutation(1, "before", "after")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil { t.Fatal(err) }
+	initial := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Sequence: 1,
+		RecoveryFencingEpoch: 1,
+		State: HostArgumentTransactionMutationReceiptApplying,
+		ObservedState: cloneHostArgumentTransactionStateCondition(mutation.ExpectedBefore),
+	}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, initial); err != nil { t.Fatal(err) }
+	host := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore}}
+	adapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: host, epoch: 2}
+	got, err := ReconcileHostArgumentTransactionMutation(ctx, store, request, mutation, adapter)
+	if err != nil { t.Fatal(err) }
+	if got.State != HostArgumentTransactionMutationReceiptApplied || got.RecoveryFencingEpoch != 2 {
+		t.Fatalf("reconciled receipt=%+v; want Applied at epoch 2", got)
+	}
+	if len(host.leaseEpochs) != 1 || host.leaseEpochs[0] != 2 {
+		t.Fatalf("Host received epochs=%v; want [2]", host.leaseEpochs)
+	}
+	persisted, err := store.Load(ctx, request, 1)
+	if err != nil { t.Fatal(err) }
+	if persisted.RecoveryFencingEpoch != 2 { t.Fatalf("persisted receipt epoch=%d; want 2", persisted.RecoveryFencingEpoch) }
+}
