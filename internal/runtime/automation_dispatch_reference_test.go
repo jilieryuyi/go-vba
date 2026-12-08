@@ -200,6 +200,54 @@ func TestBindAutomationDispatchReferencesContainsIdentityCallbackPanic(t *testin
 }
 
 
+
+type blockingAutomationDispatchReference struct {
+	*automationDispatchReferenceStub
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (r *blockingAutomationDispatchReference) Write(value Variant) error {
+	select { case r.entered <- struct{}{}: default: }
+	<-r.release
+	return r.automationDispatchReferenceStub.Write(value)
+}
+
+func TestAutomationDispatchReferenceSetSerializesConcurrentWriteBack(t *testing.T) {
+	value := Long(1)
+	ref := &blockingAutomationDispatchReference{
+		automationDispatchReferenceStub: &automationDispatchReferenceStub{identity: "concurrent-writeback", value: &value},
+		entered: make(chan struct{}, 1),
+		release: make(chan struct{}),
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name: "value", ByReference: true, Reference: ref}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(9)}); err != nil { t.Fatal(err) }
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- set.WriteBack() }()
+	<-ref.entered
+
+	secondStarted := make(chan struct{})
+	secondDone := make(chan error, 1)
+	go func() {
+		close(secondStarted)
+		secondDone <- set.WriteBack()
+	}()
+	<-secondStarted
+	close(ref.release)
+
+	if err := <-firstDone; err != nil { t.Fatalf("first WriteBack: %v", err) }
+	if err := <-secondDone; err == nil || !strings.Contains(err.Error(), "set is closed") {
+		t.Fatalf("second concurrent WriteBack error = %v, want closed-set error", err)
+	}
+	if ref.writes != 1 { t.Fatalf("host writes = %d, want exactly one", ref.writes) }
+	if got, _ := value.Int64(); got != 9 { t.Fatalf("caller value = %d, want 9", got) }
+}
+
 func TestAutomationDispatchReferenceSetReportsCompensationFailure(t *testing.T) {
 	firstValue, secondValue := Long(1), Long(2)
 	// The first reference accepts its forward write but rejects the
