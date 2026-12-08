@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — ordinary procedure Optional + ParamArray coverage
+
+- Added `internal/interpreter/procedure_optional_paramarray_integration_test.go`.
+- Covers source-level procedure calls with an omitted Optional default before ParamArray elements, plus an empty ParamArray call.
+- This complements the existing class Property Get Optional/ParamArray tests and checks procedure-frame restoration.
+- Devlog: `docs/devlog/DEVLOG_2026-12-08_PROCEDURE_OPTIONAL_PARAMARRAY.md`.
+- Test commit: `b5bc62916838ce2e82877d125763fb7343a71aa3`.
+- Validation pending; prior CI failures occurred before runner allocation and had no executed steps.
+
+---
+
 ## 2026-12-08 continuation — Optional Missing Variant nested ByRef forwarding
 
 - Added `internal/interpreter/procedure_optional_variant_missing_byref_forwarding_test.go`.
