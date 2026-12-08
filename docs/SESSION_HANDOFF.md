@@ -282,3 +282,13 @@
 - Commits: `0447157b829a3db00b52204eea6c96c87534fae1` (test), `7f689b1b17259caa6a8580afb5a59422d5638b84` (AST type correction).
 - CI run `47967186420` still fails before runner assignment: both jobs have `runner_id=0` and empty steps. No Go formatting, compile, test, race, or vet command has run in CI; no local Go execution is available in this workflow.
 - Next: keep expanding Automation event contract coverage around ByRef alias groups, direction semantics, and stale dispatch references; separately resolve Actions runner provisioning rather than modifying test commands to mask infrastructure failure.
+
+
+## Latest continuation — preflight validation for Automation ByRef references
+
+- Changed `automationEventStagedReferences` to return an error and validate each eligible host `DispatchReferenceLifecycle` before invoking the VBA event handler.
+- Rationale: previously an already-expired host ByRef reference was detected only during write-back, after the VBA handler had already run and potentially produced unrelated side effects. The callback now rejects it before handler execution; write-back validation remains in place to catch expiry during handler execution.
+- Added `TestAutomationEventStagingRejectsExpiredReferenceBeforeHandlerInvocation`; updated existing staging tests for the new error-returning helper.
+- Commits: `56c721bc6f94185235628bdfb5d0d2b15e8a45e4` (implementation), `0d487d120bfc7a8d695032b7f57d578b9fd07438` (regression test), `d074ec6c83248c3e3d2fd2efc51a5ea2e1ee6791` (test formatting).
+- Latest Actions run `47967636224` failed before runner assignment; Linux and Windows jobs both have `runner_id=0` and no steps. No compile/test/race/vet result is available. No local Go execution was performed.
+- Review note: validation is intentionally repeated at write-back because the host reference may expire while the VBA handler is running.
