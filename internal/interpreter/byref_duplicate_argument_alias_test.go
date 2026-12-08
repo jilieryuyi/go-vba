@@ -199,3 +199,42 @@ func TestForwardedDuplicateByRefArrayAliasesSharePreserveResize(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+// A rejected Preserve in a nested ByRef frame must leave the shared array
+// descriptor intact for aliases in both the inner and outer procedures.
+func TestForwardedDuplicateByRefArrayAliasesKeepOriginalAfterRejectedPreserve(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := func(name string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name, Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByRef, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{}, {}},
+		}
+	}
+	module := &ast.Module{
+		Name: "ForwardedByRefDynamicArrayRejectedPreserveAlias",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("TryInvalidResize", ast.SubProcedure, []*ast.Parameter{
+				arrayParameter("first"), arrayParameter("second"),
+			}, nil, "On Error Resume Next\nReDim Preserve first(0 To 2, 0 To 1)\nsecond(0, 1) = second(0, 1) + 1"),
+			procedure("ForwardAliases", ast.SubProcedure, []*ast.Parameter{
+				arrayParameter("left"), arrayParameter("right"),
+			}, nil, "TryInvalidResize left, right"),
+			procedure("RunForwardedRejectedPreserveScenario", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Dim values() As Long\nReDim values(0 To 1, 0 To 1)\nvalues(0, 1) = 40\nForwardAliases values, values\nRunForwardedRejectedPreserveScenario = values(0, 1) + UBound(values, 1) * 100"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	got, err := ctx.Evaluate(parseExpressionForContext("RunForwardedRejectedPreserveScenario()"))
+	if err != nil {
+		t.Fatalf("invoke forwarded rejected-Preserve scenario: %v", err)
+	}
+	if number, numberErr := got.Int64(); numberErr != nil || number != 141 {
+		t.Fatalf("RunForwardedRejectedPreserveScenario() = %v (%v), want 141; nested rejected Preserve must retain the original bound and permit mutation through the other alias", got, numberErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
