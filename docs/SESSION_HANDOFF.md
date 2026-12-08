@@ -2549,3 +2549,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test `TestEvaluationContextAggregatesHostByRefRecoveryQueues` covers two instances, aggregate counters, and unregister behavior.
 - Commits `b2b4aa9`, `4c8b040`, `68c8329`, `36de09b`.
 - CI run `48127787016` queued at first lookup; check its final status and logs before treating code as verified.
+
+
+### CI observation — P10-11
+
+- Workflow run `48127787016` completed with both Go 1.23 jobs marked failed.
+- Both job records expose `steps=null` and `logs_url=null`; no compiler or test output is available. This is not a successful verification and does not establish a source-level failure.
