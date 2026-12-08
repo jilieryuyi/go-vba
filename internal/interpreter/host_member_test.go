@@ -4896,11 +4896,12 @@ func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferenc
 	if err != nil {
 		t.Fatalf("create indexed property object: %v", err)
 	}
-	if err := ctx.DeclareVariable("source", source); err != nil {
-		t.Fatal(err)
-	}
-	if err := ctx.Execute(parseStatementsForContext("source.Item(2) = 10")); err != nil {
-		t.Fatalf("initialize indexed property: %v", err)
+	sourceObject, err := source.Object()
+	if err != nil { t.Fatalf("get indexed property object: %v", err) }
+	root := &countingNestedMemberHost{members: map[string]runtime.Variant{"child": runtime.ObjectValue(sourceObject)}}
+	if err := ctx.DeclareVariable("root", runtime.ObjectValue(root)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("root.Child.Item(2) = 10")); err != nil {
+		t.Fatalf("initialize nested indexed property: %v", err)
 	}
 
 	host := &defaultMemberLValueHost{value: runtime.Long(96)}
@@ -4910,8 +4911,11 @@ func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferenc
 	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("result = obj(source.Item(2), source.Item(2), source.Item(3))")); err != nil {
-		t.Fatalf("pass aliased indexed property references to default member: %v", err)
+	if err := ctx.Execute(parseStatementsForContext("result = obj(root.Child.Item(2), root.Child.Item(2), root.Child.Item(3))")); err != nil {
+		t.Fatalf("pass nested aliased indexed property references to default member: %v", err)
+	}
+	if root.reads["child"] != 4 {
+		t.Fatalf("nested receiver getter reads before final verification = %d, want 4 (initialization plus three arguments)", root.reads["child"])
 	}
 	if len(host.namedIndices) != 3 {
 		t.Fatalf("Host received %d arguments, want 3", len(host.namedIndices))
@@ -4932,12 +4936,15 @@ func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferenc
 		t.Fatalf("different index unexpectedly aliases the first property: %q", third.ArgumentReferenceIdentity())
 	}
 
-	value, err := ctx.Evaluate(parseExpressionForContext("source.Item(2)"))
+	value, err := ctx.Evaluate(parseExpressionForContext("root.Child.Item(2)"))
 	if err != nil {
-		t.Fatalf("read indexed property after aliased ByRef writes: %v", err)
+		t.Fatalf("read nested indexed property after aliased ByRef writes: %v", err)
 	}
 	if got, valueErr := value.Int64(); valueErr != nil || got != 22 {
-		t.Fatalf("source.Item(2) after aliased and distinct-index Host writes = %v (%v), want 22", value, valueErr)
+		t.Fatalf("root.Child.Item(2) after aliased and distinct-index Host writes = %v (%v), want 22", value, valueErr)
+	}
+	if root.reads["child"] != 5 {
+		t.Fatalf("total nested receiver getter reads = %d, want 5 including final verification", root.reads["child"])
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
