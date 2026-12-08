@@ -39,6 +39,7 @@ const (
 	cleanupOwnerCloneRollback = "context:clone-rollback"
 	cleanupOwnerVariant = "context:variant"
 	cleanupOwnerLValue = "context:lvalue-snapshot"
+	cleanupOwnerEnvironmentLValue = "environment:lvalue-snapshot"
 )
 
 // trackCleanupObligation binds a retry callback to one stable dependency token.
