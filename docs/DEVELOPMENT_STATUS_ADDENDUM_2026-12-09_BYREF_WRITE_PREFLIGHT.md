@@ -34,3 +34,10 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 ## CI observation
 
 - Workflow run `48111892250` for runtime validator test commit `60df0cb6b78038c1bb31befe109b2bab98576628` also completed with both jobs failed and no step summaries. Earlier run `48110981168` and its retry showed the same no-step/runner-ID-0 pattern. Job logs are unavailable, so compilation and test results remain unverified; the repeated pattern points to a GitHub runner/workflow execution issue, but the exact cause is not confirmed.
+
+## Typed assignment failure and compensation coverage
+
+- Added `TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesTypedAssignmentFailure`.
+- The test sends two staged Automation Variant results to real Environment-backed Long variables: the first result is valid and the second is a nonnumeric BSTR. The first write is applied, the second fails through the normal VBA assignment conversion path, and the runtime compensates both attempted destinations in reverse order.
+- The test asserts both original Long values are restored and the set reports `write_back_failed` with zero pending compensations.
+- This covers an actual Environment assignment-conversion failure, not merely a synthetic DispatchReference stub failure.
