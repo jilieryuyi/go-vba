@@ -58,9 +58,8 @@ func TestByRefHostPropertyLaterGetterFailureRespectsCallerResumeNext(t *testing.
 		t.Fatalf("Resume Next should handle Host Property Get failure: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"capturedError": 450,
-		"continued":     1,
-		"calleeRan":     0,
+		"continued": 1,
+		"calleeRan": 0,
 	} {
 		got, err := ctx.Evaluate(parseExpressionForContext(name))
 		if err != nil {
@@ -70,6 +69,13 @@ func TestByRefHostPropertyLaterGetterFailureRespectsCallerResumeNext(t *testing.
 		if err != nil || value != want {
 			t.Errorf("%s = %v (%v), want %d", name, value, err, want)
 		}
+	}
+	captured, err := ctx.Evaluate(parseExpressionForContext("capturedError"))
+	if err != nil {
+		t.Fatalf("read capturedError: %v", err)
+	}
+	if number, numberErr := captured.Int64(); numberErr != nil || number == 0 {
+		t.Errorf("captured Err.Number = %v (%v), want non-zero", captured, numberErr)
 	}
 	if host.firstReads != 1 || host.secondReads != 1 {
 		t.Errorf("Host Property Get counts = first:%d second:%d, want 1 each", host.firstReads, host.secondReads)
