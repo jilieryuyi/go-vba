@@ -35,3 +35,20 @@ The test and this record are committed. The available GitHub Actions run for the
 ### CI observation after the test commit
 
 GitHub Actions run 17449 for commit ad0e3856e933ad669f2ab2859425464510c68dae completed with failure in both the Linux and Windows jobs. The job API returned no step summaries, the artifact list was empty, and the job-log download endpoint returned 404. The failure therefore remains unlocalized; it is not evidence that this test passed or that a specific Go assertion failed. The later documentation commits have no associated run in the workflow-run lookup. CI diagnostics must be restored before treating this branch as validated.
+
+## Phase-boundary enforcement
+
+The teardown implementation now checks for newly pending work immediately after each late cleanup batch:
+
+- Clone cleanup stops the pass if Host lease, enumerator, transaction, or Clone work remains.
+- Variant cleanup additionally treats newly pending Variant work as a barrier.
+- Frame cleanup additionally treats newly pending Frame work as a barrier.
+- LValue cleanup checks the complete context cleanup queue set.
+
+This prevents a callback from registering an earlier-phase obligation and allowing the current pass to continue through dependent later phases. Forward handoffs to a later phase may still be processed in the same pass; back-edges and same-phase re-enqueues are deferred to the next Close.
+
+Added a regression test in context_cleanup_queue_handoff_test.go: a pending procedure Frame owns an object whose Release callback registers a Host lease cleanup. The first Close must return ErrHostCleanupPending without marking the context closed; the second Close drains the Host lease and completes teardown.
+
+## Validation note
+
+The implementation and regression test are committed, but no successful CI result has been confirmed for these commits. Prior Actions runs reported failed Linux and Windows jobs without accessible step details or logs. Do not infer test success from commit creation.
