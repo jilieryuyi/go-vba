@@ -26,3 +26,10 @@ This is a VBA language-runtime correction only. It does not introduce Office obj
 - Both Go 1.23 test and Windows Native Automation jobs are marked failed by GitHub Actions.
 - The Jobs API returned neither step details nor log URLs; the run published no actionable diagnostic in the available response. The failure cause is unknown, so this must not be represented as a source-level test failure or a passing test run.
 - Local `gofmt` / `go test` execution has not been completed in this environment. Validation remains pending.
+
+
+# Array-bound return-width hardening
+
+The runtime stores array subscripts as signed 64-bit values, while VBA `LBound` and `UBound` expose a `Long` result. The interpreter previously cast the internal bound directly to `int32`, silently wrapping out-of-range values. The implementation now checks the signed 32-bit range and returns the runtime overflow error instead of a corrupted bound. Regression tests cover lower and upper bounds above and below the VBA `Long` range.
+
+This preserves the wider internal index representation needed by host arrays while enforcing the VBA intrinsic's declared return width at the language boundary.
