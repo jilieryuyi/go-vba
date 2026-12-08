@@ -8,3 +8,4 @@
 - This test was committed through the GitHub API and has not been compiled or executed. No passing result is claimed.
 - Next: run this test on an allocated Go 1.23 runner; then inspect whether a failing Host Property Put leaves the reference usable for a later call, and verify error/alias semantics against a real Automation host.
 - CI run #16168 (`48026164627`) completed as failure, but both Linux and Windows jobs exposed zero steps and no logs. No compile or test outcome can be inferred.
+- Follow-up commit `5b1b7de267b0207aad63812d38c77283ce85324b` adds a second independent invocation after the injected first-call Property Put failure; the second call must succeed and publish 99. Actions run #16174 (`48026316072`) also failed before any job steps/logs were exposed on both Linux and Windows. The regression remains unverified.
