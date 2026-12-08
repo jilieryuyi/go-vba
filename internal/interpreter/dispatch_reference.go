@@ -111,6 +111,15 @@ func (r *environmentDispatchReference) DispatchReferenceWriteBatchIdentity() any
 	return r.cell.ownerEnvironment
 }
 
+// DispatchReferenceWriteBatchOrder provides a process-local total order for
+// acquiring multiple Environment locks in a cross-domain ByRef transaction.
+func (r *environmentDispatchReference) DispatchReferenceWriteBatchOrder() uint64 {
+	if r == nil || r.cell == nil || r.cell.ownerEnvironment == nil {
+		return 0
+	}
+	return r.cell.ownerEnvironment.dispatchOrder
+}
+
 func (r *environmentDispatchReference) BeginDispatchReferenceWriteBatch(references []runtime.DispatchReference) (runtime.DispatchReferenceWriteBatchLease, error) {
 	owner, err := r.owner()
 	if err != nil {
