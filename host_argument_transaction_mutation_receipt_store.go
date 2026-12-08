@@ -272,7 +272,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 				return fmt.Errorf("govba: read concurrent receipt: %w", readErr)
 			}
 			if string(existing) == string(encoded) {
-				return nil
+				return s.syncRoot()
 			}
 			return ErrHostArgumentTransactionMutationReceiptConflict
 		}
@@ -281,11 +281,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	// Once the link is published, complete the durability step even if the
 	// caller's context is cancelled. A cancellation after publication is
 	// ambiguous to the caller, so it must reload before retrying.
-	syncDirectory := s.syncDirectory
-	if syncDirectory == nil {
-		syncDirectory = syncHostArgumentTransactionReceiptDirectory
-	}
-	if err := syncDirectory(s.root); err != nil {
+	if err := s.syncRoot(); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -311,4 +307,13 @@ func syncHostArgumentTransactionReceiptDirectory(root string) error {
 		return fmt.Errorf("govba: close receipt directory: %w", closeErr)
 	}
 	return nil
+}
+
+
+func (s *FileHostArgumentTransactionMutationReceiptStore) syncRoot() error {
+	syncDirectory := s.syncDirectory
+	if syncDirectory == nil {
+		syncDirectory = syncHostArgumentTransactionReceiptDirectory
+	}
+	return syncDirectory(s.root)
 }
