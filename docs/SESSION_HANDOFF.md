@@ -1951,3 +1951,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added regression coverage for consumer scalar/array fields, correct dependency edges, and an imported UDT whose field refers to a second project through its own alias namespace.
 - Commits: `73ceed8`, `a68452d`, `6dc348c`, `06033e3`, `3551f60`; devlog `d666e7a393334d833fefdb171dd0f44e1c9f425f`.
 - Validation not run locally; no build/test success is claimed.
+
+
+## CI refresh — qualified UDT field identity (2026-12-08)
+
+- Actions run #16880 (ID `48093094704`) for production commit `73ceed8aef620be9a8fef979004629bb81f6e2fe` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs again returned `steps=null` and `logs_url=null`; there is no diagnostic output and no confirmation that compilation or tests started.
+- Do not infer a source-level failure or claim validation passed. Local validation remains unavailable.
