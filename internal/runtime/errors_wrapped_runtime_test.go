@@ -95,3 +95,61 @@ func TestMapErrorPrefersPrimaryRuntimeErrorOverJoinedCleanupHostError(t *testing
 		t.Fatalf("cleanup HostError should remain inspectable: got %#v", gotHost)
 	}
 }
+
+
+func TestMapErrorKeepsPrimaryRuntimeErrorAcrossMultipleNestedCleanupErrors(t *testing.T) {
+	primaryCause := errors.New("VBA calculation failed")
+	rollbackCause := errors.New("Host Rollback failed")
+	closeCause := errors.New("Host Close failed")
+	primary := &RuntimeError{
+		Number: 6,
+		Description: "Overflow",
+		Source: "Module.Calculate",
+		Cause: primaryCause,
+	}
+	rollback := &HostError{
+		Number: 91,
+		Description: "rollback cleanup failure",
+		Source: "Office.Transaction.Rollback",
+		Cause: rollbackCause,
+	}
+	closeFailure := &HostError{
+		Number: 440,
+		Description: "close cleanup failure",
+		Source: "Office.Transaction.Close",
+		Cause: closeCause,
+	}
+
+	// Exercise both a non-comparable error value and nested joined cleanup
+	// branches before mapping the primary VBA error.
+	outer := nonComparableRuntimeWrapper{"adapter", "dispatch"}
+	err := fmt.Errorf("transaction boundary: %w", errors.Join(
+		outer,
+		fmt.Errorf("primary invocation: %w", primary),
+		errors.Join(rollback, closeFailure),
+	))
+	mapped := MapError(err)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != primary.Number || mapped.Description != primary.Description ||
+		mapped.Source != primary.Source {
+		t.Fatalf("mapped metadata = %#v; want primary RuntimeError metadata", mapped)
+	}
+	for _, cause := range []error{primary, primaryCause, rollback, rollbackCause, closeFailure, closeCause, outer} {
+		if !errors.Is(mapped, cause) {
+			t.Errorf("mapped error chain lost cause %v", cause)
+		}
+	}
+	var gotRollback, gotClose *HostError
+	if !errors.As(mapped, &gotRollback) || gotRollback.Source != rollback.Source {
+		t.Errorf("Rollback HostError not discoverable: %#v", gotRollback)
+	}
+	if !errors.As(mapped, &gotClose) || gotClose.Source != rollback.Source {
+		// errors.As returns the first HostError; the Close error must still be
+		// reachable through the joined cause tree, not as the first match.
+		if !errors.Is(mapped, closeCause) {
+			t.Errorf("Close cleanup cause not discoverable: %#v", gotClose)
+		}
+	}
+}
