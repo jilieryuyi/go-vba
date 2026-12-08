@@ -147,3 +147,12 @@
 - Test commit: `68ef21807f12e47a9cc7b992c949cba040cc7bf7`; devlog commit: `63277087044059e14fc629b57666bd0a141088d3`.
 - No tests were executed; CI status must be checked before claiming validation.
 - Next: inspect native property-put DISPPARAMS construction at the syscall boundary and verify `DISPID_PROPERTYPUT`, value-slot placement, and puArgErr=0 metadata. Then inspect EXCEPINFO deferred-fill/cleanup behavior in the same failure path.
+
+## Latest continuation — native Property Put puArgErr mapping
+
+- Added Windows/amd64 integration test `TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr`.
+- It inspects actual native DISPPARAMS at the syscall seam, including the `DISPID_PROPERTYPUT` named slot and the assigned BSTR at `rgvarg[0]`, then verifies `puArgErr=0` is mapped to the property value.
+- Test commit: `e4d9215a0d3397a70a4c97616305d4a59dc67489`; devlog commit: `bf3bf4516ab9f18ed73a9a3cf3f03e57a186135f`.
+- The preceding native positional/named test's workflow run `47959097997` failed on both jobs; GitHub did not retain downloadable job logs (BlobNotFound), so this remains an infrastructure/diagnostic gap rather than evidence of a source-level failure.
+- No tests have been executed or claimed passing.
+- Next: inspect and test native EXCEPINFO deferred-fill behavior and cleanup on DISP_E_EXCEPTION, including partial BSTR population, callback failure, and preserving the primary Invoke HRESULT/metadata while releasing every allocated BSTR.
