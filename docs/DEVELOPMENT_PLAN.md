@@ -6086,3 +6086,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Specify and implement safe stale-Prepared recovery without blindly re-executing VBA.
 - [ ] Add cross-process writer locking or an explicit single-writer ownership contract for WAL-backed registry operations.
 - [ ] Run focused/full Go 1.23 tests, race, vet, and Windows native Automation with actionable runner diagnostics.
+
+## 2026-12-08 continuation — Prepared reservation crash boundary
+
+- [x] Add a subprocess crash test immediately after durable Prepared reservation and before VBA staging or payload persistence.
+- [x] Verify a fresh process observes Prepared with no commit decision.
+- [x] Verify commit-decision recovery refuses stale Prepared and never invokes the Host publisher.
+- [x] Verify duplicate Execute does not invoke Stage for the recovered Prepared operation.
+- [ ] Define an explicit operator/adapter reconciliation API for stale Prepared records; keep automatic replay disabled until side-effect absence is authoritative.
+- [ ] Add cross-process writer locking or document/enforce exclusive WAL writer ownership at the process boundary.
+- [ ] Restore actionable CI diagnostics and run Go 1.23 Linux/Windows validation.
