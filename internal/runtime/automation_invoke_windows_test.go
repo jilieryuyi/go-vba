@@ -1125,3 +1125,86 @@ func TestCopyNativeEXCEPINFOPreservesReadableFieldsWhenOneBSTRFails(t *testing.T
 	}
 }
 
+
+
+func TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS(t *testing.T) {
+	originalInvoke := nativeAutomationInvokeSyscallN
+	defer func() { nativeAutomationInvokeSyscallN = originalInvoke }()
+
+	allocate := func(value string) uintptr {
+		native, err := AllocNativeAutomationBSTR(NewAutomationBSTR(value))
+		if err != nil { t.Fatal(err) }
+		pointer, err := native.TransferToVariant()
+		if err != nil { t.Fatal(err) }
+		return pointer
+	}
+
+	request := DispatchRequest{
+		MemberName: "Update",
+		InvokeKind: DispatchInvokeMethod,
+		Arguments: []DispatchArgument{
+			{Name: "first", Value: Long(10)},
+			{Name: "namedValue", Value: Long(30), Named: true, Optional: true, Direction: "in"},
+			{Name: "second", Value: Long(20)},
+		},
+	}
+	parameters, err := BuildAutomationDispatchParameters(request, map[string]int32{"namedValue": 42})
+	if err != nil { t.Fatal(err) }
+	wantOrder := []string{"namedValue", "second", "first"}
+	if len(parameters.Arguments) != len(wantOrder) {
+		t.Fatalf("prepared argument count=%d want=%d", len(parameters.Arguments), len(wantOrder))
+	}
+	for i, want := range wantOrder {
+		if parameters.Arguments[i].Name != want {
+			t.Fatalf("prepared rgvarg[%d]=%q want=%q", i, parameters.Arguments[i].Name, want)
+		}
+	}
+
+	const rawIndex = uint32(1)
+	nativeAutomationInvokeSyscallN = func(_ uintptr, args ...uintptr) (uintptr, uintptr, syscall.Errno) {
+		if len(args) != 9 { t.Fatalf("Invoke argument count=%d want=9", len(args)) }
+		// The actual native DISPPARAMS pointer is args[5]. Verify the argument
+		// and named-DISPID counts at the ABI boundary before reporting puArgErr.
+		dispparams := (*nativeDISPPARAMSLayout)(unsafe.Pointer(args[5]))
+		if dispparams.cArgs != 3 || dispparams.cNamedArgs != 1 {
+			t.Fatalf("native DISPPARAMS counts args=%d named=%d", dispparams.cArgs, dispparams.cNamedArgs)
+		}
+		if got := *(*int32)(unsafe.Pointer(dispparams.rgdispidNamedArgs)); got != 42 {
+			t.Fatalf("native named DISPID=%d want=42", got)
+		}
+		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
+		exception.scode = int32(uint32(0x80020005))
+		exception.bstrSource = allocate("Fixture.Dispatch")
+		exception.bstrDescription = allocate("second argument rejected")
+		*(*uint32)(unsafe.Pointer(args[8])) = rawIndex
+		return uintptr(uint32(0x80020005)), 0, 0
+	}
+
+	var vtable [7]uintptr
+	vtable[6] = 0x1234
+	dispatchObject := [1]uintptr{uintptr(unsafe.Pointer(&vtable[0]))}
+	dispatch := uintptr(unsafe.Pointer(&dispatchObject[0]))
+	var scope AutomationResourceScope
+	_, invokeErr := InvokeNativeAutomationDispatch(dispatch, AutomationInvokeCall{
+		DISPID: 19, Flags: AutomationDispatchMethod,
+		Parameters: parameters,
+	}, &scope)
+	if invokeErr == nil { t.Fatal("Invoke unexpectedly succeeded") }
+
+	var automationError *AutomationExceptionError
+	if !errors.As(invokeErr, &automationError) {
+		t.Fatalf("error chain does not expose AutomationExceptionError: %v", invokeErr)
+	}
+	detail := automationError.Info.ArgumentDetail
+	if detail == nil {
+		t.Fatalf("native Invoke did not enrich puArgErr metadata: %#v", automationError.Info)
+	}
+	if detail.RawIndex != rawIndex || detail.Name != "second" || detail.Named ||
+		detail.PropertyValue || detail.Direction != "" {
+		t.Fatalf("native puArgErr detail=%#v; want raw index %d mapped to positional second argument", detail, rawIndex)
+	}
+	if got, want := FormatAutomationArgumentError(invokeErr), "raw rgvarg index 1 (parameter \\"second\\")"; got != want {
+		t.Fatalf("native argument diagnostic=%q want=%q", got, want)
+	}
+	if err := scope.Close(); err != nil { t.Fatalf("close native Invoke scope: %v", err) }
+}
