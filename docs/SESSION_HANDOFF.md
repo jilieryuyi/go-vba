@@ -2480,3 +2480,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Workflow run `48124081238` reports both Go 1.23 jobs as failed, but the job records have `steps=null` and `logs_url=null`.
 - No Go compiler/test output is available; the implementation and regression tests remain unverified by CI. Do not infer a source failure or a pass from this run.
+
+
+## P10-8 continuation — recovery lease acquisition failure (2026-12-09)
+
+- Important follow-up to P10-7: if initial recovery lease acquisition fails, the retained task now stores the capability itself and must reacquire successfully before a later restore write. No Host restore write is attempted while that optional lease is unavailable.
+- Added `acquire_error` failure kind; exported both acquisition/release failure-kind constants publicly.
+- Retry panic handling preserves phase-specific state: acquire panic => acquire_error; write panic => panic; release panic => release_error. A release panic leaves `restoreCompleted=true` and therefore cannot cause duplicate restore writes on retry.
+- Added acquisition-failure/no-write/reacquisition regression coverage and extended the end-to-end ByRef writeback test.
+- Commits: `6d202d2`, `b7115ff`, `9833214`.
+- Inspect workflow run `48125377388`; if job steps/logs are absent, record as unverified, not pass/fail diagnosis.
