@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestPublicSessionRegistersAndInvokesClassObject(t *testing.T) {
@@ -186,7 +188,7 @@ func TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads(t *testing.
 	object := &testPublicHostObject{value: 40}
 	adapter := &publicHostAdapter{object: object}
 
-	value, updated, err := adapter.ReadMemberWithNamedArguments("Item", []interpreter.HostCallArgument{{Name: "Index", Value: Long(2).inner}})
+	value, updated, err := adapter.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{{Name: "Index", Value: Long(2).inner}})
 	if err != nil { t.Fatalf("parameterized property read: %v", err) }
 	if got, err := value.Int64(); err != nil || got != 42 { t.Fatalf("Item(Index:=2) = %d, err=%v; want 42", got, err) }
 	if len(updated) != 1 || updated[0].Name != "Index" { t.Fatalf("updated arguments = %#v; want original named argument", updated) }
@@ -199,7 +201,7 @@ func TestPublicHostAdapterSupportsOptionalNamedArgumentPropertyReads(t *testing.
 func TestPublicHostAdapterRejectsNamedGetterArgumentsWithoutCapability(t *testing.T) {
 	object := legacyPublicHostObject{HostObject: &testPublicHostObject{value: 7}}
 	adapter := &publicHostAdapter{object: object}
-	_, _, err := adapter.ReadMemberWithNamedArguments("Value", []interpreter.HostCallArgument{{Value: Long(1).inner}})
+	_, _, err := adapter.ReadMemberWithNamedArguments("Value", []runtime.NamedArgument{{Value: Long(1).inner}})
 	if !errors.Is(err, ErrHostMemberNamedArgumentsUnsupported) {
 		t.Fatalf("named getter error = %v; want ErrHostMemberNamedArgumentsUnsupported", err)
 	}
