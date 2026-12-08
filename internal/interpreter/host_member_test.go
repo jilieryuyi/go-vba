@@ -3116,6 +3116,18 @@ func TestParsedHostDefaultMemberNamedPropertyLetPreservesArgumentNamesAndOrder(t
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
 
+func TestParsedHostDefaultMemberNamedPropertySetPreservesArgumentNamesAndOrder(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Nothing()}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("Set obj(column:=2, row:=3) = Nothing")); err != nil { t.Fatal(err) }
+	if host.getCalls != 1 || host.setCalls != 1 { t.Fatalf("default named Get/Set calls = %d/%d, want 1/1", host.getCalls, host.setCalls) }
+	if len(host.namedIndices) != 2 || host.namedIndices[0].Name != "column" || host.namedIndices[1].Name != "row" { t.Fatalf("named default Set arguments = %#v", host.namedIndices) }
+	if host.value.Kind() != runtime.NothingKind { t.Fatalf("default Set value kind = %s, want Nothing", host.value.Kind()) }
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
+}
+
 func TestParsedHostDefaultMemberPropertyLet(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(1)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
