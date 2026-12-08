@@ -1,3 +1,14 @@
+## Latest continuation — returned-error unwind for forwarded indexed Property ByRef
+
+- Added `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` to `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
+- It mirrors the existing panic-unwind fixture but the deepest callee mutates the forwarded indexed Property Get ByRef target and returns a normal error from `FailNow`.
+- Assertions check `errors.Is` on the original error, restoration of root environment/call frames, preservation of the transient snapshot Release obligation after unwind, `Context.Close` retry behavior, and balanced final object-reference counts.
+- Commits: `d22b8ed5` (initial test), `b0d13bc6` (fixture correction), `ae6c9845` (devlog).
+- Validation: not executed locally; do not claim gofmt, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: inspect whether the test's injected `failCloneID` reliably selects the retained l-value snapshot under the returned-error path; run focused tests on an actual Go runner when actionable CI logs are available. If sound, extend to an error handled by `On Error Resume Next` in the caller while still verifying no frame or lease is leaked.
+
+---
+
 ## CI result — indexed Property ByRef lease forwarding
 
 - Workflow #15940 for test commit `7e989516` completed with failures in both Go 1.23 and Windows native Automation jobs.
