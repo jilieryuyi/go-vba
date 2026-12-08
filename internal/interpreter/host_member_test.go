@@ -79,6 +79,20 @@ func (o *testHostObject) HostMemberRevision(name string) (uint64, error) {
 	return o.revisions[strings.ToLower(name)], nil
 }
 
+func (o *testHostObject) HostMemberLocationSnapshot(name string, arguments []runtime.NamedArgument) (runtime.Variant, uint64, error) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	key := strings.ToLower(name)
+	for _, argument := range arguments {
+		value, err := argument.Value.Int64()
+		if err != nil { return runtime.Variant{}, 0, err }
+		key += "|" + strings.ToLower(argument.Name) + "=" + fmt.Sprint(value)
+	}
+	value, ok := o.members[key]
+	if !ok { return runtime.Variant{}, o.revisions[key], fmt.Errorf("unknown host member location %s", key) }
+	return value.Clone(), o.revisions[key], nil
+}
+
 func (o *testHostObject) SetMember(name string, value runtime.Variant) error {
 	if value.Kind() != runtime.ObjectKind && value.Kind() != runtime.NothingKind {
 		return fmt.Errorf("Set requires object reference")
