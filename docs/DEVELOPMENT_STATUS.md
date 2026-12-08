@@ -1,3 +1,12 @@
+## 2026-12-08 latest CI — read-only lookup bridge
+
+- Latest code commit checked: `49e30c7921cec992b8aa062a6b7e0eed16cca67b`.
+- Workflow run `47980588302` (#15512) completed with Go 1.23 and Windows Native Automation jobs failed.
+- Both job responses have `steps: []` and `logs_url: null`; job-log retrieval is unavailable. The cause remains undiagnosed.
+- No local gofmt/test/race/vet execution is confirmed.
+
+---
+
 ## 2026-12-08 validation update — read-only lookup
 
 - Latest code test commit: `84c30f0d490c06b1c8edb321f1a409ad44d6cbdb`.
