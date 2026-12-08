@@ -60,6 +60,7 @@ type HostArgumentTransactionRegistryWAL struct {
 	snapshotV2 bool
 	snapshotV2Payload hostArgumentTransactionRegistryWALSnapshotV2Payload
 	compactCheckpointEnabled bool
+	writerLease *hostArgumentTransactionWALWriterLease
 	historyAvailable bool
 	currentRecords map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord
 	loaded bool
@@ -91,6 +92,16 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 	if err != nil {
 		return nil, fmt.Errorf("govba: canonicalize transaction WAL path: %w", err)
 	}
+	lease, err := acquireHostArgumentTransactionWALWriterLease(absolute)
+	if err != nil {
+		return nil, err
+	}
+	leaseOwned := true
+	defer func() {
+		if leaseOwned {
+			_ = releaseHostArgumentTransactionWALWriterLease(absolute, lease)
+		}
+	}()
 	lock := hostArgumentTransactionFileLock(absolute)
 	lock.Lock()
 	defer lock.Unlock()
@@ -102,11 +113,12 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 		_ = file.Close()
 		return nil, fmt.Errorf("govba: set transaction WAL permissions: %w", err)
 	}
-	wal := &HostArgumentTransactionRegistryWAL{path:absolute, file:file, lock:lock}
+	wal := &HostArgumentTransactionRegistryWAL{path:absolute, file:file, lock:lock, writerLease:lease}
 	if err := wal.refreshFromDiskIfChanged(); err != nil {
 		_ = file.Close()
 		return nil, err
 	}
+	leaseOwned = false
 	return wal, nil
 }
 
@@ -216,7 +228,13 @@ func (w *HostArgumentTransactionRegistryWAL) Close() error {
 		return nil
 	}
 	w.closed = true
-	return w.file.Close()
+	fileErr := w.file.Close()
+	leaseErr := releaseHostArgumentTransactionWALWriterLease(w.path, w.writerLease)
+	w.writerLease = nil
+	if fileErr != nil {
+		return fileErr
+	}
+	return leaseErr
 }
 
 // refreshFromDiskIfChanged keeps the in-memory history and current-state
