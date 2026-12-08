@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — Host array transaction compensation
+
+- Added multi-target Host array transaction tests for both `ReDim` and `Erase`.
+- Injected a failure on the second Host property write and verified the first property's successful write is compensated in reverse order.
+- Added rollback-failure cases and asserted that both the original commit error and compensation error remain discoverable with `errors.Is`.
+- Test commit: `a36eda44257e492e136445f54d9248f7df39eba1`.
+- Validation remains blocked: latest GitHub Actions jobs expose no steps or logs; no Go test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — End-to-end Host array target alias tests
 
 - Added interpreter execution tests for duplicate ordinary Host member targets in both `ReDim` and `Erase`.
