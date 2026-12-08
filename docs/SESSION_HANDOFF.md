@@ -1,3 +1,13 @@
+## P10-3 continuation — Host storage identity callback panic containment (2026-12-09)
+
+- Added `safeHostObjectIdentity` in `internal/interpreter/external_registry.go` so a panic from a non-comparable Host receiver's `HostObjectIdentity()` callback cannot unwind interpreter l-value identity resolution.
+- A missing, empty, or panicking identity provider returns no shared identity. This deliberately avoids inventing an alias key; such receivers retain the existing fallback behavior and are not claimed to have cross-wrapper aliasing.
+- Added `TestExternalPropertyReferenceIdentityContainsHostIdentityPanic` in `internal/interpreter/host_member_storage_identity_test.go`.
+- Commits: implementation `d57c245`; regression test `035b416`.
+- Validation pending. No test or race-detector pass is claimed.
+
+---
+
 ## P10-3 follow-up — cross-set test signal ordering correction (2026-12-09)
 
 - Corrected the strengthened cross-set regression to consume the first provider-attempt signal as well as the first successful-acquisition signal before launching set two. This ensures the subsequent attempt signal unambiguously belongs to set two.
