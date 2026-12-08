@@ -1,3 +1,14 @@
+## Latest continuation — nested Property Let/Set ByRef Resume Next forwarding
+
+- Extended `TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext` so Property Let and Property Set each forward both ByRef arguments through an intermediate standard-module procedure before mutation and error.
+- Let forwarding mutates index and Variant value, then raises 781; Set forwarding mutates index and replaces the caller object slot with Nothing, then raises 782.
+- Caller `On Error Resume Next` assertions still verify Err.Number, continuation, visible ByRef writes, final Err metadata, and restored frames.
+- Test commit: `113132675f06372c72e1f6a0e198e7886806f1b7`; devlog commit: `4eb17830787319122e59b591acea5baa995651e4`.
+- Validation remains unverified: no local Go run; Actions jobs have `runner_id: 0` and no steps.
+- Next: add duplicate-alias nested forwarding failure coverage if supported by existing argument binding, and diagnose runner allocation failure.
+
+---
+
 ## Latest continuation — Resume Next cleanup assertion placement correction
 
 - Review found the prior cleanup-isolation assertion had matched the first identical `Context.Close` block and landed in the panic test, where the returned-error sentinel assertion was vacuous.
