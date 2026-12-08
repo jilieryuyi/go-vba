@@ -18192,3 +18192,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `24dfac90edf0391f418821ca31ad55878ce5bf79`.
 - This specifically covers the CallExpression/member-receiver branch added in implementation commit `69ef21648a509230a029c87a913e1b44194a10a1`; the earlier `records(0).Value` regression covered the simpler MemberExpression route.
 - Test execution is not yet confirmed. Do not claim gofmt, build, tests, race, vet, or Windows Automation passed until a functioning runner reports results.
+
+
+## 2026-12-09 continuation — Multidimensional nested UDT array ByRef
+
+- Added `TestHostDefaultMemberByRefFromMultidimensionalNestedUDTArrayField` in `internal/interpreter/host_member_test.go`.
+- Covers a two-dimensional UDT parent array with bounds `1 To 2, -1 To 0`, a nested dynamic array field with negative bounds, and a Host default-member mutation of `records(2, 0).Items(-2)`.
+- Test commit: `86f1d9bf10d68288ac26b1c56d252a550135e083`.
+- This is test coverage only; no production implementation change was required in this batch. Execution remains unverified pending a functioning Go 1.23 runner.
