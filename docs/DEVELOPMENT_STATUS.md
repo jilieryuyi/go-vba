@@ -18086,3 +18086,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Asserts no replay (exactly one Host apply attempt/effect), Host remains ExpectedAfter, and reopened durable receipt converges to Applied at successor Epoch 2.
 - Devlog: `docs/DEVLOG_2026-12-08_HOST_EFFECT_RECEIPT_REOPEN_RECOVERY.md`.
 - Go formatting/test execution remains pending functioning CI runners.
+
+
+## 2026-12-08 — Pre-effect recovery and terminal Conflict policy
+
+- Added `TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted`: successor owner reopens Applying receipt, observes ExpectedBefore, performs exactly one fenced Host effect, and persists Applied at successor epoch.
+- Added `TestTerminalConflictReceiptIsNotSilentlyReopenedBySuccessor`: higher epoch preserves terminal Conflict and does not attempt Host writes.
+- Clarified executor semantics: Applied is successful terminal evidence; Conflict is fail-closed terminal evidence requiring explicit operator/domain repair, not automatic reset by a successor.
+- Devlog: `docs/DEVLOG_2026-12-08_PRE_EFFECT_RECOVERY_AND_TERMINAL_CONFLICT.md`.
+- Existing unknown-outcome reconciliation test remains the focused coverage for uncertain Host apply outcomes. Combined WAL + manifest + receipt reconstruction is still outstanding.
+- CI/local Go test validation pending.
