@@ -3271,3 +3271,94 @@ func TestParsedHostDefaultMemberPropertySetRejectsUnknownNoErrorOutcome(t *testi
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatal(err) }
 }
+
+
+type multiNamedIndexedByRefHost struct {
+	value runtime.Variant
+	gets int
+	puts int
+	mutations int
+	indices [][]runtime.DispatchArgument
+	sharedIdentity bool
+}
+
+func (*multiNamedIndexedByRefHost) VBATypeName() string { return "IMultiNamedIndexedByRefHost" }
+
+func (host *multiNamedIndexedByRefHost) InvokeDispatch(request runtime.DispatchRequest) (runtime.Variant, error) {
+	switch strings.ToLower(request.MemberName) {
+	case "cell":
+		switch request.InvokeKind {
+		case runtime.DispatchInvokePropertyGet:
+			host.gets++
+			if len(request.Arguments) != 2 { return runtime.Variant{}, fmt.Errorf("Cell Get arguments = %d, want 2", len(request.Arguments)) }
+			host.indices = append(host.indices, append([]runtime.DispatchArgument(nil), request.Arguments...))
+			return host.value.Clone(), nil
+		case runtime.DispatchInvokePropertyPut:
+			host.puts++
+			if len(request.Arguments) != 3 { return runtime.Variant{}, fmt.Errorf("Cell Put arguments = %d, want 3", len(request.Arguments)) }
+			host.indices = append(host.indices, append([]runtime.DispatchArgument(nil), request.Arguments[:2]...))
+			host.value = request.Arguments[2].Value.Clone()
+			return runtime.Empty(), nil
+		}
+	case "mutate":
+		host.mutations++
+		if len(request.Arguments) != 2 || request.Arguments[0].Reference == nil || request.Arguments[1].Reference == nil {
+			return runtime.Variant{}, fmt.Errorf("Mutate requires two live ByRef references")
+		}
+		first, firstOK := request.Arguments[0].Reference.(runtime.DispatchReferenceIdentity)
+		second, secondOK := request.Arguments[1].Reference.(runtime.DispatchReferenceIdentity)
+		host.sharedIdentity = firstOK && secondOK && first.DispatchReferenceIdentity() == second.DispatchReferenceIdentity()
+		if err := request.Arguments[0].Reference.Write(runtime.Long(41)); err != nil { return runtime.Variant{}, err }
+		observed, err := request.Arguments[1].Reference.Read()
+		if err != nil { return runtime.Variant{}, err }
+		if got, valueErr := observed.Int64(); valueErr != nil || got != 41 {
+			return runtime.Variant{}, fmt.Errorf("second alias observed %v (%v), want 41", observed, valueErr)
+		}
+		return runtime.Empty(), request.Arguments[1].Reference.Write(runtime.Long(42))
+	}
+	return runtime.Variant{}, fmt.Errorf("unsupported dispatch %s %s", request.MemberName, request.InvokeKind)
+}
+
+func TestRegisteredExternalMultiNamedIndexedPropertyByRefAliasesShareStorage(t *testing.T) {
+	host := &multiNamedIndexedByRefHost{value: runtime.Long(10)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{MULTI-NAMED-INDEXED-BYREF}", Version: "1.0", LCID: "0"},
+		Name: "MultiNamedIndexedByRef",
+		Types: []typelib.Type{{Name: "IMultiNamedIndexedByRefHost", Kind: typelib.KindDispatch, Members: []typelib.Member{
+			{Name: "Cell", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyGet, Parameters: []typelib.Parameter{
+				{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+			}},
+			{Name: "Cell", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPut, Parameters: []typelib.Parameter{
+				{Name: "row", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "column", Type: "Long", Direction: typelib.DirectionIn},
+				{Name: "rhs", Type: "Long", Direction: typelib.DirectionIn},
+			}},
+			{Name: "Mutate", Kind: typelib.MemberMethod, InvokeKind: typelib.InvokeMethod, Parameters: []typelib.Parameter{
+				{Name: "first", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+				{Name: "second", Type: "Long", Direction: typelib.DirectionInOut, ByReference: true},
+			}},
+		}}},
+	}
+	for i := range library.Types[0].Members {
+		member := &library.Types[0].Members[i]
+		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
+		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil { t.Fatalf("register %s: %v", member.Name, err) }
+	}
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	_, err := ctx.Evaluate(parseExpressionForContext("host.Mutate(host.Cell(column:=3, row:=2), host.Cell(row:=2, column:=3))"))
+	if err != nil { t.Fatalf("invoke multi-named indexed Host ByRef aliases: %v", err) }
+	if !host.sharedIdentity { t.Fatal("same named indexed Host property with reordered named arguments did not share ByRef identity") }
+	if host.gets != 2 || host.puts != 2 || host.mutations != 1 {
+		t.Fatalf("Host dispatch counts get=%d put=%d mutate=%d, want 2/2/1", host.gets, host.puts, host.mutations)
+	}
+	if got, valueErr := host.value.Int64(); valueErr != nil || got != 42 {
+		t.Fatalf("multi-named indexed Host property value = %v (%v), want 42", host.value, valueErr)
+	}
+	if len(host.indices) != 4 { t.Fatalf("captured index vectors = %d, want 4", len(host.indices)) }
+	for i, args := range host.indices {
+		if len(args) != 2 { t.Fatalf("index vector %d has %d args, want 2", i, len(args)) }
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
