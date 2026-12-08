@@ -17429,3 +17429,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Added `internal/interpreter/host_argument_lease_mixed_failure_retry_test.go` (commit `fd276e8c0d2e0e7d7f9dd8ddeca4194059bd01d8`). Three leases cover a normal successful release, an error-returning release, and a panic-throwing release in one batch. Assertions cover complete first-pass LIFO traversal, preservation of both failure causes, retry of only the failed leases, LIFO retry order, and idempotence after completion.
 - Test source is committed but has not been compiled or executed in this session.
+- CI for mixed-failure regression commit `fd276e8c0d2e0e7d7f9dd8ddeca4194059bd01d8`: Actions run #16201 (`48028486377`) completed with failure; both Go 1.23 and Windows Automation jobs expose no steps or logs. No source-level test result can be inferred.
+- Current checklist ratio: 1803/2892 = 62.34%; bookkeeping only, not VBA compatibility.
