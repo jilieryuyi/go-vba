@@ -1,3 +1,12 @@
+## Validation update — duplicate ByRef array destinations
+
+- Push workflow #15918 for devlog commit `937121e9` completed with failure in both Go 1.23 and Windows native Automation jobs.
+- GitHub returned no step summaries or log URLs, so the failure cause is unknown. It cannot be attributed to the new test without logs.
+- No local Go execution is confirmed; the regression remains unverified.
+- The handoff-only commit did not trigger a separate push workflow.
+
+---
+
 ## Latest continuation — duplicate ByRef aliases as multi-target array destinations
 
 - Added `TestDuplicateByRefArrayAliasesAreRejectedAtomically` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
