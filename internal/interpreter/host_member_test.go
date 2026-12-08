@@ -6155,3 +6155,58 @@ func TestHostClassByRefCompensationRetryContainsCallbackPanic(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+
+type blockingRecoveryReference struct {
+	entered chan struct{}
+	release chan struct{}
+	writeErr error
+}
+
+func (r *blockingRecoveryReference) Read() (runtime.Variant, error) {
+	return runtime.Long(1), nil
+}
+func (r *blockingRecoveryReference) Write(runtime.Variant) error {
+	close(r.entered)
+	<-r.release
+	return r.writeErr
+}
+func (r *blockingRecoveryReference) ArgumentReferenceIdentity() string { return "blocking-recovery" }
+
+func TestHostByRefRetryKeepsOlderFailuresAheadOfConcurrentEntries(t *testing.T) {
+	oldErr := errors.New("older restore still failing")
+	oldReference := &blockingRecoveryReference{
+		entered: make(chan struct{}), release: make(chan struct{}), writeErr: oldErr,
+	}
+	oldItem := &hostByRefRecovery{
+		argumentIndex: 1, reference: oldReference, original: runtime.Long(1),
+	}
+	newReference := &retryableHostByRefReference{
+		identity: "newer-recovery", value: runtime.Long(2),
+	}
+	newItem := &hostByRefRecovery{
+		argumentIndex: 2, reference: newReference, original: runtime.Long(2),
+	}
+	instance := &classInstance{pendingByRefRecovery: []*hostByRefRecovery{oldItem}}
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- instance.RetryHostByRefCompensation() }()
+	<-oldReference.entered
+
+	instance.byRefRecoveryMu.Lock()
+	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, newItem)
+	instance.byRefRecoveryMu.Unlock()
+	close(oldReference.release)
+
+	if err := <-retryDone; !errors.Is(err, oldErr) {
+		t.Fatalf("retry error = %v, want older restore error", err)
+	}
+	instance.byRefRecoveryMu.Lock()
+	defer instance.byRefRecoveryMu.Unlock()
+	if len(instance.pendingByRefRecovery) != 2 {
+		t.Fatalf("pending entries = %d, want 2", len(instance.pendingByRefRecovery))
+	}
+	if instance.pendingByRefRecovery[0] != oldItem || instance.pendingByRefRecovery[1] != newItem {
+		t.Fatalf("pending queue order = [%p, %p], want older entry %p before newer entry %p",
+			instance.pendingByRefRecovery[0], instance.pendingByRefRecovery[1], oldItem, newItem)
+	}
+}
