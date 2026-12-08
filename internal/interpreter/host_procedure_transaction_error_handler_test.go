@@ -1184,3 +1184,92 @@ func TestHostTransactionStageFailurePreservesArgumentAndCleanupDiagnostics(t *te
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionSecondByRefStageFailureReportsParameterAndDiscardsEarlierStage(t *testing.T) {
+	stageFailure := errors.New("adapter rejected second staged value")
+	rollbackFailure := errors.New("adapter rollback failed after partial staging")
+	closeFailure := errors.New("adapter close failed after partial staging")
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostTransactionSecondStageFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("MutateTwoValues", ast.SubProcedure, []*ast.Parameter{
+				{Name: "firstValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "secondValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "firstValue = firstValue + 1\nsecondValue = secondValue + 2"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{
+			"cell-A1": runtime.Long(10),
+			"cell-B1": runtime.Long(20),
+		},
+		stageErr: stageFailure,
+		stageErrAt: 2,
+		rollbackErr: rollbackFailure,
+		closeErr: closeFailure,
+	}
+	firstReference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"},
+	}
+	secondReference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: runtime.HostArgumentTransactionLocation{Identity: "cell-B1", Handle: "opaque:cell-B1"},
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionSecondStageFailure",
+		"MutateTwoValues",
+		[]HostCallArgument{
+			{Value: runtime.Empty(), Reference: firstReference},
+			{Value: runtime.Empty(), Reference: secondReference},
+		},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded after second Host Stage failed")
+	}
+	for _, cause := range []error{stageFailure, rollbackFailure, closeFailure} {
+		if !errors.Is(err, cause) {
+			t.Errorf("aggregate error %v lost cause %v", err, cause)
+		}
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.PrimaryError == nil || !errors.Is(outcome.PrimaryError, stageFailure) {
+		t.Errorf("primary error = %v, want second Stage failure", outcome.PrimaryError)
+	}
+	if !strings.Contains(outcome.PrimaryError.Error(), "argument 2") {
+		t.Errorf("primary error %q does not identify failing argument 2", outcome.PrimaryError)
+	}
+	if outcome.State != HostArgumentTransactionStateRollbackFailed ||
+		!outcome.RollbackAttempted || outcome.RollbackSucceeded ||
+		!errors.Is(outcome.RollbackError, rollbackFailure) ||
+		!outcome.CloseAttempted || outcome.CloseSucceeded ||
+		!errors.Is(outcome.CloseError, closeFailure) || outcome.CommitAttempted {
+		t.Errorf("transaction outcome = %#v; want failed Rollback/Close and no Commit", outcome)
+	}
+	if coordinator.stageCalls != 2 {
+		t.Errorf("Stage calls = %d, want 2 (first staged, second rejected)", coordinator.stageCalls)
+	}
+	for identity, want := range map[string]int64{"cell-A1": 10, "cell-B1": 20} {
+		if got, _ := coordinator.values[identity].Int64(); got != want {
+			t.Errorf("Host value %s = %d, want %d; staged values must not publish partially", identity, got, want)
+		}
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
+		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Errorf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
