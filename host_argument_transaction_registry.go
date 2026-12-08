@@ -33,7 +33,8 @@ var ErrHostArgumentTransactionAbortEvidenceRequired = errors.New("govba: authori
  // epochs lower than the operation's persisted high-water mark.
  type HostArgumentTransactionFencedOperationRegistry interface {
 	AdvanceFencingEpoch(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, fencingEpoch uint64) (HostArgumentTransactionResolution, error)
- 	CompareAndTransitionWithFencingEpoch(
+ 	ResolveUnknownHostArgumentTransactionAsAbortedWithFencingEpoch(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, evidence HostArgumentTransactionAbortEvidence, fencingEpoch uint64) (HostArgumentTransactionResolution, error)
+	CompareAndTransitionWithFencingEpoch(
  		domainIdentity string,
  		operationID HostArgumentTransactionOperationID,
  		requestFingerprint string,
@@ -185,9 +186,8 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransition(
 	if current.Fingerprint != requestFingerprint {
 		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
 	}
-	if current.State != expected {
-		return current, ErrHostArgumentTransactionStateConflict
-	}
+	if current.State != expected { return current, ErrHostArgumentTransactionStateConflict }
+	if current.RecoveryFencingEpoch > 0 { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	// CommitDecided is an irreversible publication decision. Preserve that
 	// fact across Unknown so later reconciliation cannot incorrectly abort it.
 	if current.State == HostArgumentTransactionResolutionCommitDecided {
@@ -229,7 +229,7 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) AdvanceFencingEpoch(dom
 	if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
 	current := currentRecord.resolution
 	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
-	if fencingEpoch < current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	if fencingEpoch == current.RecoveryFencingEpoch { return current, nil }
 	current.RecoveryFencingEpoch = fencingEpoch
 	currentRecord.resolution = current
@@ -268,6 +268,26 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) CompareAndTransitionWit
 	current.RecoveryFencingEpoch = fencingEpoch
 	currentRecord.resolution = current
 	r.operations[key] = currentRecord
+	return current, nil
+}
+
+
+func (r *MemoryHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgumentTransactionAsAbortedWithFencingEpoch(domainIdentity string, operationID HostArgumentTransactionOperationID, requestFingerprint string, evidence HostArgumentTransactionAbortEvidence, fencingEpoch uint64) (HostArgumentTransactionResolution, error) {
+	if fencingEpoch == 0 { return HostArgumentTransactionResolution{}, fmt.Errorf("%w: positive fencing epoch is required", ErrInvalidHostArgumentTransaction) }
+	if err := ValidateHostArgumentTransactionRecoveryRequest(domainIdentity, operationID, requestFingerprint); err != nil { return HostArgumentTransactionResolution{}, err }
+	if validateHostArgumentRecoveryText(evidence.Authority, "abort evidence authority", maxHostArgumentTransactionAbortAuthorityBytes) != nil || validateHostArgumentRecoveryText(evidence.Reference, "abort evidence reference", maxHostArgumentTransactionAbortReferenceBytes) != nil { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionAbortEvidenceRequired }
+	key := hostArgumentTransactionRegistryKey{domainIdentity: strings.TrimSpace(domainIdentity), operationID: operationID}
+	r.mu.Lock(); defer r.mu.Unlock()
+	record, ok := r.operations[key]; if !ok { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
+	current := record.resolution
+	if current.Fingerprint != requestFingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
+	if current.State != HostArgumentTransactionResolutionUnknown { return current, ErrHostArgumentTransactionStateConflict }
+	if fencingEpoch != current.RecoveryFencingEpoch { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	if current.CommitDecisionRecorded { return current, fmt.Errorf("%w: operation has an irreversible commit decision", ErrInvalidHostArgumentTransactionState) }
+	if current.AbortEvidenceAuthority != "" || current.AbortEvidenceReference != "" { return current, ErrHostArgumentTransactionStateConflict }
+	current.State = HostArgumentTransactionResolutionAborted
+	current.AbortEvidenceAuthority, current.AbortEvidenceReference = evidence.Authority, evidence.Reference
+	record.resolution = current; r.operations[key] = record
 	return current, nil
 }
 
@@ -325,9 +345,8 @@ func (r *MemoryHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgum
 	if current.Fingerprint != requestFingerprint {
 		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
 	}
-	if current.State != HostArgumentTransactionResolutionUnknown {
-		return current, ErrHostArgumentTransactionStateConflict
-	}
+	if current.State != HostArgumentTransactionResolutionUnknown { return current, ErrHostArgumentTransactionStateConflict }
+	if current.RecoveryFencingEpoch > 0 { return current, ErrHostArgumentTransactionMutationReceiptStaleEpoch }
 	if current.CommitDecisionRecorded {
 		return current, fmt.Errorf("%w: operation has an irreversible commit decision", ErrInvalidHostArgumentTransactionState)
 	}
