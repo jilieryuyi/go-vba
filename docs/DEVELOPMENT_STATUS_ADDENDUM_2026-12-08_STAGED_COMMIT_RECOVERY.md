@@ -11,12 +11,15 @@ Before publication it:
 4. Verifies that the payload mutation set exactly matches the manifest.
 5. Delegates publication only to `RecoverCommitDecision`, which accepts CommitDecided or Unknown with a recorded commit decision and never reruns VBA.
 
-After successful publication it performs another cross-store audit. The publisher receives the validated structured payload and must remain idempotent by OperationID, returning a durable result token.
+After successful publication it performs another cross-store audit. The publisher receives the validated structured payload and must remain idempotent by OperationID, returning a durable result token. Recovery rechecks context cancellation after durable payload/manifest loading and before entering the publication coordinator, so a cancelled request cannot proceed merely because its initial audit succeeded.
+
+The post-publication audit is intentionally retained: a durable commit result is not reported as fully reconciled until the operation registry, immutable manifest, and mutation receipts agree.
 
 ## Tests added
 
 - Successful recovery passes the validated payload to the publisher and records Committed.
 - An incomplete mutation batch is rejected before the publisher is invoked.
+- A cancelled recovery context is rejected without invoking the publisher.
 
 ## Commits
 
