@@ -310,7 +310,7 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 						return markAssignmentCommitted(err)
 					}
 					if !committed && err == nil {
-						return fmt.Errorf("%w: Host Let %s reported no commit without an error", runtime.ErrHostMemberWriteOutcomeUnknown, name)
+						return fmt.Errorf("%w: Host Let %s reported no commit without an error", ErrInvalidAssignment, name)
 					}
 					return err
 				})
@@ -367,7 +367,7 @@ func indexedMemberCell(context *EvaluationContext, object runtime.Object, name s
 						return markAssignmentCommitted(err)
 					}
 					if !committed && err == nil {
-						return fmt.Errorf("%w: indexed Host Let %s reported no commit without an error", runtime.ErrHostMemberWriteOutcomeUnknown, name)
+						return fmt.Errorf("%w: indexed Host Let %s reported no commit without an error", ErrInvalidAssignment, name)
 					}
 					return err
 				})
