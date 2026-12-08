@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Runtime batch lease regression coverage
+
+- Added Runtime-level test doubles for a shared ByRef storage domain and its batch lease.
+- Verified that a multi-reference set acquires and closes exactly one shared lease, checks every locked revision, and writes each unique binding once.
+- Added a race-window regression that changes the second destination during batch-lease acquisition, after the optimistic preflight but before the locked revision checks. The runtime must inspect all revisions under the lease and reject the batch before writing the first destination.
+- Runtime tests: `d8f0dfb`, `d02d0bf`, `63cb6e7`.
+- Recent GitHub Actions jobs still fail before exposing any steps (`steps=[]`); compilation and test results therefore remain unknown. No passing test claim is made.
+
+---
+
 ## 2026-12-09 continuation — Same-Environment multi-argument ByRef batch lease
 
 - Added optional Runtime capabilities `DispatchReferenceWriteBatchProvider` and `DispatchReferenceWriteBatchLease`. References that share one comparable storage-domain identity can now acquire one exclusive lease for the complete write set.
