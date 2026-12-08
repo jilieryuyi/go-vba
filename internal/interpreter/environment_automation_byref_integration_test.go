@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -221,3 +222,83 @@ func TestChildEnvironmentAutomationByRefSurvivesChildCloseWhileParentOwnsCell(t 
 		t.Fatal(err)
 	}
 }
+
+
+func TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock(t *testing.T) {
+	firstEnv := NewEnvironment()
+	secondEnv := NewEnvironment()
+	for _, item := range []struct {
+		env *Environment
+		name string
+	}{{firstEnv, "first"}, {secondEnv, "second"}} {
+		if err := item.env.DeclareTyped(item.name, runtime.Long(1), runtime.LongKind, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func() {
+		if err := firstEnv.Close(); err != nil { t.Errorf("close first environment: %v", err) }
+		if err := secondEnv.Close(); err != nil { t.Errorf("close second environment: %v", err) }
+	}()
+	firstRef, err := firstEnv.DispatchReference("first")
+	if err != nil { t.Fatal(err) }
+	secondRef, err := secondEnv.DispatchReference("second")
+	if err != nil { t.Fatal(err) }
+	singleProvider := firstRef.(runtime.DispatchReferenceWriteLeaseProvider)
+	batchProvider := firstRef.(runtime.DispatchReferenceWriteBatchProvider)
+
+	// A single-reference lease must exclude a cross-domain batch lease that
+	// includes the same Environment.
+	singleLease, err := singleProvider.BeginDispatchReferenceWrite()
+	if err != nil { t.Fatalf("begin single lease: %v", err) }
+	batchAcquired := make(chan runtime.DispatchReferenceWriteBatchLease, 1)
+	batchErr := make(chan error, 1)
+	go func() {
+		lease, acquireErr := batchProvider.BeginDispatchReferenceWriteBatch([]runtime.DispatchReference{firstRef, secondRef})
+		if acquireErr != nil { batchErr <- acquireErr; return }
+		batchAcquired <- lease
+	}()
+	select {
+	case lease := <-batchAcquired:
+		_ = lease.Close()
+		_ = singleLease.Close()
+		t.Fatal("batch lease acquired while single-reference lease held")
+	case err := <-batchErr:
+		_ = singleLease.Close()
+		t.Fatalf("batch acquisition failed: %v", err)
+	default:
+	}
+	if err := singleLease.Close(); err != nil { t.Fatalf("close single lease: %v", err) }
+	var batchLease runtime.DispatchReferenceWriteBatchLease
+	select {
+	case batchLease = <-batchAcquired:
+	case err := <-batchErr: t.Fatalf("batch acquisition after single close: %v", err)
+	case <-time.After(2 * time.Second): t.Fatal("batch acquisition did not resume after single lease close")
+	}
+
+	// The reverse direction must be excluded as well.
+	singleAcquired := make(chan runtime.DispatchReferenceWriteLease, 1)
+	singleAcquireErr := make(chan error, 1)
+	go func() {
+		lease, acquireErr := singleProvider.BeginDispatchReferenceWrite()
+		if acquireErr != nil { singleAcquireErr <- acquireErr; return }
+		singleAcquired <- lease
+	}()
+	select {
+	case lease := <-singleAcquired:
+		_ = lease.Close()
+		_ = batchLease.Close()
+		t.Fatal("single-reference lease acquired while batch lease held")
+	case err := <-singleAcquireErr:
+		_ = batchLease.Close()
+		t.Fatalf("single acquisition failed: %v", err)
+	default:
+	}
+	if err := batchLease.Close(); err != nil { t.Fatalf("close batch lease: %v", err) }
+	select {
+	case lease := <-singleAcquired:
+		if err := lease.Close(); err != nil { t.Fatalf("close resumed single lease: %v", err) }
+	case err := <-singleAcquireErr: t.Fatalf("single acquisition after batch close: %v", err)
+	case <-time.After(2 * time.Second): t.Fatal("single acquisition did not resume after batch lease close")
+	}
+}
+
