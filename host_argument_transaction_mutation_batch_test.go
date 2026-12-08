@@ -37,6 +37,11 @@ func (a *batchMutationTestAdapter) ApplyMutation(_ context.Context, _ HostArgume
 	return nil
 }
 
+func (a *batchMutationTestAdapter) ApplyMutationWithLeaseToken(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, token string) error {
+	if token == "" { return ErrInvalidHostArgumentTransaction }
+	return a.ApplyMutation(ctx, request, mutation)
+}
+
 func newBatchMutation(sequence uint64, before, after string, dependencies ...uint64) HostArgumentTransactionMutation {
 	b, _ := NewHostArgumentTransactionStateCondition(true, []byte(before))
 	a, _ := NewHostArgumentTransactionStateCondition(true, []byte(after))
