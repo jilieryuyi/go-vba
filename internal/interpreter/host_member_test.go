@@ -3929,6 +3929,34 @@ func TestHostDefaultMemberForwardsExternalIndexedPropertyByRefWithoutReevaluatio
 	if len(indexed.getIndices) != 3 || len(indexed.putIndices) != 2 {
 		t.Fatalf("Get/Put counts after failed ByRef Get = %d/%d; want 3/2", len(indexed.getIndices), len(indexed.putIndices))
 	}
+	// The same external indexed Property Put failure must enter the normal
+	// VBA Resume Next path when it occurs while forwarding a ByRef argument.
+	indexed.getErr = nil
+	indexed.putErr = errors.New("indexed Property Put handled by Resume Next")
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil { t.Fatal(err) }
+	module := &ast.Module{
+		Name: "ExternalIndexedByRefResumeNext",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure, Name: "Run",
+			Body: parseStatementsForContext("On Error Resume Next\nresult = outer(indexed.Item(indexed.NextIndex(1), indexed.NextIndex(2)))\ncapturedError = Err.Number\ncontinued = 1"),
+		}},
+	}
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register Resume Next module: %v", err) }
+	if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
+		t.Fatalf("Resume Next should handle external indexed Property Put failure: %v", err)
+	}
+	captured, err := ctx.Resolve("capturedError")
+	if err != nil { t.Fatal(err) }
+	if number, numberErr := captured.Int64(); numberErr != nil || number == 0 {
+		t.Fatalf("captured Err.Number = %v (%v), want non-zero", captured, numberErr)
+	}
+	continued, err := ctx.Resolve("continued")
+	if err != nil { t.Fatal(err) }
+	if number, numberErr := continued.Int64(); numberErr != nil || number != 1 {
+		t.Fatalf("continued = %v (%v), want 1 after Resume Next", continued, numberErr)
+	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context after Host accessor failures: %v", err) }
 }
 
