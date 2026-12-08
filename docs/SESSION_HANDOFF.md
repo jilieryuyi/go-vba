@@ -1862,3 +1862,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run #16849 (ID `48090278045`) for test commit `6b4a82b570cb5d86cd7ddff76d00a146ef89960b` completed with both Go 1.23 and Windows native Automation jobs failed.
 - Both jobs again returned `steps=null` and no downloadable job log URL. This does not establish that the Go test command ran or that the new assertions failed.
 - Local clone/test execution was also unavailable in this environment because outbound DNS resolution for github.com failed. Validation remains explicitly pending.
+
+
+## P10-3 continuation — complete indexed Property accessor type-shape validation (2026-12-08)
+
+- Production change in `internal/interpreter/lvalue.go`: indexed Property Get/Let/Set signature validation now compares complete TypeReference structure (qualified project/module identity, Object/Variant flags, fixed-length expressions) instead of only short type names.
+- Corresponding array index parameters now compare each lower/upper dimension expression, not only dimension counts. Get return type and Let/Set trailing value parameter use the same full type comparison.
+- Regression tests in `internal/interpreter/indexed_property_default_expression_test.go` cover qualified type mismatches, fixed-length/object distinctions, and array-bound mismatches.
+- Runtime commit: `a06803d55834f72a3f5e2fdb9b8fd3c668120ce1`; test commits: `fb1901b0de5e9947fcfdfc33fa0ccf5182fe2a74`, `37d78281ce70445f263fcdf4f57ef0da26c1f9f3`; devlog commit: `c5a1076826828c5beeff7ba2d7ac3b4aff5b6c9b`.
+- Validation is pending. No compilation, gofmt, focused/full test, race, or vet pass is established.
