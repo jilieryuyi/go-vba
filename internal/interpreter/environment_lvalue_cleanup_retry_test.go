@@ -195,3 +195,41 @@ func TestEnvironmentRetainsLValueCleanupTokenAtAcquisition(t *testing.T) {
 		t.Fatalf("pending cleanup dependencies = %d, want 0", owner.cleanupDependencies.Pending())
 	}
 }
+
+func TestEvaluationContextSharesEnvironmentLValueCleanupRegistry(t *testing.T) {
+	state := &lvalueCleanupRetryState{failNext: 1}
+	owner := NewEnvironment()
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.Variables = owner
+
+	_, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}),
+	})
+	if err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
+	}
+	if ctx.cleanupDependencies == nil || owner.cleanupDependencies != ctx.cleanupDependencies {
+		t.Fatal("Environment and EvaluationContext must share one cleanup dependency registry")
+	}
+	if ctx.cleanupDependencies.PendingFor("environment:lvalue-snapshot") != 1 {
+		t.Fatalf("context-visible Environment snapshot obligations = %d, want 1", ctx.cleanupDependencies.PendingFor("environment:lvalue-snapshot"))
+	}
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first context Close should retain the transiently failing Environment snapshot")
+	}
+	if ctx.closed {
+		t.Fatal("context must remain retryable while its Environment snapshot is pending")
+	}
+	if ctx.cleanupDependencies.PendingFor("environment:lvalue-snapshot") != 1 {
+		t.Fatalf("pending Environment snapshot obligations after failed Close = %d, want 1", ctx.cleanupDependencies.PendingFor("environment:lvalue-snapshot"))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry context Close: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("context should close after the retained snapshot is released")
+	}
+	if ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("context cleanup dependencies after successful Close = %d, want 0", ctx.cleanupDependencies.Pending())
+	}
+}
