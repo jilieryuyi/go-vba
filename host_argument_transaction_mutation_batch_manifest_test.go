@@ -277,3 +277,31 @@ func TestReconcileMutationBatchConfirmsManifestDurabilityBeforeApplying(t *testi
 	if syncCalls != 2 { t.Fatalf("manifest directory sync calls = %d; want 2", syncCalls) }
 	if adapter.attempts[1] != 1 { t.Fatalf("Host Apply attempts = %d; want exactly one after manifest durability", adapter.attempts[1]) }
 }
+
+
+func TestFileMutationBatchManifestStoreReportsCancellationAfterPublicationSync(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "manifests")
+	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "mutation-batch-manifest-cancel-after-sync")
+	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
+	ctx, cancel := context.WithCancel(context.Background())
+	store.syncDirectory = func(string) error {
+		cancel()
+		return nil
+	}
+	if err := store.SaveBatchManifest(ctx, request, manifest); !errors.Is(err, context.Canceled) {
+		t.Fatalf("SaveBatchManifest error=%v; want context.Canceled after durable publication", err)
+	}
+	// Cancellation happened after the atomic link was published. The caller
+	// receives an ambiguous result and must be able to reload and retry.
+	store.syncDirectory = func(string) error { return nil }
+	persisted, err := store.LoadBatchManifest(context.Background(), request)
+	if err != nil { t.Fatalf("published manifest was not readable: %v", err) }
+	if !sameHostArgumentTransactionMutationBatchManifest(persisted, manifest) {
+		t.Fatalf("persisted manifest=%+v; want %+v", persisted, manifest)
+	}
+	if err := store.SaveBatchManifest(context.Background(), request, manifest); err != nil {
+		t.Fatalf("idempotent durability retry: %v", err)
+	}
+}
