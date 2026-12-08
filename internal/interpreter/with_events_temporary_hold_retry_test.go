@@ -26,7 +26,7 @@ func TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable(t *testing.
 	}
 	sink := &ast.Module{
 		Name: "RetryableTerminationSink", Kind: ast.ClassModule,
-		Declarations: []*ast.VariableDeclaration{},
+		Declarations: []ast.Declaration{},
 	}
 	sink.Declarations = []ast.Declaration{
 		&ast.VariableDeclaration{Access: ast.PrivateAccess, IsWithEvents: true,
