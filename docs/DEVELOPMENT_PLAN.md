@@ -1,3 +1,10 @@
+## 2026-12-08 — Optional ByRef error propagation
+
+- [x] Cover nested ByRef mutation followed by an error for omitted default and explicitly supplied Optional Variant arguments.
+- [ ] Apply the same storage-boundary/error-unwind matrix to Property Get, Property Let, and Property Set.
+- [ ] Exercise an intermediate procedure with its own active error handler while a nested ByRef mutation fails.
+- [ ] Confirm compatibility expectations against Microsoft VBA.
+
 ## 2026-12-08 — Default-binding failure semantics
 
 - [x] Verify completed explicit/default expression side effects are not rolled back when a later Optional default fails.
