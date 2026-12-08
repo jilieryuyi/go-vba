@@ -1,0 +1,77 @@
+# Session handoff — cleanup dependency token work
+
+Date: 2026-12-09
+
+## Repository baseline
+
+The active development phase is P10, focused on Host Adapter transaction safety and VBA error-handling compatibility. The language core remains independent of the user's existing Go Office document engine; Office object models belong behind adapters.
+
+The latest cleanup work establishes conservative phase barriers in `EvaluationContext.Close`. Cleanup callbacks may enqueue obligations into an earlier phase after that phase has already drained. The current implementation stops teardown, preserves the context for retry, and requires a later `Close` call to drain the newly registered work.
+
+Relevant current records:
+
+- `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLEANUP_QUEUE_PHASE_BACKEDGES.md`
+- `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md`
+- `internal/interpreter/context_cleanup_queue_handoff_test.go`
+
+## Next implementation batch
+
+Continue P10-18 with explicit cleanup dependency ownership rather than adding more broad queue predicates without an ownership model.
+
+### 1. Complete the callback-edge inventory
+
+Build a directed matrix of every cleanup phase that can enqueue work into another phase. Include:
+
+- Host leases, enumerators, and rejected transactions
+- Class disposal and file streams
+- Clone, Variant, Frame, and persistent LValue cleanup
+- Context-level Static scopes
+- Module Static scopes and module/root Environments
+
+For each edge, record whether it is a forward handoff, same-phase re-enqueue, or back-edge; whether the source callback can run more than once; and which object owns the newly registered obligation.
+
+### 2. Add the missing Static and module-variable regressions
+
+Add failure-injection tests for:
+
+- Context-level Static release callback registering an earlier Host lease or Enumerator obligation.
+- Module-variable / module-Environment release callback registering an earlier cleanup obligation.
+- Multiple independent module branches where one callback hands off work while another branch has no dependency.
+- Retry after the handed-off callback itself fails once.
+
+Assertions must cover callback invocation counts, queue ownership, parent Environment liveness, context closing/closed state, and second-Close convergence. Do not infer success from the first callback returning nil if it registered new work.
+
+### 3. Define a dependency token contract
+
+A token should identify the outstanding obligation and its owner, not merely mirror a queue length. Registration must be atomic with respect to owner teardown. A dependent resource must not be released while any prerequisite token is outstanding.
+
+Required properties:
+
+- Unique identity for each obligation, including retries.
+- Idempotent completion and explicit transfer between owners.
+- No loss when a callback registers a prerequisite while Close is draining.
+- No deadlock or recursive Close when registration occurs from Release callbacks.
+- Deterministic error aggregation and retry ordering.
+- No premature parent Environment release.
+
+### 4. Replace broad barriers incrementally
+
+Keep the existing conservative barriers as the safety baseline. Introduce token-aware scheduling behind focused tests, phase by phase. Remove a broad barrier only after the corresponding dependency edges have positive, negative, reentrancy, failure, and retry coverage.
+
+## Validation requirements
+
+Recent GitHub Actions runs have reported failed jobs without usable step summaries or downloadable logs. Treat all recent source and test changes as unverified until a runner provides actionable output.
+
+For each implementation batch:
+
+1. Run `gofmt` on changed Go files.
+2. Run focused interpreter cleanup tests.
+3. Run `go test ./...`.
+4. Run `go test -race ./...` where supported.
+5. Run `go vet ./...`.
+6. Validate Windows native Automation separately.
+7. Record exact commands, results, and commit SHA. Never label an unexecuted test as passing.
+
+## Scope guard
+
+Do not add Office document parsing/rendering functionality to GoVBA. The project implements the VBA language runtime and a host adapter boundary; the user's existing Go Office kernel remains the future host integration target.
