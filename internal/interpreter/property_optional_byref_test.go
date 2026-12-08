@@ -160,3 +160,61 @@ func TestPropertyLetNamedOmittedOptionalIndexPreservesImplicitByRefValue(t *test
 		t.Fatalf("stored = %v, %v; want 14", stored, valueErr)
 	}
 }
+
+
+// An omitted Optional Variant remains Missing even when the accessor declares
+// it ByRef: there is no caller cell to alias. Explicit Empty and an explicit
+// Missing placeholder must remain distinguishable from a genuinely omitted
+// argument through the Property Get dispatch path.
+func TestPropertyGetOptionalByRefVariantPreservesMissingState(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	booleanType := &ast.TypeReference{Name: "Boolean"}
+	module := &ast.Module{
+		Name: "OptionalByRefVariantMissing",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.PropertyGetProcedure,
+				Name: "WasOmitted",
+				Parameters: []*ast.Parameter{{
+					Name: "value", Type: variantType, Optional: true, Passing: ast.ByRef,
+				}},
+				ReturnType: booleanType,
+				Body: parseStatementsForContext("WasOmitted = IsMissing(value)"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register Optional ByRef Variant Property Get: %v", err)
+	}
+	instance, err := ctx.Evaluate(parseExpressionForContext("New OptionalByRefVariantMissing"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("item", instance); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name string
+		call string
+		want bool
+	}{
+		{name: "omitted", call: "item.WasOmitted()", want: true},
+		{name: "named omitted placeholder", call: "item.WasOmitted(value:=)", want: true},
+		{name: "explicit Empty", call: "item.WasOmitted(value:=Empty)", want: false},
+		{name: "explicit Nothing", call: "item.WasOmitted(value:=Nothing)", want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			value, evalErr := ctx.Evaluate(parseExpressionForContext(tc.call))
+			if evalErr != nil {
+				t.Fatalf("%s: %v", tc.call, evalErr)
+			}
+			got, boolErr := value.Bool()
+			if boolErr != nil || got != tc.want {
+				t.Fatalf("%s = %v (%v), want %v", tc.call, got, boolErr, tc.want)
+			}
+		})
+	}
+}
