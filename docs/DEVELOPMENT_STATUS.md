@@ -16925,3 +16925,5 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added tests for round-trip/reopen, idempotent restaging, payload-only crash-gap repair, and mutation-set mismatch rejection.
 - Commits: `7209ec6f1825626d16bed23f965cb998c5db6506` (API), `574aaae9c2ef7726cc9b5a3b5e8ad147350cf0d4` (tests).
 - Go formatting, compilation, and test execution remain unverified in this workflow; no CI run has been observed yet.
+
+- Tightened typed payload validation: `AdapterIdentity` must exactly match the request's `CoordinatorIdentity`; added a mismatch regression. Commits: `c87d0d26`, `671980ef`.
