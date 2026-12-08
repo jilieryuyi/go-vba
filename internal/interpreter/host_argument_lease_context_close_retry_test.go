@@ -13,6 +13,7 @@ type retryOnContextCloseHostReference struct {
 	value           runtime.Variant
 	held            int
 	releaseAttempts int
+	releaseFailures int
 	releaseFailure  error
 }
 
@@ -36,7 +37,8 @@ func (r *retryOnContextCloseHostReference) AcquireArgumentLease() (func() error,
 	r.held++
 	return func() error {
 		r.releaseAttempts++
-		if r.releaseAttempts == 1 {
+		if r.releaseFailures > 0 {
+			r.releaseFailures--
 			return r.releaseFailure
 		}
 		r.held--
@@ -61,7 +63,7 @@ func TestHostArgumentLeaseReleaseIsRetriedDuringContextClose(t *testing.T) {
 
 	releaseFailure := errors.New("temporary Host unlock failure")
 	reference := &retryOnContextCloseHostReference{
-		value: runtime.Long(10), releaseFailure: releaseFailure,
+		value: runtime.Long(10), releaseFailure: releaseFailure, releaseFailures: 2,
 	}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
 		"HostLeaseContextCloseRetry", "Increment",
@@ -81,10 +83,23 @@ func TestHostArgumentLeaseReleaseIsRetriedDuringContextClose(t *testing.T) {
 		t.Fatalf("Host value = %d, want committed value 11", got)
 	}
 
-	if err := ctx.Close(); err != nil {
-		t.Fatalf("context Close did not retry and discharge pending Host lease: %v", err)
+	firstCloseErr := ctx.Close()
+	if !errors.Is(firstCloseErr, releaseFailure) || !errors.Is(firstCloseErr, ErrHostCleanupPending) {
+		t.Fatalf("first context Close = %v, want retained Host cleanup failure", firstCloseErr)
 	}
-	if reference.held != 0 || reference.releaseAttempts != 2 {
-		t.Fatalf("after Close: held=%d releaseAttempts=%d, want 0/2", reference.held, reference.releaseAttempts)
+	if reference.held != 1 || reference.releaseAttempts != 2 || ctx.closed || !ctx.closing {
+		t.Fatalf("after failed Close: held=%d attempts=%d closed=%v closing=%v, want 1/2/false/true",
+			reference.held, reference.releaseAttempts, ctx.closed, ctx.closing)
+	}
+	if err := ctx.RegisterModule(&ast.Module{Name: "MustStaySealed", Kind: ast.StandardModule}); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("RegisterModule during retryable teardown = %v, want ErrEvaluationContextClosed", err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close did not discharge retained Host lease: %v", err)
+	}
+	if reference.held != 0 || reference.releaseAttempts != 3 || !ctx.closed || ctx.closing {
+		t.Fatalf("after successful retry: held=%d attempts=%d closed=%v closing=%v, want 0/3/true/false",
+			reference.held, reference.releaseAttempts, ctx.closed, ctx.closing)
 	}
 }
