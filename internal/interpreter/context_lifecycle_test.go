@@ -1070,7 +1070,6 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 		t.Fatal(err)
 	}
 
-	procedure := &ast.ProcedureDeclaration{Name: "StaticWorker"}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.rootVariables = root
 	ctx.Variables = moduleVariables
@@ -1114,5 +1113,4 @@ func TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails(t *testi
 	if _, exists := ctx.modules["staticprobe"].staticLocals["staticworker"]; exists {
 		t.Fatal("successfully closed Static environment remained registered")
 	}
-	_ = procedure
 }
