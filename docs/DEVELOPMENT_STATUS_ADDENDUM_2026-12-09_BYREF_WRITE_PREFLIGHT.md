@@ -161,3 +161,9 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Added coverage for actual failed-writeback lease acquisition/release and release-only retry without duplicate writes.
 - Commits: runtime `2024308`; public API `f6a598c`; interpreter `65396a1`; tests `26b91b7`; adapter `5f13883`; panic containment `a75a6c9`.
 - CI validation pending usable Go 1.23 runner steps and logs.
+
+
+### CI observation — P10-7 retained recovery lease
+
+- Workflow run `48124081238` for interpreter commit `a75a6c99411f0be3d2794d9aef616b5d38e42018` completed with both Go 1.23 jobs marked failed.
+- Both job records returned `steps=null` and `logs_url=null`; no compiler or test output is available. The new recovery-lease behavior remains unverified by CI.
