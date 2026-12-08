@@ -76,6 +76,15 @@ const (
 	HostByRefCompensationFailed HostByRefCompensationStatus = "failed"
 )
 
+// HostByRefCompensationFailureKind classifies the latest unsuccessful callback outcome.
+type HostByRefCompensationFailureKind string
+
+const (
+	HostByRefCompensationFailureNone HostByRefCompensationFailureKind = ""
+	HostByRefCompensationFailureWriteError HostByRefCompensationFailureKind = "write_error"
+	HostByRefCompensationFailurePanic HostByRefCompensationFailureKind = "panic"
+)
+
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
 // Task IDs are unique within one class instance's lifetime.
 type HostByRefCompensationTask struct {
@@ -86,6 +95,8 @@ type HostByRefCompensationTask struct {
 	LastError string
 	// Attempts counts compensation callback invocations, including the initial rollback.
 	Attempts uint64
+	// FailureKind distinguishes an ordinary callback error from an uncertain panic outcome.
+	FailureKind HostByRefCompensationFailureKind
 }
 
 type hostByRefRecovery struct {
@@ -96,6 +107,7 @@ type hostByRefRecovery struct {
 	status HostByRefCompensationStatus
 	lastError string
 	attempts uint64
+	failureKind HostByRefCompensationFailureKind
 }
 
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
@@ -120,7 +132,7 @@ func (o *classInstance) HostByRefCompensationTasks() []HostByRefCompensationTask
 	for _, item := range o.pendingByRefRecovery {
 		if item == nil { continue }
 		tasks = append(tasks, HostByRefCompensationTask{
-			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status, LastError: item.lastError, Attempts: item.attempts,
+			ID: item.id, ArgumentIndex: item.argumentIndex, Status: item.status, LastError: item.lastError, Attempts: item.attempts, FailureKind: item.failureKind,
 		})
 	}
 	return tasks
@@ -189,6 +201,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				if item == currentItem {
 					item.status = HostByRefCompensationFailed
 					item.lastError = fmt.Sprintf("Host ByRef compensation callback panicked: %v", recovered)
+					item.failureKind = HostByRefCompensationFailurePanic
 				} else if selected := containsHostByRefRecovery(pending, item); selected {
 					item.status = HostByRefCompensationPending
 				}
@@ -214,6 +227,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			o.byRefRecoveryMu.Lock()
 			item.status = HostByRefCompensationFailed
 			item.lastError = err.Error()
+			item.failureKind = HostByRefCompensationFailureWriteError
 			o.byRefRecoveryMu.Unlock()
 			failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
 		} else {
@@ -2412,6 +2426,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						original: target.original.Clone(),
 						lastError: restoreErr.Error(),
 						attempts: 1,
+						failureKind: HostByRefCompensationFailureWriteError,
 					})
 				}
 			}
