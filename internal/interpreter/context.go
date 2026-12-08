@@ -2202,6 +2202,9 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 		return err
 	}
 	defer func() { c.moduleStaticResetActive = false }()
+	if c.hasPendingCleanupObligations() {
+		return ErrHostCleanupPending
+	}
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
@@ -2213,7 +2216,12 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 	sort.Strings(keys)
 	seen := make(map[*Environment]error)
 	var cleanupErr error
+	handoffPending := false
 	for _, key := range keys {
+		if c.hasPendingCleanupObligations() {
+			handoffPending = true
+			break
+		}
 		environment, exists := moduleState.staticLocals[key]
 		if !exists {
 			continue
@@ -2234,9 +2242,20 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 		seen[environment] = err
 		if err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
+			if c.hasPendingCleanupObligations() {
+				handoffPending = true
+				break
+			}
 			continue
 		}
 		c.removeModuleStaticEnvironmentAliases(environment)
+		if c.hasPendingCleanupObligations() {
+			handoffPending = true
+			break
+		}
+	}
+	if handoffPending {
+		cleanupErr = errors.Join(cleanupErr, ErrHostCleanupPending)
 	}
 	return cleanupErr
 }
