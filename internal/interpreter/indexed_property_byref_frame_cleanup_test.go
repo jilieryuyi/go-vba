@@ -266,17 +266,28 @@ func TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError(t *te
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure, Name: "Run",
-				Body: parseStatementsForContext("ForwardTarget box.Item(indexObject)"),
+				Body: parseStatementsForContext("On Error Resume Next\\nForwardTarget box.Item(indexObject)\\ncapturedError = Err.Number\\ncontinued = 1"),
 			},
 		},
 	}
 	if err := ctx.RegisterModule(caller); err != nil {
 		t.Fatalf("register caller: %v", err)
 	}
+	if err := ctx.DeclareVariable("capturedError", runtime.Long(0)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil { t.Fatal(err) }
 
-	executeErr := ctx.Execute(parseStatementsForContext("Run"))
-	if !errors.Is(executeErr, errIndexedByRefFrameReturned) {
-		t.Fatalf("execution error = %v, want forwarded call error", executeErr)
+	if err := ctx.Execute(parseStatementsForContext("Run")); err != nil {
+		t.Fatalf("caller Resume Next should handle forwarded error: %v", err)
+	}
+	if value, err := ctx.Resolve("capturedError"); err != nil {
+		t.Fatal(err)
+	} else if number, numberErr := value.Int64(); numberErr != nil || number == 0 {
+		t.Fatalf("captured Err.Number = %v, %v; want non-zero forwarded error", value, numberErr)
+	}
+	if value, err := ctx.Resolve("continued"); err != nil {
+		t.Fatal(err)
+	} else if number, numberErr := value.Int64(); numberErr != nil || number != 1 {
+		t.Fatalf("continued = %v, %v; want 1 after Resume Next", value, numberErr)
 	}
 	if ctx.Variables != ctx.rootVariables {
 		t.Fatal("caller environment was not restored after indexed ByRef error")
