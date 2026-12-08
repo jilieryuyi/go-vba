@@ -2258,3 +2258,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesTypedAssignmentFailure` in commit `9056d1a8338197921d0fb99634b93ed227bbc0f1`: two real Long cells receive Variant ByRef outputs; a later nonnumeric BSTR fails the normal typed assignment path, and reverse compensation restores both original values.
 
 - CI run `48112254169` for the typed-assignment test commit also failed both jobs with no step summaries; no logs were retrievable. The runtime file formatting cleanup is commit `990648327a3394ab1a03ff1ec781951125a2d0b5`; no workflow run was returned for that commit when checked.
+
+
+## P10-6 follow-up — value-aware ByRef assignment preflight
+
+- Changed `DispatchReferenceWriteValidator` to accept the staged `Variant` value. Runtime now stages/decodes all Automation results first, validates every destination/value pair, and only then starts caller-storage writes.
+- Refactored `variable.assignValue` into deterministic `prepareAssignment` plus the mutation/ownership phase. Environment ByRef validation reuses `prepareAssignment`, avoiding duplicated VBA type conversion rules while not invoking proxy write callbacks or object cleanup.
+- Updated the typed ByRef integration test: a nonnumeric BSTR returned for a Long destination is rejected before any caller variable changes; the set remains Bound and no compensation is needed. Generic partial-write compensation remains covered by runtime tests.
+- Commits: runtime `2e01502473f7e9e0b320b8a996c2197ff5891a7d`, interpreter refactor `025899f97eb137ddcb1874e5c2cdcecc1d4dd08e`, Environment adapter `f1ab7a38efd9551612877f296c8a8ed585eb1b75`, runtime tests `f585e1dea9aef43ca438105a110960197743c13d`, integration tests `fc4abaf9b88977b5979cc692ad80e2af181d3fd5`.
