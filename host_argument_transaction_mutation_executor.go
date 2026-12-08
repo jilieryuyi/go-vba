@@ -1,0 +1,207 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"fmt"
+)
+
+// HostArgumentTransactionMutationAdapter is the minimal durable-recovery
+// boundary for one declarative mutation. Observe must read authoritative Host
+// state. Apply must be conditional and idempotent: it may apply only when the
+// current state equals ExpectedBefore, must treat ExpectedAfter as a no-op,
+// and must reject every third state without publishing.
+type HostArgumentTransactionMutationAdapter interface {
+	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
+	ApplyMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) error
+}
+
+// ReconcileHostArgumentTransactionMutation advances one mutation using its
+// durable receipt. It is safe to call after a process restart. An Applying
+// receipt is never interpreted as proof that ApplyMutation did or did not run:
+// the adapter is queried again before any retry.
+func ReconcileHostArgumentTransactionMutation(
+	ctx context.Context,
+	store HostArgumentTransactionMutationReceiptStore,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+	adapter HostArgumentTransactionMutationAdapter,
+) (HostArgumentTransactionMutationReceipt, error) {
+	if ctx == nil || isNilInterface(store) || isNilInterface(adapter) {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: context, receipt store, and mutation adapter are required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := request.Validate(); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+	if err := validateReconciliationMutation(mutation); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+
+	receipt, loadErr := store.Load(ctx, request, mutation.Sequence)
+	if loadErr != nil && !errors.Is(loadErr, ErrHostArgumentTransactionMutationReceiptNotFound) {
+		return HostArgumentTransactionMutationReceipt{}, loadErr
+	}
+	if loadErr == nil {
+		if err := ValidateHostArgumentTransactionMutationReceipt(request, receipt); err != nil {
+			return HostArgumentTransactionMutationReceipt{}, err
+		}
+		switch receipt.State {
+		case HostArgumentTransactionMutationReceiptApplied, HostArgumentTransactionMutationReceiptConflictState:
+			return receipt, nil
+		case HostArgumentTransactionMutationReceiptApplying:
+			// Continue only after a fresh authoritative Host observation.
+		default:
+			return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: unsupported receipt state %q", ErrInvalidHostArgumentTransactionState, receipt.State)
+		}
+	}
+
+	observed, err := callHostArgumentTransactionMutationObserve(adapter, ctx, request, mutation)
+	if err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+	if err := validateHostArgumentTransactionStateCondition(observed); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+
+	if errors.Is(loadErr, ErrHostArgumentTransactionMutationReceiptNotFound) {
+		initial := HostArgumentTransactionMutationReceipt{
+			DomainIdentity: request.DomainIdentity,
+			OperationID: string(request.OperationID),
+			Fingerprint: request.Fingerprint,
+			Sequence: mutation.Sequence,
+			State: HostArgumentTransactionMutationReceiptApplying,
+			ObservedState: cloneHostArgumentTransactionStateCondition(&observed),
+		}
+		if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, initial); err != nil {
+			// A concurrent worker may have won the initial receipt race. Reload
+			// and reconcile from the durable state rather than applying blindly.
+			receipt, loadErr = store.Load(ctx, request, mutation.Sequence)
+			if loadErr != nil {
+				return HostArgumentTransactionMutationReceipt{}, errors.Join(err, loadErr)
+			}
+			if receipt.State != HostArgumentTransactionMutationReceiptApplying {
+				return receipt, nil
+			}
+		} else {
+			receipt = initial
+		}
+	}
+
+	if observed == *mutation.ExpectedAfter {
+		return persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptApplied, observed)
+	}
+	if observed != *mutation.ExpectedBefore {
+		return persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptConflictState, observed)
+	}
+
+	applyErr := callHostArgumentTransactionMutationApply(adapter, ctx, request, mutation)
+	// Apply may have reached the Host even when its transport/caller returned
+	// an error. Always re-observe before deciding whether a retry is safe.
+	observedAfter, observeErr := callHostArgumentTransactionMutationObserve(adapter, ctx, request, mutation)
+	if observeErr != nil {
+		return receipt, errors.Join(applyErr, observeErr)
+	}
+	if err := validateHostArgumentTransactionStateCondition(observedAfter); err != nil {
+		return receipt, errors.Join(applyErr, err)
+	}
+	if observedAfter == *mutation.ExpectedAfter {
+		applied, persistErr := persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptApplied, observedAfter)
+		return applied, errors.Join(applyErrIfOutcomeUnknown(applyErr), persistErr)
+	}
+	if observedAfter != *mutation.ExpectedBefore {
+		conflicted, persistErr := persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptConflictState, observedAfter)
+		return conflicted, errors.Join(applyErr, persistErr, ErrHostArgumentTransactionMutationReceiptConflict)
+	}
+	if applyErr != nil {
+		// Still at ExpectedBefore: retain Applying. A later reconciliation may
+		// retry only because the adapter contract makes Apply conditional.
+		return receipt, applyErr
+	}
+	return receipt, fmt.Errorf("%w: Host mutation returned success but ExpectedAfter was not observed", ErrHostArgumentTransactionMutationReceiptConflict)
+}
+
+func validateReconciliationMutation(mutation HostArgumentTransactionMutation) error {
+	if mutation.Sequence == 0 || mutation.ExpectedBefore == nil || mutation.ExpectedAfter == nil ||
+		*mutation.ExpectedBefore == *mutation.ExpectedAfter {
+		return fmt.Errorf("%w: mutation requires a positive sequence and distinct before/after conditions", ErrHostArgumentTransactionPayloadInvalid)
+	}
+	if err := validateHostArgumentTransactionStateCondition(*mutation.ExpectedBefore); err != nil {
+		return err
+	}
+	return validateHostArgumentTransactionStateCondition(*mutation.ExpectedAfter)
+}
+
+func persistMutationReceiptState(
+	ctx context.Context,
+	store HostArgumentTransactionMutationReceiptStore,
+	request HostArgumentTransactionOperationRequest,
+	current HostArgumentTransactionMutationReceipt,
+	state HostArgumentTransactionMutationReceiptState,
+	observed HostArgumentTransactionStateCondition,
+) (HostArgumentTransactionMutationReceipt, error) {
+	next := current
+	next.State = state
+	next.ObservedState = cloneHostArgumentTransactionStateCondition(&observed)
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, store, request, next); err != nil {
+		// A competing worker may already have committed the same terminal
+		// transition. Reload and accept only the exact same durable receipt.
+		got, loadErr := store.Load(ctx, request, current.Sequence)
+		if loadErr == nil && sameHostArgumentTransactionMutationReceipt(got, next) {
+			return got, nil
+		}
+		return current, errors.Join(err, loadErr)
+	}
+	return next, nil
+}
+
+func cloneHostArgumentTransactionStateCondition(condition *HostArgumentTransactionStateCondition) *HostArgumentTransactionStateCondition {
+	if condition == nil {
+		return nil
+	}
+	cloned := *condition
+	return &cloned
+}
+
+func callHostArgumentTransactionMutationObserve(
+	adapter HostArgumentTransactionMutationAdapter,
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+) (condition HostArgumentTransactionStateCondition, err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			condition = HostArgumentTransactionStateCondition{}
+			err = fmt.Errorf("%w: Host mutation observation panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+		}
+	}()
+	return adapter.ObserveMutation(ctx, request, mutation)
+}
+
+func callHostArgumentTransactionMutationApply(
+	adapter HostArgumentTransactionMutationAdapter,
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("%w: Host mutation application panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+		}
+	}()
+	return adapter.ApplyMutation(ctx, request, mutation)
+}
+
+func applyErrIfOutcomeUnknown(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, ErrHostArgumentCommitOutcomeUnknown) {
+		return err
+	}
+	// A post-Apply observation proving ExpectedAfter resolves even a generic
+	// adapter error; callers should not be told the mutation remains uncertain.
+	return nil
+}
