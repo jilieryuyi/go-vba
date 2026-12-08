@@ -3255,6 +3255,19 @@ func invokeDuringContextTeardown(context *EvaluationContext, invoke func() error
 	return invoke()
 }
 
+// invokeClassTerminate contains panics from user VBA and Host callbacks at the
+// lifecycle boundary. Explicit ReleaseObject and context-driven disposal must
+// expose the same error contract; relying on Close's outer cleanup guard would
+// otherwise let a direct release unwind through the adapter.
+func invokeClassTerminate(context *EvaluationContext, invoke func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("Class_Terminate panicked: %v", recovered)
+		}
+	}()
+	return invokeDuringContextTeardown(context, invoke)
+}
+
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
 // automatic reference-counted destruction is intentionally not implied.
 func (o *classInstance) dispose() error {
@@ -3301,7 +3314,7 @@ func (o *classInstance) dispose() error {
 				o.referenceMu.Lock()
 				o.terminating = true
 				o.referenceMu.Unlock()
-				_, terminationErr = invokeDuringContextTeardown(o.context, func() error {
+				_, terminationErr = invokeClassTerminate(o.context, func() error {
 					_, err := o.invoke(terminator, nil)
 					return err
 				})
