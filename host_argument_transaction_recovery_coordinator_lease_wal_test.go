@@ -40,6 +40,7 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 
 	firstPublisherEntered := make(chan struct{})
 	releaseFirstPublisher := make(chan struct{})
+	staleHostWriteResult := make(chan error, 1)
 	firstOutcome := make(chan struct {
 		resolution HostArgumentTransactionResolution
 		err error
@@ -49,11 +50,13 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 			func(ctx context.Context, got HostArgumentTransactionOperationRequest, token string, epoch uint64) (string, error) {
 				close(firstPublisherEntered)
 				<-releaseFirstPublisher
-				if epoch != 1 { t.Fatalf("first Host publisher epoch=%d; want 1", epoch) }
-				if err := firstLeases.ValidateActiveRecoveryLease(ctx, got, token, epoch); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
-					t.Fatalf("stale Host write validation=%v; want stale epoch rejection", err)
+				if epoch != 1 { return "", errors.New("first Host publisher received unexpected epoch") }
+				validationErr := firstLeases.ValidateActiveRecoveryLease(ctx, got, token, epoch)
+				staleHostWriteResult <- validationErr
+				if !errors.Is(validationErr, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+					return "", errors.New("stale Host write was not rejected")
 				}
-				return "", ErrHostArgumentTransactionMutationReceiptStaleEpoch
+				return "", validationErr
 			})
 		firstOutcome <- struct {
 			resolution HostArgumentTransactionResolution
@@ -92,6 +95,10 @@ func TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles(t *testing.T
 	close(releaseFirstPublisher)
 	select {
 	case first := <-firstOutcome:
+		hostWriteErr := <-staleHostWriteResult
+		if !errors.Is(hostWriteErr, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+			t.Fatalf("stale Host write validation=%v; want stale epoch rejection", hostWriteErr)
+		}
 		if first.err == nil {
 			t.Fatal("delayed first owner should report that its superseded lease marker cannot be released")
 		}
