@@ -44,6 +44,9 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinator(registry, manifestStore, receiptStore, adapter)
 	if err != nil { return nil, err }
 	if isNilInterface(leaseStore) { return nil, fmt.Errorf("%w: recovery lease store is required", ErrInvalidHostArgumentTransaction) }
+	if _, ok := adapter.(HostArgumentTransactionFencedMutationAdapter); !ok {
+		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host-enforced fenced mutation adapter", ErrInvalidHostArgumentTransaction)
+	}
 	coordinator.leaseStore = leaseStore
 	return coordinator, nil
 }
@@ -72,7 +75,18 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 	if c == nil { return nil, HostArgumentTransactionMutationBatchAudit{}, fmt.Errorf("%w: batch recovery coordinator is required", ErrInvalidHostArgumentTransaction) }
 	lease, err := c.acquireRecoveryLease(ctx, request)
 	if err != nil { return nil, HostArgumentTransactionMutationBatchAudit{}, err }
-	receipts, audit, recoverErr := c.recoverPreparedBatch(ctx, request, mutations)
+	active := c
+	if lease != nil {
+		provider, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
+		if !ok || provider.OwnershipToken() == "" {
+			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(fmt.Errorf("%w: lease does not expose a Host-verifiable ownership token", ErrInvalidHostArgumentTransaction), lease.Release())
+		}
+		fenced := c.adapter.(HostArgumentTransactionFencedMutationAdapter)
+		copy := *c
+		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, token: provider.OwnershipToken()}
+		active = &copy
+	}
+	receipts, audit, recoverErr := active.recoverPreparedBatch(ctx, request, mutations)
 	if lease != nil { recoverErr = errors.Join(recoverErr, lease.Release()) }
 	return receipts, audit, recoverErr
 }
@@ -194,4 +208,21 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recordCommitDe
 	}
 	audit.Resolution = decided
 	return decided, audit, nil
+}
+
+// hostArgumentTransactionLeaseBoundMutationAdapter carries the acquired owner
+// capability to the Host's atomic mutation boundary. It never treats a local
+// lease check as a substitute for Host-side validation.
+type hostArgumentTransactionLeaseBoundMutationAdapter struct {
+	fenced HostArgumentTransactionFencedMutationAdapter
+	token string
+}
+
+func (a hostArgumentTransactionLeaseBoundMutationAdapter) ObserveMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
+	return a.fenced.ObserveMutation(ctx, request, mutation)
+}
+
+func (a hostArgumentTransactionLeaseBoundMutationAdapter) ApplyMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) error {
+	if a.token == "" { return fmt.Errorf("%w: empty recovery ownership token", ErrInvalidHostArgumentTransaction) }
+	return a.fenced.ApplyMutationWithLeaseToken(ctx, request, mutation, a.token)
 }
