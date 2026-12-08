@@ -143,3 +143,52 @@ func TestValidateExternalPropertyAssignmentValueChecksRegisteredInterface(t *tes
 		})
 	}
 }
+
+func TestValidateExternalPropertyAssignmentValueResolvesInterfaceAliases(t *testing.T) {
+	libraryIdentity := typelib.Identity{GUID: "{PROPERTY-SET-ALIAS}", Version: "1.0", LCID: "0"}
+	library := &typelib.Library{
+		Identity: libraryIdentity,
+		Name: "PropertySetAlias",
+		Types: []typelib.Type{
+			{Name: "IChild", GUID: "{PROPERTY-SET-ALIAS-IID}", Kind: typelib.KindDispatch},
+			{Name: "ChildAlias", GUID: "{PROPERTY-SET-ALIAS-TYPEDEF}", Kind: typelib.KindAlias, BaseType: "IChild"},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RegisterExternalTypeLibrary(library); err != nil {
+		t.Fatal(err)
+	}
+	parameter := typelib.Parameter{Name: "rhs", Type: "ChildAlias", Direction: typelib.DirectionIn}
+	bound := &semantic.BoundExternalMember{
+		TypeName: "IParent",
+		TypeIdentity: typelib.TypeIdentity{
+			Library: libraryIdentity, GUID: "{PROPERTY-SET-ALIAS-PARENT}", Name: "IParent", Kind: typelib.KindDispatch,
+		},
+		Member: typelib.Member{
+			Name: "Child", Kind: typelib.MemberProperty, InvokeKind: typelib.InvokePropertyPutRef,
+			Parameters: []typelib.Parameter{parameter},
+		},
+	}
+	value := runtime.ObjectValue(&propertySetTypedInterfaceHost{supported: true})
+	if err := ctx.validateExternalPropertyAssignmentValue(bound, []semantic.BoundExternalArgument{{
+		Parameter: parameter, Value: value,
+	}}); err != nil {
+		t.Fatalf("valid aliased interface assignment rejected: %v", err)
+	}
+}
+
+func TestExternalPropertyInterfaceIdentityRejectsAliasCycles(t *testing.T) {
+	libraryIdentity := typelib.Identity{GUID: "{PROPERTY-SET-ALIAS-CYCLE}", Version: "1.0", LCID: "0"}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.externalTypeDefinitionsByIdentity = map[string]typelib.Type{
+		(typelib.TypeIdentity{Library: libraryIdentity, Name: "AliasA", Kind: typelib.KindAlias}).Key():
+			{Name: "AliasA", Kind: typelib.KindAlias, BaseType: "AliasB"},
+		(typelib.TypeIdentity{Library: libraryIdentity, Name: "AliasB", Kind: typelib.KindAlias}).Key():
+			{Name: "AliasB", Kind: typelib.KindAlias, BaseType: "AliasA"},
+	}
+	bound := &semantic.BoundExternalMember{TypeIdentity: typelib.TypeIdentity{Library: libraryIdentity}}
+	_, _, err := ctx.externalPropertyInterfaceIdentity(bound, typelib.Parameter{Name: "rhs", Type: "AliasA"})
+	if err == nil || !errors.Is(err, ErrInvalidInterfaceImplementation) {
+		t.Fatalf("alias cycle error = %v, want ErrInvalidInterfaceImplementation", err)
+	}
+}
