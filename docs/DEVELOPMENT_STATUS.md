@@ -1,3 +1,13 @@
+## 2026-12-09 continuation — Environment teardown dependency tokens
+
+- Each Environment closed by EvaluationContext now receives a stable token stored in `environmentCleanupTokens`. The token is reused across failed Close attempts and completed only after `Environment.Close()` succeeds.
+- Project/root Environment teardown now additionally checks for outstanding Environment tokens. Existing ancestor blocking remains as a conservative fallback; no global phase barrier has been removed.
+- Added `TestEvaluationContextCloseRetainsEnvironmentDependencyUntilChildRetrySucceeds`: an injected module-cell Release failure retains its token and parent resources; the retry closes the child first and then the root.
+- Commits: `3d15031` (context ownership map), `b4d65b6` (token-aware close scheduler), `67a5e72` (regression test).
+- Validation remains outstanding. Earlier Actions run `48176972767` failed in both Go Test and Windows native Automation; GitHub's log endpoint returned BlobNotFound. This new batch has not yet been verified by a successful CI run.
+
+---
+
 ## 2026-12-09 continuation — EvaluationContext external cleanup token integration
 
 - Added a per-context `CleanupDependencyRegistry` and connected the Host lease, enumerator, and rejected-transaction cleanup handoff APIs to stable tokens.
