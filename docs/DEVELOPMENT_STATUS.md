@@ -18561,3 +18561,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Verified the newly registered obligation stops the Static reset pass before the next Static scope is released; the later scope remains registered for retry, and the second Close drains the Host obligation before continuing Static teardown.
 - Test commit: `40547cb38844abc5ef7bcaeb056875a458b5b6c7`.
 - CI run `48167497085` reports both Go 1.23 jobs failed without job steps or logs. No source-level diagnosis or successful test verification is available.
+
+
+## 2026-12-09 — P10-15 cross-phase cleanup reentrancy
+
+- Added `TestEvaluationContextVariantCleanupRequeuesEarlierHostPhase`: Variant release registers a new Host cleanup after Host queues were drained; teardown must remain retryable and preserve project variables until the next Close drains Host work.
+- Added `TestEvaluationContextContextStaticReleaseDefersNewHostCleanup`: context-level Static release registers a new Host obligation; project environment closure is deferred until Host retry succeeds.
+- Commits: `e4948fc` and `b00b62d`.
+- CI run `48167884738` reports both Go 1.23 jobs failed without steps or logs. The subsequent commit has no run result at the time of recording. Neither commit is verified by an actionable test result.
