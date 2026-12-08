@@ -2203,3 +2203,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Added the snapshot-only stale-revision race test: the fixture mutates caller storage after Bind and during lease acquisition; WriteBack rejects the stale revision, preserves the concurrent value, performs no stale Write, and closes the lease (`f5f03f5475f6fbb05614d5334394506ac1e25067`, fixture completion `e243a9f6034a5e5d4fad3d702c95a26a9ff94737`).
+
+
+## P10-4 — interpreter variable storage bridge (2026-12-09)
+
+- Added `internal/interpreter/dispatch_reference.go`: `Environment.DispatchReference(name)` returns a runtime DispatchReference backed by the actual variable cell.
+- Reads use `currentValue`; writes use `assignValue` with Let/Set selected from the incoming Variant kind. Existing type conversion, constants, object checks, UDT identity, and proxy l-value write-through are retained.
+- Identity is delegated to `variable.storageIdentity()`, so alias wrappers remain grouped.
+- Lifecycle validation follows the declaring Environment rather than the lookup frame; parent-owned variables remain valid after child Environment closure.
+- Tests: `internal/interpreter/dispatch_reference_test.go` covers read/write, alias identity, and parent scope lifetime.
+- Commits: implementation `57ef121ce51c9c859ecfa143a2d0eab61dbad9ef`; tests `78b62af4e2cb0da0a27e441a9d04e57da961aab4`.
+- Explicit limitation: Environment is not concurrency-safe; this adapter intentionally does not advertise snapshot/version/lease capabilities. Do not add a superficial mutex only around this adapter because normal interpreter accesses and cleanup would bypass it.
+- No push workflow run was returned for the test commit; test status remains unverified.
