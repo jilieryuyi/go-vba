@@ -44,6 +44,14 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 	if len(call.Parameters.NamedDISPIDs) > len(call.Parameters.Arguments) {
 		return nil, fmt.Errorf("DISPPARAMS has %d named DISPIDs for %d arguments", len(call.Parameters.NamedDISPIDs), len(call.Parameters.Arguments))
 	}
+	// Enforce the Missing/ByRef boundary again at the native ABI entry point.
+	// This function can be called directly without passing through the
+	// platform-neutral DISPPARAMS builder.
+	for i, argument := range call.Parameters.Arguments {
+		if argument.Missing && (argument.ByReference || argument.Reference != nil) {
+			return nil, fmt.Errorf("native DISPPARAMS argument %d (%q) is Missing but carries a ByRef reference", i, argument.Name)
+		}
+	}
 	values := make([]AutomationValue, len(call.Parameters.Arguments))
 	byReferences := make([]*NativeAutomationByRefArgument, len(call.Parameters.Arguments))
 	aliases := make(map[any]AutomationReference)
