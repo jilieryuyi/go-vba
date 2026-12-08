@@ -4,25 +4,32 @@ Date: 2026-12-09
 
 ## P10-14 — cleanup dependency audit
 
-- [x] Record the owner and dependent-resource relationship for Host leases, enumerators, transactions, class instances, files, frames, Variants, clones, l-value snapshots, Static environments, and root/module environments.
-- [x] Specify retry, callback-reentrancy, error-aggregation, and dependency-order invariants.
-- [x] Identify existing class/Host cleanup gates without overstating their validation.
+- [x] Record resource ownership, dependency order, retry, callback-reentrancy, and error aggregation invariants.
 
 ## P10-15 — file and frame teardown dependency gates
 
-- [x] Verify failed stream close retains the exact file slot for retry.
-- [x] Continue closing independent file handles after one stream fails.
-- [x] Aggregate all stream close failures rather than returning only the first.
-- [x] Gate pending frame, Variant, l-value, Static, and Environment teardown on successful file closure.
-- [x] Add failure-injection tests for retained streams, independent handles, frame retention, and module Environment retention.
+- [x] Retain failed file streams and retry the exact stream.
+- [x] Continue independent file closes and aggregate errors.
+- [x] Gate dependent frame/Variant/LValue/Static/Environment cleanup on file close success.
+- [x] Add deterministic file-close and frame-retention regression tests.
 - [ ] Verify interaction with pending Host lease/enumerator/transaction cleanup.
-- [ ] Verify reentrant cleanup callbacks that enqueue new obligations.
-- [ ] Verify Static cleanup failure retains its Environment and can retry.
-- [ ] Run focused, full, race, vet, gofmt, and Windows Automation validation when CI provides usable runner logs.
+- [ ] Verify reentrant cleanup callbacks that register new obligations.
+- [ ] Run focused/full/race/vet/gofmt and Windows Automation validation.
 
-## P10-16 — Static and environment cleanup retry audit
+## P10-16 — Static and parent Environment dependency gates
 
-- [ ] Trace ResetAllModuleStaticLocals failure paths and confirm every failed Static Environment remains registered.
-- [ ] Confirm moduleRuntime.staticLocals and EvaluationContext.staticLocals do not diverge after partial reset.
-- [ ] Add deterministic tests for one Static Environment failing while independent Static Environments complete.
-- [ ] Ensure parent module/root environments remain open while any child Static or frame cleanup is pending.
+- [x] Preserve module/root/current Environment ancestors when a registered Static child fails cleanup.
+- [x] Preserve ancestors of context-level Static environments when their cleanup fails.
+- [x] Preserve parent chains when module Environment cleanup itself fails.
+- [x] Continue cleanup in independent module branches.
+- [x] Add failure-injection coverage for root -> module -> Static release ordering and retry.
+- [ ] Add combined tests for multiple modules, shared Static aliases, and mixed independent failures.
+- [ ] Verify interaction with pending Host callbacks and newly enqueued cleanup obligations.
+- [ ] Run focused/full/race/vet/gofmt and Windows Automation validation.
+
+## P10-17 — cleanup callback handoff audit
+
+- [ ] Trace each cleanup phase for callbacks that register new work into already-drained queues.
+- [ ] Verify every newly registered obligation is retained for the next Close pass.
+- [ ] Add cross-phase tests where Static or module Environment Release enqueues Host and frame cleanup.
+- [ ] Ensure context closure is impossible while any owned cleanup registry remains non-empty.
