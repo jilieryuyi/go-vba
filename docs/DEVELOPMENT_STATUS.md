@@ -1,3 +1,11 @@
+## 2026-12-08 verification refresh — P10-2
+
+- Latest main implementation commit for this batch: `770807d54614fb12796ae1e254afe54234816fbb`; documentation handoff commit: `4cae6a9d33e668251b97008b1fa59996d8568378`.
+- GitHub Actions run #16432 failed both Go 1.23 jobs before exposing any steps or logs (`steps=null`, `logs_url=null`). This is an infrastructure/runner visibility limitation in the returned run metadata; it does not establish a source-code test failure or a pass.
+- No local Go tests or gofmt could be run in this environment because the repository could not be cloned (network DNS unavailable). Treat P10-2 as implemented but not execution-verified.
+
+---
+
 ## 2026-12-08 continuation — Named default-member argument bridge (P10-2)
 
 - Added named default-member Runtime capabilities for Get, Let and Set, including an optional outcome-aware Set writer.
