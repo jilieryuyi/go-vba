@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 type reentrantVariableCleanupLease struct {
@@ -70,5 +71,36 @@ func TestVariableRetryObjectCleanupPreservesReentrantRegistration(t *testing.T) 
 	}
 	if outerCalls != 2 || nestedCalls != 1 {
 		t.Fatalf("final calls: outer=%d nested=%d, want 2 and 1", outerCalls, nestedCalls)
+	}
+}
+
+
+func TestContextVariantCleanupRetainsDependencyTokenAcrossRetry(t *testing.T) {
+	attempts := 0
+	value := ownedCleanupVariant(t, &reentrantVariableCleanupLease{close: func() error {
+		attempts++
+		if attempts == 1 {
+			return errors.New("transient Variant Release failure")
+		}
+		return nil
+	}})
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.closeTemporaryVariants([]runtime.Variant{value}); err == nil {
+		t.Fatal("closeTemporaryVariants error = nil, want transient Release failure")
+	}
+	if got := len(ctx.pendingVariantCleanup); got != 1 {
+		t.Fatalf("pending Variant cleanups=%d, want 1", got)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 1 {
+		t.Fatalf("pending Variant dependency tokens=%d, want 1", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if attempts != 2 || len(ctx.pendingVariantCleanup) != 0 {
+		t.Fatalf("after retry: Release attempts=%d pending=%d, want 2 and 0", attempts, len(ctx.pendingVariantCleanup))
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 0 {
+		t.Fatalf("Variant dependency tokens after retry=%d, want 0", got)
 	}
 }
