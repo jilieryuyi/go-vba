@@ -1,3 +1,12 @@
+## P10-3 continuation — indexed Property accessor signature validation (2026-12-08)
+
+- `classIndexedPropertyCell` now validates the Property Get/Let/Set accessor family before exposing a writable reference.
+- Setter declarations must contain exactly the Get index parameters plus one trailing value parameter. Index parameter name, type, passing mode, Optional/ParamArray/array flags, dimension count, and default-presence are compared; setter value type must match Get return type.
+- Added direct regression tests for matching declarations and mismatches in names, types, passing mode, Optional flag, setter arity, and value type.
+- Devlog: `docs/DEVLOG_2026-12-08_CLASS_INDEXED_PROPERTY_BYREF.md`; implementation/test commits: `16a52df`, `145256c`, `a986071`, `cebe937`; devlog commit: `01613d5`.
+- Note: default expression values are not yet structurally compared; current check verifies whether defaults are present. Runtime argument binding still handles actual Optional values and named/ParamArray invocation.
+- CI execution must be checked after this handoff update.
+
 ## P10-3 continuation — read-only indexed Property Get value semantics (2026-12-08)
 
 - Added `TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue`: a class indexed Property Get with no Let/Set is evaluated normally and reaches the Host Default Member as a value, without an `ArgumentReference`.
