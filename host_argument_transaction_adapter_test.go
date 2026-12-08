@@ -82,6 +82,22 @@ type bridgeRecoveryCoordinator struct {
 	resolution HostArgumentTransactionResolution
 	resolveCalls int
 	resolveErr error
+	lookupCalls int
+	lookupErr error
+}
+
+func (c *bridgeRecoveryCoordinator) LookupHostArgumentTransaction(
+	ctx context.Context,
+	domain string,
+	operationID HostArgumentTransactionOperationID,
+	fingerprint string,
+) (HostArgumentTransactionResolution, error) {
+	c.lookupCalls++
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionResolution{}, err }
+	if domain != "workbook" { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
+	if fingerprint != c.resolution.Fingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
+	if c.lookupErr != nil { return HostArgumentTransactionResolution{}, c.lookupErr }
+	return c.resolution, nil
 }
 
 func (c *bridgeRecoveryCoordinator) ResolveHostArgumentTransaction(
@@ -134,7 +150,7 @@ func TestPublicHostTransactionAdapterBridgesRecoveryLookup(t *testing.T) {
 			if got.Status != tc.want || got.OperationID != lookup.OperationID || got.Fingerprint != fingerprint {
 				t.Fatalf("lookup = %+v, want status %q", got, tc.want)
 			}
-			if coordinator.resolveCalls != 1 { t.Fatalf("recovery calls = %d, want 1", coordinator.resolveCalls) }
+			if coordinator.lookupCalls != 1 { t.Fatalf("lookup calls = %d, want 1", coordinator.lookupCalls) }; if coordinator.resolveCalls != 0 { t.Fatalf("mutating recovery calls = %d, want 0", coordinator.resolveCalls) }
 		})
 	}
 }
@@ -147,22 +163,22 @@ func TestPublicHostTransactionAdapterRecoveryLookupMapsErrorsAndCancellation(t *
 	}
 	adapter := &publicHostArgumentTransactionCoordinatorAdapter{coordinator:coordinator, identity:"bridge-recovery"}
 	lookup := runtime.HostArgumentOperationLookup{Domain:"workbook", OperationID:"operation-bridge", Fingerprint:fingerprint}
-	coordinator.resolveErr = ErrHostArgumentTransactionOperationNotFound
+	coordinator.lookupErr = ErrHostArgumentTransactionOperationNotFound
 	if _, err := adapter.LookupOperation(context.Background(), lookup); !errors.Is(err, runtime.ErrHostArgumentOperationNotFound) {
 		t.Fatalf("not-found error = %v", err)
 	}
-	coordinator.resolveErr = ErrHostArgumentTransactionFingerprintMismatch
+	coordinator.lookupErr = ErrHostArgumentTransactionFingerprintMismatch
 	if _, err := adapter.LookupOperation(context.Background(), lookup); !errors.Is(err, runtime.ErrHostArgumentOperationFingerprintMismatch) {
 		t.Fatalf("fingerprint error = %v", err)
 	}
-	coordinator.resolveErr = nil
+	coordinator.lookupErr = nil
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	calls := coordinator.resolveCalls
+	calls := coordinator.lookupCalls
 	if _, err := adapter.LookupOperation(ctx, lookup); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled lookup error = %v", err)
 	}
-	if coordinator.resolveCalls != calls { t.Fatal("cancelled lookup entered adapter recovery callback") }
+	if coordinator.lookupCalls != calls { t.Fatal("cancelled lookup entered adapter status callback") }; if coordinator.resolveCalls != 0 { t.Fatal("read-only lookup invoked mutating recovery") }
 }
 
 func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
