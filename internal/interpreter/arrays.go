@@ -189,10 +189,13 @@ func (c *EvaluationContext) executeReDim(statement *ast.ReDimStatement) error {
 			// Restore earlier cells if a backing cell rejects its write. This
 			// covers interpreter-owned variables and class fields; external
 			// host setters may still have irreversible side effects.
+			var rollbackErr error
 			for i := len(committed) - 1; i >= 0; i-- {
-				_ = committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment)
+				if rollback := committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment); rollback != nil {
+					rollbackErr = errors.Join(rollbackErr, fmt.Errorf("restore %s: %w", committed[i].name, rollback))
+				}
 			}
-			return fmt.Errorf("ReDim %s: %w", item.name, err)
+			return fmt.Errorf("ReDim %s: %w", item.name, errors.Join(err, rollbackErr))
 		}
 		committed = append(committed, item)
 	}
@@ -286,10 +289,13 @@ func (c *EvaluationContext) executeErase(statement *ast.EraseStatement) error {
 	committed := make([]pendingErase, 0, len(pending))
 	for _, item := range pending {
 		if err := item.cell.assignValue(item.cleared, ast.LetAssignment); err != nil {
+			var rollbackErr error
 			for i := len(committed) - 1; i >= 0; i-- {
-				_ = committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment)
+				if rollback := committed[i].cell.assignValue(committed[i].previous, ast.LetAssignment); rollback != nil {
+					rollbackErr = errors.Join(rollbackErr, fmt.Errorf("restore %s: %w", committed[i].name, rollback))
+				}
 			}
-			return fmt.Errorf("Erase %s: %w", item.name, err)
+			return fmt.Errorf("Erase %s: %w", item.name, errors.Join(err, rollbackErr))
 		}
 		committed = append(committed, item)
 	}
