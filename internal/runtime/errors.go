@@ -233,13 +233,21 @@ func MapError(err error) *RuntimeError {
 	// from a later Rollback/Close branch before the primary RuntimeError.
 	// Find the first explicitly typed VBA/Host error in traversal order and
 	// map that branch first, retaining the complete outer tree as its cause.
-	if primary := firstTypedRuntimeOrHostError(err); primary != nil && primary != err {
-		mapped := MapError(primary)
-		if mapped != nil {
-			copy := *mapped
-			copy.CallStack = append([]ErrorFrame(nil), mapped.CallStack...)
-			copy.Cause = err
-			return &copy
+	switch err.(type) {
+	case *RuntimeError, *HostError:
+		// A directly supplied typed error already is the primary branch.
+		// Avoid comparing error interface values here: an outer adapter may
+		// implement error with a non-comparable value type (for example a
+		// slice-backed wrapper), and interface equality would panic.
+	default:
+		if primary := firstTypedRuntimeOrHostError(err); primary != nil {
+			mapped := MapError(primary)
+			if mapped != nil {
+				copy := *mapped
+				copy.CallStack = append([]ErrorFrame(nil), mapped.CallStack...)
+				copy.Cause = err
+				return &copy
+			}
 		}
 	}
 
