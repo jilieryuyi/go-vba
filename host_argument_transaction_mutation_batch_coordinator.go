@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -75,5 +76,5 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 func joinHostArgumentTransactionMutationBatchErrors(first, second error) error {
 	if first == nil { return second }
 	if second == nil { return first }
-	return fmt.Errorf("%v; audit: %w", first, second)
+	return errors.Join(first, second)
 }
