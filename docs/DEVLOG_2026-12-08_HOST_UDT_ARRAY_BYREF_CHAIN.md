@@ -85,3 +85,10 @@ The existing assertions continue to require exactly one failed Put, preservation
 Extended the indexed UDT Property Put failure regression to reuse the same `EvaluationContext` after the first invocation is handled by `On Error Resume Next`. The test then makes the Host Property Put succeed and repeats the same recursive ByRef call.
 
 The second invocation asserts fresh receiver/Get evaluation counts, exactly three total Property Put attempts (one rejected write followed by two successful writes), the expected final nested scalar value, and clean execution/call stacks again. This guards against stale frame, error-handler, or invocation-local reference state leaking across calls. Test execution is still pending a GitHub Actions runner that actually starts job steps.
+
+
+## Recoverable operation fingerprint namespace coverage
+
+Added a table-driven regression for the Host invocation fingerprint. In addition to the existing metadata and target-location checks, it independently changes the coordinator identity, transaction domain, operation kind, module name, and procedure name; every change must produce a distinct non-empty fingerprint.
+
+This protects the idempotency key boundary: a coordinator must not treat the same caller-supplied OperationID as the same logical operation when its execution namespace or target procedure differs. The fingerprint intentionally does not include opaque adapter handles or mutable ByRef values; callers supply deterministic metadata for semantic request inputs outside the invocation identity envelope.
