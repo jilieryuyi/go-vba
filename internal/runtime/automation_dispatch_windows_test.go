@@ -1340,3 +1340,73 @@ func TestBuildNativeDISPPARAMSRejectsMissingByRefBeforeNativeAllocation(t *testi
 	}
 }
 
+
+
+type nativeDispatchLeaseByRefReference struct {
+	*nativeDispatchByRefTestReference
+	beginCalls int
+	writeCalls int
+	closeCalls int
+}
+
+type nativeDispatchLeaseByRefLease struct {
+	owner *nativeDispatchLeaseByRefReference
+}
+
+func (reference *nativeDispatchLeaseByRefReference) BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error) {
+	reference.beginCalls++
+	return &nativeDispatchLeaseByRefLease{owner: reference}, nil
+}
+
+func (lease *nativeDispatchLeaseByRefLease) WriteDispatchReference(value Variant) error {
+	lease.owner.writeCalls++
+	return lease.owner.nativeDispatchByRefTestReference.Write(value)
+}
+
+func (lease *nativeDispatchLeaseByRefLease) Close() error {
+	lease.owner.closeCalls++
+	return nil
+}
+
+func TestBuildNativeDISPPARAMSByRefWritebackUsesScopedLease(t *testing.T) {
+	reference := &nativeDispatchLeaseByRefReference{
+		nativeDispatchByRefTestReference: &nativeDispatchByRefTestReference{value: Long(7)},
+	}
+	call := AutomationInvokeCall{Parameters: AutomationDispatchParameters{
+		Arguments: []DispatchArgument{{
+			Name: "value", Value: Long(7), ByReference: true,
+			Reference: reference, AutomationType: AutomationVTVariant,
+		}},
+	}}
+	var scope AutomationResourceScope
+	native, err := BuildNativeAutomationDispatchParameters(call, &scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := uintptr(binary.LittleEndian.Uint64(native.arguments.layouts[0].unionBytes()))
+	if pointer == 0 {
+		t.Fatal("ByRef VARIANT pointer is NULL")
+	}
+	if err := populateNativeAutomationVariantArg(
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(73)},
+		(*nativeVARIANTARGLayout)(unsafe.Pointer(pointer)),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := native.SyncByReferences(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := reference.value.Int64(); err != nil || got != 73 {
+		t.Fatalf("caller value = %d, err=%v; want 73", got, err)
+	}
+	if reference.beginCalls != 1 || reference.writeCalls != 1 || reference.closeCalls != 1 {
+		t.Fatalf("lease lifecycle = begin %d, write %d, close %d; want 1 each",
+			reference.beginCalls, reference.writeCalls, reference.closeCalls)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("underlying writes = %d, want 1", reference.writes)
+	}
+	if err := scope.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
