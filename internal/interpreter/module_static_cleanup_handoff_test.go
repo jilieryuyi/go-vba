@@ -295,7 +295,7 @@ func TestContextCloseDoesNotRetryFailedSharedStaticEnvironmentInSamePass(t *test
 }
 
 
-func TestContextCloseMixedStaticResultsRetainsOnlyFailedAliases(t *testing.T) {
+func TestContextCloseKeepsEarlierModuleProgressWhenLaterStaticFails(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	failedParent := NewChildEnvironment(ctx.rootVariables)
 	succeededParent := NewChildEnvironment(ctx.rootVariables)
@@ -311,10 +311,10 @@ func TestContextCloseMixedStaticResultsRetainsOnlyFailedAliases(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	failedModule := &moduleRuntime{module: &ast.Module{Name: "A_Failed"}, variables: failedParent, staticLocals: map[string]*Environment{"worker": failedStatic}}
-	succeededModule := &moduleRuntime{module: &ast.Module{Name: "B_Succeeded"}, variables: succeededParent, staticLocals: map[string]*Environment{"worker": succeededStatic}}
-	ctx.modules["a_failed"] = failedModule
-	ctx.modules["b_succeeded"] = succeededModule
+	failedModule := &moduleRuntime{module: &ast.Module{Name: "B_Failed"}, variables: failedParent, staticLocals: map[string]*Environment{"worker": failedStatic}}
+	succeededModule := &moduleRuntime{module: &ast.Module{Name: "A_Succeeded"}, variables: succeededParent, staticLocals: map[string]*Environment{"worker": succeededStatic}}
+	ctx.modules["b_failed"] = failedModule
+	ctx.modules["a_succeeded"] = succeededModule
 	failedProcedure := &ast.ProcedureDeclaration{Name: "FailedAlias"}
 	succeededProcedure := &ast.ProcedureDeclaration{Name: "SucceededAlias"}
 	ctx.staticLocals[failedProcedure] = failedStatic
