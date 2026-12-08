@@ -6725,4 +6725,6 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add parsed VBA coverage proving invalid accessor families are rejected before index-expression evaluation; preflight accessor signatures and index arity before evaluating positional or named arguments.
 - [ ] Execute focused tests, full Go 1.23 Linux/Windows suites, race, vet, and gofmt on runners with readable logs.
 
-- [ ] Add explicit With-block implicit-receiver and named-argument preflight regressions; verify both positional and named calls preserve source-order evaluation only after declaration validation.
+- [x] Add explicit With-block implicit-receiver and named-argument preflight regressions; verify positional and named calls are rejected before evaluating side-effecting index expressions.
+
+- [ ] Add a positive-path regression proving valid indexed Property Get/Let calls still evaluate positional and named index expressions exactly once and preserve left-to-right source order.
