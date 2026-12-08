@@ -32,6 +32,35 @@ type Environment struct {
 	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
 }
 
+type assignmentCommittedError struct {
+	cause error
+}
+
+func (e *assignmentCommittedError) Error() string {
+	if e == nil || e.cause == nil {
+		return ""
+	}
+	return e.cause.Error()
+}
+
+func (e *assignmentCommittedError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
+
+func (e *assignmentCommittedError) Is(target error) bool {
+	return target == errAssignmentCommitted
+}
+
+func markAssignmentCommitted(err error) error {
+	if err == nil {
+		return nil
+	}
+	return &assignmentCommittedError{cause: err}
+}
+
 type variable struct {
 	name                          string
 	value                         runtime.Variant
@@ -192,11 +221,11 @@ func (v *variable) replaceOwnedValue(value runtime.Variant) error {
 	if hadPrevious {
 		if err := runtime.CloseOwnedObjectReferences(previous); err != nil {
 			v.pendingObjectCleanup = append(v.pendingObjectCleanup, previous)
-			return errors.Join(errAssignmentCommitted, fmt.Errorf("release previous object value for variable %s (replacement is committed): %w", v.name, err))
+			return markAssignmentCommitted(fmt.Errorf("release previous object value for variable %s (replacement is committed): %w", v.name, err))
 		}
 	}
 	if err := v.retryObjectCleanup(); err != nil {
-		return errors.Join(errAssignmentCommitted, err)
+		return markAssignmentCommitted(err)
 	}
 	return nil
 }
