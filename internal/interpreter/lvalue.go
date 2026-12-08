@@ -210,6 +210,9 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 	if context == nil {
 		return nil, ErrEvaluationContextClosed
 	}
+	if hasNamedIndexedArgument(arguments) {
+		return namedDefaultMemberCell(context, object, arguments)
+	}
 	indices, err := context.evaluateIndexedArguments(arguments)
 	if err != nil {
 		return nil, err
@@ -263,6 +266,74 @@ func defaultMemberCell(context *EvaluationContext, object runtime.Object, argume
 					return fmt.Errorf("%w: object default member does not support Let", ErrUnsupportedMember)
 				}
 				return letWriter.LetDefaultWithArguments(indices, assigned)
+			})
+		},
+	}, nil
+}
+
+
+func namedDefaultMemberCell(context *EvaluationContext, object runtime.Object, arguments []*ast.Argument) (*variable, error) {
+	invoker, canRead := object.(runtime.NamedDefaultMemberInvoker)
+	letWriter, canLet := object.(runtime.NamedDefaultMemberLetWriter)
+	letOutcomeWriter, canLetOutcome := object.(runtime.NamedDefaultMemberLetWriterWithOutcome)
+	setWriter, canSet := object.(runtime.NamedDefaultMemberSetWriter)
+	setOutcomeWriter, canSetOutcome := object.(runtime.NamedDefaultMemberSetWriterWithOutcome)
+	if !canRead || (!canLet && !canLetOutcome && !canSet && !canSetOutcome) {
+		return nil, fmt.Errorf("%w: object default member does not expose named Get and matching assignment capability", ErrUnsupportedMember)
+	}
+	if context == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	evaluated, err := context.evaluateNamedIndexedArguments(arguments)
+	if err != nil {
+		return nil, err
+	}
+	values := make([]runtime.Variant, len(evaluated))
+	identityArguments := make([]semantic.ExternalArgument, len(evaluated))
+	for i, argument := range evaluated {
+		values[i] = argument.Value
+		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: argument.Value}
+	}
+	owned, err := context.retainLValueVariantSnapshots(values)
+	if err != nil {
+		return nil, err
+	}
+	copied := make([]runtime.NamedArgument, len(evaluated))
+	for i, argument := range evaluated {
+		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: owned[i]}
+	}
+	return &variable{
+		name: "(named default member)",
+		referenceIdentity: externalPropertyReferenceIdentity(object, nil, "(default member)", identityArguments),
+		readValue: func() (runtime.Variant, error) {
+			return invoker.InvokeDefaultWithNamedArguments(copied)
+		},
+		writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
+			callValues := make([]runtime.Variant, len(copied)+1)
+			for i := range copied { callValues[i] = copied[i].Value }
+			callValues[len(copied)] = value
+			return context.invokeHostMemberSetter(callValues, func(ownedValues []runtime.Variant) error {
+				args := make([]runtime.NamedArgument, len(copied))
+				for i, argument := range copied { args[i] = runtime.NamedArgument{Name: argument.Name, Value: ownedValues[i]} }
+				assigned := ownedValues[len(ownedValues)-1]
+				if kind == ast.SetAssignment {
+					if canSetOutcome {
+						committed, writeErr := setOutcomeWriter.SetDefaultWithNamedArgumentsWithOutcome(args, assigned)
+						if committed && writeErr != nil { return markAssignmentCommitted(writeErr) }
+						if !committed && writeErr == nil { return fmt.Errorf("%w: named default-member Host Set reported no commit without an error", ErrInvalidAssignment) }
+						return writeErr
+					}
+					if !canSet { return fmt.Errorf("%w: named default member does not support Set", ErrUnsupportedMember) }
+					return setWriter.SetDefaultWithNamedArguments(args, assigned)
+				}
+				if canLetOutcome {
+					committed, writeErr := letOutcomeWriter.LetDefaultWithNamedArgumentsWithOutcome(args, assigned)
+					if committed && writeErr != nil { return markAssignmentCommitted(writeErr) }
+					if !committed && writeErr == nil { return fmt.Errorf("%w: named default-member Host Let reported no commit without an error", ErrInvalidAssignment) }
+					return writeErr
+				}
+				if !canLet { return fmt.Errorf("%w: named default member does not support Let", ErrUnsupportedMember) }
+				return letWriter.LetDefaultWithNamedArguments(args, assigned)
 			})
 		},
 	}, nil
