@@ -25,7 +25,7 @@ The original operation recovery coordinator performed its state transitions thro
 
 ## Contract
 
-The Host recovery publisher remains responsible for idempotent publication by stable OperationID. The lease serializes cooperating recovery workers; the fencing epoch prevents a stale worker from committing registry state after a newer owner has published its epoch. Host adapters that can accept writes from outside this lease protocol must independently enforce fencing at the Host boundary.
+The recovery API requires `HostArgumentTransactionFencedRecoveryPublishFunc`, which receives the active ownership token and fencing epoch. The callback must validate/enforce both atomically at the actual Host mutation boundary and remain idempotent by stable OperationID. The coordinator independently validates the active lease and durable lease-store high-water epoch before starting publication, then uses exact-epoch registry transitions. Registry fencing alone cannot undo an external Host write that was already accepted; callbacks must reject stale ownership at the Host boundary.
 
 ## Validation
 
