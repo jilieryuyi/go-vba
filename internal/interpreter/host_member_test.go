@@ -2280,6 +2280,7 @@ type failingByRefPropertyPutDispatchHost struct {
 	puts int
 	mutations int
 	putErr error
+	getErr error
 }
 
 func (*failingByRefPropertyPutDispatchHost) VBATypeName() string { return "IFailingByRefPropertyPutHost" }
@@ -3754,6 +3755,9 @@ func (host *indexedPropertyEvaluationOrderHost) InvokeDispatch(request runtime.D
 		switch request.InvokeKind {
 		case runtime.DispatchInvokePropertyGet:
 			host.getIndices = append(host.getIndices, indices)
+			if host.getErr != nil {
+				return runtime.Variant{}, host.getErr
+			}
 			return runtime.Long(77), nil
 		case runtime.DispatchInvokePropertyPut:
 			host.putIndices = append(host.putIndices, indices)
@@ -3912,7 +3916,19 @@ func TestHostDefaultMemberForwardsExternalIndexedPropertyByRefWithoutReevaluatio
 	if len(indexed.getIndices) != 2 || len(indexed.putIndices) != 2 {
 		t.Fatalf("Get/Put counts after failed ByRef write = %d/%d; want 2/2", len(indexed.getIndices), len(indexed.putIndices))
 	}
-	if err := ctx.Close(); err != nil { t.Fatalf("close context after Host setter failure: %v", err) }
+	// A Property Get failure occurs before the outer Host receives its
+	// argument reference. It must propagate without attempting a Put.
+	indexed.putErr = nil
+	getFailure := errors.New("indexed Property Get failed")
+	indexed.getErr = getFailure
+	err = ctx.Execute(parseStatementsForContext("result = outer(indexed.Item(indexed.NextIndex(1), indexed.NextIndex(2)))"))
+	if !errors.Is(err, getFailure) {
+		t.Fatalf("nested external indexed ByRef getter error = %v; want %v", err, getFailure)
+	}
+	if len(indexed.getIndices) != 3 || len(indexed.putIndices) != 2 {
+		t.Fatalf("Get/Put counts after failed ByRef Get = %d/%d; want 3/2", len(indexed.getIndices), len(indexed.putIndices))
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context after Host accessor failures: %v", err) }
 }
 
 func equalInt64Values(got, want []int64) bool {
