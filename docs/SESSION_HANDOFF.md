@@ -1665,3 +1665,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `705faa317e4d438daff4cd0021728acb9d24e9d9`.
 - This is a request-builder regression test; it does not claim a live Windows COM server invocation. CI remains inconclusive until the Actions runner exposes test logs.
 - Next: test the full interpreter-to-adapter Property Set path and nested receiver evaluation exactly once.
+
+
+## Latest continuation — imported indexed PropertyPutRef fixture (2026-12-08)
+
+- Added `TestOfficeDispatchFixtureImportsIndexedPropertyPutRefWithOptionalMiddleIndex` to `internal/interpreter/office_dispatch_fixture_test.go`.
+- Unlike the direct request-builder test, this test imports a Type Library descriptor first, then builds the runtime request from the imported member. It verifies declaring library/type/member/DISPID identity, PropertyPutRef kind, declaration-order slots, omitted middle Optional default 17, final property-value marker, and assigned object identity.
+- Commit: `5926c85ad4ef41089e99503b0c86a3690fea19f7`.
+- It remains a host-neutral import-to-request integration test, not a live COM invocation. Actions runner failures with zero steps still prevent a verified Go test result.
