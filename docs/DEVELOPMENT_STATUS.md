@@ -18593,3 +18593,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - During context teardown, retrying that Clone cleanup registers new Host Lease work. The test verifies the context remains open, both obligations remain retryable, and the next Close drains Host before retrying the Clone Release.
 - Test commit: `048b8c68`.
 - No workflow run was returned; this test has not been verified by CI.
+
+
+## 2026-12-09 — P10-15 Frame/LValue and Clone handoff coverage
+
+- Added Frame and persistent LValue regressions in which releasing their owned Host object registers new Host Lease cleanup. Both assert the Project parent remains alive until the next Close drains Host work.
+- Added Clone rollback regressions for callbacks registering Enumerator and Transaction work, complementing the existing Clone→Host test.
+- Commits: `6443a935` and `7db4a699`.
+- No workflow run was returned for the latest commit; test execution is not yet verified.
