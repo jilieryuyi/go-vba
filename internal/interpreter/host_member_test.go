@@ -4910,11 +4910,11 @@ func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferenc
 	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
 		t.Fatal(err)
 	}
-	if err := ctx.Execute(parseStatementsForContext("result = obj(source.Item(2), source.Item(2))")); err != nil {
+	if err := ctx.Execute(parseStatementsForContext("result = obj(source.Item(2), source.Item(2), source.Item(3))")); err != nil {
 		t.Fatalf("pass aliased indexed property references to default member: %v", err)
 	}
-	if len(host.namedIndices) != 2 {
-		t.Fatalf("Host received %d arguments, want 2", len(host.namedIndices))
+	if len(host.namedIndices) != 3 {
+		t.Fatalf("Host received %d arguments, want 3", len(host.namedIndices))
 	}
 	first, firstOK := host.namedIndices[0].Reference.(interface{ ArgumentReferenceIdentity() string })
 	second, secondOK := host.namedIndices[1].Reference.(interface{ ArgumentReferenceIdentity() string })
@@ -4924,13 +4924,20 @@ func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferenc
 	if first.ArgumentReferenceIdentity() == "" || first.ArgumentReferenceIdentity() != second.ArgumentReferenceIdentity() {
 		t.Fatalf("same indexed property produced different reference identities: %q vs %q", first.ArgumentReferenceIdentity(), second.ArgumentReferenceIdentity())
 	}
+	third, thirdOK := host.namedIndices[2].Reference.(interface{ ArgumentReferenceIdentity() string })
+	if !thirdOK {
+		t.Fatalf("third indexed property reference does not expose identity: %#v", host.namedIndices[2])
+	}
+	if third.ArgumentReferenceIdentity() == "" || third.ArgumentReferenceIdentity() == first.ArgumentReferenceIdentity() {
+		t.Fatalf("different index unexpectedly aliases the first property: %q", third.ArgumentReferenceIdentity())
+	}
 
 	value, err := ctx.Evaluate(parseExpressionForContext("source.Item(2)"))
 	if err != nil {
 		t.Fatalf("read indexed property after aliased ByRef writes: %v", err)
 	}
-	if got, valueErr := value.Int64(); valueErr != nil || got != 18 {
-		t.Fatalf("source.Item(2) after two aliased Host writes = %v (%v), want 18", value, valueErr)
+	if got, valueErr := value.Int64(); valueErr != nil || got != 22 {
+		t.Fatalf("source.Item(2) after aliased and distinct-index Host writes = %v (%v), want 22", value, valueErr)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
