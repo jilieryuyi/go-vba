@@ -1,3 +1,13 @@
+## Latest continuation — nested interface Property Get ByRef write-back
+
+- Extended `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter` in `internal/interpreter/class_interface_property_byref_writeback_test.go`.
+- The caller now passes `holder.Child` to `ForwardReplaceInterfaceChild`; that procedure forwards the same ByRef property reference to `ReplaceInterfaceChild`, which assigns a different implementation of the declared interface. The caller verifies the final Property Get returns `SecondByRefPropertyChild`.
+- This tests that the assignable Property Get location and its Property Set write-back survive an additional procedure frame, complementing the direct Property Get-to-ByRef test.
+- Commits: `e8b0bab7` (test), `04d3069b` (devlog).
+- Validation: no local Go execution is confirmed. No formatting, focused test, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: extend nested property-reference coverage to error/unwind paths, carefully preserving the existing contract that completed ByRef mutations are not automatically rolled back by a later accessor error. Inspect ownership/cleanup paths before changing implementation.
+
+---
 ## CI result — nested rejected Preserve regression
 
 - Workflow #15926 for test commit `4fac8637` completed with failures in both Go 1.23 and Windows native Automation jobs.
