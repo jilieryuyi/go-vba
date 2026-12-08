@@ -118,3 +118,9 @@
 - Devlog commit: c6ffff63ed1c0cfc89cafc04ee18e10ed789af02.
 - Validation remains pending: no gofmt, focused/full Go tests, race, vet, or Windows native Automation pass is claimed.
 - Next: continue auditing the COM dispatch argument metadata lifecycle from DISPPARAMS construction through Invoke error conversion; add end-to-end tests proving named-argument reordering and property-put value slots retain the exact raw index through wrapped errors.
+
+## CI follow-up — COM argument metadata identity guard
+
+- Workflow run 47958469542 initially failed both Linux and Windows jobs without step summaries/logs; failed-job rerun was requested and latest observed state is queued.
+- Do not claim validation until the rerun exposes executable steps and results.
+- Next engineering work after validation: trace puArgErr/raw DISPPARAMS slot identity end-to-end through named-argument reordering and property-put value argument construction.
