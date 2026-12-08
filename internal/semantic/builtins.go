@@ -39,7 +39,7 @@ var vbaBuiltinFunctions = []string{
 	"CLngPtr", "CSng", "CStr", "Choose", "Chr", "ChrB", "ChrW",
 	"Cos", "CreateObject", "Date", "DateAdd", "DateDiff", "DatePart",
 	"DateSerial", "DateValue", "Day", "Environ", "EOF", "Error",
-	"Exp", "Fix", "Format", "GetAllSettings", "GetAttr", "GetObject", "Hex",
+	"Exp", "Filter", "Fix", "Format", "GetAllSettings", "GetAttr", "GetObject", "Hex",
 	"Hour", "IIf", "InStr", "InStrRev", "Int", "IsArray", "IsDate",
 	"IsEmpty", "IsError", "IsMissing", "IsNull", "IsNumeric",
 	"IsObject", "Join", "LBound", "LCase", "Left", "Len", "LenB",
