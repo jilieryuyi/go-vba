@@ -6469,3 +6469,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Assert fresh snapshots, exact-once termination, retained live-instance registry, and final closure across three attempts.
 - [ ] Exercise spawn-plus-error/panic paths and verify disposal retries do not repeat successful termination side effects.
 - [ ] Audit Static-local creation/reset during Class_Terminate; execute focused/full Linux and Windows tests, race, vet, and gofmt.
+
+## 2026-12-08 — Class_Terminate spawn-and-error path
+
+- [x] Cover construction of a child instance immediately before Class_Terminate returns an error.
+- [x] Assert preservation of the original error and retention of both original and child instances.
+- [x] Assert retry does not repeat the spawn callback or the child's successful termination.
+- [ ] Add panic-after-spawn coverage and test partially mutated Static locals across failed termination/retry.
+- [ ] Execute focused/full Linux and Windows tests, race, vet, and gofmt with actual CI runners.
+
