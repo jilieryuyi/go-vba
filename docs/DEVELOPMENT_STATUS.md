@@ -17019,3 +17019,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Devlog commit: `931254a206b74d15863e45d5d4debfe0231bea41`.
 - No local Go toolchain or successful CI run has been confirmed. Formatting, focused/full tests, race, vet, and Windows native Automation remain unverified.
 - Scope limitation: sequential process-crash recovery is tested; concurrent cross-process WAL writers and exactly-once external Host effects are not established.
+
+
+### CI follow-up for staged-payload process-crash commit
+
+- Workflow run `47991676693` (commit `487a2b8`) completed with failure: both Go 1.23 Linux tests and Windows native Automation jobs failed.
+- A subsequent documentation-only push triggered run `47991792062`, which also failed.
+- GitHub exposed the job conclusions but the job-step listing was empty and the job-log download endpoint returned BlobNotFound. The failing command/diagnostic therefore cannot be determined from the available run data.
+- Do not interpret these runs as a test pass, and do not infer the failure cause. The new subprocess test remains unverified until the runner diagnostics can be retrieved or reproduced locally.
