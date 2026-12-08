@@ -172,14 +172,17 @@ func (l *environmentDispatchReferenceWriteLease) DispatchReferenceVersion() (uin
 	return l.reference.cell.dispatchRevision.Load(), nil
 }
 
-func (r *environmentDispatchReference) Write(value runtime.Variant) error {
+func (r *environmentDispatchReference) Write(value runtime.Variant) (result error) {
 	lease, err := r.BeginDispatchReferenceWrite()
 	if err != nil {
 		return err
 	}
-	writeErr := lease.WriteDispatchReference(value)
-	closeErr := lease.Close()
-	return errors.Join(writeErr, closeErr)
+	// Always release the lifecycle lock, including when a Host callback
+	// panics during object-reference replacement or proxy assignment.
+	defer func() {
+		result = errors.Join(result, lease.Close())
+	}()
+	return lease.WriteDispatchReference(value)
 }
 
 var _ runtime.DispatchReference = (*environmentDispatchReference)(nil)
