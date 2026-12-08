@@ -279,6 +279,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Late Clone, Variant, and LValue cleanup handoff](docs/SESSION_HANDOFF_2026-12-08_LATE_CLONE_VARIANT_LVALUE_CLEANUP.md) | Retryable cleanup registration after Clone, Variant, and persistent-lvalue teardown phases |
 | [Recursive Class_Terminate handoff](docs/SESSION_HANDOFF_2026-12-08_RECURSIVE_CLASS_TERMINATE_GENERATIONS.md) | Multi-generation instance creation and fresh Close snapshots during reentrant teardown |
 | [Class_Terminate spawn-error handoff](docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_SPAWN_ERROR.md) | Preserve both failed original instances and newly created children across retryable teardown errors |
+| [Class_Terminate panic-after-spawn handoff](docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_PANIC_AFTER_SPAWN.md) | Preserve original panic payload and both instances when termination panics after creating a child |
 
 ## Contributing
 
