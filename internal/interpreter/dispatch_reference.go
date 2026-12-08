@@ -163,7 +163,7 @@ func (l *environmentDispatchReferenceWriteBatchLease) DispatchReferenceVersion(r
 	if err != nil {
 		return 0, err
 	}
-	return cell.dispatchRevision.Load(), nil
+	return cell.revisionCounter().Load(), nil
 }
 
 func (l *environmentDispatchReferenceWriteBatchLease) WriteDispatchReference(reference runtime.DispatchReference, value runtime.Variant) error {
@@ -235,7 +235,7 @@ func (r *environmentDispatchReference) ReadDispatchReferenceSnapshot() (runtime.
 	if err != nil {
 		return runtime.Variant{}, 0, err
 	}
-	return value, r.cell.dispatchRevision.Load(), nil
+	return value, r.cell.revisionCounter().Load(), nil
 }
 
 func (r *environmentDispatchReference) DispatchReferenceVersion() (uint64, error) {
@@ -248,14 +248,14 @@ func (r *environmentDispatchReference) DispatchReferenceVersion() (uint64, error
 	if owner.closed {
 		return 0, ErrEnvironmentClosed
 	}
-	return r.cell.dispatchRevision.Load(), nil
+	return r.cell.revisionCounter().Load(), nil
 }
 
 func (l *environmentDispatchReferenceWriteLease) DispatchReferenceVersion() (uint64, error) {
 	if l == nil || l.closed || l.reference == nil || l.owner == nil {
 		return 0, ErrEnvironmentClosed
 	}
-	return l.reference.cell.dispatchRevision.Load(), nil
+	return l.reference.cell.revisionCounter().Load(), nil
 }
 
 func (r *environmentDispatchReference) Write(value runtime.Variant) (result error) {
