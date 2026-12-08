@@ -1,3 +1,10 @@
+## 2026-12-08 — Named/reordered nested Property Set aliases
+
+- [x] Add duplicate ByRef Property Set coverage with reverse named binding at both accessor and forwarding call boundaries.
+- [x] Review argument plan/preflight/slot/execution implementation; no proven defect found in this pass.
+- [ ] Obtain an executable Go runner. Current Actions jobs fail before runner allocation; rerun endpoint is inaccessible to the connected integration.
+- [ ] Run gofmt, focused and full tests, race, vet, and Windows Automation before expanding this test area further.
+
 ## 2026-12-08 — Named/reordered nested Property Set ByRef aliases
 
 - [x] Cover duplicate ByRef actuals supplied in reverse named order to an indexed Property Set and forwarded again in reverse named order through another procedure frame.
