@@ -305,3 +305,36 @@ func TestFileMutationBatchManifestStoreReportsCancellationAfterPublicationSync(t
 		t.Fatalf("idempotent durability retry: %v", err)
 	}
 }
+
+
+func TestReconcileMutationBatchValidatesDependenciesBeforeManifestPublication(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		missingReceiptStore bool
+		missingAdapter bool
+	}{
+		{name: "missing receipt store", missingReceiptStore: true},
+		{name: "missing adapter", missingAdapter: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			root := t.TempDir()
+			manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+			if err != nil { t.Fatal(err) }
+			receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+			if err != nil { t.Fatal(err) }
+			request := newCoordinatorTestRequest(t, "batch-invalid-dependency-"+tc.name)
+			mutation := newBatchMutation(1, "before", "after")
+			adapter := &batchMutationTestAdapter{states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore}}
+			if tc.missingReceiptStore { receiptStore = nil }
+			if tc.missingAdapter { adapter = nil }
+			_, err = ReconcileHostArgumentTransactionMutationsWithManifest(ctx, manifestStore, receiptStore, request, []HostArgumentTransactionMutation{mutation}, adapter)
+			if !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+				t.Fatalf("reconcile error=%v; want ErrInvalidHostArgumentTransaction", err)
+			}
+			if _, err := manifestStore.LoadBatchManifest(ctx, request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestNotFound) {
+				t.Fatalf("manifest was published despite invalid dependencies: %v", err)
+			}
+		})
+	}
+}
