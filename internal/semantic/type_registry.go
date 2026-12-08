@@ -467,8 +467,12 @@ func buildUDTFieldDescriptors(scopes *ProjectScopes, moduleName string, declarat
 				}
 			} else {
 				descriptor.Array = &arrayType
-				descriptor.Type = arrayType.Element
-				descriptor.TypeResolved = true
+				if typeResolved {
+					descriptor.Type = arrayType.Element
+				}
+				// A valid array shape does not make an unresolved qualified
+				// element type valid. Keep the element-resolution failure
+				// visible instead of silently reclassifying it as Variant.
 				if arrayType.Dynamic {
 					descriptor.StorageKind = UDTFieldStorageDynamicArray
 				} else {
