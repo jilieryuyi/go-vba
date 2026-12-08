@@ -5635,3 +5635,15 @@ Test committed; execution pending.
 - [ ] Execute Windows/amd64 native Automation validation.
 
 Validation is pending until the workflow allocates runners and reports actual test steps.
+
+## 2026-12-08 — Activation cleanup panic payloads and retry
+
+- [x] Add cross-activation coverage for ordinary Release errors and error-valued Release panics; require aggregate error discoverability and continued cleanup.
+- [x] Ensure the regression fixtures acquire owned object references through `CloneAutomationObjectReference`.
+- [x] Preserve structured non-error panic payloads from owned-object Release callbacks during context teardown.
+- [x] Cover `panic(nil)` during activation cleanup and verify the retained frame can be retried.
+- [ ] Execute the focused interpreter tests on a usable Go runner.
+- [ ] Execute `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Execute Windows/amd64 native Automation validation.
+
+GitHub Actions run 47969621891 failed before runner allocation on both platforms (`runner_id=0`, no steps). Validation remains pending; this is not evidence of a source-level test failure or success.
