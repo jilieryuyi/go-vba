@@ -17918,3 +17918,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `1fcec104fb574966bd469e0f6cd4bd4f1bb05027`.
 - This is a newly added regression; CI/test execution has not yet been established. It does not yet cover named arguments, optional/defaulted indexes, or With receivers.
 - Current task checklist: 0/0 (NaN%), registered task completion only.
+
+- CI run #16528 (ID 48059641690) completed with both Go 1.23 jobs failed; GitHub exposed neither job steps nor logs (`steps=null`, `logs_url=null`). Failure cause remains unclassified; no test pass is claimed.
+- Checklist refresh after the latest plan update: 1918/3061 (62.66%), registered task completion only.
