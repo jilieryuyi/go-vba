@@ -109,3 +109,50 @@ func TestOptionalByRefAccessorNestedMutationBeforeErrorRespectsStorageBoundary(t
 		})
 	}
 }
+
+
+// An intermediate procedure's own handler must receive a nested failure
+// without losing the forwarded Optional ByRef storage identity.
+func TestOptionalByRefNestedMutationUsesIntermediateErrorHandler(t *testing.T) {
+	variantType := &ast.TypeReference{Name: "Variant", IsVariant: true}
+	module := &ast.Module{
+		Name: "OptionalByRefIntermediateHandler",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "captured", Type: variantType},
+				{Name: "handledNumber", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "afterCall", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "MutateForwardedThenRaise",
+				Parameters: []*ast.Parameter{{Name: "target", Type: variantType, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("target = target + 1\ncaptured = target\nErr.Raise 722, \"nested.optional.byref.intermediate\", \"intermediate handler test\""),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure, Name: "ForwardOptionalByRef",
+				Parameters: []*ast.Parameter{{Name: "value", Type: variantType, Optional: true, Default: parseExpressionForContext("10"), Passing: ast.ByRef}},
+				Body: parseStatementsForContext("On Error GoTo Handler\nMutateForwardedThenRaise value\nafterCall = afterCall + 1\nExit Sub\nHandler:\nhandledNumber = Err.Number\nResume Next"),
+			},
+		},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	if err := ctx.DeclareVariable("callerValue", runtime.Long(30)); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("ForwardOptionalByRef\nForwardOptionalByRef callerValue")); err != nil {
+		t.Fatalf("intermediate handlers should consume both nested errors: %v", err)
+	}
+	assertLong := func(name string, want int64) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext(name))
+		if err != nil { t.Fatalf("read %s: %v", name, err) }
+		if got, convErr := value.Int64(); convErr != nil || got != want {
+			t.Errorf("%s = %v (%v), want %d", name, value, convErr, want)
+		}
+	}
+	assertLong("captured", 31)
+	assertLong("callerValue", 31)
+	assertLong("handledNumber", 722)
+	assertLong("afterCall", 2)
+	assertProcedureFrameRestored(t, ctx)
+}
