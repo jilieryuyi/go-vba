@@ -1,3 +1,11 @@
+## 2026-12-08 — Array preflight snapshot ownership
+
+- [x] Transfer each `currentValue` snapshot into the transaction cleanup list immediately after reading it, before validating target kind, dimensions, or rank.
+- [x] Cover invalid non-array targets in both `ReDim` and `Erase` with object-reference balance regressions.
+- [ ] Run focused and full Go suites on functioning Linux and Windows runners.
+
+---
+
 ## 2026-12-08 — Array transaction snapshot cleanup
 
 - [x] Release `currentValue` snapshots held for ReDim/Erase rollback after commit or rollback completes.
