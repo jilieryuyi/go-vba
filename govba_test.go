@@ -195,6 +195,56 @@ type testRuntimeArgumentReference struct { value runtime.Variant }
 func (r *testRuntimeArgumentReference) Read() (runtime.Variant, error) { return r.value.Clone(), nil }
 func (r *testRuntimeArgumentReference) Write(value runtime.Variant) error { r.value = value.Clone(); return nil }
 
+type testAdvancedRuntimeArgumentReference struct {
+	value runtime.Variant
+	leases int
+}
+
+func (r *testAdvancedRuntimeArgumentReference) Read() (runtime.Variant, error) { return r.value.Clone(), nil }
+func (r *testAdvancedRuntimeArgumentReference) Write(value runtime.Variant) error { r.value = value.Clone(); return nil }
+func (r *testAdvancedRuntimeArgumentReference) ArgumentReferenceIdentity() string { return "cell:A1" }
+func (r *testAdvancedRuntimeArgumentReference) HostArgumentTransactionIdentity() string { return "workbook:1" }
+func (r *testAdvancedRuntimeArgumentReference) AcquireArgumentLease() (func() error, error) {
+	r.leases++
+	return func() error { r.leases--; return nil }, nil
+}
+func (r *testAdvancedRuntimeArgumentReference) ReadWithVersion() (runtime.Variant, string, error) {
+	return r.value.Clone(), "v1", nil
+}
+func (r *testAdvancedRuntimeArgumentReference) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
+	if expected != "v1" { return "", runtime.ErrHostArgumentVersionConflict }
+	r.value = value.Clone()
+	return "v2", nil
+}
+
+func TestPublicArgumentReferencePreservesOptionalCapabilities(t *testing.T) {
+	internal := &testAdvancedRuntimeArgumentReference{value: Long(12).inner}
+	public := publicArgumentReference(internal)
+	if got := public.(HostArgumentReferenceIdentity).ArgumentReferenceIdentity(); got != "cell:A1" {
+		t.Fatalf("identity=%q; want cell:A1", got)
+	}
+	if got := public.(HostArgumentTransactionIdentity).HostArgumentTransactionIdentity(); got != "workbook:1" {
+		t.Fatalf("transaction identity=%q; want workbook:1", got)
+	}
+	versioned, ok := public.(VersionedHostArgumentReference)
+	if !ok { t.Fatal("public reference lost versioned capability") }
+	value, version, err := versioned.ReadWithVersion()
+	if err != nil { t.Fatal(err) }
+	if got, _ := value.Int64(); got != 12 || version != "v1" {
+		t.Fatalf("ReadWithVersion=(%d,%q); want (12,v1)", got, version)
+	}
+	if next, err := versioned.CompareAndWrite(version, Long(19)); err != nil || next != "v2" {
+		t.Fatalf("CompareAndWrite=(%q,%v); want (v2,nil)", next, err)
+	}
+	lease, ok := public.(HostArgumentLease)
+	if !ok { t.Fatal("public reference lost lease capability") }
+	release, err := lease.AcquireArgumentLease()
+	if err != nil { t.Fatal(err) }
+	if internal.leases != 1 { t.Fatalf("active leases=%d; want 1", internal.leases) }
+	if err := release(); err != nil { t.Fatal(err) }
+	if internal.leases != 0 { t.Fatalf("active leases after release=%d; want 0", internal.leases) }
+}
+
 func TestPublicCallArgumentConversionsPreserveByRefReferences(t *testing.T) {
 	publicRef := &testPublicArgumentReference{value: Long(10)}
 	internalArgs := []interpreter.HostCallArgument{{
