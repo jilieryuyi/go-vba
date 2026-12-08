@@ -6348,3 +6348,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Cover `On Error Resume Next` at the caller boundary for a Host Property Get failure during ByRef argument binding.
 - [x] Assert `Err.Number` is populated, the next statement executes, and call/execution frames are restored.
 - [ ] Execute the focused regression tests and full Go 1.23 suites once GitHub Actions runners are available.
+
+
+## 2026-12-08 — Host-backed ByRef Property Put failure boundary
+
+- [x] Add a registered External Dispatch regression where the Host method mutates a ByRef property snapshot and the subsequent Property Put rejects the write-back.
+- [x] Assert the Property Get, Host method, and Property Put each execute once; rejected write-back leaves Host storage unchanged.
+- [x] Assert caller `On Error Resume Next` receives a non-zero `Err.Number`, continues execution, and leaves no procedure-frame state behind.
+- [ ] Run focused interpreter tests and full Go 1.23 suites when Actions runners are available.
