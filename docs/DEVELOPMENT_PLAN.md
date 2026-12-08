@@ -6303,3 +6303,10 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add Property Get and Property Set tests with accessor-local `On Error GoTo` handlers around nested Optional Variant ByRef mutation followed by error 723.
 - [x] Verify Resume Next, default-local storage, explicit caller write-through, and handler/frame cleanup.
 - [ ] Execute focused tests and the complete Go 1.23 Linux/Windows suites on a functioning runner.
+
+
+## 2026-12-08 — ByRef dynamic-array rank refresh after argument side effects
+
+- [x] Add regression where a later argument expression reallocates the earlier ByRef array from rank 1 to rank 2 before the callee frame is created.
+- [x] Assert a rank-2 ByRef parameter binds against live storage and returns the expected result.
+- [ ] Execute focused argument-refresh tests and the full Go 1.23 Linux/Windows suites on functioning runners.
