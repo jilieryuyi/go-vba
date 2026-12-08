@@ -770,6 +770,18 @@ func (e *Environment) Close() error {
 		}
 	}
 	if len(lvalueTokenBatch) > len(lvalueBatch) {
+		// A token without a matching Variant cannot be discharged by a
+		// Release callback. Complete these orphaned obligations explicitly
+		// instead of silently truncating the slice and leaking registry state.
+		for _, token := range lvalueTokenBatch[len(lvalueBatch):] {
+			if token != nil {
+				token.Complete()
+			}
+		}
+		result = errors.Join(result, fmt.Errorf(
+			"indexed l-value cleanup queue is inconsistent: %d token(s) for %d snapshot(s)",
+			len(lvalueTokenBatch), len(lvalueBatch),
+		))
 		lvalueTokenBatch = lvalueTokenBatch[:len(lvalueBatch)]
 	}
 	pendingLValues := make([]runtime.Variant, 0, len(lvalueBatch))
