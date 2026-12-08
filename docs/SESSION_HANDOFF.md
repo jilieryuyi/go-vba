@@ -1,3 +1,12 @@
+## Latest continuation — Property Let Optional ByRef Variant Missing state
+
+- Added `internal/interpreter/property_let_optional_byref_variant_missing_test.go` to verify omitted and named-omitted Optional Variant ByRef arguments remain Missing through Property Let dispatch, while explicit Empty and Nothing do not.
+- Commit: `010e9c4b75ba83d49ff23a6581ba41b25a237bdf`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_LET_OPTIONAL_BYREF_VARIANT.md`.
+- No runtime change was made. The test is not yet compiled or executed; CI retry still fails before runner allocation with no steps/logs.
+- Next: obtain runner-backed validation, then add Property Set parity coverage and resume broader compatibility work.
+
+---
+
 ## Latest continuation — Optional ByRef test import correction
 
 - Static review found and removed a duplicate `internal/runtime` import in `internal/interpreter/property_optional_byref_test.go`.
