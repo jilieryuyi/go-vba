@@ -390,9 +390,9 @@ func TestHostTransactionContractMixedScalarArrayConflictPublishesNeither(t *test
 
 
 var (
-	errContractOperationNotFound = errors.New("operation not found")
+	errContractOperationNotFound = ErrHostArgumentOperationNotFound
 	errContractOperationInProgress = errors.New("operation is already in progress")
-	errContractOperationFingerprintMismatch = errors.New("operation ID fingerprint mismatch")
+	errContractOperationFingerprintMismatch = ErrHostArgumentOperationFingerprintMismatch
 	errContractOperationAlreadyCompleted = errors.New("operation is already completed")
 	errContractOperationOutcomeUnknown = errors.New("operation outcome is unknown")
 )
@@ -496,9 +496,7 @@ func (c *contractOperationCoordinator) BeginOperation(
 
 func (c *contractOperationCoordinator) LookupOperation(
 	ctx context.Context,
-	domain string,
-	operationID string,
-	fingerprint string,
+	lookup HostArgumentOperationLookup,
 ) (HostArgumentOperationRecord, error) {
 	if err := ctx.Err(); err != nil {
 		return HostArgumentOperationRecord{}, err
@@ -509,7 +507,7 @@ func (c *contractOperationCoordinator) LookupOperation(
 	if !ok || record.domain != domain {
 		return HostArgumentOperationRecord{}, errContractOperationNotFound
 	}
-	if record.fingerprint != fingerprint {
+	if record.fingerprint != lookup.Fingerprint {
 		return HostArgumentOperationRecord{}, errContractOperationFingerprintMismatch
 	}
 	var status HostArgumentOperationStatus
@@ -526,7 +524,7 @@ func (c *contractOperationCoordinator) LookupOperation(
 		return HostArgumentOperationRecord{}, errors.New("invalid operation ledger state")
 	}
 	return HostArgumentOperationRecord{
-		OperationID: operationID,
+		OperationID: lookup.OperationID,
 		Fingerprint: record.fingerprint,
 		Status: status,
 	}, nil
@@ -622,7 +620,7 @@ func TestHostOperationRecoveryLookupReportsDurableStateWithoutReserving(t *testi
 			coordinator.operationMu.Lock()
 			coordinator.operations[id] = contractOperationRecord{domain:"book", fingerprint:"fingerprint", state:tc.state}
 			coordinator.operationMu.Unlock()
-			got, err := coordinator.LookupOperation(context.Background(), "book", id, "fingerprint")
+			got, err := coordinator.LookupOperation(context.Background(), HostArgumentOperationLookup{Domain:"book", OperationID:id, Fingerprint:"fingerprint"})
 			if err != nil { t.Fatal(err) }
 			if got.OperationID != id || got.Fingerprint != "fingerprint" || got.Status != tc.want {
 				t.Fatalf("lookup = %+v, want status %q", got, tc.want)
@@ -639,15 +637,15 @@ func TestHostOperationRecoveryLookupRejectsWrongFingerprintAndUnknownDomain(t *t
 	coordinator.operationMu.Lock()
 	coordinator.operations["operation-lookup"] = contractOperationRecord{domain:"book-a", fingerprint:"fingerprint-a", state:contractOperationUnknown}
 	coordinator.operationMu.Unlock()
-	if _, err := coordinator.LookupOperation(context.Background(), "book-a", "operation-lookup", "fingerprint-b"); !errors.Is(err, errContractOperationFingerprintMismatch) {
+	if _, err := coordinator.LookupOperation(context.Background(), HostArgumentOperationLookup{Domain:"book-a", OperationID:"operation-lookup", Fingerprint:"fingerprint-b"}); !errors.Is(err, errContractOperationFingerprintMismatch) {
 		t.Fatalf("wrong fingerprint lookup error = %v, want mismatch", err)
 	}
-	if _, err := coordinator.LookupOperation(context.Background(), "book-b", "operation-lookup", "fingerprint-a"); !errors.Is(err, errContractOperationNotFound) {
+	if _, err := coordinator.LookupOperation(context.Background(), HostArgumentOperationLookup{Domain:"book-b", OperationID:"operation-lookup", Fingerprint:"fingerprint-a"}); !errors.Is(err, errContractOperationNotFound) {
 		t.Fatalf("wrong domain lookup error = %v, want not found", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := coordinator.LookupOperation(ctx, "book-a", "operation-lookup", "fingerprint-a"); !errors.Is(err, context.Canceled) {
+	if _, err := coordinator.LookupOperation(ctx, HostArgumentOperationLookup{Domain:"book-a", OperationID:"operation-lookup", Fingerprint:"fingerprint-a"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled lookup error = %v, want context.Canceled", err)
 	}
 }
