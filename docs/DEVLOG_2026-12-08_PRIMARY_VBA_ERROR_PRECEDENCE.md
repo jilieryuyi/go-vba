@@ -26,3 +26,11 @@ The previous `MapError` implementation called `errors.As(err, &host)` across the
 ## Validation
 
 No local or CI test execution has been confirmed for these commits. Do not treat the regression as passing until the focused runtime tests and full suite execute successfully.
+
+## Interpreter-boundary regression
+
+Added `TestMapExecutionErrorKeepsTransactionPrimaryVBAErrorAheadOfCleanupHostError`, constructing the same structured `HostArgumentTransactionError` returned by the Host transaction boundary. It asserts that the primary RuntimeError (728) supplies VBA metadata while the cleanup HostError and both provider causes remain discoverable.
+
+Additional commits: `fdf4d667db9c5f391bebdf8233100ce3403fad51`, `1f7b71865238063b36d10817fd97a0cc2af0b978`.
+
+Validation: local clone/test execution was attempted but the environment could not resolve github.com. No local or CI pass is claimed.
