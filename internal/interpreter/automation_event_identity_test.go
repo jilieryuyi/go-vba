@@ -407,3 +407,36 @@ func TestAutomationEventWriteBackRejectsReferenceExpiredAfterSnapshot(t *testing
 		t.Fatalf("expired reference storage changed to %d, want 1", got)
 	}
 }
+
+
+func TestAutomationEventStagingOnlyCreatesWritableReferencesForPresentByRefArguments(t *testing.T) {
+	cases := []struct {
+		name      string
+		passing   ast.ParameterPassing
+		missing   bool
+		direction string
+		byRef     bool
+		want      bool
+	}{
+		{name: "ByRef inout", passing: ast.ByRef, direction: "inout", byRef: true, want: true},
+		{name: "ByRef out", passing: ast.ByRef, direction: "out", byRef: true, want: true},
+		{name: "ByVal host reference", passing: ast.ByVal, direction: "inout", byRef: true},
+		{name: "missing optional ByRef", passing: ast.ByRef, missing: true, direction: "inout", byRef: true},
+		{name: "input-only ByRef", passing: ast.ByRef, direction: "in", byRef: true},
+		{name: "host says not by reference", passing: ast.ByRef, direction: "inout"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			reference := &automationEventIdentityCollisionReference{identity: "shared"}
+			parameters := []*ast.Parameter{{Name: "value", Passing: test.passing, Optional: test.missing}}
+			source := []runtime.AutomationEventArgument{{
+				Name: "value", Value: runtime.Long(7), Missing: test.missing,
+				ByReference: test.byRef, Direction: test.direction, Reference: reference,
+			}}
+			staged := automationEventStagedReferences(parameters, source)
+			if (staged[0] != nil) != test.want {
+				t.Fatalf("staged reference = %v, want present=%v", staged[0] != nil, test.want)
+			}
+		})
+	}
+}
