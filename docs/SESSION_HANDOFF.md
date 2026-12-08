@@ -1,3 +1,10 @@
+## P10-3 continuation — reordered named multi-index Host ByRef alias
+
+- Added an end-to-end external Automation regression in `internal/interpreter/host_member_test.go`.
+- The test passes the same logical two-index Host property to two ByRef parameters with reversed named-argument order. It checks shared `DispatchReferenceIdentity`, cross-alias visibility of writes, Property Put persistence, and preservation of both index slots.
+- Test commit: `d0639c37b8b60e2b8c7a0af3554b2e90550241ef`; devlog commit: `5be15391542e98d451e435e00dabf927ad637f39`.
+- Validation is pending; no successful Go 1.23 Actions run has been observed. Do not mark this test as passing until a runner executes it.
+
 ## P10-3 continuation — multi-argument named Host identity
 
 - Extended `internal/interpreter/host_member_storage_identity_test.go` to cover indexed Host properties with two named index arguments.
