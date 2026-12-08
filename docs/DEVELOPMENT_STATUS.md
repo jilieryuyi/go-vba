@@ -16973,3 +16973,14 @@ GitHub Actions run `47989569154` for the latest documentation head failed before
 - Added tests for identity-only, lease-only, versioned-only, identity+lease, identity+versioned, lease+versioned, and all-three combinations.
 - Code commits: `d403a97d` and `1efd6d6b` (additional all-combination coverage: `ddc1bc7a`).
 - Transaction descriptor/coordinator conversion remains separate work; the current change does not claim to bridge `HostArgumentTransactionReference` from runtime references back to public references.
+
+
+## 2026-12-08 continuation — runtime transaction descriptor bridge
+
+- Added a runtime-to-public `HostArgumentTransactionReference` adapter. It validates the runtime descriptor, preserves the opaque location handle, and exposes the coordinator/domain/location through public types.
+- Added runtime-to-public coordinator and transaction adapters for Begin, Read, Stage, Commit, Rollback, and Close.
+- Added optional array-transaction forwarding when the runtime transaction implements `runtime.HostArgumentArrayTransaction`, including metadata cloning and validation.
+- The public reference alias identity is derived from the canonical transaction location identity.
+- Added a regression test covering descriptor conversion, opaque-handle identity, location conversion, and transaction lifecycle forwarding.
+- Commits: `942192c9`, `6a6e3e51`, `44caf941`, `2fda1d93`.
+- Recoverable-operation Begin/Resolve and read-only status lookup are not yet bridged in this direction. Tests have not been executed by a Go toolchain in this workflow.
