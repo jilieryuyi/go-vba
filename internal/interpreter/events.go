@@ -740,6 +740,26 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 		before    runtime.Variant
 		after     runtime.Variant
 	}
+	// Validate the complete write set before reading any caller-owned
+	// storage. A late expired reference must not cause earlier references
+	// to be observed as a side effect of an ultimately rejected write-back.
+	for i, parameter := range parameters {
+		if i >= len(source) || i >= len(updated) || parameter == nil ||
+			parameter.Passing != ast.ByRef || source[i].Missing || !source[i].ByReference ||
+			(source[i].Direction != "out" && source[i].Direction != "inout") ||
+			source[i].Reference == nil {
+			continue
+		}
+		reference := source[i].Reference
+		if isNilAutomationDispatchReference(reference) {
+			return fmt.Errorf("WithEvents %s.%s ByRef parameter %s has a nil Automation reference", fieldName, eventName, parameter.Name)
+		}
+		if lifecycle, ok := reference.(runtime.DispatchReferenceLifecycle); ok {
+			if err := lifecycle.ValidateDispatchReference(); err != nil {
+				return fmt.Errorf("WithEvents %s.%s ByRef parameter %s reference is no longer valid: %w", fieldName, eventName, parameter.Name, err)
+			}
+		}
+	}
 	pending := make([]pendingWrite, 0, len(parameters))
 	pendingByKey := make(map[automationEventReferenceKey]int)
 	// Adapters may wrap one physical storage location in different Go
@@ -756,11 +776,6 @@ func writeBackAutomationEventArguments(fieldName, eventName string, parameters [
 		reference := source[i].Reference
 		if isNilAutomationDispatchReference(reference) {
 			return fmt.Errorf("WithEvents %s.%s ByRef parameter %s has a nil Automation reference", fieldName, eventName, parameter.Name)
-		}
-		if lifecycle, ok := reference.(runtime.DispatchReferenceLifecycle); ok {
-			if err := lifecycle.ValidateDispatchReference(); err != nil {
-				return fmt.Errorf("WithEvents %s.%s ByRef parameter %s reference is no longer valid: %w", fieldName, eventName, parameter.Name, err)
-			}
 		}
 		key, hasKey := automationEventReferenceKeyFor(reference)
 		before, hasSnapshot := runtime.Variant{}, false
