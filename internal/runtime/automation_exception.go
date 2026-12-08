@@ -56,7 +56,16 @@ func (e *AutomationExceptionError) Unwrap() error {
 // absent, WCode/Code is treated as the server's VBA-compatible error number.
 // puArgErr is retained as diagnostic metadata and is never mistaken for a
 // formal parameter index (it indexes raw DISPPARAMS.rgvarg order).
+func cloneAutomationExceptionInfo(info AutomationExceptionInfo) AutomationExceptionInfo {
+	if info.ArgumentDetail != nil {
+		detail := *info.ArgumentDetail
+		info.ArgumentDetail = &detail
+	}
+	return info
+}
+
 func NewAutomationExceptionHostError(info AutomationExceptionInfo) error {
+	info = cloneAutomationExceptionInfo(info)
 	primaryHRESULT := info.SCODE
 	if primaryHRESULT == 0 {
 		primaryHRESULT = info.InvokeHRESULT
