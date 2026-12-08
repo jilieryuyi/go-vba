@@ -1,3 +1,15 @@
+## 2026-12-09 continuation — Ordered cross-domain ByRef batch coordinator
+
+- Runtime now detects ByRef sets whose references all implement both batch-lease and stable-order capabilities, groups references by comparable storage-domain identity, validates non-zero unique order keys, and sorts domains before acquiring leases.
+- All leases are acquired before any destination revision is checked or written. A partial acquisition failure closes every acquired/partially returned lease in reverse order and performs no writes.
+- After all leases are held, Runtime rechecks every captured revision across every domain before the first write. Publication follows original argument order; a failed write triggers global reverse-order compensation while all domain leases are still held. Leases are then released in reverse lock order.
+- Added tests for successful two-domain commits with deterministic acquisition order and partial-acquisition failure with reverse release and zero writes.
+- Commits: `40d2dac`, `dd3524c`, `020266b`, `4149aa1`, `1cadebe`, `609a2d7`.
+- Compatibility boundary: if any reference lacks either batch capability, Runtime keeps the legacy per-reference path. Cross-domain transaction participation therefore remains opt-in; this does not make arbitrary host references atomic.
+- GitHub Actions remains failing with empty job steps; no compile/test pass is claimed.
+
+---
+
 ## 2026-12-09 continuation — Stable lock ordering groundwork for cross-domain ByRef transactions
 
 - Added the optional Runtime capability `DispatchReferenceWriteBatchOrderProvider`. It supplies a non-zero, process-local total-order key for a storage domain; implementations participating in cross-domain transactions must keep keys unique among live domains.
