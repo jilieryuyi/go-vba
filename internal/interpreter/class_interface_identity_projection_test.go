@@ -63,3 +63,77 @@ func identityOf(t *testing.T, object runtime.Object) string {
 	}
 	return provider.VBATypeIdentity()
 }
+
+
+// Interface projection and concrete-class aliases must share one underlying
+// lifetime. Clearing the concrete variable cannot dispose the instance while
+// an interface-typed variable still owns a reference.
+func TestInterfaceProjectionKeepsObjectAliveAfterConcreteAliasSetNothing(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	contract := &ast.Module{Name: "ISharedLifetime", Kind: ast.ClassModule}
+	concrete := &ast.Module{
+		Name: "SharedLifetimeImplementation",
+		Kind: ast.ClassModule,
+		Implements: []string{"ISharedLifetime"},
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Ping",
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{contract, concrete}); err != nil {
+		t.Fatalf("register interface and implementation: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim concreteRef As SharedLifetimeImplementation
+Dim interfaceRef As ISharedLifetime
+Set concreteRef = New SharedLifetimeImplementation
+Set interfaceRef = concreteRef
+`)); err != nil {
+		t.Fatalf("create concrete and interface aliases: %v", err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("concreteRef"))
+	if err != nil {
+		t.Fatalf("read concrete reference: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read concrete object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("concrete object type = %T, want *classInstance", object)
+	}
+	if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+		t.Fatalf("release inspection snapshot: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set concreteRef = Nothing")); err != nil {
+		t.Fatalf("clear concrete alias: %v", err)
+	}
+	if instance.isDisposed() {
+		t.Fatal("interface projection did not retain the underlying class instance")
+	}
+	if result, err := ctx.Evaluate(parseExpressionForContext("interfaceRef Is Nothing")); err != nil {
+		t.Fatalf("check interface alias: %v", err)
+	} else if got, valueErr := result.Bool(); valueErr != nil || got {
+		t.Fatalf("interfaceRef Is Nothing = %v, %v; want false", got, valueErr)
+	}
+	if err := ctx.Execute(parseStatementsForContext("interfaceRef.Ping")); err != nil {
+		t.Fatalf("invoke through surviving interface projection: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set interfaceRef = Nothing")); err != nil {
+		t.Fatalf("clear final interface alias: %v", err)
+	}
+	if !instance.isDisposed() {
+		t.Fatal("class instance remained alive after its final interface reference was cleared")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
