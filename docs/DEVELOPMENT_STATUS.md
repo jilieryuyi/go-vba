@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — named-argument normalization regression
+
+- Extended `argument_binding_order_test.go` with a positive case proving that a named argument with surrounding whitespace is normalized before source procedure parameter lookup.
+- The case is paired across source and Host ordering validation; declaration-aware slot resolution remains in the source planner.
+- Test commit: `4e993713936f40d6a4ee51b161eaf8a666965fde`.
+- Devlog amendment commit: `60a575bbb817bc8905530e837d974c11844d7376`.
+- Runtime validation remains pending; the latest Actions attempts fail before runner allocation.
+
+---
+
 ## 2026-12-08 continuation — shared source/Host argument ordering
 
 - Centralized syntax-only argument ordering checks in `validateArgumentOrdering`.
