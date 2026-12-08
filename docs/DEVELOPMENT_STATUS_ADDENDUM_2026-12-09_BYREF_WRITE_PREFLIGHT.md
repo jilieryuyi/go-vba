@@ -104,3 +104,13 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Added TestHostByRefRetryPanicPreservesEarlierWriteErrors, asserting both error-chain discoverability and per-task status/attempt metadata.
 - Implementation commit: 831cecdae1942ed22d8ed99fa3ffcea7502cc45b; regression commit: 6f586d0edfe9ac630f8426d36b0c3571e9823291.
 - Validation is pending an allocated Go 1.23 runner with usable test logs; no test pass is claimed.
+
+
+## P10-4 — ByRef recovery and Class disposal coordination
+
+- Added a recovery-shutdown gate serialized by the ByRef recovery mutex. Class disposal now refuses to begin while retained Host ByRef compensation tasks exist or a retry pass is active.
+- While disposal owns the gate, new retry passes return ErrClassInstanceByRefRecoveryInProgress; the gate is always released after the disposal attempt so recovery and disposal can be retried in order.
+- Added public sentinel errors ErrClassInstanceByRefRecoveryPending and ErrClassInstanceByRefRecoveryInProgress.
+- Added tests proving pending restores prevent Class_Terminate/field teardown and that active recovery blocks shutdown.
+- Implementation: c4ac273a5f75b1a1736fe974c4e1fbd074cb8deb; tests: c97b91324884298e5b391267010fc024f1d56042; public API: 1aa13f4969e60c7a902d7d7181ddaeb5dbc4bcd2.
+- Go 1.23 CI verification remains pending actual runner steps and test logs.
