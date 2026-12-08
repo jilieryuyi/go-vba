@@ -6032,3 +6032,12 @@ Journal versions are immutable append-only records. Competing writers for the sa
 - [x] Add round-trip conversion and parameterized Property Get reference-preservation tests.
 - [ ] Preserve optional identity/lease/versioned transaction capabilities across this public reference wrapper and validate through end-to-end VBA procedure invocation.
 - [ ] Run gofmt, focused/full tests, race, vet, and Windows Automation.
+
+
+### Public Host ByRef capability bridge — follow-up
+
+- [x] Forward the complete scalar reference capability set (identity, transaction identity, lease, versioned compare-and-write) when all are implemented by the interpreter reference.
+- [x] Add tests for capability detection and delegated behavior.
+- [ ] Support arbitrary partial capability subsets without masking capabilities or advertising unsupported guarantees.
+- [ ] Bridge the transaction descriptor/coordinator interface in both directions.
+- [ ] Add end-to-end VBA invocation tests for successful write-back, aliasing, conflict, and rollback.
