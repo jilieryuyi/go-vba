@@ -5413,3 +5413,77 @@ func TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferenc
 		t.Fatalf("close Host result: %v", err)
 	}
 }
+
+
+// A UDT array element used as a member receiver must remain a live ByRef
+// location when passed to a Host default member, rather than becoming a
+// detached value snapshot.
+func TestHostDefaultMemberByRefFromUDTArrayElementReceiver(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "DefaultMemberUDTArrayElementReceiver",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.UserTypeDeclaration{Name: "Record", Fields: []*ast.VariableDeclarator{
+				{Name: "Value", Type: longType},
+			}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "records",
+				Type: &ast.TypeReference{Name: "Record"},
+				IsArray: true,
+				Dimensions: []*ast.ArrayBound{{
+					Lower: parseExpressionForContext("0"),
+					Upper: parseExpressionForContext("0"),
+				}},
+			}}},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	host := &defaultMemberLValueHost{value: runtime.Long(12)}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("records(0).Value = 7")); err != nil {
+		t.Fatalf("initialize UDT array element: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("result = obj(records(0).Value)")); err != nil {
+		t.Fatalf("invoke Host default member with UDT array element field: %v", err)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("Host did not receive a live ByRef reference: %#v", host.namedIndices)
+	}
+	array, err := ctx.Evaluate(parseExpressionForContext("records"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	element, err := array.ArrayAt([]int64{0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := element.Field("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 8 {
+		t.Fatalf("records(0).Value = %v (%v), want 8 after Host ByRef mutation", value, valueErr)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := result.Int64(); valueErr != nil || got != 12 {
+		t.Fatalf("Host default-member result = %v (%v), want 12", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil {
+		t.Fatalf("close Host result: %v", err)
+	}
+}
