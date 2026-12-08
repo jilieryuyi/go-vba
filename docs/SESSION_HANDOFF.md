@@ -1,3 +1,12 @@
+## Validation update — duplicate ByRef Preserve coverage
+
+- Push workflow #15911 for handoff commit `7bc9372c` completed with failure in both Go 1.23 and Windows native Automation jobs.
+- GitHub returned no job steps or log URLs; direct log retrieval returned BlobNotFound. The failure cause is unknown and must not be attributed to the new regression without executable logs.
+- No local Go toolchain execution is confirmed. The new test remains source-added but unverified.
+- Earlier pushes for the test and devlog commits also failed with the same unavailable job details.
+
+---
+
 ## Latest continuation — duplicate ByRef array aliases and ReDim Preserve
 
 - Added `TestSameDynamicArrayPassedTwiceByRefSharesPreserveResize` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
