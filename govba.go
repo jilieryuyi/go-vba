@@ -276,6 +276,18 @@ type CallArgument struct {
 	Value Value
 }
 
+// HostMemberReaderWithNamedArguments is an optional extension for HostObject
+// implementations that expose indexed or parameterized property getters.
+// Keeping it separate preserves source compatibility for existing HostObject
+// implementations; simple properties continue to use ReadMember.
+type HostMemberReaderWithNamedArguments interface {
+	ReadMemberWithNamedArguments(name string, arguments []CallArgument) (Value, []CallArgument, error)
+}
+
+// ErrHostMemberNamedArgumentsUnsupported is returned when a HostObject does
+// not implement parameterized member reads and VBA supplies getter arguments.
+var ErrHostMemberNamedArgumentsUnsupported = fmt.Errorf("govba: HostObject does not support named-argument member reads")
+
 // HostObject is the public invocation contract for VBA class instances and
 // typed Implements views.
 type HostObject interface {
@@ -319,6 +331,23 @@ func (a *publicHostAdapter) ImplementsVBAType(name string) bool {
 func (a *publicHostAdapter) ReadMember(name string) (runtime.Variant, error) {
 	value, err := a.object.ReadMember(name)
 	return value.inner.Clone(), err
+}
+
+// ReadMemberWithNamedArguments preserves indexed/parameterized property-get
+// calls across the public adapter boundary. Legacy HostObjects remain valid
+// for ordinary property reads; argument-bearing reads require the optional
+// HostMemberReaderWithNamedArguments capability.
+func (a *publicHostAdapter) ReadMemberWithNamedArguments(name string, arguments []interpreter.HostCallArgument) (runtime.Variant, []interpreter.HostCallArgument, error) {
+	publicArgs := publicCallArguments(arguments)
+	if reader, ok := a.object.(HostMemberReaderWithNamedArguments); ok {
+		value, updated, err := reader.ReadMemberWithNamedArguments(name, publicArgs)
+		return value.inner.Clone(), internalPublicArguments(updated), err
+	}
+	if len(arguments) != 0 {
+		return runtime.Variant{}, nil, fmt.Errorf("%w: member %q received %d getter arguments", ErrHostMemberNamedArgumentsUnsupported, name, len(arguments))
+	}
+	value, err := a.object.ReadMember(name)
+	return value.inner.Clone(), nil, err
 }
 
 func (a *publicHostAdapter) LetMember(name string, value runtime.Variant) error {
