@@ -18,3 +18,11 @@ Added interpreter-level tests for case-insensitive delimiters, positive and zero
 ## Scope and validation
 
 This is a VBA language-runtime correction only. It does not introduce Office object-model dependencies. CI must confirm the tests; no successful runner result is claimed by this change.
+
+
+## CI status
+
+- Push workflow run: `48000325075` (#15887).
+- Both Go 1.23 test and Windows Native Automation jobs are marked failed by GitHub Actions.
+- The Jobs API returned neither step details nor log URLs; the run published no actionable diagnostic in the available response. The failure cause is unknown, so this must not be represented as a source-level test failure or a passing test run.
+- Local `gofmt` / `go test` execution has not been completed in this environment. Validation remains pending.
