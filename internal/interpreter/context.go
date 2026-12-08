@@ -2216,7 +2216,11 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 // points at an Environment after that Environment has been successfully closed.
 // Environments are treated as one owned cleanup unit even if registry aliases
 // span multiple standard modules.
-func (c *EvaluationContext) removeModuleStaticEnvironmentAliases(environment *Environment) {
+// removeStaticEnvironmentAliases removes every registry entry that points
+// at an Environment after that Environment has closed successfully. Module
+// procedure Static storage and context-level procedure Static storage are
+// independent registries, but may share the same Environment during teardown.
+func (c *EvaluationContext) removeStaticEnvironmentAliases(environment *Environment) {
 	if c == nil || environment == nil {
 		return
 	}
@@ -2228,6 +2232,11 @@ func (c *EvaluationContext) removeModuleStaticEnvironmentAliases(environment *En
 			if candidate == environment {
 				delete(moduleState.staticLocals, key)
 			}
+		}
+	}
+	for procedure, candidate := range c.staticLocals {
+		if candidate == environment {
+			delete(c.staticLocals, procedure)
 		}
 	}
 }
@@ -2290,7 +2299,7 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, previousErr))
 				continue
 			}
-			c.removeModuleStaticEnvironmentAliases(environment)
+			c.removeStaticEnvironmentAliases(environment)
 			continue
 		}
 		err := c.closeTrackedEnvironment(environment)
@@ -2303,7 +2312,7 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 			}
 			continue
 		}
-		c.removeModuleStaticEnvironmentAliases(environment)
+		c.removeStaticEnvironmentAliases(environment)
 		if c.hasPendingCleanupObligations() {
 			handoffPending = true
 			break
@@ -2359,7 +2368,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 					cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, previousErr))
 					continue
 				}
-				c.removeModuleStaticEnvironmentAliases(environment)
+				c.removeStaticEnvironmentAliases(environment)
 				continue
 			}
 			err := c.closeTrackedEnvironment(environment)
@@ -2372,7 +2381,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 				}
 				continue
 			}
-			c.removeModuleStaticEnvironmentAliases(environment)
+			c.removeStaticEnvironmentAliases(environment)
 			// A Release callback can transfer a new Host/frame/Variant cleanup
 			// obligation to the context. Stop resetting further Static scopes;
 			// they may be required by that newly handed-off work.
