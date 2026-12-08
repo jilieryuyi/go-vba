@@ -108,6 +108,18 @@ type HostArgumentTransactionRecovery interface {
 	) (HostArgumentTransactionResolution, error)
 }
 
+// HostArgumentTransactionStatusLookup is a strictly read-only adapter
+// capability. Unlike HostArgumentTransactionRecovery, it must not finish a
+// CommitDecided operation, change registry state, or publish Host data.
+type HostArgumentTransactionStatusLookup interface {
+	LookupHostArgumentTransaction(
+		ctx context.Context,
+		domainIdentity string,
+		operationID HostArgumentTransactionOperationID,
+		requestFingerprint string,
+	) (HostArgumentTransactionResolution, error)
+}
+
 // ValidateHostArgumentTransactionRecoveryRequest validates the stable
 // operation ID, domain, and canonical SHA-256 fingerprint before an adapter
 // resolver is called.
