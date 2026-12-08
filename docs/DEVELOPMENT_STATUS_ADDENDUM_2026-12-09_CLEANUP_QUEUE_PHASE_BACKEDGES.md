@@ -80,3 +80,7 @@ The fixture update commit was checked by run 17465 and the Clone retry regressio
 ## LValue to Frame back-edge coverage
 
 Added TestEvaluationContextCloseDefersFrameRegisteredByLValueCleanup. The LValue cleanup callback registers a pending procedure Frame, which belongs to an earlier cleanup phase. The first Close must retain that Frame and return ErrHostCleanupPending; the second Close closes the Frame and completes teardown. This complements the LValue -> Host lease case by checking a distinct queue edge rather than only the earliest cleanup queue.
+
+### CI status for LValue -> Frame regression
+
+The regression-test commit was checked by workflow run 17471. Both the Go 1.23 Linux test job and Windows native Automation job failed. The job response again contains null step details and no downloadable job logs, so the failure cannot be localized and no compilation or test-pass claim is made.
