@@ -17,6 +17,7 @@ type byRefPropertyPutFailureHost struct {
 	value runtime.Variant
 	gets  int
 	puts  int
+	failPut bool
 }
 
 func (*byRefPropertyPutFailureHost) VBATypeName() string { return "IByRefPropertyPutFailureHost" }
@@ -30,10 +31,18 @@ func (host *byRefPropertyPutFailureHost) InvokeDispatch(request runtime.Dispatch
 			return host.value.Clone(), nil
 		case runtime.DispatchInvokePropertyPut:
 			host.puts++
-			return runtime.Variant{}, runtime.NewHostError(
-				4631, "The host property is protected", "TestHost.Value", "host-help.chm", 17,
-				fmt.Errorf("property put rejected"),
-			)
+			if host.failPut {
+				host.failPut = false
+				return runtime.Variant{}, runtime.NewHostError(
+					4631, "The host property is protected", "TestHost.Value", "host-help.chm", 17,
+					fmt.Errorf("property put rejected"),
+				)
+			}
+			if len(request.Arguments) != 1 {
+				return runtime.Variant{}, fmt.Errorf("Property Put got %d arguments, want 1", len(request.Arguments))
+			}
+			host.value = request.Arguments[0].Value.Clone()
+			return runtime.Empty(), nil
 		}
 	case "mutate":
 		if request.InvokeKind != runtime.DispatchInvokeMethod || len(request.Arguments) != 1 {
@@ -49,7 +58,7 @@ func (host *byRefPropertyPutFailureHost) InvokeDispatch(request runtime.Dispatch
 }
 
 func TestHostByRefPropertyWritebackFailureReachesCallerHandler(t *testing.T) {
-	host := &byRefPropertyPutFailureHost{value: runtime.Long(7)}
+	host := &byRefPropertyPutFailureHost{value: runtime.Long(7), failPut: true}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	library := &typelib.Library{
 		Identity: typelib.Identity{GUID: "{BYREF-PROPERTY-PUT-FAILURE}", Version: "1.0", LCID: "0"},
@@ -138,5 +147,16 @@ End Sub
 	}
 	if value, _ := host.value.Int64(); value != 7 {
 		t.Errorf("Host property value changed despite rejected Put: %d, want 7", value)
+	}
+
+	// A failed write-through must not poison a later, independent ByRef call.
+	if err := ctx.Execute(parseStatementsForContext("MutateHostProperty(host, number, description, source)")); err != nil {
+		t.Fatalf("subsequent Host ByRef invocation failed after the earlier Put error: %v", err)
+	}
+	if host.gets != 2 || host.puts != 2 {
+		t.Errorf("Host property calls after retry invocation: gets=%d puts=%d, want 2 each", host.gets, host.puts)
+	}
+	if value, _ := host.value.Int64(); value != 99 {
+		t.Errorf("Host property value after successful second invocation = %d, want 99", value)
 	}
 }
