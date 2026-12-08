@@ -16952,7 +16952,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ### Follow-up: optional scalar-reference capability forwarding
 
-- Added a public wrapper for the complete scalar capability set: reference identity, transaction identity, invocation lease, and versioned compare-and-write. The wrapper delegates to the original interpreter reference and converts `Value`/`Variant` without copying storage semantics.
+- Added a public wrapper for the complete scalar capability set: reference identity, invocation lease, and versioned compare-and-write. The wrapper delegates to the original interpreter reference and converts `Value`/`Variant` without copying storage semantics.
 - Added regression coverage for identity values, lease acquisition/release, version reads, and compare-and-write.
-- Important limitation: this implementation advertises the optional set only when all four capabilities are present. Partial capability subsets and the transaction descriptor/coordinator contract are not yet bridged. This is deliberately conservative to avoid falsely claiming a guarantee through a wrapper that masks another optional interface.
+- Important limitation: this implementation advertises the optional set only when all three capabilities are present. Partial capability subsets and the transaction descriptor/coordinator contract are not yet bridged. This is deliberately conservative to avoid falsely claiming a guarantee through a wrapper that masks another optional interface.
 - Code commits: `23079ad5`, `f7f2dcd6`, `ccc37001`.
+
+
+Correction: the interpreter runtime exposes transaction descriptors through `runtime.HostArgumentTransactionReference`, not a standalone `runtime.HostArgumentTransactionIdentity` interface. The public bridge in this slice therefore forwards only the actual runtime scalar capability contracts: `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. Transaction descriptor/coordinator conversion remains a separate pending task. The wrapper exposes these three optional capabilities together only when all are implemented, to avoid masking capabilities through nested interface embedding.
