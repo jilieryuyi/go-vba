@@ -376,3 +376,37 @@ func TestEnvironmentCloseRetainsPairedTokenAfterReleasePanic(t *testing.T) {
 		t.Fatalf("pending dependencies after retry = %d, want 0", owner.cleanupDependencies.Pending())
 	}
 }
+
+type lvalueCleanupReentrantCloseObject struct {
+	owner       *Environment
+	reentrantErr error
+	closed      bool
+}
+
+func (*lvalueCleanupReentrantCloseObject) VBATypeName() string { return "ILValueCleanupReentrantClose" }
+
+func (o *lvalueCleanupReentrantCloseObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.reentrantErr = o.owner.Close()
+	o.closed = true
+	return nil
+}
+
+func TestEnvironmentCloseRejectsReentrantCloseFromLValueRelease(t *testing.T) {
+	owner := NewEnvironment()
+	object := &lvalueCleanupReentrantCloseObject{owner: owner}
+	if err := owner.retainLValueSnapshot(runtime.ObjectValue(object)); err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("outer Close should finish after callback's reentrant Close is rejected: %v", err)
+	}
+	if !errors.Is(object.reentrantErr, ErrEnvironmentClosing) {
+		t.Fatalf("reentrant Close error = %v, want ErrEnvironmentClosing", object.reentrantErr)
+	}
+	if owner.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending dependencies after outer Close = %d, want 0", owner.cleanupDependencies.Pending())
+	}
+}
