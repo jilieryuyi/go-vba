@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Optional ByRef test import correction
+
+- Static review found a duplicate import of `internal/runtime` in `internal/interpreter/property_optional_byref_test.go`, which would prevent package compilation.
+- Removed the duplicate import; no runtime semantics or test assertions changed.
+- Commit: `e61ed2c3244783a5b14ed2b10dccaaa5e5c6c439`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_IMPORT_FIX.md`.
+- Go formatting, compilation, focused/full tests, race, vet, and Windows Automation remain unverified. Previous run `48008006676` exposed no job steps or logs.
+
+---
+
 ## Latest CI — registry status lookup
 
 - Code test commit: `d427ba0bd9f79b79280775cc72b3a423f601a8bf`.
