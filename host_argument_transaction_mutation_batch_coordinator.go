@@ -77,13 +77,13 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 	if err != nil { return nil, HostArgumentTransactionMutationBatchAudit{}, err }
 	active := c
 	if lease != nil {
-		provider, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
-		if !ok || provider.OwnershipToken() == "" {
-			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(fmt.Errorf("%w: lease does not expose a Host-verifiable ownership token", ErrInvalidHostArgumentTransaction), lease.Release())
+		provider, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+		if !ok || provider.FencingEpoch() == 0 {
+			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(fmt.Errorf("%w: lease does not expose a positive Host-verifiable fencing epoch", ErrInvalidHostArgumentTransaction), lease.Release())
 		}
 		fenced := c.adapter.(HostArgumentTransactionFencedMutationAdapter)
 		copy := *c
-		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, token: provider.OwnershipToken()}
+		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, epoch: provider.FencingEpoch()}
 		active = &copy
 	}
 	receipts, audit, recoverErr := active.recoverPreparedBatch(ctx, request, mutations)
@@ -215,7 +215,7 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recordCommitDe
 // lease check as a substitute for Host-side validation.
 type hostArgumentTransactionLeaseBoundMutationAdapter struct {
 	fenced HostArgumentTransactionFencedMutationAdapter
-	token string
+	epoch uint64
 }
 
 func (a hostArgumentTransactionLeaseBoundMutationAdapter) ObserveMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
@@ -223,6 +223,6 @@ func (a hostArgumentTransactionLeaseBoundMutationAdapter) ObserveMutation(ctx co
 }
 
 func (a hostArgumentTransactionLeaseBoundMutationAdapter) ApplyMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) error {
-	if a.token == "" { return fmt.Errorf("%w: empty recovery ownership token", ErrInvalidHostArgumentTransaction) }
-	return a.fenced.ApplyMutationWithLeaseToken(ctx, request, mutation, a.token)
+	if a.epoch == 0 { return fmt.Errorf("%w: empty recovery fencing epoch", ErrInvalidHostArgumentTransaction) }
+	return a.fenced.ApplyMutationWithFencingEpoch(ctx, request, mutation, a.epoch)
 }
