@@ -1591,3 +1591,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Exact-once and left-to-right expression evaluation are not yet asserted. Next add side-effecting index counters, then continue ByRef alias identity across independently reconstructed proxy cells.
 - No CI run was returned for this commit at update time; validation is pending.
 - Current task checklist: 1917/3060 (62.65%), task completion only, not compatibility.
+
+
+## Latest continuation — indexed Property argument evaluation order (2026-12-08)
+
+- Added `TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder`: a registered external dispatch object's `NextIndex` method records marker values. Indexed Property Put and Get each receive two effectful index expressions; the expected call trace is `[1,2,3,4]`, proving left-to-right single evaluation for this positional path if the test passes.
+- Test commit: `1fcec104fb574966bd469e0f6cd4bd4f1bb05027`.
+- Next: add named-argument, With-receiver, and Optional/defaulted-index variants. Then investigate any failures through readable CI logs and continue nested-proxy ByRef writeback.
+- Current task checklist: 0/0 (NaN%), task completion only, not VBA compatibility.
