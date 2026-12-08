@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — nested ByRef forwarding from Optional defaults
+
+- Added `internal/interpreter/property_let_optional_byref_nested_forwarding_test.go`.
+- The test forwards a defaulted Optional Variant ByRef Property Let parameter into a nested ByRef procedure, asserting that omitted defaults remain accessor-local while supplied variables still alias caller storage.
+- Also checks call/execution frame cleanup after successful calls.
+- Test commit: `4e575b2b0d8e4e69a07b523dde5cdc8c8f155e5c`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_NESTED_FORWARDING.md`.
+- Test execution remains unverified; Actions has not exposed runnable job steps.
+
+---
+
 ## 2026-12-08 continuation — Optional Variant defaults across property accessors
 
 - Added Property Set and Property Get regression tests for omitted Optional Variant ByRef defaults versus explicitly supplied ByRef variables.
