@@ -6486,3 +6486,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Test Static-local mutation/reset during Class_Terminate and cleanup failure after successful termination.
 - [ ] Execute focused/full Linux and Windows tests, race, vet, and gofmt with actual CI runners.
 
+## 2026-12-08 — Static environment created during Class_Terminate
+
+- [x] Cover first-time method-level Static environment creation from Class_Terminate.
+- [x] Inject a transient owned-reference Release failure during disposal of that environment.
+- [x] Assert retained Static environment, retryable instance state, exactly-once termination, and exactly-once successful reference release.
+- [ ] Cover Static creation followed by a returned error or panic, then audit cross-references between module Static and class-instance Static environments.
+- [ ] Execute focused/full Linux and Windows tests, race, vet, and gofmt on actual runners.
+
