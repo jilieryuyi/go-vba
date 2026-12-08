@@ -1690,3 +1690,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Executes `Set root.Child.Child.Item = child` through the interpreter and verifies each nested Host getter is called exactly once, exactly one external PropertyPutRef dispatch occurs, the final slot is marked as the property value, and object identity is retained.
 - Commit: `931341cd7999ca3ae1c1a4b7d3df4c4c3899cec9`.
 - Test execution is not yet verified; the current Actions jobs still fail before creating any steps.
+
+
+## Latest continuation — lease-fenced commit decision recovery (2026-12-08)
+
+- Added `RecoverCommitDecisionWithLease` in `host_argument_transaction_recovery_coordinator_lease.go` while preserving the existing recovery API.
+- Recovery now returns immediately for already-Committed operations without consuming a new lease epoch. Otherwise it acquires the operation-scoped cross-process lease, requires a positive epoch and a fenced registry, publishes the epoch before Host publication, and routes every state transition through exact-epoch `CompareAndTransitionWithFencingEpoch`.
+- The lease is held through durable state resolution and released on success, stale-epoch rejection, and publisher failure. The Host publisher still must be idempotent by stable OperationID; adapters exposed to non-cooperating writers must enforce fencing at the Host boundary too.
+- Added `host_argument_transaction_recovery_coordinator_lease_test.go` covering successful epoch publication before publisher invocation, terminal retry without epoch increment, stale lease rejection before publication, publisher failure retaining Unknown/CommitDecisionRecorded, and lease cleanup.
+- Commits: implementation `a57be71f44db1de7395d5a98ae7251e093492d71`; tests `f512abb7fed6019e9efd8ed65805f83a9de3a325`; devlog `d37bd2b0a1cb752efad7d8dcbb06db8113ee2d84`; status/plan/README updates `76fefce6960d4889f5d425921dff1b47b00b4b6a`, `9660bdcd31fb557d919da17578da4084e16a694e`, `1bd943f6869fff63b59bb74b2b82be4f2b129725`.
+- Actions run for the latest docs commit: `48082966842`; both Go 1.23 Linux and Windows jobs failed before runner allocation (`runner_id=0`, empty `steps`). No Go formatting or test pass is claimed.
+- Next: extend lease-fenced recovery tests to two independently opened WAL registry handles and exercise owner handoff (epoch 1 vs epoch 2) under a blocked publisher; then review stale-owner Host-boundary enforcement and the WAL recovery audit contract.
