@@ -16989,3 +16989,6 @@ GitHub Actions run `47989569154` for the latest documentation head failed before
 ### Follow-up correction — transactional reference capability composition
 
 The transaction descriptor wrapper is now composed with the same seven scalar-capability shapes rather than being placed around a generic `HostArgumentReference`. This preserves Identity, Lease, and Versioned capabilities on transactional references and uses the transaction location identity as the public alias identity. Regression coverage asserts all three capabilities remain visible. Commit: `4bf6bf63`; test: `a25ea6bc`.
+
+
+- Additional hardening: typed-nil runtime coordinators are rejected with `isNilInterface`, not only a plain nil interface check. Commit: `a4748a35`.
