@@ -1,3 +1,11 @@
+## P10-3 continuation — default-member array-element ByRef
+
+- Extended `evaluateDefaultMemberArguments` to recognize parser-produced array-element calls such as `items(0)` as l-values only when the callee is a visible array variable. Ordinary function calls remain value expressions and are not evaluated speculatively as references.
+- Added `TestHostDefaultMemberInvocationForwardsArrayElementByRefReference`; the Host default member mutates the forwarded reference and the test checks the original array element is updated.
+- This slice now forwards ByRef references for simple variables, member properties, explicit index expressions, and ordinary VBA array-element call syntax.
+- Implementation commit: `4ed7234651563bc483ebfa630e7e136be2c413a4`; test commit: `8bf5b98820822277b847876d74c7a0cc67fc034b`; devlog commit: `e2b9c64f502ad8069a292fd46a3b4b3381a1e602`.
+- Validation remains pending; previous Actions jobs failed before runner allocation. Do not report tests as passing without an executed Go test log.
+
 ## P10-3 continuation — default-member member/index l-value ByRef forwarding
 
 - Extended `evaluateDefaultMemberArguments` to resolve explicit `MemberExpression` and `IndexExpression` arguments as l-values, read them once, and forward a live argument reference unless the target is constant.
