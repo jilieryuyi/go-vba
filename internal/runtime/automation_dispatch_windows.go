@@ -207,7 +207,8 @@ func BuildNativeAutomationDispatchParameters(call AutomationInvokeCall, scope *A
 				if writebackByRefIdentity[identity] {
 					reference := argument.Reference
 					native.SetWriteback(func(value Variant) error {
-						return writeDispatchReference(reference, value)
+						_, err := writeDispatchReferenceScoped(reference, value)
+						return err
 					})
 				}
 				nativeByCell[cell] = native
