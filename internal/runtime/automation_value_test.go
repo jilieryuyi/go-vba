@@ -35,6 +35,9 @@ func TestVariantAutomationValueScalarRoundTrips(t *testing.T) {
 			encoded, err := VariantToAutomationValue(test.value)
 			if err != nil { t.Fatal(err) }
 			if encoded.VARTYPE != test.want { t.Fatalf("VARTYPE=%#x want %#x", encoded.VARTYPE, test.want) }
+			if test.name == "missing" && encoded.Value != AutomationDISP_E_PARAMNOTFOUND {
+				t.Fatalf("Missing HRESULT payload=%v want %d", encoded.Value, AutomationDISP_E_PARAMNOTFOUND)
+			}
 			decoded, err := AutomationValueToVariant(encoded)
 			if err != nil { t.Fatal(err) }
 			if decoded.Kind() != test.value.Kind() { t.Fatalf("kind=%v want %v", decoded.Kind(), test.value.Kind()) }
