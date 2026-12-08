@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Property Let Optional ByRef Variant Missing state
+
+- Added a regression matrix for omitted, named-omitted, explicit Empty, and explicit Nothing Optional Variant ByRef index arguments in Property Let.
+- This extends the existing Property Get Missing-state coverage into the distinct setter-dispatch path; no runtime behavior was changed.
+- Test commit: `010e9c4b75ba83d49ff23a6581ba41b25a237bdf`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_LET_OPTIONAL_BYREF_VARIANT.md`.
+- Validation remains pending: the previous CI retry again failed before runner allocation with no steps/logs. The new test is not yet compiled or executed.
+
+---
+
 ## 2026-12-08 continuation — Optional ByRef test import correction
 
 - Static review found a duplicate import of `internal/runtime` in `internal/interpreter/property_optional_byref_test.go`, which would prevent package compilation.
