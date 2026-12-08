@@ -6887,3 +6887,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Keep both aliases ByRef across every recursive frame and forward them into a separate intermediate procedure before mutation.
 - [x] Preserve dispatch-count and final shared-value assertions to detect receiver reevaluation or alias detachment.
 - [ ] Execute focused and full Go 1.23 Linux/Windows suites on functioning runners.
+
+
+## 2026-12-08 — Fencing epoch publication contract
+
+- [x] Allow a newly acquired higher fencing epoch to be published monotonically by Memory and WAL registries.
+- [x] Keep same-epoch publication idempotent and reject stale lower epochs.
+- [x] Require exact equality with the published epoch for fenced state transitions in Memory and WAL implementations.
+- [x] Extend shared registry conformance coverage for idempotent publication and stale publication.
+- [ ] Run focused fencing conformance tests and full Go 1.23 Linux/Windows suites on functioning runners.
