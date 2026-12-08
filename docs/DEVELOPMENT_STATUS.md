@@ -1,3 +1,11 @@
+## 2026-12-08 continuation — nested Resume Next and Resume label isolation
+
+- Added `TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`, with separate Resume Next and Resume label subtests.
+- Both Callee recovery modes must preserve the Caller handler: after the Callee returns, Caller continues and handles a distinct Err.Raise (Err.Number 724).
+- Assertions cover Host ByRef value 11 (no replay), the expected Callee recovery assignment, Caller continuation, one Commit, no Rollback, and no leaked active handler state.
+- Test commit: `7b42117f3cf5714378d17f4b75b8c3710b4cbab2`.
+- Test execution and formatting remain unverified; no pass is claimed.
+
 ## 2026-12-08 continuation — nested Callee Resume isolation
 
 - Added `TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
