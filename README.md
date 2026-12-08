@@ -349,3 +349,7 @@ Every implementation task should have an ID from the development plan. A change 
 | [Late cleanup phase barriers](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLEANUP_QUEUE_PHASE_BACKEDGES.md) | Stops dependent cleanup immediately when Clone, Variant, Frame, or LValue callbacks enqueue pending work | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
 | [Variant and LValue cleanup handoff](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLEANUP_QUEUE_PHASE_BACKEDGES.md) | Regression coverage for late Variant/LValue callbacks that enqueue earlier Host lease cleanup | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
 | [Runtime Clone retry handoff](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLEANUP_QUEUE_PHASE_BACKEDGES.md) | Covers PendingObjectReferenceCleanup retry registering a Host lease during context teardown | [Plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_TEARDOWN_DEPENDENCY_GATES.md) |
+
+
+| [Environment Close lease fencing status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ENVIRONMENT_CLOSE_LEASE_FENCING.md) | Regression coverage for Environment teardown while single and batch DispatchReference leases are active |
+| [DispatchReference lease plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_DISPATCH_REFERENCE_LEASE.md) | Lease, revision, cross-domain locking, and adapter conformance work |
