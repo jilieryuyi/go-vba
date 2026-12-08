@@ -18168,3 +18168,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestHostDefaultMemberNestedUDTByRefTracksParentReplacementThroughProcedure`: caller passes `root.Child.Count` ByRef into a VBA procedure; the procedure forwards the alias to a Host default-member invocation; Host replaces `root.Child` during dispatch and writes through the forwarded reference. The test asserts the replacement child receives the write and the Host return value is assigned.
 - Commit: `417e97a56304651f7ea18410b6c4e69008eaa29a`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
 - No workflow run was returned for this commit at lookup time. Local clone/test remains blocked by DNS/network. No formatting/build/test/race/vet/Windows validation is claimed.
+
+
+## 2026-12-08 continuation — nested UDT array-element replacement through procedure activation
+
+- Added `TestHostDefaultMemberNestedUDTArrayElementTracksParentReplacementThroughProcedure`: caller passes `root.Child.Values(0)` ByRef into a VBA procedure; the procedure forwards the alias to Host; Host replaces `root.Child` and writes through the forwarded reference. The replacement child's array element and the Host return assignment are asserted.
+- Commit: `ce779be4bd2dabd1d56f23289892f823fa0cc16c`.
+- No workflow run/local execution has yet been observed. Do not claim formatting, build, tests, race, vet, or Windows Automation passed.
