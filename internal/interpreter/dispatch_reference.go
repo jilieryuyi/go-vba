@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -20,7 +21,12 @@ type environmentDispatchReference struct {
 // l-values. The returned reference is valid only while its declaring scope is
 // alive; it does not make Environment safe for concurrent access.
 func (e *Environment) DispatchReference(name string) (runtime.DispatchReference, error) {
-	if e == nil || e.closed {
+	if e == nil {
+		return nil, ErrEnvironmentClosed
+	}
+	e.dispatchMu.RLock()
+	defer e.dispatchMu.RUnlock()
+	if e.closed {
 		return nil, ErrEnvironmentClosed
 	}
 	cell, err := e.findVariable(name)
@@ -33,12 +39,25 @@ func (e *Environment) DispatchReference(name string) (runtime.DispatchReference,
 	return &environmentDispatchReference{cell: cell}, nil
 }
 
-func (r *environmentDispatchReference) ValidateDispatchReference() error {
+func (r *environmentDispatchReference) owner() (*Environment, error) {
 	if r == nil || r.cell == nil {
-		return fmt.Errorf("VBA variable reference is nil")
+		return nil, fmt.Errorf("VBA variable reference is nil")
 	}
 	owner := r.cell.ownerEnvironment
-	if owner == nil || owner.closed {
+	if owner == nil {
+		return nil, ErrEnvironmentClosed
+	}
+	return owner, nil
+}
+
+func (r *environmentDispatchReference) ValidateDispatchReference() error {
+	owner, err := r.owner()
+	if err != nil {
+		return err
+	}
+	owner.dispatchMu.RLock()
+	defer owner.dispatchMu.RUnlock()
+	if owner.closed {
 		return ErrEnvironmentClosed
 	}
 	return nil
@@ -66,22 +85,69 @@ func (r *environmentDispatchReference) DispatchReferenceIdentity() any {
 	return r.cell.storageIdentity()
 }
 
-func (r *environmentDispatchReference) Read() (runtime.Variant, error) {
-	if err := r.ValidateDispatchReference(); err != nil {
-		return runtime.Variant{}, err
+// BeginDispatchReferenceWrite pins the declaring Environment against Close
+// until the returned lease is released. It is intentionally scoped to one
+// reference write; it does not make arbitrary Environment operations concurrent-safe.
+func (r *environmentDispatchReference) BeginDispatchReferenceWrite() (runtime.DispatchReferenceWriteLease, error) {
+	owner, err := r.owner()
+	if err != nil {
+		return nil, err
 	}
-	return r.cell.currentValue()
+	owner.dispatchMu.RLock()
+	if owner.closed {
+		owner.dispatchMu.RUnlock()
+		return nil, ErrEnvironmentClosed
+	}
+	return &environmentDispatchReferenceWriteLease{reference: r, owner: owner}, nil
 }
 
-func (r *environmentDispatchReference) Write(value runtime.Variant) error {
-	if err := r.ValidateDispatchReference(); err != nil {
-		return err
+type environmentDispatchReferenceWriteLease struct {
+	reference *environmentDispatchReference
+	owner     *Environment
+	closed    bool
+}
+
+func (l *environmentDispatchReferenceWriteLease) WriteDispatchReference(value runtime.Variant) error {
+	if l == nil || l.closed || l.reference == nil || l.owner == nil {
+		return ErrEnvironmentClosed
 	}
 	kind := ast.LetAssignment
 	if value.Kind() == runtime.ObjectKind || value.Kind() == runtime.NothingKind {
 		kind = ast.SetAssignment
 	}
-	return r.cell.assignValue(value, kind)
+	return l.reference.cell.assignValue(value, kind)
+}
+
+func (l *environmentDispatchReferenceWriteLease) Close() error {
+	if l == nil || l.closed {
+		return nil
+	}
+	l.closed = true
+	l.owner.dispatchMu.RUnlock()
+	return nil
+}
+
+func (r *environmentDispatchReference) Read() (runtime.Variant, error) {
+	owner, err := r.owner()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	owner.dispatchMu.RLock()
+	defer owner.dispatchMu.RUnlock()
+	if owner.closed {
+		return runtime.Variant{}, ErrEnvironmentClosed
+	}
+	return r.cell.currentValue()
+}
+
+func (r *environmentDispatchReference) Write(value runtime.Variant) error {
+	lease, err := r.BeginDispatchReferenceWrite()
+	if err != nil {
+		return err
+	}
+	writeErr := lease.WriteDispatchReference(value)
+	closeErr := lease.Close()
+	return errors.Join(writeErr, closeErr)
 }
 
 var _ runtime.DispatchReference = (*environmentDispatchReference)(nil)
