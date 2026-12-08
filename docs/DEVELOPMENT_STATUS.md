@@ -16726,3 +16726,11 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Regression coverage: a valid first reference followed by an expired second reference must fail before any reference read/write and return no staged references.
 - Commits: `6b1b0012fd965bc8541ccdc2f46cf24131a7d711`, `9d2aeb46b75bead5d3ae0b5bc7ba81408028c355`.
 - Validation has not run locally; CI status requires a fresh runner-backed execution.
+
+
+## 2026-12-08 — two-phase Automation event write-back preflight
+
+- Event write-back now validates all eligible lifecycle-aware ByRef references before snapshot reads, preventing an invalid later argument from causing reads of earlier Host storage.
+- Added a two-reference regression test proving complete preflight occurs before any reference reads or writes.
+- Commits: `badd23c0c0c3dc2c638fb119867c2fc386305971`, `d472f54416944686dd2fe0668db1ced4e05a211e`.
+- No local Go test execution; CI runner availability still needs confirmation.
