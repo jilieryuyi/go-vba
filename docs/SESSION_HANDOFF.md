@@ -2365,3 +2365,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Implementation commit: `5188455cd497690ddeedb086737e29148af57d4f`; regression test: `6b6bb220189296a3cd352e2c7959ab750911fe02`; devlog: `4b7f473c98e4b659200e6705210960bd70393147`.
 - Clarified architecture boundary: this ephemeral class-instance queue is distinct from the already implemented durable Host argument transaction operation registry / staged-commit recovery. Never serialize opaque `runtime.ArgumentReference` values or claim these local task IDs survive process restart.
 - Validation remains pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — ByRef recovery task diagnostics (2026-12-09)
+
+- Extended public `HostByRefCompensationTask` snapshots with `LastError`. Initial compensation failures populate the diagnostic when enqueued; retry failures replace it; callback panics record a diagnostic while preserving the structured panic error returned to the caller.
+- Empty LastError means no failed compensation attempt has been observed. It is diagnostic-only, not a durable audit/event code; Host adapters should not return secrets in callback errors.
+- Updated real compensation and partial-batch panic tests to assert diagnostics are present for failed tasks.
+- Implementation commit: `633efbb4574fc431c21d828132ef4778cf1c92d0`; test commit: `b597fe7a14cc69c3ae13c65b49b2dfdc71ed531e`; devlog: `8b0c04449800377c89bc9fb9e4191e0bfd8413fe`.
+- This remains in-memory diagnostic metadata. Durable operation recovery continues to use the separate operation registry/WAL and staged-payload protocol; no opaque runtime reference is serialized.
+- Validation pending a functioning Go 1.23 CI runner.
