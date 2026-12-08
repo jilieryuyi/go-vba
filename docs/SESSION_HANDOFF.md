@@ -1,3 +1,13 @@
+## Latest continuation — Optional ByRef Variant Missing state in Property Get
+
+- Added `TestPropertyGetOptionalByRefVariantPreservesMissingState` in `internal/interpreter/property_optional_byref_test.go`.
+- Covers an Optional Variant ByRef Property Get argument across omitted call, named omitted placeholder, explicit Empty, and explicit Nothing. Omitted forms must satisfy IsMissing; explicit values must not. This confirms the Property Get path's no-caller-cell semantics for an omitted Optional ByRef argument.
+- Commit: `cbc7488d4110717399ca96cad20a8f8270b163f4`; devlog: `bf62f94801c003de54179bea3e1fc56c47aee7c5`.
+- Validation remains unverified: no local Go execution; recent Actions jobs fail before runner allocation (runner_id 0, zero steps).
+- Next: obtain runner-backed execution for this case and the broader Optional/ByRef Property Let/Set suite before further expanding coverage.
+
+---
+
 ## Latest continuation — named Property Let parenthesized/true ByRef slots
 
 - Added `TestPropertyLetNestedNamedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext`.
