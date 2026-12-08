@@ -18175,3 +18175,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestHostDefaultMemberNestedUDTArrayElementTracksParentReplacementThroughProcedure`: caller passes `root.Child.Values(0)` ByRef into a VBA procedure; the procedure forwards the alias to Host; Host replaces `root.Child` and writes through the forwarded reference. The replacement child's array element and the Host return assignment are asserted.
 - Commit: `ce779be4bd2dabd1d56f23289892f823fa0cc16c`.
 - No workflow run/local execution has yet been observed. Do not claim formatting, build, tests, race, vet, or Windows Automation passed.
+
+
+## 2026-12-08 continuation — Host default-member ByRef through UDT array element receiver
+
+- Updated `internal/interpreter/lvalue.go`: when a default-member argument is a member expression whose receiver is a visible array element (for example `records(0).Value`), resolve the complete expression as one l-value and preserve its storage reference. Ordinary function-call expressions and non-array receivers retain their value-evaluation path.
+- Added `TestHostDefaultMemberByRefFromUDTArrayElementReceiver` in `internal/interpreter/host_member_test.go`. The source-level test checks that the Host receives a live ByRef reference and that its mutation reaches the original UDT array element.
+- Implementation commit: `69ef21648a509230a029c87a913e1b44194a10a1`; regression commit: `d0527da93de4d0db70189530396ea4f160da0de4`.
+- CI: implementation commit run #16941 failed in both Go 1.23 jobs with `steps=null` and `logs_url=null`; this is an infrastructure/pre-step failure with no compiler or test diagnostics. No workflow run was returned for the regression commit at lookup time. Local Go execution is unavailable in this session; gofmt, compilation, focused tests, full tests, race, vet, and Windows Automation remain unverified.
+- Next: validate the focused regression on a functioning runner, then extend the same storage-identity guarantee to multidimensional UDT array receivers and nested array-field chains.
