@@ -18009,3 +18009,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Asserts both intermediate Host getters execute exactly once and the final external setter receives one PropertyPutRef request with the original object reference.
 - Commit: `931341cd7999ca3ae1c1a4b7d3df4c4c3899cec9`.
 - Execution status: committed, awaiting a functioning Go test runner; current Actions failure occurs before job steps.
+
+
+## 2026-12-08 continuation — fencing epoch publication and exact-owner transitions
+
+- Fixed Memory and WAL registry `AdvanceFencingEpoch`: higher epochs can now be published, the current epoch is idempotent, and stale lower epochs are rejected.
+- Tightened Memory `CompareAndTransitionWithFencingEpoch` to require exact equality with the already published epoch, matching the WAL registry and preventing callers from using an unpublished future epoch.
+- Extended the shared Memory/File/WAL conformance test with same-epoch idempotency and stale-epoch publication assertions.
+- Devlog: `docs/DEVLOG_2026-12-08_FENCING_EPOCH_PUBLICATION.md`.
+- Source and test changes were inspected through GitHub. Formatting and Go test execution remain pending; do not claim a test pass until a functioning Go 1.23 runner executes the focused and full suites.
