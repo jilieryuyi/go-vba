@@ -18547,3 +18547,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `083deb2fccb3de0465e7efa97f798c333f44a56b`.
 - This change adds regression coverage only; it does not claim end-to-end CoClass default-member dispatch or inherited default-member behavior.
 - CI/test execution remains unverified because recent Actions runs have not exposed actionable Go job logs.
+
+## 2026-12-09 — P10-14 Static cleanup dependency coverage
+
+- Added a regression for failed module procedure Static environment cleanup. The test checks that the Static environment remains in its registry, its module/project parent environments remain alive, and parent object references are not released until the Static child cleanup succeeds on a later `Close`.
+- Commits: `215c989135e0f0d0e2c33e9a87dddd3eaf1cd3f0`; fixture cleanup `5dcbacda02ac05bbfe043d75a5f7e9752960d153`.
+- CI run `48166875493` reports failed conclusions for both Go 1.23 jobs but provides no step or log data. Verification is inconclusive; do not report the regression as passing.
