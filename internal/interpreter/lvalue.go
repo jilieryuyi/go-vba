@@ -243,7 +243,7 @@ func (c *EvaluationContext) arrayElementCellFromBase(name string, base *variable
 		declaredEnumType, declaredEnumIdentity, _ = elementDefault.EnumType()
 	}
 	return &variable{
-		name: name, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
+		name: name, referenceIdentity: variableStoragePath{parent: base.storageIdentity(), segment: fmt.Sprintf("array:%v", copied)}, declaredKind: declaredKind, hasDeclaredKind: hasDeclaredKind,
 		declaredObjectType: base.arrayElementObjectType, declaredObjectIdentity: base.arrayElementObjectIdentity,
 		declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
 		declaredEnumType: declaredEnumType, declaredEnumIdentity: declaredEnumIdentity,
@@ -476,7 +476,7 @@ func (c *EvaluationContext) udtFieldCell(parent *variable, name string) (*variab
 		arrayElementObjectIdentity = c.declaredObjectIdentity(declaredType)
 	}
 	return &variable{
-		name: name, declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
+		name: name, referenceIdentity: variableStoragePath{parent: parent.storageIdentity(), segment: "field:" + normalizeIdentifier(name)}, declaredUDTType: declaredUDTType, declaredUDTIdentity: declaredUDTIdentity, allowIdentitylessUDT: allowIdentitylessUDT,
 		arrayElementObjectType: arrayElementObjectType, arrayElementObjectIdentity: arrayElementObjectIdentity,
 		fixedStringLength: func() int { if fixedField && !declaredArray { return fixedFieldLength }; return 0 }(),
 		arrayElementFixedStringLength: func() int { if fixedField && declaredArray { return fixedFieldLength }; return 0 }(),
