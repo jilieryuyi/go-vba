@@ -3072,6 +3072,28 @@ func TestParsedNamedIndexedHostPropertyLetPreservesArgumentNames(t *testing.T) {
 }
 
 
+type failingDefaultMemberLValueHost struct {
+	defaultMemberLValueHost
+	invokeErr error
+}
+
+func (o *failingDefaultMemberLValueHost) InvokeDefaultWithArgumentReferences(arguments []runtime.NamedArgument) (runtime.Variant, error) {
+	o.getCalls++
+	o.namedIndices = append([]runtime.NamedArgument(nil), arguments...)
+	for _, argument := range arguments {
+		if argument.Reference == nil { continue }
+		current, err := argument.Reference.Read()
+		if err != nil { return runtime.Variant{}, err }
+		if o.invokeErr != nil { continue }
+		n, err := current.Int64()
+		if err != nil { return runtime.Variant{}, err }
+		if err := argument.Reference.Write(runtime.Long(n + 1)); err != nil { return runtime.Variant{}, err }
+	}
+	if o.invokeErr != nil { return runtime.Variant{}, o.invokeErr }
+	return o.value.Clone(), nil
+}
+
+
 type defaultMemberLValueHost struct {
 	value runtime.Variant
 	getCalls int
@@ -3464,6 +3486,70 @@ func TestHostDefaultMemberInvocationForwardsMemberPropertyByRefReference(t *test
 
 // UDT scalar fields and UDT array-field elements must remain live ByRef
 // locations when forwarded through a Host default-member invocation.
+// A Host dispatch error after ByRef argument capture must unwind the
+// invocation cleanly; the same EvaluationContext must remain reusable.
+func TestHostDefaultMemberUDTByRefDispatchFailureAllowsContextReuse(t *testing.T) {
+	dispatchErr := errors.New("simulated default-member dispatch failure")
+	host := &failingDefaultMemberLValueHost{
+		defaultMemberLValueHost: defaultMemberLValueHost{value: runtime.Long(96)},
+		invokeErr: dispatchErr,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	record := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Count": runtime.Long(4),
+		"Items": runtime.Array([]runtime.Variant{runtime.Long(20)}),
+	})
+	if err := ctx.DeclareVariable("record", record); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	firstErr := ctx.Execute(parseStatementsForContext("result = obj(record.Count, record.Items(0))"))
+	if !errors.Is(firstErr, dispatchErr) {
+		t.Fatalf("first Host dispatch error = %v, want original dispatch error", firstErr)
+	}
+	if host.getCalls != 1 || len(host.namedIndices) != 2 {
+		t.Fatalf("failed Host invocation calls/arguments = %d/%d, want 1/2", host.getCalls, len(host.namedIndices))
+	}
+	for i, argument := range host.namedIndices {
+		if argument.Reference == nil {
+			t.Fatalf("captured argument %d has no ByRef reference: %#v", i+1, argument)
+		}
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if result.Kind() != runtime.EmptyKind {
+		t.Fatalf("assignment target changed after failed invocation: %v, want Empty", result)
+	}
+
+	// Retry in the same context after the adapter stops failing. This catches
+	// stale argument frames, error state, and reference leases from the first call.
+	host.invokeErr = nil
+	if err := ctx.Execute(parseStatementsForContext("result = obj(record.Count, record.Items(0))")); err != nil {
+		t.Fatalf("reuse EvaluationContext after Host dispatch failure: %v", err)
+	}
+	if host.getCalls != 2 || len(host.namedIndices) != 4 {
+		t.Fatalf("reused Host invocation calls/arguments = %d/%d, want 2/4", host.getCalls, len(host.namedIndices))
+	}
+	count, err := ctx.Evaluate(parseExpressionForContext("record.Count"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := count.Int64(); valueErr != nil || got != 5 {
+		t.Fatalf("record.Count after successful retry = %v (%v), want 5", count, valueErr)
+	}
+	item, err := ctx.Evaluate(parseExpressionForContext("record.Items(0)"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := item.Int64(); valueErr != nil || got != 21 {
+		t.Fatalf("record.Items(0) after successful retry = %v (%v), want 21", item, valueErr)
+	}
+	result, err = ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := result.Int64(); valueErr != nil || got != 96 {
+		t.Fatalf("result after successful retry = %v (%v), want 96", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
+
+
 func TestHostDefaultMemberInvocationForwardsUDTFieldAndArrayElementByRefReferences(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(94)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
