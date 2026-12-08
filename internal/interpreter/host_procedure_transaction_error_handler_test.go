@@ -1161,7 +1161,10 @@ func TestHostTransactionStageFailurePreservesArgumentAndCleanupDiagnostics(t *te
 	if outcome.State != HostArgumentTransactionStateRollbackFailed {
 		t.Errorf("transaction state = %q, want rollback-failed", outcome.State)
 	}
-	if outcome.PrimaryError == nil || !errors.Is(outcome.PrimaryError, stageFailure) {
+	if outcome.PrimaryError == nil {
+		t.Fatal("structured primary error is nil")
+	}
+	if !errors.Is(outcome.PrimaryError, stageFailure) {
 		t.Errorf("primary error = %v, want Stage failure", outcome.PrimaryError)
 	}
 	if !strings.Contains(outcome.PrimaryError.Error(), "argument 1") {
@@ -1246,7 +1249,10 @@ func TestHostTransactionSecondByRefStageFailureReportsParameterAndDiscardsEarlie
 		t.Fatalf("error type = %T, want *HostArgumentTransactionError: %v", err, err)
 	}
 	outcome := transactionErr.Outcome
-	if outcome.PrimaryError == nil || !errors.Is(outcome.PrimaryError, stageFailure) {
+	if outcome.PrimaryError == nil {
+		t.Fatal("structured primary error is nil")
+	}
+	if !errors.Is(outcome.PrimaryError, stageFailure) {
 		t.Errorf("primary error = %v, want second Stage failure", outcome.PrimaryError)
 	}
 	if !strings.Contains(outcome.PrimaryError.Error(), "argument 2") {
