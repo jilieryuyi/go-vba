@@ -77,6 +77,94 @@ func (*bridgeTestTransaction) Close() error { return nil }
 
 var _ HostArgumentArrayTransaction = (*bridgeTestTransaction)(nil)
 
+type bridgeRecoveryCoordinator struct {
+	*bridgeTestCoordinator
+	resolution HostArgumentTransactionResolution
+	resolveCalls int
+	resolveErr error
+}
+
+func (c *bridgeRecoveryCoordinator) ResolveHostArgumentTransaction(
+	ctx context.Context,
+	domain string,
+	operationID HostArgumentTransactionOperationID,
+	fingerprint string,
+) (HostArgumentTransactionResolution, error) {
+	c.resolveCalls++
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionResolution{}, err }
+	if domain != "workbook" { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionOperationNotFound }
+	if fingerprint != c.resolution.Fingerprint { return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch }
+	if c.resolveErr != nil { return HostArgumentTransactionResolution{}, c.resolveErr }
+	return c.resolution, nil
+}
+
+func TestPublicHostTransactionAdapterBridgesRecoveryLookup(t *testing.T) {
+	fingerprint := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	cases := []struct {
+		name string
+		state HostArgumentTransactionResolutionState
+		commitDecision bool
+		abortEvidence bool
+		want runtime.HostArgumentOperationStatus
+	}{
+		{name:"prepared", state:HostArgumentTransactionResolutionPrepared, want:runtime.HostArgumentOperationStatusReserved},
+		{name:"commit decided", state:HostArgumentTransactionResolutionCommitDecided, commitDecision:true, want:runtime.HostArgumentOperationStatusReserved},
+		{name:"committed", state:HostArgumentTransactionResolutionCommitted, commitDecision:true, want:runtime.HostArgumentOperationStatusCompleted},
+		{name:"aborted", state:HostArgumentTransactionResolutionAborted, abortEvidence:true, want:runtime.HostArgumentOperationStatusAborted},
+		{name:"unknown", state:HostArgumentTransactionResolutionUnknown, want:runtime.HostArgumentOperationStatusUnknown},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resolution := HostArgumentTransactionResolution{
+				State:tc.state, OperationID:"operation-bridge", Fingerprint:fingerprint,
+				CommitDecisionRecorded:tc.commitDecision,
+			}
+			if tc.abortEvidence {
+				resolution.AbortEvidenceAuthority = "transaction-log"
+				resolution.AbortEvidenceReference = "audit-17"
+			}
+			coordinator := &bridgeRecoveryCoordinator{
+				bridgeTestCoordinator:&bridgeTestCoordinator{identity:"bridge-recovery"},
+				resolution:resolution,
+			}
+			adapter := &publicHostArgumentTransactionCoordinatorAdapter{coordinator:coordinator, identity:"bridge-recovery"}
+			lookup := runtime.HostArgumentOperationLookup{Domain:"workbook", OperationID:"operation-bridge", Fingerprint:fingerprint}
+			got, err := adapter.LookupOperation(context.Background(), lookup)
+			if err != nil { t.Fatal(err) }
+			if got.Status != tc.want || got.OperationID != lookup.OperationID || got.Fingerprint != fingerprint {
+				t.Fatalf("lookup = %+v, want status %q", got, tc.want)
+			}
+			if coordinator.resolveCalls != 1 { t.Fatalf("recovery calls = %d, want 1", coordinator.resolveCalls) }
+		})
+	}
+}
+
+func TestPublicHostTransactionAdapterRecoveryLookupMapsErrorsAndCancellation(t *testing.T) {
+	fingerprint := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	coordinator := &bridgeRecoveryCoordinator{
+		bridgeTestCoordinator:&bridgeTestCoordinator{identity:"bridge-recovery"},
+		resolution:HostArgumentTransactionResolution{State:HostArgumentTransactionResolutionUnknown, OperationID:"operation-bridge", Fingerprint:fingerprint},
+	}
+	adapter := &publicHostArgumentTransactionCoordinatorAdapter{coordinator:coordinator, identity:"bridge-recovery"}
+	lookup := runtime.HostArgumentOperationLookup{Domain:"workbook", OperationID:"operation-bridge", Fingerprint:fingerprint}
+	coordinator.resolveErr = ErrHostArgumentTransactionOperationNotFound
+	if _, err := adapter.LookupOperation(context.Background(), lookup); !errors.Is(err, runtime.ErrHostArgumentOperationNotFound) {
+		t.Fatalf("not-found error = %v", err)
+	}
+	coordinator.resolveErr = ErrHostArgumentTransactionFingerprintMismatch
+	if _, err := adapter.LookupOperation(context.Background(), lookup); !errors.Is(err, runtime.ErrHostArgumentOperationFingerprintMismatch) {
+		t.Fatalf("fingerprint error = %v", err)
+	}
+	coordinator.resolveErr = nil
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	calls := coordinator.resolveCalls
+	if _, err := adapter.LookupOperation(ctx, lookup); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled lookup error = %v", err)
+	}
+	if coordinator.resolveCalls != calls { t.Fatal("cancelled lookup entered adapter recovery callback") }
+}
+
 func TestPublicHostTransactionAdapterBridgesDescriptorAndValues(t *testing.T) {
 	handle := &struct{ id string }{id: "cell-A1"}
 	location, err := NewHostArgumentLocation("sheet1!A1", handle)
