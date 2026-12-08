@@ -2436,3 +2436,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Deliberately did not introduce a task-owned lease. Existing lease state already carries the retry handle; a second lease per task would duplicate ownership without demonstrated benefit.
 - Test commit: `63af33979d9e4281f66cc2810713cb5e48b6711b`.
 - Awaiting Go 1.23 Actions logs; do not mark verified without actual test output.
+
+
+### CI observation — P10-5 reference lease regression
+
+- Workflow run `48122446846` for test commit `63af33979d9e4281f66cc2810713cb5e48b6711b` completed with both Go 1.23 jobs marked failed.
+- Both job records again returned `steps=null` and `logs_url=null`; there is no compiler or test output. Keep this regression unverified rather than attributing the result to source code.
