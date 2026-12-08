@@ -6399,6 +6399,9 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 
 - [x] Add parsed-source regression for a Host Property Get l-value passed ByRef, a Host method write-through, and a failing Property Put; assert caller Err metadata and unchanged host value.
 - [ ] Execute the focused test and full Go 1.23 Linux/Windows suites on an allocated runner.
-- [ ] Verify that a failed Property Put leaves no stale reference/lease and that a subsequent independent invocation remains usable.
+- [x] Add a follow-up invocation to the same regression: the first Host Property Put fails, the next independent ByRef call succeeds, proving the failure does not poison future reference use.
+- [ ] Execute the focused test and full Go 1.23 Linux/Windows suites on an allocated runner.
+- [ ] Verify that a failed Property Put leaves no stale reference/lease under repeated/concurrent use.
+- [ ] Confirm the expected Automation error/writeback behavior against a real Host implementation.
 - [ ] Confirm the expected Automation error/writeback behavior against a real Host implementation.
 
