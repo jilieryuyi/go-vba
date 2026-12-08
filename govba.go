@@ -471,6 +471,9 @@ const (
 // HostByRefCompensationQueueStats is a point-in-time recovery queue summary.
 type HostByRefCompensationQueueStats = interpreter.HostByRefCompensationQueueStats
 
+// HostByRefContextRecoveryStats summarizes retained recovery work across a context's class instances.
+type HostByRefContextRecoveryStats = interpreter.HostByRefContextRecoveryStats
+
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
 type HostByRefCompensationTask = interpreter.HostByRefCompensationTask
 
