@@ -3090,3 +3090,9 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added `TestExternalPropertyReferenceIdentityCanonicalizesInterfaceViews` covering concrete, IAlpha, IBeta, and nested interface views.
 - Cyclic/disposed wrapper chains fail closed rather than creating guessed shared identity.
 - Implementation: `42948630f5628aad4deb712ea05a8dd79fadfc97`; test: `3243809823571e13bdcc561d344d464408cfedd2`.
+
+## P10-4.6 — Host adapter identity type scoping (2026-12-09)
+
+- Strengthened `externalObjectIdentityKey`: adapter-supplied identity strings are now scoped by concrete Go receiver type. This avoids accidental aliasing when independent adapters reuse a short/local key such as `default` or `1`.
+- Added `TestExternalPropertyReferenceIdentityScopesAdapterKeyByConcreteType`: same concrete type + same key groups; different concrete types + same key remain independent.
+- Implementation: `2d2276950dbff32dc7c38375aec999a2bb686e34`; regression test: `cc388fb5ac83192be02b61731934376ff1629a43`.
