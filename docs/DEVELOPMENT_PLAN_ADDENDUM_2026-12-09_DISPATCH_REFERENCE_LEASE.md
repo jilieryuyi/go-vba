@@ -58,3 +58,6 @@ Date: 2026-12-09
 
 - [x] Snapshot each binding's resolved batch-domain object once; do not re-call mutable identity providers during revision checks, publication, or in-lease compensation.
 - [x] Add regression coverage proving domain identity callbacks are not re-entered after acquisition planning.
+
+- [x] Contain cross-domain batch Write callback panics and verify reverse compensation restores every published destination.
+- [x] Contain compensation callback panics, retain the affected binding as retryable work, and verify RetryCompensation can discharge it.
