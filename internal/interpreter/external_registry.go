@@ -497,6 +497,10 @@ func (reference *externalVariableReference) DispatchReferenceIdentity() any {
 	return reference.cell
 }
 
+type externalObjectIdentityKey struct {
+	identity string
+}
+
 type externalPropertyReferenceKey struct {
 	receiver  runtime.Object
 	typeName  string
@@ -512,12 +516,25 @@ type externalPropertyArgumentIdentity struct {
 }
 
 // externalPropertyReferenceIdentity gives independently-created l-value
-// proxies a shared identity when they describe the same comparable host
-// receiver, member, and already-evaluated index arguments. Non-comparable
-// receiver values deliberately fall back to per-cell identity.
+// proxies a shared identity when they describe the same Host receiver, member,
+// and already-evaluated index arguments. Comparable receivers use their Go
+// interface identity; non-comparable receivers may opt in through the explicit
+// runtime.HostObjectIdentity contract.
 func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.BoundExternalMember, memberName string, arguments []semantic.ExternalArgument) any {
-	if object == nil || !reflect.TypeOf(object).Comparable() {
+	if object == nil {
 		return nil
+	}
+	receiver := object
+	if !reflect.TypeOf(object).Comparable() {
+		identified, ok := object.(runtime.HostObjectIdentity)
+		if !ok {
+			return nil
+		}
+		identity := identified.HostObjectIdentity()
+		if identity == "" {
+			return nil
+		}
+		receiver = externalObjectIdentityKey{identity: identity}
 	}
 	argumentIdentity := make([]externalPropertyArgumentIdentity, len(arguments))
 	for i, argument := range arguments {
@@ -536,7 +553,7 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 		dispatch = fmt.Sprintf("%t:%d", bound.Member.HasDISPID, bound.Member.DISPID)
 	}
 	return externalPropertyReferenceKey{
-		receiver: object, typeName: typeName, member: strings.ToLower(memberName),
+		receiver: receiver, typeName: typeName, member: strings.ToLower(memberName),
 		dispatch: dispatch, arguments: fmt.Sprintf("%#v", argumentIdentity),
 	}
 }
