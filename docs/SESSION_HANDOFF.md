@@ -1735,3 +1735,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Final handoff assertion correction: because owner 2 releases its marker before owner 1 resumes, the old lease Release is idempotent on a missing marker; the test now expects owner 1 to converge successfully on owner 2's durable Committed result while separately asserting its Host write was rejected. Test commit: 4eeae8701aecafb45d7258d071ba6b85d91a12d1.
 
 - Stronger race-test revision: owner 1 is now resumed while owner 2 is still blocked in its Host callback and holds the active epoch-2 marker. The test verifies epoch-1 token rejection while epoch 2 is live, confirms owner 1 cannot remove/replace the successor marker, then allows owner 2 to commit. Commits: race revision 0b8d44f024345dfbdc5156f9c9e3f8fbdb4a19de; import fix ce6bb348123b4dcdb36f49987e255a8088de2013; devlog 3a5f9d74bb212966b19a5f58c8ad54ed86987347.
+
+
+## Latest continuation — narrow the fenced Host mutation interface (2026-12-08)
+
+- Review of the batch mutation path found that HostArgumentTransactionFencedMutationAdapter embedded the legacy HostArgumentTransactionMutationAdapter, forcing lease-backed Host integrations to expose both a fenced ApplyMutationWithFencingEpoch entry point and an unfenced ApplyMutation entry point.
+- Narrowed the fenced interface to authoritative ObserveMutation plus ApplyMutationWithFencingEpoch. The lease-bound wrapper continues to satisfy the legacy reconciliation interface internally but always delegates writes through the captured epoch.
+- Added host_argument_transaction_fenced_mutation_adapter_test.go: stale epoch must be rejected before the mutation implementation is reached; same-epoch retry must converge without a second effective Host application. Includes a compile-time interface assertion.
+- Commits: interface refactor 7f8accffd90b0889d9a9d84be211f77afa7e5367; test 3910c5e7fb1216eb6b5108b41234c5b182523ae; structural comparison fix 23b454c2fa983724b9fc13f9f4437eb04734e399; devlog ec8effda0876a78a7cea2ccedbcb687542be871c; status/plan/README aa7974f43914d4b44755df5e6a5e841db7fcd093, f915cb6f69ae5cf2658ccf62fc3170947aa01c99, d5e32448053c5d9f0d5a62e502771555b9c8e4bf.
+- Important: the fixture verifies contract behavior but is not a concrete Office/Host implementation. Actual adapters must atomically compare/update their accepted epoch and apply the mutation within the same Host transaction.
+- Next: add a lease-backed coordinator race test where an epoch-1 mutation request is delayed until epoch 2 is accepted by the Host adapter, then prove it is rejected without changing Host state or publishing a receipt. Also audit receipt-store epoch guards under this race.
+- Go formatting and tests remain unverified; Actions runner allocation failures continue to block execution.
