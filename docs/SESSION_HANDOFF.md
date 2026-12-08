@@ -200,3 +200,11 @@
 - Workflow run `47960310004` failed in both Go 1.23 and Windows native Automation jobs; the jobs endpoint returned `logs_url: null` and `steps: null` for both.
 - No validation pass is claimed. This continues the unresolved CI observability issue.
 - Next: run gofmt and Windows/amd64 focused tests in an environment with a real Go toolchain; current remote editing environment cannot execute Go tests.
+
+## Latest continuation — shared object lifetime under Set Nothing
+
+- Added end-to-end class lifecycle regression `TestSetNothingTerminatesSharedObjectOnlyAfterLastReference`.
+- It checks two typed VBA variables alias one class instance; `Set first = Nothing` leaves `second` usable and does not run `Class_Terminate`; clearing `second` runs termination once; repeated clears/context close do not repeat it.
+- Test commit: `3a1ac80f848408ee5dcc9c1bbe59191daa48c8a5`; devlog commit: `065b0381a0083847049a298fecdc5e53bbceea8f`.
+- CI run `47960969548` failed both Go 1.23 and Windows native Automation jobs with no steps or downloadable logs. No tests are claimed passing.
+- Next: inspect actual object return ownership at function boundaries and typed interface projections. Add end-to-end cases where a function returns an object alias, caller rebinds/clears it, and the source's reference remains valid until its own last owner is released. Then continue with `WithEvents` subscription lifetime and event-source disposal boundaries.
