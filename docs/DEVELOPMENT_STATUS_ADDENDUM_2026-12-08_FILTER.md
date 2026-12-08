@@ -19,3 +19,11 @@
 - Push workflow run `47999564025` (#15869) completed with both Go 1.23 and Windows Native Automation jobs marked failed.
 - GitHub returned no job steps and no job log URLs for either job. The failure cause is therefore unknown; this is not evidence of a source-level test failure or a test pass.
 - No local `gofmt`, `go test`, `go test -race`, or `go vet` execution is confirmed. Keep validation pending until an actionable runner result is available.
+
+
+## Follow-up compatibility correction
+
+- Added `Filter` to the semantic built-in catalog and to the catalog consistency test. This is required because interpreter registration and Option Explicit name resolution must agree.
+- `Filter(..., compare:=-1)` now resolves the active module's `Option Compare` mode. Binary and text modes are supported; database mode remains explicitly unsupported until a host collation provider is wired in.
+- Added regression coverage for `Option Compare Text` and explicit database-compare rejection.
+- Relevant commits: `e28f94b`, `04ed291`, `64569b4`, `4150fdc`, `7ec2785`.
