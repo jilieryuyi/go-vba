@@ -17381,3 +17381,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Validation attempt: the latest GitHub Actions run (`47994535187`) again failed before runner allocation on both jobs (`runner_id=0`, zero steps). A local clone/compile attempt was also unavailable because this execution environment could not resolve `github.com`. Therefore the new crash matrix is committed but not compiled or executed in this session.
+
+- Added `internal/interpreter/host_byref_property_put_failure_test.go` covering a parsed VBA procedure that passes a Host Property Get l-value ByRef into a Host method, whose write-through Property Put fails with HostError 4631.
+- Assertions cover caller Err.Number/Description/Source, exactly one Property Get and Put, and unchanged host property state after the rejected Put.
+- Commit: `c07a60529130ad2f2a508aaf8ec40b75cbe9a35d`.
+- Validation: source committed only; no Go compiler/test runner has executed this test. Keep it unverified.
+- Handoff: `docs/SESSION_HANDOFF_2026-12-08_HOST_BYREF_PROPERTY_PUT_FAILURE.md`.
+
