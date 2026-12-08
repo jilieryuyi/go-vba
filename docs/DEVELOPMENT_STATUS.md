@@ -18539,3 +18539,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The negative case verifies that an object exposing an unknown explicit canonical identity does not fall back to a legacy name-based binding.
 - Commit: `e2468fb7`.
 - CI: no push workflow run was returned for this commit at lookup time; tests remain unverified.
+
+## 2026-12-09 continuation — CoClass member lookup precedence
+
+- Added a regression where a CoClass identity traverses its default interface before an additional implemented interface; a colliding member name must resolve to the default interface binding.
+- Added identity-scoped coverage for the Property Get/Put/PutRef accessor triplet, confirming that each invocation kind selects its own registered binding under one canonical interface identity.
+- Test commit: `083deb2fccb3de0465e7efa97f798c333f44a56b`.
+- This change adds regression coverage only; it does not claim end-to-end CoClass default-member dispatch or inherited default-member behavior.
+- CI/test execution remains unverified because recent Actions runs have not exposed actionable Go job logs.
