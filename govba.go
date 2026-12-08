@@ -342,6 +342,9 @@ func (a *publicHostAdapter) ReadMemberWithNamedArguments(name string, arguments 
 	publicArgs := make([]CallArgument, len(arguments))
 	for i, argument := range arguments {
 		publicArgs[i] = CallArgument{Name: argument.Name, Value: Value{inner: argument.Value.Clone()}}
+		if argument.Reference != nil {
+			publicArgs[i].Reference = &internalHostArgumentReference{reference: argument.Reference}
+		}
 	}
 	if reader, ok := a.object.(HostMemberReaderWithNamedArguments); ok {
 		value, updated, err := reader.ReadMemberWithNamedArguments(name, publicArgs)
