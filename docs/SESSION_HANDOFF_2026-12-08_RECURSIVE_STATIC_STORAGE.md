@@ -14,6 +14,8 @@ The tests use `EvaluationContext.Evaluate` to exercise the normal VBA call path.
 
 5. `TestClassMethodStaticLocalsAreIsolatedPerInstance` verifies that two instances calling the same class method maintain separate persistent Static counters.
 
+6. `TestEvaluationContextCloseHandlesNestedClassTerminateRelease` covers reentrant explicit release of an older class instance from a newer instance's `Class_Terminate` during context shutdown.
+
 ## Validation
 
 Not executed. Check CI for allocated runners and actual test steps. Previous runs have failed before execution with `runner_id=0`.
