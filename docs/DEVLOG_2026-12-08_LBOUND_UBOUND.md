@@ -18,5 +18,6 @@ Implemented interpreter support for VBA `LBound` and `UBound`.
 
 - `f175047f` — implement LBound and UBound.
 - `62c0deb9` — add intrinsic regression tests.
+- `4d2d6dff` — return VBA `Long` values, matching the intrinsic return type.
 
 Tests were added but not executed in this environment. The latest workflow result is checked separately; absent job logs are not treated as evidence of a source-level test failure.
