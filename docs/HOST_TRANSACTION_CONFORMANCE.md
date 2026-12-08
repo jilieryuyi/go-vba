@@ -62,6 +62,36 @@ either half in private staging.
   thread affinity.
 - Treat location handles as opaque and valid through successful Close.
 
+
+## Recoverable operation reservation
+
+A coordinator implementing `HostArgumentOperationCoordinator` must maintain a
+durable operation ledger keyed by `OperationID` and bind each key to exactly
+one immutable `Fingerprint`. Reservation must be atomic with respect to
+concurrent callers.
+
+| Existing operation record | Same fingerprint | Different fingerprint |
+|---|---|---|
+| No record | Reserve one execution owner | Not applicable |
+| Reserved / executing | Reject as in-progress; do not create another owner | Reject as fingerprint mismatch |
+| Completed | Reject re-execution and expose the stored terminal result through the adapter's recovery/query surface | Reject as fingerprint mismatch |
+| Outcome unknown | Do not execute again; require reconciliation | Reject as fingerprint mismatch |
+
+The current `BeginOperation` method returns only a transaction handle and an
+error. It is sufficient to prevent a duplicate execution owner when the
+adapter reports non-owner states as errors, but it does not itself return a
+previous completed result or provide a query/reconciliation API. Production
+adapters that need transparent result replay should expose a separate durable
+operation-status/result capability before GoVBA adds a result-bearing API.
+Do not infer "not executed" from a timeout, transport failure, or missing
+response.
+
+The reference tests in
+`internal/runtime/host_argument_transaction_contract_test.go` model atomic
+reservation, same-ID fingerprint mismatch, concurrent duplicate rejection,
+completed-operation rejection, and unknown-outcome rejection. These are
+contract examples, not evidence that an external adapter has durable storage.
+
 ## Repository reference contract tests
 
 `internal/runtime/host_argument_transaction_contract_test.go` contains a
