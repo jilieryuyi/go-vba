@@ -463,6 +463,8 @@ const (
 	HostByRefCompensationFailureNone = interpreter.HostByRefCompensationFailureNone
 	HostByRefCompensationFailureWriteError = interpreter.HostByRefCompensationFailureWriteError
 	HostByRefCompensationFailurePanic = interpreter.HostByRefCompensationFailurePanic
+	HostByRefCompensationFailureReleaseError = interpreter.HostByRefCompensationFailureReleaseError
+	HostByRefCompensationFailureAcquireError = interpreter.HostByRefCompensationFailureAcquireError
 )
 
 // HostByRefCompensationTask is a read-only snapshot of a retained Host restore.
