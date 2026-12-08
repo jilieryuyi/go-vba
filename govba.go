@@ -400,7 +400,7 @@ func (a *publicHostDefaultSetOutcomeAdapter) SetDefaultWithArgumentsWithOutcome(
 func (a *publicHostDefaultSetOutcomeAdapter) SetDefaultWithNamedArgumentsWithOutcome(arguments []runtime.NamedArgument, value runtime.Variant) (bool, error) {
 	setter, ok := a.object.(HostDefaultMemberSetOutcome)
 	if !ok { return false, ErrHostMemberWriteOutcomeUnknown }
-	return setter.SetDefaultWithArgumentsWithOutcome(append(publicRuntimeNamedArguments(arguments), CallArgument{Value: Value{inner: value.Clone()}}), Value{inner: value.Clone()})
+	return setter.SetDefaultWithArgumentsWithOutcome(publicRuntimeNamedArguments(arguments), Value{inner: value.Clone()})
 }
 
 type publicHostOrdinaryIndexedSetOutcomeAdapter struct {
