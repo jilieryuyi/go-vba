@@ -18569,3 +18569,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestEvaluationContextContextStaticReleaseDefersNewHostCleanup`: context-level Static release registers a new Host obligation; project environment closure is deferred until Host retry succeeds.
 - Commits: `e4948fc` and `b00b62d`.
 - CI run `48167884738` reports both Go 1.23 jobs failed without steps or logs. The subsequent commit has no run result at the time of recording. Neither commit is verified by an actionable test result.
+
+
+## 2026-12-09 — P10-15 Enumerator/Transaction cleanup reentrancy
+
+- Added table-driven regression coverage for Enumerator and Transaction cleanup callbacks registering a new Host Lease cleanup after the Host phase has drained.
+- Both cases assert the context/project environment remain alive and the next Close retries the new Host obligation before final teardown.
+- Commit: `0a003b46`.
+- No CI run was returned yet; tests are not verified.
