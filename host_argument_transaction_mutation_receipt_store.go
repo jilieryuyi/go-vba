@@ -1,0 +1,303 @@
+package govba
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+var ErrHostArgumentTransactionMutationReceiptCorrupt = errors.New("govba: mutation receipt journal is corrupt")
+
+const hostArgumentTransactionMutationReceiptJournalVersion uint32 = 1
+
+type FileHostArgumentTransactionMutationReceiptStore struct {
+	root string
+}
+
+type hostArgumentTransactionMutationReceiptEnvelope struct {
+	Version uint32 `json:"version"`
+	Receipt HostArgumentTransactionMutationReceipt `json:"receipt"`
+	Checksum string `json:"checksum"`
+}
+
+// OpenFileHostArgumentTransactionMutationReceiptStore opens an append-only,
+// versioned receipt journal. Each transition is published with an atomic
+// no-replace hard link, so independent processes cannot overwrite a receipt.
+func OpenFileHostArgumentTransactionMutationReceiptStore(root string) (*FileHostArgumentTransactionMutationReceiptStore, error) {
+	root = strings.TrimSpace(root)
+	if root == "" {
+		return nil, fmt.Errorf("%w: receipt directory is required", ErrInvalidHostArgumentTransaction)
+	}
+	absolute, err := filepath.Abs(root)
+	if err != nil {
+		return nil, fmt.Errorf("govba: resolve receipt directory: %w", err)
+	}
+	if err := os.MkdirAll(absolute, 0700); err != nil {
+		return nil, fmt.Errorf("govba: create receipt directory: %w", err)
+	}
+	return &FileHostArgumentTransactionMutationReceiptStore{root: absolute}, nil
+}
+
+func (s *FileHostArgumentTransactionMutationReceiptStore) journalPrefix(request HostArgumentTransactionOperationRequest, sequence uint64) (string, error) {
+	if s == nil || s.root == "" {
+		return "", fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := request.Validate(); err != nil {
+		return "", err
+	}
+	if sequence == 0 {
+		return "", fmt.Errorf("%w: mutation sequence must be positive", ErrInvalidHostArgumentTransaction)
+	}
+	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID) + "\x00" + strconv.FormatUint(sequence, 10)))
+	return filepath.Join(s.root, hex.EncodeToString(key[:])), nil
+}
+
+func receiptJournalPath(prefix string, version uint64) string {
+	return prefix + "." + fmt.Sprintf("%020d", version) + ".receipt"
+}
+
+func encodeHostArgumentTransactionMutationReceipt(receipt HostArgumentTransactionMutationReceipt) ([]byte, error) {
+	body, err := json.Marshal(receipt)
+	if err != nil {
+		return nil, fmt.Errorf("govba: encode mutation receipt: %w", err)
+	}
+	sum := sha256.Sum256(body)
+	envelope := hostArgumentTransactionMutationReceiptEnvelope{
+		Version: hostArgumentTransactionMutationReceiptJournalVersion,
+		Receipt: receipt,
+		Checksum: hex.EncodeToString(sum[:]),
+	}
+	encoded, err := json.Marshal(envelope)
+	if err != nil {
+		return nil, fmt.Errorf("govba: encode mutation receipt envelope: %w", err)
+	}
+	return encoded, nil
+}
+
+func decodeHostArgumentTransactionMutationReceipt(data []byte, request HostArgumentTransactionOperationRequest, sequence uint64) (HostArgumentTransactionMutationReceipt, error) {
+	var envelope hostArgumentTransactionMutationReceiptEnvelope
+	decoder := json.NewDecoder(strings.NewReader(string(data)))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&envelope); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: decode envelope: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, err)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: trailing envelope data", ErrHostArgumentTransactionMutationReceiptCorrupt)
+	}
+	if envelope.Version != hostArgumentTransactionMutationReceiptJournalVersion {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: unsupported journal version %d", ErrHostArgumentTransactionMutationReceiptCorrupt, envelope.Version)
+	}
+	body, err := json.Marshal(envelope.Receipt)
+	if err != nil {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: encode receipt body: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, err)
+	}
+	sum := sha256.Sum256(body)
+	if envelope.Checksum != hex.EncodeToString(sum[:]) {
+		return HostArgumentTransactionMutationReceipt{}, ErrHostArgumentTransactionMutationReceiptCorrupt
+	}
+	if envelope.Receipt.Sequence != sequence {
+		return HostArgumentTransactionMutationReceipt{}, ErrHostArgumentTransactionMutationReceiptCorrupt
+	}
+	if err := ValidateHostArgumentTransactionMutationReceipt(request, envelope.Receipt); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: invalid receipt: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, err)
+	}
+	return envelope.Receipt, nil
+}
+
+func (s *FileHostArgumentTransactionMutationReceiptStore) versions(prefix string) ([]uint64, error) {
+	matches, err := filepath.Glob(prefix + ".*.receipt")
+	if err != nil {
+		return nil, fmt.Errorf("govba: list receipt journal: %w", err)
+	}
+	versions := make([]uint64, 0, len(matches))
+	for _, path := range matches {
+		base := strings.TrimSuffix(strings.TrimPrefix(path, prefix+"."), ".receipt")
+		version, parseErr := strconv.ParseUint(base, 10, 64)
+		if parseErr != nil || version == 0 {
+			return nil, ErrHostArgumentTransactionMutationReceiptCorrupt
+		}
+		versions = append(versions, version)
+	}
+	sort.Slice(versions, func(i, j int) bool { return versions[i] < versions[j] })
+	for i, version := range versions {
+		if version != uint64(i+1) {
+			return nil, fmt.Errorf("%w: receipt journal version gap", ErrHostArgumentTransactionMutationReceiptCorrupt)
+		}
+	}
+	return versions, nil
+}
+
+func (s *FileHostArgumentTransactionMutationReceiptStore) Load(ctx context.Context, request HostArgumentTransactionOperationRequest, sequence uint64) (HostArgumentTransactionMutationReceipt, error) {
+	if ctx == nil {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+	prefix, err := s.journalPrefix(request, sequence)
+	if err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+	versions, err := s.versions(prefix)
+	if err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+	if len(versions) == 0 {
+		return HostArgumentTransactionMutationReceipt{}, ErrHostArgumentTransactionMutationReceiptNotFound
+	}
+	path := receiptJournalPath(prefix, versions[len(versions)-1])
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return HostArgumentTransactionMutationReceipt{}, fmt.Errorf("govba: read mutation receipt: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionMutationReceipt{}, err
+	}
+	return decodeHostArgumentTransactionMutationReceipt(data, request, sequence)
+}
+
+func validateHostArgumentTransactionReceiptTransition(current, next HostArgumentTransactionMutationReceipt) error {
+	if current.DomainIdentity != next.DomainIdentity || current.OperationID != next.OperationID ||
+		current.Fingerprint != next.Fingerprint || current.Sequence != next.Sequence {
+		return ErrHostArgumentTransactionMutationReceiptConflict
+	}
+	if current.State == HostArgumentTransactionMutationReceiptApplied || current.State == HostArgumentTransactionMutationReceiptConflictState {
+		if sameHostArgumentTransactionMutationReceipt(current, next) {
+			return nil
+		}
+		return ErrHostArgumentTransactionMutationReceiptConflict
+	}
+	if current.State != HostArgumentTransactionMutationReceiptApplying {
+		return fmt.Errorf("%w: invalid previous receipt state", ErrInvalidHostArgumentTransactionState)
+	}
+	switch next.State {
+	case HostArgumentTransactionMutationReceiptApplying,
+		HostArgumentTransactionMutationReceiptApplied,
+		HostArgumentTransactionMutationReceiptConflictState:
+		return nil
+	default:
+		return fmt.Errorf("%w: invalid next receipt state", ErrInvalidHostArgumentTransactionState)
+	}
+}
+
+func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Context, request HostArgumentTransactionOperationRequest, receipt HostArgumentTransactionMutationReceipt) error {
+	if ctx == nil {
+		return fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := ValidateHostArgumentTransactionMutationReceipt(request, receipt); err != nil {
+		return err
+	}
+	prefix, err := s.journalPrefix(request, receipt.Sequence)
+	if err != nil {
+		return err
+	}
+	versions, err := s.versions(prefix)
+	if err != nil {
+		return err
+	}
+	var nextVersion uint64 = 1
+	if len(versions) > 0 {
+		currentVersion := versions[len(versions)-1]
+		currentData, readErr := os.ReadFile(receiptJournalPath(prefix, currentVersion))
+		if readErr != nil {
+			return fmt.Errorf("govba: read previous mutation receipt: %w", readErr)
+		}
+		current, decodeErr := decodeHostArgumentTransactionMutationReceipt(currentData, request, receipt.Sequence)
+		if decodeErr != nil {
+			return decodeErr
+		}
+		if err := validateHostArgumentTransactionReceiptTransition(current, receipt); err != nil {
+			return err
+		}
+		if sameHostArgumentTransactionMutationReceipt(current, receipt) {
+			return nil
+		}
+		nextVersion = currentVersion + 1
+	} else if receipt.State != HostArgumentTransactionMutationReceiptApplying {
+		return fmt.Errorf("%w: first receipt state must be Applying", ErrInvalidHostArgumentTransactionState)
+	}
+
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	encoded, err := encodeHostArgumentTransactionMutationReceipt(receipt)
+	if err != nil {
+		return err
+	}
+	temp, err := os.CreateTemp(s.root, ".govba-receipt-*.tmp")
+	if err != nil {
+		return fmt.Errorf("govba: create receipt temp file: %w", err)
+	}
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	if err := temp.Chmod(0600); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("govba: chmod receipt: %w", err)
+	}
+	if err := writeHostArgumentTransactionStagingFile(temp, encoded); err != nil {
+		_ = temp.Close()
+		return err
+	}
+	if err := temp.Sync(); err != nil {
+		_ = temp.Close()
+		return fmt.Errorf("govba: sync receipt: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		return fmt.Errorf("govba: close receipt: %w", err)
+	}
+	target := receiptJournalPath(prefix, nextVersion)
+	if err := os.Link(tempName, target); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			existing, readErr := os.ReadFile(target)
+			if readErr != nil {
+				return fmt.Errorf("govba: read concurrent receipt: %w", readErr)
+			}
+			if string(existing) == string(encoded) {
+				return nil
+			}
+			return ErrHostArgumentTransactionMutationReceiptConflict
+		}
+		return fmt.Errorf("govba: publish mutation receipt: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		// The durable transition may already have been published. Report the
+		// cancellation, but callers must reload before deciding whether to retry.
+		return err
+	}
+	if err := syncHostArgumentTransactionReceiptDirectory(s.root); err != nil {
+		return err
+	}
+	return nil
+}
+
+func syncHostArgumentTransactionReceiptDirectory(root string) error {
+	if runtimeGOOSWindows() {
+		return nil
+	}
+	dir, err := os.Open(root)
+	if err != nil {
+		return fmt.Errorf("govba: open receipt directory for sync: %w", err)
+	}
+	syncErr := dir.Sync()
+	closeErr := dir.Close()
+	if syncErr != nil {
+		return fmt.Errorf("govba: sync receipt directory: %w", syncErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("govba: close receipt directory: %w", closeErr)
+	}
+	return nil
+}
