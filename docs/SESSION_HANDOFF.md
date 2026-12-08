@@ -2428,3 +2428,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 ### CI observation — P10-4
 
 - Workflow run 48121889630 for c97b91324884298e5b391267010fc024f1d56042: Linux Test (Go 1.23) and Windows native Automation (Go 1.23) both concluded failure, but both job records had steps=null and logs_url=null. No test result can be inferred; keep validation marked unverified.
+
+
+## P10-5 continuation — reference lease retry after pending ByRef recovery (2026-12-09)
+
+- Added a regression for the exact lease lifecycle: lease Close decrements to zero, disposal is deferred by pending Host ByRef compensation, the same lease remains retryable, compensation succeeds, and a second Close completes disposal without decrementing again.
+- Deliberately did not introduce a task-owned lease. Existing lease state already carries the retry handle; a second lease per task would duplicate ownership without demonstrated benefit.
+- Test commit: `63af33979d9e4281f66cc2810713cb5e48b6711b`.
+- Awaiting Go 1.23 Actions logs; do not mark verified without actual test output.
