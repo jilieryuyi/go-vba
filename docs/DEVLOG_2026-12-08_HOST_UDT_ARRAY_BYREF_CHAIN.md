@@ -36,3 +36,8 @@ Added `TestHostMemberMultidimensionalUDTArrayNestedFieldByRefAliasChain`.
 The test repeats the same mixed storage path with a two-dimensional UDT array field and explicit bounds `1 To 1, -1 To 0`. The source addresses `Items(1, -1)` twice as ByRef arguments. It verifies the two references alias the same nested scalar, the negative lower bound is respected, each explicit Host getter runs twice in total (once per source occurrence), and the Host UDT is committed once.
 
 This is committed regression coverage, not a passing-test claim: Actions runners continue to terminate before job steps start.
+
+
+## Assertion correction
+
+A review against the existing duplicate-alias regression showed that the expected scalar value must be **6**, not 8. Starting at 2, the first ByRef assignment changes the shared location to 3; the second statement then reads 3 through both aliases and stores 6. Corrected both one-dimensional and multidimensional mixed-chain assertions accordingly. Also removed an unused local type reference from the first test, which would otherwise prevent compilation. These corrections are committed; CI execution is still required.
