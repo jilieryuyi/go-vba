@@ -6319,3 +6319,60 @@ func TestHostByRefRetryUnknownTaskDoesNotStartRetryPass(t *testing.T) {
 		t.Fatal("unknown task retry unexpectedly activated a retry pass")
 	}
 }
+
+
+// A panic later in a retry pass must not hide ordinary callback failures that
+// were already observed earlier in the same pass.
+func TestHostByRefRetryPanicPreservesEarlierWriteErrors(t *testing.T) {
+	firstErr := errors.New("first restore failed")
+	panicValue := errors.New("second restore panicked")
+	first := &retryableHostByRefReference{
+		identity: "first-error", value: runtime.Long(1),
+		failures: map[int]error{1: firstErr},
+	}
+	second := &retryableHostByRefReference{
+		identity: "second-panic", value: runtime.Long(2),
+		panics: map[int]any{1: panicValue},
+	}
+	third := &retryableHostByRefReference{
+		identity: "third-unattempted", value: runtime.Long(3),
+	}
+	instance := &classInstance{}
+	for index, reference := range []runtime.ArgumentReference{first, second, third} {
+		item := &hostByRefRecovery{
+			argumentIndex: index + 1,
+			reference: reference,
+			original: runtime.Long(int64(index + 1)),
+			status: HostByRefCompensationPending,
+		}
+		item.id = instance.nextHostByRefRecoveryIDLocked()
+		instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, item)
+	}
+
+	err := instance.RetryHostByRefCompensation()
+	if !errors.Is(err, firstErr) {
+		t.Fatalf("retry error = %v, want earlier write failure preserved", err)
+	}
+	var panicErr *HostByRefCompensationPanicError
+	if !errors.As(err, &panicErr) || panicErr.ArgumentIndex != 2 || panicErr.PanicValue != panicValue {
+		t.Fatalf("retry error = %#v, want panic for argument 2 alongside first failure", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 3 {
+		t.Fatalf("retained tasks = %+v, want failed, panicked, and unattempted tasks", tasks)
+	}
+	want := []struct {
+		status HostByRefCompensationStatus
+		attempts uint64
+		failure HostByRefCompensationFailureKind
+	}{
+		{HostByRefCompensationFailed, 1, HostByRefCompensationFailureWriteError},
+		{HostByRefCompensationFailed, 1, HostByRefCompensationFailurePanic},
+		{HostByRefCompensationPending, 0, HostByRefCompensationFailureNone},
+	}
+	for i, expected := range want {
+		if tasks[i].Status != expected.status || tasks[i].Attempts != expected.attempts || tasks[i].FailureKind != expected.failure {
+			t.Errorf("task %d = %+v, want status=%q attempts=%d failure=%q", i, tasks[i], expected.status, expected.attempts, expected.failure)
+		}
+	}
+}
