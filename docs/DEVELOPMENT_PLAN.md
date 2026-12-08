@@ -7157,3 +7157,9 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Retry the failed owner and assert each acquired Host reference is successfully released exactly once.
 - [ ] Validate with focused interpreter tests and race-enabled suite on a functioning runner.
 
+
+## 2026-12-09 — Alias graph compatibility coverage
+
+- [x] Add same-library Alias-cycle rejection coverage.
+- [x] Add a compatibility regression proving an Alias to an intrinsic Automation type (for example, `Long`) remains accepted.
+- [ ] Run focused and full Go tests with actionable CI output.
