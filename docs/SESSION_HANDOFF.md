@@ -2075,3 +2075,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `54c84245433014c2cd3306228999c087b37e0322`; devlog: `2cc0177eac44e255ef529369e6b4d0ffbd1ef765`; status addendum: `5dc741aabc5aed18dbd9dfcf71393d820b963b91`.
 - Actions run #16970 (ID `48104721649`) failed both Go 1.23 jobs before runner allocation: both jobs returned `steps=null` and no log URL. No compile/test pass is confirmed; this is not evidence of a source failure either.
 - Next: extend nested Host failure coverage to Property Let/Set setter-side callbacks and compare intermediate-handler versus outer-handler ownership. Keep CI verification explicitly pending.
+
+
+## P10-3 continuation — nested Host Property Let/Set ByRef failures (2026-12-09)
+
+- Added `internal/interpreter/host_member_nested_setter_byref_error_test.go` with two parsed VBA regressions.
+- Property Let case: an intermediate procedure forwards an indexed property argument ByRef; external PropertyPut callback mutates the index reference then returns mapped Host error. Outer `On Error GoTo` captures all five Err fields and resumes.
+- Property Set case: an intermediate procedure forwards an Object ByRef; external PropertyPutRef callback changes the object reference to Nothing then returns mapped Host error. Outer handler captures mapped metadata and resumes.
+- Assertions cover persisted completed ByRef mutations, caller continuation, correct PropertyPut/PropertyPutRef invocation kinds, and handler cleanup.
+- Test commit: `341db08c48ba897bb9c64db36a9507e67348d610`; devlog: `18e4c4861deb7d2ae3ea67e222f6a192ec4d6958`; status addendum: `45a2e6888ef190f0fa8537d02b5d40c649caa03d`.
+- Actions run #16974 (ID `48105087161`) again failed both Go 1.23 jobs before runner allocation; both returned `steps=null`, with no logs. No compile or test outcome is known.
+- Next: add intermediate-procedure handler ownership cases for Property Let/Set, then test reference lifetime/revocation when Host retains a ByRef handle beyond the procedure activation.
