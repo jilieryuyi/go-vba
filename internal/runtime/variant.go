@@ -109,6 +109,17 @@ type ObjectTypeProvider interface {
 	VBATypeName() string
 }
 
+
+// HostMemberRevisionProvider exposes a monotonically increasing revision for
+// one Host member storage location. Host adapters implementing this contract
+// MUST advance the revision for every mutation, including writes performed
+// outside the VBA interpreter. Reads and revision queries must be safe to call
+// concurrently. The revision must not reset while the Host object identity is
+// live; wraparound is unsupported.
+type HostMemberRevisionProvider interface {
+	HostMemberRevision(memberName string) (uint64, error)
+}
+
 // ObjectInterfaceProvider reports whether an object exposes a VBA Implements
 // contract. It is deliberately optional so existing host objects remain valid.
 type ObjectInterfaceProvider interface {
