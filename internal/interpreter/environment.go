@@ -24,13 +24,13 @@ var (
 )
 
 type Environment struct {
-	dispatchMu sync.RWMutex
-	values map[string]*variable
-	order  []*variable
-	parent *Environment
-	closed bool
-	closing bool
-	lvalueCleanup []runtime.Variant
+	dispatchMu          sync.RWMutex
+	values              map[string]*variable
+	order               []*variable
+	parent              *Environment
+	closed              bool
+	closing             bool
+	lvalueCleanup       []runtime.Variant
 	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
 }
 
