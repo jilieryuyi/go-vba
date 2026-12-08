@@ -5885,3 +5885,12 @@ Journal versions are immutable append-only records. Competing writers for the sa
 
 
 - [x] Complete the receipt directory durability sync after link publication even if the caller context is cancelled; cancellation is returned only after the publication durability step, and callers are instructed to reload before retrying.
+
+
+## 2026-12-08 — Staged payload recovery across store reopen
+
+- [x] Add an integration regression that persists an opaque Host mutation payload and operation commit decision, closes/reopens the WAL and staging stores, and recovers publication from the exact staged bytes.
+- [x] Assert recovery preserves operation identity and fingerprint, does not invoke the original VBA staging callback again, and publishes at most once across repeated recovery calls.
+- [ ] Run the focused integration test and full Go test suite in a runner with readable Actions diagnostics.
+- [ ] Replace the in-process test boundary with a child-process crash/restart harness for the full WAL + staging + recovery sequence.
+- [ ] Connect per-mutation receipts to the adapter's actual mutation execution boundary; do not treat operation-level commit recovery as a substitute for idempotent individual Invoke effects.
