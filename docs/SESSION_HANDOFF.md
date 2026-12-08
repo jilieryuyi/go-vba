@@ -1,3 +1,14 @@
+## P10-3 follow-up — cross-module Static aliases and partial progress (2026-12-09)
+
+- Expanded the mixed Context.Close test so a successful Static Environment in module A is aliased from module B, and a failed Environment is aliased from both modules and Context-level procedure Static storage.
+- Stable cleanup order closes A successfully, removes all aliases to A's Environment, then encounters B's injected failure. The failed Environment keeps every alias; both module parents remain alive.
+- Retry closes only the failed Environment, removes every remaining alias, and closes the module parents.
+- Commits: `47167e0f`, `fb7576b4`, `ac7a2e19`, `a1844c59`.
+- Latest commit CI lookup returned no workflow/status. Previous run #17889 failed both jobs, but logs were unavailable; its failed jobs have been re-run to seek fresh diagnostics.
+- Next: inspect the rerun outcome and then add/verify targeted lifecycle tests based on available evidence.
+
+---
+
 ## P10-3 follow-up — multi-module Static partial progress (2026-12-09)
 
 - Strengthened mixed-outcome Context.Close coverage: stable ordering now closes module A successfully before module B's injected Static failure.
