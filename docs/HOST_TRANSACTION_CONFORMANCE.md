@@ -87,7 +87,7 @@ must not silently grant a second execution owner.
 
 ### Read-only operation status lookup
 
-Adapters may additionally implement `HostArgumentOperationRecoveryCoordinator`.
+Adapters may additionally implement `HostArgumentOperationRecoveryCoordinator`. Its lookup accepts a typed `HostArgumentOperationLookup` containing Domain, OperationID, and Fingerprint.
 Its `LookupOperation` capability is read-only: it must not create a reservation,
 start execution, or change an operation's state. It returns one of
 `reserved`, `completed`, `aborted`, or `outcome-unknown`, scoped by domain,
