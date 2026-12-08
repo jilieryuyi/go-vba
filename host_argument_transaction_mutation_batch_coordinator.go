@@ -91,11 +91,23 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 		if !ok || provider.FencingEpoch() == 0 || !tokenOK || tokenProvider.OwnershipToken() == "" {
 			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(fmt.Errorf("%w: lease does not expose a positive Host-verifiable fencing epoch", ErrInvalidHostArgumentTransaction), lease.Release())
 		}
+		validator := c.leaseStore.(HostArgumentTransactionMutationRecoveryLeaseValidator)
+		highWater := c.leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark)
+		fencedRegistry := c.registry.(HostArgumentTransactionFencedOperationRegistry)
+		if err := validator.ValidateActiveRecoveryLease(ctx, request, tokenProvider.OwnershipToken(), provider.FencingEpoch()); err != nil {
+			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
+		}
+		currentEpoch, err := highWater.CurrentFencingEpoch(ctx, request)
+		if err != nil || currentEpoch != provider.FencingEpoch() {
+			if err == nil { err = ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
+		}
+		if _, err := fencedRegistry.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, provider.FencingEpoch()); err != nil {
+			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
+		}
 		fenced := c.adapter.(HostArgumentTransactionFencedMutationAdapter)
 		copy := *c
 		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, epoch: provider.FencingEpoch()}
-		highWater := c.leaseStore.(HostArgumentTransactionMutationFencingEpochHighWaterMark)
-		validator := c.leaseStore.(HostArgumentTransactionMutationRecoveryLeaseValidator)
 		copy.receiptStore = hostArgumentTransactionEpochGuardedReceiptStore{store: c.receiptStore, highWater: highWater, leaseValidator: validator, token: tokenProvider.OwnershipToken(), epoch: provider.FencingEpoch()}
 		active = &copy
 	}
@@ -171,6 +183,14 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 		fencedRegistry, registryOK := c.registry.(HostArgumentTransactionFencedOperationRegistry)
 		if !epochOK || !tokenOK || !validatorOK || !highWaterOK || !registryOK || epochProvider.FencingEpoch() == 0 || tokenProvider.OwnershipToken() == "" {
 			decisionErr = fmt.Errorf("%w: commit decision lease lacks verifiable fencing ownership", ErrInvalidHostArgumentTransaction)
+		} else if leaseErr := validator.ValidateActiveRecoveryLease(ctx, request, tokenProvider.OwnershipToken(), epochProvider.FencingEpoch()); leaseErr != nil {
+			decisionErr = leaseErr
+		} else if currentEpoch, epochErr := highWater.CurrentFencingEpoch(ctx, request); epochErr != nil {
+			decisionErr = epochErr
+		} else if currentEpoch != epochProvider.FencingEpoch() {
+			decisionErr = ErrHostArgumentTransactionMutationReceiptStaleEpoch
+		} else if _, advanceErr := fencedRegistry.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, epochProvider.FencingEpoch()); advanceErr != nil {
+			decisionErr = advanceErr
 		} else {
 			resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, fencedRegistry, tokenProvider.OwnershipToken(), epochProvider.FencingEpoch())
 			audit.RecoveryFencingEpoch = epochProvider.FencingEpoch()
