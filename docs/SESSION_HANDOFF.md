@@ -1,3 +1,12 @@
+## Latest continuation — Optional ByRef test import correction
+
+- Static review found and removed a duplicate `internal/runtime` import in `internal/interpreter/property_optional_byref_test.go`.
+- Commit: `e61ed2c3244783a5b14ed2b10dccaaa5e5c6c439`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_IMPORT_FIX.md`.
+- No Go toolchain execution was available. Formatting, compile, focused/full tests, race, vet, and Windows Automation remain unverified.
+- Previous push run `48008006676` had no allocated runner steps or logs; trigger/inspect a fresh run and require actionable evidence.
+
+---
+
 ## Follow-up correction — Optional ByRef Variant test arguments
 
 - Corrected the explicit Empty/Nothing cases to pass named Variant variables (`emptyValue`, `nothingValue`) rather than literals. This ensures those explicit values satisfy the ByRef caller-storage requirement and the test isolates Missing-state semantics.
