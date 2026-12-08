@@ -6317,3 +6317,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add a regression asserting ByRef preflight does not repeat a Host Property Get after later argument expressions run.
 - [x] Assert the later Host Property Let occurs once and preserves its updated value.
 - [ ] Run the focused host-member tests and full CI suites on functioning runners.
+
+
+## 2026-12-08 — Host Property Get failure boundary
+
+- [x] Add a regression proving a failed Host Property Get used as a ByRef argument is invoked exactly once.
+- [x] Preserve the original adapter error and stop before evaluating later argument expressions.
+- [x] Assert no Host Property Let occurs after failed argument capture.
+- [ ] Execute the focused regression and full Go 1.23 Linux/Windows suites on functioning runners.
