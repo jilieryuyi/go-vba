@@ -56,3 +56,9 @@ The implementation and regression test are committed, but no successful CI resul
 ### Latest CI runs
 
 The phase-barrier source commit (run 17454), Frame regression-test commit (run 17455), and documentation commit (run 17458) each reported failures in both Linux and Windows jobs. For run 17458, the job API returned no step details and both log downloads returned 404. The failure is still unlocalized. No test pass is claimed.
+
+## Variant and LValue back-edge coverage
+
+Added table-driven coverage for both Variant and persistent LValue cleanup callbacks that register a Host lease cleanup. Each case asserts that the first Close stops at the queue boundary, leaves the context retryable, and does not execute the newly registered Host lease callback in the same pass. A second Close drains the lease and completes teardown.
+
+These cases complement the existing Enumerator -> Host lease, Transaction -> Enumerator, and Frame -> Host lease tests. They verify callback handoff from two additional late cleanup queues. They do not yet prove every possible queue-to-queue edge; in particular, explicit Clone retry-handle creation and cross-queue dependency tokens remain under investigation.
