@@ -938,4 +938,22 @@ func TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsTypedAssignmen
 	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetBound || !status.CompensationComplete || status.PendingCompensations != 0 {
 		t.Fatalf("write-back status = %+v, want Bound with no compensation required", status)
 	}
+	// A deterministic preflight failure leaves the set repairable. Replace the
+	// invalid staged result and retry without rebuilding the native bindings.
+	if err := set.ByArgument[1].Cell.Write(runtime.AutomationValue{VARTYPE: runtime.AutomationVTI4, Value: int32(202)}); err != nil {
+		t.Fatalf("repair staged second result: %v", err)
+	}
+	if err := set.WriteBack(); err != nil {
+		t.Fatalf("retry WriteBack after repairing staged value: %v", err)
+	}
+	for name, want := range map[string]int64{"first": 101, "second": 202} {
+		value, err := env.Get(name)
+		if err != nil { t.Fatalf("read %s after retry: %v", name, err) }
+		if got, _ := value.Int64(); got != want {
+			t.Errorf("%s after retry = %d, want %d", name, got, want)
+		}
+	}
+	if status := set.Status(); status.Outcome != runtime.AutomationDispatchReferenceSetWrittenBack || !status.CompensationComplete {
+		t.Fatalf("retry status = %+v, want WrittenBack", status)
+	}
 }
