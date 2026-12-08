@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
