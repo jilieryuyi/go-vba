@@ -18453,3 +18453,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The Host callback writes the first ByRef argument (7 → 17), then returns HostError 4605 before touching the second. VBA catches it with `On Error GoTo Handler`, captures Err number/description/source, executes `Resume Next`, and increments the second argument (20 → 21).
 - The test also asserts the error-handler activation is cleared after recovery. This complements the earlier direct `On Error Resume Next` case with the label-handler path.
 - The test is committed but not executed; no successful Go runner output is available in this session. No build, gofmt, race, vet, or Windows Automation pass is claimed.
+
+
+## 2026-12-09 continuation — Qualified alias registration failure atomicity
+
+- Added `TestRegisterExternalTypeLibraryQualifiedAliasFailureIsAtomic` in `internal/interpreter/external_alias_registration_atomicity_test.go`.
+- The fixture places a valid interface declaration before an alias whose qualified target library is declared but unavailable. Registration must reject the missing target; a subsequent valid registration reusing the exact library and interface identities must then succeed. This detects partial publication of declarations staged before validation fails.
+- Commit: `0d196fd3567958ff5a06125b3d2c4121e0b7190a`.
+- Validation is pending. The push workflow query returned no run at the time of this update; no compile, test, vet, or race result is claimed.
+- Next: run the focused test and full suites when Actions allocates a usable runner, then extend the atomicity matrix to multi-library transactions and previously registered dependency targets.
