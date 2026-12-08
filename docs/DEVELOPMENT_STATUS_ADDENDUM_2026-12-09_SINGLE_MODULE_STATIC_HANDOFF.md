@@ -26,3 +26,7 @@ Source and regression test are committed. GitHub connector operations in this se
 - Cover multiple aliases to the same Environment across modules under callback handoff.
 - Expand callback matrix to enumerator, transaction, Variant, and frame queues.
 - Review whether explicit cleanup dependency tokens can replace conservative barriers without changing ownership or retry behavior.
+
+### Additional failure-path coverage
+
+Extended internal/interpreter/module_static_cleanup_handoff_test.go with a second deterministic case: the first Static object's Release callback both registers a Host cleanup obligation and returns an injected release error. The test verifies that the failed Static environment and later unvisited Static environment both remain registered, then drains the handed-off callback and retries. Both Static scopes must close exactly once on the successful retry.
