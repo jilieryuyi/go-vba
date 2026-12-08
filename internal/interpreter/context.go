@@ -33,6 +33,7 @@ var (
 	ErrMemberNotAccessible            = errors.New("VBA member is not accessible")
 	ErrInvalidInterfaceImplementation = errors.New("invalid VBA interface implementation")
 	ErrResetDuringExecution           = errors.New("cannot reset VBA Static storage during execution")
+	ErrModuleStaticResetInProgress    = errors.New("VBA module Static reset is already in progress")
 	ErrEvaluationContextClosed        = errors.New("VBA evaluation context is closing or closed")
 	ErrEvaluationContextCloseReentrant = errors.New("reentrant EvaluationContext.Close is not supported")
 	ErrDuplicateObjectFactory         = errors.New("VBA object factory already registered")
@@ -275,6 +276,7 @@ type EvaluationContext struct {
 	currentModule            *moduleRuntime
 	currentStaticLocals      *Environment
 	currentProcedureStatic   bool
+	moduleStaticResetActive  bool
 	staticLocals             map[*ast.ProcedureDeclaration]*Environment
 	moduleSequence           uint64
 	projectIdentity          string
@@ -2175,16 +2177,31 @@ func (c *EvaluationContext) removeModuleStaticEnvironmentAliases(environment *En
 	}
 }
 
-// ResetModuleStaticLocals discards the persistent local storage of procedures
-// declared by a registered standard module. The storage is recreated lazily
-// when each procedure is next invoked; module-level variables are unaffected.
-func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
+// beginModuleStaticReset prevents Host Release callbacks from recursively
+// entering Static reset while the registry is being mutated. EvaluationContext
+// lifecycle methods are serialized; this is a reentrancy guard, not a mutex.
+func (c *EvaluationContext) beginModuleStaticReset() error {
 	if c == nil {
 		return ErrUnknownProcedure
 	}
 	if c.executeDepth > 0 || c.callDepth > 0 {
 		return ErrResetDuringExecution
 	}
+	if c.moduleStaticResetActive {
+		return ErrModuleStaticResetInProgress
+	}
+	c.moduleStaticResetActive = true
+	return nil
+}
+
+// ResetModuleStaticLocals discards the persistent local storage of procedures
+// declared by a registered standard module. The storage is recreated lazily
+// when each procedure is next invoked; module-level variables are unaffected.
+func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
+	if err := c.beginModuleStaticReset(); err != nil {
+		return err
+	}
+	defer func() { c.moduleStaticResetActive = false }()
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
@@ -2229,12 +2246,10 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 // procedure entries share one Environment, it is closed once per reset pass;
 // every alias is retained on failure and removed together on success.
 func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
-	if c == nil {
-		return ErrUnknownProcedure
+	if err := c.beginModuleStaticReset(); err != nil {
+		return err
 	}
-	if c.executeDepth > 0 || c.callDepth > 0 {
-		return ErrResetDuringExecution
-	}
+	defer func() { c.moduleStaticResetActive = false }()
 	moduleNames := make([]string, 0, len(c.modules))
 	for name := range c.modules {
 		moduleNames = append(moduleNames, name)
