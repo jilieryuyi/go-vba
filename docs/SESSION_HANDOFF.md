@@ -1,3 +1,14 @@
+## P10-3 follow-up — Static alias handoff and Class_Terminate reset boundary (2026-12-09)
+
+- Fixed ResetAllModuleStaticLocals so successful cleanup of a shared Static Environment removes every alias across module registries before returning, including when Release callbacks enqueue new cleanup work.
+- Added regression for two modules sharing one Static Environment whose Release callback transfers a Host cleanup obligation. Reset returns ErrHostCleanupPending but leaves neither stale alias behind.
+- Added Class_Terminate regression: nested Static reset is rejected during execution, and context teardown performs the ordered reset afterward.
+- Commits: `cc322095`, `d69cc24e`, `2dbef657`.
+- Latest commit has no CI status entries or push workflow run. Local Go execution remains unavailable; validation is unverified.
+- Next: audit aliases shared between module Static registries and context-level procedure Static storage.
+
+---
+
 ## P10-3 follow-up — Module/Static and clone rollback reentrancy (2026-12-09)
 
 - Added a context-level clone rollback regression: a Release callback registers a second pending rollback handle during Environment.Close; root scope ownership remains attached until the next Close drains both.
