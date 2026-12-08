@@ -51,6 +51,7 @@ Date: 2026-12-09
 - [x] Recheck all captured revisions across domains before the first write.
 - [x] Publish in argument order and compensate attempted writes in global reverse order while leases remain held.
 - [x] Add tests for deterministic acquisition order and partial acquisition rollback.
-- [ ] Add fault-injection coverage for cross-domain write failure, rollback failure/retry, lease-close errors and callback panics.
+- [x] Add cross-domain write-failure and rollback-failure/retry coverage with deterministic per-reference fault injection.
+- [ ] Add fault-injection coverage for lease-close errors and callback panics.
 - [ ] Define durable retry semantics for compensation across multiple domains and validate native Host adapter participation.
 - [ ] Run Go 1.23 Linux/Windows suites and Windows native Automation tests on functioning runners.
