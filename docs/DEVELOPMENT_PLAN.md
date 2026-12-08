@@ -5715,3 +5715,10 @@ The per-instance isolation regression is authored; runtime validation remains pe
 - [x] Add regression for a Class_Terminate callback explicitly releasing another class instance already present in the teardown snapshot.
 - [x] Assert both Class_Terminate callbacks execute exactly once and context instance registry drains completely.
 - [ ] Execute the focused regression and full Go validation on an allocated runner.
+
+## 2026-12-08 — Instances created by Class_Terminate
+
+- [x] Add regression for constructing a new class instance from a Class_Terminate callback after the context teardown snapshot is captured.
+- [x] Preserve the live class-instance registry and leave the context retryable when teardown callbacks create new instances.
+- [x] Verify a subsequent Close disposes the newly created instance exactly once.
+- [ ] Run focused lifecycle tests and full Go validation on an allocated runner.
