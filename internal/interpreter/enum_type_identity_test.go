@@ -397,7 +397,10 @@ func TestEnumArrayIdentitySurvivesThreeProcedureByRefForwarding(t *testing.T) {
 	}
 	err := ctx.ExecuteModule(caller.Name, parseStatementsForContext("EnumForwardMiddle.ForwardEnumArray modes"))
 	if err == nil {
-		t.Fatal("Enum array identity was lost while forwarding ByRef through an intermediate procedure")
+		t.Fatal("Enum array identity was lost while forwarding ByRef through three procedure frames")
+	}
+	if !strings.Contains(strings.ToLower(err.Error()), "enum") {
+		t.Fatalf("forwarding failed for an unrelated reason: %v", err)
 	}
 	cell, findErr := ctx.modules["enumforwardcaller"].variables.findVariable("modes")
 	if findErr != nil {
