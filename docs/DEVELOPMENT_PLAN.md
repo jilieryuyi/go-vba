@@ -1,3 +1,12 @@
+## 2026-12-08 — Whole-statement ReDim preflight
+
+- [x] Resolve every ReDim target and reject duplicate, fixed-size, non-array, rank-mismatched, or malformed targets before evaluating any bound expression.
+- [x] Preserve the existing stage/commit/compensating-rollback path after complete target preflight.
+- [x] Add a side-effect regression where the second target is fixed-size and the first target's bound calls a mutating VBA function.
+- [ ] Run focused and full Linux/Windows Go suites on functioning runners.
+
+---
+
 ## 2026-12-08 — Array expression shape preflight
 
 - [x] Validate all array subscript AST nodes before evaluating any subscript expression.
