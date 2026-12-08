@@ -16,6 +16,7 @@ func TestPreparedReservationCrashHelper(t *testing.T) {
 		return
 	}
 
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(walPath, "test harness observed child process exit 93"); err != nil { t.Fatal(err) }
 	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
 	if err != nil {
 		os.Exit(91)
