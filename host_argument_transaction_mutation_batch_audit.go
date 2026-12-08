@@ -74,6 +74,7 @@ func AuditHostArgumentTransactionMutationBatch(
 		Status: HostArgumentTransactionMutationBatchAuditConsistent,
 	}
 	for _, receipt := range progress.Receipts { if receipt.RecoveryFencingEpoch > audit.RecoveryFencingEpoch { audit.RecoveryFencingEpoch = receipt.RecoveryFencingEpoch } }
+	if resolution.RecoveryFencingEpoch > audit.RecoveryFencingEpoch { audit.RecoveryFencingEpoch = resolution.RecoveryFencingEpoch }
 	switch {
 	case progress.Status == HostArgumentTransactionMutationBatchConflict:
 		audit.Status = HostArgumentTransactionMutationBatchAuditConflict
