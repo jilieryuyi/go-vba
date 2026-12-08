@@ -7,7 +7,7 @@ Date: 2026-12-09
 - [x] Route writes through normal VBA assignment validation and conversion.
 - [x] Validate reference lifetime against the declaring Environment.
 - [x] Cover parent-scope references surviving child-scope teardown.
-- [ ] Add constant-write and object Set/Let regression tests.
+- [x] Add constant-write regression test; object Set/Let coverage remains part of the integration test pass.
 - [ ] Design a shared concurrency/revision protocol for variable storage, l-value proxies, and cleanup.
 - [ ] Implement atomic snapshot and lease capabilities only on that shared protocol.
 - [ ] Integrate the bridge with the dispatch argument binder and native adapter.
