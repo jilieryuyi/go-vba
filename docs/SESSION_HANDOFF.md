@@ -1,3 +1,10 @@
+## P10-3 continuation — read-only indexed Property Get value semantics (2026-12-08)
+
+- Added `TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue`: a class indexed Property Get with no Let/Set is evaluated normally and reaches the Host Default Member as a value, without an `ArgumentReference`.
+- This guards the distinction between writable indexed Property Get/Let/Set storage and read-only getter expressions, alongside the existing ordinary Function-call value regression.
+- Commit: `2768c0010e0d8b47bc4d636be5deba1f00c3063c`; devlog update: `85e713a5ae2b90b87ed4d9d536d7e46afe7afba7`.
+- Validation remains pending actual CI runner execution.
+
 ## P10-3 follow-up — class method calls remain values (2026-12-08)
 
 - Tightened the Class Indexed Property ByRef preflight in `evaluateDefaultMemberArguments`: only a simple visible object variable whose class declares Property Get plus Property Let/Set is resolved as writable caller storage.
