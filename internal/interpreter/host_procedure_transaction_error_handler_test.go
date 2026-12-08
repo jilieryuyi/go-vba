@@ -791,7 +791,7 @@ func TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler(t *testi
 				if resolveErr != nil {
 					t.Fatalf("resolve %s: %v", name, resolveErr)
 				}
-				got, valueErr := value.StringValue()
+				got, valueErr := value.Text()
 				if valueErr != nil || got != want {
 					t.Errorf("%s = %q, %v; want %q", name, got, valueErr, want)
 				}
