@@ -1582,3 +1582,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - CI run #16520 failed both Go 1.23 jobs without exposing steps/logs; validation remains inconclusive.
 - Next: positive-path evaluation-order tests for valid indexed Property calls, then broaden ByRef alias identity across reconstructed member/array/nested proxy cells. Obtain readable CI logs before claiming tests pass.
 - Current checklist: 1916/3059 (62.63%), task completion only.
+
+
+## Latest continuation — valid indexed Property execution paths (2026-12-08)
+
+- Added `TestIndexedPropertyValidGetLetAcceptsPositionalAndNamedArguments`: four cases cover explicit positional/named and With positional/named assignments and reads. The getter returns the supplied index, allowing the test to assert the expected value after a successful Let/Get sequence.
+- Test commit: `814718159645169b348f2a86db739b4637daf2b1`.
+- Exact-once and left-to-right expression evaluation are not yet asserted. Next add side-effecting index counters, then continue ByRef alias identity across independently reconstructed proxy cells.
+- No CI run was returned for this commit at update time; validation is pending.
+- Current task checklist: 1917/3060 (62.65%), task completion only, not compatibility.
