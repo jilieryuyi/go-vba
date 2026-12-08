@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — Public Host Property Set outcome capability
+
+- Added the optional public API interface `govba.HostMemberSetOutcome`; existing `HostObject` implementations remain source-compatible.
+- `govba.Object` now selects an outcome-capable adapter wrapper only when the concrete public Host object implements that optional interface. Legacy adapters do not falsely advertise the stronger runtime capability.
+- The public bridge preserves both the committed flag and the original error while converting the assigned public `Value` to an owned runtime `Variant`.
+- Added tests for committed-with-error propagation and for not advertising the capability on legacy HostObject implementations.
+- Commits: public adapter/API `059dbc53de8f8d386ef2bd2eb90d3fd846e93f6b`; tests `30dadf61ed7cb86f70aed4407fa4ac2644e3aa7f`.
+- CI validation remains pending; recent workflow jobs have failed before exposing runner steps/logs. No Go test pass is claimed.
+
+---
+
 ## 2026-12-08 continuation — Parsed Host Property Set committed-error propagation
 
 - Added `TestParsedHostPropertySetPreservesCommittedError` to `internal/interpreter/host_member_test.go`.
