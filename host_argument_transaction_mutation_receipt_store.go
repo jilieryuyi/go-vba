@@ -22,6 +22,11 @@ const hostArgumentTransactionMutationReceiptJournalVersion uint32 = 1
 
 type FileHostArgumentTransactionMutationReceiptStore struct {
 	root string
+
+	// These narrow seams make publication-boundary failures deterministic in
+	// tests. Production stores leave them nil and use the OS operations below.
+	publishLink  func(oldPath, newPath string) error
+	syncDirectory func(root string) error
 }
 
 type hostArgumentTransactionMutationReceiptEnvelope struct {
@@ -256,7 +261,11 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 		return fmt.Errorf("govba: close receipt: %w", err)
 	}
 	target := receiptJournalPath(prefix, nextVersion)
-	if err := os.Link(tempName, target); err != nil {
+	publishLink := s.publishLink
+	if publishLink == nil {
+		publishLink = os.Link
+	}
+	if err := publishLink(tempName, target); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			existing, readErr := os.ReadFile(target)
 			if readErr != nil {
@@ -272,7 +281,11 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	// Once the link is published, complete the durability step even if the
 	// caller's context is cancelled. A cancellation after publication is
 	// ambiguous to the caller, so it must reload before retrying.
-	if err := syncHostArgumentTransactionReceiptDirectory(s.root); err != nil {
+	syncDirectory := s.syncDirectory
+	if syncDirectory == nil {
+		syncDirectory = syncHostArgumentTransactionReceiptDirectory
+	}
+	if err := syncDirectory(s.root); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
