@@ -195,3 +195,30 @@ func TestExternalInterfaceViewUsesProjectedInterfaceIdentityForDispatchLookup(t 
 		t.Fatalf("projected interface resolved binding %#v, want IAlpha.Run", bound)
 	}
 }
+
+func TestExternalPropertyReferenceIdentityRetainsHostPointer(t *testing.T) {
+	first := &externalInterfaceIdentityHost{id: "first"}
+	second := &externalInterfaceIdentityHost{id: "second"}
+
+	firstIdentity := externalPropertyReferenceIdentity(first, nil, "Value", nil)
+	reconstructed := externalPropertyReferenceIdentity(first, nil, "value", nil)
+	secondIdentity := externalPropertyReferenceIdentity(second, nil, "Value", nil)
+
+	firstKey, ok := firstIdentity.(externalPropertyReferenceKey)
+	if !ok {
+		t.Fatalf("first identity type = %T, want externalPropertyReferenceKey", firstIdentity)
+	}
+	receiver, ok := firstKey.receiver.(externalPointerObjectIdentityKey)
+	if !ok {
+		t.Fatalf("receiver identity type = %T, want externalPointerObjectIdentityKey", firstKey.receiver)
+	}
+	if receiver.object != first {
+		t.Fatal("pointer identity key must retain the actual Host object")
+	}
+	if firstIdentity != reconstructed {
+		t.Fatal("reconstructed property location for the same Host object must have equal identity")
+	}
+	if firstIdentity == secondIdentity {
+		t.Fatal("different Host objects must not share property storage identity")
+	}
+}
