@@ -1,3 +1,12 @@
+## 2026-12-08 validation update — read-only lookup
+
+- Latest code test commit: `84c30f0d490c06b1c8edb321f1a409ad44d6cbdb`.
+- GitHub Actions run `47980566557` (#15511) completed with both Go 1.23 and Windows Native Automation jobs failed.
+- GitHub returned no job steps and the job-log download endpoints returned BlobNotFound; the failure cause cannot be diagnosed from available evidence.
+- Do not treat this run as evidence of a source-level test failure or success. Local gofmt/test/race/vet have not been run.
+
+---
+
 ## 2026-12-08 safety refinement — read-only status lookup
 
 - Review identified that `ResolveHostArgumentTransaction` may advance CommitDecided and therefore must not be called from a read-only status query.
