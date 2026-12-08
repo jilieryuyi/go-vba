@@ -6140,3 +6140,14 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] On restart, verify the WAL remains Prepared without a commit decision while the payload is present and checksummed.
 - [x] Verify stored-payload recovery refuses to publish and invokes no publisher for this state.
 - [ ] Add deterministic crash injection for each lower-level staging write boundary (temp write, file sync, hard-link publish, directory sync).
+
+
+## 2026-12-08 continuation — deterministic Staging persistence crash matrix
+
+- [x] Add internal crash hooks after temp creation, completed write, file Sync, file Close, atomic Link publication, and directory Sync.
+- [x] Add subprocess termination tests for all six boundaries.
+- [x] Reopen WAL and Staging Store after each child exit; assert WAL remains Prepared without CommitDecided.
+- [x] Assert payload is absent before publication and present after publication.
+- [x] Assert recovery never invokes Publisher for any of these Prepared states.
+- [ ] Run the full matrix under Linux and Windows Go 1.23 CI and Race Detector.
+- [ ] Define and implement a safe maintenance policy for temp files orphaned by process termination before publication.
