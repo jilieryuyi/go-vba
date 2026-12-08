@@ -1,3 +1,11 @@
+## 2026-12-08 — Optional Variant ByRef default accessor matrix
+
+- [x] Property Let: omitted default remains local; supplied variable aliases caller storage.
+- [x] Property Set: omitted default remains local; supplied variable aliases caller storage.
+- [x] Property Get: omitted default remains local; supplied variable aliases caller storage.
+- [ ] Execute focused accessor tests and full Go 1.23 Linux/Windows suites on a functioning runner.
+- [ ] Inspect common argument binding for nested accessor forwarding and error-exit consistency.
+
 ## 2026-12-08 — Optional Variant default binding in property accessors
 
 - [x] Cover Property Let Optional Variant ByRef default as callee-local storage.
