@@ -36,3 +36,8 @@ Added `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` al
 The test checks that the original error remains discoverable with `errors.Is`, the caller environment and call frames are restored, the deliberately failed snapshot Release remains pending after unwind, `Context.Close` reports and retries it, and final object-reference accounting balances. This complements the panic path without conflating callback panic conversion with ordinary error propagation.
 
 Validation is not yet confirmed: no local Go execution is available in this pass.
+## Caller Resume Next after forwarded indexed Property ByRef error
+
+Refined `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` so the caller's `Run` procedure uses `On Error Resume Next` around the nested `ForwardTarget` call, captures `Err.Number`, and executes a subsequent statement. The test now checks that the handled error is observable and caller execution continues, in addition to the existing frame-restoration and retryable object-reference cleanup assertions.
+
+This specifically exercises normal error propagation into the caller's VBA error handler rather than only checking an unhandled Go error returned by `Context.Execute`. The test is still source-level coverage until a Go runner executes it; no pass is claimed.
