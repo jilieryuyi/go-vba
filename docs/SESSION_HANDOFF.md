@@ -1,3 +1,9 @@
+## CI status — latest multi-index ByRef regression
+
+- Workflow run #16467 (ID `48054170365`) for handoff commit `e0f26c59eda703cf33216e391ea39ee6b302d74b` completed with both Go 1.23 jobs failing before execution.
+- Both jobs report `runner_id=0`, empty `runner_name`, and empty `steps`; this is runner-allocation failure, not a compile/test result.
+- The new regression uses the existing `runtime.DispatchArgument` type and the established DispatchReference contract. A successful allocated runner is still required for validation.
+
 ## P10-3 continuation — reordered named multi-index Host ByRef alias
 
 - Added an end-to-end external Automation regression in `internal/interpreter/host_member_test.go`.
