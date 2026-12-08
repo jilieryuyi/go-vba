@@ -36,7 +36,7 @@ Date: 2026-12-09
 - [x] Add regression coverage for retaining later Static scopes and parent environments.
 - [x] Apply equivalent handoff protection to single-module Static reset.
 - [x] Add single-module regression coverage for a successful Release that hands off cleanup work.
-- [ ] Add single-module coverage for failed Release plus callback handoff.
+- [x] Add single-module coverage for failed Release plus callback handoff.
 - [ ] Add callback-handoff tests for procedure frames, Variant values, enumerators, and transactions.
 - [ ] Add context-level Static and module-variable callback handoff tests.
 - [ ] Run focused/full/race/vet/gofmt and Windows Automation validation.
