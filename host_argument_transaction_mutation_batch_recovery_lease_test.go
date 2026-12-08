@@ -112,6 +112,9 @@ func TestMutationBatchRecoveryCoordinatorUsesLeaseStore(t *testing.T) {
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(registry, manifestStore, receiptStore, adapter, leaseStore)
 	if err != nil { t.Fatal(err) }
 	if _, _, err := coordinator.RecoverPreparedBatch(context.Background(), request, []HostArgumentTransactionMutation{mutation}); err != nil { t.Fatal(err) }
+	if len(adapter.leaseTokens) != 1 || adapter.leaseTokens[0] == "" {
+		t.Fatalf("Host adapter lease tokens=%v; want one non-empty token", adapter.leaseTokens)
+	}
 	if _, err := os.Stat(leaseStore.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("coordinator did not release operation lease: %v", err)
 	}
