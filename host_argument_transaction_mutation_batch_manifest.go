@@ -185,6 +185,7 @@ type HostArgumentTransactionMutationBatchStatus string
 
 const (
 	HostArgumentTransactionMutationBatchIncomplete HostArgumentTransactionMutationBatchStatus = "incomplete"
+	HostArgumentTransactionMutationBatchApplying HostArgumentTransactionMutationBatchStatus = "applying"
 	HostArgumentTransactionMutationBatchApplied HostArgumentTransactionMutationBatchStatus = "applied"
 	HostArgumentTransactionMutationBatchConflict HostArgumentTransactionMutationBatchStatus = "conflict"
 )
@@ -227,8 +228,15 @@ func LookupHostArgumentTransactionMutationBatchProgress(ctx context.Context, man
 		default: return HostArgumentTransactionMutationBatchProgress{}, fmt.Errorf("%w: unknown receipt state %q", ErrInvalidHostArgumentTransactionState, receipt.State)
 		}
 	}
-	if progress.Conflicts > 0 { progress.Status = HostArgumentTransactionMutationBatchConflict
-	} else if progress.Applied == progress.Total { progress.Status = HostArgumentTransactionMutationBatchApplied }
+	if progress.Conflicts > 0 {
+		progress.Status = HostArgumentTransactionMutationBatchConflict
+	} else if progress.Applying > 0 {
+		// At least one mutation crossed the durable Applying boundary. Its Host
+		// outcome may be ambiguous after a crash and requires fresh observation.
+		progress.Status = HostArgumentTransactionMutationBatchApplying
+	} else if progress.Applied == progress.Total {
+		progress.Status = HostArgumentTransactionMutationBatchApplied
+	}
 	return progress, nil
 }
 
