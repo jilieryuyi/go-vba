@@ -3083,3 +3083,10 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Verified array lower bounds remain part of identity and same-named UDT declarations from different project identities remain distinct.
 - Verified object values nested directly or recursively in UDT/array values cause identity inference to fail closed. Do not infer object identity from formatting or wrapper addresses; consider a dedicated argument-value identity contract only if a concrete aliasing use case requires it.
 - The test commit is `fb41d8957c47db669cd36ccc219b8447ac16506f`. CI must be checked before treating this batch as validated.
+
+## P10-4.5 — Interface-view receiver canonicalization (2026-12-09)
+
+- Fixed external property reference identity to unwrap nested `externalInterfaceView` projections before deriving receiver identity. Distinct interface views and the concrete Host reference now share the same receiver key for the same member/index argument tuple.
+- Added `TestExternalPropertyReferenceIdentityCanonicalizesInterfaceViews` covering concrete, IAlpha, IBeta, and nested interface views.
+- Cyclic/disposed wrapper chains fail closed rather than creating guessed shared identity.
+- Implementation: `42948630f5628aad4deb712ea05a8dd79fadfc97`; test: `3243809823571e13bdcc561d344d464408cfedd2`.
