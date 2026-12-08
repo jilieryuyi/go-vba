@@ -520,6 +520,51 @@ type externalPropertyArgumentIdentity struct {
 	missing bool
 }
 
+type externalBoundPropertyArgumentIdentity struct {
+	name     string
+	value    string
+	missing  bool
+	variadic []string
+}
+
+func externalBoundPropertyArgumentsIdentity(bound *semantic.BoundExternalMember, arguments []semantic.ExternalArgument) (string, bool) {
+	if bound == nil {
+		return "", false
+	}
+	slots, err := bound.BindArguments(arguments)
+	if err != nil {
+		return "", false
+	}
+	identities := make([]externalBoundPropertyArgumentIdentity, 0, len(slots))
+	for _, slot := range slots {
+		if slot.Parameter.IsLCID || slot.Parameter.IsRetval {
+			continue
+		}
+		identity := externalBoundPropertyArgumentIdentity{
+			name: strings.ToLower(slot.Parameter.Name),
+			missing: slot.Missing,
+		}
+		if slot.Parameter.IsParamArray {
+			identity.variadic = make([]string, len(slot.Variadic))
+			for i, value := range slot.Variadic {
+				part, ok := externalPropertyArgumentValueIdentity(value)
+				if !ok {
+					return "", false
+				}
+				identity.variadic[i] = part
+			}
+		} else if !slot.Missing {
+			value, ok := externalPropertyArgumentValueIdentity(slot.Value)
+			if !ok {
+				return "", false
+			}
+			identity.value = value
+		}
+		identities = append(identities, identity)
+	}
+	return fmt.Sprintf("%#v", identities), true
+}
+
 func externalPropertyArgumentValueIdentity(value any) (string, bool) {
 	variant, ok := value.(runtime.Variant)
 	if !ok {
@@ -640,15 +685,25 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 		}
 		receiver = externalObjectIdentityKey{identity: identity}
 	}
-	argumentIdentity := make([]externalPropertyArgumentIdentity, len(arguments))
-	for i, argument := range arguments {
-		valueIdentity, ok := externalPropertyArgumentValueIdentity(argument.Value)
+	argumentKey := ""
+	if bound != nil {
+		var ok bool
+		argumentKey, ok = externalBoundPropertyArgumentsIdentity(bound, arguments)
 		if !ok {
 			return nil
 		}
-		argumentIdentity[i] = externalPropertyArgumentIdentity{
-			name: strings.ToLower(argument.Name), value: valueIdentity, missing: argument.Missing,
+	} else {
+		argumentIdentity := make([]externalPropertyArgumentIdentity, len(arguments))
+		for i, argument := range arguments {
+			valueIdentity, ok := externalPropertyArgumentValueIdentity(argument.Value)
+			if !ok {
+				return nil
+			}
+			argumentIdentity[i] = externalPropertyArgumentIdentity{
+				name: strings.ToLower(argument.Name), value: valueIdentity, missing: argument.Missing,
+			}
 		}
+		argumentKey = fmt.Sprintf("%#v", argumentIdentity)
 	}
 	typeName := ""
 	dispatch := ""
@@ -658,7 +713,7 @@ func externalPropertyReferenceIdentity(object runtime.Object, bound *semantic.Bo
 	}
 	return externalPropertyReferenceKey{
 		receiver: receiver, typeName: typeName, member: strings.ToLower(memberName),
-		dispatch: dispatch, arguments: fmt.Sprintf("%#v", argumentIdentity),
+		dispatch: dispatch, arguments: argumentKey,
 	}
 }
 
