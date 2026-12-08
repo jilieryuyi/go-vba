@@ -44,3 +44,16 @@ Follow-up commits:
 Added `TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue`. It defines an indexed Property Get without a Let/Set accessor, passes `source.Item(2)` to a Host Default Member, and asserts that the computed result is passed as a value with no `ArgumentReference`. This complements the writable indexed-property ByRef case and prevents a read-only getter from being accidentally promoted to caller storage.
 
 Commit: `2768c0010e0d8b47bc4d636be5deba1f00c3063c`.
+
+## Indexed Property accessor signature validation
+
+The writable class indexed-property cell now validates the accessor family before exposing caller storage. Property Let/Property Set must declare exactly the getter's index parameter list plus one trailing value parameter. Index declarations are checked for case-insensitive name equality, type name, ByVal/ByRef mode, Optional/ParamArray/array flags, dimension count, and default-presence parity. The setter value parameter type must match the Property Get return type. This prevents a Get and setter with incompatible parameter layouts from being treated as one writable property.
+
+Regression coverage includes matching signatures, mismatched parameter names/types/passing modes/Optional flags, missing setter value parameter, and mismatched setter value type.
+
+Commits:
+- 16a52df — accessor signature validation
+- 145256c — signature mismatch regression cases
+- a8e7125 — simplify test fixture
+- a986071 — setter value type validation
+- cebe937 — setter value type regression
