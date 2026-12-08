@@ -1,3 +1,12 @@
+## Validation update — rejected Preserve regression
+
+- Push workflow #15914 for commit `25890bef` completed with failure in both Go 1.23 and Windows native Automation jobs.
+- The jobs expose no step summaries or log URLs. The failure source is therefore unknown; this is not evidence that the new test itself failed.
+- No local Go test run is confirmed. The regression is committed but remains unverified.
+- A follow-up run for the handoff-only commit was not created by Actions.
+
+---
+
 ## Latest continuation — rejected ReDim Preserve with duplicate ByRef aliases
 
 - Added `TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
