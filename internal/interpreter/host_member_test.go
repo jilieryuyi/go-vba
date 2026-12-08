@@ -6007,3 +6007,82 @@ func TestHostClassByRefFailedCompensationCanBeRetried(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestHostClassByRefMultipleCompensationsRemainRetryableAcrossFailures(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "RetryMultipleHostByRef", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "UpdateAll",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: longType, Passing: ast.ByRef},
+					{Name: "second", Type: longType, Passing: ast.ByRef},
+					{Name: "third", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = second + 1\nthird = third + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New RetryMultipleHostByRef"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("class object = %T, want *classInstance", object) }
+
+	commitErr := errors.New("third destination commit failed")
+	secondRestoreErr := errors.New("second destination restore failed")
+	firstRestoreErr := errors.New("first destination restore failed")
+	secondRetryErr := errors.New("second destination retry failed once")
+	firstRetryErr := errors.New("first destination retry failed once")
+	first := &retryableHostByRefReference{
+		identity: "multi-first", value: runtime.Long(10),
+		failures: map[int]error{2: firstRestoreErr, 3: firstRetryErr},
+	}
+	second := &retryableHostByRefReference{
+		identity: "multi-second", value: runtime.Long(20),
+		failures: map[int]error{2: secondRestoreErr, 3: secondRetryErr},
+	}
+	third := &retryableHostByRefReference{
+		identity: "multi-third", value: runtime.Long(30),
+		failures: map[int]error{1: commitErr},
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("UpdateAll", []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+		{Name: "third", Value: runtime.Long(30), Reference: third},
+	})
+	for _, cause := range []error{commitErr, secondRestoreErr, firstRestoreErr} {
+		if !errors.Is(err, cause) { t.Errorf("initial writeback error %v does not contain %v", err, cause) }
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 2 {
+		t.Fatalf("pending compensation count = %d, want 2", got)
+	}
+	retryErr := instance.RetryHostByRefCompensation()
+	if !errors.Is(retryErr, secondRetryErr) || !errors.Is(retryErr, firstRetryErr) {
+		t.Fatalf("first retry error = %v, want both retry failures", retryErr)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 2 {
+		t.Fatalf("pending compensation count after failed retry = %d, want 2", got)
+	}
+	if retryErr := instance.RetryHostByRefCompensation(); retryErr != nil {
+		t.Fatalf("second retry should complete all restores: %v", retryErr)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending compensation count after successful retry = %d, want 0", got)
+	}
+	for _, item := range []struct {
+		name string
+		ref *retryableHostByRefReference
+		want int64
+	}{{"first", first, 10}, {"second", second, 20}, {"third", third, 30}} {
+		if got, valueErr := item.ref.value.Int64(); valueErr != nil || got != item.want {
+			t.Errorf("%s after recovery = %d (%v), want %d", item.name, got, valueErr, item.want)
+		}
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+}
