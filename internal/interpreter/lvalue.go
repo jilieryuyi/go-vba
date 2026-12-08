@@ -102,6 +102,9 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 					return nil, objectErr
 				}
 				if instance, ok := object.(*classInstance); ok {
+					if handled, validationErr := validateClassIndexedPropertyTarget(instance, member.Name, len(node.Arguments)); handled && validationErr != nil {
+						return nil, validationErr
+					}
 					var indexed []runtime.NamedArgument
 					if hasNamedIndexedArgument(node.Arguments) {
 						indexed, objectErr = c.evaluateNamedIndexedArguments(node.Arguments)
@@ -158,6 +161,9 @@ func (c *EvaluationContext) resolveLValue(expression ast.Expression) (*variable,
 				return nil, fmt.Errorf("%w: %s receiver is not an object", ErrUnsupportedMember, member.Name)
 			}
 			if instance, ok := object.(*classInstance); ok {
+				if handled, validationErr := validateClassIndexedPropertyTarget(instance, member.Name, len(node.Arguments)); handled && validationErr != nil {
+					return nil, validationErr
+				}
 				var indexed []runtime.NamedArgument
 				if hasNamedIndexedArgument(node.Arguments) {
 					indexed, err = c.evaluateNamedIndexedArguments(node.Arguments)
@@ -772,6 +778,38 @@ func validateIndexedPropertyAccessorSignatures(name string, getter, letter, sett
 		}
 	}
 	return nil
+}
+
+// validateClassIndexedPropertyTarget performs the declaration-only part of
+// indexed-property validation before any caller-supplied index expression is
+// evaluated. This keeps malformed accessor families from triggering argument
+// side effects during LValue resolution.
+func validateClassIndexedPropertyTarget(instance *classInstance, name string, argumentCount int) (bool, error) {
+	if instance == nil || instance.class == nil {
+		return false, ErrInvalidAssignment
+	}
+	getter := instance.findProcedure(name, ast.PropertyGetProcedure)
+	if getter == nil {
+		return false, nil
+	}
+	letter := instance.findProcedure(name, ast.PropertyLetProcedure)
+	setter := instance.findProcedure(name, ast.PropertySetProcedure)
+	if letter == nil && setter == nil {
+		return false, nil
+	}
+	if err := validateIndexedPropertyAccessorSignatures(name, getter, letter, setter); err != nil {
+		return true, err
+	}
+	if len(getter.Parameters) > 0 && argumentCount > len(getter.Parameters) {
+		return true, fmt.Errorf("%w: too many indexes for Property Get %s", ErrUnsupportedArgument, name)
+	}
+	if letter != nil && argumentCount+1 > len(letter.Parameters) {
+		return true, fmt.Errorf("%w: too many indexes for Property Let %s", ErrUnsupportedArgument, name)
+	}
+	if setter != nil && argumentCount+1 > len(setter.Parameters) {
+		return true, fmt.Errorf("%w: too many indexes for Property Set %s", ErrUnsupportedArgument, name)
+	}
+	return true, nil
 }
 
 func classIndexedPropertyCell(context *EvaluationContext, instance *classInstance, name string, arguments []runtime.NamedArgument) (*variable, bool, error) {
