@@ -76,7 +76,7 @@ func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.
 		staticLocals: map[string]*Environment{"aFirst": firstStatic, "zLater": laterStatic},
 	}
 	sharedProcedure := &ast.ProcedureDeclaration{Name: "SharedProcedure"}
-	ctx.staticLocals[sharedProcedure] = firstStatic
+	ctx.staticLocals[sharedProcedure] = laterStatic
 
 	if err := ctx.ResetModuleStaticLocals("Probe"); err == nil {
 		t.Fatal("reset should report callback handoff")
@@ -87,8 +87,8 @@ func TestResetModuleStaticLocalsDefersLaterScopesAfterCleanupHandoff(t *testing.
 	if ctx.modules["probe"].staticLocals["zLater"] != laterStatic {
 		t.Fatal("later Static environment was removed after callback handoff")
 	}
-	if ctx.staticLocals[sharedProcedure] != firstStatic {
-		t.Fatal("failed-to-visit context Static alias was removed during Module reset handoff")
+	if ctx.staticLocals[sharedProcedure] != laterStatic {
+		t.Fatal("unvisited context Static alias was removed during Module reset handoff")
 	}
 
 	pending := ctx.pendingHostLeaseCleanup
