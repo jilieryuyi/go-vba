@@ -281,6 +281,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 | [Class_Terminate spawn-error handoff](docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_SPAWN_ERROR.md) | Preserve both failed original instances and newly created children across retryable teardown errors |
 | [Class_Terminate panic-after-spawn handoff](docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_PANIC_AFTER_SPAWN.md) | Preserve original panic payload and both instances when termination panics after creating a child |
 | [Static created during Class_Terminate handoff](docs/SESSION_HANDOFF_2026-12-08_STATIC_CREATED_IN_TERMINATE.md) | Retry disposal of method Static storage first initialized inside Class_Terminate |
+| [Module Static alias-reset handoff](docs/SESSION_HANDOFF_2026-12-08_MODULE_STATIC_ALIAS_RESET.md) | Deterministic cleanup of shared Static environments with retry-safe alias retention |
 
 ## Contributing
 
