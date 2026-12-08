@@ -3462,6 +3462,57 @@ func TestHostDefaultMemberInvocationForwardsMemberPropertyByRefReference(t *test
 }
 
 
+// UDT scalar fields and UDT array-field elements must remain live ByRef
+// locations when forwarded through a Host default-member invocation.
+func TestHostDefaultMemberInvocationForwardsUDTFieldAndArrayElementByRefReferences(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(94)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	items := runtime.Array([]runtime.Variant{runtime.Long(20)})
+	record := runtime.UserDefinedValue("Record", map[string]runtime.Variant{
+		"Count": runtime.Long(4),
+		"Items": items,
+	})
+	if err := ctx.DeclareVariable("record", record); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+
+	if err := ctx.Execute(parseStatementsForContext("result = obj(record.Count, record.Items(0), record.Items(0))")); err != nil {
+		t.Fatalf("invoke default member with UDT field ByRef arguments: %v", err)
+	}
+	if len(host.namedIndices) != 3 {
+		t.Fatalf("Host received %d arguments, want 3", len(host.namedIndices))
+	}
+	for i, argument := range host.namedIndices {
+		if argument.Reference == nil {
+			t.Fatalf("argument %d lost its UDT storage reference: %#v", i+1, argument)
+		}
+	}
+	first, firstOK := host.namedIndices[1].Reference.(interface{ ArgumentReferenceIdentity() string })
+	second, secondOK := host.namedIndices[2].Reference.(interface{ ArgumentReferenceIdentity() string })
+	if !firstOK || !secondOK || first.ArgumentReferenceIdentity() == "" || first.ArgumentReferenceIdentity() != second.ArgumentReferenceIdentity() {
+		t.Fatalf("repeated UDT array-field element did not preserve alias identity: %#v", host.namedIndices)
+	}
+
+	count, err := ctx.Evaluate(parseExpressionForContext("record.Count"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := count.Int64(); valueErr != nil || got != 5 {
+		t.Fatalf("record.Count after Host ByRef write = %v (%v), want 5", count, valueErr)
+	}
+	element, err := ctx.Evaluate(parseExpressionForContext("record.Items(0)"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := element.Int64(); valueErr != nil || got != 22 {
+		t.Fatalf("record.Items(0) after aliased Host ByRef writes = %v (%v), want 22", element, valueErr)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := result.Int64(); valueErr != nil || got != 94 {
+		t.Fatalf("default member result = %v (%v), want 94", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
+
+
 func TestHostDefaultMemberInvocationForwardsArrayElementByRefReference(t *testing.T) {
 	host := &defaultMemberLValueHost{value: runtime.Long(93)}
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
