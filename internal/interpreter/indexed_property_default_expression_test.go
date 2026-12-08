@@ -84,3 +84,102 @@ func TestIndexedPropertyAccessorRejectsStructurallyDifferentOptionalDefaults(t *
 		t.Fatal("Property Let with a structurally different Optional index default was accepted")
 	}
 }
+
+
+func TestIndexedPropertyTypeShapeComparison(t *testing.T) {
+	parse := func(source string) ast.Expression {
+		t.Helper()
+		expression, err := parseExpressionForContext(source)
+		if err != nil {
+			t.Fatalf("parse %q: %v", source, err)
+		}
+		return expression
+	}
+	tests := []struct {
+		name string
+		left, right *ast.TypeReference
+		want bool
+	}{
+		{name: "nil types", want: true},
+		{name: "qualified aliases compare case insensitively", left: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"ProjectA"}}, right: &ast.TypeReference{Name: "widget", ProjectAliases: []string{"projecta"}}, want: true},
+		{name: "different project aliases", left: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"ProjectA"}}, right: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"ProjectB"}}, want: false},
+		{name: "different module qualification", left: &ast.TypeReference{Name: "Widget", ModuleName: "First"}, right: &ast.TypeReference{Name: "Widget", ModuleName: "Second"}, want: false},
+		{name: "fixed string lengths must match", left: &ast.TypeReference{Name: "String", FixedLength: parse("8")}, right: &ast.TypeReference{Name: "String", FixedLength: parse("16")}, want: false},
+		{name: "object marker must match", left: &ast.TypeReference{Name: "Widget", IsObject: true}, right: &ast.TypeReference{Name: "Widget"}, want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := indexedPropertyTypeEquivalent(test.left, test.right); got != test.want {
+				t.Fatalf("indexedPropertyTypeEquivalent() = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestIndexedPropertyArrayBoundsComparison(t *testing.T) {
+	parse := func(source string) ast.Expression {
+		t.Helper()
+		expression, err := parseExpressionForContext(source)
+		if err != nil {
+			t.Fatalf("parse %q: %v", source, err)
+		}
+		return expression
+	}
+	left := []*ast.ArrayBound{{Lower: parse("0"), Upper: parse("7")}}
+	equal := []*ast.ArrayBound{{Lower: parse("0"), Upper: parse("7")}}
+	differentLower := []*ast.ArrayBound{{Lower: parse("1"), Upper: parse("7")}}
+	differentUpper := []*ast.ArrayBound{{Lower: parse("0"), Upper: parse("8")}}
+	if !indexedPropertyArrayBoundsEquivalent(left, equal) {
+		t.Fatal("structurally equal array bounds were rejected")
+	}
+	if indexedPropertyArrayBoundsEquivalent(left, differentLower) {
+		t.Fatal("different lower bounds were accepted")
+	}
+	if indexedPropertyArrayBoundsEquivalent(left, differentUpper) {
+		t.Fatal("different upper bounds were accepted")
+	}
+}
+
+func TestIndexedPropertyAccessorRejectsDifferentQualifiedValueTypes(t *testing.T) {
+	getter := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyGetProcedure, Name: "Current",
+		ReturnType: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"ProjectA"}},
+	}
+	letter := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyLetProcedure, Name: "Current",
+		Parameters: []*ast.Parameter{{Name: "value", Type: &ast.TypeReference{Name: "Widget", ProjectAliases: []string{"ProjectB"}}}},
+	}
+	if err := validateIndexedPropertyAccessorSignatures("Current", getter, letter, nil); err == nil {
+		t.Fatal("Property Let with a different qualified value type was accepted")
+	}
+}
+
+func TestIndexedPropertyAccessorRejectsDifferentArrayBounds(t *testing.T) {
+	getter := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyGetProcedure, Name: "Item",
+		ReturnType: &ast.TypeReference{Name: "Long"},
+		Parameters: []*ast.Parameter{{
+			Name: "indices", Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByVal, IsArray: true,
+			Dimensions: []*ast.ArrayBound{{Lower: &ast.LiteralExpression{}, Upper: &ast.LiteralExpression{}}},
+		}},
+	}
+	letter := &ast.ProcedureDeclaration{
+		Kind: ast.PropertyLetProcedure, Name: "Item",
+		Parameters: []*ast.Parameter{
+			{
+				Name: "indices", Type: &ast.TypeReference{Name: "Long"},
+				Passing: ast.ByVal, IsArray: true,
+				Dimensions: []*ast.ArrayBound{{Lower: &ast.LiteralExpression{}, Upper: &ast.LiteralExpression{}}},
+			},
+			{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+		},
+	}
+	getter.Parameters[0].Dimensions[0].Upper = &ast.LiteralExpression{}
+	letter.Parameters[0].Dimensions[0].Upper = &ast.LiteralExpression{}
+	getter.Parameters[0].Dimensions[0].Upper.(*ast.LiteralExpression).Token.Lexeme = "7"
+	letter.Parameters[0].Dimensions[0].Upper.(*ast.LiteralExpression).Token.Lexeme = "8"
+	if err := validateIndexedPropertyAccessorSignatures("Item", getter, letter, nil); err == nil {
+		t.Fatal("Property Let with different index array bounds was accepted")
+	}
+}
