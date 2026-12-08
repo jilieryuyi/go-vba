@@ -72,6 +72,9 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 			}
 			return value.Clone(), nil
 		},
+		"Array": func(args []runtime.Variant) (runtime.Variant, error) {
+			return runtime.ArrayWithLowerBound(args, int64(c.Options.Base)), nil
+		},
 		"IIf": builtinIIf,
 		"Choose": builtinChoose,
 		"Switch": builtinSwitch,
