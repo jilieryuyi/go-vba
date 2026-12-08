@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — ParamArray expression evaluation order
+
+- Added `TestProcedureParamArrayEvaluatesExpressionsOnceInSourceOrder` in `internal/interpreter/procedure_paramarray_evaluation_order_test.go`.
+- Three side-effecting function expressions are supplied as ParamArray elements. The result must encode values 1, 2, 3 in lexical order, and the shared counter must equal 3, proving no expression is skipped, reordered, or evaluated twice.
+- Commits: `72e4a726` (test added), `3d9c200c` (use explicit runtime Long value).
+- Validation is pending; no Go test execution is claimed.
+
+---
+
 ## 2026-12-08 continuation — CI result for Host ByRef Optional default failure
 
 - Actions run #16283 (`48034553636`) was created for commit `ad0a5a3c` and completed with failure before any job step started.
