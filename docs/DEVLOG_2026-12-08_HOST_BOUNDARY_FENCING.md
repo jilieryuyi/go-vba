@@ -21,3 +21,7 @@ Preflight validation by GoVBA is not a substitute for Host-side enforcement: own
 ## Validation
 
 Changes are committed, but formatting and test execution remain unverified while GitHub Actions jobs fail before runner allocation.
+
+## Stronger handoff race coverage
+
+The WAL handoff regression now resumes owner 1 while owner 2 is still blocked inside its Host publisher and still owns the active epoch-2 lease. It asserts owner 1's token is rejected while the successor marker is present, that owner 1 cannot remove or invalidate the successor's marker, and that owner 2 can then finish the durable commit. This is stronger than checking stale rejection only after the successor has already completed and released its lease.
