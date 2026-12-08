@@ -310,3 +310,59 @@ func TestExternalPropertyReferenceIdentityScopesSameNamedTypesByLibraryIdentity(
 		t.Fatal("same-named interfaces from different Type Libraries must not share property identity")
 	}
 }
+
+
+// Resolve the same host property through independent AST paths. Identity-only
+// helper tests are insufficient here: the actual l-value resolver must attach
+// both cells to the same logical Host storage location so ByRef alias
+// coalescing can work above this layer.
+func TestResolveLValueReconstructedHostMemberCellsShareStorageIdentity(t *testing.T) {
+	host := &testHostObject{members: map[string]runtime.Variant{
+		"value": runtime.Long(3),
+		"other": runtime.Long(8),
+	}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("host", runtime.ObjectValue(host)); err != nil {
+		t.Fatal(err)
+	}
+
+	first, err := ctx.resolveLValue(parseExpressionForContext("host.Value"))
+	if err != nil {
+		t.Fatalf("resolve first host property: %v", err)
+	}
+	reconstructed, err := ctx.resolveLValue(parseExpressionForContext("host.value"))
+	if err != nil {
+		t.Fatalf("resolve reconstructed host property: %v", err)
+	}
+	different, err := ctx.resolveLValue(parseExpressionForContext("host.Other"))
+	if err != nil {
+		t.Fatalf("resolve different host property: %v", err)
+	}
+
+	if first.storageIdentity() != reconstructed.storageIdentity() {
+		t.Fatal("independently reconstructed references to the same Host member must share storage identity")
+	}
+	if first.storageIdentity() == different.storageIdentity() {
+		t.Fatal("different Host members must not share storage identity")
+	}
+	if err := first.assignValue(runtime.Long(21), ast.LetAssignment); err != nil {
+		t.Fatalf("write through first Host property cell: %v", err)
+	}
+	value, err := reconstructed.currentValue()
+	if err != nil {
+		t.Fatalf("read through reconstructed Host property cell: %v", err)
+	}
+	if got, _ := value.Int64(); got != 21 {
+		t.Fatalf("reconstructed Host property read = %d, want 21", got)
+	}
+	other, err := different.currentValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := other.Int64(); got != 8 {
+		t.Fatalf("unrelated Host property changed to %d, want 8", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
