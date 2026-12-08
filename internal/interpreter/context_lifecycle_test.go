@@ -1358,3 +1358,67 @@ func TestEvaluationContextContextStaticReleaseDefersNewHostCleanup(t *testing.T)
 		t.Fatalf("final state: root.closed=%v context.closed=%v, want both closed", root.closed, ctx.closed)
 	}
 }
+
+
+func TestEvaluationContextEnumeratorAndTransactionCleanupRequeueHostPhase(t *testing.T) {
+	cases := []struct {
+		name string
+		register func(*EvaluationContext, func() error)
+	}{
+		{
+			name: "enumerator",
+			register: func(ctx *EvaluationContext, cleanup func() error) {
+				ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, cleanup)
+			},
+		},
+		{
+			name: "transaction",
+			register: func(ctx *EvaluationContext, cleanup func() error) {
+				ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, cleanup)
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			root := NewEnvironment()
+			ctx.rootVariables = root
+			ctx.Variables = root
+			var order []string
+			tc.register(ctx, func() error {
+				order = append(order, tc.name+"-cleanup")
+				ctx.retainPendingHostLeaseCleanup(func() error {
+					order = append(order, "host-retry")
+					return nil
+				})
+				return nil
+			})
+
+			if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+				t.Fatalf("first Close error = %v, want newly registered Host cleanup pending", err)
+			}
+			if len(order) != 1 || order[0] != tc.name+"-cleanup" {
+				t.Fatalf("first cleanup order = %v, want only %s cleanup", order, tc.name)
+			}
+			if root.closed || ctx.closed || len(ctx.pendingHostLeaseCleanup) != 1 {
+				t.Fatalf("first pass state: root.closed=%v context.closed=%v HostPending=%d", root.closed, ctx.closed, len(ctx.pendingHostLeaseCleanup))
+			}
+
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("second Close: %v", err)
+			}
+			want := []string{tc.name + "-cleanup", "host-retry"}
+			if len(order) != len(want) {
+				t.Fatalf("final cleanup order = %v, want %v", order, want)
+			}
+			for i := range want {
+				if order[i] != want[i] {
+					t.Fatalf("final cleanup order = %v, want %v", order, want)
+				}
+			}
+			if !root.closed || !ctx.closed {
+				t.Fatalf("final state: root.closed=%v context.closed=%v", root.closed, ctx.closed)
+			}
+		})
+	}
+}
