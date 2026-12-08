@@ -1,3 +1,14 @@
+## P10-3 continuation — qualified alias registration atomicity (2026-12-09)
+
+- Added a regression that first stages a valid interface and then encounters a missing qualified alias target in the same Type Library registration.
+- The test retries registration with the same library and interface identities; successful retry proves the failed attempt did not partially publish the earlier declaration.
+- Test file: `internal/interpreter/external_alias_registration_atomicity_test.go`.
+- Commit: `0d196fd3567958ff5a06125b3d2c4121e0b7190a`.
+- Validation pending: no push workflow was returned by the initial query. Do not claim the test compiles or passes until a runner executes it.
+- Next: focused/full Linux and Windows validation; extend atomicity tests to multi-library registration and aliases targeting previously registered libraries.
+
+---
+
 ## P10-3 continuation — accessor-specific setter argument mapping (2026-12-09)
 
 - Audited indexed external Property Get/Put/PutRef dispatch. The proxy previously evaluated and bound indices against the Get signature, then forwarded the source argument names unchanged to the selected setter. Type Library accessor parameter names are not guaranteed to match across Get, Put, and PutRef, so named index arguments could fail binding or target the wrong setter slot.
