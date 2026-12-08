@@ -2157,3 +2157,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Run #17006 attempt 2 also failed before runner allocation: both Linux and Windows jobs report `runner_id=0`, empty runner name, and zero steps. No Go compilation or tests were executed by this workflow attempt.
 - Inspected the existing Windows native IDispatch wrapper. It owns/pins an IDispatch pointer and manages COM AddRef/Release/apartment constraints; it is not itself the caller-storage `DispatchReference` used by the new lease API. The current Windows DISPPARAMS ByRef writeback is callback-based. Do not force the new lease onto the IDispatch lifetime wrapper; next integration work must target the actual caller-storage adapter boundary and preserve COM apartment affinity.
+
+
+## P10-3 continuation — native DISPPARAMS ByRef write-back uses scoped lease (2026-12-09)
+
+- Replaced the Windows native ByRef write-back callback's direct `writeDispatchReference` call with `writeDispatchReferenceScoped`. Implementations of `DispatchReferenceWriteLeaseProvider` now acquire/release a lease around the actual caller-storage write; legacy references retain fallback behavior.
+- Added Windows/amd64 test `TestBuildNativeDISPPARAMSByRefWritebackUsesScopedLease`, checking native cell synchronization, caller-value publication, and exact Begin/Write/Close counts.
+- Commits: runtime integration `d32e8d0eb8c37535738f2b38b6bfd311079d8c89`; test `16403d39d018c409144b2e5f9e768a033d4d300e`; devlog `4b57325a6db8b1d42340cce68ec9330426431da6`; status `7ce2942c9ff5b8ec006270fdde3d7e8a9ff76262`.
+- CI Run #17012 (ID `48107881300`) failed both Go 1.23 jobs before runner allocation (`runner_id=0`, empty runner name, zero steps). No compilation or test result is available.
+- Boundary: this is per-reference serialization, not a multi-argument atomic commit. COM pointer ownership and apartment affinity remain separate. Next: inspect concrete Windows caller-storage reference implementations and determine which can truthfully implement the lease contract.
