@@ -4540,6 +4540,95 @@ func TestHostProcedureRetainsPanickingTransactionCloseForContextRetry(t *testing
 }
 
 
+type partialBeginOperationClosePanicCoordinator struct {
+	*atomicHostTransactionCoordinator
+	panicCause error
+}
+
+func (c *partialBeginOperationClosePanicCoordinator) BeginOperation(
+	ctx context.Context,
+	domain string,
+	operation runtime.HostArgumentTransactionOperation,
+	locations []runtime.HostArgumentTransactionLocation,
+) (runtime.HostArgumentTransaction, error) {
+	tx, err := c.atomicHostTransactionCoordinator.BeginOperation(ctx, domain, operation, locations)
+	if tx == nil {
+		return nil, err
+	}
+	return &panicOnceCloseHostTransaction{
+		HostArgumentTransaction: tx,
+		panicCause:              c.panicCause,
+	}, err
+}
+
+func TestRecoverableBeginOperationRetainsPartialHandleWhenClosePanics(t *testing.T) {
+	const moduleName = "RecoverablePartialBeginOperation"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := evaluation.RegisterModule(&ast.Module{
+		Name: moduleName,
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+				{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "value = value + 1"),
+		},
+	}); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	beginErr := errors.New("recoverable BeginOperation reservation initialization failed")
+	closePanic := errors.New("recoverable partial handle Close panic")
+	base := &atomicHostTransactionCoordinator{
+		values:                       map[string]runtime.Variant{"cell-A1": runtime.Long(73)},
+		versions:                     map[string]uint64{"cell-A1": 9},
+		beginErr:                     beginErr,
+		returnTransactionOnBeginError: true,
+	}
+	coordinator := &partialBeginOperationClosePanicCoordinator{
+		atomicHostTransactionCoordinator: base,
+		panicCause:                       closePanic,
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:A1"}
+	reference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain:      "workbook-1",
+		location:    location,
+	}
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArgumentsOperationMetadataContext(
+		context.Background(),
+		"operation-partial-begin-0001",
+		[]byte("request-version=1"),
+		moduleName,
+		"Increment",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if !errors.Is(err, beginErr) {
+		t.Fatalf("invocation error = %v, want BeginOperation error", err)
+	}
+	if !errors.Is(err, closePanic) {
+		t.Fatalf("invocation error = %v, want partial transaction Close panic", err)
+	}
+	if base.operationCalls != 1 || base.beginCalls != 1 {
+		t.Fatalf("BeginOperation/Begin calls = %d/%d, want 1/1", base.operationCalls, base.beginCalls)
+	}
+	if base.rollbackCalls != 0 || base.closeCalls != 1 {
+		t.Fatalf("Rollback/Close calls = %d/%d, want 0/1", base.rollbackCalls, base.closeCalls)
+	}
+	if len(evaluation.pendingTransactionCleanup) != 1 {
+		t.Fatalf("pending cleanup callbacks = %d, want 1", len(evaluation.pendingTransactionCleanup))
+	}
+	if got, _ := base.values["cell-A1"].Int64(); got != 73 {
+		t.Fatalf("Host value = %d, want unchanged 73", got)
+	}
+	if err := evaluation.Close(); err != nil {
+		t.Fatalf("EvaluationContext cleanup retry: %v", err)
+	}
+	if base.closeCalls != 2 {
+		t.Fatalf("Close calls after teardown retry = %d, want 2", base.closeCalls)
+	}
+}
+
 func TestHostProcedurePassesCallerOperationIdentityToRecoverableCoordinator(t *testing.T) {
 	coordinator := &atomicHostTransactionCoordinator{
 		values: map[string]runtime.Variant{"cell-A1": runtime.Long(4)},
