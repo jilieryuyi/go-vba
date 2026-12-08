@@ -1,3 +1,13 @@
+## 2026-12-08 — Stable proxy storage identity for array transactions
+
+- [x] Give UDT field and array-element proxy cells a comparable identity derived from their parent storage path.
+- [x] Use underlying storage identity for multi-target ReDim and Erase duplicate detection.
+- [x] Add regressions for repeated UDT array-field targets and unchanged data after rejection.
+- [ ] Extend the identity contract to Host member and indexed Host-property l-values.
+- [ ] Run focused and full Go suites on functioning Linux and Windows runners.
+
+---
+
 ## 2026-12-08 — Array preflight snapshot ownership
 
 - [x] Transfer each `currentValue` snapshot into the transaction cleanup list immediately after reading it, before validating target kind, dimensions, or rank.
