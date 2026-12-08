@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — accessor-local handlers
+
+- Added `TestOptionalByRefAccessorOwnHandlerResumesAfterNestedMutation` in `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go`.
+- Property Get/Let/Set each install their own error handler, catch nested error 723, and resume after the failed ByRef call.
+- The matrix exercises omitted default local storage and explicitly supplied caller storage across all three accessor kinds; it also asserts Err.Number and no handler-state leakage to the caller.
+- Commit: `a0091c6a83013262c188a89ce38a499cc1f4174f`.
+- CI run #16119 (`48018490084`) failed before allocating either runner: both jobs report `runner_id: 0`, empty steps, and no runner name. No compile or test result is available.
+
+---
+
 ## 2026-12-08 continuation — intermediate handler and Optional ByRef accessor error matrix
 
 - Extended `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go` with an intermediate procedure that has its own `On Error GoTo` handler while a nested procedure mutates a forwarded Optional Variant ByRef argument and raises error 722.
