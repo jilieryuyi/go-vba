@@ -17890,3 +17890,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Code commits: `e2624a3fa01b103903b4c9f79689c17af80f7fe2` and `98ee12a7ee4f872d7a78de5f4d33d4b8a6f0d4d1`.
 - CI run #16514 (ID 48057876758) completed with both Go 1.23 jobs failed, but GitHub exposed no job steps/logs (`steps=null`, `logs_url=null`). This is inconclusive; no compile/test pass is claimed.
 - Current checklist: 1915/3058 (62.62%), registered task completion only.
+
+- CI refresh: runs #16515 (test commit `98ee12a`), #16516 (plan commit `3afbc23`), and #16517 (status commit `933253c`) all completed with failure on both Go 1.23 jobs. Job metadata again exposed no steps or logs; the failures remain unclassified and cannot be used as evidence of a source compile/test failure or success.
