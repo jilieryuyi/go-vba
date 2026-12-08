@@ -113,3 +113,81 @@ func TestMutationExecutorDoesNotApplyWhenContextIsCancelledDuringObservation(t *
 		t.Fatalf("durable receipt state = %q, want Applying for later recovery", stored.State)
 	}
 }
+
+
+type publishThenReportReceiptRaceStore struct {
+	inner HostArgumentTransactionMutationReceiptStore
+	saves int
+}
+
+func (s *publishThenReportReceiptRaceStore) Load(ctx context.Context, request HostArgumentTransactionOperationRequest, sequence uint64) (HostArgumentTransactionMutationReceipt, error) {
+	return s.inner.Load(ctx, request, sequence)
+}
+
+func (s *publishThenReportReceiptRaceStore) Save(ctx context.Context, request HostArgumentTransactionOperationRequest, receipt HostArgumentTransactionMutationReceipt) error {
+	s.saves++
+	if s.saves == 1 {
+		if err := s.inner.Save(ctx, request, receipt); err != nil {
+			return err
+		}
+		// Simulate another process winning the first Applying publication.
+		return ErrHostArgumentTransactionMutationReceiptConflict
+	}
+	return s.inner.Save(ctx, request, receipt)
+}
+
+type cancelOnSecondObservationAdapter struct {
+	state HostArgumentTransactionStateCondition
+	cancel context.CancelFunc
+	observations int
+	applyCalls int
+}
+
+func (a *cancelOnSecondObservationAdapter) ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
+	a.observations++
+	if a.observations == 2 {
+		a.cancel()
+	}
+	return a.state, nil
+}
+
+func (a *cancelOnSecondObservationAdapter) ApplyMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) error {
+	a.applyCalls++
+	return nil
+}
+
+func TestMutationExecutorDoesNotApplyWhenCancelledDuringReceiptRaceReobservation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	request := newCoordinatorTestRequest(t, "mutation-executor-cancel-receipt-race-reobserve")
+	diskStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &publishThenReportReceiptRaceStore{inner: diskStore}
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	after, _ := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	mutation := HostArgumentTransactionMutation{Sequence: 1, ExpectedBefore: &before, ExpectedAfter: &after}
+	adapter := &cancelOnSecondObservationAdapter{state: before, cancel: cancel}
+
+	receipt, err := ReconcileHostArgumentTransactionMutation(ctx, store, request, mutation, adapter)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("reconcile error = %v, want context.Canceled", err)
+	}
+	if adapter.observations != 2 {
+		t.Fatalf("ObserveMutation calls = %d, want 2", adapter.observations)
+	}
+	if adapter.applyCalls != 0 {
+		t.Fatalf("ApplyMutation calls = %d, want 0 after cancellation during race re-observation", adapter.applyCalls)
+	}
+	if receipt.State != HostArgumentTransactionMutationReceiptApplying {
+		t.Fatalf("returned receipt state = %q, want Applying", receipt.State)
+	}
+	stored, err := diskStore.Load(context.Background(), request, mutation.Sequence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.State != HostArgumentTransactionMutationReceiptApplying {
+		t.Fatalf("durable receipt state = %q, want Applying", stored.State)
+	}
+}
