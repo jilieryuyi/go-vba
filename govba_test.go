@@ -1963,3 +1963,39 @@ func TestPublicHostAdapterDoesNotAdvertiseAbsentIndexedOrDefaultOutcome(t *testi
 		t.Fatal("legacy public HostObject unexpectedly advertises default outcome support")
 	}
 }
+
+
+func TestPublicClassObjectExposesHostByRefRecoveryManager(t *testing.T) {
+	session := NewSession()
+	source := `Public Sub Touch(ByRef value As Long)
+    value = value + 1
+End Sub`
+	if err := session.RegisterClassModule("RecoverySurface", source); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	object, err := session.NewObject("RecoverySurface")
+	if err != nil {
+		t.Fatalf("create class object: %v", err)
+	}
+	manager, ok := object.(HostByRefRecoveryManager)
+	if !ok {
+		t.Fatalf("class object %T does not expose HostByRefRecoveryManager", object)
+	}
+	if got := manager.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("initial pending compensation count = %d, want 0", got)
+	}
+	if err := manager.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry with empty queue: %v", err)
+	}
+}
+
+func TestPublicHostObjectReportsUnsupportedByRefRecovery(t *testing.T) {
+	object := &hostObject{inner: &publicHostAdapter{object: &testPublicHostObject{}}}
+	manager, ok := any(object).(HostByRefRecoveryManager)
+	if !ok {
+		t.Fatal("public HostObject wrapper does not implement recovery manager capability")
+	}
+	if err := manager.RetryHostByRefCompensation(); !errors.Is(err, ErrHostByRefRecoveryUnsupported) {
+		t.Fatalf("retry error = %v, want ErrHostByRefRecoveryUnsupported", err)
+	}
+}
