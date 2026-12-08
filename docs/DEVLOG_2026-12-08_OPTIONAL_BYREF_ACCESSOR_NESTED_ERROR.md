@@ -56,3 +56,10 @@ Commit: `87e05a1db015d96c8c67a43bedfdaa25f5fd15ee`. The file is confirmed added.
 Extended `internal/interpreter/byref_argument_refresh_test.go` with `TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank`. The first argument captures a one-dimensional dynamic-array cell; evaluation of the second argument erases and reallocates that same cell as a two-dimensional array. The receiving procedure declares a two-dimensional ByRef array. This specifically verifies that pre-frame ByRef validation reads the live storage state after all argument expressions have been evaluated, rather than validating against the stale rank captured by the first argument. Expected result: 91 (array element 84 plus second argument result 7).
 
 Commit: `bef718bb06612624364d9d17959b3722b4c38882` (GitHub confirms 67 added lines in the existing regression file). Actions run #16135 (`48020960736`) failed both jobs with `steps=null` and `logs_url=null`; no Go compilation or test result is available.
+
+
+## Follow-up — Host Property Get is not repeated during ByRef preflight
+
+Added `TestByRefHostPropertyGetterIsNotRepeatedDuringArgumentBinding` to `internal/interpreter/host_member_test.go`. The first argument is a Host Property l-value; a later argument expression writes a new value to that property. The test asserts the getter is invoked exactly once during argument capture, the later setter executes once, and the binding/preflight phase does not re-read the host property. This protects the deliberate distinction between refreshable local storage proxies and externally observable Host Property Get proxies.
+
+Commit: `bd1671f76ed16bf0c1e0b60c120fcd146e7a7460`. Test execution remains pending.
