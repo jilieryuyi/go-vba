@@ -49,3 +49,10 @@ Commit: `1a249d028863ede2d64cdcfe36b47e974f7fa654`. The commit is confirmed to a
 Added `internal/interpreter/property_get_set_optional_byref_accessor_handler_test.go` with `TestPropertyGetAndSetOptionalByRefAccessorOwnHandler`. The table-driven cases cover Property Get and Property Set accessors with their own `On Error GoTo Handler`; a nested procedure increments the forwarded Optional Variant ByRef value and raises error 723. The accessor records `Err.Number` and executes `Resume Next`. Assertions distinguish omitted default storage (10 → 11, caller remains 30) from explicit caller aliasing (30 → 31), and check procedure-frame and handler-state restoration.
 
 Commit: `87e05a1db015d96c8c67a43bedfdaa25f5fd15ee`. The file is confirmed added. CI execution has not yet been confirmed; do not treat this test as passing until a runner executes it.
+
+
+## Follow-up — ByRef dynamic-array rank refresh after later argument evaluation
+
+Extended `internal/interpreter/byref_argument_refresh_test.go` with `TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank`. The first argument captures a one-dimensional dynamic-array cell; evaluation of the second argument erases and reallocates that same cell as a two-dimensional array. The receiving procedure declares a two-dimensional ByRef array. This specifically verifies that pre-frame ByRef validation reads the live storage state after all argument expressions have been evaluated, rather than validating against the stale rank captured by the first argument. Expected result: 91 (array element 84 plus second argument result 7).
+
+Commit: `bef718bb06612624364d9d17959b3722b4c38882` (GitHub confirms 67 added lines in the existing regression file). Actions run #16135 (`48020960736`) failed both jobs with `steps=null` and `logs_url=null`; no Go compilation or test result is available.
