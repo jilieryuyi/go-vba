@@ -244,3 +244,18 @@ func TestNewAutomationExceptionHostErrorSnapshotsArgumentDetail(t *testing.T) {
 	}
 }
 
+
+func TestFormatAutomationArgumentErrorIgnoresMismatchedResolvedMetadata(t *testing.T) {
+	invokeErr := NewAutomationExceptionHostError(AutomationExceptionInfo{
+		ArgumentIndex: 2,
+		HasArgumentIndex: true,
+		ArgumentDetail: &AutomationArgumentErrorDetail{
+			RawIndex: 1,
+			Name: "WrongParameter",
+			Named: true,
+		},
+	})
+	if got, want := FormatAutomationArgumentError(invokeErr), "raw rgvarg index 2"; got != want {
+		t.Fatalf("mismatched metadata diagnostic = %q, want %q", got, want)
+	}
+}
