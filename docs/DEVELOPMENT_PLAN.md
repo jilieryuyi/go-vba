@@ -7240,3 +7240,13 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [ ] Cover Clone cleanup callbacks registering Host/Enumerator/Transaction work.
 - [ ] Cover Frame and persistent LValue cleanup callbacks registering earlier-phase work.
 - [ ] Obtain actionable Go 1.23 Linux/Windows test results.
+
+ 
+## 2026-12-09 — P10-15 Clone rollback callback handoff
+
+- [x] Exercise the real partial `CloneOwnedObjectReferences` rollback path and capture its `PendingObjectReferenceCleanup` retry handle.
+- [x] Make the failed Clone Release callback register a new Host Lease cleanup obligation during context teardown.
+- [x] Verify the first Close preserves both obligations and the project environment; the next Close drains Host before retrying Clone Release.
+- [ ] Cover Clone cleanup callbacks registering Enumerator and Transaction work.
+- [ ] Cover Frame and persistent LValue cleanup callbacks registering earlier-phase work.
+- [ ] Obtain actionable Go 1.23 Linux/Windows test results.
