@@ -2086,3 +2086,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `341db08c48ba897bb9c64db36a9507e67348d610`; devlog: `18e4c4861deb7d2ae3ea67e222f6a192ec4d6958`; status addendum: `45a2e6888ef190f0fa8537d02b5d40c649caa03d`.
 - Actions run #16974 (ID `48105087161`) again failed both Go 1.23 jobs before runner allocation; both returned `steps=null`, with no logs. No compile or test outcome is known.
 - Next: add intermediate-procedure handler ownership cases for Property Let/Set, then test reference lifetime/revocation when Host retains a ByRef handle beyond the procedure activation.
+
+
+## P10-3 continuation — intermediate Host Property Let handler ownership (2026-12-09)
+
+- Added `internal/interpreter/host_member_intermediate_setter_handler_test.go`.
+- An intermediate VBA procedure forwards a Long argument ByRef into an external indexed Property Let. The Host callback mutates the forwarded reference and then returns a mapped Automation error.
+- Unlike the outer-handler tests, the intermediate procedure installs its own `On Error GoTo`, captures Err metadata, executes `Resume Next`, continues its own body, returns, and lets the original caller continue.
+- Assertions cover ByRef mutation visibility at the original caller, Resume Next continuation point, one PropertyPut dispatch, and no handler-state leakage.
+- Test commit: `a400e551f35e15ba5249947f05f7fd1e17f2c44e`; devlog: `6b00321bccf5b61b74ed61dd02897d8a1ccd30f4`; status addendum: `d522942d328e6236345cfc1a06d1281acbfa0555`.
+- Actions run #16978 (ID `48105390704`) again failed both Go 1.23 jobs with `steps=null` and no logs. No actual compilation or test result is available.
+- Next: add the Property Set counterpart for intermediate-handler ownership, then inspect the concrete ByRef reference implementation to test post-activation stale-reference access. Do not assume a reference expires until the implementation contract confirms it.
