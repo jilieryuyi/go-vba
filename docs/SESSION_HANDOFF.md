@@ -2490,3 +2490,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added acquisition-failure/no-write/reacquisition regression coverage and extended the end-to-end ByRef writeback test.
 - Commits: `6d202d2`, `b7115ff`, `9833214`.
 - Inspect workflow run `48125377388`; if job steps/logs are absent, record as unverified, not pass/fail diagnosis.
+
+
+### P10-8 follow-up — release panic regression
+
+- Added `TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting`: a panicking release callback leaves the task queued as `release_error` with `restoreCompleted=true`; the next retry releases successfully without repeating the restore write.
+- Test commit: `38346a5`.
+- Workflow lookup for `38346a54d0b1281537ac92d3e012509e2bc1d83c` returned no run at lookup time. The prior workflow run `48125377388` reported both Go 1.23 jobs failed but provided no steps or logs. The new panic regression remains unverified until a usable CI run/log is available.
