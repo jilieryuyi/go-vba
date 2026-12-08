@@ -1,0 +1,10 @@
+# Development status addendum — recursive Static storage (2026-12-08)
+
+- [x] Add language-level test proving recursive activations share one procedure Static cell.
+- [x] Verify Static value persists across subsequent top-level invocations.
+- [x] Verify same-named Static locals in different procedures remain isolated.
+- [ ] Run focused Static-local tests on an allocated Go runner.
+- [ ] Run `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Run Windows/amd64 native Automation validation.
+
+The tests are authored but execution is pending.
