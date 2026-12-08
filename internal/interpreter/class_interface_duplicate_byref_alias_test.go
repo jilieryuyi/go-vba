@@ -62,3 +62,54 @@ func TestDuplicateInterfaceByRefArgumentsShareReferenceReplacement(t *testing.T)
 		t.Fatalf("caller reference = %q, want FirstSharedByRefTarget; second alias must observe the first replacement", name)
 	}
 }
+
+
+// Host-facing class invocation must stage duplicate caller references as one
+// logical location: a write through the first ByRef parameter is immediately
+// visible through the second, and the final shared value is committed once.
+func TestHostClassInvocationDuplicateByRefArgumentsShareEnvironmentStorage(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostDuplicateByRef", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "UpdateAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "writer", Type: longType, Passing: ast.ByRef},
+					{Name: "observer", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("writer = writer + 1\nobserver = observer + 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostDuplicateByRef"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("class object = %T, want *classInstance", object) }
+
+	env := NewEnvironment()
+	if err := env.DeclareTyped("counter", runtime.Long(1), runtime.LongKind, false); err != nil { t.Fatal(err) }
+	defer func() { if err := env.Close(); err != nil { t.Errorf("close Environment: %v", err) } }()
+	reference, err := env.DispatchReference("counter")
+	if err != nil { t.Fatal(err) }
+	supplied := []HostCallArgument{
+		{Name: "writer", Value: runtime.Long(1), Reference: reference},
+		{Name: "observer", Value: runtime.Long(1), Reference: reference},
+	}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("UpdateAliases", supplied)
+	if err != nil { t.Fatalf("invoke duplicate ByRef aliases: %v", err) }
+	got, err := env.Get("counter")
+	if err != nil { t.Fatal(err) }
+	if number, _ := got.Int64(); number != 12 {
+		t.Fatalf("caller counter = %d, want 12 (second alias must observe first alias write)", number)
+	}
+	for i, argument := range updated {
+		if number, _ := argument.Value.Int64(); number != 12 {
+			t.Errorf("updated argument %d = %v, want shared value 12", i, argument.Value)
+		}
+	}
+}
