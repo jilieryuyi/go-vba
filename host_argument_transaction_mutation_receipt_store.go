@@ -25,7 +25,7 @@ type FileHostArgumentTransactionMutationReceiptStore struct {
 
 	// These narrow seams make publication-boundary failures deterministic in
 	// tests. Production stores leave them nil and use the OS operations below.
-	publishLink  func(oldPath, newPath string) error
+	publishLink   func(oldPath, newPath string) error
 	syncDirectory func(root string) error
 }
 
