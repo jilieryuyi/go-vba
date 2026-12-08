@@ -571,8 +571,12 @@ func (c *EvaluationContext) Close() error {
 	// fresh work to the context. That work may still depend on Static cells.
 	if !c.hasPendingCleanupObligations() {
 		// The module reset helper already implements retry-safe Static cleanup.
+		// If any Static Environment fails, stop this Close pass here. Context-
+		// level Static registries may alias the same Environment; proceeding
+		// would retry that failed close a second time in the same pass and could
+		// release its parent scopes before the original failure is resolved.
 		if err := c.ResetAllModuleStaticLocals(); err != nil {
-			result = errors.Join(result, err)
+			return errors.Join(result, err)
 		}
 	}
 
