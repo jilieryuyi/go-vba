@@ -352,3 +352,103 @@ func TestResolveExternalDefaultMemberUsesImplementedInterfaceDefaultFlag(t *test
 		t.Fatalf("resolved default member = %#v, want ICollection.Item", got)
 	}
 }
+
+
+func TestResolveExternalDefaultMemberFollowsInterfaceInheritance(t *testing.T) {
+	model, _ := project.New("InheritedDefaultConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{INHERITED-DEFAULT}", Version: "1.0", LCID: "0"},
+		Name: "InheritedDefault",
+		Types: []typelib.Type{
+			{
+				Name: "IBaseCollection", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{
+					Name: "BaseItem", Kind: typelib.MemberProperty,
+					InvokeKind: typelib.InvokePropertyGet, DefaultMember: true,
+					DISPID: 0, HasDISPID: true, ReturnType: "Variant",
+				}},
+			},
+			{
+				Name: "ICollection", Kind: typelib.KindDispatch,
+				ImplementedInterfaces: []typelib.ImplementedInterface{{
+					Reference: typelib.TypeReference{Name: "IBaseCollection"},
+				}},
+			},
+			{
+				Name: "Collection", Kind: typelib.KindCoClass,
+				DefaultInterface: "ICollection",
+			},
+		},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := scopes.ResolveExternalDefaultMember("Main", "Collection", typelib.InvokePropertyGet)
+	if err != nil {
+		t.Fatalf("resolve inherited default member: %v", err)
+	}
+	if got.ExternalType == nil || got.ExternalType.Name != "IBaseCollection" ||
+		got.ExternalMember == nil || got.ExternalMember.Name != "BaseItem" {
+		t.Fatalf("resolved member = %#v, want IBaseCollection.BaseItem", got)
+	}
+}
+
+func TestResolveExternalDefaultMemberPrefersDerivedInterfaceDeclaration(t *testing.T) {
+	model, _ := project.New("DerivedDefaultConsumer")
+	library := &typelib.Library{
+		Identity: typelib.Identity{GUID: "{DERIVED-DEFAULT}", Version: "1.0", LCID: "0"},
+		Name: "DerivedDefault",
+		Types: []typelib.Type{
+			{
+				Name: "IBaseCollection", Kind: typelib.KindDispatch,
+				Members: []typelib.Member{{
+					Name: "BaseItem", Kind: typelib.MemberProperty,
+					InvokeKind: typelib.InvokePropertyGet, DefaultMember: true,
+					DISPID: 0, HasDISPID: true, ReturnType: "Variant",
+				}},
+			},
+			{
+				Name: "ICollection", Kind: typelib.KindDispatch,
+				ImplementedInterfaces: []typelib.ImplementedInterface{{
+					Reference: typelib.TypeReference{Name: "IBaseCollection"},
+				}},
+				Members: []typelib.Member{{
+					Name: "DerivedItem", Kind: typelib.MemberProperty,
+					InvokeKind: typelib.InvokePropertyGet, DefaultMember: true,
+					DISPID: 0, HasDISPID: true, ReturnType: "Variant",
+				}},
+			},
+			{
+				Name: "Collection", Kind: typelib.KindCoClass,
+				DefaultInterface: "ICollection",
+			},
+		},
+	}
+	if err := library.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	model.TypeLibraries = []*typelib.Library{library}
+	if _, err := model.AddModule(&ast.Module{Name: "Main", Kind: ast.StandardModule}, "Main.bas"); err != nil {
+		t.Fatal(err)
+	}
+	scopes, err := BuildProjectScopes(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := scopes.ResolveExternalDefaultMember("Main", "Collection", typelib.InvokePropertyGet)
+	if err != nil {
+		t.Fatalf("resolve derived default member: %v", err)
+	}
+	if got.ExternalType == nil || got.ExternalType.Name != "ICollection" ||
+		got.ExternalMember == nil || got.ExternalMember.Name != "DerivedItem" {
+		t.Fatalf("resolved member = %#v, want ICollection.DerivedItem", got)
+	}
+}
