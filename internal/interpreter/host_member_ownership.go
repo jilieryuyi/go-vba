@@ -56,7 +56,7 @@ func (c *EvaluationContext) closeTemporaryVariants(values []runtime.Variant) err
 	var result error
 	for i := len(values) - 1; i >= 0; i-- {
 		if err := closeOwnedObjectReferencesSafely(values[i]); err != nil {
-			c.pendingVariantCleanup = append(c.pendingVariantCleanup, values[i])
+			c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(values[i]))
 			result = errors.Join(result, fmt.Errorf("close temporary Host argument/result %d: %w", i+1, err))
 		}
 	}
