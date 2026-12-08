@@ -15,7 +15,8 @@ The test uses a wrapper transaction that panics only on its first Close, then
 delegates to the underlying fixture. It does not claim to validate a production
 adapter.
 
-Commit: `5872575680ea386ee96a3184eedea7efd52e5f73`.
+Implementation/test commit: `5872575680ea386ee96a3184eedea7efd52e5f73`.
+Formatting follow-up: `1177a6ef25a7391a429efa53032d2035bd9e43f8`.
 
 Validation: workflow lookup returned no push run for this commit. No gofmt,
 focused test, full suite, race, vet, or Windows Automation pass is claimed.
