@@ -16679,3 +16679,10 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Cleanup errors/panics from releasing the temporary hold are retained in the field variable's retryable object-cleanup queue.
 - Commits: `cde1fcea63e6ecf23b1666d2729ec12dccb33c28`, `1c9dc694cf4d1fd8311096dd4ca0a02bba8ca393`, `95f6ee88cdfe6b74f6655aac8723139551858ebb`.
 - Actions runs `47966050070`, `47966121117`, and `47966164274` failed before runner execution (runner_id=0; no steps/logs). The code has not been compiled or tested in CI; no pass is claimed.
+
+
+## 2026-12-08 continuation — retryable WithEvents source hold release
+
+- Added `TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable`: source `Class_Terminate` raises an event and then fails; detachment must not deliver the stale event, must surface the release error, and must retain the temporary source lease for Environment.Close retry without rerunning Class_Terminate.
+- Test commits: `dfe7bff4e738a6373ef4b68083775a3ee1bfeab4`, fixture correction `47d381bd6ae22fec74296ef03dc01463cf44992d`.
+- No Go tests have been executed locally. CI status must be checked before claiming validation.
