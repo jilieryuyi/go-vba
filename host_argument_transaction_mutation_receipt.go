@@ -9,6 +9,7 @@ import (
 var (
 	ErrHostArgumentTransactionMutationReceiptNotFound = errors.New("govba: mutation receipt not found")
 	ErrHostArgumentTransactionMutationReceiptConflict = errors.New("govba: mutation receipt conflicts with existing state")
+	ErrHostArgumentTransactionMutationReceiptStaleEpoch = errors.New("govba: mutation receipt fencing epoch is not the operation high-water mark")
 )
 
 type HostArgumentTransactionMutationReceiptState string
