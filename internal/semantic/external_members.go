@@ -1,6 +1,7 @@
 package semantic
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -167,16 +168,53 @@ func (p *ProjectScopes) ResolveExternalDefaultMember(
 			}
 		}
 	}
-	member, ok := target.FindDefaultMember(invokeKind)
-	if !ok {
-		return nil, fmt.Errorf("external default member resolution: %s has no default member for %s", target.Name, invokeKind)
+	if target.Kind != typelib.KindInterface && target.Kind != typelib.KindDispatch {
+		return nil, fmt.Errorf("external default member resolution: %s resolves to %s, want interface or dispatch", target.Name, target.Kind)
+	}
+	members, err := targetLibrary.ResolveInterfaceMembersWithProvider(
+		context.Background(), projectTypeLibraryProvider{libraries: p.ExternalLibraries},
+		typelib.TypeReference{Name: target.Name},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("external default member resolution: resolve interface inheritance for %s: %w", target.Name, err)
+	}
+	var selected *typelib.InterfaceMember
+	for index := range members {
+		candidate := &members[index]
+		if !candidate.Member.DefaultMember || candidate.Member.InvokeKind != invokeKind {
+			continue
+		}
+		if selected == nil {
+			selected = candidate
+			continue
+		}
+		// ResolveInterfaceMembersWithProvider is root-first. The first
+		// declaring interface is the most-derived declaration; additional
+		// defaults on that same interface are malformed/ambiguous metadata.
+		if candidate.DeclaringType.Key() == selected.DeclaringType.Key() {
+			return nil, fmt.Errorf("%w: interface %s declares multiple default members for %s",
+				ErrAmbiguousExternalMember, candidate.DeclaringType.Name, invokeKind)
+		}
+		break
+	}
+	if selected == nil {
+		return nil, fmt.Errorf("external default member resolution: %s and its base interfaces have no default member for %s", target.Name, invokeKind)
+	}
+	declaringLibrary, declaringType, err := p.resolveQualifiedExternalType(&selected.DeclaringType.Library, selected.DeclaringType.Name)
+	if err != nil {
+		return nil, fmt.Errorf("external default member resolution: resolve declaring interface %s: %w", selected.DeclaringType.Name, err)
+	}
+	member, ok := declaringType.FindMemberByInvokeKind(selected.Member.Name, invokeKind)
+	if !ok || !member.DefaultMember {
+		return nil, fmt.Errorf("external default member resolution: declaration %s.%s changed during resolution",
+			selected.DeclaringType.Name, selected.Member.Name)
 	}
 	return &Symbol{
 		Name: member.Name, Kind: ExternalMemberSymbol,
-		ExternalLibrary: targetLibrary,
-		ExternalType: target,
+		ExternalLibrary: declaringLibrary,
+		ExternalType: declaringType,
 		ExternalMember: member,
-		ProjectIdentity: targetLibrary.Identity.Key(),
+		ProjectIdentity: declaringLibrary.Identity.Key(),
 	}, nil
 }
 
@@ -207,4 +245,31 @@ func (p *ProjectScopes) resolveQualifiedExternalType(identity *typelib.Identity,
 		return nil, nil, fmt.Errorf("%w: %s in Type Library %s is not loaded", ErrUnknownType, name, identity.Key())
 	}
 	return selectedLibrary, selected, nil
+}
+
+
+// projectTypeLibraryProvider exposes the immutable snapshots already loaded
+// into ProjectScopes to the TypeLib inheritance resolver.
+type projectTypeLibraryProvider struct {
+	libraries []*typelib.Library
+}
+
+func (provider projectTypeLibraryProvider) LoadTypeLibrary(ctx context.Context, identity typelib.Identity) (*typelib.Library, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	var selected *typelib.Library
+	for _, library := range provider.libraries {
+		if library == nil || library.Identity.Key() != identity.Key() {
+			continue
+		}
+		if selected != nil {
+			return nil, fmt.Errorf("%w: duplicate loaded Type Library identity %s", ErrAmbiguousType, identity.Key())
+		}
+		selected = library
+	}
+	if selected == nil {
+		return nil, fmt.Errorf("%w: Type Library %s is not loaded", ErrUnknownType, identity.Key())
+	}
+	return selected.Clone(), nil
 }
