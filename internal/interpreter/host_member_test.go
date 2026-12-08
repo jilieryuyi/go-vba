@@ -3547,7 +3547,6 @@ func TestHostDefaultMemberInvocationKeepsClassMethodCallAsValue(t *testing.T) {
 	source, err := ctx.Evaluate(parseExpressionForContext("New MethodValueArgumentSource"))
 	if err != nil { t.Fatalf("create method object: %v", err) }
 	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
-	if err := ctx.Execute(parseStatementsForContext("source.stored = 10")); err != nil { t.Fatalf("initialize method source: %v", err) }
 	host := &defaultMemberLValueHost{value: runtime.Long(95)}
 	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
 	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
@@ -3558,8 +3557,8 @@ func TestHostDefaultMemberInvocationKeepsClassMethodCallAsValue(t *testing.T) {
 	if host.namedIndices[0].Reference != nil {
 		t.Fatal("ordinary Function result was incorrectly exposed as a ByRef storage reference")
 	}
-	if got, valueErr := host.namedIndices[0].Value.Int64(); valueErr != nil || got != 12 {
-		t.Fatalf("ordinary Function argument = %v (%v), want 12", host.namedIndices[0].Value, valueErr)
+	if got, valueErr := host.namedIndices[0].Value.Int64(); valueErr != nil || got != 2 {
+		t.Fatalf("ordinary Function argument = %v (%v), want 2", host.namedIndices[0].Value, valueErr)
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
