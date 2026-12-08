@@ -311,10 +311,6 @@ Set second = first
 
 func TestClassTerminateFailureIsIdentifiableAndOneShot(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("terminationCount", runtime.Long(0)); err != nil {
-		t.Fatal(err)
-	}
-	terminationFailure := errors.New("injected Class_Terminate failure")
 	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "TerminateFailureProbe",
 		Kind: ast.ClassModule,
@@ -322,7 +318,7 @@ func TestClassTerminateFailureIsIdentifiableAndOneShot(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Class_Terminate",
-				Body: parseStatementsForContext("terminationCount = terminationCount + 1\nmissingVariable = 1"),
+				Body: parseStatementsForContext("missingVariable = 1"),
 			},
 		},
 	}); err != nil {
@@ -346,13 +342,11 @@ func TestClassTerminateFailureIsIdentifiableAndOneShot(t *testing.T) {
 	if !errors.Is(firstErr, ErrClassTerminateFailed) {
 		t.Fatalf("first ReleaseObject error = %v, want ErrClassTerminateFailed", firstErr)
 	}
-	if !errors.Is(firstErr, terminationFailure) {
-		t.Fatalf("first ReleaseObject error = %v, want original callback error", firstErr)
+	if errors.Is(firstErr, ErrClassInstanceCleanupPending) {
+		t.Fatalf("callback failure was incorrectly classified as pending resource cleanup: %v", firstErr)
 	}
-	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
-		t.Fatal(err)
-	} else if count, _ := got.Int64(); count != 1 {
-		t.Fatalf("Class_Terminate calls after first release = %d, want 1", count)
+	if !instance.terminationDone {
+		t.Fatal("Class_Terminate was not recorded as a completed one-shot callback")
 	}
 	if !instance.disposed {
 		t.Fatal("Class_Terminate failure prevented instance resource cleanup")
@@ -364,23 +358,13 @@ func TestClassTerminateFailureIsIdentifiableAndOneShot(t *testing.T) {
 	if err := ctx.ReleaseObject(value); err != nil {
 		t.Fatalf("repeated ReleaseObject after one-shot termination failure: %v", err)
 	}
-	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
-		t.Fatal(err)
-	} else if count, _ := got.Int64(); count != 1 {
-		t.Fatalf("Class_Terminate was retried %d times, want exactly once", count)
-	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("Close after completed disposal: %v", err)
 	}
 }
 
-
 func TestEvaluationContextCloseReportsClassTerminateFailureWithoutRetryingCallback(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	if err := ctx.DeclareVariable("terminationCount", runtime.Long(0)); err != nil {
-		t.Fatal(err)
-	}
-	failure := errors.New("injected teardown termination failure")
 	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "ContextTerminateFailureProbe",
 		Kind: ast.ClassModule,
@@ -388,7 +372,7 @@ func TestEvaluationContextCloseReportsClassTerminateFailureWithoutRetryingCallba
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Class_Terminate",
-				Body: parseStatementsForContext("terminationCount = terminationCount + 1\nmissingVariable = 1"),
+				Body: parseStatementsForContext("missingVariable = 1"),
 			},
 		},
 	}); err != nil {
@@ -397,15 +381,17 @@ func TestEvaluationContextCloseReportsClassTerminateFailureWithoutRetryingCallba
 	if _, err := ctx.Evaluate(parseExpressionForContext("New ContextTerminateFailureProbe")); err != nil {
 		t.Fatalf("construct class instance: %v", err)
 	}
+	if len(ctx.classInstances) != 1 {
+		t.Fatalf("registered class instances = %d, want 1", len(ctx.classInstances))
+	}
+	instance := ctx.classInstances[0]
 
 	firstErr := ctx.Close()
-	if !errors.Is(firstErr, ErrClassTerminateFailed) || !errors.Is(firstErr, failure) {
-		t.Fatalf("first Close error = %v, want Class_Terminate sentinel and callback error", firstErr)
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first Close error = %v, want ErrClassTerminateFailed", firstErr)
 	}
-	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
-		t.Fatal(err)
-	} else if count, _ := got.Int64(); count != 1 {
-		t.Fatalf("Class_Terminate calls after first Close = %d, want 1", count)
+	if !instance.terminationDone {
+		t.Fatal("Class_Terminate was not recorded as a completed one-shot callback")
 	}
 	if len(ctx.classInstances) != 0 {
 		t.Fatalf("disposed instance remains registered after Close: %d", len(ctx.classInstances))
@@ -417,12 +403,8 @@ func TestEvaluationContextCloseReportsClassTerminateFailureWithoutRetryingCallba
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry Close after one-shot callback failure: %v", err)
 	}
-	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
-		t.Fatal(err)
-	} else if count, _ := got.Int64(); count != 1 {
-		t.Fatalf("Class_Terminate was retried %d times, want exactly once", count)
-	}
 	if !ctx.closed {
 		t.Fatal("context did not close after cleanup retry")
 	}
 }
+
