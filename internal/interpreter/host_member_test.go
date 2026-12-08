@@ -3411,3 +3411,32 @@ func TestHostDefaultMemberInvocationForwardsMemberPropertyByRefReference(t *test
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
 }
+
+
+func TestHostDefaultMemberInvocationForwardsArrayElementByRefReference(t *testing.T) {
+	host := &defaultMemberLValueHost{value: runtime.Long(93)}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("items", runtime.Array([]runtime.Variant{runtime.Long(12)})); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("result = obj(items(0))")); err != nil {
+		t.Fatalf("invoke default member with array-element ByRef argument: %v", err)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("default member did not receive array-element reference: %#v", host.namedIndices)
+	}
+	items, err := ctx.Resolve("items")
+	if err != nil { t.Fatal(err) }
+	element, err := items.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := element.Int64(); valueErr != nil || got != 13 {
+		t.Fatalf("array element after Host ByRef write = %v (%v), want 13", element, valueErr)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := result.Int64(); valueErr != nil || got != 93 {
+		t.Fatalf("default member result = %v (%v), want 93", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
