@@ -1064,3 +1064,59 @@ func TestHostTransactionCleanupFailuresPreserveOriginalVBARuntimeMetadata(t *tes
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+func TestHostTransactionReturnedCleanupErrorsPreserveOriginalVBAMetadata(t *testing.T) {
+	rollbackFailure := errors.New("adapter returned rollback failure")
+	closeFailure := errors.New("adapter returned Close failure")
+	evaluation, coordinator, reference := newHostTransactionErrorHandlerFixture(
+		t,
+		"HostTransactionReturnedCleanupPreservesVBAMetadata",
+		"value = value + 1\nErr.Raise 729, \"vba.returned.cleanup\", \"primary returned-cleanup failure\"",
+	)
+	coordinator.rollbackErr = rollbackFailure
+	coordinator.closeErr = closeFailure
+
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments(
+		"HostTransactionReturnedCleanupPreservesVBAMetadata",
+		"MutateWithErrorHandling",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation succeeded after VBA exception and returned cleanup errors")
+	}
+
+	mapped := MapExecutionError(err)
+	if mapped == nil || mapped.Number != 729 ||
+		mapped.Source != "vba.returned.cleanup" ||
+		mapped.Description != "primary returned-cleanup failure" {
+		t.Errorf("mapped VBA metadata = %#v; want Number=729 and original Source/Description", mapped)
+	}
+	if !errors.Is(err, rollbackFailure) || !errors.Is(err, closeFailure) {
+		t.Errorf("aggregate error %v lost returned Rollback or Close error", err)
+	}
+
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateRollbackFailed ||
+		!errors.Is(outcome.PrimaryError, err) && outcome.PrimaryError == nil {
+		t.Errorf("transaction outcome = %#v; want primary error and failed rollback", outcome)
+	}
+	if !errors.Is(outcome.RollbackError, rollbackFailure) ||
+		!errors.Is(outcome.CloseError, closeFailure) ||
+		!outcome.RollbackAttempted || outcome.RollbackSucceeded ||
+		!outcome.CloseAttempted || outcome.CloseSucceeded || outcome.CommitAttempted {
+		t.Errorf("cleanup outcome = %#v; want both returned errors and no Commit", outcome)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 10 {
+		t.Errorf("Host value after failed rollback = %d, want unchanged value 10", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 ||
+		coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Errorf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
