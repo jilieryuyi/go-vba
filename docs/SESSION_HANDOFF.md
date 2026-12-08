@@ -1,3 +1,13 @@
+## Latest continuation — Optional ByRef accessor error unwinding
+
+- Added `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go` for Property Get/Let/Set nested ByRef mutation followed by error 721.
+- Each accessor tests omitted default storage separately from explicit caller-variable aliasing, and checks Resume Next, Err metadata, and frame restoration.
+- Test commit: `9cba6bbc3ea0629aa851dee19cc4e595423d16ca`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_ACCESSOR_NESTED_ERROR.md`.
+- Not compiled or executed. Latest Actions run #16097 has two failed Go 1.23 jobs with no steps/logs.
+- Next: add an intermediate procedure with an active handler while a nested forwarded ByRef mutation fails; then obtain actual runner-backed validation and VBA reference evidence.
+
+---
+
 ## Latest continuation — Optional ByRef nested error unwind
 
 - Added `internal/interpreter/procedure_optional_byref_nested_error_test.go` (commit `82817b3a7bc2c7258b3e83276e40d1b4527b6dfb`).
