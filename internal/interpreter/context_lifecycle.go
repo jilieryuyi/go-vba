@@ -727,7 +727,8 @@ func (c *EvaluationContext) Close() error {
 		len(c.pendingVariantCleanup) > 0 ||
 		len(c.pendingFrameCleanup) > 0 ||
 		len(c.pendingLValueCleanup) > 0 ||
-		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0) {
+		(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0 ||
+			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) > 0)) {
 		result = errors.Join(result, errors.New("cleanup obligations were registered during context teardown; call Close again"))
 	}
 	// Class_Terminate executes user code. A callback can construct a new
