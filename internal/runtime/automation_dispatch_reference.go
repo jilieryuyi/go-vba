@@ -65,6 +65,12 @@ type DispatchReferenceWriteLease interface {
 // DispatchReferenceWriteBatchProvider allows several references owned by one
 // storage domain to share a single exclusive write lease. The identity must
 // be comparable and equal for references whose writes share the same lock.
+// This identity and its lock semantics are process-wide adapter contracts,
+// not scoped to one AutomationDispatchReferenceSet: distinct wrapper objects
+// and distinct sets that address the same caller storage must report the same
+// domain identity and acquire the same underlying exclusive lock. The runtime
+// orders domains within one set; cross-set exclusion is provided by the
+// adapter's shared domain lock.
 // BeginDispatchReferenceWriteBatch must clean up resources acquired before
 // panicking, because a panic cannot return a partially acquired lease. If
 // acquisition returns both a non-nil lease and an error, the runtime treats
@@ -75,9 +81,10 @@ type DispatchReferenceWriteBatchProvider interface {
 }
 
 // DispatchReferenceWriteBatchOrderProvider exposes a process-local, stable
-// total-order key for a batch storage domain. Providers that participate in
-// cross-domain transactions must return a non-zero key unique among live
-// domains. The runtime uses this key to acquire domain leases in the same
+// total-order key for a batch storage domain. The key must be consistent across
+// all wrappers and sets that identify the same domain. Providers that
+// participate in cross-domain transactions must return a non-zero key unique
+// among live domains. The runtime uses this key to acquire domain leases in the same
 // order and avoid lock-order cycles. It is not a persistent identifier.
 type DispatchReferenceWriteBatchOrderProvider interface {
 	DispatchReferenceWriteBatchOrder() uint64
