@@ -1,3 +1,14 @@
+## 2026-12-09 continuation — Context Variant cleanup tokens
+
+- Context pending temporary Variants now use tracked entries containing the exact Variant graph and a stable `context:variant` cleanup token.
+- Failed releases retain the same entry/token across retries. A token is completed only after `closeOwnedObjectReferencesSafely` succeeds.
+- Frame-phase and overall teardown predicates include pending Variant tokens. Existing queue barriers remain as defense in depth.
+- Added `TestContextVariantCleanupRetainsDependencyTokenAcrossRetry` to verify failed Release, pending token retention, Context.Close retry, and token completion.
+- Commits: `4760233` (tracked entries), `13060f2` (failed-release registration), `fced942` (retry lifecycle and gates), `c459f0d` (regression test).
+- Validation: CI result has not yet been retrieved for this batch. Earlier runs continue to fail without readable job logs, so no passing-test claim is made.
+
+---
+
 ## 2026-12-09 continuation — Clone rollback tokens
 
 - Context-owned partial-clone rollback handles now receive stable `context:clone-rollback` dependency tokens. Registration is deduplicated by cleanup-handle pointer; retries reuse the same token.
