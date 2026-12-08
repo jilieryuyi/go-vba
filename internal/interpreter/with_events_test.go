@@ -836,3 +836,128 @@ func TestWithEventsLocalHandlerRecoveryDoesNotStopNextSubscriber(t *testing.T) {
 		if got != item.want { t.Errorf("%s = %d, want %d", item.name, got, item.want) }
 	}
 }
+
+
+// Successful source replacement must detach the old source before the new
+// binding becomes observable. Clearing the WithEvents field must then detach
+// the replacement as well, without invalidating either caller-owned source.
+func TestWithEventsSuccessfulReplacementDetachesOldSourceAndNothingDetachesNewSource(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	makeSource := func(name string) *ast.Module {
+		return &ast.Module{
+			Name: name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.EventDeclaration{
+					Access: ast.PublicAccess, Name: "Changed",
+					Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				},
+				&ast.ProcedureDeclaration{
+					Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Fire",
+					Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+					Body: parseStatementsForContext("RaiseEvent Changed(value)"),
+				},
+			},
+		}
+	}
+	sinkClass := &ast.Module{
+		Name: "ReplacingWithEventsSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess, IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "Object", IsObject: true}}},
+			},
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "lastValue", Type: longType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed",
+				Parameters: []*ast.Parameter{{Name: "value", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("lastValue = value"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "LastValue",
+				ReturnType: longType, Body: parseStatementsForContext("LastValue = lastValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{
+		makeSource("ReplacementOldSource"), makeSource("ReplacementNewSource"), sinkClass,
+	}); err != nil {
+		t.Fatalf("register WithEvents fixtures: %v", err)
+	}
+
+	oldSource, err := ctx.Evaluate(parseExpressionForContext("New ReplacementOldSource"))
+	if err != nil { t.Fatalf("create old source: %v", err) }
+	newSource, err := ctx.Evaluate(parseExpressionForContext("New ReplacementNewSource"))
+	if err != nil { t.Fatalf("create new source: %v", err) }
+	sinkValue, err := ctx.Evaluate(parseExpressionForContext("New ReplacingWithEventsSink"))
+	if err != nil { t.Fatalf("create sink: %v", err) }
+	for name, value := range map[string]runtime.Variant{
+		"oldSource": oldSource, "newSource": newSource, "sink": sinkValue,
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	oldObject, err := oldSource.Object()
+	if err != nil { t.Fatal(err) }
+	newObject, err := newSource.Object()
+	if err != nil { t.Fatal(err) }
+	oldInstance := oldObject.(*classInstance)
+	newInstance := newObject.(*classInstance)
+
+	if err := ctx.Execute(parseStatementsForContext("Set sink.source = oldSource")); err != nil {
+		t.Fatalf("bind old source: %v", err)
+	}
+	if got := len(oldInstance.listeners["changed"]); got != 1 {
+		t.Fatalf("old source listeners after initial bind = %d, want 1", got)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set sink.source = newSource")); err != nil {
+		t.Fatalf("replace WithEvents source: %v", err)
+	}
+	if got := len(oldInstance.listeners["changed"]); got != 0 {
+		t.Fatalf("old source listeners after replacement = %d, want 0", got)
+	}
+	if got := len(newInstance.listeners["changed"]); got != 1 {
+		t.Fatalf("new source listeners after replacement = %d, want 1", got)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("oldSource.Fire(10)")); err != nil {
+		t.Fatalf("fire detached old source: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("newSource.Fire(20)")); err != nil {
+		t.Fatalf("fire active new source: %v", err)
+	}
+	last, err := ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := last.Int64(); valueErr != nil || got != 20 {
+		t.Fatalf("sink value after old/new source events = %v, %v; want 20", last, valueErr)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set sink.source = Nothing")); err != nil {
+		t.Fatalf("clear WithEvents source: %v", err)
+	}
+	if got := len(newInstance.listeners["changed"]); got != 0 {
+		t.Fatalf("new source listeners after Set Nothing = %d, want 0", got)
+	}
+	if err := ctx.Execute(parseStatementsForContext("newSource.Fire(30)")); err != nil {
+		t.Fatalf("fire source after Set Nothing: %v", err)
+	}
+	last, err = ctx.Evaluate(parseExpressionForContext("sink.LastValue"))
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := last.Int64(); valueErr != nil || got != 20 {
+		t.Fatalf("sink value after detached source event = %v, %v; want unchanged 20", last, valueErr)
+	}
+
+	// Both source variables remain independently usable after detachment.
+	if err := ctx.Execute(parseStatementsForContext("oldSource.Fire(40)\nnewSource.Fire(50)")); err != nil {
+		t.Fatalf("caller-owned sources invalidated by sink detachment: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
