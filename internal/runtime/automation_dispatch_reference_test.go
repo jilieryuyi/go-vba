@@ -1223,11 +1223,16 @@ type batchDispatchReference struct {
 	value *Variant
 	revision uint64
 	failWriteAt int
+	writeAttempts int
 }
 
 func (r *batchDispatchReference) Read() (Variant, error) { return r.value.Clone(), nil }
 func (r *batchDispatchReference) Write(value Variant) error {
 	r.domain.writes++
+	r.writeAttempts++
+	if r.failWriteAt > 0 && r.writeAttempts == r.failWriteAt {
+		return errors.New("injected batch reference write failure")
+	}
 	*r.value = value.Clone()
 	r.revision++
 	return nil
@@ -1395,8 +1400,8 @@ func TestAutomationDispatchReferenceSetCompensatesAcrossDomainsAndRetainsRetry(t
 	firstDomain := &batchDispatchReferenceDomain{identity:"first", order:10, acquireOrder:&acquired, closeOrder:&closed}
 	secondDomain := &batchDispatchReferenceDomain{identity:"second", order:20, acquireOrder:&acquired, closeOrder:&closed}
 	firstValue, secondValue := Long(1), Long(2)
-	first := &batchDispatchReference{domain:firstDomain, value:&firstValue}
-	second := &batchDispatchReference{domain:secondDomain, value:&secondValue, failWriteAt:2}
+	first := &batchDispatchReference{domain:firstDomain, value:&firstValue, failWriteAt:2}
+	second := &batchDispatchReference{domain:secondDomain, value:&secondValue, failWriteAt:1}
 	set, err := BindAutomationDispatchReferences(
 		[]DispatchArgument{
 			{Name:"first", ByReference:true, Reference:first},
@@ -1413,9 +1418,13 @@ func TestAutomationDispatchReferenceSetCompensatesAcrossDomainsAndRetainsRetry(t
 	if status.Outcome != AutomationDispatchReferenceSetWriteBackFailed || status.PendingCompensations != 1 {
 		t.Fatalf("status after failed compensation = %+v", status)
 	}
-	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first domain was not compensated: %d", got) }
+	if got, _ := firstValue.Int64(); got != 11 { t.Fatalf("first domain should retain the failed compensation value 11, got %d", got) }
 	if got, _ := secondValue.Int64(); got != 2 { t.Fatalf("second domain value = %d, want restored 2", got) }
+	if first.writeAttempts != 2 || second.writeAttempts != 2 {
+		t.Fatalf("write attempts after rollback = %d/%d, want 2/2", first.writeAttempts, second.writeAttempts)
+	}
 	if err := set.RetryCompensation(); err != nil { t.Fatalf("retry compensation: %v", err) }
+	if got, _ := firstValue.Int64(); got != 1 { t.Fatalf("first domain after retry = %d, want original 1", got) }
 	if status = set.Status(); status.PendingCompensations != 0 || !status.CompensationComplete {
 		t.Fatalf("compensation retry did not clear pending work: %+v", status)
 	}
