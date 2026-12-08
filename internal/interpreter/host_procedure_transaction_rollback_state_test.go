@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestHostArgumentTransactionRollbackFailureHasDistinctTerminalState(t *testing.T) {
@@ -78,5 +80,49 @@ func TestHostArgumentTransactionSuccessfulRollbackUsesRolledBackState(t *testing
 	}
 	if coordinator.rollbackCalls != 1 {
 		t.Fatalf("adapter Rollback calls = %d, want 1", coordinator.rollbackCalls)
+	}
+}
+
+
+func TestHostArgumentTransactionRollbackFailureRetainsUnknownPrivateStagingState(t *testing.T) {
+	rollbackFailure := errors.New("adapter could not discard private staging state")
+	coordinator := &atomicHostTransactionCoordinator{
+		rollbackErr: rollbackFailure,
+		rollbackPreserveStagingOnFailure: true,
+	}
+	tx := &atomicHostTransaction{
+		owner: coordinator,
+		staged: map[string]runtime.Variant{"cell-A1": runtime.Long(11)},
+		stagedArrays: map[string]runtime.Variant{"array-A1": runtime.Empty()},
+		stagedArrayMetadata: map[string]runtime.ArrayArgumentMetadata{
+			"array-A1": {ElementDefault: runtime.Long(0)},
+		},
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: tx,
+		state: hostArgumentTransactionActive,
+	}
+
+	err := scope.finish(errors.New("procedure execution failed"))
+	if !errors.Is(err, rollbackFailure) {
+		t.Fatalf("finish error = %v, want Rollback failure", err)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("error type = %T, want *HostArgumentTransactionError", err)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateRollbackFailed ||
+		!transactionErr.Outcome.RollbackAttempted || transactionErr.Outcome.RollbackSucceeded ||
+		!errors.Is(transactionErr.Outcome.RollbackError, rollbackFailure) {
+		t.Fatalf("Rollback outcome = %#v; want explicit failed/unknown rollback", transactionErr.Outcome)
+	}
+	if len(tx.staged) != 1 || len(tx.stagedArrays) != 1 || len(tx.stagedArrayMetadata) != 1 {
+		t.Fatalf("adapter private staged state after failed Rollback = scalar:%d array:%d metadata:%d; want retained state",
+			len(tx.staged), len(tx.stagedArrays), len(tx.stagedArrayMetadata))
+	}
+	if coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 0/1/1",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
