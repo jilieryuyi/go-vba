@@ -789,6 +789,39 @@ func (e *Environment) Close() error {
 	return result
 }
 
+// retainLValueSnapshotFromCleanup accepts a new snapshot transferred by a
+// Release callback while Close is draining a detached l-value batch. Ordinary
+// execution must use retainLValueSnapshots, which takes a dispatch lease and
+// rejects a closing Environment. This narrow path is safe because Close owns
+// the lifecycle transition and protects the live queue with lvalueCleanupMu.
+func (e *Environment) retainLValueSnapshotFromCleanup(value runtime.Variant, registry *CleanupDependencyRegistry) error {
+	if e == nil {
+		return ErrEnvironmentClosing
+	}
+	e.lvalueCleanupMu.Lock()
+	defer e.lvalueCleanupMu.Unlock()
+	if !e.closed || !e.closing {
+		return ErrEnvironmentClosing
+	}
+	if e.cleanupDependencies == nil {
+		if registry != nil {
+			e.cleanupDependencies = registry
+		} else {
+			e.cleanupDependencies = NewCleanupDependencyRegistry()
+		}
+	} else if registry != nil && e.cleanupDependencies != registry {
+		return fmt.Errorf("Environment cleanup dependencies are already owned by another registry")
+	}
+	token, err := e.cleanupDependencies.Register(cleanupOwnerEnvironmentLValue)
+	if err != nil {
+		return fmt.Errorf("register callback-enqueued indexed l-value cleanup dependency: %w", err)
+	}
+	e.lvalueCleanup = append(e.lvalueCleanup, environmentLValueCleanup{
+		value: value, token: token, hasValue: true,
+	})
+	return nil
+}
+
 // retainLValueSnapshot attaches one persistent indexed-argument snapshot to
 // this Environment and registers its cleanup dependency at acquisition time.
 // The token and Variant are appended together so a later Close retry preserves
