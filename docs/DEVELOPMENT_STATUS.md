@@ -17960,3 +17960,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
 - Validation remains pending/inconclusive. No Go compilation or test pass is claimed.
 - Next: extend the same omitted-middle mapping guarantees to indexed Property Get/Let/Set, including source-order side effects for named arguments.
+
+
+## CI runner investigation update (2026-12-08)
+
+- Actions #16571–#16574 show both Linux and Windows jobs failing within 1–2 seconds with empty job step arrays. The checked-in workflow contains standard checkout/setup-go/test steps, so the current evidence points to a runner/job initialization problem rather than a diagnosable Go test failure; root cause remains unknown.
+- Latest run: #16574 (`48064963226`). No test, formatting, race, or vet result is available. The optional-middle argument regression commit is `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
+- Do not classify the code as passing or failing from these empty runs. Prioritize obtaining a runner with readable logs.
