@@ -1562,8 +1562,9 @@ func TestAutomationDispatchReferenceDifferentSetsShareAdapterBatchDomainLock(t *
 	firstDone := make(chan error, 1)
 	go func() { firstDone <- setOne.WriteBack() }()
 	<-shared.entered
-	// Consume the first lease acquisition, then prove the second set reaches
-	// the provider but cannot acquire the same domain while the first is held.
+	// Consume the first provider attempt/acquisition, then prove the second
+	// set reaches the provider but cannot acquire the domain while it is held.
+	<-shared.attempted
 	<-shared.acquired
 	secondDone := make(chan error, 1)
 	go func() { secondDone <- setTwo.WriteBack() }()
