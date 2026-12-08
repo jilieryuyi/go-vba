@@ -2955,3 +2955,47 @@ func TestParsedIndexedHostPropertySetPreservesCommittedError(t *testing.T) {
 		t.Fatal(closeErr)
 	}
 }
+
+
+type namedIndexedOutcomeHostObject struct {
+	value runtime.Variant
+	readCalls int
+	writeCalls int
+	lastArguments []runtime.NamedArgument
+}
+
+func (o *namedIndexedOutcomeHostObject) ReadMember(name string) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Item") { return runtime.Variant{}, fmt.Errorf("unknown member %s", name) }
+	return o.value.Clone(), nil
+}
+func (o *namedIndexedOutcomeHostObject) ReadMemberWithNamedArguments(name string, arguments []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
+	if !strings.EqualFold(name, "Item") { return runtime.Variant{}, arguments, fmt.Errorf("unknown member %s", name) }
+	o.readCalls++
+	return o.value.Clone(), append([]runtime.NamedArgument(nil), arguments...), nil
+}
+func (o *namedIndexedOutcomeHostObject) SetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
+	_, err := o.SetMemberWithNamedArgumentsWithOutcome(name, arguments, value)
+	return err
+}
+func (o *namedIndexedOutcomeHostObject) SetMemberWithNamedArgumentsWithOutcome(name string, arguments []runtime.NamedArgument, value runtime.Variant) (bool, error) {
+	if !strings.EqualFold(name, "Item") { return false, fmt.Errorf("unknown member %s", name) }
+	o.writeCalls++
+	o.lastArguments = append([]runtime.NamedArgument(nil), arguments...)
+	o.value = value.Clone()
+	return true, errors.New("named indexed write published then failed")
+}
+
+func TestParsedNamedIndexedHostPropertySetPreservesArgumentNamesAndOutcome(t *testing.T) {
+	host := &namedIndexedOutcomeHostObject{value: runtime.Nothing()}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	err := ctx.Execute(parseStatementsForContext("Set obj.Item(Index:=3) = Nothing"))
+	if err == nil || !strings.Contains(err.Error(), "published then failed") { t.Fatalf("named indexed Set error = %v", err) }
+	if !errors.Is(err, errAssignmentCommitted) { t.Fatalf("named indexed Set error = %v, want committed marker", err) }
+	if host.readCalls != 1 || host.writeCalls != 1 { t.Fatalf("named Get/Set calls = %d/%d, want 1/1", host.readCalls, host.writeCalls) }
+	if len(host.lastArguments) != 1 || !strings.EqualFold(host.lastArguments[0].Name, "Index") { t.Fatalf("named index arguments = %#v", host.lastArguments) }
+	if index, indexErr := host.lastArguments[0].Value.Int64(); indexErr != nil || index != 3 { t.Fatalf("named index value = %v, %v; want 3", index, indexErr) }
+	if host.value.Kind() != runtime.NothingKind { t.Fatalf("published value kind = %s, want Nothing", host.value.Kind()) }
+	if closeErr := ctx.Close(); closeErr != nil { t.Fatal(closeErr) }
+	if closeErr := runtime.CloseOwnedObjectReferences(host.value); closeErr != nil { t.Fatal(closeErr) }
+}
