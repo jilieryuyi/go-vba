@@ -1,3 +1,14 @@
+## 2026-12-08 continuation — public recovery bridge
+
+- Connected Runtime's optional read-only lookup capability to the existing public adapter `HostArgumentTransactionRecovery` contract.
+- Added validation, cancellation handling, panic-safe callback invocation, resolution validation, and stable mapping for not-found/fingerprint mismatch.
+- Preserved the durable `CommitDecided` state as a distinct Runtime status; it must not be collapsed into Reserved or Aborted.
+- Added bridge tests for Prepared, CommitDecided, Committed, Aborted, Unknown, not-found, fingerprint mismatch, and cancellation.
+- Commits: `741f875`, `44bf63f`, `80c5a6f`, `61f0adf`, `a289687`, `a6ab287`.
+- No local Go validation is confirmed.
+
+---
+
 ## 2026-12-08 follow-up — typed recovery lookup
 
 - Replaced positional lookup arguments with `HostArgumentOperationLookup{Domain, OperationID, Fingerprint}`.
