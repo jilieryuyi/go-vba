@@ -1,3 +1,16 @@
+## Latest continuation — explicit uncertainty after failed Rollback; array panic and Close retry coverage
+
+- Extended the atomic transaction fixture so array Stage can mutate its private staged value and metadata before panicking; added a StageArray call counter for precise assertions.
+- Added `TestHostProcedureArrayStagePanicAfterPartialMutationRollsBackValueAndMetadataBuffers`: StageArray mutates both private maps and panics; successful Rollback must clear both, preserve published array value/metadata, retain the panic cause, and never Commit.
+- Extended the fixture to model a Rollback error that leaves private staging intact. Added `TestHostArgumentTransactionRollbackFailureRetainsUnknownPrivateStagingState`: the returned structured outcome is explicitly `rollback-failed`, Rollback is not retried implicitly, Commit is not attempted, and the test confirms private staging remains unresolved rather than falsely claiming cleanup.
+- Clarified the runtime Host transaction contract: successful Rollback must discard all scalar/array/metadata staging; an error or panic means adapter-private staging/resource state is unknown, Commit must never be attempted, and GoVBA does not retry Rollback implicitly. Recovery remains adapter-owned.
+- Existing public-boundary Close retry tests already cover first Close failure, subsequent teardown retry, panic retry, and idempotent completed context Close; this increment did not duplicate them.
+- Commits: `57f0951de1c32659a2ee3c520d5d007410310f96`, `c581d23ad7cc9c7abce7b48c5ea1089c7421c7f3`, `6703f8754ea8a7f88fecfec5dd347c2c5af7d182`, `71457a78ba9ab9c35256f62ee3dd2aebf0be9380`, `d60ea105aa8bca60627f631aeaff777a720acb53`, `6e638a22a47cb2e2b75b727fb90656abad466f3e`.
+- Validation is not confirmed until CI produces inspectable runner steps/logs; no passing test claim.
+- Next: test that a Close retry failure preserves the original transaction outcome without allowing a second terminal operation, and add conformance assertions for adapter ownership of resources after Rollback failure.
+
+---
+
 ## Latest continuation — Rollback clears partial scalar and array Stage mutations
 
 - Extended the atomic Host transaction test adapter to simulate a Stage implementation that mutates its private staging buffer before returning an error, and to target a panic on a later Stage call.
