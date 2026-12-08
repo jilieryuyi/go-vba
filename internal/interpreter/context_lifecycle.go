@@ -386,6 +386,15 @@ func (c *EvaluationContext) Close() error {
 			blockedEnvironments[parent] = struct{}{}
 		}
 	}
+	hasPendingContextCleanup := func() bool {
+		return len(c.pendingHostLeaseCleanup) > 0 ||
+			len(c.pendingEnumeratorCleanup) > 0 ||
+			len(c.pendingTransactionCleanup) > 0 ||
+			len(c.pendingCloneCleanup) > 0 ||
+			len(c.pendingVariantCleanup) > 0 ||
+			len(c.pendingFrameCleanup) > 0 ||
+			len(c.pendingLValueCleanup) > 0
+	}
 	closeEnvironment := func(label string, environment *Environment) error {
 		if environment == nil {
 			return nil
@@ -438,6 +447,19 @@ func (c *EvaluationContext) Close() error {
 	}
 	sort.Strings(moduleNames)
 	for _, name := range moduleNames {
+		// A child cleanup callback may have transferred fresh work to the
+		// context. Without an explicit dependency token, conservatively retain
+		// every not-yet-closed parent scope for the next Close pass.
+		if hasPendingContextCleanup() {
+			for _, remainingName := range moduleNames {
+				remaining := c.modules[remainingName]
+				if remaining != nil && remaining.variables != nil {
+					blockedEnvironments[remaining.variables] = struct{}{}
+					blockEnvironmentAncestors(remaining.variables)
+				}
+			}
+			break
+		}
 		module := c.modules[name]
 		if module == nil || module.variables == nil {
 			continue
@@ -454,7 +476,7 @@ func (c *EvaluationContext) Close() error {
 
 	// Static locals for procedures not associated with a registered module
 	// are stored separately from moduleRuntime.staticLocals.
-	if c.staticLocals != nil {
+	if c.staticLocals != nil && !hasPendingContextCleanup() {
 		for procedure, environment := range c.staticLocals {
 			name := "<unknown>"
 			if procedure != nil {
@@ -469,14 +491,26 @@ func (c *EvaluationContext) Close() error {
 	}
 
 	root := c.projectEnvironment()
-	if _, blocked := blockedEnvironments[root]; !blocked {
+	if hasPendingContextCleanup() {
+		for _, module := range c.modules {
+			if module != nil && module.variables != nil {
+				blockedEnvironments[module.variables] = struct{}{}
+				blockEnvironmentAncestors(module.variables)
+			}
+		}
+		for _, environment := range c.staticLocals {
+			blockEnvironmentAncestors(environment)
+		}
+		blockEnvironmentAncestors(c.Variables)
+	}
+	if _, blocked := blockedEnvironments[root]; !blocked && !hasPendingContextCleanup() {
 		if err := closeEnvironment("project variables", root); err != nil {
 			result = errors.Join(result, err)
 		} else {
 			c.rootVariables = nil
 		}
 	}
-	if c.Variables != nil {
+	if c.Variables != nil && !hasPendingContextCleanup() {
 		if _, blocked := blockedEnvironments[c.Variables]; !blocked {
 			if err := closeEnvironment("current variables", c.Variables); err != nil {
 				result = errors.Join(result, err)
