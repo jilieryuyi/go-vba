@@ -49,8 +49,15 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 	defer hostArgumentTransactionWALWriterLeases.Unlock()
 
 	if entry := hostArgumentTransactionWALWriterLeases.byPath[walPath]; entry != nil {
-		entry.refs++
-		return entry.lease, nil
+		if entry.refs > 0 {
+			entry.refs++
+			return entry.lease, nil
+		}
+		// Finish a previous final-close cleanup before publishing a new lease.
+		if err := removeHostArgumentTransactionWALWriterLeaseMarkerLocked(entry.lease); err != nil {
+			return nil, err
+		}
+		delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
 	}
 
 	tokenBytes := make([]byte, 16)
@@ -102,22 +109,7 @@ func acquireHostArgumentTransactionWALWriterLease(walPath string) (*hostArgument
 	return lease, nil
 }
 
-func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArgumentTransactionWALWriterLease) error {
-	if lease == nil {
-		return nil
-	}
-	hostArgumentTransactionWALWriterLeases.Lock()
-	defer hostArgumentTransactionWALWriterLeases.Unlock()
-	entry := hostArgumentTransactionWALWriterLeases.byPath[walPath]
-	if entry == nil || entry.lease != lease {
-		return fmt.Errorf("govba: WAL writer lease ownership bookkeeping mismatch")
-	}
-	entry.refs--
-	if entry.refs > 0 {
-		return nil
-	}
-	delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
-
+func removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease *hostArgumentTransactionWALWriterLease) error {
 	current, err := os.ReadFile(lease.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -134,6 +126,30 @@ func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArg
 	if err := syncWALSnapshotDirectory(filepath.Dir(lease.path)); err != nil {
 		return fmt.Errorf("govba: persist WAL writer lease removal: %w", err)
 	}
+	return nil
+}
+
+func releaseHostArgumentTransactionWALWriterLease(walPath string, lease *hostArgumentTransactionWALWriterLease) error {
+	if lease == nil {
+		return nil
+	}
+	hostArgumentTransactionWALWriterLeases.Lock()
+	defer hostArgumentTransactionWALWriterLeases.Unlock()
+	entry := hostArgumentTransactionWALWriterLeases.byPath[walPath]
+	if entry == nil || entry.lease != lease {
+		return fmt.Errorf("govba: WAL writer lease ownership bookkeeping mismatch")
+	}
+	if entry.refs > 1 {
+		entry.refs--
+		return nil
+	}
+	// Keep a zero-reference entry if final marker cleanup fails. A later
+	// acquire can finish cleanup before publishing a replacement lease.
+	entry.refs = 0
+	if err := removeHostArgumentTransactionWALWriterLeaseMarkerLocked(lease); err != nil {
+		return err
+	}
+	delete(hostArgumentTransactionWALWriterLeases.byPath, walPath)
 	return nil
 }
 
