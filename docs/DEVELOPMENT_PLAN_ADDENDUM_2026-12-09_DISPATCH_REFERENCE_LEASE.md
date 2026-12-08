@@ -61,3 +61,5 @@ Date: 2026-12-09
 
 - [x] Contain cross-domain batch Write callback panics and verify reverse compensation restores every published destination.
 - [x] Contain compensation callback panics, retain the affected binding as retryable work, and verify RetryCompensation can discharge it.
+
+- [x] Verify a provider that returns a non-nil partially acquired batch lease together with an acquisition error is still closed in reverse order, and preserve both acquisition and Close errors.
