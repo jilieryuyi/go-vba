@@ -16670,3 +16670,12 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 
 ---
 
+
+
+## 2026-12-08 continuation — WithEvents source termination ordering
+
+- Added regression `TestWithEventsDetachmentInvalidatesOldSourceBeforeClassTerminateRaisesEvent`: the old source raises an event from `Class_Terminate` after its final WithEvents owner detaches.
+- Fixed `bindWithEvents` to hold the old source alive until the new binding generation is committed and old subscriptions are invalidated/unsubscribed. Only then is the temporary source reference released, preventing stale callback delivery from the old source's termination event.
+- Cleanup errors/panics from releasing the temporary hold are retained in the field variable's retryable object-cleanup queue.
+- Commits: `cde1fcea63e6ecf23b1666d2729ec12dccb33c28`, `1c9dc694cf4d1fd8311096dd4ca0a02bba8ca393`, `95f6ee88cdfe6b74f6655aac8723139551858ebb`.
+- Actions runs `47966050070`, `47966121117`, and `47966164274` failed before runner execution (runner_id=0; no steps/logs). The code has not been compiled or tested in CI; no pass is claimed.
