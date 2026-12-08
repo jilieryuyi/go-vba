@@ -1,3 +1,13 @@
+## 2026-12-08 continuation — UDT array storage identity in multi-target transactions
+
+- Fixed duplicate-target detection for proxy l-values: UDT field and array-element cells now carry a stable comparable storage-path identity rooted in their parent cell.
+- ReDim and Erase now reject repeated underlying UDT array-field storage even when each resolution constructs a fresh proxy variable.
+- Added internal/interpreter/array_transaction_udt_storage_identity_test.go, covering both operations and checking rejected statements preserve original bounds and element data.
+- Runtime commits: b1a59215 (identity helper), f82dd17d (l-value propagation), a16d4f7f (transaction checks); regression commit: 72b42290.
+- CI run 48039121971 failed before runner allocation; both jobs have steps=null and logs_url=null. No compile or test result is available. Host member/indexed-property identity remains a follow-up.
+
+---
+
 ## 2026-12-08 CI observation — array preflight early-exit ownership
 
 - Actions run `48038390491` for HEAD `3ffe6365266f7536594e6e6435dd679148bed4ab` completed with failure. Both Go 1.23 Linux and Windows native Automation jobs returned `steps=null` and `logs_url=null`; no runner diagnostics are available. This is not a source-level test result and must not be reported as a compile/test failure or pass.
