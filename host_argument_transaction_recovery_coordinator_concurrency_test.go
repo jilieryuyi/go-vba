@@ -193,8 +193,16 @@ func TestRecoveryCoordinatorSuccessfulPublishCanCommitFromConcurrentUnknown(t *t
 		result := <-outcomes
 		switch result.worker {
 		case "failed":
-			if result.err == nil || result.resolution.State != HostArgumentTransactionResolutionUnknown {
-				t.Fatalf("failed worker result = (%+v, %v), want Unknown plus publisher error", result.resolution, result.err)
+			// Depending on scheduling, the failed worker may re-read Unknown
+			// before the successful worker commits, or observe the final
+			// Committed record and converge successfully.
+			if result.err == nil {
+				if result.resolution.State != HostArgumentTransactionResolutionCommitted ||
+					result.resolution.ResultToken != "committed-after-unknown" {
+					t.Fatalf("failed worker nil-error result = %+v", result.resolution)
+				}
+			} else if result.resolution.State != HostArgumentTransactionResolutionUnknown {
+				t.Fatalf("failed worker error result = (%+v, %v), want Unknown plus publisher error", result.resolution, result.err)
 			}
 		case "successful":
 			if result.err != nil || result.resolution.State != HostArgumentTransactionResolutionCommitted {
