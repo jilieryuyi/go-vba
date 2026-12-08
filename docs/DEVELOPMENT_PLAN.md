@@ -1,3 +1,12 @@
+## 2026-12-09 — Indexed Type Library Alias resolution
+
+- [x] Add a per-library, case-insensitive type-name index keyed to canonical TypeIdentity keys.
+- [x] Populate the index in the same registration commit phase as the Type Library reference index.
+- [x] Resolve setter Alias chains through the index while retaining identity-based cycle detection and duplicate declaration ambiguity checks.
+- [x] Preserve a compatibility fallback for manually assembled EvaluationContext registries that predate the index.
+- [x] Add a registration-path regression proving index population and multi-library Alias resolution.
+- [ ] Run focused and full Linux/Windows Go suites; verify workflow logs.
+
 ## 2026-12-09 — Cross-library setter Alias resolution
 
 - [x] Cover a multi-hop Alias chain that crosses three Type Library identities and resolves to the final Interface identity.
