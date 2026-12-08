@@ -332,6 +332,30 @@ func (c *EvaluationContext) evaluateDefaultMemberArguments(arguments []*ast.Argu
 			value, err = cell.currentValue()
 			if err != nil { return nil, nil, err }
 			if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
+		case *ast.CallExpression:
+			// VBA array element syntax is represented by CallExpression in
+			// the parser (items(0)). It is an l-value only when the callee is
+			// a visible array variable; ordinary function calls stay values.
+			if node != nil {
+				if identifier, ok := node.Callee.(*ast.IdentifierExpression); ok && identifier != nil {
+					if base, lookupErr := c.findVisibleVariable(identifier.Name); lookupErr == nil {
+						current, readErr := base.currentValue()
+						if readErr != nil { return nil, nil, readErr }
+						if current.Kind() == runtime.ArrayKind {
+							cell, resolveErr := c.resolveLValue(argument.Value)
+							if resolveErr != nil { return nil, nil, resolveErr }
+							value, err = cell.currentValue()
+							if err != nil { return nil, nil, err }
+							if !cell.constant { reference = &defaultMemberCellArgumentReference{cell: cell} }
+							break
+						}
+					} else if !errors.Is(lookupErr, ErrUnknownVariable) {
+						return nil, nil, lookupErr
+					}
+				}
+			}
+			value, err = c.Evaluate(argument.Value)
+			if err != nil { return nil, nil, err }
 		default:
 			value, err = c.Evaluate(argument.Value)
 			if err != nil { return nil, nil, err }
