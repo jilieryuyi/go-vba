@@ -1,3 +1,9 @@
+## 2026-12-08 — ParamArray expression evaluation order
+
+- [x] Add an interpreter regression proving ParamArray element expressions execute once each and in lexical source order.
+- [x] Assert the packed array observes the ordered values and the caller-side side-effect counter increments exactly once per expression.
+- [ ] Execute the focused test and complete Go 1.23 Linux/Windows suites on functioning runners.
+
 ## 2026-12-08 — Host ByRef capture followed by Optional default failure\n\n- [x] Capture a Host Property ByRef argument, then force a later omitted Optional ByRef default expression to raise.\n- [x] Assert caller Resume Next handles the binding-time error, the callee body never starts, and the captured Host property is not written back.\n- [x] Assert the Host getter executes once, no setter executes, Err metadata remains visible, and execution frames unwind.\n- [ ] Run focused and full Linux/Windows Go suites on functioning runners; do not infer execution success from source review.\n\n## 2026-12-08 — Host ByRef capture failure under Resume Next
 
 - [x] Cover a later Host Property Get failure after an earlier ByRef Host property has been captured.
