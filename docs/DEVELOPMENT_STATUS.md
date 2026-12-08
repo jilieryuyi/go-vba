@@ -18553,3 +18553,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a regression for failed module procedure Static environment cleanup. The test checks that the Static environment remains in its registry, its module/project parent environments remain alive, and parent object references are not released until the Static child cleanup succeeds on a later `Close`.
 - Commits: `215c989135e0f0d0e2c33e9a87dddd3eaf1cd3f0`; fixture cleanup `5dcbacda02ac05bbfe043d75a5f7e9752960d153`.
 - CI run `48166875493` reports failed conclusions for both Go 1.23 jobs but provides no step or log data. Verification is inconclusive; do not report the regression as passing.
+
+
+## 2026-12-09 — P10-14 Static cleanup callback handoff
+
+- Added a regression where releasing an object reference from one module procedure Static scope registers a fresh Host lease cleanup obligation during `EvaluationContext.Close`.
+- Verified the newly registered obligation stops the Static reset pass before the next Static scope is released; the later scope remains registered for retry, and the second Close drains the Host obligation before continuing Static teardown.
+- Test commit: `40547cb38844abc5ef7bcaeb056875a458b5b6c7`.
+- CI run `48167497085` reports both Go 1.23 jobs failed without job steps or logs. No source-level diagnosis or successful test verification is available.
