@@ -122,3 +122,10 @@ Expanded idempotency-key regression coverage to verify that the key changes acro
 Found a cancellation window in `RecordCommitDecision`: the coordinator audits the operation registry, immutable manifest, and all mutation receipts before making the irreversible `Prepared → CommitDecided` transition. Cancellation could arrive during the final durable receipt read, after the audit had effectively completed but before the registry compare-and-transition. The coordinator now rechecks `ctx.Err()` immediately at the decision boundary and refuses to publish the commit decision for a cancelled caller.
 
 Added `TestBatchCommitDecisionDoesNotPublishAfterAuditCancellation`. It first recovers a fully Applied batch, then cancels the context from the final receipt-store read during the commit audit. The test verifies `context.Canceled` and that the registry remains `Prepared` with no recorded commit decision.
+
+
+## Concurrent batch commit-decision winner recovery
+
+Hardened `RecordCommitDecision` against a concurrent worker winning the registry compare-and-transition after this worker completed its Applied-batch audit. A failed CAS now triggers a fresh audit against the registry, immutable manifest, and durable receipts. The call is treated as successful only when the fresh snapshot is consistent, every mutation remains Applied, and the registry is already `CommitDecided` or `Committed` with its irreversible decision marker recorded. Other races and inconsistent snapshots remain errors.
+
+Added `TestBatchCommitDecisionReconcilesConcurrentCASWinner`, which simulates a registry transition becoming durable while its caller receives a conflict response. The coordinator must reload and verify the durable winner rather than incorrectly reporting that the commit decision failed.
