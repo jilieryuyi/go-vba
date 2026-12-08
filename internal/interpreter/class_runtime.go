@@ -727,10 +727,20 @@ func sameTypeReference(left, right *ast.TypeReference) bool {
 	if left == nil || right == nil {
 		return left == nil && right == nil
 	}
-	return strings.EqualFold(left.Name, right.Name) &&
-		left.IsObject == right.IsObject &&
-		left.IsVariant == right.IsVariant &&
-		sameExpression(left.FixedLength, right.FixedLength)
+	if !strings.EqualFold(left.Name, right.Name) ||
+		!strings.EqualFold(left.ModuleName, right.ModuleName) ||
+		left.IsObject != right.IsObject ||
+		left.IsVariant != right.IsVariant ||
+		!sameExpression(left.FixedLength, right.FixedLength) ||
+		len(left.ProjectAliases) != len(right.ProjectAliases) {
+		return false
+	}
+	for i := range left.ProjectAliases {
+		if !strings.EqualFold(left.ProjectAliases[i], right.ProjectAliases[i]) {
+			return false
+		}
+	}
+	return true
 }
 
 func sameArrayBounds(left, right []*ast.ArrayBound) bool {
