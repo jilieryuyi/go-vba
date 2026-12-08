@@ -73,3 +73,7 @@ Date: 2026-12-09
 - [x] Add deterministic regression coverage proving concurrent WriteBack calls perform at most one host publication.
 - [x] Document that callbacks run under the lifecycle lock and must not re-enter the same set; Cell editing must finish before WriteBack begins.
 - [ ] Extend concurrency tests to WriteBack versus Discard/RetryCompensation and run the race detector on a functioning runner.
+
+- [x] Add deterministic WriteBack-versus-Discard serialization coverage.
+- [x] Add deterministic concurrent RetryCompensation coverage proving a pending restoration is published only once.
+- [ ] Define and test cross-set synchronization for adapters that expose the same caller storage through distinct Reference wrappers; the per-set mutex does not provide this guarantee.
