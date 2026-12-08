@@ -266,7 +266,7 @@ func TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain(t *testing.T) {
 		member := &library.Types[0].Members[i]
 		symbol := &semantic.Symbol{Name: member.Name, Kind: semantic.ExternalMemberSymbol, ExternalLibrary: library, ExternalType: &library.Types[0], ExternalMember: member}
 		if err := ctx.RegisterExternalMemberBinding(symbol); err != nil {
-			t.Fatalf("register indexed Property %s: %v", member.InvokeKind, err)
+			t.Fatalf("register indexed Property %v: %v", member.InvokeKind, err)
 		}
 	}
 
