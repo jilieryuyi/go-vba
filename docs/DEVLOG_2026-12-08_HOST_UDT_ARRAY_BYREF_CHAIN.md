@@ -50,3 +50,10 @@ Added `TestIndexedExternalPropertyUDTNestedFieldByRefAliasChain` to cover a dist
 The test asserts two explicit receiver/Get evaluations, two write-through Property Puts for the two ByRef assignments, and a final nested scalar value of 6. The expected value follows the existing duplicate-alias semantics: starting at 2, the first assignment stores 3, then both aliases observe 3 and the second assignment stores 6.
 
 During review, the multidimensional Host/UDT test's expected value was also corrected from 8 to 6. No test-pass claim is made until Actions runs actual test steps.
+
+
+## Indexed Property Put failure during nested UDT ByRef write-back
+
+Added `TestIndexedExternalPropertyUDTByRefPutFailureRespectsResumeNext`. It uses the same Automation indexed Property Get → UDT → nested scalar ByRef chain, but makes the matching Property Put return a structured Host error.
+
+The regression checks that the error number reaches VBA's `Err.Number`, `On Error Resume Next` continues to the next statement, the failed Put is not retried, the original stored UDT remains unchanged, and interpreter execution/call stacks are restored. The test is committed but not yet claimed as passing; actual runner execution is still required.
