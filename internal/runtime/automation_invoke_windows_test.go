@@ -1172,6 +1172,16 @@ func TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS
 		if got := *(*int32)(unsafe.Pointer(dispparams.rgdispidNamedArgs)); got != 42 {
 			t.Fatalf("native named DISPID=%d want=42", got)
 		}
+		wantValues := []int32{30, 20, 10}
+		for i, want := range wantValues {
+			argument := (*nativeVARIANTARGLayout)(unsafe.Pointer(dispparams.rgvarg + uintptr(i)*unsafe.Sizeof(nativeVARIANTARGLayout{})))
+			if AutomationVARTYPE(argument.vt) != AutomationVTI4 {
+				t.Fatalf("native rgvarg[%d] VARTYPE=%#x want VT_I4", i, argument.vt)
+			}
+			if got := int32(binary.LittleEndian.Uint32(argument.unionBytes()[:4])); got != want {
+				t.Fatalf("native rgvarg[%d]=%d want=%d", i, got, want)
+			}
+		}
 		exception := (*nativeEXCEPINFOLayout)(unsafe.Pointer(args[7]))
 		exception.scode = int32(uint32(0x80020005))
 		exception.bstrSource = allocate("Fixture.Dispatch")
@@ -1203,7 +1213,7 @@ func TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS
 		detail.PropertyValue || detail.Direction != "" {
 		t.Fatalf("native puArgErr detail=%#v; want raw index %d mapped to positional second argument", detail, rawIndex)
 	}
-	if got, want := FormatAutomationArgumentError(invokeErr), "raw rgvarg index 1 (parameter \\"second\\")"; got != want {
+	if got, want := FormatAutomationArgumentError(invokeErr), `raw rgvarg index 1 (parameter "second")`; got != want {
 		t.Fatalf("native argument diagnostic=%q want=%q", got, want)
 	}
 	if err := scope.Close(); err != nil { t.Fatalf("close native Invoke scope: %v", err) }
