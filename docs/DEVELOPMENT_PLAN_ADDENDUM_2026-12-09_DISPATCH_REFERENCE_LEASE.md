@@ -31,3 +31,14 @@ Date: 2026-12-09
 - [x] Validate all captured revisions under the batch lease before the first write.
 - [x] Restore attempted writes in reverse order under the same lease and retain failed compensation for retry.
 - [ ] Define coordinated multi-domain transactions for references spanning multiple Environments or Host storage domains.
+
+
+## Cross-domain ByRef transaction coordination — lock-order groundwork
+
+- [x] Define an optional process-local stable total-order key for batch storage domains.
+- [x] Assign unique monotonic order keys to interpreter Environments and expose them through Environment DispatchReferences.
+- [ ] Group staged bindings by storage domain and acquire all batch leases in ascending order, releasing in reverse order on every path.
+- [ ] Revalidate every captured revision after all leases are held and before the first write.
+- [ ] Compensate writes across domains in global reverse publication order and retain retryable failures.
+- [ ] Define panic, partial-acquisition, close-error, duplicate-key, and unsupported-provider behavior.
+- [ ] Add deterministic multi-domain deadlock/race/fault-injection tests and run them on functioning Go 1.23 Linux/Windows runners.
