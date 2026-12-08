@@ -6278,6 +6278,6 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add Property Get/Let/Set regressions for nested Optional Variant ByRef mutation followed by a raised error.
 - [x] Assert omitted-default local storage and explicitly supplied caller aliasing independently for all three accessor kinds.
 - [x] Assert caller Resume Next, Err metadata, and procedure-frame restoration.
-- [ ] Add an intermediate procedure with an active error handler to the nested ByRef failure matrix.
+- [x] Add an intermediate procedure with an active error handler to the nested ByRef failure matrix.
 - [ ] Run focused accessor tests and full Go 1.23 Linux/Windows suites on a functioning runner.
 - [ ] Confirm the covered error/storage semantics against Microsoft VBA.
