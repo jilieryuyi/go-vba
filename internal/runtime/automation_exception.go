@@ -118,6 +118,40 @@ func IsAutomationArgumentError(err error) (uint32, bool) {
 	return automationError.Info.ArgumentIndex, automationError.Info.HasArgumentIndex
 }
 
+// AutomationArgumentErrorDetail associates puArgErr's raw rgvarg index
+// with the argument slot that was actually sent to IDispatch::Invoke. The
+// index is not a source-order or one-based formal-parameter position.
+type AutomationArgumentErrorDetail struct {
+	RawIndex       uint32
+	Name           string
+	Named          bool
+	PropertyValue  bool
+	Direction      string
+	Optional       bool
+}
+
+// ResolveAutomationArgumentError resolves the raw puArgErr index against the
+// exact DISPPARAMS argument order. It returns an error for an out-of-range
+// index rather than guessing a source parameter from a reordered argument list.
+func ResolveAutomationArgumentError(err error, parameters AutomationDispatchParameters) (AutomationArgumentErrorDetail, bool, error) {
+	index, present := IsAutomationArgumentError(err)
+	if !present {
+		return AutomationArgumentErrorDetail{}, false, nil
+	}
+	if uint64(index) >= uint64(len(parameters.Arguments)) {
+		return AutomationArgumentErrorDetail{}, true, fmt.Errorf("Automation puArgErr raw rgvarg index %d is outside %d supplied arguments", index, len(parameters.Arguments))
+	}
+	argument := parameters.Arguments[index]
+	return AutomationArgumentErrorDetail{
+		RawIndex: index,
+		Name: argument.Name,
+		Named: argument.Named,
+		PropertyValue: argument.IsPropertyValue,
+		Direction: argument.Direction,
+		Optional: argument.Optional,
+	}, true, nil
+}
+
 // FormatAutomationArgumentError formats the raw COM argument index without
 // claiming it is a one-based VBA formal-parameter position.
 func FormatAutomationArgumentError(err error) string {
