@@ -1577,3 +1577,98 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 	}
 }
 
+
+func TestEvaluationContextFrameAndLValueCleanupRequeueHostPhase(t *testing.T) {
+	t.Run("frame", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		root := NewEnvironment()
+		ctx.rootVariables = root
+		ctx.Variables = root
+		var order []string
+		owner := &lifecycleCleanupOwner{onRelease: func() error {
+			order = append(order, "frame-release")
+			ctx.retainPendingHostLeaseCleanup(func() error {
+				order = append(order, "host-retry")
+				return nil
+			})
+			return nil
+		}}
+		frame := NewChildEnvironment(root)
+		if err := frame.Declare("local", runtime.ObjectValue(owner), false); err != nil {
+			t.Fatal(err)
+		}
+		ctx.pendingFrameCleanup = append(ctx.pendingFrameCleanup, frame)
+
+		if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+			t.Fatalf("first Close error = %v, want Host cleanup pending", err)
+		}
+		if len(order) != 1 || order[0] != "frame-release" {
+			t.Fatalf("first cleanup order = %v, want only frame release", order)
+		}
+		if root.closed || ctx.closed || frame.closed {
+			t.Fatalf("first pass closed dependent scope: root=%v frame=%v context=%v", root.closed, frame.closed, ctx.closed)
+		}
+		if err := ctx.Close(); err != nil {
+			t.Fatalf("second Close: %v", err)
+		}
+		want := []string{"frame-release", "host-retry"}
+		if len(order) != len(want) {
+			t.Fatalf("final cleanup order = %v, want %v", order, want)
+		}
+		for i := range want {
+			if order[i] != want[i] {
+				t.Fatalf("final cleanup order = %v, want %v", order, want)
+			}
+		}
+		if !root.closed || !frame.closed || !ctx.closed {
+			t.Fatalf("final state root=%v frame=%v context=%v", root.closed, frame.closed, ctx.closed)
+		}
+	})
+
+	t.Run("persistent-lvalue", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		root := NewEnvironment()
+		ctx.rootVariables = root
+		ctx.Variables = root
+		var order []string
+		owner := &lifecycleCleanupOwner{onRelease: func() error {
+			order = append(order, "lvalue-release")
+			ctx.retainPendingHostLeaseCleanup(func() error {
+				order = append(order, "host-retry")
+				return nil
+			})
+			return nil
+		}}
+		owned, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+		if err != nil {
+			t.Fatalf("retain LValue snapshot: %v", err)
+		}
+		ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, owned)
+
+		if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+			t.Fatalf("first Close error = %v, want Host cleanup pending", err)
+		}
+		if len(order) != 1 || order[0] != "lvalue-release" {
+			t.Fatalf("first cleanup order = %v, want only LValue release", order)
+		}
+		if root.closed || ctx.closed || len(ctx.pendingHostLeaseCleanup) != 1 {
+			t.Fatalf("first pass state root=%v context=%v HostPending=%d", root.closed, ctx.closed, len(ctx.pendingHostLeaseCleanup))
+		}
+		if err := ctx.Close(); err != nil {
+			t.Fatalf("second Close: %v", err)
+		}
+		want := []string{"lvalue-release", "host-retry"}
+		if len(order) != len(want) {
+			t.Fatalf("final cleanup order = %v, want %v", order, want)
+		}
+		for i := range want {
+			if order[i] != want[i] {
+				t.Fatalf("final cleanup order = %v, want %v", order, want)
+			}
+		}
+		if !root.closed || !ctx.closed {
+			t.Fatalf("final state root=%v context=%v", root.closed, ctx.closed)
+		}
+	})
+}
+
