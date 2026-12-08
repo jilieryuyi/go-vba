@@ -219,6 +219,16 @@ func (c *EvaluationContext) Close() error {
 	c.pendingTransactionCleanup = prependContextCleanupRetries(remainingTransactions, c.pendingTransactionCleanup)
 	result = errors.Join(result, cleanupErr)
 
+	// These three cleanup classes protect external storage and adapter state
+	// that class termination and environment teardown may still depend on.
+	// A failed callback, or a callback that transfers fresh work into any
+	// pre-class queue, must stop this Close pass before Class_Terminate runs.
+	// The next Close retries the retained older work before touching objects.
+	if result != nil || len(c.pendingHostLeaseCleanup) > 0 ||
+		len(c.pendingEnumeratorCleanup) > 0 || len(c.pendingTransactionCleanup) > 0 {
+		return errors.Join(result, errors.New("Host cleanup obligations remain; class and environment teardown deferred until the next Close"))
+	}
+
 	// Snapshot the registry before invoking user code. Class_Terminate may
 	// explicitly release another instance, which mutates the live registry;
 	// iterating the snapshot prevents skipped entries or index invalidation.
