@@ -292,3 +292,12 @@
 - Commits: `56c721bc6f94185235628bdfb5d0d2b15e8a45e4` (implementation), `0d487d120bfc7a8d695032b7f57d578b9fd07438` (regression test), `d074ec6c83248c3e3d2fd2efc51a5ea2e1ee6791` (test formatting).
 - Latest Actions run `47967636224` failed before runner assignment; Linux and Windows jobs both have `runner_id=0` and no steps. No compile/test/race/vet result is available. No local Go execution was performed.
 - Review note: validation is intentionally repeated at write-back because the host reference may expire while the VBA handler is running.
+
+
+## Latest continuation — Automation event write-back result integrity
+
+- Hardened `writeBackAutomationEventArguments`: before snapshotting or touching any host reference, it now requires the returned argument slice length to equal the number of supplied event arguments that correspond to declared handler parameters (`min(len(source), len(parameters))`). This preserves the existing behavior of ignoring trailing host Optional arguments that were intentionally excluded from a shorter VBA handler while rejecting truncated internal results.
+- Added `TestAutomationEventWriteBackRejectsIncompleteResultsBeforeAccessingReferences`; verifies a result-count mismatch returns a diagnostic without reading or writing the host reference.
+- Commits: `7be163a03f98071ef65b68d398d3dde3457c2699` (implementation), `b43ca1a3b3ed3bc8c042362d6a71ed0fcddd7a32` (regression test).
+- Latest Actions run `47967951310` failed before runner allocation: Windows and Linux jobs both report `runner_id=0` and empty steps. No Go compile/test/race/vet commands ran; local execution is unavailable here.
+- Next: validate the exact argument-count contract against named/Optional/ParamArray host binding paths, then continue COM event parameter direction and alias write-back coverage.
