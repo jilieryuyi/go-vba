@@ -1,3 +1,13 @@
+## P10-3 continuation — deterministic cross-set storage-domain exclusion (2026-12-09)
+
+- Strengthened `TestAutomationDispatchReferenceDifferentSetsShareAdapterBatchDomainLock` in `internal/runtime/automation_dispatch_reference_test.go`.
+- The fake adapter now exposes separate acquisition-attempt and successful-acquisition signals. The test holds set one's shared-domain lease, waits until set two reaches the provider, and asserts set two neither acquires the domain nor completes during a bounded interval. Only after releasing set one may set two acquire the same domain.
+- Commits: `d9eb39c` (test change), `3f63f85` (time import).
+- This closes a determinism gap in the previous test: starting the second goroutine and immediately releasing the first lease did not prove the second goroutine had actually contended for the shared lock.
+- Validation pending; no test or race-detector result is claimed.
+
+---
+
 ## P10-3 continuation — WriteBack versus RetryCompensation serialization (2026-12-09)
 
 - Added `TestAutomationDispatchReferenceSetSerializesRetryAgainstWriteBackCompensation` in `internal/runtime/automation_dispatch_reference_test.go`.
