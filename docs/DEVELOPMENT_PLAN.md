@@ -5823,3 +5823,21 @@ The store guarantees durable storage of opaque bytes, not semantic serialization
 - [ ] Verify focused and full Go tests, race tests, vet, and Windows native CI on a runner with readable logs.
 
 This schema is a transport/recovery contract, not a claim that every VBA Variant or COM object can be serialized generically. Adapters must define stable encodings for their Host types and reacquire object references by durable identity after restart.
+
+
+## 2026-12-08 — Host mutation state conditions and conflict-aware recovery planning
+
+- [x] Add mandatory ExpectedBefore and ExpectedAfter state conditions to every mutation.
+- [x] Represent absent Host state explicitly; validate SHA-256 digests for present values.
+- [x] Provide a helper for hashing adapter-canonical state bytes.
+- [x] Classify fresh Host observations as Apply, AlreadyApplied, or Conflict without mutating the Host.
+- [x] Build an ordered recovery plan only when every mutation has an observation and every observation is either the expected before-state or after-state.
+- [x] Reject the entire recovery plan on a conflict or missing observation; do not return an applicable prefix.
+- [x] Require before/after conditions to differ so a no-op invocation cannot be misclassified as already applied based on an indistinguishable state.
+- [x] Add tests for before/after/external state, absent properties, malformed digests, missing conditions, and all-or-nothing planning.
+- [ ] Define adapter-level canonical state encoding and ensure snapshots include all semantically relevant fields.
+- [ ] Persist per-mutation apply receipts / idempotency markers for side-effecting Invoke operations whose effects are not represented by a stable state digest.
+- [ ] Integrate observation and plan execution with the recovery coordinator, including a durable per-mutation progress journal.
+- [ ] Execute focused/full tests, race tests, vet, and Windows native CI with readable diagnostics.
+
+The current planner is deliberately read-only. It does not apply mutations and does not itself guarantee atomic multi-mutation publication. Adapters must acquire fresh observations, persist progress, and provide idempotent mutation application before the recovery coordinator can safely execute a plan.
