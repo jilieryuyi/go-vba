@@ -2343,3 +2343,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - API commit: `8cf9051f1d60df39e2d39a2cbf4ba6fe3de05f7c`; tests commit: `077298d5d049e3d7ebd50b2e5b442111c72152e2`; devlog commit: `f40e1d1d23089a881a4d5de97518960563f6a04e`.
 - Queue-order fix/test/devlog commits: `194d81fbe87b7d0dcd8259e2dff7a16cc8de0c60`, `13aadcb3f9930cc4928e7d5564b9642e30a9c8af`, `d2c380a6039a969c108eecbeb0118e3974bcc9c9`.
 - Validation remains pending actual Go 1.23 execution.
+
+
+## P10-3 continuation — recovery task IDs and lifecycle snapshots (2026-12-09)
+
+- Each retained Host ByRef restore now receives a monotonically increasing non-zero `uint64` task ID scoped to its class instance lifetime.
+- Added lifecycle states `pending`, `retrying`, and `failed`. Status reads and state transitions are synchronized; Host callbacks remain outside the recovery mutex.
+- Added internal `HostByRefCompensationTasks()` snapshots and exposed them through the public `HostByRefRecoveryManager` capability. Public package re-exports the task/status types and status constants.
+- Regression coverage checks generated non-zero IDs, distinct IDs, live retrying visibility, failed-vs-pending states under concurrent queue append, and public empty snapshots.
+- Devlog: `docs/DEVLOG_2026-12-09_BYREF_TASK_ID_AND_STATE.md`.
+- Interpreter implementation commit: `acb7ad4eedba70d6c71f3a2e30a638aa3b6aa3fd`; status synchronization fix: `db3f617aae8bf20d7c8922a389583b92cb31d126`; public API commit: `ae4a3ca1c510192707005f3ff9ee2ddbc72ed847`; internal tests: `f9aeafee89a65229c06238586725995a66e0155c`; public tests: `72b4d534e91d7b8125637460e4bb4c5842e46c0c`; devlog: `c21b3e20943ec5debbbc1476eefbea7dbbd9ecf5`.
+- IDs are not durable across process restarts. Opaque Host references are not serializable; persistence requires a separate stable Host resource/restore protocol.
+- Validation remains pending functioning Go 1.23 CI execution.
