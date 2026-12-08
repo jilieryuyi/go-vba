@@ -229,3 +229,15 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 
 - Workflow run `48126916159` for test commit `848cf15df8990b41f908167b286361f8ed1f8d81` reports both Go 1.23 jobs failed.
 - Both job records returned `steps=null` and `logs_url=null`; there is no compiler or test output to diagnose. This is not a passing verification and does not establish a source-level failure.
+
+
+## P10-11 — Context-level recovery queue aggregation
+
+- Added `HostByRefContextRecoveryStats` and `EvaluationContext.HostByRefRecoveryStats()` to aggregate queue counters across currently registered class instances.
+- Reports registered instance count, instances with pending recovery, and summed per-instance counters. Does not execute callbacks or mutate ownership.
+- Public `govba` package exports the aggregate stats type.
+- Context registry keeps instances whose disposal fails; those queues remain discoverable for a later `Close` retry. Successfully disposed instances are unregistered and disappear from aggregate counts.
+- Context lifecycle is not concurrency-safe; aggregate reads must be coordinated with execution and `Close`.
+- Test: `TestEvaluationContextAggregatesHostByRefRecoveryQueues`.
+- Commits: `b2b4aa9`, `4c8b040`, `68c8329`, `36de09b`.
+- CI run `48127787016` was queued at initial inspection; final result pending.
