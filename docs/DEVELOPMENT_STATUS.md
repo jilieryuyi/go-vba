@@ -1,3 +1,15 @@
+## 2026-12-08 continuation — IMPLTYPEFLAG_FDEFAULT fallback
+
+- Hardened CoClass default-interface discovery. When the convenience `DefaultInterfaceRef` and legacy `DefaultInterface` fields are absent, semantic lookup now consults `ImplementedInterfaces` and uses its unique `Default` relationship (the normalized `IMPLTYPEFLAG_FDEFAULT` source).
+- This supports normalized Type Library snapshots assembled directly by providers, not only snapshots produced by the importer that projects the convenience fields.
+- Qualified references found in the implemented-interface relationship still use exact Type Library identity lookup; local references resolve within the CoClass library.
+- Missing or multiple default-interface declarations now produce explicit errors rather than silently searching the CoClass itself.
+- Implementation: `dbe8e3752699124bc1508652012424d0de140a83`.
+- Regression test: `f64b5a46a15a7ce900ecc65e2424fa424be2b33d`.
+- [ ] Run gofmt, focused semantic tests, full `go test ./...`, race, vet, and Windows/amd64 Automation validation. No test pass is claimed until CI executes test steps.
+
+---
+
 ## 2026-12-08 continuation — duplicate Property accessor detection
 
 - Fixed a semantic-analysis gap where repeated Property Get/Let/Set declarations silently overwrote the earlier accessor in the per-property signature group.
