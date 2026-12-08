@@ -341,6 +341,9 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingCloneCleanup = prependContextCleanupRetries(remainingClones, c.pendingCloneCleanup)
 	result = errors.Join(result, cleanupErr)
+	if len(c.pendingHostLeaseCleanup)+len(c.pendingEnumeratorCleanup)+len(c.pendingTransactionCleanup)+len(c.pendingCloneCleanup) > 0 {
+		return errors.Join(result, ErrHostCleanupPending)
+	}
 
 	// Host member argument/result temporaries are normally released at the
 	// invocation boundary. If a Release failed (including while a Host callback
@@ -355,6 +358,9 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingVariantCleanup = prependContextCleanupRetries(remainingVariants, c.pendingVariantCleanup)
 	result = errors.Join(result, cleanupErr)
+	if len(c.pendingHostLeaseCleanup)+len(c.pendingEnumeratorCleanup)+len(c.pendingTransactionCleanup)+len(c.pendingCloneCleanup)+len(c.pendingVariantCleanup) > 0 {
+		return errors.Join(result, ErrHostCleanupPending)
+	}
 
 	// Procedure activations normally close during invocation unwind. If a
 	// host Release failed while a Go panic was propagating, the activation is
@@ -372,6 +378,9 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingFrameCleanup = prependContextCleanupRetries(remainingFrames, c.pendingFrameCleanup)
 	result = errors.Join(result, cleanupErr)
+	if len(c.pendingHostLeaseCleanup)+len(c.pendingEnumeratorCleanup)+len(c.pendingTransactionCleanup)+len(c.pendingCloneCleanup)+len(c.pendingVariantCleanup)+len(c.pendingFrameCleanup) > 0 {
+		return errors.Join(result, ErrHostCleanupPending)
+	}
 
 	// Pending procedure activations are closed before persistent l-value
 	// snapshots: a retained activation may still own a ByRef proxy that refers
@@ -386,6 +395,9 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingLValueCleanup = prependContextCleanupRetries(remainingLValues, c.pendingLValueCleanup)
 	result = errors.Join(result, cleanupErr)
+	if c.hasPendingCleanupObligations() {
+		return errors.Join(result, ErrHostCleanupPending)
+	}
 
 	// Do not reset Static storage if an earlier cleanup callback handed
 	// fresh work to the context. That work may still depend on Static cells.
