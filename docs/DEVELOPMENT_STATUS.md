@@ -1,3 +1,12 @@
+## 2026-12-08 continuation — Whole-statement Erase preflight
+
+- Refactored `EvaluationContext.executeErase` in `internal/interpreter/arrays.go`: it now resolves every target, rejects duplicate cells, reads each current value, and verifies every target is an array before calling `EraseArray` or staging any replacement.
+- Added `TestMultiTargetEraseValidatesAllTargetsBeforeChangingAnyArray` in `internal/interpreter/erase_statement_preflight_test.go`. It passes an object array followed by a scalar, verifies the statement fails without changing the earlier array bounds or object-reference counters, and checks reference balance at context close.
+- Commits: `2f3dc1a2` (runtime change), `46b8d1aa` (regression test).
+- Validation remains pending until a runner actually executes the tests.
+
+---
+
 ## 2026-12-08 continuation — Whole-statement ReDim preflight
 
 - Reworked `EvaluationContext.executeReDim` in `internal/interpreter/arrays.go` into two phases: resolve and validate every target (including duplicate identity, fixed-size status, array kind, declared rank, and all dimension node shapes) before evaluating any bound; then evaluate bounds, stage normalized replacement arrays, and use the existing commit/rollback phase.
