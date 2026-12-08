@@ -16938,3 +16938,13 @@ CI follow-up: Actions run `47687950206` for main head `772a8ed8` completed with 
 - Added regression tests for named `Item(Index:=2)` reads, legacy property fallback, and unsupported legacy getter arguments.
 - Commits: `1d289691` (API), `5caa1f25` (tests), `43f455b4` (legacy capability fixture), `c192901c` (correct runtime argument protocol), `f32aa23b` (test contract).
 - Validation remains pending; GitHub Actions has not yet produced an executable job result. Do not claim gofmt/build/tests passed.
+
+
+## 2026-12-08 continuation — ByRef references cross the public Host API
+
+- Added optional `Reference HostArgumentReference` to public `CallArgument`. Existing callers that initialize only `Name` and `Value` remain source-compatible.
+- `publicCallArguments` now exposes interpreter-owned ByRef slots to public Host implementations; `internalPublicArguments` maps the returned public reference back to the same interpreter storage. Added `internalHostArgumentReference` for the interpreter-to-public direction.
+- Parameterized Property Get now also exposes its getter argument reference to the optional `HostMemberReaderWithNamedArguments` implementation and preserves the original runtime reference on return.
+- Tests cover public/internal reference round-trip writes and reference retention for parameterized Property Get.
+- Commits: `aac43238` (API/conversion), `16a80045` (round-trip tests), `c4395b51` (getter bridge), `dddc5ea6` (getter reference test).
+- Remaining gap: optional reference capabilities such as identity, leases, versioned writes, and transaction descriptors are not yet surfaced by the new generic wrapper; end-to-end execution and Go validation remain pending.
