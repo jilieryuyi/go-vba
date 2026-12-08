@@ -17878,3 +17878,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Code commits: `fde649d` (initial parity comparison), `4beb4c2` (source-metadata-independent AST comparison), `63099e3` and `377f636` (regression coverage).
 - CI run #16508 (ID 48057419662) for code commit `4beb4c2` completed with both Go 1.23 jobs failed; GitHub exposed no job steps or logs (`steps=null`, `logs_url=null`). The final regression commit `377f636` has no associated push run returned yet. No compile/test pass is claimed; local Go execution remains unavailable because GitHub clone DNS resolution failed.
 - Current plan checklist after this batch: 1914/3057 (62.61%). This is registered-task completion only, not VBA or Office compatibility.
+
+- Final verification refresh: Actions run #16509 for regression commit `377f636` and run #16510 for plan commit `814b7ab` both failed before exposing job steps or logs (`steps=null`, `logs_url=null`) on both Go 1.23 jobs. This is inconclusive infrastructure/runner evidence; no compile/test pass or source-level failure can be established.
