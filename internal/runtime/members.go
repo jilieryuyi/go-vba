@@ -3,12 +3,12 @@ package runtime
 import "errors"
 
 // HostObjectIdentity is an optional extension for Host objects whose Go
-// representation is not comparable (for example, map- or slice-backed
-// adapters). The returned identifier must be non-empty, stable for the lifetime
-// of the object, and unique across distinct live object instances in the
-// interpreter process. It is used only to identify member storage locations;
-// adapters must not reuse an identifier while an earlier object may still be
-// referenced by VBA code.
+// representation cannot provide an unambiguous pointer identity (for example,
+// map-, slice-, value-, or zero-sized adapters). The returned identifier must
+// be non-empty, stable for the lifetime of the object, and unique across
+// distinct live object instances in the interpreter process. It is used only
+// to identify member storage locations; adapters must not reuse an identifier
+// while an earlier object may still be referenced by VBA code.
 type HostObjectIdentity interface {
 	HostObjectIdentity() string
 }
