@@ -3362,3 +3362,52 @@ func TestRegisteredExternalMultiNamedIndexedPropertyByRefAliasesShareStorage(t *
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
 }
+
+
+func TestHostDefaultMemberInvocationForwardsMemberPropertyByRefReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceModule := &ast.Module{
+		Name: "DefaultMemberPropertyArgumentSource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "stored", Type: longType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: longType, Body: parseStatementsForContext("Value = stored"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: longType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("stored = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceModule); err != nil { t.Fatalf("register source class: %v", err) }
+	source, err := ctx.Evaluate(parseExpressionForContext("New DefaultMemberPropertyArgumentSource"))
+	if err != nil { t.Fatalf("create source object: %v", err) }
+	if err := ctx.DeclareVariable("source", source); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("source.Value = 4")); err != nil { t.Fatalf("initialize source property: %v", err) }
+
+	host := &defaultMemberLValueHost{value: runtime.Long(91)}
+	if err := ctx.DeclareVariable("obj", runtime.ObjectValue(host)); err != nil { t.Fatal(err) }
+	if err := ctx.DeclareVariable("result", runtime.Empty()); err != nil { t.Fatal(err) }
+	if err := ctx.Execute(parseStatementsForContext("result = obj(source.Value)")); err != nil {
+		t.Fatalf("invoke default member with member-property ByRef argument: %v", err)
+	}
+	if len(host.namedIndices) != 1 || host.namedIndices[0].Reference == nil {
+		t.Fatalf("default member did not receive a live member-property reference: %#v", host.namedIndices)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("source.Value"))
+	if err != nil { t.Fatalf("read source property after Host ByRef write: %v", err) }
+	if got, valueErr := value.Int64(); valueErr != nil || got != 5 {
+		t.Fatalf("source.Value after Host ByRef write = %v (%v), want 5", value, valueErr)
+	}
+	result, err := ctx.Resolve("result")
+	if err != nil { t.Fatal(err) }
+	if got, valueErr := result.Int64(); valueErr != nil || got != 91 {
+		t.Fatalf("default member result = %v (%v), want 91", result, valueErr)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(host.value); err != nil { t.Fatalf("close Host result: %v", err) }
+}
