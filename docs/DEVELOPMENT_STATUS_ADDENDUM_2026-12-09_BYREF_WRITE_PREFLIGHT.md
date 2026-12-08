@@ -83,3 +83,13 @@ A Const assignment is known to fail before mutating the cell. Previously, the ge
 - Important limitation: this is diagnostic preservation, not durable compensation. Failed Host reference restores are not yet retained in an instance-level retry queue; callers/adapters must reconcile the affected storage after a compensation failure. A future change should introduce an explicit writeback outcome/recovery contract before claiming automatic retry safety.
 
 - The failed run `48115104944` was manually re-queued with the failed-jobs rerun action. At the latest status check it was `queued`; no rerun result is available yet. This does not change the unverified test status.
+
+
+## Retryable Host class ByRef compensation
+
+- Added typed `HostByRefWritebackError` with multi-error unwrapping, failing argument index, and pending compensation count.
+- Failed restores are retained as original-value/reference pairs on the class instance. `RetryHostByRefCompensation` retries them in reverse-publication order; successful restores are removed and failed restores remain pending.
+- `PendingHostByRefCompensations` exposes queue size without invoking Host callbacks. Recovery callbacks execute outside the recovery mutex, and concurrent retry passes are rejected.
+- Added an end-to-end regression proving a one-time restore failure is retained and later successfully retried.
+- This remains in-memory, best-effort recovery. It is not durable across process termination and does not make multi-target Host publication atomic.
+- CI validation is pending an allocated Go 1.23 runner with usable test logs.
