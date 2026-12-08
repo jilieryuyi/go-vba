@@ -34,3 +34,10 @@ Added `TestHostDefaultMemberNestedUDTByRefTracksParentReplacementThroughProcedur
 This extends the parent-storage-path regression across an additional procedure activation boundary. It remains a committed test, not a validated behavior claim, until the Go test suite runs.
 
 Commit: `417e97a56304651f7ea18410b6c4e69008eaa29a`.
+
+
+## Array-element forwarding through procedure activation
+
+Added `TestHostDefaultMemberNestedUDTArrayElementTracksParentReplacementThroughProcedure`. The caller passes `root.Child.Values(0)` ByRef into a VBA procedure. The procedure forwards the parameter to Host; while Host dispatch is active, it replaces `root.Child` and writes through the received reference. The test checks that the replacement child's array element becomes 101 and that the Host result 103 is assigned.
+
+Commit: `ce779be4bd2dabd1d56f23289892f823fa0cc16c`.
