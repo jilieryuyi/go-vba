@@ -151,6 +151,21 @@ func (v *variable) currentDispatchRevision() (uint64, error) {
 	return v.revisionCounter().Load(), nil
 }
 
+
+// publishStagedAliasSnapshot mirrors a host ByRef group's staged value into a
+// parameter cell. A cell whose assignValue initiated the write has already
+// advanced its revision; every other alias must advance its own revision when
+// its observable snapshot changes.
+func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevision bool) {
+	if v == nil {
+		return
+	}
+	v.value = value.Clone()
+	if advanceRevision {
+		v.revisionCounter().Add(1)
+	}
+}
+
 func (v *variable) currentValue() (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
