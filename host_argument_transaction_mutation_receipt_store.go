@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -284,7 +285,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 }
 
 func syncHostArgumentTransactionReceiptDirectory(root string) error {
-	if runtimeGOOSWindows() {
+	if runtime.GOOS == "windows" {
 		return nil
 	}
 	dir, err := os.Open(root)
