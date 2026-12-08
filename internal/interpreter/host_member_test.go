@@ -3601,6 +3601,50 @@ func TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue(t *testing
 }
 
 
+func TestIndexedPropertyAccessorMismatchPreflightDoesNotEvaluateIndex(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	sourceModule := &ast.Module{
+		Name: "MismatchedIndexedPropertySource",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "row", Type: longType, Passing: ast.ByVal}},
+				ReturnType: longType, Body: parseStatementsForContext("Item = row"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyLetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "column", Type: longType, Passing: ast.ByVal},
+					{Name: "newValue", Type: longType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sourceModule); err != nil {
+		t.Fatalf("register mismatched indexed property class: %v", err)
+	}
+	source, err := ctx.Evaluate(parseExpressionForContext("New MismatchedIndexedPropertySource"))
+	if err != nil {
+		t.Fatalf("create indexed property object: %v", err)
+	}
+	if err := ctx.DeclareVariable("source", source); err != nil {
+		t.Fatal(err)
+	}
+
+	// Division by zero proves the index expression was not evaluated. The
+	// declaration mismatch must be reported first during LValue preflight.
+	err = ctx.Execute(parseStatementsForContext("source.Item(1 / 0) = 10"))
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("mismatched accessor family error = %v, want ErrUnsupportedArgument before index evaluation", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
 func TestValidateIndexedPropertyAccessorSignatures(t *testing.T) {
 	makeParameter := func(name, typeName string, passing ast.PassingMode, optional bool) *ast.Parameter {
 		return &ast.Parameter{Name: name, Type: &ast.TypeReference{Name: typeName}, Passing: passing, Optional: optional}
