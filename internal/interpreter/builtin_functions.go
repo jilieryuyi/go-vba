@@ -74,6 +74,7 @@ func (c *EvaluationContext) registerBuiltInFunctions() error {
 		},
 		"IIf": builtinIIf,
 		"Choose": builtinChoose,
+		"Switch": builtinSwitch,
 		"IsArray": func(args []runtime.Variant) (runtime.Variant, error) {
 			if err := requireBuiltinArity("IsArray", args, 1, 1); err != nil {
 				return runtime.Variant{}, err
@@ -215,6 +216,29 @@ func (c *EvaluationContext) evaluateBuiltinFunction(name string, arguments []*as
 	return value, true, err
 }
 
+
+// builtinSwitch implements VBA Switch(test1, value1, test2, value2, ...).
+// The call evaluator eagerly evaluates the complete argument list in source
+// order before dispatch, so even later tests and values can raise errors.
+func builtinSwitch(arguments []runtime.Variant) (runtime.Variant, error) {
+	if len(arguments) < 2 || len(arguments)%2 != 0 {
+		return runtime.Variant{}, fmt.Errorf("%w: Switch expects test/value pairs, got %d arguments", ErrUnsupportedArgument, len(arguments))
+	}
+	for i := 0; i < len(arguments); i += 2 {
+		condition, err := runtime.Convert(arguments[i], runtime.BooleanKind)
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("Switch test %d: %w", i/2+1, err)
+		}
+		matched, err := condition.Bool()
+		if err != nil {
+			return runtime.Variant{}, fmt.Errorf("Switch test %d: %w", i/2+1, err)
+		}
+		if matched {
+			return arguments[i+1].Clone(), nil
+		}
+	}
+	return runtime.Null(), nil
+}
 
 // builtinChoose implements VBA Choose(index, choice-1, ...). The call
 // evaluator eagerly evaluates every argument before dispatching this function,
