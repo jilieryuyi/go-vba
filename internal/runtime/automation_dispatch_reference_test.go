@@ -1039,3 +1039,66 @@ func TestAutomationDispatchReferenceSetRejectsVersionedLeaseWithoutLockedRevisio
 		t.Fatalf("caller storage = %d, want unchanged value 6", got)
 	}
 }
+
+
+// snapshotOnlyLeaseDispatchReference intentionally implements the atomic
+// snapshot capability without the separate DispatchReferenceVersion method.
+type snapshotOnlyLeaseDispatchReference struct {
+	identity string
+	value Variant
+	revision uint64
+	writes int
+	closes int
+}
+
+type snapshotOnlyLeaseDispatchReferenceLease struct {
+	reference *snapshotOnlyLeaseDispatchReference
+}
+
+func (r *snapshotOnlyLeaseDispatchReference) Read() (Variant, error) {
+	return r.value.Clone(), nil
+}
+func (r *snapshotOnlyLeaseDispatchReference) Write(value Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	r.revision++
+	return nil
+}
+func (r *snapshotOnlyLeaseDispatchReference) DispatchReferenceIdentity() any {
+	return r.identity
+}
+func (r *snapshotOnlyLeaseDispatchReference) ReadDispatchReferenceSnapshot() (Variant, uint64, error) {
+	return r.value.Clone(), r.revision, nil
+}
+func (r *snapshotOnlyLeaseDispatchReference) BeginDispatchReferenceWrite() (DispatchReferenceWriteLease, error) {
+	return &snapshotOnlyLeaseDispatchReferenceLease{reference:r}, nil
+}
+func (l *snapshotOnlyLeaseDispatchReferenceLease) DispatchReferenceVersion() (uint64, error) {
+	return l.reference.revision, nil
+}
+func (l *snapshotOnlyLeaseDispatchReferenceLease) WriteDispatchReference(value Variant) error {
+	return l.reference.Write(value)
+}
+func (l *snapshotOnlyLeaseDispatchReferenceLease) Close() error {
+	l.reference.closes++
+	return nil
+}
+
+func TestAutomationDispatchReferenceSetSupportsSnapshotOnlyRevisionLease(t *testing.T) {
+	reference := &snapshotOnlyLeaseDispatchReference{
+		identity:"snapshot-only", value:Long(12), revision:7,
+	}
+	set, err := BindAutomationDispatchReferences(
+		[]DispatchArgument{{Name:"value", ByReference:true, Reference:reference}},
+		[]AutomationVARTYPE{AutomationVTI4},
+	)
+	if err != nil { t.Fatal(err) }
+	if err := set.ByArgument[0].Cell.Write(AutomationValue{VARTYPE:AutomationVTI4, Value:int32(24)}); err != nil { t.Fatal(err) }
+	if err := set.WriteBack(); err != nil { t.Fatalf("WriteBack with snapshot-only provider: %v", err) }
+	if got, _ := reference.value.Int64(); got != 24 {
+		t.Fatalf("caller value = %d, want 24", got)
+	}
+	if reference.writes != 1 || reference.closes != 1 {
+		t.Fatalf("writes/closes = (%d, %d), want (1, 1)", reference.writes, reference.closes)
+	}
+}
