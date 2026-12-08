@@ -1,3 +1,15 @@
+## 2026-12-09 continuation — Environment dispatch Revision / Snapshot
+
+- Added a monotonic atomic dispatch revision to each interpreter variable storage cell. The revision advances after assignment validation and before invoking storage/proxy callbacks, conservatively invalidating earlier snapshots even when a callback reports an error after a possible partial mutation.
+- Environment-backed DispatchReference now implements Runtime's `DispatchReferenceSnapshot` and `DispatchReferenceVersion` capabilities. Snapshot reads pair the current Variant with the revision while holding the Environment dispatch lifecycle read lock.
+- Dispatch write leases now take the exclusive dispatch lifecycle lock, serialize other DispatchReference reads/writes for that Environment, and expose the locked revision through `DispatchReferenceWriteLeaseVersion`. Runtime's existing WriteBack path can therefore compare the bind-time revision again after acquiring the lease and before publishing.
+- Added tests for value/revision progression, stale Automation ByRef WriteBack rejection, and revision visibility from inside the lease.
+- Scope remains explicit: the Environment is not generally concurrency-safe. Ordinary non-dispatch operations must not race with one another; the exclusive lock serializes dispatch-reference operations and coordinates them with Close.
+- Implementation commits: `f600058`, `3058629`; tests: `110130a`.
+- Go formatting, focused tests, race tests, and Windows native Automation remain unverified.
+
+---
+
 ## 2026-12-09 continuation — Environment DispatchReference write lease
 
 - Connected the interpreter Environment reference adapter to Runtime's optional `DispatchReferenceWriteLeaseProvider` contract.
