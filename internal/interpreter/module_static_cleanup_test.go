@@ -400,3 +400,54 @@ func TestProcedureStaticEnvironmentRejectsExpiredOwnersWithoutPublishing(t *test
 		}
 	})
 }
+
+func TestResetAllModuleStaticLocalsClosesEnvironmentsInStableRegistryOrder(t *testing.T) {
+	state := &orderedCleanupState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	newStatic := func(id string) *Environment {
+		environment := NewEnvironment()
+		if err := environment.Declare("resource", runtime.ObjectValue(&orderedCleanupObject{
+			state: state,
+			id:    id,
+		}), false); err != nil {
+			t.Fatalf("declare Static resource %s: %v", id, err)
+		}
+		return environment
+	}
+
+	// Insert module names and Static keys in reverse order. ResetAll must
+	// close modules lexically, then each module's Static keys lexically.
+	moduleB := &moduleRuntime{
+		module: &ast.Module{Name: "B"},
+		staticLocals: map[string]*Environment{
+			"z-last":  newStatic("B.z"),
+			"a-first": newStatic("B.a"),
+		},
+	}
+	moduleA := &moduleRuntime{
+		module: &ast.Module{Name: "A"},
+		staticLocals: map[string]*Environment{
+			"z-last":  newStatic("A.z"),
+			"a-first": newStatic("A.a"),
+		},
+	}
+	ctx.modules["b"] = moduleB
+	ctx.modules["a"] = moduleA
+
+	if err := ctx.ResetAllModuleStaticLocals(); err != nil {
+		t.Fatalf("ResetAllModuleStaticLocals: %v", err)
+	}
+	want := []string{"A.a", "A.z", "B.a", "B.z"}
+	if len(state.order) != len(want) {
+		t.Fatalf("Static Environment close order = %v, want %v", state.order, want)
+	}
+	for i := range want {
+		if state.order[i] != want[i] {
+			t.Fatalf("Static Environment close order = %v, want %v", state.order, want)
+		}
+	}
+	if len(moduleA.staticLocals) != 0 || len(moduleB.staticLocals) != 0 {
+		t.Fatalf("Static registries not emptied: A=%d B=%d", len(moduleA.staticLocals), len(moduleB.staticLocals))
+	}
+}
