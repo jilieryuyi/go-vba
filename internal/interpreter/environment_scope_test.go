@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -291,5 +292,62 @@ func TestParentEnvironmentCloseWaitsForChildScope(t *testing.T) {
 	}
 	if _, err := parent.Get("shared"); !errors.Is(err, ErrEnvironmentClosed) {
 		t.Fatalf("parent Get after final Close = %v, want ErrEnvironmentClosed", err)
+	}
+}
+
+
+func TestChildEnvironmentRegistrationRacesParentCloseWithoutOrphaningScope(t *testing.T) {
+	// Each iteration races the checked constructor against parent teardown.
+	// The shared dispatch lock makes the result linearizable: either the child
+	// is registered before Close inspects children, or construction observes
+	// the closed parent. There must be no successful unregistered child.
+	const iterations = 250
+	for i := 0; i < iterations; i++ {
+		parent := NewEnvironment()
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Add(2)
+
+		var child *Environment
+		var createErr error
+		var closeErr error
+		go func() {
+			defer wg.Done()
+			<-start
+			child, createErr = NewChildEnvironmentChecked(parent)
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			closeErr = parent.Close()
+		}()
+		close(start)
+		wg.Wait()
+
+		switch {
+		case createErr == nil:
+			if child == nil {
+				t.Fatalf("iteration %d: constructor succeeded with nil child", i)
+			}
+			if closeErr != nil && !errors.Is(closeErr, ErrEnvironmentCleanupPending) && !errors.Is(closeErr, ErrEnvironmentClosing) {
+				t.Fatalf("iteration %d: parent Close with registered child = %v", i, closeErr)
+			}
+			if err := child.Close(); err != nil {
+				t.Fatalf("iteration %d: close child: %v", i, err)
+			}
+		case errors.Is(createErr, ErrEnvironmentParentClosed):
+			if child != nil {
+				t.Fatalf("iteration %d: rejected constructor returned child", i)
+			}
+			if closeErr != nil && !errors.Is(closeErr, ErrEnvironmentClosing) {
+				t.Fatalf("iteration %d: parent Close after rejected child = %v", i, closeErr)
+			}
+		default:
+			t.Fatalf("iteration %d: unexpected child constructor result: child=%p err=%v", i, child, createErr)
+		}
+
+		if err := parent.Close(); err != nil {
+			t.Fatalf("iteration %d: final parent Close: %v", i, err)
+		}
 	}
 }
