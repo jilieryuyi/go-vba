@@ -3,8 +3,8 @@
 - Added a second concurrency regression test that continuously takes registry snapshots and reads counts while 128 goroutines register and unregister independent class instances.
 - The test checks snapshot integrity (no nil or duplicate entries) and verifies the registry is empty after all writers complete.
 - This test covers registry synchronization only. EvaluationContext execution and lifecycle operations remain single-threaded unless a separate API contract explicitly states otherwise; the registry mutex does not make the entire context concurrently executable or closable.
-- Commit: `90110c87`.
-- GitHub Actions is running for this commit; test and race-detector results are pending.
+- Commits: `90110c87`, `ed1c9afb`.
+- GitHub Actions runs for the recent commits were marked failed before any runner was assigned (runner_id=0, no steps executed, and log artifacts are unavailable). This is an infrastructure/diagnostics gap, not evidence that the Go tests passed or failed; rerun/runner access is required for verification.
 
 ## 2026-12-09 — Concurrent class-instance registry protection
 
