@@ -1509,7 +1509,6 @@ func TestWithEventsPublishesGenerationWhenAssignmentCommittedWithCleanupError(t 
 
 
 func TestDisposeDefersClassTerminateWhileWithEventsCommitIsActive(t *testing.T) {
-	var terminated atomic.Bool
 	instance := &classInstance{
 		class: &classDefinition{module: &ast.Module{Name: "DeferredTerminate"}},
 		initialized: true,
@@ -1523,9 +1522,6 @@ func TestDisposeDefersClassTerminateWhileWithEventsCommitIsActive(t *testing.T) 
 	}
 	if instance.terminationDone {
 		t.Fatal("Class_Terminate was marked done while commit was still active")
-	}
-	if terminated.Load() {
-		t.Fatal("Class_Terminate ran while commit was still active")
 	}
 	instance.withEventsMu.Lock()
 	instance.withEventsCommits = 0
