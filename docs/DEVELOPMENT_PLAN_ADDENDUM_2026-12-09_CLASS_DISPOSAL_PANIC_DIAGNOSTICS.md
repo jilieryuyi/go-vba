@@ -90,3 +90,10 @@ Regression commits: `f2bc32f8f396067370440f135aba4adc48bf7e51` (one-way cross-in
 Added `TestEvaluationContextCloseRejectsInstanceCreationDuringClassTerminate`. `EvaluationContext.Evaluate` checks `ensureOpen`, so construction attempted from a Class_Terminate callback while the context is closing is rejected with `ErrEvaluationContextClosed`. The test verifies the error remains discoverable through `ErrClassTerminateFailed`, no late instance enters the registry, the one-shot terminator is not replayed, and a subsequent Close completes teardown. This confirms the intended lifecycle boundary rather than assuming callbacks can extend the initial Close snapshot.
 
 Regression commits: `182e6e2aa214a90a1dcbc49b4cab1d8f752e901b` (initial scenario probe), `7e67bbac9d70cb0649859b90b62f9a9d4dcb613c` (corrected teardown-boundary regression).
+
+
+## Follow-up: Context.Close and retained class Host ByRef recovery
+
+Added `TestContextCloseRetainsClassTerminateByRefRecoveryForContextRetry`. During `Class_Terminate`, the active receiver publishes a Host ByRef restore obligation. The first restore attempt fails while Context.Close is disposing the instance; the instance remains registered and dependent context resources remain available. The test then uses the public `EvaluationContext.RetryHostByRefCompensations` API while the context is in retryable closing state, verifies the failed task remains observable, retries successfully, and finally completes Close. It asserts the original Class_Terminate callback is not replayed and the Host restore is attempted exactly twice (one failure, one success).
+
+Regression commits: `4eaba2f87b91ad165a69a5ff4d14829491b6612d` (initial scenario), `73e5711adb8d9b4a7ddf8220b2c35965057e7d76` (use the active termination receiver).
