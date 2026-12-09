@@ -100,3 +100,29 @@ Commits:
 Validation: the workflow lookup for the latest test commit returned no run.
 No passing CI result is available yet; run `gofmt`, `go test ./...`, and
 `go test -race ./...` on a functioning Go runner.
+
+
+## Follow-up — scoped Environment cell lookup
+
+The indexed class-array resolver no longer reads `Environment.values`
+directly. A new internal `Environment.localCell` lookup expresses the required
+semantics explicitly: resolve only a cell in the current scope, reject an
+expired scope, and never fall through to a lexical parent. The caller must
+hold the Environment lifetime lease while retaining the returned cell pointer;
+class array read/write paths satisfy this through their invocation lease.
+
+`arrayFieldCell` now uses this helper and preserves the class-field-specific
+unknown-variable error. A regression test verifies local-only lookup,
+non-inheritance, and rejection after Environment closure.
+
+Commits:
+
+- `a0506d54cce3166582ce4f1e0561de9c3651c3b8` — add scoped local-cell lookup.
+- `103bfe44d2998e577bf10ea33be685e6c8a42b95` — route class array access through it.
+- `1e2318bc54b9b4eca6135eda1dff9f047bbae824` — add lookup semantics test.
+- `ca1c6c1564706a52238a520abba379e03c3ef94f` — use the runtime Long constructor in the test.
+
+Validation remains pending. The previous Actions rerun was queued, and no
+successful Go or Race test result has been observed. Continue to require
+`gofmt`, `go test ./...`, and `go test -race ./...` before marking this
+batch verified.
