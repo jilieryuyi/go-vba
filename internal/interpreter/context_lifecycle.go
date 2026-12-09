@@ -463,6 +463,9 @@ func (c *EvaluationContext) RetryHostByRefCompensations() error {
 	if c.closeActive.Load() {
 		return ErrEvaluationContextCloseReentrant
 	}
+	if c.closingState.Load() {
+		return ErrEvaluationContextClosed
+	}
 	if c.moduleStaticResetActive {
 		return ErrModuleStaticResetInProgress
 	}
