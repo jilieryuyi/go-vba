@@ -28,3 +28,18 @@ Continue P10 Host Adapter transaction safety, specifically retained Class Host B
 ## Architecture constraints
 
 GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the Office document kernel. Office object models and document operations belong behind Host Adapter interfaces and will later connect to the user's existing Go Office kernel.
+
+
+## 2026-12-09 continuation — real class-construction boundary audit
+
+- Inspected `internal/interpreter/class_runtime.go`: `newClassInstanceDefinition` registers the instance in the Context registry before field initialization and `Class_Initialize`; failed construction therefore relies on retained Context ownership when cleanup itself cannot finish.
+- The constructor rejects new instances once the EvaluationContext is closing/closed. This means a Host recovery callback during ordinary `ReleaseObject` may create a child while the Context is open, whereas a callback during `EvaluationContext.Close` must not create a new instance. These are distinct lifecycle cases and must not be conflated.
+- Existing regression `TestContextByRefRecoveryDefersNewlyRegisteredInstanceUntilNextPass` manually registers a `classInstance`; it does not exercise the actual `newClassInstanceDefinition` construction path, initializer, or child-owned Environment cleanup.
+- Next implementation batch: add an end-to-end callback test that constructs a real child class during recovery, verifies the child is registered but excluded from the current Context instance snapshot, and verifies its recovery task is retried on the next pass. Then cover the ReleaseObject versus Context.Close boundary and retain dependent Environment resources until child cleanup succeeds.
+- Plan updated in commit 10a503f0c1a15f0e46035b56cac53803b50f8a70.
+
+## CI status — latest available workflow
+
+- The workflow for commit `5e4de92e414f3f6a12c0e473e0966b2270682fa4` is run `48242250365`; both Windows Native Automation and Go 1.23 Test jobs concluded `failure`.
+- GitHub returned `steps: null` for both jobs and no job log URL. The failure cause remains unknown; this is not evidence of a source-level test failure or a passing test run.
+- Local Go execution remains unavailable in this session. Focused tests, full suite, race detector, and vet remain unverified.
