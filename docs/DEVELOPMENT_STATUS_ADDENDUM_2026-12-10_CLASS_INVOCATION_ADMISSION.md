@@ -151,3 +151,21 @@ Commits:
 - `87201469` — assert atomic completion in active-invocation teardown test.
 - `0a865000` — assert atomic completion after WithEvents binding teardown.
 - `8582f710` — reject object-reference retention after completed Context.
+
+
+## Atomically claim Context.Close ownership
+
+The previous `closeActive` flag was a plain bool. It guarded reentrant Close calls, but two independent callers could both observe false and enter teardown concurrently. This is especially dangerous because teardown callbacks can block while external Host code continues to run.
+
+Changed `closeActive` to `atomic.Bool` and made `Close` claim teardown ownership with CompareAndSwap. The claim is released with a deferred Store on every exit path, including a blocked/failed cleanup attempt, preserving retryability. The completed-context check is repeated after acquiring the claim so a caller racing with the final teardown returns idempotently rather than starting a second pass.
+
+Other guards that inspect the close claim now use atomic Load. Added a deterministic test with a blocking retained Host cleanup callback: while the first Close owns teardown, a second Close must return `ErrEvaluationContextCloseReentrant`; after the callback drains, the first Close completes once and publishes completion.
+
+Commits:
+
+- `e85a06c1` — make the Close ownership flag atomic.
+- `9fa2958d` — claim teardown with CompareAndSwap and release on every exit.
+- `ce57aa4c` — use atomic Load in Static reset admission.
+- `0d346a25` — concurrent Close single-owner regression test.
+
+This change serializes concurrent `Close` calls. It does not make all EvaluationContext execution/lifecycle APIs goroutine-safe; the existing serialization contract for execution and Static reset remains in force.
