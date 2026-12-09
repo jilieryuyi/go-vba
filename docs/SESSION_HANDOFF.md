@@ -1,3 +1,12 @@
+## 2026-12-10 — Legacy child constructor admission after failed parent Close
+
+- Added `TestLegacyChildConstructorReturnsInertScopeAfterFailedParentClose` to `internal/interpreter/environment_parent_failed_close_admission_test.go`.
+- It injects a one-shot parent-owned Host Release failure, then exercises the legacy non-error-returning `NewChildEnvironment` constructor while the parent is closing but retryable.
+- The rejected child must be inert: `Declare` and `Close` both preserve `ErrEnvironmentParentClosed`; it must not enter the parent's child registry or retry the parent's Host cleanup. The parent retains and completes its own retry.
+- Test commit: `24b7d236940779e8279f2c504f7b1ccdf6827082`; documentation commit: `c8ae9b8722cadd4f7e1e79d5c00d92a9e519ddd6`.
+- No push workflow run was returned for the test commit. No local Go test execution is claimed; this regression is unverified.
+- Next: run the failed-close checked/legacy constructor tests with parent-child retry and creation-race tests under Go 1.23 and `go test -race`; then audit every public Environment constructor and binding API for consistent expired-scope behavior. Do not broaden concurrency guarantees beyond the current lifecycle locking contract.
+
 ## 2026-12-09 — Context Close with active Class invocation
 
 - Added `internal/interpreter/context_close_active_class_invocation_test.go`, test `TestEvaluationContextCloseRetainsClassWhileInvocationLeaseIsActive`.
