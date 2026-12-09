@@ -373,3 +373,41 @@ func TestExternalInterfaceViewLegacyOwnerLeaseIsTrackedByReceivingToken(t *testi
 		t.Fatalf("legacy Host lease Close calls = %d, want 1", state.closes)
 	}
 }
+
+
+func TestNestedExternalInterfaceViewsPreserveOwnerTokenIdentity(t *testing.T) {
+	state := &externalInterfaceTokenLeaseState{}
+	host := &tokenAwareExternalInterfaceHost{state: state}
+	inner := &externalInterfaceView{
+		instance:      host,
+		interfaceName: "ITokenAwareExternalInterfaceHost",
+	}
+	outer := &externalInterfaceView{
+		instance:      inner,
+		interfaceName: "INestedTokenAwareExternalInterfaceHost",
+	}
+	token := runtime.NewObjectReferenceOwnerToken()
+
+	cloned, err := runtime.CloneOwnedObjectReferencesFor(runtime.ObjectValue(outer), token)
+	if err != nil {
+		t.Fatalf("CloneOwnedObjectReferencesFor nested projected interface: %v", err)
+	}
+	if host.tokenCalls != 1 || host.legacyCalls != 0 {
+		t.Fatalf("Host retain calls = token %d, legacy %d; want 1/0", host.tokenCalls, host.legacyCalls)
+	}
+	if host.received != token {
+		t.Fatal("nested interface projection changed the receiving owner token")
+	}
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner token status after nested retain = (closed %v, active %d), want (false, 1)", closed, active)
+	}
+	if err := runtime.CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("CloseOwnedObjectReferences nested projection: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("owner token status after nested release = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host lease Close calls = %d, want 1", state.closes)
+	}
+}
