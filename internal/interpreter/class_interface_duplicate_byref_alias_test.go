@@ -332,3 +332,92 @@ func TestHostClassInvocationRejectsIncompatibleExplicitIdentityBeforeRead(t *tes
 			reference.reads, reference.writes)
 	}
 }
+
+
+func TestHostClassInvocationAliasedCommitFailureCreatesOneRetryableCompensation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostAliasedByRefCompensation",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind:   ast.SubProcedure,
+				Name:   "UpdateAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "writer", Type: longType, Passing: ast.ByRef},
+					{Name: "observer", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("writer = writer + 1\nobserver = observer + 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostAliasedByRefCompensation"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class object = %T, want *classInstance", object)
+	}
+
+	commitErr := errors.New("shared Host location rejected commit")
+	compensationErr := errors.New("shared Host location rejected compensation")
+	reference := &failingHostArgumentReference{
+		identity: "one-shared-location",
+		value:    runtime.Long(5),
+		writeErrByCall: map[int]error{
+			1: commitErr,
+			2: compensationErr,
+		},
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("UpdateAliases", []HostCallArgument{
+		{Name: "writer", Value: runtime.Long(5), Reference: reference},
+		{Name: "observer", Value: runtime.Long(5), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("expected shared Host commit and compensation to fail")
+	}
+	if !errors.Is(err, commitErr) || !errors.Is(err, compensationErr) {
+		t.Fatalf("writeback error lost commit or compensation cause: %v", err)
+	}
+	var writebackErr *HostByRefWritebackError
+	if !errors.As(err, &writebackErr) {
+		t.Fatalf("writeback error type = %T, want *HostByRefWritebackError", err)
+	}
+	if writebackErr.PendingCompensations != 1 {
+		t.Fatalf("pending compensations in writeback error = %d, want one shared-location task",
+			writebackErr.PendingCompensations)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 1 {
+		t.Fatalf("recovery queue size = %d, want one task for the aliased location", got)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].ArgumentIndex != 1 {
+		t.Fatalf("recovery tasks = %+v, want one task attributed to first argument", tasks)
+	}
+	if reference.writes != 2 {
+		t.Fatalf("Host writes before retry = %d, want commit plus one compensation attempt", reference.writes)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry shared-location compensation: %v", err)
+	}
+	if reference.writes != 3 {
+		t.Fatalf("Host writes after retry = %d, want exactly one additional restore", reference.writes)
+	}
+	if got, _ := reference.value.Int64(); got != 5 {
+		t.Fatalf("Host value after compensation retry = %d, want original value 5", got)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("recovery queue after retry = %d, want 0", got)
+	}
+}
