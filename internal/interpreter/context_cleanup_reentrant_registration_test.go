@@ -10,6 +10,7 @@ import (
 
 type reentrantCleanupRegistrationState struct {
 	ctx          *EvaluationContext
+	attempts     int
 	registered   bool
 	variant      *crossQueueCloseObject
 	frameObject  *crossQueueCloseObject
@@ -22,6 +23,10 @@ type reentrantCleanupRegistrationLease struct {
 }
 
 func (l *reentrantCleanupRegistrationLease) Close() error {
+	l.state.attempts++
+	if l.state.attempts == 1 {
+		return errors.New("injected first rollback release failure")
+	}
 	if l.state.registered {
 		return nil
 	}
@@ -68,6 +73,9 @@ func TestCloneRollbackRecoveryDrainsFreshVariantAndFrameRegistrations(t *testing
 	}
 	if state.registerErr != nil {
 		t.Fatalf("reentrant cleanup registration failed: %v", state.registerErr)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("rollback release attempts=%d, want 2", state.attempts)
 	}
 	if !state.registered || state.variant == nil || state.frame == nil || state.frameObject == nil {
 		t.Fatal("Clone Rollback callback did not register both dependent cleanup classes")
