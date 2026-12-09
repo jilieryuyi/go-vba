@@ -2325,6 +2325,13 @@ func (o *classInstance) hostMemberArgumentWithReference(parameter *ast.Parameter
 // already captured by the invocation transaction. A non-nil snapshot prevents
 // a second adapter read between alias grouping and staged-cell construction.
 func (o *classInstance) hostMemberArgumentWithReferenceSnapshot(parameter *ast.Parameter, value runtime.Variant, reference runtime.ArgumentReference, snapshot *runtime.Variant) (procedureArgument, error) {
+	return o.hostMemberArgumentWithArrayMetadata(parameter, value, reference, snapshot, nil)
+}
+
+// hostMemberArgumentWithArrayMetadata binds a ByRef cell while preserving the
+// Host array's declaration metadata. Metadata is supplied from invocation
+// preflight so this helper never performs an additional adapter callback.
+func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Parameter, value runtime.Variant, reference runtime.ArgumentReference, snapshot *runtime.Variant, arrayMetadata *runtime.ArrayArgumentMetadata) (procedureArgument, error) {
 	if parameter == nil {
 		return procedureArgument{}, fmt.Errorf("%w: nil property setter value parameter", ErrUnsupportedArgument)
 	}
@@ -2365,9 +2372,35 @@ func (o *classInstance) hostMemberArgumentWithReferenceSnapshot(parameter *ast.P
 			cell.value = normalized
 			cell.fixedStringLength = length
 		}
+		if arrayMetadata != nil {
+			if value.Kind() != runtime.ArrayKind {
+				return procedureArgument{}, fmt.Errorf("%w: Host array parameter %s requires an array value", ErrUnsupportedArgument, parameter.Name)
+			}
+			if err := validateHostArrayReadSnapshot(parameter, value, *arrayMetadata); err != nil {
+				return procedureArgument{}, err
+			}
+			cell.arrayDeclared = true
+			cell.arrayFixed = arrayMetadata.Fixed
+			cell.arrayElementDefault = arrayMetadata.ElementDefault.Clone()
+		}
 		if objectType := o.context.declaredObjectType(parameter.Type); objectType != "" {
 			cell.declaredObjectType = objectType
 			cell.declaredObjectIdentity = o.context.declaredObjectIdentity(parameter.Type)
+		}
+		if arrayMetadata != nil && parameter.Type != nil && !isVariantParameter(parameter) {
+			if enumType, enumIdentity := o.context.declaredEnumType(parameter.Type); enumType != "" {
+				cell.declaredEnumType = enumType
+				cell.declaredEnumIdentity = enumIdentity
+			}
+			if udtType := o.context.declaredUDTType(parameter.Type); udtType != "" {
+				cell.arrayElementDefault = arrayMetadata.ElementDefault.Clone()
+				_ = udtType
+			}
+			if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
+				return procedureArgument{}, lengthErr
+			} else if fixed {
+				cell.arrayElementFixedStringLength = length
+			}
 		}
 		if udtType := o.context.declaredUDTType(parameter.Type); udtType != "" {
 			cell.declaredUDTType = udtType
@@ -2726,6 +2759,28 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		if _, exists := aliasNameByIdentity[identity]; !exists { aliasNameByIdentity[identity] = parameter.Name }
 	}
 
+	// Array declaration metadata is preflighted before reading caller storage.
+	// It supplies element typing and allocation constraints to the ByRef cells.
+	arrayRequests := make([]hostArrayMetadataRequest, 0)
+	for parameterIndex, inputIndex := range positions {
+		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
+		parameter := parameters[parameterIndex]
+		if parameter == nil || parameter.Passing != ast.ByRef || supplied[inputIndex].Reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind || (!parameter.IsArray && len(parameter.Dimensions) == 0) { continue }
+		arrayReference, ok := supplied[inputIndex].Reference.(runtime.ArrayArgumentReference)
+		if !ok || arrayReference == nil {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef array parameter %s requires ArrayArgumentReference metadata", ErrUnsupportedArgument, parameter.Name)
+		}
+		arrayRequests = append(arrayRequests, hostArrayMetadataRequest{inputIndex: inputIndex, parameter: parameter, reference: arrayReference})
+	}
+	arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests)
+	if metadataErr != nil { return runtime.Variant{}, updated, metadataErr }
+	arrayMetadataByParameter := make(map[int]runtime.ArrayArgumentMetadata, len(arrayMetadataByInput))
+	for parameterIndex, inputIndex := range positions {
+		if metadata, ok := arrayMetadataByInput[inputIndex]; ok {
+			arrayMetadataByParameter[parameterIndex] = metadata.Clone()
+		}
+	}
+
 	// Snapshot each distinct caller-owned ByRef location once before normal
 	// parameter binding. Legacy references remain independent by argument slot.
 	referenceSnapshots := make([]runtime.Variant, len(parameters))
@@ -2745,6 +2800,11 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			current, readErr = reference.Read()
 			if readErr != nil { return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr) }
 			referenceSnapshotByIdentity[key] = current.Clone()
+		}
+		if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
+			if snapshotErr := validateHostArrayReadSnapshot(parameter, current, metadata); snapshotErr != nil {
+				return runtime.Variant{}, updated, snapshotErr
+			}
 		}
 		referenceSnapshots[parameterIndex] = current.Clone()
 		hasReferenceSnapshot[parameterIndex] = true
@@ -2791,6 +2851,24 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			stagedWrites = append(stagedWrites, group)
 		}
 		snapshot := referenceSnapshots[parameterIndex].Clone()
+		if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
+			boundArgument, bindErr := o.hostMemberArgumentWithArrayMetadata(parameter, snapshot, reference, &snapshot, &metadata)
+			if bindErr != nil { return runtime.Variant{}, updated, bindErr }
+			cell := boundArgument.cell
+			group.cells = append(group.cells, cell)
+			if group.recoveryLease == nil {
+				if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil { group.recoveryLease = lease }
+			}
+			cell.publishStagedAliasSnapshot(group.value, false)
+			cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
+			cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+				group.value = value.Clone()
+				for _, aliasCell := range group.cells { aliasCell.publishStagedAliasSnapshot(group.value, aliasCell != cell) }
+				return nil
+			}
+			bound[parameterIndex] = boundArgument
+			continue
+		}
 		boundArgument, bindErr := o.hostMemberArgumentWithReferenceSnapshot(parameter, snapshot, reference, &snapshot)
 		if bindErr != nil {
 			return runtime.Variant{}, updated, bindErr
