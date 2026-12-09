@@ -439,9 +439,9 @@ func (lease *environmentCompositeRollbackLease) Close() error {
 }
 
 type environmentCompositeRollbackObject struct {
-	state *environmentCompositeRollbackState
-	name  string
-	failRetain bool
+	state       *environmentCompositeRollbackState
+	name        string
+	failRetain  bool
 	failRelease bool
 }
 
@@ -461,7 +461,10 @@ func TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries(t 
 	state := &environmentCompositeRollbackState{closes: make(map[string]int)}
 	first := &environmentCompositeRollbackObject{state: state, name: "first"}
 	second := &environmentCompositeRollbackObject{
-		state: state, name: "second", failRetain: true, failRelease: true,
+		state:       state,
+		name:        "second",
+		failRetain:  true,
+		failRelease: true,
 	}
 	value := runtime.Array([]runtime.Variant{
 		runtime.ObjectValue(first),
