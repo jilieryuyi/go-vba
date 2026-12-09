@@ -1841,13 +1841,4 @@ func TestFailedClassConstructionRetainsParentUntilAsNewChildCleanupRetry(t *test
 	if got := ctx.classInstanceCount(); got != 0 {
 		t.Fatalf("registered instances after cleanup retry = %d, want 0", got)
 	}
-	count, err = ctx.Evaluate(parseExpressionForContext("terminationCount"))
-	if err == nil {
-		// A successful Close clears the root Environment. The callback count
-		// is asserted before Close; a missing root variable afterwards is
-		// expected and must not be mistaken for callback replay.
-		if got, _ := count.Int64(); got != 1 {
-			t.Fatalf("child Class_Terminate replayed during cleanup retry: count=%d, want 1", got)
-		}
-	}
 }
