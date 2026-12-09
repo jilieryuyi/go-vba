@@ -93,3 +93,12 @@ Local Go tests were not run.
 Commit `eb9d7775252431db36892885b7b148721cd0cb31` extends `CleanupDiagnostics` with aggregate retained clone-cleanup status: handle count, pending acquired-reference count, retrying handle count, and completed handle count. The snapshot is derived from the retained-handle deduplication set, not only the live queue, because teardown detaches queue batches while invoking Host callbacks.
 
 Regression commit `3e260483b4cbdbb9daa0686e86866189fbb60a62` checks diagnostics from inside the Release callback while the context queue is detached. It asserts that the handle and in-flight reference remain visible, and that the diagnostics return to zero after successful teardown. Local Go tests were not run.
+
+
+## Legacy child-constructor rejection after failed parent Close
+
+Added `TestLegacyChildConstructorReturnsInertScopeAfterFailedParentClose` in `internal/interpreter/environment_parent_failed_close_admission_test.go`.
+
+The checked constructor already reports `ErrEnvironmentParentClosed` after a failed parent teardown. The legacy `NewChildEnvironment` API cannot return an error, so its documented compatibility behavior is to return an inert child carrying the admission error. The regression verifies that both `Declare` and `Close` on that rejected scope preserve the original error, that the parent child registry is unchanged, and that the rejected scope does not accidentally retry or take ownership of the parent's pending Host Release. The parent can then complete its own retry.
+
+This is test-only contract coverage; production behavior is unchanged. Local Go tests and a usable CI result are still required before marking it verified.
