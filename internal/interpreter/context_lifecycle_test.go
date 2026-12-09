@@ -2042,7 +2042,7 @@ func TestEvaluationContextCloneCleanupRequeuesEnumeratorAndTransaction(t *testin
 		register func(*EvaluationContext, func() error)
 	}{
 		{name: "enumerator", register: func(ctx *EvaluationContext, cleanup func() error) {
-			ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, cleanup)
+			ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, cleanup))
 		}},
 		{name: "transaction", register: func(ctx *EvaluationContext, cleanup func() error) {
 			ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, cleanup))
