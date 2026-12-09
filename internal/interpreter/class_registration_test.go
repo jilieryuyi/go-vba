@@ -1503,3 +1503,49 @@ func TestRegisterClassModuleRejectsInvalidOrdinaryProcedureSignature(t *testing.
 		})
 	}
 }
+
+
+func TestRegisterClassModulesRollsBackEarlierClassesAfterLateValidationFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "IRollbackContract",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess,
+			Kind: ast.FunctionProcedure,
+			Name: "Read",
+			ReturnType: longType,
+		}},
+	}
+	// This class depends on the contract, so the batch must publish the
+	// contract first and then fail while validating the implementation.
+	implementation := &ast.Module{
+		Name: "BrokenRollbackImplementation",
+		Kind: ast.ClassModule,
+		Implements: []string{"IRollbackContract"},
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Access: ast.PrivateAccess,
+			Kind: ast.FunctionProcedure,
+			Name: "_IRollbackContract_Write",
+			ReturnType: longType,
+		}},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err == nil {
+		t.Fatal("RegisterClassModules accepted an implementation with a missing interface member")
+	}
+	if len(ctx.classes) != 0 {
+		t.Fatalf("failed class batch left %d class-name entries; want 0", len(ctx.classes))
+	}
+	if len(ctx.classesByIdentity) != 0 {
+		t.Fatalf("failed class batch left %d identity entries; want 0", len(ctx.classesByIdentity))
+	}
+	// A subsequent valid registration must not see stale entries from the
+	// rolled-back batch.
+	if err := ctx.RegisterClassModule(contract); err != nil {
+		t.Fatalf("register contract after batch rollback: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context after class batch rollback: %v", err)
+	}
+}
