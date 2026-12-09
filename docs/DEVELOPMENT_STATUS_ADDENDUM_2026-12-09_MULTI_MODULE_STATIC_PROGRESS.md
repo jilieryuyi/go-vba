@@ -35,3 +35,12 @@ Date: 2026-12-09
 - Implementation commit: `7429ba022adaa3f8b7cc9db6dde768b6598cd494`.
 - Regression commit: `eabf054e6b1b8baf2ee256fdb751ffd4c3f1e0b4`.
 - CI/test execution remains unverified in this session; the latest Actions runs have been failing before exposing job steps/logs, so no passing result is claimed.
+
+## Follow-up — shared Static cleanup coordinator
+
+- Extracted the duplicated module-scoped and context-wide Static cleanup loops into `resetModuleStaticEnvironmentEntries`.
+- Both public reset APIs now share the same deterministic key ordering, shared-Environment deduplication, alias removal/retention rules, and Host-cleanup handoff behavior.
+- The coordinator retains the selected module pointer for the module-scoped pending check, avoiding a second registry lookup while evaluating completion.
+- This is an internal refactor: public API behavior remains unchanged; module reset checks only its selected module, while reset-all checks every module.
+- Implementation commits: `f96814146d16ab6d66b5b0bf4211f1e07553ba26` and `a0f34d9ff9f84b57d8103b85231dc08897a767da`.
+- CI for the previous coordinator commit failed with jobs exposing no steps/logs through the available GitHub Actions endpoints. The latest commit's CI run is queued at the time of this update; test, race, vet, and Windows results are not yet verified.
