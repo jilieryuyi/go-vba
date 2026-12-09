@@ -10,8 +10,16 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+type typedCleanupFailure struct {
+	resource string
+}
+
+func (e *typedCleanupFailure) Error() string {
+	return e.resource + " Release failed"
+}
+
 var (
-	errCleanupFieldA = errors.New("field A Release failed")
+	errCleanupFieldA = &typedCleanupFailure{resource: "field A"}
 	errCleanupFieldB = errors.New("field B Release failed")
 	errCleanupStaticA = errors.New("Static A Release failed")
 	errCleanupStaticB = errors.New("Static B Release failed")
@@ -112,6 +120,10 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 	_, constructionErr := ctx.Evaluate(parseExpressionForContext("New MultipleConstructorCleanupFailures"))
 	if !errors.Is(constructionErr, ErrClassInitializeFailed) {
 		t.Fatalf("construction error = %v, want ErrClassInitializeFailed", constructionErr)
+	}
+	var typedCause *typedCleanupFailure
+	if !errors.As(constructionErr, &typedCause) || typedCause == nil || typedCause.resource != "field A" {
+		t.Errorf("errors.As(constructionErr) = %#v, want typed field A cleanup failure", typedCause)
 	}
 	for name, cause := range map[string]error{
 		"fieldA": errCleanupFieldA,
