@@ -942,8 +942,33 @@ func (e *Environment) Assign(name string, value runtime.Variant, kind ast.Assign
 // Get remains a borrowed read whose object references are valid while the
 // declaring Environment retains the variable.
 func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
-	value, err := e.Get(name)
-	if err != nil { return runtime.Variant{}, err }
+	if e == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
+	if e.parentErr != nil {
+		return runtime.Variant{}, e.parentErr
+	}
+	// Keep the source cell alive until the independent object-reference clone
+	// is complete. Calling Get and cloning after it releases its lease would
+	// allow Close to release the source references in between those operations.
+	if !e.dispatchMu.TryRLock() {
+		return runtime.Variant{}, ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return runtime.Variant{}, ErrEnvironmentClosed
+	}
+	item, ok := e.values[normalizeIdentifier(name)]
+	if !ok {
+		if e.parent != nil {
+			return e.parent.GetOwned(name)
+		}
+		return runtime.Variant{}, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
+	}
+	value, err := item.currentValue()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
 	owned, err := cloneOwnedObjectReferencesSafely(value)
 	if err != nil {
 		e.retainPendingCloneCleanup(err)
