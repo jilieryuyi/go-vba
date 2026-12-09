@@ -1,3 +1,16 @@
+## P10 Multiple constructor rollback cleanup failures (2026-12-09)
+
+- Added `internal/interpreter/class_initialize_multi_cleanup_failure_test.go` with `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`.
+- The constructor acquires four independent Host references across two instance fields and two method-level Static environments, then fails initialization.
+- Each of the four independent `Close` callbacks fails once. The test checks rollback continues through every environment, aggregates the cleanup error with `ErrClassInitializeFailed`, and preserves the partially cleaned instance for retry.
+- `EvaluationContext.Close` must retry only the four failed references, then release the four caller-owned source references; each named resource must see exactly two attempts.
+- Expected deterministic order is Static B/A followed by field B/A on both rollback and retry.
+- Test commit: `adb11297`.
+- Actions run `48226975343` completed with failure for both jobs, but the GitHub API exposed neither steps nor logs. No Go test result is verified.
+- Next: run the focused test locally or obtain usable CI logs; then inspect panic/error aggregation in the multi-resource path and add `errors.Is`/`errors.As` checks for distinct cleanup causes.
+
+---
+
 ## P10 Constructor rollback panic aggregation (2026-12-09)
 
 - Added `internal/interpreter/class_initialize_cleanup_panic_aggregate_test.go` with `TestClassInitializePanicAndRollbackReleasePanicAreBothPreserved`.
