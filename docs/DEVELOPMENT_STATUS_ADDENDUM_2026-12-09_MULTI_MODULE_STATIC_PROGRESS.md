@@ -69,3 +69,11 @@ Date: 2026-12-09
 - Added context-level diagnostic coverage and tests for both inconsistent watermark states.
 - Commits: `84641f5aa8bb69df4bcc09d9a0ab116f33a786d7`, `1c2b4baf8421a347579f6115cfaaf220b26a15eb`.
 - Latest Actions run `48272642811` reports both jobs failed but provides neither step metadata nor downloadable logs (`logs_url: null`). No test result can be verified from that run.
+
+## Follow-up — atomic cleanup dependency diagnostics
+
+- Added `CleanupDependencyRegistry.Snapshot()`: it returns an ID-ordered, detached token snapshot and validates the owner index / ID watermark while holding one registry lock. On invariant failure it still returns best-effort token ownership data alongside the error.
+- Refactored validation into a lock-held helper and reused a lock-held token snapshot helper. Existing `Validate()` and `PendingTokens()` APIs remain available.
+- Updated `EvaluationContext.CleanupDiagnostics()` to consume the atomic snapshot, eliminating the previous gap between separately locking token enumeration and invariant validation.
+- Added concurrent transfer/snapshot stress coverage (32 tokens, repeated ownership transfers and 300 diagnostic snapshots) and coverage that corrupt registries still return useful token data with the invariant error.
+- Commits: `9c232fc816c490335827398943fb4a1a8cb202f4`, `8a087895fb5dc9f19e73dfec11ae1834fe2bdeb5`, `59f7c5723f43e0b2a9367bd71d4b835fab7d269a`.
