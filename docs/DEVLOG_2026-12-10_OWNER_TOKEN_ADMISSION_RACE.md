@@ -40,3 +40,13 @@ No local Go test, race, vet, or gofmt result is claimed. The changes await a suc
 ## Next
 
 Verify all Environment clone call sites execute under the intended dispatch/operation admission boundary. Then decide whether Environment.Close needs to observe the token's `Done` channel directly or whether its existing lifecycle locks already guarantee that no retain callback remains in flight.
+
+
+## Follow-up — Environment close must count in-flight work
+
+A second-order gap was found after adding retain reservations: `ObjectReferenceOwnerToken.Status` reported only fully active leases, even though `CloseAdmission` and `Done` correctly included in-flight reservations. Environment.Close consults Status before declaring cleanup complete, so it could otherwise overlook a retain callback started through a token-aware integration outside the Environment dispatch wrapper.
+
+- `Status` now reports the total outstanding count: active leases plus in-flight retain callbacks.
+- Added `TestEnvironmentCloseWaitsForOwnerTokenRetainInFlight`. It starts a direct clone using the Environment's receiving token, blocks the Host callback, closes the Environment, verifies cleanup remains pending, then resumes the callback and verifies the late lease is rolled back before a second Close completes.
+- This makes Environment's final cleanup decision consistent with the token's admission and drain accounting.
+- Commits: `d49772fc`, `f258aeed`, `9b04c9cc`, `0df5704c`, `78e4fc5f`.
