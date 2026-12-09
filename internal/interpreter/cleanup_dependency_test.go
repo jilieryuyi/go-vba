@@ -185,6 +185,79 @@ func TestCleanupDependencyTokenConcurrentTransferAndCompleteRemainConsistent(t *
 	}
 }
 
+func TestCleanupDependencyOwnerIndexMatchesTokenLedgerUnderMixedOperations(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	tokens := make([]*CleanupDependencyToken, 0, 64)
+	owners := []string{"owner:a", "owner:b", "owner:c", "owner:d"}
+	state := uint64(0x9e3779b97f4a7c15)
+	next := func(limit int) int {
+		state ^= state << 7
+		state ^= state >> 9
+		state ^= state << 8
+		return int(state % uint64(limit))
+	}
+
+	for step := 0; step < 2500; step++ {
+		if len(tokens) == 0 || next(5) == 0 {
+			owner := owners[next(len(owners))]
+			token, err := registry.Register(owner)
+			if err != nil {
+				t.Fatalf("step %d: register: %v", step, err)
+			}
+			tokens = append(tokens, token)
+		} else {
+			token := tokens[next(len(tokens))]
+			if token.Owner() != "" {
+				switch next(3) {
+				case 0:
+					if err := token.Transfer(owners[next(len(owners))]); err != nil {
+						t.Fatalf("step %d: transfer: %v", step, err)
+					}
+				case 1:
+					current := token.Owner()
+					if err := token.TransferFrom(current, owners[next(len(owners))]); err != nil {
+						t.Fatalf("step %d: transfer from %q: %v", step, current, err)
+					}
+				case 2:
+					token.Complete()
+				}
+			}
+		}
+
+		expected := make(map[string]int)
+		for _, token := range tokens {
+			if owner := token.Owner(); owner != "" {
+				expected[owner]++
+			}
+		}
+		actual := registry.PendingOwners()
+		if len(actual) != len(expected) {
+			t.Fatalf("step %d: owner buckets=%#v, want %#v", step, actual, expected)
+		}
+		for owner, count := range expected {
+			if got := actual[owner]; got != count {
+				t.Fatalf("step %d: owner %q count=%d, want %d; snapshot=%#v", step, owner, got, count, actual)
+			}
+			if got := registry.PendingFor(owner); got != count {
+				t.Fatalf("step %d: PendingFor(%q)=%d, want %d", step, owner, got, count)
+			}
+		}
+		if got := registry.Pending(); got != len(expectedTokens(tokens)) {
+			t.Fatalf("step %d: Pending()=%d, want %d", step, got, len(expectedTokens(tokens)))
+		}
+	}
+}
+
+func expectedTokens(tokens []*CleanupDependencyToken) map[uint64]struct{} {
+	pending := make(map[uint64]struct{})
+	for _, token := range tokens {
+		if token != nil && token.Owner() != "" {
+			pending[token.ID()] = struct{}{}
+		}
+	}
+	return pending
+}
+
 func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	failure := errors.New("injected Host lease release failure")
