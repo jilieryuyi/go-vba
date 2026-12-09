@@ -1561,3 +1561,34 @@ func TestCleanupDependencyRecordFailureFormatsReentrantErrorOutsideLock(t *testi
 		t.Fatalf("events after reentrant formatting = %#v", events)
 	}
 }
+
+
+func TestCleanupDependencyEventSequenceSaturatesWithoutWrapping(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	registry.nextEventSequence = ^uint64(0) - 1
+
+	last, err := registry.Register("owner:last-sequence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := registry.Events()
+	if len(events) != 1 || events[0].Sequence != ^uint64(0) || events[0].Action != "registered" {
+		t.Fatalf("last representable event = %#v, want registration at MaxUint64", events)
+	}
+
+	// Further lifecycle changes must still update ownership even though the
+	// diagnostic sequence space is exhausted.
+	if !last.Complete() {
+		t.Fatal("token completion failed after diagnostic sequence exhaustion")
+	}
+	if registry.Pending() != 0 {
+		t.Fatalf("pending obligations=%d, want 0", registry.Pending())
+	}
+	after := registry.Events()
+	if len(after) != 1 || after[0].Sequence != ^uint64(0) {
+		t.Fatalf("event history wrapped or changed after exhaustion: %#v", after)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after event sequence exhaustion: %v", err)
+	}
+}
