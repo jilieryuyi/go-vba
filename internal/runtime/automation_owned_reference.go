@@ -473,7 +473,7 @@ type AutomationOwnedReferenceTransaction struct {
 	pendingCloneOrder map[*AutomationCloneError]uint64
 	nextPendingOrder uint64
 	closed bool
-	activeStages int
+	activeOperations int
 	state AutomationOwnedReferenceTransactionState
 }
 
@@ -626,8 +626,17 @@ func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferen
 	owner := tx.snapshots[cell].owner
 	if staged := tx.staged[cell]; staged != nil { owner = staged }
 	value, err := owner.beginSnapshot()
+	if err != nil {
+		tx.mu.Unlock()
+		return AutomationValue{}, err
+	}
+	tx.activeOperations++
 	tx.mu.Unlock()
-	if err != nil { return AutomationValue{}, err }
+	defer func() {
+		tx.mu.Lock()
+		tx.activeOperations--
+		tx.mu.Unlock()
+	}()
 	snapshot, snapshotErr := owner.snapshotPinned(value)
 	if snapshotErr != nil {
 		// Rollback may have detached and closed this owner while the read's
@@ -652,11 +661,11 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
-	tx.activeStages++
+	tx.activeOperations++
 	tx.mu.Unlock()
 	defer func() {
 		tx.mu.Lock()
-		tx.activeStages--
+		tx.activeOperations--
 		tx.mu.Unlock()
 	}()
 	next, err := NewAutomationOwnedValue(value)
@@ -1216,7 +1225,7 @@ func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state Automati
 		state = AutomationOwnedReferenceTransactionActive
 	}
 	cleanupComplete = state != AutomationOwnedReferenceTransactionActive &&
-		tx.activeStages == 0 &&
+		tx.activeOperations == 0 &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
 	tx.mu.Unlock()
 	return state, cleanupComplete
@@ -1349,7 +1358,7 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	for _, cloneErr := range failedCloneCleanup {
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
-	complete = tx.activeStages == 0 && len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
+	complete = tx.activeOperations == 0 && len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
 	tx.mu.Unlock()
 	return complete, result
 }
