@@ -1295,16 +1295,35 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 			})
 		}
 	}
+	type contextStaticSlot struct {
+		procedure  *ast.ProcedureDeclaration
+		environment *Environment
+	}
+	contextStaticSlots := make([]contextStaticSlot, 0, len(c.staticLocals))
 	for procedure, environment := range c.staticLocals {
-		if environment == nil {
-			continue
+		if environment != nil {
+			contextStaticSlots = append(contextStaticSlots, contextStaticSlot{
+				procedure: procedure, environment: environment,
+			})
 		}
+	}
+	sort.Slice(contextStaticSlots, func(i, j int) bool {
+		left, right := contextStaticSlots[i].procedure, contextStaticSlots[j].procedure
+		if left == nil || right == nil {
+			return left != nil
+		}
+		if left.Name != right.Name {
+			return left.Name < right.Name
+		}
+		return left.Kind < right.Kind
+	})
+	for _, slot := range contextStaticSlots {
 		name := "<procedure>"
-		if procedure != nil && procedure.Name != "" {
-			name = procedure.Name
+		if slot.procedure != nil && slot.procedure.Name != "" {
+			name = slot.procedure.Name
 		}
 		environmentSlots = append(environmentSlots, environmentSlot{
-			scope: "context-static", name: name, env: environment,
+			scope: "context-static", name: name, env: slot.environment,
 		})
 	}
 
