@@ -4886,3 +4886,56 @@ func TestHostProcedureArrayStagePanicAfterPartialMutationRollsBackValueAndMetada
 			coordinator.stageArrayCalls, coordinator.rollbackCalls, coordinator.commitCalls)
 	}
 }
+
+
+// A Host argument supplied to a ByVal parameter is a value snapshot even when
+// the same adapter reference is also supplied to a ByRef parameter. The local
+// ByVal reassignment must not join the ByRef alias group or be written back.
+func TestHostProcedureMixedByValAndByRefSameReferenceKeepsValueSemantics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostMixedByValByRef",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "snapshot", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal},
+				{Name: "actual", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "snapshot = snapshot + 100: actual = actual + snapshot"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	events := make([]string, 0, 4)
+	reference := &transactionalHostScalarReference{
+		identity: "mixed-byval-byref-cell",
+		value: runtime.Long(5),
+		failAt: map[int]error{},
+		panicAt: map[int]any{},
+		events: &events,
+		name: "shared",
+	}
+
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments("HostMixedByValByRef", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: reference},
+		{Value: runtime.Empty(), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke mixed ByVal/ByRef procedure: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 110 {
+		t.Fatalf("Host value = %d, want 110 (ByRef receives the original cell plus the local ByVal snapshot)", got)
+	}
+	if reference.reads != 2 {
+		t.Fatalf("Host reads = %d, want 2 (one ByVal snapshot and one ByRef staging read)", reference.reads)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("Host writes = %d, want exactly one ByRef publication", reference.writes)
+	}
+	if len(events) != 1 || events[0] != "shared:1" {
+		t.Fatalf("Host write events = %#v, want only the ByRef write", events)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated arguments = %d, want 2", len(updated))
+	}
+}
