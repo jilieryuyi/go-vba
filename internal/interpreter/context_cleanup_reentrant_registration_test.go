@@ -315,3 +315,34 @@ func TestVariantCallbackPanicRetainsFailedAndReentrantCleanupObligations(t *test
 			ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 }
+
+
+func TestVariantQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = &CleanupDependencyRegistry{
+		nextID:         ^uint64(0),
+		exhausted:      true,
+		pending:        make(map[uint64]*CleanupDependencyToken),
+		pendingByOwner: make(map[string]int),
+	}
+	object := &phaseReentrantCloseObject{}
+	entry := ctx.trackVariantCleanup(runtime.ObjectValue(object))
+	if entry.token != nil {
+		t.Fatal("tracked Variant unexpectedly received a token from an exhausted registry")
+	}
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, entry)
+
+	if blockers := ctx.cleanupPhaseBlockers(cleanupPhaseProcedureFrame); len(blockers) == 0 {
+		t.Fatal("pending queue-only Variant did not block Procedure Frame phase")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close should release queue-owned Variant despite diagnostic token exhaustion: %v", err)
+	}
+	if object.attempts != 1 || !object.closed {
+		t.Fatalf("Variant cleanup attempts=%d closed=%v, want 1/true", object.attempts, object.closed)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final state: registry pending=%d closed=%v, want 0/true",
+			ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+}
