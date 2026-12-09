@@ -2889,9 +2889,12 @@ func (o *classInstance) arrayFieldCell(name string) (*variable, error) {
 	if err != nil {
 		return nil, err
 	}
-	cell := fields.values[normalizeIdentifier(name)]
-	if cell == nil {
-		return nil, fmt.Errorf("%w: class field %s", ErrUnknownVariable, name)
+	cell, err := fields.localCell(name)
+	if err != nil {
+		if errors.Is(err, ErrUnknownVariable) {
+			return nil, fmt.Errorf("%w: class field %s", ErrUnknownVariable, name)
+		}
+		return nil, err
 	}
 	value, err := cell.currentValue()
 	if err != nil {
