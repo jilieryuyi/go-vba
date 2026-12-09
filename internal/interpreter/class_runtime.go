@@ -63,9 +63,21 @@ type HostByRefCompensationPanicError struct {
 	PanicValue any
 }
 
+func hostByRefPanicValueMessage(value any) (message string) {
+	completed := false
+	defer func() {
+		if !completed {
+			message = "panic value formatting panicked"
+		}
+	}()
+	message = fmt.Sprint(value)
+	completed = true
+	return message
+}
+
 func (e *HostByRefCompensationPanicError) Error() string {
 	if e == nil { return "Host ByRef compensation callback panicked" }
-	return fmt.Sprintf("retry restore ByRef argument %d panicked: %v", e.ArgumentIndex, e.PanicValue)
+	return fmt.Sprintf("retry restore ByRef argument %d panicked: %s", e.ArgumentIndex, hostByRefPanicValueMessage(e.PanicValue))
 }
 
 // HostByRefCompensationStatus describes the lifecycle of one retained restore.
@@ -288,6 +300,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	failures := make([]error, 0)
 	defer func() {
 		if recovered := recover(); recovered != nil {
+			panicMessage := hostByRefPanicValueMessage(recovered)
 			panicErr := &HostByRefCompensationPanicError{
 				ArgumentIndex: currentArgumentIndex,
 				PanicValue: recovered,
@@ -308,7 +321,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				if completed[item] { continue }
 				if item == currentItem {
 					item.status = HostByRefCompensationFailed
-					item.lastError = fmt.Sprintf("Host ByRef compensation callback panicked: %v", recovered)
+					item.lastError = "Host ByRef compensation callback panicked: " + panicMessage
 					item.failureKind = currentFailureKind
 				} else if selected := containsHostByRefRecovery(pending, item); selected && !attempted[item] {
 					// Only entries not reached by this pass return to Pending.
