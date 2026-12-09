@@ -7,6 +7,8 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+var errCloseDuringHostByRefLeaseRelease = errors.New("injected first Host lease release failure")
+
 type closeDuringHostByRefLease struct {
 	context        *EvaluationContext
 	value          runtime.Variant
@@ -39,7 +41,7 @@ func (r *closeDuringHostByRefLease) AcquireArgumentLease() (func() error, error)
 	return func() error {
 		r.releaseAttempts++
 		if r.releaseAttempts == 1 {
-			return errors.New("injected first Host lease release failure")
+			return errCloseDuringHostByRefLeaseRelease
 		}
 		r.held--
 		return nil
@@ -62,15 +64,8 @@ func TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry(t *testing.T) {
 	if !errors.As(invokeErr, &releaseErr) {
 		t.Fatalf("class Host invocation error = %v, want HostArgumentLeaseReleaseError", invokeErr)
 	}
-	if !errors.Is(invokeErr, ErrResetDuringExecution) {
-		t.Fatalf("invocation error chain = %v, want nested Close rejection ErrResetDuringExecution", invokeErr)
-	}
-	if !errors.Is(invokeErr, errors.New("injected first Host lease release failure")) {
-		// The release callback's error is intentionally checked through the
-		// concrete release error below; errors.New creates a distinct value.
-		if releaseErr == nil || releaseErr.Error() == "" {
-			t.Fatalf("lease release failure was not retained: %v", invokeErr)
-		}
+	if !errors.Is(invokeErr, errCloseDuringHostByRefLeaseRelease) {
+		t.Fatalf("invocation error chain = %v, want the retained Host lease release failure", invokeErr)
 	}
 	if !errors.Is(reference.closeErr, ErrResetDuringExecution) {
 		t.Fatalf("Close from Host Read callback = %v, want ErrResetDuringExecution", reference.closeErr)
