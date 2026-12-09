@@ -45,26 +45,30 @@ func TestContextCloseRetainsClassWhileWithEventsCommitIsActive(t *testing.T) {
 	if !errors.Is(closeErr, ErrClassInstanceCleanupPending) ||
 		!errors.Is(closeErr, ErrClassInstanceDisposalInProgress) {
 		instance.endWithEventsCommit()
+		releaseBinding()
 		t.Fatalf("Context.Close during WithEvents commit = %v, want class cleanup pending and disposal-in-progress errors", closeErr)
 	}
 	if ctx.closed || !ctx.closing {
 		instance.endWithEventsCommit()
+		releaseBinding()
 		t.Fatalf("context state after blocked Close: closed=%t closing=%t, want false/true", ctx.closed, ctx.closing)
 	}
 	if instance.isDisposed() || instance.fields == nil {
 		instance.endWithEventsCommit()
+		releaseBinding()
 		t.Fatal("Context.Close disposed the instance while a WithEvents commit was active")
 	}
 	if terminateCalls != 0 {
 		instance.endWithEventsCommit()
+		releaseBinding()
 		t.Fatalf("Class_Terminate calls during WithEvents commit = %d, want 0", terminateCalls)
 	}
 	instance.withEventsMu.Lock()
 	commits := instance.withEventsCommits
 	instance.withEventsMu.Unlock()
-	if commits != 1 {
+	if commits != 2 {
 		instance.endWithEventsCommit()
-		t.Fatalf("WithEvents commit pins after blocked Close = %d, want 1", commits)
+		t.Fatalf("WithEvents commit pins after blocked Close = %d, want 2", commits)
 	}
 	// A failed Close leaves the context in closing state while the instance's
 	// per-attempt disposing flag is reset. That must not reopen external entry.
