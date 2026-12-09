@@ -4565,3 +4565,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `fc02b854361c7d98bfbe3616b4091ad6c1f8ce0b`; development-log restoration/update: `fa53dce6143b476b87c60ba361552825fd0018e4`.
 - No local Go test, race, gofmt, or full-suite result is claimed. Run the focused regression repeatedly and under `-race` on a functioning Go 1.23 runner.
 - Next: inspect the cleanup-owner boundary that retains the lease after panic, and prove Context/Environment retry preserves the exact same pending handle without duplicate release.
+
+
+## 2026-12-10 — Environment clone cleanup diagnostic reentrancy
+
+- Added `TestEnvironmentCloneCleanupDiagnosticsIncludeDetachedReentrantRetry`: during a Host Release callback invoked by Environment retry, diagnostics still report the same retained cleanup handle as pending/retrying even though the retry queue has been detached; after success all counters return to zero.
+- Added `TestEnvironmentCloneCleanupDiagnosticsIncludeOwnedCellOutsideOrder`: Environment diagnostics include an owned Variable cell present in the values map but absent from declaration order, without invoking cleanup as a side effect.
+- Test commit: `7917fce82e82d1f804509d0403eca59fd0087684`.
+- Development record: `docs/DEVLOG_2026-12-10_ENVIRONMENT_CLONE_CLEANUP_DIAGNOSTICS.md`, commit `f9a05bc84e1f2c05d858ccce38936638adfc3ef9`.
+- No local Go tests or race tests were executed. No Actions run was returned for the test commit at inspection time.
+- Next: verify Environment.Close actually drains pending clone cleanup retained by owned Variable cells discoverable through the values map, and deduplicates the same handle if also retained at Environment level. Keep ownership boundaries intact: diagnostics must not acquire cleanup ownership.
