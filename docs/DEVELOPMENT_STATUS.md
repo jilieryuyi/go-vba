@@ -19706,3 +19706,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Verifies the version conflict propagates, the Lease is released, one snapshot/one CAS are attempted, no legacy write occurs, and the newer Host UDT value/version are preserved.
 - Commits: `c7095eb3` (regression test); documentation addendum follows.
 - Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Class Host typed object-array ByRef aliases
+
+- Added `internal/interpreter/class_host_typed_object_array_alias_test.go` with `TestClassHostTypedObjectArrayAliasesCommitReplacementAndPreserveIdentity`.
+- The test passes a Host-owned typed `Customer()` array through two Class ByRef aliases and replaces object references through one alias before observing/writing the staged reference through the other.
+- Asserts one Lease, one versioned snapshot/CAS, zero legacy writes, exact replacement object identity in both elements and both returned aliases, and preservation of project-qualified declared object metadata.
+- Commits: `1ba0720b` (regression test); documentation addendum follows.
+- Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
