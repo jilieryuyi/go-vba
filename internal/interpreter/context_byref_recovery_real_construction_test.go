@@ -191,3 +191,51 @@ func TestContextCloseRetainsRealConstructedInstanceUntilByRefRecoveryCompletes(t
 		t.Fatalf("registered class instances after successful Close = %d, want 0", got)
 	}
 }
+
+
+// TestReleaseObjectRetainsRealConstructedInstanceUntilByRefRecoveryCompletes
+// verifies explicit disposal uses the same recovery ownership barrier as Close.
+func TestReleaseObjectRetainsRealConstructedInstanceUntilByRefRecoveryCompletes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ReleaseRecoveryChild",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	value, err := ctx.newClassInstance("ReleaseRecoveryChild")
+	if err != nil {
+		t.Fatalf("construct child: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read child object: %v", err)
+	}
+	child, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object type = %T, want *classInstance", object)
+	}
+	hostRef := &crossInstanceRecoveryReference{value: runtime.Long(70)}
+	enqueueConstructionRecovery(child, hostRef, 30)
+
+	if err := ctx.ReleaseObject(value); !errors.Is(err, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("ReleaseObject with pending compensation error = %v, want ErrClassInstanceByRefRecoveryPending", err)
+	}
+	if ctx.classInstanceCount() != 1 || child.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("ReleaseObject dropped recovery ownership: registered=%d pending=%d",
+			ctx.classInstanceCount(), child.PendingHostByRefCompensations())
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry child compensation: %v", err)
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("ReleaseObject after compensation retry: %v", err)
+	}
+	if ctx.classInstanceCount() != 0 {
+		t.Fatalf("registered class instances after successful ReleaseObject = %d, want 0", ctx.classInstanceCount())
+	}
+	if _, err := child.ReadMember("Missing"); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("member access after successful ReleaseObject error = %v, want ErrObjectDisposed", err)
+	}
+}
