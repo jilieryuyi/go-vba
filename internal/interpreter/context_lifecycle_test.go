@@ -1788,3 +1788,37 @@ func TestEvaluationContextCleanupPhasePredicatesFollowDependencyOrder(t *testing
 	assert("LValue", false, false, false, false)
 }
 
+
+
+func TestEvaluationContextTransfersFailedEnvironmentCleanupToRetryOwner(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	state := &lvalueCleanupRetryState{failNext: 1}
+	environment := NewEnvironment()
+	if err := environment.retainLValueSnapshot(runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})); err != nil {
+		t.Fatalf("retain Environment l-value snapshot: %v", err)
+	}
+
+	if err := ctx.closeTrackedEnvironment(environment); err == nil {
+		t.Fatal("first close should preserve the failed snapshot")
+	}
+	token := ctx.environmentCleanupTokens[environment]
+	if token == nil || token.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("failed Environment token owner=%q, want %q", token.Owner(), cleanupOwnerEnvironmentRetry)
+	}
+	if ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment) != 0 ||
+		ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) != 1 {
+		t.Fatalf("unexpected Environment dependency owners: %#v", ctx.cleanupDependencies.PendingOwners())
+	}
+	if !ctx.hasPendingCleanupObligations() {
+		t.Fatal("retry-owned Environment token must block dependent teardown")
+	}
+
+	if err := ctx.closeTrackedEnvironment(environment); err != nil {
+		t.Fatalf("retry Environment close: %v", err)
+	}
+	if state.releases != 1 || len(ctx.environmentCleanupTokens) != 0 ||
+		ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("successful retry state: releases=%d tokens=%d pending=%d",
+			state.releases, len(ctx.environmentCleanupTokens), ctx.cleanupDependencies.Pending())
+	}
+}
