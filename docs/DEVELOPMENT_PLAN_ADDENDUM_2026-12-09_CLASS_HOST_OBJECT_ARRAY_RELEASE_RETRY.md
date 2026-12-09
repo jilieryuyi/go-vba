@@ -8,7 +8,7 @@ Strengthen the Host typed object-array ownership regression so it covers a faile
 
 - The Class procedure stages a ByVal-owned Customer replacement into a Host typed object array.
 - The versioned Host wrapper injects a concurrent replacement and rejects the stale CAS.
-- The first Release of an owned Customer reference fails once; the invocation must preserve both the CAS conflict and cleanup failure.
+- The first Release of each of two distinct staged Customer references fails once; the invocation must preserve both the CAS conflict and aggregated cleanup failures.
 - Class instance and EvaluationContext teardown must retry the retained cleanup obligation.
 
 ## Assertions
@@ -21,3 +21,8 @@ Strengthen the Host typed object-array ownership regression so it covers a faile
 ## Validation
 
 The regression is committed but has not been executed in this environment. Do not interpret it as evidence that focused tests, the full suite, race detection, vet, or Windows Automation pass.
+
+
+## Multi-element extension
+
+The regression now stages two distinct Customer replacements into separate array elements. Each replacement has its own one-shot Release failure, and the test requires both cleanup obligations to be retried during context teardown before ownership counts balance.
