@@ -1,3 +1,10 @@
+## 2026-12-10 — Assert receiving Owner Token identity during Variant clone
+
+- Strengthened `TestCloneOwnedObjectReferencesForTracksOwnerLeases` so the test owner records the token passed to `RetainObjectReferenceFor`.
+- The test now asserts pointer identity with the exact token supplied to `CloneOwnedObjectReferencesFor`, in addition to the existing nested Array lease accounting, admission-close rollback, and final drain assertions.
+- This closes a test blind spot: lease counts alone could pass even if a future clone refactor forwarded the wrong receiving owner.
+- Source/test change committed as `6d797e6`. Local Go execution is unavailable here; formatting, focused tests, full tests, race detector, vet, and Windows Automation validation remain unverified.
+
 ## 2026-12-10 — Reject cyclic cross-Environment ByRef ownership
 
 - Added a serialized Environment borrow-dependency graph for cross-Environment `BindReference` operations.
