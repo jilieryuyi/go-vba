@@ -1295,7 +1295,9 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 				diagnostic.TokenID = token.ID()
 				diagnostic.TokenOwner = token.Owner()
 				diagnostic.RegistryMatch = registry == c.cleanupDependencies && token.registry == c.cleanupDependencies
-				_, diagnostic.TokenPending = registeredPendingTokenIDs[diagnostic.TokenID]
+				if diagnostic.RegistryMatch {
+					_, diagnostic.TokenPending = registeredPendingTokenIDs[diagnostic.TokenID]
+				}
 			}
 			slot.env.cleanupTokenMu.Unlock()
 		}
