@@ -213,3 +213,14 @@ Commits: `4c2e0c0` (deterministic sort), `db45828` (ordering test), `bdeb359` an
 Validation: source was reviewed through GitHub file reads, but no local Go toolchain is available in this workflow. No successful Go test result is claimed. Latest Actions status must be checked against the current HEAD before treating CI as evidence.
 
 Latest CI follow-up: push run `48356651064` for commit `22e27e9` also failed immediately on both Linux and Windows with `steps=[]`, `runner_id=0`, and no runner name. This points to a runner/job initialization failure rather than a recorded Go test step, but the available metadata is insufficient to establish the root cause. No source-level pass/fail conclusion can be drawn.
+
+
+### Stable Static cleanup execution order — 2026-12-10
+
+A teardown audit found that Context-level `staticLocals` diagnostics were sorted, but the actual `EvaluationContext.Close()` loop still ranged directly over the map. This meant diagnostic snapshots were deterministic while real resource Release callbacks could run in randomized order. The Close path now snapshots the slots and sorts them by procedure name, then `ast.ProcedureKind`, with a nil declaration last, before closing each Environment. The sorted snapshot is used only for traversal; successful entries are still deleted from the live registry, and callback-enqueued work remains subject to the existing phase gates.
+
+Added `TestEvaluationContextCloseOrdersContextStaticEnvironmentsByProcedure`, which registers Sub, Property Get, Property Let, and a nil-procedure slot in deliberately scrambled order, then asserts the actual object Release callback order. Also added `TestResetAllModuleStaticLocalsClosesEnvironmentsInStableRegistryOrder`, which inserts modules and Static keys in reverse order and verifies the observed Close order is module-name then key order.
+
+Commits: `203e57f` (ResetAll execution-order test), `f10be4b` (deterministic Context Static teardown), `a649ec1` (Context Close execution-order test).
+
+Validation: no local Go toolchain is available here, so these tests have not been executed locally. Awaiting/inspecting GitHub Actions for the latest commit; previous runs failed before recording any job steps (`runner_id=0`, empty `steps`), which is not evidence of a source test failure or pass.
