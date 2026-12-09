@@ -13,10 +13,10 @@ var ErrObjectReferenceOwnerClosed = errors.New("VBA object-reference owner is cl
 // receives owned object references. Tokens are intentionally opaque and must
 // be created by the receiving owner, not by the referenced object.
 type ObjectReferenceOwnerToken struct {
-	mu        sync.Mutex
-	closed    bool
-	active    int
-	done      chan struct{}
+	mu         sync.Mutex
+	closed     bool
+	active     int
+	done       chan struct{}
 	doneClosed bool
 }
 
@@ -82,10 +82,10 @@ type ObjectReferenceOwnerWithToken interface {
 }
 
 type ownerTokenLease struct {
-	mu     sync.Mutex
-	owner  *ObjectReferenceOwnerToken
-	lease  ObjectReferenceLease
-	closed bool
+	mu      sync.Mutex
+	owner   *ObjectReferenceOwnerToken
+	lease   ObjectReferenceLease
+	closed  bool
 	closing bool
 }
 
