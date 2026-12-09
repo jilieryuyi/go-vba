@@ -192,13 +192,34 @@ func (r *CleanupDependencyRegistry) PendingFor(owner string) int {
 // Validate checks that the registry's token ledger and owner-count index
 // describe the same outstanding obligations. It is intended for diagnostics,
 // tests, and adapter health checks; it does not mutate or repair registry state.
+// Validate checks that the registry's token ledger and owner-count index
+// describe the same outstanding obligations. It is intended for diagnostics,
+// tests, and adapter health checks; it does not mutate or repair registry state.
 func (r *CleanupDependencyRegistry) Validate() error {
 	if r == nil {
 		return nil
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.validateLocked()
+}
 
+// Snapshot returns a stable, ID-ordered view of outstanding obligations and
+// validates the registry under the same lock. The returned slice is detached.
+// If an invariant is violated, the best-effort token snapshot is still returned
+// together with the invariant error so diagnostics retain useful ownership data.
+func (r *CleanupDependencyRegistry) Snapshot() ([]CleanupDependencyInfo, error) {
+	if r == nil {
+		return nil, nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	result := r.pendingTokensLocked()
+	return result, r.validateLocked()
+}
+
+func (r *CleanupDependencyRegistry) validateLocked() error {
 	expectedOwners := make(map[string]int)
 	for id, token := range r.pending {
 		if id == 0 || token == nil || token.registry != r || token.id != id ||
@@ -300,7 +321,10 @@ func (r *CleanupDependencyRegistry) PendingTokens() []CleanupDependencyInfo {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.pendingTokensLocked()
+}
 
+func (r *CleanupDependencyRegistry) pendingTokensLocked() []CleanupDependencyInfo {
 	result := make([]CleanupDependencyInfo, 0, len(r.pending))
 	for _, token := range r.pending {
 		if token == nil || token.completed || token.owner == "" {
