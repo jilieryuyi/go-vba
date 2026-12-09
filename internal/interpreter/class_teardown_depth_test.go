@@ -3,7 +3,8 @@ package interpreter
 import "testing"
 
 func TestInvokeDuringContextTeardownRestoresDepthAfterPanic(t *testing.T) {
-	context := &EvaluationContext{closing: true, teardownDepth: 3}
+	context := &EvaluationContext{closing: true}
+	context.teardownDepth.Store(3)
 	panicked := false
 	func() {
 		defer func() {
@@ -12,8 +13,8 @@ func TestInvokeDuringContextTeardownRestoresDepthAfterPanic(t *testing.T) {
 			}
 		}()
 		_ = invokeDuringContextTeardown(context, func() error {
-			if context.teardownDepth != 4 {
-				t.Fatalf("teardown depth during callback = %d, want 4", context.teardownDepth)
+			if context.teardownDepth.Load() != 4 {
+				t.Fatalf("teardown depth during callback = %d, want 4", context.teardownDepth.Load())
 			}
 			panic("injected lifecycle panic")
 		})
@@ -21,13 +22,14 @@ func TestInvokeDuringContextTeardownRestoresDepthAfterPanic(t *testing.T) {
 	if !panicked {
 		t.Fatal("lifecycle callback panic was not propagated")
 	}
-	if context.teardownDepth != 3 {
+	if context.teardownDepth.Load() != 3 {
 		t.Fatalf("teardown depth after panic = %d, want restored value 3", context.teardownDepth)
 	}
 }
 
 func TestInvokeDuringContextTeardownRestoresDepthAfterError(t *testing.T) {
-	context := &EvaluationContext{closing: true, teardownDepth: 2}
+	context := &EvaluationContext{closing: true}
+	context.teardownDepth.Store(2)
 	wantErr := errInjectedTeardownCallback
 	gotErr := invokeDuringContextTeardown(context, func() error {
 		if context.teardownDepth != 3 {
@@ -38,7 +40,7 @@ func TestInvokeDuringContextTeardownRestoresDepthAfterError(t *testing.T) {
 	if gotErr != wantErr {
 		t.Fatalf("callback error = %v, want %v", gotErr, wantErr)
 	}
-	if context.teardownDepth != 2 {
+	if context.teardownDepth.Load() != 2 {
 		t.Fatalf("teardown depth after error = %d, want 2", context.teardownDepth)
 	}
 }
