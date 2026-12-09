@@ -49,6 +49,7 @@ type Environment struct {
 	closing             bool
 	lvalueCleanup       []environmentLValueCleanup
 	cleanupDependencies *CleanupDependencyRegistry
+	contextCleanupToken *CleanupDependencyToken
 	pendingCloneCleanup    []*runtime.PendingObjectReferenceCleanup
 	pendingCloneCleanupSet map[*runtime.PendingObjectReferenceCleanup]struct{}
 }
