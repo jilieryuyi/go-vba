@@ -28,6 +28,16 @@ func (v *classInterfaceView) RetainObjectReference() (runtime.ObjectReferenceLea
 	return v.instance.RetainObjectReference()
 }
 
+// RetainObjectReferenceFor preserves owner-token accounting through the
+// static interface projection instead of silently falling back to the legacy
+// unscoped reference protocol.
+func (v *classInterfaceView) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	if v == nil || v.instance == nil {
+		return nil, ErrObjectDisposed
+	}
+	return v.instance.RetainObjectReferenceFor(owner)
+}
+
 func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant, error) {
 	if value.Kind() != runtime.ObjectKind || expected == "" {
 		return value, nil
