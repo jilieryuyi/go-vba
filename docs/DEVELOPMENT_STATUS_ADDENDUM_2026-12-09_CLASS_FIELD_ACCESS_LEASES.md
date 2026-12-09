@@ -242,3 +242,36 @@ Commits:
 CI diagnostics for the preceding run were unavailable: GitHub's job-log
 download returned a missing-blob response and the step endpoint returned no
 steps. Validation for this follow-up remains pending.
+
+
+## Follow-up — Remaining public Host APIs and ByRef write-back admission
+
+A broader inventory of the exported class-instance Host surface found additional
+operations whose lookup or argument preparation preceded the lease already
+acquired by a nested helper. Added an outer invocation lease to:
+
+- `InvokeMemberWithNamedArguments`
+- `AssignPropertyWithNamedArguments`
+- `DefaultMemberName`
+- `InvokeDefaultMemberWithNamedArguments`
+- `AssignDefaultPropertyWithNamedArguments`
+- `InvokeMemberWithWriteBack`
+
+This covers the complete public operation, including named argument lookup,
+default-member resolution, Host parameter binding, procedure execution, and
+ByRef snapshot publication. Existing nested leases remain independent and are
+not transferred.
+
+Extended `TestClassMemberBindingRejectsDisposalAdmission` with disposal
+admission assertions for all six APIs.
+
+The CI workflow at `.github/workflows/ci.yml` already uploads Linux and
+Windows diagnostic artifacts on every run (test output, vet output, formatting
+output, and coverage where applicable). The earlier failed run's logs could
+not be retrieved through the available job-log endpoint; the diagnostic
+artifact from a new run should provide actionable failure output.
+
+Commits:
+
+- `66774627775082a8f4f58d732211e4f4af28d617` — lease remaining public Host APIs.
+- `35491ab3e84b1c306cbdb4e7c0d63c560612ed20` — test their disposal admission.
