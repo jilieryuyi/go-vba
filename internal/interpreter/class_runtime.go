@@ -2990,13 +2990,21 @@ func bindOptionalClassProcedureArgument(caller *EvaluationContext, instance *cla
 	return bindOptionalProcedureArgument(caller, parameter)
 }
 
-func (o *classInstance) beginInvocation(terminationPermit ...bool) error {
+func (o *classInstance) beginInvocation() error {
+	return o.beginInvocationWithTerminationPermit(false)
+}
+
+func (o *classInstance) beginTerminationInvocation() error {
+	return o.beginInvocationWithTerminationPermit(true)
+}
+
+func (o *classInstance) beginInvocationWithTerminationPermit(terminationPermit bool) error {
 	if o == nil {
 		return ErrObjectDisposed
 	}
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
-	allowTermination := len(terminationPermit) != 0 && terminationPermit[0] && o.terminating
+	allowTermination := terminationPermit && o.terminating
 	if (o.disposed || o.disposing || o.referenceDisposing) && !allowTermination {
 		return ErrObjectDisposed
 	}
@@ -3020,7 +3028,7 @@ func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, argumen
 }
 
 func (o *classInstance) invokeBoundWithTerminationPermit(procedure *ast.ProcedureDeclaration, arguments []procedureArgument, terminationPermit bool) (result runtime.Variant, resultErr error) {
-	if err := o.beginInvocation(terminationPermit); err != nil {
+	if err := o.beginInvocationWithTerminationPermit(terminationPermit); err != nil {
 		return runtime.Variant{}, err
 	}
 	defer func() {
