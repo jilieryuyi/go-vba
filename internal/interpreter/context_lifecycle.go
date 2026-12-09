@@ -315,18 +315,37 @@ func (c *EvaluationContext) retainPendingCloneCleanup(cleanup *runtime.PendingOb
 	c.pendingCloneCleanup = append(c.pendingCloneCleanup, trackedCloneCleanup{cleanup: cleanup, token: token})
 }
 
-func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) {
-	if c == nil || release == nil {
-		return
+func (c *EvaluationContext) linkEnumeratorAndHostLeaseDependencies(enumerator *CleanupDependencyToken) {
+	if c == nil || enumerator == nil || c.cleanupDependencies == nil { return }
+	for _, lease := range c.pendingHostLeaseCleanup {
+		if lease.token == nil { continue }
+		if err := c.cleanupDependencies.AddCleanupDependency(enumerator, lease.token); err != nil {
+			c.recordCleanupRegistrationError(fmt.Errorf("link For Each enumerator to Host lease: %w", err))
+		}
 	}
-	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, c.trackCleanupObligationEntry(cleanupOwnerHostLease, release))
+}
+
+func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) {
+	if c == nil || release == nil { return }
+	entry := c.trackCleanupObligationEntry(cleanupOwnerHostLease, release)
+	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, entry)
+	if entry.token == nil { return }
+	// A lease can be transferred to the context after an enumerator has
+	// already failed to close. Link both acquisition orders, not just the
+	// case where the lease was pending before For Each began.
+	for _, enumerator := range c.pendingEnumeratorCleanup {
+		if enumerator.token == nil { continue }
+		if err := c.cleanupDependencies.AddCleanupDependency(enumerator.token, entry.token); err != nil {
+			c.recordCleanupRegistrationError(fmt.Errorf("link Host lease to pending For Each enumerator: %w", err))
+		}
+	}
 }
 
 func (c *EvaluationContext) retainPendingEnumeratorCleanup(release func() error) {
-	if c == nil || release == nil {
-		return
-	}
-	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, c.trackCleanupObligationEntry(cleanupOwnerEnumerator, release))
+	if c == nil || release == nil { return }
+	entry := c.trackCleanupObligationEntry(cleanupOwnerEnumerator, release)
+	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, entry)
+	c.linkEnumeratorAndHostLeaseDependencies(entry.token)
 }
 
 // RetainHostArgumentTransactionCleanup transfers a retryable rejected-Begin
@@ -817,6 +836,9 @@ func (c *EvaluationContext) Close() error {
 	pendingHostLeases := c.pendingHostLeaseCleanup
 	c.pendingHostLeaseCleanup = nil
 	remainingHostLeases, cleanupErr := drainContextCleanupBatch(pendingHostLeases, func(entry trackedCleanupObligation) error {
+		if entry.token != nil && !entry.token.CanComplete() {
+			return fmt.Errorf("%w: Host ByRef lease token %d still has dependent cleanup obligations", ErrCleanupDependencyBlocked, entry.token.ID())
+		}
 		if entry.cleanup == nil {
 			if entry.token != nil {
 				entry.token.Complete()
