@@ -4950,6 +4950,7 @@ type sharedLegacyAliasScalarReference struct {
 	reads int
 	writes int
 	failWrites map[int]error
+	errorAfterWrites map[int]error
 	panicWrites map[int]any
 	events *[]string
 }
@@ -4970,6 +4971,9 @@ func (r *sharedLegacyAliasScalarReference) Write(value runtime.Variant) error {
 	*r.value = value.Clone()
 	if panicValue, ok := r.panicWrites[r.writes]; ok {
 		panic(panicValue)
+	}
+	if err := r.errorAfterWrites[r.writes]; err != nil {
+		return err
 	}
 	return nil
 }
@@ -5212,5 +5216,73 @@ func TestHostProcedureAliasGroupCompensationPanicIsReportedOnceAtCanonicalInput(
 	}
 	if got, _ := secondValue.Int64(); got != 2 {
 		t.Fatalf("second value = %d, want original 2", got)
+	}
+}
+
+
+func TestHostProcedureLegacyWriteErrorAfterMutationCompensatesCurrentAliasLocation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLegacyWriteAfterMutation",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "alias", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 10: alias = alias + 20: second = second + 30"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := make([]string, 0, 4)
+	shared := runtime.Long(1)
+	first := &sharedLegacyAliasScalarReference{
+		identity: "shared-first-cell", value: &shared, name: "first",
+		events: &events, failWrites: map[int]error{}, errorAfterWrites: map[int]error{}, panicWrites: map[int]any{},
+	}
+	alias := &sharedLegacyAliasScalarReference{
+		identity: "shared-first-cell", value: &shared, name: "alias",
+		events: &events, failWrites: map[int]error{}, errorAfterWrites: map[int]error{}, panicWrites: map[int]any{},
+	}
+	secondValue := runtime.Long(2)
+	writeFailure := errors.New("second location mutated and then returned an error")
+	second := &sharedLegacyAliasScalarReference{
+		identity: "second-cell", value: &secondValue, name: "second",
+		events: &events, failWrites: map[int]error{},
+		errorAfterWrites: map[int]error{1: writeFailure}, panicWrites: map[int]any{},
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostLegacyWriteAfterMutation", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: alias},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected Host Write error after mutation")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) || writeErr.InputIndex != 3 || !errors.Is(err, writeFailure) {
+		t.Fatalf("write error = %#v (%v), want primary failure at argument 3", writeErr, err)
+	}
+	if len(writeErr.RollbackErrors) != 0 || writeErr.StorageMayBeInconsistent() {
+		t.Fatalf("all legacy locations were compensated; rollback errors = %#v", writeErr.RollbackErrors)
+	}
+	wantEvents := []string{"first:1", "second:1", "second:2", "first:2"}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("write/compensation order = %#v, want %#v", events, wantEvents)
+	}
+	if first.reads != 1 || alias.reads != 0 || second.reads != 1 ||
+		first.writes != 2 || alias.writes != 0 || second.writes != 2 {
+		t.Fatalf("canonical/alias/second I/O = read %d/%d/%d write %d/%d/%d",
+			first.reads, alias.reads, second.reads, first.writes, alias.writes, second.writes)
+	}
+	if got, _ := shared.Int64(); got != 1 {
+		t.Fatalf("shared alias cell = %d, want restored 1", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("partially-mutated failing cell = %d, want restored 2", got)
 	}
 }
