@@ -275,3 +275,21 @@ Commits:
 
 - `66774627775082a8f4f58d732211e4f4af28d617` — lease remaining public Host APIs.
 - `35491ab3e84b1c306cbdb4e7c0d63c560612ed20` — test their disposal admission.
+
+
+## Follow-up — Bare public member reads
+
+The exported `ReadMember` entry point still performed liveness checks,
+Property Get lookup, and access validation before acquiring a lease on its
+field-read branch. Added an outer invocation lease at the public boundary.
+The existing field-read and Property Get dispatch leases remain nested and
+independent.
+
+Extended `TestClassMemberBindingRejectsDisposalAdmission` to verify that a
+bare `ReadMember` call is rejected with `ErrObjectDisposed` after disposal
+admission closes.
+
+Commits:
+
+- `f96ed0d3d40d02c91143b40f0401f909b3976e96` — lease public member reads.
+- `01f195380fe14d33638885079975127e25a5f44a` — cover read admission rejection.
