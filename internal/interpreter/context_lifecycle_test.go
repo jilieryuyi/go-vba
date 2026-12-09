@@ -69,6 +69,45 @@ func TestEvaluationContextCleanupPhaseGatesFollowDependencyOrder(t *testing.T) {
 	}
 }
 
+func TestEvaluationContextCleanupPhaseBlockersExplainTransitiveDependencies(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerVariant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blockers := ctx.cleanupPhaseBlockers(cleanupPhaseEnvironment)
+	found := false
+	for _, blocker := range blockers {
+		if blocker.Owner == cleanupOwnerVariant && blocker.Pending == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("environment blockers = %+v, want variant owner with one pending obligation", blockers)
+	}
+	if !ctx.cleanupPhaseBlocked(cleanupPhaseEnvironment) {
+		t.Fatal("environment phase should be blocked by pending Variant cleanup")
+	}
+	if !token.Complete() {
+		t.Fatal("complete Variant dependency token")
+	}
+	if got := ctx.cleanupPhaseBlockers(cleanupPhaseEnvironment); len(got) != 0 {
+		t.Fatalf("environment blockers after completion = %+v, want none", got)
+	}
+
+	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, func() error { return nil })
+	blockers = ctx.cleanupPhaseBlockers(cleanupPhaseEnvironment)
+	found = false
+	for _, blocker := range blockers {
+		if blocker.Owner == "queue:persistent-lvalue" && blocker.Pending == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("environment blockers = %+v, want persistent LValue queue diagnostic", blockers)
+	}
+}
+
 func TestEvaluationContextAggregatesHostByRefRecoveryQueues(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	first := &classInstance{}
