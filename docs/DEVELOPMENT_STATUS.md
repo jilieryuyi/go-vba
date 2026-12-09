@@ -19960,3 +19960,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Push run 48322724638 for code commit ff9d1a48 initially reported both Go 1.23 jobs failed, with steps=null, logs_url=null, and no artifacts. A failed-job rerun request was accepted; the run has returned to queued state for the new attempt.
 - No actionable compiler/test output is available yet. The regression remains unverified; do not mark it passing until a readable run or local Go execution is available.
 - Checklist delivery ratio after this batch: 2290/3640 (62.91%). This measures checked plan items only, not VBA compatibility.
+
+## 2026-12-10 — Close callback cleanup-retention admission
+
+- Extended `internal/interpreter/context_close_concurrent_admission_test.go` with `TestContextRejectsCleanupRetentionFromCloseCallback`.
+- The regression exercises the public `RetainHostArgumentTransactionCleanup` API from inside an active teardown callback. It asserts the call returns `ErrEvaluationContextCloseReentrant`, the rejected callback is never queued or invoked, and the original Close completes normally.
+- This complements the existing between-Close-attempt regression (`ErrEvaluationContextClosed`) and the 32-contender single-owner test.
+- Test commit: `c63213f4462fca95d005ff8cbce840fc8f81773b`. No local Go execution is claimed. CI must be checked for usable runner output.
+- The lifecycle contract remains serialized access; this test does not claim arbitrary concurrent mutation of EvaluationContext is supported.
