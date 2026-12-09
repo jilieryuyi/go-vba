@@ -662,10 +662,10 @@ func (e *Environment) Declare(name string, initial runtime.Variant, constant boo
 	if e.parentErr != nil {
 		return e.parentErr
 	}
-	if !e.dispatchMu.TryRLock() {
+	if !e.dispatchMu.TryLock() {
 		return ErrEnvironmentClosing
 	}
-	defer e.dispatchMu.RUnlock()
+	defer e.dispatchMu.Unlock()
 	if e.closed || e.closing {
 		return ErrEnvironmentClosed
 	}
@@ -679,10 +679,10 @@ func (e *Environment) DeclareTyped(name string, initial runtime.Variant, kind ru
 	if e.parentErr != nil {
 		return e.parentErr
 	}
-	if !e.dispatchMu.TryRLock() {
+	if !e.dispatchMu.TryLock() {
 		return ErrEnvironmentClosing
 	}
-	defer e.dispatchMu.RUnlock()
+	defer e.dispatchMu.Unlock()
 	if e.closed || e.closing {
 		return ErrEnvironmentClosed
 	}
@@ -699,10 +699,10 @@ func (e *Environment) DeclareUserDefinedType(name string, initial runtime.Varian
 	if e.parentErr != nil {
 		return e.parentErr
 	}
-	if !e.dispatchMu.TryRLock() {
+	if !e.dispatchMu.TryLock() {
 		return ErrEnvironmentClosing
 	}
-	defer e.dispatchMu.RUnlock()
+	defer e.dispatchMu.Unlock()
 	if e.closed || e.closing {
 		return ErrEnvironmentClosed
 	}
@@ -742,10 +742,10 @@ func (e *Environment) DeclareVariant(name string, initial runtime.Variant, const
 	if e.parentErr != nil {
 		return e.parentErr
 	}
-	if !e.dispatchMu.TryRLock() {
+	if !e.dispatchMu.TryLock() {
 		return ErrEnvironmentClosing
 	}
-	defer e.dispatchMu.RUnlock()
+	defer e.dispatchMu.Unlock()
 	if e.closed || e.closing {
 		return ErrEnvironmentClosed
 	}
@@ -769,10 +769,10 @@ func (e *Environment) DeclareFixedLengthString(name string, length int) error {
 	if e == nil || length < 1 || length > 1<<20 {
 		return ErrInvalidAssignment
 	}
-	if !e.dispatchMu.TryRLock() {
+	if !e.dispatchMu.TryLock() {
 		return ErrEnvironmentClosing
 	}
-	defer e.dispatchMu.RUnlock()
+	defer e.dispatchMu.Unlock()
 	if e.closed || e.closing {
 		return ErrEnvironmentClosed
 	}
