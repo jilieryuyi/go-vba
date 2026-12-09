@@ -176,3 +176,6 @@ The interpreter no longer keeps a parallel `map[*Environment]*CleanupDependencyT
 - The Environment's separate `cleanupDependencies` registry remains responsible for Environment-owned l-value snapshots; it is not conflated with the context-level close token.
 
 This removes the context-side parallel lookup map while preserving the exact Environment identity and retry-owner transition. Regression tests assert that the token is attached under the retry owner after failure and detached after successful retry.
+
+
+The Environment token attachment also records its originating registry and is guarded by an Environment-local mutex. A different EvaluationContext cannot silently reuse a token that is counted by another registry; it receives `ErrCleanupDependencyOwnerMismatch`. The original context can still retry the same Environment and complete the same token. A regression test covers this cross-context rejection and successful owner-context retry.
