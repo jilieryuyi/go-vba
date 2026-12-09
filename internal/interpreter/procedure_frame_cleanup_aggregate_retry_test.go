@@ -63,6 +63,11 @@ func TestContextCloseAggregatesActivationCleanupFailuresAndRetriesBoth(t *testin
 	// failure in one frame must not suppress the independent frame's cleanup.
 	ctx.retainPendingFrameCleanup(ordinaryFrame)
 	ctx.retainPendingFrameCleanup(panicFrame)
+	for _, frame := range []*Environment{ordinaryFrame, panicFrame} {
+		if frame.contextCleanupToken == nil || frame.contextCleanupToken.Owner() != cleanupOwnerProcedureFrame {
+			t.Fatalf("frame token at ownership handoff = %#v, want owner %q", frame.contextCleanupToken, cleanupOwnerProcedureFrame)
+		}
+	}
 
 	err := ctx.Close()
 	if !errors.Is(err, errActivationReleaseTransient) {
