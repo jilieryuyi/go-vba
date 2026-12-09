@@ -1,3 +1,11 @@
+## 2026-12-09 — Partial ByRef recovery lease release panic
+
+- [x] Cover a cleanup callback returned alongside a partial acquisition error.
+- [x] Inject a panic from that cleanup callback and verify the cleanup obligation remains retryable.
+- [x] Assert no Host restore write occurs before partial-lease cleanup succeeds.
+- [x] Verify a fresh usable lease is acquired only after cleanup, followed by exactly one restore and one successful release.
+- [ ] Run the focused interpreter regression and full Go 1.23 Linux/Windows suites on a functioning runner.
+
 ## 2026-12-09 — Cross-layer clone cleanup ownership validation
 
 - [x] Verify Environment-owned pending clone handles remain in the Environment queue across Context.Close retries.
