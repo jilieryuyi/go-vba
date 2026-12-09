@@ -205,3 +205,63 @@ func TestExternalInterfaceCloneLeaseRestoresRetryabilityAfterCloseError(t *testi
 		t.Fatalf("Host Close attempts after completion = %d, want 2", state.closes)
 	}
 }
+
+
+type nilPanicCloneState struct {
+	closes int
+}
+
+type nilPanicCloneHost struct {
+	state *nilPanicCloneState
+}
+
+func (*nilPanicCloneHost) VBATypeName() string { return "NilPanicCloneHost" }
+func (*nilPanicCloneHost) ImplementsVBAType(name string) bool {
+	return name == "INilPanicCloneHost"
+}
+func (h *nilPanicCloneHost) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &nilPanicCloneHost{state: h.state}, nil
+}
+func (h *nilPanicCloneHost) Close() error {
+	h.state.closes++
+	if h.state.closes == 1 {
+		panic(nil)
+	}
+	return nil
+}
+
+func TestExternalInterfaceCloneLeaseRestoresRetryabilityAfterNilPanic(t *testing.T) {
+	state := &nilPanicCloneState{}
+	view := &externalInterfaceView{
+		instance:      &nilPanicCloneHost{state: state},
+		interfaceName: "INilPanicCloneHost",
+	}
+	lease, err := view.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain external clone: %v", err)
+	}
+
+	func() {
+		defer func() {
+			if recovered := recover(); recovered == nil {
+				t.Fatal("first Close did not propagate panic(nil)")
+			}
+		}()
+		_ = lease.Close()
+	}()
+	if state.closes != 1 {
+		t.Fatalf("Host Close attempts after panic(nil) = %d, want 1", state.closes)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("retry Close after panic(nil): %v", err)
+	}
+	if state.closes != 2 {
+		t.Fatalf("Host Close attempts after retry = %d, want 2", state.closes)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if state.closes != 2 {
+		t.Fatalf("Host Close attempts after completion = %d, want 2", state.closes)
+	}
+}
