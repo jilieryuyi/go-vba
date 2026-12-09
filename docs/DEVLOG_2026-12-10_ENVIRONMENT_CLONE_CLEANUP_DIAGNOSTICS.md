@@ -83,3 +83,13 @@ This covers the combined UDT/Array ownership graph and exercises the ordering co
 Added `TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup`. The fixture first acquires an owned object-reference lease, then invokes a second owner's `RetainObjectReference` callback which panics. The first lease's rollback Release is injected to fail once. The test asserts that the original retain panic remains observable as an error, `errors.As` can still find the `PendingObjectReferenceCleanup` joined from rollback, the pending handle remains retryable, and the next Retry releases the lease exactly once successfully.
 
 This verifies the panic boundary around clone acquisition and the rollback handoff when cleanup itself cannot finish. Commit: `323b413a9a52e1b3bb1c8701242d9b7a03062794`. No local test result is claimed.
+
+
+## Nested UDT Retain panic and Automation clone panic
+
+Added two regressions in `internal/runtime/pending_object_reference_cleanup_panic_test.go`:
+
+- `TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback` injects a Retain panic below an Array nested in a typed UDT. Leases acquired in both the outer and nested records fail their first rollback Release; the propagated panic remains inspectable with `errors.As`, and a later cleanup Retry releases both.
+- `TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases` injects a panic from `CloneAutomationObjectReference` after an earlier ObjectReferenceOwner lease was acquired. It verifies the earlier lease is transferred to retryable pending cleanup instead of being lost.
+
+These tests cover panic boundaries for both supported host ownership protocols: explicit leases and legacy Automation clone callbacks. Commit: `7dade8223a7d1291190e695ae0a6e598c21d2de8`. No local test result is claimed.
