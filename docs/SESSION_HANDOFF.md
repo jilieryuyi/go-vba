@@ -1,3 +1,10 @@
+## 2026-12-09 — Class array CAS conflict regression
+
+- Added `TestHostClassByRefArrayCASConflictDoesNotBlindWrite`.
+- The regression forces a versioned class-array compare-and-write conflict and asserts the interpreter does not fall back to legacy Read/Write, does not change the version, and leaves the Host array value and bounds unchanged.
+- Commit: `ed3a814d`.
+- Validation pending; no local Go tests executed.
+
 ## Versioned Host class ByRef array write-back (2026-12-09)
 
 - Class-member Host ByRef array invocation now negotiates `VersionedArrayArgumentReference` across wrappers sharing the same ByRef storage identity.
