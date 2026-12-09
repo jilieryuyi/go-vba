@@ -26,3 +26,10 @@ The regression is committed but has not been executed in this environment. Do no
 ## Multi-element extension
 
 The regression now stages two distinct Customer replacements into separate array elements. Each replacement has its own one-shot Release failure, and the test requires both cleanup obligations to be retried during context teardown before ownership counts balance.
+
+
+## Begin snapshot cleanup after source-cell closure
+
+A partial Begin failure can race with source-cell closure. If releasing a partially-created snapshot fails after the source cell has already completed Close, directly appending the snapshot to the closed cell's pending queue can strand the obligation until another caller explicitly retries cleanup.
+
+The runtime now transfers this obligation through `retainPendingOwner`, which deduplicates it and immediately retries when the cell is already closed. A regression constructs the terminal-state ordering directly and verifies that the initial Release error remains observable while the immediate retry drains the pending queue.
