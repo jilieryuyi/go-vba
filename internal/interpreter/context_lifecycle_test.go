@@ -108,6 +108,61 @@ func TestEvaluationContextCleanupPhaseBlockersExplainTransitiveDependencies(t *t
 	}
 }
 
+func TestEvaluationContextCleanupDiagnosticsDoNotDoubleCountTrackedQueueEntries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.retainPendingHostLeaseCleanup(func() error { return nil })
+	blockers := ctx.cleanupPhaseBlockers(cleanupPhaseClassTermination)
+	if len(blockers) != 1 || blockers[0].Owner != cleanupOwnerHostLease || blockers[0].Pending != 1 {
+		t.Fatalf("tracked Host lease blockers = %+v, want one owner blocker (not a duplicate queue count)", blockers)
+	}
+
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, func() error { return nil })
+	blockers = ctx.cleanupPhaseBlockers(cleanupPhaseClassTermination)
+	if len(blockers) != 2 {
+		t.Fatalf("mixed tracked/legacy Host lease blockers = %+v, want two distinct sources", blockers)
+	}
+	if blockers[0].Owner != cleanupOwnerHostLease || blockers[0].Pending != 1 ||
+		blockers[1].Owner != "queue:host-lease" || blockers[1].Pending != 1 {
+		t.Fatalf("mixed blockers = %+v, want one tracked and one legacy obligation", blockers)
+	}
+}
+
+func TestEvaluationContextCleanupPhaseStatusesAreOrderedSnapshots(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerProcedureFrame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	statuses := ctx.cleanupPhaseStatuses()
+	if len(statuses) != 6 {
+		t.Fatalf("phase status count = %d, want 6", len(statuses))
+	}
+	for i, status := range statuses {
+		if int(status.Phase) != i {
+			t.Fatalf("status[%d].Phase = %d, want %d", i, status.Phase, i)
+		}
+		wantBlocked := status.Phase >= cleanupPhasePersistentLValue
+		if status.Blocked != wantBlocked {
+			t.Errorf("status[%d].Blocked = %v, want %v", i, status.Blocked, wantBlocked)
+		}
+	}
+	if len(statuses[4].Blockers) == 0 || statuses[4].Blockers[0].Owner != cleanupOwnerProcedureFrame {
+		t.Fatalf("PersistentLValue blockers = %+v, want ProcedureFrame owner", statuses[4].Blockers)
+	}
+	statuses[4].Blockers[0].Owner = "mutated"
+	if got := ctx.cleanupPhaseBlockers(cleanupPhasePersistentLValue); len(got) == 0 || got[0].Owner != cleanupOwnerProcedureFrame {
+		t.Fatalf("mutating status snapshot changed live diagnostics: %+v", got)
+	}
+	if !token.Complete() {
+		t.Fatal("complete ProcedureFrame token")
+	}
+	for _, status := range ctx.cleanupPhaseStatuses() {
+		if status.Blocked {
+			t.Errorf("phase %d remains blocked after token completion", status.Phase)
+		}
+	}
+}
+
 func TestEvaluationContextAggregatesHostByRefRecoveryQueues(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	first := &classInstance{}
