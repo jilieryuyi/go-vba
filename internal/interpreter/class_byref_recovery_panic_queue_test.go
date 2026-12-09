@@ -96,3 +96,58 @@ func TestHostByRefRecoveryPanicPreservesUnattemptedTasks(t *testing.T) {
 		t.Fatalf("pending compensation count = %d, want 0", got)
 	}
 }
+
+
+type panicNilOnceByRefRecoveryReference struct {
+	value runtime.Variant
+	panicked bool
+	writes int
+}
+
+func (r *panicNilOnceByRefRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *panicNilOnceByRefRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	if !r.panicked {
+		r.panicked = true
+		panic(nil)
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func TestHostByRefRecoveryPanicNilPreservesRetryableTask(t *testing.T) {
+	reference := &panicNilOnceByRefRecoveryReference{value: runtime.Long(90)}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "RecoveryPanicNil"}},
+		pendingByRefRecovery: []*hostByRefRecovery{
+			{id: 1, argumentIndex: 0, reference: reference, original: runtime.Long(10), status: HostByRefCompensationFailed},
+		},
+		nextByRefRecoveryID: 1,
+	}
+
+	err := instance.RetryHostByRefCompensation()
+	var panicErr *HostByRefCompensationPanicError
+	if !errors.As(err, &panicErr) {
+		t.Fatalf("retry error = %v, want HostByRefCompensationPanicError for panic(nil)", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].ID != 1 || tasks[0].Status != HostByRefCompensationFailed {
+		t.Fatalf("retained tasks after panic(nil) = %+v, want the failed task retained", tasks)
+	}
+	if tasks[0].Attempts != 1 || tasks[0].FailureKind != HostByRefCompensationFailurePanic {
+		t.Fatalf("task after panic(nil) = %+v, want one panic attempt", tasks[0])
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry retained task after panic(nil): %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 10 {
+		t.Fatalf("restored Host value = %d, want 10", got)
+	}
+	if reference.writes != 2 || instance.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("after retry: writes=%d pending=%d, want 2/0", reference.writes, instance.PendingHostByRefCompensations())
+	}
+}
