@@ -263,6 +263,15 @@ func (o *classInstance) beginWithEventsBinding(key string) (func(), error) {
 		return nil, ErrObjectDisposed
 	}
 	o.withEventsMu.Lock()
+	o.referenceMu.Lock()
+	internalTerminationCall := o.terminating && o.isInternalCaller()
+	contextClosing := o.context != nil && o.context.closing && o.context.teardownDepth == 0
+	unavailable := o.disposed || o.disposing || contextClosing && !internalTerminationCall
+	o.referenceMu.Unlock()
+	if unavailable {
+		o.withEventsMu.Unlock()
+		return nil, ErrObjectDisposed
+	}
 	if o.withEventsBinding == nil {
 		o.withEventsBinding = make(map[string]bool)
 	}
@@ -271,6 +280,11 @@ func (o *classInstance) beginWithEventsBinding(key string) (func(), error) {
 		return nil, fmt.Errorf("WithEvents field %s binding is already in progress", key)
 	}
 	o.withEventsBinding[key] = true
+	// Keep the instance alive during adapter Subscribe calls as well as the
+	// final assignment commit. Otherwise Context.Close could dispose the
+	// instance while binding is still preparing subscriptions, before the
+	// narrower commit pin is acquired.
+	o.withEventsCommits++
 	o.withEventsMu.Unlock()
 
 	var once sync.Once
@@ -278,6 +292,9 @@ func (o *classInstance) beginWithEventsBinding(key string) (func(), error) {
 		once.Do(func() {
 			o.withEventsMu.Lock()
 			delete(o.withEventsBinding, key)
+			if o.withEventsCommits > 0 {
+				o.withEventsCommits--
+			}
 			o.withEventsMu.Unlock()
 		})
 	}
