@@ -1,0 +1,93 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+type releaseRetryRecoveryReference struct {
+	value runtime.Variant
+	acquireCalls int
+	writeCalls int
+	releaseCalls int
+	releaseFailure error
+}
+
+func (r *releaseRetryRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *releaseRetryRecoveryReference) Write(value runtime.Variant) error {
+	r.writeCalls++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *releaseRetryRecoveryReference) AcquireArgumentRecoveryLease() (func() error, error) {
+	r.acquireCalls++
+	return func() error {
+		r.releaseCalls++
+		if r.releaseFailure != nil {
+			err := r.releaseFailure
+			r.releaseFailure = nil
+			return err
+		}
+		return nil
+	}, nil
+}
+
+func TestByRefRecoveryReleaseFailureRetriesLeaseWithoutRepeatingRestore(t *testing.T) {
+	releaseFailure := errors.New("temporary recovery lease release failure")
+	reference := &releaseRetryRecoveryReference{
+		value: runtime.Long(99),
+		releaseFailure: releaseFailure,
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "RecoveryLeaseReleaseRetry"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1,
+			argumentIndex: 0,
+			reference: reference,
+			original: runtime.Long(17),
+			status: HostByRefCompensationFailed,
+			failureKind: HostByRefCompensationFailureWriteError,
+			recoveryLease: reference,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	err := instance.RetryHostByRefCompensationTask(1)
+	if !errors.Is(err, releaseFailure) {
+		t.Fatalf("first recovery error = %v, want lease release failure", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 {
+		t.Fatalf("retained tasks = %d, want 1", len(tasks))
+	}
+	if tasks[0].Status != HostByRefCompensationFailed ||
+		tasks[0].FailureKind != HostByRefCompensationFailureReleaseError ||
+		!tasks[0].RestoreCompleted || !tasks[0].RecoveryLeaseHeld {
+		t.Fatalf("task after release failure = %+v", tasks[0])
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 1 {
+		t.Fatalf("first pass acquire/write/release = %d/%d/%d, want 1/1/1",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+	if got, _ := reference.value.Int64(); got != 17 {
+		t.Fatalf("Host value after first pass = %d, want 17", got)
+	}
+
+	if err := instance.RetryHostByRefCompensationTask(1); err != nil {
+		t.Fatalf("retry lease release: %v", err)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending tasks after release retry = %d, want 0", got)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 2 {
+		t.Fatalf("after retry acquire/write/release = %d/%d/%d, want 1/1/2",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+}
