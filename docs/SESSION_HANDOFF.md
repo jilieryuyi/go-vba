@@ -1,3 +1,14 @@
+## P10 Aliased ByRef recovery-lease release retry (2026-12-09)
+
+- Added `TestHostClassAliasedByRefRetainsLaterWrapperLeaseAfterReleaseFailure`.
+- The test uses separate wrappers for one explicit Host identity: the first owns Read/Write and the later wrapper contributes the recovery lease.
+- It injects a one-shot lease-release error after the original Host value has been restored. The recovery task must remain queued; the next retry must release the retained lease without writing the original value a second time.
+- Expected invariants: one recovery lease acquisition, two release attempts, three Host writes total (failed commit, failed immediate compensation, one successful restore), and an empty recovery queue after the second retry.
+- Commit: `901cb93a`.
+- No Actions run was returned for the commit and local Go tests are unavailable. Validation remains unverified; do not claim the regression passes.
+
+---
+
 ## CI follow-up — alias recovery-lease negotiation (2026-12-09)
 
 - Workflow for the final regression adapter commit `e8bbbaa528dcfb6844830866b28f49bb7d64875d` was subsequently found: run `48238132080` completed with failure for both Go 1.23 Linux and Windows Native Automation jobs.
