@@ -7880,3 +7880,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Preserve argument snapshots and return shapes when admission is rejected during Context teardown.
 - [x] Add table-driven regression coverage for all typed-interface HostObject entry points after Context close admission is sealed.
 - [ ] Validate focused/full tests, race detector, vet, and Windows Automation with actionable runner logs.
+
+
+## 2026-12-10 — External Event callback admission
+- [x] Hold an EvaluationContext operation lease while registering a Host EventSource subscription.
+- [x] Require every external event callback to acquire a fresh operation lease before copying arguments or invoking user code.
+- [x] Cover callbacks delivered after Context.Close and Close racing an in-flight callback.
+- [ ] Audit context-owned event subscription cleanup ownership and retry semantics.
+- [ ] Audit Enumerator.Close behavior across normal completion, Resume, Resume Next, Exit For, and Context.Close.
+- [ ] Validate focused/full tests, race detector, vet, and Windows Automation with actionable runner logs.
