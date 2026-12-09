@@ -556,6 +556,38 @@ func NewEnvironment() *Environment {
 	return &Environment{dispatchOrder: nextEnvironmentDispatchOrder.Add(1), values: make(map[string]*variable)}
 }
 
+// attachToParent installs the lexical parent edge for a newly-created,
+// previously unparented Environment. It must be called before the child is
+// published to execution. Keeping the parent pointer and parent's child set
+// in one operation is essential: teardown uses the child set as the ownership
+// graph and name resolution uses the parent pointer.
+func (e *Environment) attachToParent(parent *Environment) error {
+	if e == nil || parent == nil {
+		return ErrEnvironmentParentClosed
+	}
+	e.dispatchMu.Lock()
+	defer e.dispatchMu.Unlock()
+	if e.closed || e.closing || e.closeComplete.Load() {
+		return ErrEnvironmentClosing
+	}
+	if e.parent != nil {
+		return fmt.Errorf("Environment already has a parent")
+	}
+	parent.dispatchMu.RLock()
+	defer parent.dispatchMu.RUnlock()
+	if parent.closed || parent.closing || parent.closeComplete.Load() {
+		return ErrEnvironmentParentClosed
+	}
+	parent.childrenMu.Lock()
+	defer parent.childrenMu.Unlock()
+	if parent.children == nil {
+		parent.children = make(map[*Environment]struct{})
+	}
+	e.parent = parent
+	parent.children[e] = struct{}{}
+	return nil
+}
+
 // NewChildEnvironment creates an isolated local scope that resolves names
 // through parent scopes without declaring new names in them. It preserves the
 // historical non-error-returning API; callers that need to handle a parent
