@@ -153,3 +153,16 @@ The test verifies that:
 Commit: `d9de356ca8ae3c423fa0d8f7c41a09c6864477c2`.
 
 Verification: this commit still needs execution on a working GitHub Actions runner; no test pass is claimed.
+
+
+## 2026-12-10 — Enumerator teardown precedes backing Host lease release
+
+Corrected the EvaluationContext external-resource teardown order. Host-backed For Each enumerators are now closed before Host ByRef leases are released. This is the safe reverse-acquisition order when an enumerator/cursor uses storage or adapter state protected by a lease: the cursor gets its final Close attempt while the backing lease is still alive. Both resource classes still drain before class termination and dependent environment teardown.
+
+Added `TestContextCloseReleasesEnumeratorsBeforeBackingHostLeases`, which asserts the exact callback order and verifies that all dependency tokens are completed.
+
+Commits:
+- `0fc2a856d8657a85b6756ed3dec1aea0e7eae2b1` — reorder teardown phases.
+- `07231ddfef422f938c22ec5d3ab4906439b7eefa` — add ordering regression test.
+
+Verification: GitHub Actions results were not available at the time of this update; no test pass is claimed.
