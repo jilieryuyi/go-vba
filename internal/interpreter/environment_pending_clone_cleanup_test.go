@@ -223,12 +223,20 @@ func TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries(t *te
 		ctx.rootVariables != root || root.closed || !moduleVariables.closed {
 		t.Fatal("context detached the Environment or its parent while clone cleanup remained pending")
 	}
-	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment); got != 1 {
-		t.Fatalf("pending Environment dependency tokens=%d, want 1", got)
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry); got != 1 {
+		t.Fatalf("pending Environment retry tokens=%d, want 1", got)
 	}
+	environmentToken := moduleVariables.contextCleanupToken
+	if environmentToken == nil || environmentToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("Environment cleanup token = %#v, want attached retry token", environmentToken)
+	}
+	environmentTokenID := environmentToken.ID()
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second context Close: %v", err)
+	}
+	if moduleVariables.contextCleanupToken != nil || environmentToken.ID() != environmentTokenID {
+		t.Fatalf("Environment token was not completed and detached after successful retry: attached=%v ID=%d want ID=%d", moduleVariables.contextCleanupToken != nil, environmentToken.ID(), environmentTokenID)
 	}
 	if state.attempts != 3 || !ctx.closed || ctx.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("final state: releases=%d closed=%v dependencies=%d, want 3/true/0",
