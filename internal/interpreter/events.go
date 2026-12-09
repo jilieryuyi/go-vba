@@ -68,7 +68,15 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 	if unsubscribe == nil {
 		return nil, errors.New("event source returned a nil unsubscribe function")
 	}
-	return unsubscribe, nil
+	managedUnsubscribe, retainErr := c.retainEventSubscription(unsubscribe)
+	if retainErr != nil {
+		cleanupErr := invokeContextCleanup(unsubscribe, func(remove func()) error {
+			remove()
+			return nil
+		})
+		return nil, errors.Join(retainErr, cleanupErr)
+	}
+	return managedUnsubscribe, nil
 }
 
 func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.Variant) error) (func(), error) {
