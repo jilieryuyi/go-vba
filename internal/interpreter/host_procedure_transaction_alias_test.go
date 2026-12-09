@@ -301,7 +301,7 @@ func (r *countingLegacyAliasReference) Read() (runtime.Variant, error) {
 
 func (r *countingLegacyAliasReference) Write(value runtime.Variant) error {
 	r.writeCalls++
-	r.value = value.Clone()
+	*r.value = value.Clone()
 	return nil
 }
 
