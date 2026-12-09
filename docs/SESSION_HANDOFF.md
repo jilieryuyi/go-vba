@@ -4632,3 +4632,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - The test acquires one lease, panics from the next `RetainObjectReference`, injects a failure in rollback Release, and verifies the propagated panic error still exposes `PendingObjectReferenceCleanup` via `errors.As`. A later Retry must finish cleanup without losing the earlier lease.
 - Commit: `323b413a9a52e1b3bb1c8701242d9b7a03062794`; devlog: `d57b86890ee1bdf655243f7de7c78d37696e1099`.
 - No local test result is claimed. Next: add the same panic/rollback scenario through nested UDT and Array values, then inspect panic safety of clone callbacks returning owned Automation clones.
+
+
+### Follow-up — nested Retain panic and Automation clone callback panic
+
+- Added `TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback`: Retain panics inside an Array nested in a typed UDT after references in outer and nested records were acquired. Failed rollback releases remain discoverable as `PendingObjectReferenceCleanup` and succeed on Retry.
+- Added `TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases`: `CloneAutomationObjectReference` panics after an earlier explicit lease was acquired; the earlier lease must remain retryable.
+- Commit: `7dade8223a7d1291190e695ae0a6e598c21d2de8`; devlog: `bc0d1893588b31fb844f447bcc8abcc1a7db3098`.
+- No local test result is claimed. Next: inspect Automation clone callback returning both a non-nil clone and an error, including cleanup failure/panic during rollback, and validate CI diagnostics when available.
