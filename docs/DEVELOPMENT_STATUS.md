@@ -19105,3 +19105,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: 76d85395c1574cb17df3fe9b36521e745061af3e; follow-up compile-surface correction: 8a78b68d1629ea6aeb9b671342311e358dcb35c0.
 - Devlog commit: 4cd4b32331ceeed77f46778bd78824f0b293f82e.
 - Validation: source committed but not executed; GitHub Actions runner availability remains the outstanding verification dependency.
+
+
+## 2026-12-09 continuation — block external access during class teardown
+
+- Found a lifecycle gap: `ensureAlive` rejected only fully disposed instances, allowing external member access while `disposing` or `referenceDisposing` was already active and owned fields/Static scopes were being released.
+- Updated `classInstance.ensureAlive` to reject all three teardown states while preserving the existing internal-caller exception for `Class_Terminate`.
+- Added regression assertions for blocked member access during a blocked owned-resource close, the final-reference disposal window, and allowed internal `Class_Terminate` access.
+- Source commit: c7c9be0e78eabe85bcb8ef4c3a20d983dd6da2e2; regression commits: aeee15c19236364c71d05971044538c055da42a9 and 06f5f779a25acf3ffe144447bc998806f88c024b.
+- Devlog commit: c39657ff01b23dd0a50b3c3719a2187533b1113b.
+- Validation remains pending: GitHub Actions runner allocation has failed before test steps; no passing Go test or race-detector result is claimed.
