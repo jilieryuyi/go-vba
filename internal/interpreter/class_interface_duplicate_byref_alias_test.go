@@ -828,6 +828,11 @@ type classVersionedHostArrayReference struct {
 	version string
 	casWrites int
 	failCAS bool
+	transactionIdentity string
+}
+
+func (r *classVersionedHostArrayReference) HostArgumentTransactionIdentity() string {
+	return r.transactionIdentity
 }
 
 func (r *classVersionedHostArrayReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
@@ -954,4 +959,80 @@ func TestHostClassByRefArrayCASConflictDoesNotBlindWrite(t *testing.T) {
 	if n, _ := got.Int64(); n != 17 {
 		t.Fatalf("conflicted Host element = %v, want unchanged 17", got)
 	}
+}
+
+
+type classLeaseHostArrayReference struct {
+	*classHostArrayArgumentReference
+	transactionIdentity string
+	acquires int
+	releases int
+}
+
+func (r *classLeaseHostArrayReference) HostArgumentTransactionIdentity() string {
+	return r.transactionIdentity
+}
+
+func (r *classLeaseHostArrayReference) AcquireArgumentLease() (func() error, error) {
+	r.acquires++
+	return func() error {
+		r.releases++
+		return nil
+	}, nil
+}
+
+func TestHostClassByRefArrayRejectsMismatchedLeaseTransactionDomain(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "MismatchedLeaseArrayDomain", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Resize",
+				Parameters: []*ast.Parameter{
+					{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}}},
+					{Name: "mirror", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}}},
+				},
+				Body: parseStatementsForContext("ReDim Preserve values(0 To 2)\nvalues(0) = values(0) + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New MismatchedLeaseArrayDomain"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance := object.(*classInstance)
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(23)); err != nil { t.Fatal(err) }
+	base := &classHostArrayArgumentReference{
+		identity: "shared-storage-domain", value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}},
+	}
+	versioned := &classVersionedHostArrayReference{classHostArrayArgumentReference: base, version: "v1", transactionIdentity: "version-domain"}
+	lease := &classLeaseHostArrayReference{
+		classHostArrayArgumentReference: &classHostArrayArgumentReference{
+			identity: "shared-storage-domain", value: array,
+			metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}},
+		},
+		transactionIdentity: "different-lease-domain",
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("Resize", []HostCallArgument{
+		{Name: "values", Value: array.Clone(), Reference: versioned},
+		{Name: "mirror", Value: array.Clone(), Reference: lease},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("invoke error = %v, want unsupported transaction-domain error", err)
+	}
+	if lease.acquires != 0 || lease.releases != 0 {
+		t.Fatalf("lease acquire/release = %d/%d, want 0/0 before identity validation", lease.acquires, lease.releases)
+	}
+	if versioned.casWrites != 0 || versioned.reads != 0 || versioned.writes != 0 {
+		t.Fatalf("versioned CAS/legacy callbacks = %d/%d/%d, want 0/0/0", versioned.casWrites, versioned.reads, versioned.writes)
+	}
+	if lease.reads != 0 || lease.writes != 0 {
+		t.Fatalf("lease wrapper reads/writes = %d/%d, want 0/0", lease.reads, lease.writes)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(array); err != nil { t.Fatal(err) }
 }
