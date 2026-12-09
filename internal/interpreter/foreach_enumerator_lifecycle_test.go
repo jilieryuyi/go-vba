@@ -144,11 +144,15 @@ func TestForEachResumeRetriesOnlyFailedTerminalEnumeratorClose(t *testing.T) {
 	if err := ctx.Execute(program); err != nil {
 		t.Fatalf("Resume after terminal enumerator Close failure: %v", err)
 	}
-	if got, _ := ctx.Resolve("bodyCount"); func() bool { n, err := got.Int64(); return err == nil && n == 1 }() == false {
-		t.Fatalf("bodyCount = %v, want 1 (body must not replay)", got)
-	}
-	if got, _ := ctx.Resolve("handlerCount"); func() bool { n, err := got.Int64(); return err == nil && n == 1 }() == false {
-		t.Fatalf("handlerCount = %v, want 1", got)
+	for name, want := range map[string]int64{"bodyCount": 1, "handlerCount": 1} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, err, want)
+		}
 	}
 	if enumerator.closeCalls != 2 {
 		t.Fatalf("Close calls = %d, want initial failure plus one Resume retry", enumerator.closeCalls)
