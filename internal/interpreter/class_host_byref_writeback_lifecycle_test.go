@@ -424,6 +424,7 @@ type isolatedHostByRefDomain struct {
 	value runtime.Variant
 	writes int
 	failPublication bool
+	events *[]string
 }
 
 type isolatedHostByRefReference struct {
@@ -440,6 +441,9 @@ func (r *isolatedHostByRefReference) Read() (runtime.Variant, error) {
 
 func (r *isolatedHostByRefReference) Write(value runtime.Variant) error {
 	r.domain.writes++
+	if r.domain.events != nil {
+		*r.domain.events = append(*r.domain.events, r.domain.identity)
+	}
 	if r.domain.failPublication && r.domain.writes == 1 {
 		return errors.New("second Host domain publication failed")
 	}
@@ -448,11 +452,12 @@ func (r *isolatedHostByRefReference) Write(value runtime.Variant) error {
 }
 
 func TestClassHostByRefDistinctDomainsRollbackInReverseCommitOrder(t *testing.T) {
+	events := make([]string, 0, 4)
 	firstDomain := &isolatedHostByRefDomain{
-		identity: "host-domain-a", value: runtime.Long(10),
+		identity: "host-domain-a", value: runtime.Long(10), events: &events,
 	}
 	secondDomain := &isolatedHostByRefDomain{
-		identity: "host-domain-b", value: runtime.Long(20), failPublication: true,
+		identity: "host-domain-b", value: runtime.Long(20), failPublication: true, events: &events,
 	}
 	first := &isolatedHostByRefReference{domain: firstDomain}
 	second := &isolatedHostByRefReference{domain: secondDomain}
@@ -500,6 +505,15 @@ func TestClassHostByRefDistinctDomainsRollbackInReverseCommitOrder(t *testing.T)
 	if firstDomain.writes != 2 || secondDomain.writes != 2 {
 		t.Fatalf("Host write counts: first=%d second=%d, want 2/2 (publication/restore and failed publication/restore)",
 			firstDomain.writes, secondDomain.writes)
+	}
+	wantEvents := []string{"host-domain-a", "host-domain-b", "host-domain-b", "host-domain-a"}
+	if len(events) != len(wantEvents) {
+		t.Fatalf("Host write event count = %d, want %d: %v", len(events), len(wantEvents), events)
+	}
+	for i, want := range wantEvents {
+		if events[i] != want {
+			t.Fatalf("Host write event %d = %q, want %q; full order: %v", i, events[i], want, events)
+		}
 	}
 	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
 		t.Fatalf("pending recovery tasks = %d, want 0", pending)
