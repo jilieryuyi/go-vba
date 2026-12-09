@@ -26,3 +26,7 @@ The implementation and regression test are committed. No local Go execution was 
 ## Next audit
 
 Review Class Instance Static creation under concurrent disposal and validate that a failed checked creation cannot race a class instance's Static registry teardown. Then review cached Static Environment validation and the ownership of any legacy sentinel Environments.
+
+## CI observation
+
+The test commit `1824c72bbab7bce5abaa0b61caed1c3227aa5104` produced Go workflow run `48251432868` (run 18599). Both Go 1.23 jobs reported failure. The Jobs API again returned `steps: null` and no log URLs, so no failure cause can be established from the available evidence. The regression remains unverified pending actionable logs or a local Go 1.23 run.
