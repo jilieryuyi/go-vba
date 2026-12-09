@@ -7,9 +7,9 @@ import (
 )
 
 type ownerTokenTestState struct {
-	retains int
-	closes  int
-	fail    bool
+	retains  int
+	closes   int
+	fail     bool
 	panicNil bool
 }
 
@@ -301,7 +301,6 @@ func TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization(
 		t.Fatal("zero-value token drain notification remained open after concurrent CloseAdmission")
 	}
 }
-
 
 func TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic(t *testing.T) {
 	state := &ownerTokenTestState{panicNil: true}
