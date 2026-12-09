@@ -24,3 +24,12 @@ Changes are committed to `main`. CI status must be checked for the exact test co
 ## Next
 
 Audit every direct assignment to `Environment.parent` and every child registry mutation. Then exercise procedure Static ownership for standard modules, class instances, and context-level procedures, including failed Static reset and repeated EvaluationContext.Close.
+
+## Follow-up regression coverage
+
+A second test, `TestEnvironmentAttachToParentRejectsReparentingAndExpiredParents`, now verifies two failure contracts:
+
+- A frame already owned by one parent cannot be silently reparented; the original ownership edge remains intact and no second edge is created.
+- Attaching to a fully closed parent returns `ErrEnvironmentParentClosed` without mutating the detached frame, which remains independently closable.
+
+These checks cover both successful attachment and the two important rejected-attachment paths.
