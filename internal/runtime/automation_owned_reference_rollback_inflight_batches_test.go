@@ -105,10 +105,13 @@ func TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches(t *testing
 	tx.mu.Lock()
 	pendingOwners, pendingCloneCleanup := len(tx.pending), len(tx.pendingCloneCleanup)
 	stagedOwners, snapshots := len(tx.staged), len(tx.snapshots)
+	pendingOrder, pendingCloneOrder := len(tx.pendingOrder), len(tx.pendingCloneOrder)
+	inFlightCloneCleanup := len(tx.inFlightCloneCleanup)
 	tx.mu.Unlock()
-	if pendingOwners != 0 || pendingCloneCleanup != 0 || stagedOwners != 0 || snapshots != 0 {
-		t.Fatalf("transaction residue after rejected batches: pending=%d cloneCleanup=%d staged=%d snapshots=%d",
-			pendingOwners, pendingCloneCleanup, stagedOwners, snapshots)
+	if pendingOwners != 0 || pendingCloneCleanup != 0 || stagedOwners != 0 || snapshots != 0 ||
+		pendingOrder != 0 || pendingCloneOrder != 0 || inFlightCloneCleanup != 0 {
+		t.Fatalf("transaction residue after rejected batches: pending=%d cloneCleanup=%d staged=%d snapshots=%d ownerOrder=%d cloneOrder=%d cloneInFlight=%d",
+			pendingOwners, pendingCloneCleanup, stagedOwners, snapshots, pendingOrder, pendingCloneOrder, inFlightCloneCleanup)
 	}
 
 	complete, err := tx.RetryCleanupStatus()
