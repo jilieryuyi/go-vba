@@ -4046,7 +4046,7 @@ func TestVariableReferenceAcquisitionRejectsClosingContext(t *testing.T) {
 	}
 }
 
-func TestVariableReferenceAcquisitionHoldsExternalOperationLease(t *testing.T) {
+func TestVariableReferenceAcquisitionReleasesExternalOperationLease(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	if err := ctx.DeclareVariable("localValue", runtime.Long(1)); err != nil {
 		t.Fatal(err)
@@ -4056,9 +4056,9 @@ func TestVariableReferenceAcquisitionHoldsExternalOperationLease(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	localRelease, err := ctx.ReferenceVariable("localValue")
-	if err != nil || localRelease == nil {
-		t.Fatalf("ReferenceVariable = %v, %v", localRelease, err)
+	localReference, err := ctx.ReferenceVariable("localValue")
+	if err != nil || localReference == nil {
+		t.Fatalf("ReferenceVariable = %v, %v", localReference, err)
 	}
 	moduleReference, err := ctx.ReferenceModuleVariable("Api", "moduleValue")
 	if err != nil || moduleReference == nil {
