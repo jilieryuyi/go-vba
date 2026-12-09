@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"sync"
 	"strings"
 	"testing"
 
