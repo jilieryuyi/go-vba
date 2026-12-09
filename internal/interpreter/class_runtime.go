@@ -3701,6 +3701,20 @@ func invokeDuringContextTeardown(context *EvaluationContext, invoke func() error
 	return invoke()
 }
 
+// safeLifecyclePanicMessage prevents a hostile panic payload's String method
+// from panicking again while the lifecycle boundary is converting it to an error.
+func safeLifecyclePanicMessage(value any) (message string) {
+	completed := false
+	defer func() {
+		if !completed {
+			message = "panic value formatting panicked"
+		}
+	}()
+	message = fmt.Sprint(value)
+	completed = true
+	return message
+}
+
 // invokeClassInitialize contains panics from user VBA and Host callbacks at
 // the construction boundary. The caller's deferred rollback remains responsible
 // for releasing any resources acquired before the callback failed.
@@ -3710,7 +3724,7 @@ func invokeClassInitialize(invoke func() error) (err error) {
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("Class_Initialize panicked: %v", recovered)
+			err = fmt.Errorf("Class_Initialize panicked: %s", safeLifecyclePanicMessage(recovered))
 		}
 	}()
 	return invoke()
@@ -3723,7 +3737,7 @@ func invokeClassInitialize(invoke func() error) (err error) {
 func invokeClassTerminate(context *EvaluationContext, invoke func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("Class_Terminate panicked: %v", recovered)
+			err = fmt.Errorf("Class_Terminate panicked: %s", safeLifecyclePanicMessage(recovered))
 		}
 	}()
 	return invokeDuringContextTeardown(context, invoke)
