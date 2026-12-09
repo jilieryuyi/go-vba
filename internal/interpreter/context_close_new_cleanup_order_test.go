@@ -120,3 +120,27 @@ func TestEvaluationContextCloseDisposesInstancesInReverseOrderAndRetriesFailedSi
 		t.Fatalf("middle unsubscribe attempts = %d, want 2", middleAttempts)
 	}
 }
+
+
+func TestContextCloseReleasesEnumeratorsBeforeBackingHostLeases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var events []string
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		events = append(events, "lease")
+		return nil
+	})
+	ctx.retainPendingEnumeratorCleanup(func() error {
+		events = append(events, "enumerator")
+		return nil
+	})
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if got, want := events, []string{"enumerator", "lease"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("cleanup order = %#v, want %#v", got, want)
+	}
+	if ctx.cleanupDependencies != nil && ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup dependencies = %d, want 0", ctx.cleanupDependencies.Pending())
+	}
+}
