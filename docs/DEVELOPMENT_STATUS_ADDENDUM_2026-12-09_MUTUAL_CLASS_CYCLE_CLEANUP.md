@@ -9,3 +9,8 @@ The test explicitly releases node A and verifies the cycle unwinds without recur
 A second ReleaseObject completes A's pending cleanup. Both Class_Terminate procedures must remain one-shot, and the failed resource is retried without repeating successful peer cleanup.
 
 Validation: committed to main. No local Go test or race-detector execution is claimed in this session; check CI independently.
+
+
+## Follow-up coverage
+
+Extended the cycle suite with three real Class Module instances linked in a ring. Two independent roots are explicitly released from separate goroutines at the same time. The test verifies that nested lease decrements unwind the third node without recursive disposal, all three instances reach the disposed state, and each `Class_Terminate` executes exactly once. This supplements the two-node transient cleanup failure and retry scenario above.
