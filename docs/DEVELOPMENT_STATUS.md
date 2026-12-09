@@ -1,3 +1,11 @@
+## 2026-12-09 — As New repeated-read identity
+
+- Added a regression proving that repeated reads of the same lazy `As New` class field return the same live child instance rather than constructing a new instance on each access.
+- Verified the context registry contains exactly the parent and one cached child after repeated reads.
+- Verified parent disposal releases the cached child, invokes the child's `Class_Terminate` exactly once, and leaves no registered class instances.
+- Commit: `cca61575`.
+- CI verification pending; recent Actions jobs have failed before executing any steps.
+
 ## 2026-12-09 — Nested child constructor failure propagation
 
 - Added an end-to-end regression in which an outer class initializer constructs a child whose own `Class_Initialize` returns an error.
