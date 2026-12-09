@@ -55,3 +55,12 @@ Commit `f5d8d682e70266cceb118166c2a48aa55fe3726a` adds `TestChildEnvironmentClon
 The regression creates a context-owned parent/child Environment chain and injects repeated partial-clone rollback Release failures. It verifies that the child Environment's context cleanup token is transferred to the retry owner once, remains the same token through the retry, and is completed/detached only after the child cleanup succeeds. The parent remains blocked while the child rollback obligation is outstanding. Registry invariants are checked before and after successful retry.
 
 This is test-only hardening; no production code changed. Local Go tests were not run. The GitHub Actions result must be reported separately from source-level verification.
+
+
+## Reentrant Variable-owned Clone Cleanup across Context teardown
+
+Commit `f3fec1cad87dd08ba567ad177898cf749750b4ee` adds `TestEvaluationContextRetainsVariableCloneCleanupEnqueuedDuringRetry` to `internal/interpreter/environment_reentrant_clone_cleanup_test.go`.
+
+The test exercises the complete Variable → Environment → EvaluationContext path. A Variable-owned pending clone rollback fails during context teardown and registers a second pending rollback reentrantly on the same Variable. The test verifies that both handles remain queued in deterministic retry order, the failed handle retains its deduplication marker, the child Environment's original context token remains with the retry owner, and the context does not detach the child while cleanup is pending. A subsequent Close retries both handles, clears the queue and deduplication marker, completes the original Environment token, and leaves the dependency registry valid and empty.
+
+This is regression-test coverage only; production code was not changed. Local Go tests were not run.
