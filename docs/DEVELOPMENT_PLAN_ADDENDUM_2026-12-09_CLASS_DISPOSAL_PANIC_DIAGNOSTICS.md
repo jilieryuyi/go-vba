@@ -74,3 +74,12 @@ CI remains unverified: the latest Actions runs have failed or queued without a r
 Added `TestEvaluationContextCloseDisposesInstancesInReverseOrderAndRetriesFailedSibling`. The test registers three class instances in construction order, injects a one-shot panic into the middle instance's WithEvents unsubscribe callback, and verifies that `EvaluationContext.Close` disposes in reverse registration order, continues cleaning the remaining sibling, retains only the failed instance, and retries only that instance on the next Close. This exercises the boundary between per-instance WithEvents retry ownership and the context-level class registry.
 
 Regression test commit: 16ef278699622971a22fca84d7cb6fd7a158b76b.
+
+
+## Follow-up: cross-instance and circular Class_Terminate release
+
+Added `context_close_cross_instance_terminate_release_test.go` to exercise Class_Terminate callbacks that call `EvaluationContext.ReleaseObject` on another instance already present in the Context.Close snapshot. The one-way case verifies the target is disposed exactly once even though the outer snapshot later reaches the same pointer, and that the Context registry is fully drained.
+
+A second regression case creates a two-instance release cycle. The active-disposal guard must return `ErrClassInstanceDisposalInProgress` rather than recurse indefinitely or deadlock. Both instances still complete their owned-resource cleanup, the lifecycle diagnostic prevents Context.Close from declaring success on that pass, and a subsequent Close completes without replaying either one-shot Class_Terminate callback.
+
+Regression commits: `f2bc32f8f396067370440f135aba4adc48bf7e51` (one-way cross-instance release), `7744ff0aaed110726cd785ca0871187ec8423d7f` (circular release coverage).
