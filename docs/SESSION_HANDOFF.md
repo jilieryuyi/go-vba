@@ -1,3 +1,15 @@
+## P16 EvaluationContext.Close retry for reentrant Class Static cleanup (2026-12-09)
+
+- Added `internal/interpreter/context_close_reentrant_static_enqueue_test.go`.
+- The test registers a Class instance in the context registry. During its Static Environment Release callback, a Host object adds a second Static Environment to the same instance after the disposal pass has snapshotted the original Static keys.
+- First `EvaluationContext.Close()` must return an error matching `ErrClassInstanceCleanupPending`, leave the context in retryable closing state, and retain the instance in the registry. The late Static Environment must remain owned and untouched.
+- Second `Close()` must take a fresh instance snapshot, retry the retained instance, release the late Static object exactly once, unregister the disposed instance, and finish context teardown.
+- Code inspection confirms `Close()` already gates dependent environment teardown on `classInstanceCount() > 0`; failed instances remain registered because `finishDisposeUnderGuard()` unregisters only after all owned cleanup has completed. This change adds a context-level regression for that existing contract; no context lifecycle runtime change was needed.
+- Commit: `40befb79`.
+- GitHub Actions lookup immediately after commit returned no workflow run. Local tests have not been run; no passing test claim is made.
+
+---
+
 ## P15 Reference Lease retry after reentrant Static enqueue (2026-12-09)
 
 - Extended the reentrant Static cleanup regression through the public `runtime.ObjectReferenceLease` path instead of calling `instance.dispose()` directly.
