@@ -484,16 +484,45 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(converted))
 }
 
+func callPublicHostTransactionCallback(name string, callback func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			var cause error
+			if hostErr, ok := recovered.(error); ok {
+				cause = hostErr
+			}
+			message := "Host transaction " + name + " callback panicked: " + safePublicHostPanicMessage(recovered)
+			err = &publicHostCallbackError{message: message, cause: cause}
+		}
+	}()
+	if callback == nil {
+		return fmt.Errorf("%w: nil Host transaction %s callback", ErrInvalidHostArgumentTransaction, name)
+	}
+	if callbackErr := callback(); callbackErr != nil {
+		return &publicHostCallbackError{
+			message: "Host transaction " + name + " callback failed: " + safePublicHostErrorMessage(callbackErr),
+			cause: callbackErr,
+		}
+	}
+	return nil
+}
+
 func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error {
-	return t.transaction.Commit(ctx)
+	return callPublicHostTransactionCallback("Commit", func() error {
+		return t.transaction.Commit(ctx)
+	})
 }
 
 func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) error {
-	return t.transaction.Rollback(ctx)
+	return callPublicHostTransactionCallback("Rollback", func() error {
+		return t.transaction.Rollback(ctx)
+	})
 }
 
 func (t *publicHostArgumentTransactionAdapter) Close() error {
-	return t.transaction.Close()
+	return callPublicHostTransactionCallback("Close", func() error {
+		return t.transaction.Close()
+	})
 }
 
 type publicHostArgumentLeaseAdapter struct {
