@@ -3664,3 +3664,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 - Validation follow-up: fixed the missing `fmt` import required by the multi-queue exhaustion test. Import-fix commit: `ebeaf23635fa2941181a753faf9a069c9fac0c54`.
 - The dedicated Clone Rollback exhaustion test was added in `ea2ecbe0615a8dfaab483915e4a90ca273822fe5`; it exercises a real pending rollback handle and retry failure while token registration is unavailable.
+
+
+## P15 — Complete pending-token visibility (2026-12-09)
+
+- Runtime fix in `internal/interpreter/context_lifecycle.go`: `hasPendingCleanupObligations` previously checked only Variant and Clone Rollback token owners, while other owner classes were represented only by queue lengths. It now checks the registry's complete detached `PendingOwners()` snapshot after the queue fast-path. Any outstanding token is therefore treated as a live cleanup obligation, including Environment, retry, frame, lease, enumerator, transaction, and LValue owners.
+- Added `TestEvaluationContextPendingCleanupDetectsEveryRegistryOwner` in `internal/interpreter/cleanup_dependency_test.go`. It creates token-only obligations for every current owner constant, verifies they block the pending predicate without a queue entry, then completes each token and verifies the predicate clears.
+- Runtime commit: `1a55a7cf0fcb4dca6ba1929fc64b091c67f04f6d`.
+- Test commit: `51d3a159c9f9bf0edc4b268231a335ba79c6bace`.
+- This is a correctness change rather than test-only expansion: the pending predicate now follows the registry ledger and automatically covers newly introduced owner classes.
+- Local Go execution is unavailable. CI run status for the test commit is recorded separately after the workflow reports.
