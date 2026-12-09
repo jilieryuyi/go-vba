@@ -3586,3 +3586,15 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `4c64862e6593592249e6743bd6ced84f81c4b7ac`.
 - This is integration regression coverage; no runtime behavior changed. CI result is pending verification.
 - Next: cover cross-queue ordering where Clone Rollback remains pending while Variant and Procedure Frame cleanup are registered, proving dependent phases cannot run ahead of rollback recovery.
+
+
+## P10 — Cross-queue Clone Rollback dependency barrier (2026-12-09)
+
+- Added `internal/interpreter/context_cleanup_cross_queue_dependency_test.go`.
+- Stages three simultaneous obligations: a real Runtime partial-AddRef Clone Rollback retry handle, a tracked temporary Variant, and a retained Procedure Frame.
+- Injects a transient failure into Clone Rollback on the first context Close. The regression requires Variant and Procedure Frame cleanup callbacks not to run at all in that pass, while all three queues and their dependency tokens remain retained.
+- The next Close must recover Clone Rollback first, then drain Variant and Procedure Frame in the established phase order, complete all tokens, and close the context.
+- Test commit: `ab62287b4e484e6ae039e8c2fbce9383f12bd03f`; fixture correction: `50f30bc4746908661bcad1bb566edad569dacf10`.
+- No runtime behavior changed; this locks in the existing cleanup-phase barrier as an integration regression.
+- CI/local execution still needs verification. Prior Actions runs have reported failed jobs without step details, so do not infer a passing test from commit creation.
+- Next: add mixed reentrant registration during successful Clone Rollback recovery, ensuring fresh Variant/Frame work is not lost when the current pass drains detached batches.
