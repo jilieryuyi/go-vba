@@ -60,7 +60,11 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 				return nil
 			})
 			if cleanupErr != nil {
-				err = errors.Join(err, fmt.Errorf("cleanup subscription returned with error: %w", cleanupErr))
+				// A source may return both an error and a live unsubscribe
+				// obligation. If immediate rollback fails, transfer ownership
+				// to the Context so Close can retry it instead of leaking it.
+				_, retainErr := c.retainEventSubscription(unsubscribe)
+				err = errors.Join(err, fmt.Errorf("cleanup subscription returned with error: %w", cleanupErr), retainErr)
 			}
 		}
 		return nil, err
