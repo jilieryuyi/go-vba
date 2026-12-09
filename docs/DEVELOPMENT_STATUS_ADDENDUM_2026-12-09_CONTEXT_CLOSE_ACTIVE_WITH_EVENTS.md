@@ -29,7 +29,8 @@ rather than depending on scheduler timing, so the interleaving is deterministic.
 ## Validation status
 
 The test was fetched back from GitHub after creation but has not been executed
-locally in this environment. The most recent known Actions run before this
-change failed before runner allocation (both jobs reported `runner_id: 0` and
-zero steps). Check the run triggered by the new commit before treating the
-coverage as validated.
+locally in this environment. The test commit triggered Actions run `48335593966`; the documentation commit
+triggered run `48335626227`. Both runs failed before runner allocation: the
+Linux and Windows jobs each reported `runner_id: 0` and zero steps. No Go test,
+race, vet, or formatting step ran. This is an infrastructure blockage, not a
+passing test result or a code-level test failure.
