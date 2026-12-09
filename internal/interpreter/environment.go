@@ -213,6 +213,13 @@ func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevi
 			return err
 		}
 	}
+	// Publication can be triggered by another alias while this cell is being
+	// read or written. Never wait here: publication may run from a writeValue
+	// callback while the initiating cell's accessMu is already held.
+	if !v.accessMu.TryLock() {
+		return ErrVariableBusy
+	}
+	defer v.accessMu.Unlock()
 	v.value = value.Clone()
 	if advanceRevision {
 		v.revisionCounter().Add(1)
