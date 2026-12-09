@@ -174,6 +174,19 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	return nil
 }
 
+// HostTransactionCleanupErrors returns a defensive snapshot of every failed
+// rejected-transaction cleanup attempt observed by this context. Historical
+// failures remain available after a later retry succeeds and the context closes.
+// The returned slice is detached; callers cannot mutate the context's history.
+// Like other EvaluationContext lifecycle APIs, this method requires callers to
+// serialize access with execution and Close.
+func (c *EvaluationContext) HostTransactionCleanupErrors() []error {
+	if c == nil || len(c.transactionCleanupErrors) == 0 {
+		return nil
+	}
+	return append([]error(nil), c.transactionCleanupErrors...)
+}
+
 func retryContextCleanup(release func() error) (err error) {
 	completed := false
 	defer func() {
@@ -423,6 +436,9 @@ func (c *EvaluationContext) Close() error {
 		return nil
 	})
 	c.pendingTransactionCleanup = prependContextCleanupRetries(remainingTransactions, c.pendingTransactionCleanup)
+	if cleanupErr != nil {
+		c.transactionCleanupErrors = append(c.transactionCleanupErrors, cleanupErr)
+	}
 	result = errors.Join(result, cleanupErr)
 
 	// These three cleanup classes protect external storage and adapter state
