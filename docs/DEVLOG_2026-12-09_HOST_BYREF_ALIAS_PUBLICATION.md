@@ -87,3 +87,16 @@ CI follow-up for `86fa1be7f7af00ebb488e31a80391dff27e1de7d`:
 - Workflow run `48197175412` completed with failure for both Ubuntu and Windows jobs.
 - The job records did not expose step details, and the job-log endpoint returned a missing log artifact (404 BlobNotFound).
 - Therefore this run does not identify a failing Go test or compiler diagnostic. The new three-frame regression remains unverified; do not interpret the red status as proof that the source change failed.
+
+
+## Mixed ByVal / ByRef Host argument semantics
+
+Added `TestHostProcedureMixedByValAndByRefSameReferenceKeepsValueSemantics` to cover one adapter reference supplied simultaneously to a ByVal parameter and a ByRef parameter.
+
+The procedure first changes its local ByVal snapshot, then uses that local value to update the ByRef parameter. The regression asserts that:
+- the ByVal and ByRef parameters begin with independent value semantics despite sharing the same adapter reference;
+- only the ByRef parameter publishes a Host write;
+- the final Host value is 110 from an initial value of 5;
+- the adapter observes two reads (one ByVal snapshot and one ByRef staging snapshot) and exactly one write.
+
+This is a regression test for the existing Host invocation binding path; no Office-kernel behavior is introduced.
