@@ -2660,8 +2660,8 @@ type hostArgumentStorageIdentity struct {
 	identity string
 }
 
-func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
-	updated := cloneHostCallArguments(supplied)
+func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (result runtime.Variant, updated []HostCallArgument, err error) {
+	updated = cloneHostCallArguments(supplied)
 	// Keep the instance alive across the entire Host call transaction, not
 	// merely the VBA procedure body. invokeBound takes a nested lease for
 	// execution; this outer lease also covers ByRef publication, rollback,
@@ -2822,9 +2822,15 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		return runtime.Variant{}, updated, leaseErr
 	}
 	defer func() {
-		if releaseErr := releaseLeases(); releaseErr != nil {
-			o.context.retainPendingHostLeaseCleanup(releaseLeases)
+		releaseErr := releaseLeases()
+		if releaseErr == nil {
+			return
 		}
+		o.context.retainPendingHostLeaseCleanup(releaseLeases)
+		err = errors.Join(err, &HostArgumentLeaseReleaseError{
+			Cause: releaseErr,
+			WritesCommitted: false,
+		})
 	}()
 
 	arrayIdentities := make(map[int]string, len(arrayRequests))
