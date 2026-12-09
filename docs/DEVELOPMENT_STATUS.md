@@ -19569,3 +19569,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestWithEventsPublishesGenerationWhenAssignmentCommittedWithCleanupError` to ensure the generation is published, the commit pin is released, and the per-field reservation is not leaked.
 - Commits: `12ae1d77` (runtime behavior), `ab69514c` (regression test).
 - Validation: CI pending; no local Go execution environment is available.
+
+## 2026-12-09 — Extend the WithEvents commit pin through teardown-sensitive callbacks
+
+- The commit pin previously ended immediately after generation publication. That left old-subscription Unsubscribe and release of the temporary previous-source lease outside the protected interval, even though either operation can synchronously re-enter Host/VBA lifecycle code.
+- The pin now remains active until old subscription cleanup and previous-source lease release finish. The pre-commit failure path likewise completes candidate rollback and lease cleanup before dropping the pin.
+- More importantly, `dispose()` now checks active WithEvents commits immediately after setting `disposing`, before one-shot `Class_Terminate` execution. If a commit is active, disposal resets its admission flag and returns `ErrClassInstanceDisposalInProgress`; this avoids running termination concurrently with a field assignment or its release callbacks.
+- Added a regression test that verifies an active commit prevents `Class_Terminate` from being consumed.
+- Commits: `7a1855e2` (extend pin lifetime), `a3139228` (guard disposal before termination), `ae7e9d36` (regression test).
+- Validation: CI pending; local Go tests unavailable in this environment.
