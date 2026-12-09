@@ -4615,3 +4615,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - The test builds a two-level Array tree with four independently leased object references, triggers a partial retain failure, then injects a Release panic during retry. It checks eventual completion and exact per-lease callback counts to catch duplicate release or lost work across nested traversal.
 - Commit: `25dea4db7b409da0e1467d1d5f26ee046f5c26e4`; devlog: `42aeb13f642f4b57361529cba5281219296aaff5`.
 - No local test result is claimed. Next, cover UDT fields and mixed UDT/Array graphs, then inspect the latest CI logs before changing cleanup-state accounting.
+
+
+### Follow-up — UDT fields with nested Array cleanup panic
+
+- Added `TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress` to `internal/runtime/pending_object_reference_cleanup_panic_test.go`.
+- The fixture is a typed UDT with four deterministic fields, one of which contains a two-element Array. Five independently leased references are acquired; the last field returns a partial lease plus an error. A retry releases multiple references in reverse acquisition order and then panics on a nested Array leaf. The next retry must complete without duplicate Host callbacks.
+- This exercises the combined UDT/Array graph and the ascending-name acquisition / descending-name teardown ordering contract.
+- Commit: `5f710a06a855bf6dfbc30ecb5a09cc43d287e4f8`; devlog: `ed7a6b31b3036a5e3b74bb104a7e9e82347ea5e4`.
+- No local test result is claimed. Next: validate clone-time panic (not only Release panic) at nested UDT fields and confirm rollback retains all partially acquired leases when a Host retain callback panics.
