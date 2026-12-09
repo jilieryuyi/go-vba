@@ -1743,6 +1743,16 @@ func (o *classInstance) RetainObjectReference() (runtime.ObjectReferenceLease, e
 	return &classInstanceReferenceLease{instance: o}, nil
 }
 
+// RetainObjectReferenceFor participates in the receiving Environment's
+// owner-token accounting. The token wrapper is installed by the runtime clone
+// transaction after this instance has atomically admitted its reference.
+func (o *classInstance) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	if owner == nil {
+		return nil, runtime.ErrObjectReferenceOwnerClosed
+	}
+	return o.RetainObjectReference()
+}
+
 func (lease *classInstanceReferenceLease) Close() error {
 	if lease == nil || lease.instance == nil {
 		return nil
