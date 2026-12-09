@@ -3623,3 +3623,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 - Follow-up in `context_cleanup_reentrant_registration_test.go`: `TestVariantCallbackSamePhaseRegistrationIsRetainedForNextClose` verifies that a Variant callback registering another Variant after the current Variant batch has detached does not cause same-pass reentrancy. The outer obligation completes; the nested obligation remains queued with its token, the first Close remains retryable, and the second Close drains it exactly once.
 - Follow-up test commit: `aafa3eb762d5852cc410d28274a307a984f7f83e`.
+
+
+## P12 — Failed Variant cleanup plus reentrant registration (2026-12-09)
+
+- Added `TestVariantCallbackFailureRetainsOldAndNewCleanupObligations` to `internal/interpreter/context_cleanup_reentrant_registration_test.go`.
+- The outer Variant callback registers a second Variant and then returns an injected transient error. The test requires both the original failed entry and the newly registered entry to remain queued with two distinct pending dependency tokens.
+- A subsequent Close retries the original obligation and drains the new one exactly once; the context may not become closed while either obligation remains.
+- Test commit: `3160edd04f0183e2bb4da39b42071de1f73c1085`.
+- No runtime code changed. Local Go execution remains unavailable; CI output must be inspected before claiming this regression passes.
+- Next: test panic recovery on the same callback path, then audit whether token registration failures are surfaced or silently downgraded to queue-only ownership for each cleanup owner.
