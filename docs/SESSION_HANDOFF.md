@@ -3808,3 +3808,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Validation: latest source and test files were fetched from `main`; test execution remains unverified because no local checkout/test runner is available in this workflow and Actions lookup has returned no runs for prior pushes. Do not treat source inspection as a passing test.
 - Design note: do not add a module replacement/unregister operation as a side effect of `RegisterModule`. A future explicit unregister API must define procedure ambiguity updates, public UDT identity removal, module-variable teardown, Static cleanup retry semantics, and failure atomicity before implementation.
 - Next: audit failed `RegisterModule` staging for allocated module Environment cleanup and add transactional rollback coverage; separately define the contract for any future explicit module removal API.
+
+
+## P28 — Cleanup error formatter panic containment (2026-12-09)
+
+- Source audit found a concrete panic-boundary defect in `cleanupDependencyErrorMessage`: the deferred fallback updated the named return value but never recovered the panic. The formatter therefore still propagated panics from Host-supplied error values.
+- Fixed the helper to call `recover()` and return `cleanup error formatter panicked` when formatting panics. The existing regression `TestCleanupDependencyRecordFailureContainsPanickingErrorFormatter` covers token retention, fallback event text, registry validation, and later completion.
+- Source commit: `2899ede336617bea300c6e587f3e31f9d53ec35b`.
+- CI: push workflow lookup returned no run for this commit. No local Go execution was performed; all test and race results remain unverified.
+- Next: obtain actionable Linux/Windows runner output, then search the cleanup subsystem for similar deferred panic guards that do not invoke `recover()`.
