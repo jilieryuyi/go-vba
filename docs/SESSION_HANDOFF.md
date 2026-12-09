@@ -4919,3 +4919,5 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - After `receiver.Close()`, the old cleanup queue and in-flight count must be zero, `hasPendingCleanupObligations()` false, and the owner token closed with zero outstanding leases. A repeated Close must remain idempotent and must not recreate cleanup obligations.
 - Test commit: `f5c2653c`; status commit: `25c12617`.
 - Next: inspect CI. If these diagnostic assertions hold, test reentrant Release callbacks that append fresh cleanup while an older batch is detached, including FIFO retry order and no loss of newly appended work.
+
+- Diagnostic accounting correction: before Close the owner token must report **two** outstanding leases (the retained failed old-value lease plus the currently stored replacement lease), not one. The regression now asserts 2 before teardown and 0 afterward. Corrected test commit: `f2bb9558`; status correction: `415c838e`.
