@@ -1,3 +1,11 @@
+## 2026-12-10 — Staged alias and proxy lifecycle audit
+
+- [x] Synchronize staged alias snapshot publication with variable-cell access.
+- [x] Propagate sibling alias publication conflicts to the caller.
+- [x] Verify class member proxies retain class-instance invocation/disposal admission.
+- [ ] Evaluate a context-wide operation lease for ownerless external Host proxies, without deadlocking reentrant callbacks.
+- [ ] Run Go 1.23 tests and race detector when CI runner dispatch is available.
+
 ## 2026-12-10 — Direct cell access admission
 
 - [x] Make direct owned-cell reads acquire the owner Environment lifecycle lease.
