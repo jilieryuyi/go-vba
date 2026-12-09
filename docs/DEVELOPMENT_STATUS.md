@@ -1,3 +1,9 @@
+## 2026-12-09 — Lease release callback panic coverage
+
+- Audited `acquireHostArgumentLeases`: release callbacks are invoked through `callHostLeaseRelease`, which converts callback panics into an error while preserving an error-valued panic payload in the unwrap chain. The common release loop continues attempting the remaining callbacks and retains failed obligations for retry.
+- Added `TestHostClassInvocationRetainsPanicFromLeaseReleaseCallback`: confirms a release callback panic is surfaced as `HostArgumentLeaseReleaseError`, committed writes are reported accurately, and `Context.Close` retries the retained callback successfully.
+- Latest test commit: `1f2908f2`. No workflow run is currently associated with this commit. The previous workflow `48291832907` failed both Go 1.23 jobs without exposing steps/logs. No local test pass is claimed.
+
 ## 2026-12-09 — Class Member preserves panic and cleanup failures
 
 - Updated the Class Member invocation Lease defer to mirror Host Procedure behavior: recover the active panic, attempt Lease release, retain failed cleanup in EvaluationContext, and when both panic and release fail, re-panic as `HostArgumentInvocationPanicError`.
