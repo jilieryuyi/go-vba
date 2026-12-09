@@ -1,3 +1,9 @@
+## 2026-12-10 — Reentrant Environment close during l-value clone
+
+- Added an interpreter-level regression in which a Host object's owner-aware Retain callback re-enters `Environment.Close` while a persistent l-value snapshot is being cloned.
+- The clone transaction must reject registration after Environment admission closes, roll back the just-retained Host lease, leave no l-value cleanup entry attached, and allow the Environment Owner Token to reach `(closed=true, active=0)`.
+- This covers the callback-reentrancy boundary between snapshot cloning and Environment cleanup registration. Local Go tests were not run; CI remains the required execution check.
+
 ## 2026-12-10 — Persistent l-value snapshot ownership
 
 - Persistent ByRef/property l-value snapshots are now cloned with the active Environment's ObjectReferenceOwnerToken, rather than using the context-wide unowned clone path. Their release remains attached to the Environment's indexed-l-value cleanup queue, so owner accounting and retryable release obligations now describe the same lifetime.
