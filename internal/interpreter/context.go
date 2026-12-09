@@ -2691,14 +2691,17 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 			dispatchArguments := make([]runtime.DispatchArgument, len(call.Arguments))
 			positionalArguments := make([]runtime.Variant, len(call.Arguments))
 			evaluatedCount := 0
+			argumentEvaluationCompleted := false
 			defer func() {
-				if recovered := recover(); recovered != nil {
+				if !argumentEvaluationCompleted {
+					recovered := recover()
 					_ = c.closeTemporaryVariants(positionalArguments[:evaluatedCount])
 					panic(recovered)
 				}
 			}()
 			for i, argument := range call.Arguments {
 				if argument == nil || argument.Value == nil {
+					argumentEvaluationCompleted = true
 					return runtime.Variant{}, errors.Join(
 						fmt.Errorf("%w: invalid host member argument %d", ErrUnsupportedArgument, i+1),
 						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
@@ -2709,6 +2712,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 				value, evalErr := c.Evaluate(argument.Value)
 				if evalErr != nil {
+					argumentEvaluationCompleted = true
 					return runtime.Variant{}, errors.Join(
 						evalErr,
 						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
@@ -2716,6 +2720,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 				ownedValue, cloneErr := c.cloneOwnedObjectReferences(value)
 				if cloneErr != nil {
+					argumentEvaluationCompleted = true
 					return runtime.Variant{}, errors.Join(
 						fmt.Errorf("retain Host member argument %d: %w", i+1, cloneErr),
 						c.closeTemporaryVariants(positionalArguments[:evaluatedCount]),
@@ -2723,6 +2728,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				}
 				sourceCloseErr := c.closeTemporaryVariants([]runtime.Variant{value})
 				if sourceCloseErr != nil {
+					argumentEvaluationCompleted = true
 					return runtime.Variant{}, errors.Join(
 						sourceCloseErr,
 						c.closeTemporaryVariants([]runtime.Variant{ownedValue}),
@@ -2736,12 +2742,14 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 				evaluatedCount++
 			}
 			if hasNamedArgument && !supportsDispatch && !supportsNamed {
+				argumentEvaluationCompleted = true
 				return runtime.Variant{}, errors.Join(
 					fmt.Errorf("%w: host object does not support named arguments for %s", ErrUnsupportedArgument, member.Name),
 					c.closeTemporaryVariants(positionalArguments),
 				)
 			}
 			evaluatedCount = 0 // invokeHostMemberCall now owns argument cleanup.
+			argumentEvaluationCompleted = true
 			return c.invokeHostMemberCall(positionalArguments, func() (runtime.Variant, error) {
 				if supportsDispatch {
 					return dispatchInvoker.InvokeDispatch(runtime.DispatchRequest{
