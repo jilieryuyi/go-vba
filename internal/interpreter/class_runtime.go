@@ -2642,12 +2642,16 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						item.recoveryLease = recoveryLease
 						release, leaseErr := acquireHostByRefRecoveryLease(recoveryLease)
 						if leaseErr == nil && release == nil { leaseErr = errors.New("adapter returned nil recovery lease release function") }
+						// An adapter may return both a cleanup callback and an error
+						// when acquisition partially succeeds. Retain the callback so
+						// the recovery task can finish under that lease and release it.
+						if release != nil {
+							item.recoveryLeaseRelease = release
+						}
 						if leaseErr != nil {
 							item.failureKind = HostByRefCompensationFailureAcquireError
 							item.lastError = leaseErr.Error()
 							rollbackErrors = append(rollbackErrors, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", target.inputIndex+1, leaseErr))
-						} else {
-							item.recoveryLeaseRelease = release
 						}
 					}
 					pending = append(pending, item)
