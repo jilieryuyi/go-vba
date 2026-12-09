@@ -224,3 +224,5 @@ Added `TestEvaluationContextCloseOrdersContextStaticEnvironmentsByProcedure`, wh
 Commits: `203e57f` (ResetAll execution-order test), `f10be4b` (deterministic Context Static teardown), `a649ec1` (Context Close execution-order test).
 
 Validation: no local Go toolchain is available here, so these tests have not been executed locally. Awaiting/inspecting GitHub Actions for the latest commit; previous runs failed before recording any job steps (`runner_id=0`, empty `steps`), which is not evidence of a source test failure or pass.
+
+Latest CI check for this work: run `48357437091` on `74bec9a` completed with Linux and Windows jobs both failing before any step was recorded (`steps=[]`, `runner_id=0`, empty runner name). This is consistent with the earlier runner initialization pattern; it does not validate or invalidate the Go source changes.
