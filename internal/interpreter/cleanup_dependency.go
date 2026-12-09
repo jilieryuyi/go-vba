@@ -189,8 +189,27 @@ func (t *CleanupDependencyToken) RecordFailure(err error) {
 	}
 	r.recordEventLocked(CleanupDependencyEvent{
 		TokenID: t.id, Action: "cleanup-failed",
-		FromOwner: t.owner, Error: err.Error(),
+		FromOwner: t.owner, Error: cleanupDependencyErrorMessage(err),
 	})
+}
+
+// cleanupDependencyErrorMessage keeps diagnostic recording from invoking an
+// untrusted error formatter outside a panic boundary. Host adapters may return
+// error implementations whose Error method panics; that must not interrupt
+// token bookkeeping or obscure the original cleanup obligation.
+func cleanupDependencyErrorMessage(err error) (message string) {
+	if err == nil {
+		return ""
+	}
+	completed := false
+	defer func() {
+		if !completed {
+			message = "cleanup error formatter panicked"
+		}
+	}()
+	message = err.Error()
+	completed = true
+	return message
 }
 
 // Complete discharges the obligation. Repeated completion is intentionally
