@@ -492,3 +492,85 @@ func TestStaticEnvironmentReleaseCannotReenterClose(t *testing.T) {
 		t.Fatal("successfully reset Static environment remains registered")
 	}
 }
+
+
+// TestStaticResetRetainsEnvironmentsRegisteredByReleaseCallbacks exercises
+// both reset entry points when a successful Release callback registers a new
+// Static Environment after the current pass has snapshotted its keys.
+func TestStaticResetRetainsEnvironmentsRegisteredByReleaseCallbacks(t *testing.T) {
+	resetters := []struct {
+		name string
+		reset func(*EvaluationContext) error
+	}{
+		{
+			name: "module",
+			reset: func(ctx *EvaluationContext) error {
+				return ctx.ResetModuleStaticLocals("ReentrantStatic")
+			},
+		},
+		{
+			name: "all",
+			reset: func(ctx *EvaluationContext) error {
+				return ctx.ResetAllModuleStaticLocals()
+			},
+		},
+	}
+
+	for _, resetter := range resetters {
+		t.Run(resetter.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			module := &moduleRuntime{
+				module: &ast.Module{Name: "ReentrantStatic"},
+				staticLocals: make(map[string]*Environment),
+			}
+			ctx.modules["reentrantstatic"] = module
+
+			lateObject := &phaseReentrantCloseObject{}
+			lateEnvironment := NewEnvironment()
+			if err := lateEnvironment.Declare("late-owned", runtime.ObjectValue(lateObject), false); err != nil {
+				t.Fatalf("declare late Static object: %v", err)
+			}
+
+			earlyObject := &phaseReentrantCloseObject{}
+			earlyObject.onClose = func() error {
+				module.staticLocals["late"] = lateEnvironment
+				return nil
+			}
+			earlyEnvironment := NewEnvironment()
+			if err := earlyEnvironment.Declare("early-owned", runtime.ObjectValue(earlyObject), false); err != nil {
+				t.Fatalf("declare early Static object: %v", err)
+			}
+			module.staticLocals["early"] = earlyEnvironment
+
+			firstErr := resetter.reset(ctx)
+			if !errors.Is(firstErr, ErrModuleStaticCleanupPending) {
+				t.Fatalf("first reset error=%v, want Static-cleanup-pending", firstErr)
+			}
+			if earlyObject.attempts != 1 || !earlyObject.closed {
+				t.Fatalf("early object attempts=%d closed=%v, want 1/true", earlyObject.attempts, earlyObject.closed)
+			}
+			if lateObject.attempts != 0 || lateObject.closed {
+				t.Fatalf("late object ran in first pass: attempts=%d closed=%v", lateObject.attempts, lateObject.closed)
+			}
+			if module.staticLocals["late"] != lateEnvironment {
+				t.Fatal("Static environment registered by Release callback was lost")
+			}
+			if _, exists := module.staticLocals["early"]; exists {
+				t.Fatal("successfully released early Static environment remains registered")
+			}
+
+			if err := resetter.reset(ctx); err != nil {
+				t.Fatalf("second reset should converge: %v", err)
+			}
+			if earlyObject.attempts != 1 || !earlyObject.closed {
+				t.Fatalf("early object was released more than once: attempts=%d", earlyObject.attempts)
+			}
+			if lateObject.attempts != 1 || !lateObject.closed {
+				t.Fatalf("late object attempts=%d closed=%v, want 1/true", lateObject.attempts, lateObject.closed)
+			}
+			if len(module.staticLocals) != 0 {
+				t.Fatalf("Static environments remain after retry: %d", len(module.staticLocals))
+			}
+		})
+	}
+}
