@@ -17,7 +17,8 @@ Added `TestLazyAsNewCellRejectsCallbacksAfterContextClose`. It retains the As Ne
 ## Commit
 
 - 9fc40436bfbbd9768d4ca188e4ec6a09eda80842 — bind lazy As New cells to Context lifetime.
-- The regression test and this audit record are committed separately.
+- ff2bb4b39a676ade8b723be9a06de56b883a7c42 — add the retained lazy As New cell regression test.
+- d9f2c17b77f82df89a9b379d226249d80fa74f06 — record this audit.
 
 ## Lifecycle boundary
 
@@ -26,3 +27,7 @@ This does not change the owner Environment's close semantics or introduce a glob
 ## Verification
 
 The regression test is committed but has not been executed locally. GitHub Actions is still being monitored for runner provisioning; previous runs terminated with `runner_id=0` and no steps, so those failures do not establish a test result.
+
+## Latest workflow observation
+
+Run `48195171778`, triggered by the regression test commit, completed with both jobs reporting `runner_id=0`, zero steps, and failure conclusions. Neither job reached a runner, so no test execution result is available.
