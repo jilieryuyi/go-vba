@@ -89,3 +89,12 @@ Date: 2026-12-09
 - Note: queue/token equality is an audit signal, not a cleanup gate. Registration failures intentionally leave queue entries as the fallback ownership record and are surfaced alongside this mismatch.
 
 - CI check after these commits: Actions run `48273224215` completed with both Go 1.23 jobs marked failed. The Jobs API returned empty step lists; downloading either job log returned Azure `BlobNotFound`. This is insufficient evidence to attribute the failure to source code or to claim the tests passed.
+
+## Follow-up — identify the tokens retained by each cleanup queue
+
+- Extended `CleanupDiagnostics` with `QueueTokenIDs` and `QueueUntrackedEntries`.
+- Each tracked queue now reports the stable IDs of its retained dependency tokens. Callers can join these IDs to `PendingDependencies` to identify which exact ledger entries back a queue.
+- Queue entries without a token are counted separately, making registration-degraded fallback ownership explicit rather than exposing only aggregate queue/token mismatch counts.
+- Procedure-frame token lookup is guarded by the Environment's cleanup-token mutex and only reports a token attached to this context's registry.
+- Added tests for untracked fallback visibility, token-ID correlation, and detached token-ID slices.
+- Commits: `bcfe9035b6a23eb2070aae8059e22a1e4554ba43`, `aad6108c450b73119ab2fe08a193f6fda93c9cbf`.
