@@ -772,6 +772,13 @@ func (c *EvaluationContext) Close() error {
 	}
 	var result error
 
+	// Event subscriptions are Context-owned external resources. Detach them
+	// before class termination so no external source retains callbacks into a
+	// context whose object graph is being dismantled. Failed unsubscriptions
+	// remain registered and are retried by the next Close call.
+	if err := c.closeEventSubscriptions(); err != nil {
+		return errors.Join(ErrHostCleanupPending, err)
+	}
 
 	// Host leases protect external storage, so retry failed unlocks before
 	// invoking class termination or releasing any dependent object graph.
