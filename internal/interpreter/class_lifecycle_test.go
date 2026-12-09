@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -1879,5 +1880,50 @@ func TestClassLifecyclePanicBoundariesContainHostilePanicFormatting(t *testing.T
 				t.Fatalf("lifecycle panic error = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+
+func TestClassInitializeContainsHostObjectFactoryPanicAndRollsBackInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	factoryCalls := 0
+	if err := ctx.RegisterObjectFactory("HostFactoryPanicProbe", func() (runtime.Object, error) {
+		factoryCalls++
+		panic("adapter factory panic")
+	}); err != nil {
+		t.Fatalf("register adapter object factory: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "HostFactoryPanicOwner",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "adapterObject", Type: &ast.TypeReference{Name: "Object", IsObject: true},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set adapterObject = New HostFactoryPanicProbe"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register owner class: %v", err)
+	}
+
+	_, err := ctx.Evaluate(parseExpressionForContext("New HostFactoryPanicOwner"))
+	if !errors.Is(err, ErrClassInitializeFailed) {
+		t.Fatalf("construction error = %v, want ErrClassInitializeFailed", err)
+	}
+	if !strings.Contains(err.Error(), "Class_Initialize panicked: adapter factory panic") {
+		t.Fatalf("construction error = %v, want original adapter panic diagnostic", err)
+	}
+	if factoryCalls != 1 {
+		t.Fatalf("adapter factory calls = %d, want exactly one", factoryCalls)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after adapter panic rollback = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close after adapter panic rollback: %v", err)
 	}
 }
