@@ -81,3 +81,42 @@ func TestHostArgumentTransactionCommitClassifiesTerminalOutcome(t *testing.T) {
 		})
 	}
 }
+
+
+func TestHostArgumentTransactionDefinitiveCommitFailureClosesWithoutRollback(t *testing.T) {
+	commitFailure := errors.New("adapter rejected publication before mutation")
+	coordinator := &atomicHostTransactionCoordinator{commitErr: commitFailure}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: &atomicHostTransaction{owner: coordinator},
+		state: hostArgumentTransactionActive,
+	}
+
+	commitErr := scope.commit()
+	if !errors.Is(commitErr, commitFailure) {
+		t.Fatalf("Commit error = %v, want original definitive failure", commitErr)
+	}
+	err := scope.finish(commitErr)
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitFailed ||
+		!outcome.CommitAttempted || outcome.CommitSucceeded || outcome.CommitOutcomeUnknown {
+		t.Fatalf("Commit outcome = %#v, want definite terminal failure", outcome)
+	}
+	if !errors.Is(outcome.CommitError, commitFailure) || !errors.Is(err, commitFailure) {
+		t.Fatalf("original Commit failure not preserved: outcome=%v aggregate=%v", outcome.CommitError, err)
+	}
+	if outcome.RollbackAttempted || outcome.RollbackSucceeded || outcome.RollbackError != nil {
+		t.Fatalf("Rollback must not follow any Commit attempt: %#v", outcome)
+	}
+	if !outcome.CloseAttempted || !outcome.CloseSucceeded || outcome.CloseError != nil {
+		t.Fatalf("Close outcome = %#v, want one successful resource release", outcome)
+	}
+	if coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 1/0/1",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
