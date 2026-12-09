@@ -491,6 +491,12 @@ func callPublicHostTransactionCallback(name string, callback func() error) (err 
 			if hostErr, ok := recovered.(error); ok {
 				cause = hostErr
 			}
+			// A Commit panic cannot establish whether publication occurred.
+			// Preserve that uncertainty explicitly so callers never treat it
+			// as a definitive, safely retryable failure.
+			if name == "Commit" {
+				cause = errors.Join(ErrHostArgumentCommitOutcomeUnknown, cause)
+			}
 			message := "Host transaction " + name + " callback panicked: " + safePublicHostPanicMessage(recovered)
 			err = &publicHostCallbackError{message: message, cause: cause}
 		}
