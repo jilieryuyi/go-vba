@@ -1,3 +1,11 @@
+## 2026-12-10 — External Automation clone lease retry safety
+
+- `externalInterfaceCloneLease.Close` is now serialized with a mutex. Concurrent callers cannot race the lease's closed state or issue duplicate Host `Close` calls.
+- Failed Host clone cleanup leaves the lease open and retryable; a successful retry marks it closed, and later closes are idempotent.
+- Added `TestExternalInterfaceCloneLeaseRetriesFailedClose` to verify failure → retry success → idempotent close.
+- This is a targeted hardening of the legacy Automation clone fallback. It does not establish an independent owner anchor for VBA Class instances and does not change `EvaluationContext.Close` semantics. Cross-project class lifetime remains unresolved; do not infer that the current generic reference count distinguishes internal and external ownership.
+- No local Go test result is claimed.
+
 ## 2026-12-10 — External interface ownership compatibility
 
 - `externalInterfaceView.RetainObjectReference` now forwards the modern `runtime.ObjectReferenceOwner` lease contract when available.
