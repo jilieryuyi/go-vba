@@ -2996,7 +2996,7 @@ func (o *classInstance) beginInvocation() error {
 	}
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
-	if (o.disposed || o.disposing || o.referenceDisposing) && !(o.terminating && o.isInternalCaller()) {
+	if (o.disposed || o.disposing || o.referenceDisposing) && !o.terminating {
 		return ErrObjectDisposed
 	}
 	o.activeInvocations++
