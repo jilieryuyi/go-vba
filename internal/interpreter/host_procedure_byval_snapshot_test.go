@@ -8,27 +8,9 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-type hostByValArraySnapshotReference struct {
-	value runtime.Variant
-	reads int
-	writes int
-}
-
-func (r *hostByValArraySnapshotReference) Read() (runtime.Variant, error) {
-	r.reads++
-	return r.value, nil
-}
-
-func (r *hostByValArraySnapshotReference) Write(value runtime.Variant) error {
-	r.writes++
-	r.value = value
-	return nil
-}
-
-// Host-owned mutable Variant payloads must be cloned at the ByVal boundary.
-// A callee may mutate its local array, but must not mutate the adapter's value
-// merely because Read returned a Variant sharing the same backing storage.
-func TestHostProcedureByValArrayClonesHostReadSnapshot(t *testing.T) {
+// ByVal receives a value snapshot. Mutating the callee's array must not mutate
+// the caller's array backing storage.
+func TestHostProcedureByValArrayClonesCallerValue(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
 		Name: "HostByValArraySnapshot",
@@ -60,15 +42,13 @@ func TestHostProcedureByValArrayClonesHostReadSnapshot(t *testing.T) {
 		t.Fatalf("read caller-owned array: %v", err)
 	}
 	if number, convErr := got.Int64(); convErr != nil || number != 10 {
-		t.Fatalf("adapter array element = %v, %v; want 10 (ByVal callee must mutate only its clone)", got, convErr)
+		t.Fatalf("caller array element = %v, %v; want 10 (ByVal callee must mutate only its clone)", got, convErr)
 	}
-	
 }
 
-
 // ByVal Object copies the variable slot, not the referenced object. Replacing
-// the callee's parameter must not replace the Host-owned slot, while the
-// snapshot must continue to refer to the exact same object instance.
+// the callee's parameter must not replace the caller's slot, while the
+// copied slot must continue to refer to the exact same object instance.
 func TestHostProcedureByValObjectCopiesSlotAndPreservesObjectIdentity(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
@@ -98,7 +78,7 @@ func TestHostProcedureByValObjectCopiesSlotAndPreservesObjectIdentity(t *testing
 	}
 	gotObject, err := hostValue.Object()
 	if err != nil {
-		t.Fatalf("read Host object: %v", err)
+		t.Fatalf("read caller object: %v", err)
 	}
 	if gotObject != object {
 		t.Fatalf("Host object identity changed: got %p, want %p", gotObject, object)
@@ -129,9 +109,9 @@ func (object *hostByValOwnedObject) RetainObjectReference() (runtime.ObjectRefer
 	return &hostByValObjectLease{state: object.state}, nil
 }
 
-// A Host ByVal Object read is a borrowed identity snapshot. The procedure
-// activation must acquire its own object-reference lease and release it when
-// the frame closes, even when the callee rebinds its local parameter.
+// A ByVal Object argument carries object identity but not the caller's
+// variable slot. The procedure activation must acquire its own object-reference
+// lease and release it when the frame closes, even when the callee rebinds it.
 func TestHostProcedureByValObjectRetainsAndReleasesFrameLease(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
@@ -174,9 +154,9 @@ func TestHostProcedureByValObjectRetainsAndReleasesFrameLease(t *testing.T) {
 }
 
 
-// Object references nested inside a Host-provided Variant array need the same
+// Object references nested inside a ByVal Variant array need the same
 // activation ownership as a scalar Object parameter. This catches shallow
-// cleanup that would otherwise release only top-level object values.
+// cleanup that would otherwise omit nested object values.
 func TestHostProcedureByValVariantArrayOwnsNestedObjectLease(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
