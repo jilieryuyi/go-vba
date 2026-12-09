@@ -4287,3 +4287,111 @@ func TestReleaseObjectDefersDisposalUntilActiveInvocationLeaves(t *testing.T) {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+type blockingHostArgumentReference struct {
+	entered chan struct{}
+	resume  chan struct{}
+	value   runtime.Variant
+	reads   int
+	writes  int
+}
+
+func (r *blockingHostArgumentReference) Read() (runtime.Variant, error) {
+	r.reads++
+	if r.reads == 1 {
+		close(r.entered)
+		<-r.resume
+	}
+	return r.value.Clone(), nil
+}
+
+func (r *blockingHostArgumentReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *blockingHostArgumentReference) ArgumentReferenceIdentity() string {
+	return "blocking-property-get-index"
+}
+
+func TestPropertyGetByRefBindingKeepsInstanceAliveDuringConcurrentRelease(t *testing.T) {
+	instance := newHostByRefAliasPropertyInstance(t)
+	reference := &blockingHostArgumentReference{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+		value:   runtime.Long(10),
+	}
+
+	type readResult struct {
+		value runtime.Variant
+		err   error
+	}
+	readDone := make(chan readResult, 1)
+	go func() {
+		value, _, err := instance.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
+			{Name: "first", Value: runtime.Long(-1), Reference: reference},
+			{Name: "second", Value: runtime.Long(-2), Reference: reference},
+		})
+		readDone <- readResult{value: value, err: err}
+	}()
+
+	select {
+	case <-reference.entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("Property Get did not enter the blocking ByRef argument read")
+	}
+
+	releaseDone := make(chan error, 1)
+	go func() {
+		releaseDone <- instance.context.ReleaseObject(runtime.ObjectValue(instance))
+	}()
+	select {
+	case err := <-releaseDone:
+		if !errors.Is(err, ErrClassInstanceInvocationsInProgress) {
+			t.Fatalf("ReleaseObject during Property Get argument binding = %v, want ErrClassInstanceInvocationsInProgress", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("ReleaseObject did not reject disposal during Property Get argument binding")
+	}
+
+	instance.referenceMu.Lock()
+	active := instance.activeInvocations
+	disposed := instance.disposed
+	fields := instance.fields
+	instance.referenceMu.Unlock()
+	if active == 0 || disposed || fields == nil {
+		t.Fatalf("instance state during blocked Property Get: active=%d disposed=%t fields-nil=%t; want active>0 and live fields",
+			active, disposed, fields == nil)
+	}
+
+	close(reference.resume)
+	select {
+	case result := <-readDone:
+		if result.err != nil {
+			t.Fatalf("Property Get after releasing ByRef read: %v", result.err)
+		}
+		if got, err := result.value.Int64(); err != nil || got != 24 {
+			t.Fatalf("Property Get result = %d, %v; want 24", got, err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("Property Get did not finish after ByRef read resumed")
+	}
+
+	instance.referenceMu.Lock()
+	active = instance.activeInvocations
+	instance.referenceMu.Unlock()
+	if active != 0 {
+		t.Fatalf("active invocation count after Property Get = %d, want 0", active)
+	}
+	if err := instance.context.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
+		t.Fatalf("ReleaseObject after Property Get exits: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("instance was not disposed after the Property Get completed")
+	}
+	if err := instance.context.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
