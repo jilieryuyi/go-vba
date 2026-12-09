@@ -682,6 +682,7 @@ func (c *EvaluationContext) Close() error {
 	c.closeActive = true
 	defer func() { c.closeActive = false }()
 	c.closing = true
+	c.closingState.Store(true)
 	var result error
 
 
