@@ -19697,3 +19697,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Assertions cover preserved UDT declaration identity, negative lower bound, one shared staged result, one Lease, one snapshot, one CAS, and zero legacy writes.
 - Commits: `db2ea641` (integration test); documentation addendum follows.
 - Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Class Host UDT array concurrent CAS conflict
+
+- Added `internal/interpreter/class_host_versioned_udt_array_conflict_test.go` with `TestClassHostVersionedUDTArrayConflictPreservesConcurrentHostReplacement`.
+- Exercises a concurrent Host replacement after VBA stages nested UDT field changes but at the versioned CAS boundary.
+- Verifies the version conflict propagates, the Lease is released, one snapshot/one CAS are attempted, no legacy write occurs, and the newer Host UDT value/version are preserved.
+- Commits: `c7095eb3` (regression test); documentation addendum follows.
+- Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
