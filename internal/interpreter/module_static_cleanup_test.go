@@ -352,3 +352,51 @@ func TestModuleStaticResetRetainsEnvironmentDependencyTokenAcrossRetry(t *testin
 		t.Fatalf("Static retry result: environments=%d releases=%d, want 0/1", len(module.staticLocals), state.releases)
 	}
 }
+
+
+func TestProcedureStaticEnvironmentRejectsExpiredOwnersWithoutPublishing(t *testing.T) {
+	procedure := &ast.ProcedureDeclaration{Name: "Worker", IsStatic: true}
+
+	t.Run("module owner", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		moduleVariables := NewEnvironment()
+		if err := moduleVariables.Close(); err != nil {
+			t.Fatalf("close module owner: %v", err)
+		}
+		module := &moduleRuntime{module: &ast.Module{Name: "ExpiredModule"}, variables: moduleVariables}
+		environment, err := ctx.procedureStaticEnvironment(procedure, ctx.rootVariables, module)
+		if !errors.Is(err, ErrEnvironmentParentClosed) {
+			t.Fatalf("Static Environment creation error = %v, want ErrEnvironmentParentClosed", err)
+		}
+		if environment != nil {
+			t.Fatal("failed Static Environment creation returned an Environment")
+		}
+		if len(module.staticLocals) != 0 {
+			t.Fatalf("failed creation published %d module Static entries", len(module.staticLocals))
+		}
+		if err := ctx.Close(); err != nil {
+			t.Fatalf("close context: %v", err)
+		}
+	})
+
+	t.Run("context owner", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		parent := NewEnvironment()
+		if err := parent.Close(); err != nil {
+			t.Fatalf("close procedure parent: %v", err)
+		}
+		environment, err := ctx.procedureStaticEnvironment(procedure, parent, nil)
+		if !errors.Is(err, ErrEnvironmentParentClosed) {
+			t.Fatalf("Static Environment creation error = %v, want ErrEnvironmentParentClosed", err)
+		}
+		if environment != nil {
+			t.Fatal("failed Static Environment creation returned an Environment")
+		}
+		if len(ctx.staticLocals) != 0 {
+			t.Fatalf("failed creation published %d context Static entries", len(ctx.staticLocals))
+		}
+		if err := ctx.Close(); err != nil {
+			t.Fatalf("close context: %v", err)
+		}
+	})
+}
