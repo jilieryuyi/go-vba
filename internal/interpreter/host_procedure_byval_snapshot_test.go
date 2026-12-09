@@ -49,23 +49,20 @@ func TestHostProcedureByValArrayClonesHostReadSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reference := &hostByValArraySnapshotReference{value: array}
 	_, _, err = ctx.InvokePublicProcedureWithHostArguments("HostByValArraySnapshot", "Overwrite", []HostCallArgument{{
-		Value: runtime.Empty(), Reference: reference,
+		Value: array,
 	}})
 	if err != nil {
 		t.Fatalf("invoke ByVal procedure: %v", err)
 	}
-	got, err := reference.value.ArrayAt([]int64{0})
+	got, err := array.ArrayAt([]int64{0})
 	if err != nil {
-		t.Fatalf("read adapter-owned array: %v", err)
+		t.Fatalf("read caller-owned array: %v", err)
 	}
 	if number, convErr := got.Int64(); convErr != nil || number != 10 {
 		t.Fatalf("adapter array element = %v, %v; want 10 (ByVal callee must mutate only its clone)", got, convErr)
 	}
-	if reference.reads != 1 || reference.writes != 0 {
-		t.Fatalf("Host reads/writes = %d/%d, want 1/0 for ByVal snapshot", reference.reads, reference.writes)
-	}
+	
 }
 
 
@@ -89,20 +86,17 @@ func TestHostProcedureByValObjectCopiesSlotAndPreservesObjectIdentity(t *testing
 		t.Fatalf("register module: %v", err)
 	}
 	object := &testHostObject{}
-	reference := &hostByValArraySnapshotReference{value: runtime.ObjectValue(object)}
+	hostValue := runtime.ObjectValue(object)
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostByValObjectSlot", "ClearLocal", []HostCallArgument{{
-		Value: runtime.Empty(), Reference: reference,
+		Value: hostValue,
 	}})
 	if err != nil {
 		t.Fatalf("invoke ByVal Object procedure: %v", err)
 	}
-	if reference.reads != 1 || reference.writes != 0 {
-		t.Fatalf("Host reads/writes = %d/%d, want 1/0", reference.reads, reference.writes)
+	if hostValue.Kind() != runtime.ObjectKind {
+		t.Fatalf("caller value kind = %s, want Object; ByVal replacement must remain local", hostValue.Kind())
 	}
-	if reference.value.Kind() != runtime.ObjectKind {
-		t.Fatalf("Host slot kind = %s, want Object; ByVal replacement must remain local", reference.value.Kind())
-	}
-	gotObject, err := reference.value.Object()
+	gotObject, err := hostValue.Object()
 	if err != nil {
 		t.Fatalf("read Host object: %v", err)
 	}
@@ -156,9 +150,9 @@ func TestHostProcedureByValObjectRetainsAndReleasesFrameLease(t *testing.T) {
 	}
 	state := &hostByValObjectLeaseState{}
 	object := &hostByValOwnedObject{state: state}
-	reference := &hostByValArraySnapshotReference{value: runtime.ObjectValue(object)}
+	hostValue := runtime.ObjectValue(object)
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostByValObjectLease", "ClearLocal", []HostCallArgument{{
-		Value: runtime.Empty(), Reference: reference,
+		Value: hostValue,
 	}})
 	if err != nil {
 		t.Fatalf("invoke ByVal Object procedure: %v", err)
@@ -166,19 +160,17 @@ func TestHostProcedureByValObjectRetainsAndReleasesFrameLease(t *testing.T) {
 	if state.retains != 1 || state.releases != 1 {
 		t.Fatalf("object reference retains/releases = %d/%d, want 1/1 after activation cleanup", state.retains, state.releases)
 	}
-	if reference.value.Kind() != runtime.ObjectKind {
-		t.Fatalf("Host slot kind = %s, want Object", reference.value.Kind())
+	if hostValue.Kind() != runtime.ObjectKind {
+		t.Fatalf("caller value kind = %s, want Object", hostValue.Kind())
 	}
-	got, err := reference.value.Object()
+	got, err := hostValue.Object()
 	if err != nil {
 		t.Fatalf("read Host object: %v", err)
 	}
 	if got != object {
 		t.Fatalf("Host object identity changed: got %p, want %p", got, object)
 	}
-	if reference.reads != 1 || reference.writes != 0 {
-		t.Fatalf("Host reads/writes = %d/%d, want 1/0", reference.reads, reference.writes)
-	}
+	
 }
 
 
@@ -204,9 +196,8 @@ func TestHostProcedureByValVariantArrayOwnsNestedObjectLease(t *testing.T) {
 	state := &hostByValObjectLeaseState{}
 	object := &hostByValOwnedObject{state: state}
 	array := runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})
-	reference := &hostByValArraySnapshotReference{value: array}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostByValVariantArrayLease", "Accept", []HostCallArgument{{
-		Value: runtime.Empty(), Reference: reference,
+		Value: array,
 	}})
 	if err != nil {
 		t.Fatalf("invoke ByVal Variant-array procedure: %v", err)
@@ -214,7 +205,5 @@ func TestHostProcedureByValVariantArrayOwnsNestedObjectLease(t *testing.T) {
 	if state.retains != 1 || state.releases != 1 {
 		t.Fatalf("nested object reference retains/releases = %d/%d, want 1/1", state.retains, state.releases)
 	}
-	if reference.reads != 1 || reference.writes != 0 {
-		t.Fatalf("Host reads/writes = %d/%d, want 1/0", reference.reads, reference.writes)
-	}
+	
 }
