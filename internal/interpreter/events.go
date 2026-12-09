@@ -57,6 +57,12 @@ func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.
 	}
 	key := normalizeIdentifier(event.Name)
 	o.eventMu.Lock()
+	// Recheck after acquiring the event lock. Disposal may have started
+	// between the optimistic liveness check above and listener registration.
+	if err := o.ensureAlive(); err != nil {
+		o.eventMu.Unlock()
+		return nil, err
+	}
 	if o.eventClosed || o.listeners == nil {
 		o.eventMu.Unlock()
 		return nil, ErrObjectDisposed
