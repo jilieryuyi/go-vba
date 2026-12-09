@@ -1,3 +1,4 @@
+- [x] Preserve project-reference error ancestry with explicit parent-frame tokens; snapshots now contain only the selected invocation lineage, not unrelated concurrent project calls.
 - [x] Track active project execution frames by per-invocation token so out-of-order concurrent exits cannot remove another invocation's error frame.
 - [x] Release the shared project-execution coordinator reservation even when Static Environment creation or attachment fails before procedure activation begins.
 - [x] Verify Host procedure invocation admission is released after a Host callback panic, allowing a later invocation to proceed.
