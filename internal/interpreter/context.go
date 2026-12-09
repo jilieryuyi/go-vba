@@ -2342,7 +2342,7 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
 	}
-	return c.resetModuleStaticEnvironmentEntries([]string{normalizeIdentifier(moduleName)}, false)
+	return c.resetModuleStaticEnvironmentEntries([]string{normalizeIdentifier(moduleName)}, false, moduleState)
 }
 
 // ResetAllModuleStaticLocals releases procedure Static storage for every
@@ -2360,7 +2360,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 		moduleNames = append(moduleNames, name)
 	}
 	sort.Strings(moduleNames)
-	return c.resetModuleStaticEnvironmentEntries(moduleNames, true)
+	return c.resetModuleStaticEnvironmentEntries(moduleNames, true, nil)
 }
 
 // resetModuleStaticEnvironmentEntries is the shared Static cleanup coordinator
@@ -2368,7 +2368,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 // obligation even when it has several procedure or module aliases. Failed
 // obligations retain all aliases for a later retry; successful obligations
 // remove all aliases atomically from the registries.
-func (c *EvaluationContext) resetModuleStaticEnvironmentEntries(moduleNames []string, allModules bool) error {
+func (c *EvaluationContext) resetModuleStaticEnvironmentEntries(moduleNames []string, allModules bool, selectedModule *moduleRuntime) error {
 	seen := make(map[*Environment]error)
 	var cleanupErr error
 	handoffPending := false
@@ -2435,7 +2435,7 @@ func (c *EvaluationContext) resetModuleStaticEnvironmentEntries(moduleNames []st
 		if c.hasRegisteredModuleStaticLocals() {
 			cleanupErr = errors.Join(cleanupErr, ErrModuleStaticCleanupPending)
 		}
-	} else if len(c.modules[moduleNames[0]].staticLocals) > 0 {
+	} else if selectedModule != nil && len(selectedModule.staticLocals) > 0 {
 		cleanupErr = errors.Join(cleanupErr, ErrModuleStaticCleanupPending)
 	}
 	if handoffPending {
