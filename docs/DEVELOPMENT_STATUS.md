@@ -19887,3 +19887,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - The rerun of 48318842285 has completed and again concluded failure for both Windows native Automation and Go 1.23 Test. The latest job IDs are 148356133913 and 148356134393; both have null step metadata, and both log downloads return BlobNotFound.
 - No source-level failure can be identified from this run. The regression remains unverified; do not infer either compile failure or test failure from the job conclusion alone.
+
+
+## 2026-12-09 — failed Class construction retains nested cleanup ownership
+
+- Added `TestFailedClassConstructionRetainsParentUntilAsNewChildCleanupRetry` to `internal/interpreter/class_lifecycle_test.go`.
+- The test constructs a parent with a typed child field. Parent `Class_Initialize` creates the child and then raises a VBA error; the child's one-shot `Class_Terminate` also raises. Constructor rollback must preserve both `ErrClassInitializeFailed` and nested `ErrClassTerminateFailed`, retain the parent in the Context registry because its field Environment still owns the failed child cleanup, and let a later `Context.Close` finish the retained cleanup.
+- The test checks that the child termination callback ran once during constructor rollback, that only the parent remains registered after the failed construction, and that a later Context.Close drains the retained parent obligation.
+- Commits: `2fde3852` (regression), `3574d8f9` (assertion cleanup).
+- Validation: no local Go execution. CI must provide actionable Go 1.23 output; prior Actions runs repeatedly exposed failed jobs without steps or downloadable logs. Do not mark this regression passing until it runs.
