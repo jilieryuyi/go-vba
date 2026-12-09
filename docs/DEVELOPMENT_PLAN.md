@@ -1,3 +1,12 @@
+## 2026-12-10 — ByRef lifetime dependencies
+
+- [x] Register cross-Environment ByRef borrowers against cell owners.
+- [x] Reject owner teardown while borrowers remain active.
+- [x] Release borrower registrations only after successful borrower teardown.
+- [x] Test owner rejection, borrower release, and duplicate-bind rollback.
+- [ ] Audit internal direct cell-pointer retention paths and any non-BindReference aliases.
+- [ ] Validate with Go 1.23 tests and race detector when CI runner dispatch is available.
+
 ## 2026-12-10 — Variable-cell concurrency
 
 - [x] Add per-cell non-blocking read/write serialization.
