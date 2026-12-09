@@ -1,3 +1,15 @@
+## Versioned Host class ByRef array write-back (2026-12-09)
+
+- Class-member Host ByRef array invocation now negotiates `VersionedArrayArgumentReference` across wrappers sharing the same ByRef storage identity.
+- When available, the class call obtains value, bounds/declaration metadata, and version from one atomic read; it validates the returned metadata against preflight and commits resized values plus updated bounds through `CompareAndWriteArray`.
+- A failed compare-and-write is treated as failure-atomic: the conflicting location is not blindly rewritten or compensated with a stale token. Previously committed locations are rolled back through their own versioned array CAS and original metadata snapshot.
+- Generic scalar recovery tasks are deliberately not created for failed versioned-array rollback because they cannot preserve array metadata.
+- Added `TestHostClassByRefArrayUsesVersionedAtomicWriteback`, asserting one CAS write, zero legacy Read/Write calls, updated bounds, and the updated element value.
+- Commits: `9b73eaf6`, `fb6aff5d`, `10fee122`.
+- Validation pending; no local Go test execution has been performed.
+
+---
+
 ## Host class array callback snapshot and rank regression (2026-12-09)
 
 - Completed the rank guard regression: a one-dimensional Host array parameter rejects a two-dimensional `ReDim Preserve` before Host write-back; the same wrapper then succeeds with a one-dimensional resize and value update.
