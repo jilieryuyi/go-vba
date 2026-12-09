@@ -20241,3 +20241,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Assertions cover retain-before-release accounting: A returns to its source-only reference, B gains the receiver reference, the receiver reads back B's exact object identity, and receiver Close releases B's lease without disposing either source-owned instance.
 - Releasing both source variables disposes both instances and runs `Class_Terminate` exactly twice.
 - Commit: `f7383b47`. CI/local test results have not yet been verified.
+
+## 2026-12-10 — replacement commit survives old Class_Terminate failure
+
+- Added `TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails` in `internal/interpreter/class_lifecycle_test.go`.
+- The test leaves the receiver as the old object's final owner, injects a one-shot `Class_Terminate` error, and replaces the variable with a second Class instance.
+- It verifies the assignment reports `errAssignmentCommitted` plus `ErrClassTerminateFailed`, the replacement remains readable, and its independent reference is retained despite the old value's cleanup error.
+- Receiver Close retries the old lease's disposal obligation without replaying the one-shot `Class_Terminate`; it releases the replacement's receiver lease but does not dispose the replacement while the source still owns it. Releasing the source's final reference then terminates the replacement once.
+- Code commits: `f6e8c493` (initial test), `c4b2e0dd` (correct one-shot lifecycle assertions).
+- No local Go test execution is claimed; CI verification remains pending.
