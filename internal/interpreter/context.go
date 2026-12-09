@@ -348,7 +348,7 @@ func (c *EvaluationContext) attachProxyRevision(cell *variable) *variable {
 	}
 	// Every reconstructed external proxy is bound to its owning context,
 	// including proxies without a comparable identity. This lets the variable
-	// reject stale reads and writes after Reset/Close lifecycle boundaries.
+	// reject stale reads and writes after the owning context is closed.
 	cell.proxyContext = c
 	if c.ensureOpen() != nil || cell.referenceIdentity == nil {
 		return cell
