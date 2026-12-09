@@ -507,6 +507,39 @@ func prependContextCleanupRetries[T any](remaining, newlyRegistered []T) []T {
 	return append(remaining, newlyRegistered...)
 }
 
+// registerClassInstanceCleanup creates a stable obligation for the instance
+// itself. The instance owns its field Environment, so the project root must
+// remain alive until Class_Terminate, event detachment, ByRef recovery, and
+// field/static cleanup have all completed.
+func (c *EvaluationContext) registerClassInstanceCleanup(instance *classInstance) error {
+	if c == nil || instance == nil {
+		return nil
+	}
+	if c.cleanupDependencies == nil {
+		c.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	token, err := c.cleanupDependencies.Register("context:class-instance")
+	if err != nil {
+		c.recordCleanupRegistrationError(err)
+		return err
+	}
+	if instance.fields != nil && instance.fields.parent != nil &&
+		c.contextManagesEnvironment(instance.fields.parent) {
+		parentToken, parentErr := c.ensureEnvironmentCleanupToken(instance.fields.parent, cleanupOwnerEnvironment)
+		if parentErr != nil {
+			token.Complete()
+			return parentErr
+		}
+		if parentErr = c.cleanupDependencies.AddCleanupDependency(token, parentToken); parentErr != nil {
+			token.Complete()
+			c.recordCleanupRegistrationError(parentErr)
+			return parentErr
+		}
+	}
+	instance.cleanupToken = token
+	return nil
+}
+
 // registerClassInstance records an instance as owned by this context.
 func (c *EvaluationContext) registerClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
@@ -523,15 +556,21 @@ func (c *EvaluationContext) unregisterClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
 		return
 	}
+	removed := false
 	c.classInstancesMu.Lock()
-	defer c.classInstancesMu.Unlock()
 	for i, candidate := range c.classInstances {
 		if candidate == instance {
 			copy(c.classInstances[i:], c.classInstances[i+1:])
 			c.classInstances[len(c.classInstances)-1] = nil
 			c.classInstances = c.classInstances[:len(c.classInstances)-1]
-			return
+			removed = true
+			break
 		}
+	}
+	c.classInstancesMu.Unlock()
+	if removed && instance.cleanupToken != nil && !instance.cleanupToken.Complete() {
+		c.recordCleanupRegistrationError(fmt.Errorf("complete disposed Class instance cleanup token %d: %w",
+			instance.cleanupToken.ID(), ErrCleanupDependencyBlocked))
 	}
 }
 
