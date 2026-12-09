@@ -1,3 +1,10 @@
+## 2026-12-10 — Nested Class panic restores a live caller frame
+
+- Strengthened `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease`: it now seeds a live outer `ProjectExecutionCoordinator` frame, non-nil Static-local environment, procedure-static flag, non-zero call/Execute depths, and a caller error frame before invoking the Class member that panics.
+- After recovery the test checks exact restoration and verifies the coordinator still contains only the outer caller frame. It then explicitly releases that test-owned frame before closing the context.
+- This validates nested panic unwinding against a non-empty caller state; it does not claim concurrent execution safety for a shared EvaluationContext.
+- Test execution remains unverified; no local runner is available in this workflow and recent GitHub Actions runs report failure without retrievable job logs.
+
 ## 2026-12-10 — Class invocation panic frame audit
 
 - Strengthened `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` to assert that panic unwinding restores `currentStaticLocals`, `currentProcedureStatic`, `activeProjectFrame`, `callDepth`, `executeDepth`, and every caller `callStack` frame in addition to the previously checked Variables/procedure/options/module/object state.
