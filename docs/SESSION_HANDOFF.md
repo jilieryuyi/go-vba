@@ -3778,6 +3778,8 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 ## P25 — Static Reset callback handoff and convergence (2026-12-09)
 
+- Follow-up edge case: strengthened the retry test so the callback replaces the currently visited `staticLocals` key with a different Environment (rather than adding a different key). `removeStaticEnvironmentAliases` must remove only aliases still pointing to the successfully closed old Environment and preserve the replacement under the same key. Test commit `058b882835ac443813795df5d0bae0be14a8b7f4`.
+
 - Added `TestStaticResetRetainsEnvironmentsRegisteredByReleaseCallbacks`, exercising both `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals`. A Release callback registers a new Static Environment after the pass snapshots its keys; the first pass reports `ErrModuleStaticCleanupPending`, retains the new environment, and the retry closes it without releasing the already completed object again.
 - Added `TestStaticResetHandsOffWhenReleaseRegistersContextCleanup`. A Static-owned object's Release callback registers a Host Lease cleanup obligation. Reset stops before releasing later Static environments and returns both `ErrHostCleanupPending` and `ErrModuleStaticCleanupPending`; subsequent Context Close drains the handed-off lease and remaining Static environment.
 - These tests cover the two distinct callback effects: new work in the same Static registry is retryable by another reset pass; new context-level cleanup ownership must be handed to Close before dependent Static teardown continues.
