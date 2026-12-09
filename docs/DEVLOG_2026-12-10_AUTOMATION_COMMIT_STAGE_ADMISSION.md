@@ -128,3 +128,15 @@ Commit:
 - `066edd90a4dc5661ef742d1dad28404f2bc58fd3` — cover failed StageBatch concurrent with an in-flight batch.
 
 Validation remains pending; no local Go or race-detector execution is claimed.
+
+
+## CI result for the concurrent failure regression
+
+The push run for commit `066edd90a4dc5661ef742d1dad28404f2bc58fd3` was observed:
+
+- Run: `48405087800`
+- Linux `Test (Go 1.23)`: failed
+- Windows `Windows native Automation (Go 1.23)`: failed
+- No workflow artifacts were listed; job-step and log endpoints did not expose diagnostic content.
+
+The failure is real, but its cause cannot be established from the available GitHub run metadata. In particular, this record does not attribute the failure to the new regression test or claim that the test passed. A follow-up must obtain the actual job output or reproduce the run in an environment with the repository checked out before changing runtime behavior.
