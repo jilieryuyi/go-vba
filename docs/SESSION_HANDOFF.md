@@ -4872,3 +4872,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `bf55bec18fdaae32cb4c877b8b3ae99230be6633`.
 - No local test/race/vet/gofmt result is claimed. The latest Actions diagnostics must be inspected before this regression is considered verified.
 - Next: add interpreter-level coverage for a real typed Class instance assigned into a second Environment, then close the receiving Environment before the source Context. Verify exact instance identity, independent reference accounting, and retryable final disposal; do not change production lifecycle code until this contract is demonstrated by a failing test.
+
+## 2026-12-10 — interpreter Class ownership across Environment boundary
+
+- Added `TestClassInstanceReferenceSurvivesIndependentEnvironmentClose` in `internal/interpreter/class_lifecycle_test.go`.
+- This is the first real interpreter-level cross-Environment ownership test: a source EvaluationContext creates a Class instance; a separate Environment declares a variable containing that object; the test checks identical object identity, one additional class reference, independent receiver teardown, and exactly-once `Class_Terminate` only after the source reference is released.
+- Code commits: `eea21160`, `ccfaf8c2`; development status commit: `32308db7`.
+- No local test/race/vet/gofmt result is claimed. Inspect CI jobs and logs before treating this test as passing.
+- Next: expand the matrix to assignment replacement and receiver-close failure/retry, then test two independent receiving Environments and teardown order permutations. Preserve the separation between Environment owner-token lease accounting and classInstance.references.
