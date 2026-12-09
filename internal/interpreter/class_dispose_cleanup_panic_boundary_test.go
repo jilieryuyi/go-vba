@@ -241,21 +241,49 @@ func TestReleaseObjectCleanupPanicWithHostileFormatterRemainsRetryable(t *testin
 	}
 }
 
+type classDisposalMixedFailureState struct {
+	attempts map[string]int
+	errorOnce map[string]error
+	panicOnce map[string]bool
+}
+
+type classDisposalMixedFailureObject struct {
+	state *classDisposalMixedFailureState
+	name string
+}
+
+func (o *classDisposalMixedFailureObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &classDisposalMixedFailureObject{state: o.state, name: o.name}, nil
+}
+
+func (o *classDisposalMixedFailureObject) Close() error {
+	o.state.attempts[o.name]++
+	if o.state.panicOnce[o.name] {
+		delete(o.state.panicOnce, o.name)
+		panic("injected environment release panic: " + o.name)
+	}
+	if err := o.state.errorOnce[o.name]; err != nil {
+		delete(o.state.errorOnce, o.name)
+		return err
+	}
+	return nil
+}
+
 // A panic while closing one owned Environment must not strand sibling
 // environments or erase an earlier ordinary cleanup error. Only failed
 // environments remain attached for the next disposal attempt.
 func TestClassDisposalContinuesAcrossEnvironmentErrorAndPanic(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	staticCause := errors.New("Static environment release failed")
-	state := &multiCauseReleaseState{
+	state := &classDisposalMixedFailureState{
 		attempts: make(map[string]int),
-		causes: map[string]error{"zStatic": staticCause},
+		errorOnce: map[string]error{"zStatic": staticCause},
 		panicOnce: map[string]bool{"field": true},
 	}
 	newEnvironment := func(name string) *Environment {
 		t.Helper()
 		environment := NewEnvironment()
-		if err := environment.Declare("resource", runtime.ObjectValue(&multiCauseReleaseObject{
+		if err := environment.Declare("resource", runtime.ObjectValue(&classDisposalMixedFailureObject{
 			state: state,
 			name: name,
 		}), false); err != nil {
