@@ -115,6 +115,15 @@ func (e *HostByRefCompensationPanicError) Error() string {
 	return fmt.Sprintf("retry restore ByRef argument %d panicked: %s", e.ArgumentIndex, hostByRefPanicValueMessage(e.PanicValue))
 }
 
+// Unwrap preserves an error-valued Host panic payload for errors.Is/errors.As.
+func (e *HostByRefCompensationPanicError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	cause, _ := e.PanicValue.(error)
+	return cause
+}
+
 // HostByRefCompensationStatus describes the lifecycle of one retained restore.
 type HostByRefCompensationStatus string
 
