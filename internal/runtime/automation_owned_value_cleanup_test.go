@@ -547,3 +547,36 @@ func TestAutomationOwnedValueRejectsTransfersAfterCloseRequested(t *testing.T) {
 		t.Fatalf("current value Release count = %d, want 1", current.closed)
 	}
 }
+
+
+func TestAutomationOwnedValueRejectsSnapshotAfterCloseRequested(t *testing.T) {
+	current := &automationOwnedObjectFixture{}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: current})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	owner.mu.Lock()
+	owner.closeRequested = true
+	owner.mu.Unlock()
+
+	if _, err := owner.Snapshot(); err == nil {
+		t.Fatal("Snapshot succeeded after Close was requested")
+	}
+	owner.mu.Lock()
+	activeSnapshots := owner.activeSnapshots
+	owner.mu.Unlock()
+	if activeSnapshots != 0 {
+		t.Fatalf("active snapshot count = %d, want 0", activeSnapshots)
+	}
+	if current.closed != 0 {
+		t.Fatal("Snapshot rejection released the current value")
+	}
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("Close after deferred request: %v", err)
+	}
+	if current.closed != 1 {
+		t.Fatalf("current value Release count = %d, want 1", current.closed)
+	}
+}
