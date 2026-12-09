@@ -3,9 +3,9 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
-	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
