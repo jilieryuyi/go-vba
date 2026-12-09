@@ -124,3 +124,11 @@ This extends the queue-handoff case with an independent failure on the target si
 The next Close must independently drain A's transferred obligation and retry B's resource release. The target callback succeeds on its third attempt overall; the late owner cleanup runs once. Neither instance's `Class_Terminate`, A's trigger callback, nor the nested release is replayed. This checks that a failure after queue transfer does not roll back or erase the transferred obligation, and that retry state remains independently owned by both instances.
 
 Production code was not changed. The regression source is committed, but Go tests, race detection, vet, and CI have not been executed.
+
+## Cleanup dependency event sequence saturation
+
+Fixed diagnostic event sequence wraparound in commit `04a22e20`. `CleanupDependencyRegistry.recordEventLocked` now stops appending diagnostic events after the last representable sequence number rather than wrapping the sequence to zero. Token registration, transfer, failure recording, and completion continue to update live ownership independently of diagnostic history.
+
+Added `TestCleanupDependencyEventSequenceSaturatesWithoutWrapping` in commit `51ef7024`. It places the event sequence immediately before `MaxUint64`, verifies the final representable event is retained, then completes the token and verifies ownership reaches zero while event history remains stable and the registry validates.
+
+This is a defensive diagnostic-integrity fix; it does not change cleanup ordering or token ownership semantics. Tests, race detection, vet, and CI have not been run in this environment.
