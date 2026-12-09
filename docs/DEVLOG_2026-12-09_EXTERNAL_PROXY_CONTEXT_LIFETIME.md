@@ -29,7 +29,7 @@ Clearing the proxy revision registry on successful Close released the registry's
 
 ## Verification
 
-GitHub Actions created push run 48192422330 (Go, run #17963). Its initial attempt reported failure in both the Go 1.23 test job and Windows native Automation job. The connector did not expose job logs (the log download endpoint returned BlobNotFound), so the failure cause could not be diagnosed from available evidence. Failed jobs were re-run; the retry is currently queued. Do not treat this work as verified until the retry completes successfully.
+GitHub Actions created push run 48192422330 (Go, run #17963). Its initial attempt reported failure in both the Go 1.23 test job and Windows native Automation job. The connector did not expose job logs (the log download endpoint returned BlobNotFound), so the failure cause could not be diagnosed from available evidence. Failed jobs were re-run, but the retry also reported failure in both jobs. The connector again returned no job logs (BlobNotFound). Do not treat this work as verified until the retry completes successfully.
 
 ## Next
 
