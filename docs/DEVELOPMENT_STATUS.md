@@ -19072,3 +19072,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - After the active callback releases its lease, a second Close must dispose the instance and finish Static/parent teardown. No callback may be admitted after disposal begins.
 - Test commit: 2c27bf1b.
 - Validation: source is committed but not executed; GitHub Actions runner allocation remains unavailable.
+
+
+## 2026-12-09 continuation — nested Class_Terminate from a WithEvents callback
+
+- Added TestWithEventsCallbackCanReleaseAnotherObjectAndRunClassTerminate.
+- The event sink callback releases a different live Class instance by assigning its module-level reference to Nothing. The target's Class_Terminate executes synchronously inside event dispatch.
+- The test checks the event callback completes, the nested termination runs exactly once, subsequent source events remain dispatchable, and EvaluationContext.Close does not replay the already completed termination.
+- Test commits: d14db4dc and 996ed6fa (follow-up keeps assertions outside the closed Context).
+- Validation: test source is committed but has not been executed; CI runner allocation is still unavailable.
