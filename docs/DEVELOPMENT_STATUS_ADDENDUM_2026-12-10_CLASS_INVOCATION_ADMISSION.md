@@ -63,3 +63,17 @@ This exercises the context teardown owner rather than only explicit `ReleaseObje
 Commit:
 
 - `087dbe7548235ebb5ddd033c366273679d3d7bf9` — context teardown active-invocation regression.
+
+
+## Event admission while disposal is deferred
+
+A further cross-layer edge case was found: when `EvaluationContext.Close` begins while a Class invocation is active, disposal returns early before `detachWithEvents` marks the event source closed. Without an admission guard, a fresh WithEvents callback could still start during the interval in which context teardown is already pending.
+
+Updated `beginWithEventsCallback` to reject new callback leases once the owning context is closing. Already-admitted callbacks remain governed by their existing lease and must drain before disposal completes.
+
+Extended `TestContextCloseRetainsClassAndDependentEnvironmentsUntilInvocationDrains` to assert that a new callback is rejected while the active invocation is holding disposal open.
+
+Commits:
+
+- `027b1862fcf707d1f3d7694528cec07126da4b18` — reject new WithEvents callback admission during context teardown.
+- `7b8e06c789957222e3cb3ebb9bcf64eb2b54e44d` — regression assertion for the deferred-disposal window.
