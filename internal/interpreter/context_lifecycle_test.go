@@ -203,7 +203,16 @@ func TestEvaluationContextDefersClassTerminationUntilHostLeaseCleanupSucceeds(t 
 		if leaseAttempts == 1 { return errors.New("transient Host lease release failure") }
 		return nil
 	})
-	if err := ctx.Close(); err == nil { t.Fatal("first Close should retain the failed Host lease") }
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should retain the failed Host lease")
+	} else {
+		if !errors.Is(err, ErrHostCleanupPending) {
+			t.Fatalf("Close error = %v, want ErrHostCleanupPending", err)
+		}
+		if !strings.Contains(err.Error(), cleanupOwnerHostLease) {
+			t.Fatalf("Close error = %v, want Host lease blocker detail", err)
+		}
+	}
 	if instance.disposed || instance.fields == nil { t.Fatal("class teardown ran before Host lease cleanup succeeded") }
 	if ctx.closed || len(ctx.classInstances) != 1 { t.Fatal("context discarded the class instance after Host lease failure") }
 	if err := ctx.Close(); err != nil { t.Fatalf("retry Close: %v", err) }
