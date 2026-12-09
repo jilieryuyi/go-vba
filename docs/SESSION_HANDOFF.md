@@ -4837,3 +4837,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `d098ddb5`; devlog: `3b456a50`.
 - Follow-up: add an integration regression with a later argument expression panicking after an earlier argument acquired an owned object reference.
 - No local Go test/race/vet/gofmt result is claimed. Latest Actions run `48428174396` was queued when checked; preceding jobs failed and their log downloads returned 404 (missing log blob), so no source-level diagnosis is available.
+
+
+## 2026-12-10 — Class Host ByRef invocation panic(nil) preservation
+
+- Audited the Host class ByRef transaction and found its lease-release defer used `recover()` without a completion marker. Under `GODEBUG=panicnil=1`, this could swallow a nil panic.
+- Extracted the invocation body behind `invokeHostMemberBodySafely`, which reports panic occurrence independently of the panic payload. The outer transaction still owns lease release and preserves the existing `HostArgumentInvocationPanicError` + retryable cleanup-error behavior.
+- Added `TestHostClassInvocationPreservesPanicNilWhenLeaseReleaseAlsoFails`; it verifies the panic remains visible, the cleanup failure is attached, and Context.Close retries the lease.
+- Commits: `65c70cff`, `7cbc5c99`, `c63620c1`; devlog: `67ccb282`.
+- No local Go test/race/vet/gofmt result is claimed. Actions run `48428375939` failed with empty job-step arrays; log retrieval returned 404, so the cause is not established.
+- Follow-up: add a panic(nil) case without lease-release failure and continue auditing callback recovery sites; investigate the Actions runner/job initialization failures.
