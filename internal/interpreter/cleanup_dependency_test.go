@@ -303,6 +303,12 @@ func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testi
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 1 {
 		t.Fatalf("failed release must retain its token, pending=%d", got)
 	}
+	failureEvents := ctx.cleanupDependencies.Events()
+	if len(failureEvents) != 2 || failureEvents[1].Action != "cleanup-failed" ||
+		failureEvents[1].TokenID != stableTokenID || failureEvents[1].FromOwner != cleanupOwnerHostLease ||
+		failureEvents[1].Error != failure.Error() {
+		t.Fatalf("failed cleanup event=%#v, want callback failure for token %d", failureEvents, stableTokenID)
+	}
 	if ctx.closed {
 		t.Fatal("context closed while Host lease token remained outstanding")
 	}
@@ -312,6 +318,11 @@ func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testi
 	}
 	if attempts != 2 || ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
 		t.Fatalf("final state: attempts=%d pending=%d closed=%v, want 2/0/true", attempts, ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+	finalEvents := ctx.cleanupDependencies.Events()
+	if len(finalEvents) != 3 || finalEvents[2].Action != "completed" ||
+		finalEvents[2].TokenID != stableTokenID || finalEvents[2].FromOwner != cleanupOwnerHostLease {
+		t.Fatalf("successful retry completion event=%#v, want completed token %d", finalEvents, stableTokenID)
 	}
 }
 
