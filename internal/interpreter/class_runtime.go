@@ -3297,15 +3297,25 @@ func (o *classInstance) procedureStaticEnvironment(key string) (*Environment, er
 	if o == nil {
 		return nil, ErrEnvironmentParentClosed
 	}
+	o.referenceMu.Lock()
+	unavailable := o.disposed || (o.disposing && !o.terminating)
+	o.referenceMu.Unlock()
+	if unavailable {
+		return nil, ErrObjectDisposed
+	}
 	o.staticLocalsMu.Lock()
 	defer o.staticLocalsMu.Unlock()
 	if environment := o.staticLocals[key]; environment != nil {
 		return environment, nil
 	}
-	if o.fields == nil {
+	// fields is protected by staticLocalsMu together with the registry. Disposal
+	// snapshots it under the same lock before closing it outside the lock, so
+	// callbacks can re-enter Static registration without a lock cycle.
+	fields := o.fields
+	if fields == nil {
 		return nil, ErrEnvironmentParentClosed
 	}
-	environment, err := NewChildEnvironmentChecked(o.fields)
+	environment, err := NewChildEnvironmentChecked(fields)
 	if err != nil {
 		return nil, err
 	}
@@ -3397,11 +3407,18 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 		}
 		o.staticLocalsMu.Unlock()
 	}
-	if o.fields != nil {
-		if err := o.fields.Close(); err != nil {
+	o.staticLocalsMu.Lock()
+	fields := o.fields
+	o.staticLocalsMu.Unlock()
+	if fields != nil {
+		if err := fields.Close(); err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release fields of %s: %w", o.class.module.Name, err))
 		} else {
-			o.fields = nil
+			o.staticLocalsMu.Lock()
+			if o.fields == fields {
+				o.fields = nil
+			}
+			o.staticLocalsMu.Unlock()
 		}
 	}
 	o.staticLocalsMu.Lock()
@@ -3409,9 +3426,10 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 		o.staticLocals = nil
 	}
 	staticLocalsRemaining := len(o.staticLocals)
+	fieldsRemaining := o.fields != nil
 	o.staticLocalsMu.Unlock()
 	pendingRecovery := o.PendingHostByRefCompensations()
-	disposed := o.fields == nil && staticLocalsRemaining == 0 &&
+	disposed := !fieldsRemaining && staticLocalsRemaining == 0 &&
 		len(o.pendingArgumentCells) == 0 && pendingRecovery == 0 && !pendingUnsubscribers
 	o.referenceMu.Lock()
 	o.disposed = disposed
