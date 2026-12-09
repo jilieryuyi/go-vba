@@ -221,3 +221,6 @@ Commits:
 - `3df157a9fdc630164788726b71bfc813d9190445` — cover concurrent StageBatch completion inversion.
 
 Validation: source and test files were read back from GitHub after each change. No local Go test or race-detector execution is claimed; run the focused tests repeatedly and under `-race`, then the full runtime suite.
+
+
+CI follow-up for this change set: GitHub Actions created runs `48407062066`, `48407154374`, `48407209796`, and `48407257819`; each reports failure for both the Go 1.23 test job and the Windows native Automation job. The corresponding job-log download endpoints currently return `404 BlobNotFound`, and the job-step summaries are empty, so the failure cause cannot be established from the available run metadata. Treat CI as failed/unresolved, not as a passing validation. The focused regression tests and full suite still require an executable test run with accessible output.
