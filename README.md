@@ -382,6 +382,7 @@ Every implementation task should have an ID from the development plan. A change 
 
 
 ## Latest development addenda
+- [Class field access invocation leases](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_FIELD_ACCESS_LEASES.md) | Direct scalar and indexed array field operations now participate in disposal admission
 - [Class Static teardown admission and field ownership](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_STATIC_TEARDOWN_ADMISSION.md) | Rejects new scopes during ordinary disposal, preserves Class_Terminate behavior, and synchronizes the fields pointer
 - [Class Static concurrency regression coverage](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_STATIC_CONCURRENCY_COVERAGE.md) | Same-key and distinct-key concurrent creation, expired-owner rejection, and CI runner diagnosis
 - [Class Instance Static registry synchronization](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_STATIC_REGISTRY_SYNCHRONIZATION.md) | Serialize concurrent Static scope publication and disposal registry access
