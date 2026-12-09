@@ -67,3 +67,46 @@ func TestHostProcedureByValArrayClonesHostReadSnapshot(t *testing.T) {
 		t.Fatalf("Host reads/writes = %d/%d, want 1/0 for ByVal snapshot", reference.reads, reference.writes)
 	}
 }
+
+
+// ByVal Object copies the variable slot, not the referenced object. Replacing
+// the callee's parameter must not replace the Host-owned slot, while the
+// snapshot must continue to refer to the exact same object instance.
+func TestHostProcedureByValObjectCopiesSlotAndPreservesObjectIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostByValObjectSlot",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ClearLocal", ast.SubProcedure, []*ast.Parameter{{
+				Name: "item",
+				Type: &ast.TypeReference{Name: "Object", IsObject: true},
+				Passing: ast.ByVal,
+			}}, nil, "Set item = Nothing"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	object := &testHostObject{}
+	reference := &hostByValArraySnapshotReference{value: runtime.ObjectValue(object)}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostByValObjectSlot", "ClearLocal", []HostCallArgument{{
+		Value: runtime.Empty(), Reference: reference,
+	}})
+	if err != nil {
+		t.Fatalf("invoke ByVal Object procedure: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/0", reference.reads, reference.writes)
+	}
+	if reference.value.Kind() != runtime.ObjectKind {
+		t.Fatalf("Host slot kind = %s, want Object; ByVal replacement must remain local", reference.value.Kind())
+	}
+	gotObject, err := reference.value.Object()
+	if err != nil {
+		t.Fatalf("read Host object: %v", err)
+	}
+	if gotObject != object {
+		t.Fatalf("Host object identity changed: got %p, want %p", gotObject, object)
+	}
+}
