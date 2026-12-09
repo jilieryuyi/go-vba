@@ -714,3 +714,61 @@ func TestCleanupPhaseStatusesReturnDetachedOrderedSnapshots(t *testing.T) {
 		t.Fatal("Environment phase remained blocked after token completion")
 	}
 }
+
+
+func TestEvaluationContextReportsCleanupTokenRegistrationDegradation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	ctx.cleanupDependencies.exhausted = true
+
+	ctx.retainPendingHostLeaseCleanup(func() error { return nil })
+	ctx.retainPendingEnumeratorCleanup(func() error { return nil })
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	variant := ctx.trackVariantCleanup(runtime.Empty())
+	lvalue := ctx.trackLValueCleanup(runtime.Empty())
+	ctx.retainPendingCloneCleanup(&runtime.PendingObjectReferenceCleanup{})
+
+	if variant.token != nil || lvalue.token != nil {
+		t.Fatal("degraded registration unexpectedly returned a dependency token")
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 || ctx.pendingHostLeaseCleanup[0].token != nil ||
+		len(ctx.pendingEnumeratorCleanup) != 1 || ctx.pendingEnumeratorCleanup[0].token != nil ||
+		len(ctx.pendingTransactionCleanup) != 1 || ctx.pendingTransactionCleanup[0].token != nil ||
+		len(ctx.pendingCloneCleanup) != 1 || ctx.pendingCloneCleanup[0].token != nil {
+		t.Fatal("token registration failure must preserve queue-backed cleanup ownership")
+	}
+	if len(ctx.CleanupRegistrationErrors()) != 6 {
+		t.Fatalf("registration error count=%d, want 6", len(ctx.CleanupRegistrationErrors()))
+	}
+	for i, err := range ctx.CleanupRegistrationErrors() {
+		if !errors.Is(err, ErrCleanupDependencyIDExhausted) {
+			t.Fatalf("registration error[%d]=%v, want ErrCleanupDependencyIDExhausted", i, err)
+		}
+	}
+
+	snapshot := ctx.CleanupRegistrationErrors()
+	snapshot[0] = errors.New("caller mutation")
+	if errors.Is(ctx.CleanupRegistrationErrors()[0], errors.New("caller mutation")) {
+		t.Fatal("mutating diagnostic snapshot changed context history")
+	}
+}
+
+func TestEnvironmentCleanupTokenRegistrationFailureIsDiagnosed(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	ctx.cleanupDependencies.exhausted = true
+	env := NewEnvironment(nil)
+
+	_, err := ctx.ensureEnvironmentCleanupToken(env, cleanupOwnerEnvironment)
+	if !errors.Is(err, ErrCleanupDependencyIDExhausted) {
+		t.Fatalf("ensureEnvironmentCleanupToken error=%v, want exhausted registry", err)
+	}
+	if got := ctx.CleanupRegistrationErrors(); len(got) != 1 || !errors.Is(got[0], ErrCleanupDependencyIDExhausted) {
+		t.Fatalf("registration diagnostics=%v, want one exhaustion error", got)
+	}
+	if env.contextCleanupToken != nil || env.contextCleanupRegistry != nil {
+		t.Fatal("failed token registration must not publish partial Environment ownership metadata")
+	}
+}
