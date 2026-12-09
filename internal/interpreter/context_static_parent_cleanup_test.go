@@ -176,3 +176,77 @@ func TestEvaluationContextCloseRetainsModuleAndRootAfterStaticVariableCleanupEnq
 		t.Fatalf("retry: closed=%v late=%d pending=%d, want true/1/0", ctx.closed, lateCalls, len(cell.pendingObjectCleanup))
 	}
 }
+
+
+func TestEvaluationContextCloseRetriesFailedStaticSiblingWithoutReplayingCompletedSibling(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	rootState := &teardownParentGateState{}
+	if err := root.Declare("rootResource", runtime.ObjectValue(&teardownParentGateObject{state: rootState}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	failedModuleState := &teardownParentGateState{}
+	successfulModuleState := &teardownParentGateState{}
+	failedStaticState := &teardownParentGateState{failNext: 1}
+	successfulStaticState := &teardownParentGateState{}
+
+	failedModule := NewChildEnvironment(root)
+	if err := failedModule.Declare("moduleResource", runtime.ObjectValue(&teardownParentGateObject{state: failedModuleState}), false); err != nil {
+		t.Fatal(err)
+	}
+	failedStatic := NewChildEnvironment(failedModule)
+	if err := failedStatic.Declare("staticResource", runtime.ObjectValue(&teardownParentGateObject{state: failedStaticState}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	successfulModule := NewChildEnvironment(root)
+	if err := successfulModule.Declare("moduleResource", runtime.ObjectValue(&teardownParentGateObject{state: successfulModuleState}), false); err != nil {
+		t.Fatal(err)
+	}
+	successfulStatic := NewChildEnvironment(successfulModule)
+	if err := successfulStatic.Declare("staticResource", runtime.ObjectValue(&teardownParentGateObject{state: successfulStaticState}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx.modules["failed"] = &moduleRuntime{
+		module: &ast.Module{Name: "Failed"},
+		variables: failedModule,
+		staticLocals: map[string]*Environment{"worker": failedStatic},
+	}
+	ctx.modules["successful"] = &moduleRuntime{
+		module: &ast.Module{Name: "Successful"},
+		variables: successfulModule,
+		staticLocals: map[string]*Environment{"worker": successfulStatic},
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should report the failed Static sibling")
+	}
+	if failedStaticState.attempts != 1 || successfulStaticState.attempts != 1 {
+		t.Fatalf("first Static attempts: failed=%d successful=%d, want 1/1",
+			failedStaticState.attempts, successfulStaticState.attempts)
+	}
+	if failedModuleState.attempts != 0 || successfulModuleState.attempts != 0 || rootState.attempts != 0 {
+		t.Fatalf("parent resources released before failed Static retry: failed module=%d successful module=%d root=%d",
+			failedModuleState.attempts, successfulModuleState.attempts, rootState.attempts)
+	}
+	if ctx.modules["failed"].staticLocals["worker"] != failedStatic {
+		t.Fatal("failed Static sibling was discarded instead of retained")
+	}
+	if _, exists := ctx.modules["successful"].staticLocals["worker"]; exists {
+		t.Fatal("completed Static sibling was retained")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should finish the failed sibling and its parents: %v", err)
+	}
+	if failedStaticState.attempts != 2 || successfulStaticState.attempts != 1 ||
+		failedModuleState.attempts != 1 || successfulModuleState.attempts != 1 ||
+		rootState.attempts != 1 || !ctx.closed {
+		t.Fatalf("final attempts: failed Static=%d successful Static=%d failed module=%d successful module=%d root=%d closed=%v; want 2/1/1/1/1/true",
+			failedStaticState.attempts, successfulStaticState.attempts,
+			failedModuleState.attempts, successfulModuleState.attempts,
+			rootState.attempts, ctx.closed)
+	}
+}
