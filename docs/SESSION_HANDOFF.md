@@ -1,3 +1,10 @@
+## 2026-12-10 — CI follow-up for composite rollback coverage
+
+- GitHub Actions run `48433820757` for commit `6f43668` completed with failure. Both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs report failure.
+- The job-log download endpoint returned a missing-blob response, and the job-step endpoint exposed no step details. The exact failing assertion/build diagnostic is therefore not available from the current Actions artifacts.
+- Do not treat commit `6f43668` as validated. The next development pass must reproduce the failure with a local test run or a fresh CI attempt and inspect the exact failing job before adding more ownership behavior.
+- The composite rollback test uses the runtime's documented contract that a non-nil lease returned together with a Retain error is an acquired resource and must be rolled back. Confirm the fixture compiles and the Environment cleanup sequence matches the runtime behavior when reproducing.
+
 ## 2026-12-10 — Composite Environment retain rollback integration
 
 - Added `TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries` in `internal/interpreter/environment_pending_clone_cleanup_test.go`, commit `6f43668`.
