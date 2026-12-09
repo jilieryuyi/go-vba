@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -1515,5 +1516,48 @@ func TestCleanupDependencyTransferFromRacesCompletionWithoutLeakingObligation(t 
 		} else if events[1].Action != "transfer-rejected" || events[2].FromOwner != "owner:initial" {
 			t.Fatalf("iteration %d rejected handoff history = %#v", iteration, events)
 		}
+	}
+}
+
+
+type reentrantCleanupError struct {
+	inspect func()
+}
+
+func (e reentrantCleanupError) Error() string {
+	if e.inspect != nil {
+		e.inspect()
+	}
+	return "reentrant cleanup error"
+}
+
+func TestCleanupDependencyRecordFailureFormatsReentrantErrorOutsideLock(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	token, err := registry.Register("owner:host")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan struct{})
+	go func() {
+		token.RecordFailure(reentrantCleanupError{inspect: func() {
+			if got := token.Owner(); got != "owner:host" {
+				t.Errorf("owner during error formatting = %q, want owner:host", got)
+			}
+		}})
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("RecordFailure deadlocked while formatting a reentrant error")
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after reentrant formatting: %v", err)
+	}
+	events := registry.Events()
+	if len(events) != 2 || events[1].Action != "cleanup-failed" ||
+		events[1].Error != "reentrant cleanup error" {
+		t.Fatalf("events after reentrant formatting = %#v", events)
 	}
 }
