@@ -518,12 +518,18 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	// Class_Terminate and re-enter this instance, so no WithEvents mutex may be
 	// held across the assignment. The commit pin makes disposal retry instead.
 	assignErr := storage.assignValue(value, ast.SetAssignment)
-	if assignErr != nil {
+	assignmentCommitted := errors.Is(assignErr, errAssignmentCommitted)
+	if assignErr != nil && !assignmentCommitted {
 		o.endWithEventsCommit()
 		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
 		unlock()
 		return errors.Join(assignErr, releasePreviousSourceHold(), rollbackErr)
 	}
+	// replaceOwnedValue can report a cleanup error after the new value has
+	// already been installed. In that case rolling back the candidate
+	// subscriptions would leave the field pointing at an unobserved source.
+	// Publish its generation exactly as for a nil error, then report the
+	// post-commit cleanup error to the caller.
 	o.withEventsMu.Lock()
 	o.eventMu.Lock()
 	oldUnsubs := o.withEventsUnsubs[key]
@@ -549,7 +555,10 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		unsubscribeErr = fmt.Errorf("WithEvents %s binding committed, but previous subscription cleanup failed: %w",
 			fieldName, unsubscribeErr)
 	}
-	return errors.Join(unsubscribeErr, releaseErr)
+	if assignmentCommitted {
+		assignErr = fmt.Errorf("WithEvents %s binding committed, but field assignment cleanup failed: %w", fieldName, assignErr)
+	}
+	return errors.Join(assignErr, unsubscribeErr, releaseErr)
 }
 
 func (o *classInstance) withEventsGenerationMatches(key string, generation uint64) bool {
