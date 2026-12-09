@@ -217,3 +217,12 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 
 - Push run 48319676977 for commit 3574d8f9 marked both Go 1.23 Test and Windows native Automation failed. Job IDs 148358456793 and 148358457475 returned steps=null; both log downloads returned BlobNotFound.
 - A failed-job rerun request was accepted. Check run 48319676977 before making further production changes. No source-level diagnosis is available; the new regression remains unverified.
+
+
+## 2026-12-09 continuation — hostile lifecycle panic payload formatting
+
+- Added `TestClassLifecyclePanicBoundariesContainHostilePanicFormatting` and `panickingLifecyclePanicValue` to `internal/interpreter/class_lifecycle_test.go`; commits `5780b8d8c4e9c5857f0dd206d7866fb75e31fc27` and `1a81e91ce430c0b0739f8b8a5a5ecc732731b388`.
+- Both Class_Initialize and Class_Terminate wrappers are invoked with a panic payload whose `String()` method panics. Expected stable errors end in `panic value formatting panicked`; no second panic should escape.
+- No production change: existing safe panic formatting and lifecycle wrappers are now directly covered.
+- Not run locally. Previous Go 1.23 Actions jobs remain uninformative (steps null; logs BlobNotFound). Verify this regression on an actionable runner before marking it passing.
+- Next: add an end-to-end construction rollback case where a Host adapter callback panics while Class_Initialize is executing; assert the constructor returns `ErrClassInitializeFailed`, performs rollback, preserves the original panic diagnostic, and does not leak a registered instance or child field environment.
