@@ -1356,3 +1356,35 @@ func TestEvaluationContextCleanupDiagnosticsIncludesLifecycleEvents(t *testing.T
 		t.Fatal("mutating diagnostics event snapshot affected registry history")
 	}
 }
+
+
+func TestCleanupDependencySnapshotWithEventsIsAtomicDuringTransfers(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	token, err := registry.Register("owner:a")
+	if err != nil { t.Fatal(err) }
+
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 500; i++ {
+			next := "owner:a"
+			if i%2 == 0 { next = "owner:b" }
+			if err := token.Transfer(next); err != nil {
+				t.Errorf("transfer %d: %v", i, err)
+				return
+			}
+		}
+	}()
+	for i := 0; i < 500; i++ {
+		tokens, events, snapshotErr := registry.SnapshotWithEvents()
+		if snapshotErr != nil { t.Fatal(snapshotErr) }
+		if len(tokens) != 1 || len(events) == 0 {
+			t.Fatalf("snapshot tokens=%#v events=%#v", tokens, events)
+		}
+		if got := events[len(events)-1].ToOwner; got != tokens[0].Owner {
+			t.Fatalf("snapshot mixed registry moments: latest event owner=%q token owner=%q", got, tokens[0].Owner)
+		}
+	}
+	wg.Wait()
+}
