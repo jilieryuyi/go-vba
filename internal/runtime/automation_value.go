@@ -264,12 +264,8 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 			// Calling CloneAutomationObjectReference on it can panic inside
 			// provider code, so reject this malformed owned reference before
 			// crossing the external Automation boundary.
-			ownedValue := reflect.ValueOf(owned)
-			switch ownedValue.Kind() {
-			case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
-				if ownedValue.IsNil() {
-					return AutomationValue{}, fmt.Errorf("clone COM object reference: nil owned reference %T", owned)
-				}
+			if isNilAutomationReference(owned) {
+				return AutomationValue{}, fmt.Errorf("clone COM object reference: nil owned reference %T", owned)
 			}
 			if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
 				if existing, found := clonedAliases[key]; found {
@@ -283,9 +279,9 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 				// discovered an error. A non-nil owned clone is therefore part of
 				// this operation's rollback set even when the provider also
 				// returns an error.
-				if partial, ok := clone.(AutomationOwnedObjectReference); ok {
+				if partial, ok := clone.(AutomationOwnedObjectReference); ok && !isNilAutomationReference(partial) {
 					*acquired = append(*acquired, partial)
-				} else if closer, canClose := clone.(interface{ Close() error }); canClose {
+				} else if closer, canClose := clone.(interface{ Close() error }); canClose && !isNilAutomationReference(closer) {
 					// A malformed partial clone cannot participate in the normal
 					// typed rollback slice, but it still must not be abandoned.
 					if closeErr := runAutomationResourceCleanup(closer.Close); closeErr != nil {
