@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/runtime"\n\t"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 type duplicateStageGuardTransaction struct {
@@ -284,5 +284,79 @@ func TestHostProcedureTransactionPreservesAliasesAcrossDistinctWrappers(t *testi
 	}
 	if len(coordinator.lastLocations) != 1 || coordinator.lastLocations[0] != "cell-A1" {
 		t.Fatalf("transaction locations = %#v, want one canonical aliased location", coordinator.lastLocations)
+	}
+}
+
+type countingLegacyAliasReference struct {
+	identity string
+	value runtime.Variant
+	readCalls int
+	writeCalls int
+}
+
+func (r *countingLegacyAliasReference) Read() (runtime.Variant, error) {
+	r.readCalls++
+	return r.value.Clone(), nil
+}
+
+func (r *countingLegacyAliasReference) Write(value runtime.Variant) error {
+	r.writeCalls++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *countingLegacyAliasReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+// Distinct non-transactional wrappers with one stable storage identity must
+// share one staged value and publish through exactly one canonical wrapper.
+func TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostLegacyDistinctWrapperAliases",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("IncrementAliases", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, parseStatementsForContext("first = first + 1\nsecond = first + second"), ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	first := &countingLegacyAliasReference{identity: "shared-cell", value: runtime.Long(5)}
+	second := &countingLegacyAliasReference{identity: "shared-cell", value: runtime.Long(5)}
+	_, updated, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostLegacyDistinctWrapperAliases", "IncrementAliases",
+		[]HostCallArgument{
+			{Value: runtime.Empty(), Reference: first},
+			{Value: runtime.Empty(), Reference: second},
+		},
+	)
+	if err != nil {
+		t.Fatalf("invoke legacy aliases: %v", err)
+	}
+	if got, _ := first.value.Int64(); got != 12 {
+		t.Fatalf("canonical Host value = %d, want 12", got)
+	}
+	if got, _ := second.value.Int64(); got != 5 {
+		t.Fatalf("non-canonical wrapper value = %d, want unchanged 5", got)
+	}
+	if first.readCalls != 1 || second.readCalls != 0 {
+		t.Fatalf("Read calls for canonical/alias wrappers = %d/%d, want 1/0", first.readCalls, second.readCalls)
+	}
+	if first.writeCalls != 1 || second.writeCalls != 0 {
+		t.Fatalf("Write calls for canonical/alias wrappers = %d/%d, want 1/0", first.writeCalls, second.writeCalls)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
+	}
+	for i, argument := range updated {
+		if got, convErr := argument.Value.Int64(); convErr != nil || got != 12 {
+			t.Fatalf("updated argument %d = %v, %v; want shared value 12", i+1, got, convErr)
+		}
 	}
 }
