@@ -304,7 +304,7 @@ type EvaluationContext struct {
 	hostEnumeratorCleanupErrors []error
 	cleanupDependencies *CleanupDependencyRegistry
 	cleanupRegistrationErrors []error
-	hostArgumentInvocationActive bool
+	hostArgumentInvocationActive atomic.Bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
 	resumeState              resumeExecutionState
