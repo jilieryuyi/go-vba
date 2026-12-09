@@ -26,3 +26,8 @@ The GitHub Actions run for the preceding import-fix commit `179dc250e0790fe10f6d
 2. Add an explicit concurrent retry test for two callers racing to retry the same partially disposed instance.
 3. Exercise `EvaluationContext.Close` while cycle cleanup is in progress and verify the documented retry/error contract.
 4. Audit instance-registry behavior after failed cycle cleanup to ensure pending instances remain reachable for retry and are unregistered only after complete cleanup.
+
+
+## Registry reachability follow-up
+
+The multi-node retry test now also snapshots `ctx.classInstances` after the first failed unwind. Every node whose cleanup is incomplete must remain registered; any node already fully disposed must be absent. After the retry pass, the context registry must be empty before final context shutdown. This closes the earlier gap where the test checked only per-instance disposed flags without verifying that the context retained a retry path.
