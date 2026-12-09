@@ -610,3 +610,107 @@ func TestEnvironmentCleanupPhaseReportsUntransferredEnvironmentToken(t *testing.
 		}
 	}
 }
+
+
+func TestCleanupPhaseBlockersCoverEveryPrerequisiteOwner(t *testing.T) {
+	tests := []struct {
+		name  string
+		phase cleanupPhase
+		owner string
+	}{
+		{"class termination host lease", cleanupPhaseClassTermination, cleanupOwnerHostLease},
+		{"clone rollback enumerator", cleanupPhaseCloneRollback, cleanupOwnerEnumerator},
+		{"variant transaction", cleanupPhaseVariant, cleanupOwnerTransaction},
+		{"variant clone rollback", cleanupPhaseVariant, cleanupOwnerCloneRollback},
+		{"procedure frame variant", cleanupPhaseProcedureFrame, cleanupOwnerVariant},
+		{"persistent lvalue procedure frame", cleanupPhasePersistentLValue, cleanupOwnerProcedureFrame},
+		{"environment persistent lvalue", cleanupPhaseEnvironment, cleanupOwnerLValue},
+		{"environment owner", cleanupPhaseEnvironment, cleanupOwnerEnvironment},
+		{"environment retry owner", cleanupPhaseEnvironment, cleanupOwnerEnvironmentRetry},
+		{"environment lvalue owner", cleanupPhaseEnvironment, cleanupOwnerEnvironmentLValue},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			token, err := ctx.cleanupDependencies.Register(tt.owner)
+			if err != nil {
+				t.Fatal(err)
+			}
+			blockers := ctx.cleanupPhaseBlockers(tt.phase)
+			found := false
+			for _, blocker := range blockers {
+				if blocker.Owner == tt.owner && blocker.Pending == 1 {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("phase %d blockers = %#v, want %q=1", tt.phase, blockers, tt.owner)
+			}
+			if !token.Complete() {
+				t.Fatal("failed to complete prerequisite token")
+			}
+			for _, blocker := range ctx.cleanupPhaseBlockers(tt.phase) {
+				if blocker.Owner == tt.owner {
+					t.Fatalf("completed owner %q still blocks phase %d: %#v", tt.owner, tt.phase, blocker)
+				}
+			}
+		})
+	}
+}
+
+func TestCleanupPhaseBlockersSeparateTrackedTokensFromLegacyQueueRemainder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	for i := 0; i < 2; i++ {
+		if _, err := ctx.cleanupDependencies.Register(cleanupOwnerVariant); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// One queued entry is already represented by the two-token ledger count;
+	// the third entry is a legacy queue-only obligation.
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
+		trackedVariantCleanup{}, trackedVariantCleanup{}, trackedVariantCleanup{})
+
+	blockers := ctx.cleanupPhaseBlockers(cleanupPhaseProcedureFrame)
+	counts := make(map[string]int, len(blockers))
+	for _, blocker := range blockers {
+		counts[blocker.Owner] += blocker.Pending
+	}
+	if counts[cleanupOwnerVariant] != 2 || counts["queue:variant"] != 1 {
+		t.Fatalf("variant phase blockers = %#v, want tracked=2 and queue-only remainder=1", blockers)
+	}
+}
+
+func TestCleanupPhaseStatusesReturnDetachedOrderedSnapshots(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerEnvironment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := ctx.cleanupPhaseStatuses()
+	if len(first) != 6 {
+		t.Fatalf("phase status count=%d, want 6", len(first))
+	}
+	for i, status := range first {
+		if int(status.Phase) != i {
+			t.Fatalf("status[%d].Phase=%d, want %d", i, status.Phase, i)
+		}
+	}
+	if !first[len(first)-1].Blocked || len(first[len(first)-1].Blockers) == 0 {
+		t.Fatal("Environment phase should expose its pending token")
+	}
+	first[len(first)-1].Blockers[0].Owner = "caller:mutated"
+	first[len(first)-1].Blockers = append(first[len(first)-1].Blockers, cleanupPhaseBlocker{Owner: "caller:invented", Pending: 99})
+
+	second := ctx.cleanupPhaseStatuses()
+	last := second[len(second)-1]
+	if len(last.Blockers) != 1 || last.Blockers[0].Owner != cleanupOwnerEnvironment || last.Blockers[0].Pending != 1 {
+		t.Fatalf("caller mutation leaked into subsequent phase snapshot: %#v", last)
+	}
+	if !token.Complete() {
+		t.Fatal("failed to complete Environment token")
+	}
+	if statuses := ctx.cleanupPhaseStatuses(); statuses[len(statuses)-1].Blocked {
+		t.Fatal("Environment phase remained blocked after token completion")
+	}
+}
