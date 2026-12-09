@@ -38,6 +38,14 @@ This exercises two distinct invariants together:
 - Binding reservations are scoped to individual WithEvents fields; unrelated fields must not serialize behind a blocked adapter call.
 - The disposal pin is scoped to the class instance; one still-running field transaction protects all field storage, even after another field has committed.
 
+## Context.Close while Host Subscribe is active
+
+Added `TestContextCloseDuringHostWithEventsSubscribeRetainsAndRetriesInstance` in commit `1ee6401b`.
+
+The test blocks a real Host `SubscribeEvent`, calls `EvaluationContext.Close`, and verifies that Close reports retryable class-instance cleanup rather than marking the context closed or disposing the pinned instance. Once Subscribe resumes, the in-flight binding must reject publication because the context is closing, roll back its candidate subscription exactly once, and release its reservation. A second Close must then dispose the still-registered instance and complete the context teardown.
+
+This covers the full context ownership handoff, not only direct `ReleaseObject`: a failed Close must retain the instance in the context registry until the active binding unwinds.
+
 ## Next implementation target
 
 Expand the lifecycle matrix around `Context.Close`, concurrent/reentrant disposal requests, and partial unsubscribe failure across multiple fields. Verify that failed cleanup obligations remain owned and retryable, successful unsubscriptions are not repeated, and a second field's cleanup is not lost when the first field's adapter callback re-enters teardown.
