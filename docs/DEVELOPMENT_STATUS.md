@@ -19688,3 +19688,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test asserts committed array bounds/value remain published, no legacy write or repeated CAS occurs, the exact failed release remains queued, and `EvaluationContext.Close` retries it before disposing the Class instance.
 - Commits: `2bdad069` (integration regression), documentation commit follows.
 - Validation pending: no local Go formatting/build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Class Host versioned UDT array ByRef aliases
+
+- Added `internal/interpreter/class_host_versioned_udt_array_alias_test.go` with `TestClassHostVersionedUDTArrayAliasesCommitNestedFieldMutationOnce`.
+- The test uses a registered VBA UDT declaration and Host-owned typed UDT array; two Class ByRef aliases mutate a nested UDT field while Lease and versioned CAS capabilities come from separate wrappers.
+- Assertions cover preserved UDT declaration identity, negative lower bound, one shared staged result, one Lease, one snapshot, one CAS, and zero legacy writes.
+- Commits: `db2ea641` (integration test); documentation addendum follows.
+- Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
