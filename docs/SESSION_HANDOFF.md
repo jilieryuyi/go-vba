@@ -4880,3 +4880,9 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Code commits: `eea21160`, `ccfaf8c2`; development status commit: `32308db7`.
 - No local test/race/vet/gofmt result is claimed. Inspect CI jobs and logs before treating this test as passing.
 - Next: expand the matrix to assignment replacement and receiver-close failure/retry, then test two independent receiving Environments and teardown order permutations. Preserve the separation between Environment owner-token lease accounting and classInstance.references.
+### Fixture correction — actual source Environment lease
+
+- Corrected the cross-Environment integration fixture so the source Context owns the original instance through a declared VBA variable (Set source = New ...). The receiving Environment clones the borrowed object value into its own independently leased cell; receiver teardown must leave the source lease alive.
+- The final source lease is released through Set source = Nothing, not EvaluationContext.ReleaseObject (which is an explicit disposal API rather than a normal variable-reference decrement).
+- Correction commit: 31abf861; status note: f654ae8f.
+- CI run 48430287201 again failed before reporting any job steps; logs are unavailable (null logs URL). A rerun was requested. No source-level test failure or passing result can be inferred.
