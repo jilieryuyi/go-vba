@@ -1,3 +1,10 @@
+## 2026-12-10 — Composite rollback fixture formatting correction
+
+- Follow-up commit `43ec193` aligns the newly added composite rollback fixture's struct fields and multiline literal to Go formatting conventions.
+- The failed run `48433820757` was rerun, but GitHub still exposed no job logs or artifacts, so its original failure cause remains unconfirmed; do not infer that formatting was the only cause.
+- A fresh push workflow for `43ec193` is queued as run `48434123284`. Its result must be checked before treating the test as passing.
+- No local Go test execution has been performed in this session.
+
 ## 2026-12-10 — CI follow-up for composite rollback coverage
 
 - GitHub Actions run `48433820757` for commit `6f43668` completed with failure. Both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs report failure.
