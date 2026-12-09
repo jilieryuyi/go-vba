@@ -1,0 +1,104 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+var errEnvironmentOwnerLeaseRelease = errors.New("injected Environment owner lease release failure")
+
+type environmentOwnerLeaseState struct {
+	retains int
+	closes  int
+	fail    bool
+}
+
+type environmentOwnerLeaseObject struct {
+	state *environmentOwnerLeaseState
+}
+
+type environmentOwnerLease struct {
+	state *environmentOwnerLeaseState
+}
+
+func (o *environmentOwnerLeaseObject) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	if owner == nil {
+		return nil, runtime.ErrObjectReferenceOwnerClosed
+	}
+	o.state.retains++
+	return &environmentOwnerLease{state: o.state}, nil
+}
+
+func (lease *environmentOwnerLease) Close() error {
+	lease.state.closes++
+	if lease.state.fail {
+		lease.state.fail = false
+		return errEnvironmentOwnerLeaseRelease
+	}
+	return nil
+}
+
+func TestEnvironmentOwnsAndDrainsClassStyleObjectReferenceLeases(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentOwnerLeaseState{}
+	if err := env.Declare("item", runtime.ObjectValue(&environmentOwnerLeaseObject{state: state}), false); err != nil {
+		t.Fatalf("Declare: %v", err)
+	}
+	token := env.objectReferenceOwnerToken()
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner status after Declare = (%v, %d), want (false, 1)", closed, active)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("Environment owner token did not drain after Close")
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("owner status after Close = (%v, %d), want (true, 0)", closed, active)
+	}
+	if state.retains != 1 || state.closes != 1 {
+		t.Fatalf("retain/release calls = %d/%d, want 1/1", state.retains, state.closes)
+	}
+}
+
+func TestEnvironmentOwnerLeaseReleaseFailureRemainsRetryable(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentOwnerLeaseState{fail: true}
+	if err := env.Declare("item", runtime.ObjectValue(&environmentOwnerLeaseObject{state: state}), false); err != nil {
+		t.Fatalf("Declare: %v", err)
+	}
+	token := env.objectReferenceOwnerToken()
+	if err := env.Close(); !errors.Is(err, errEnvironmentOwnerLeaseRelease) {
+		t.Fatalf("first Close = %v, want injected release failure", err)
+	}
+	if env.closeComplete.Load() {
+		t.Fatal("Environment completed while an owner-aware lease remained active")
+	}
+	if closed, active := token.Status(); !closed || active != 1 {
+		t.Fatalf("owner status after failed Close = (%v, %d), want (true, 1)", closed, active)
+	}
+	select {
+	case <-token.Done():
+		t.Fatal("owner drain notification closed after failed release")
+	default:
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("owner drain notification did not close after successful retry")
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("final owner status = (%v, %d), want (true, 0)", closed, active)
+	}
+	if state.retains != 1 || state.closes != 2 {
+		t.Fatalf("retain/release calls = %d/%d, want 1/2", state.retains, state.closes)
+	}
+}
