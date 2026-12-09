@@ -140,6 +140,48 @@ func TestEvaluationContextCloseReleasesOwnedEnvironmentsOnce(t *testing.T) {
 	}
 }
 
+func TestEnvironmentParentWaitsForChildCleanupCompletion(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	parent := NewEnvironment()
+	child := NewChildEnvironment(parent)
+	if err := child.Declare("owned", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := parent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("parent Close before child cleanup = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if parent.closed {
+		t.Fatal("parent became closed while its child was still active")
+	}
+
+	if err := child.Close(); err == nil {
+		t.Fatal("first child Close should report the injected Release failure")
+	}
+	if err := parent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("parent Close while child retry is pending = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if parent.closed {
+		t.Fatal("parent closed while child cleanup retry remained pending")
+	}
+
+	if err := child.Close(); err != nil {
+		t.Fatalf("child Close retry: %v", err)
+	}
+	if child.parent != parent || child.closeComplete.Load() {
+		// Successful child closure removes the edge and records completion.
+		if child.closeComplete.Load() {
+			t.Fatal("completed child unexpectedly retained its parent pointer")
+		}
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("parent Close after child completion: %v", err)
+	}
+	if !parent.closed || state.releases != 1 {
+		t.Fatalf("parent closed=%v, child releases=%d; want true and 1", parent.closed, state.releases)
+	}
+}
+
 func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	state := &environmentOwnedObjectState{failNext: 1}
 	root := NewEnvironment()
