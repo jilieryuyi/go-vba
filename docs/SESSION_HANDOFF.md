@@ -1,3 +1,12 @@
+## 2026-12-10 — Environment clone-failure publication invariants
+
+- Strengthened `environment_pending_clone_cleanup_test.go` in commit `7911da1`.
+- `TestEnvironmentDeclareRetainsFailedPartialCloneCleanup` now asserts that a failed declaration does not publish a partially retained variable (`Get` remains `ErrUnknownVariable`).
+- `TestEnvironmentAssignmentRetainsFailedPartialCloneCleanup` now asserts that a failed replacement retain leaves the pre-existing cell value (`Long(1)`) readable and unchanged, while preserving the failed partial-clone cleanup handle for retry.
+- Production behavior was not changed: inspection confirms `replaceOwnedValue` clones the replacement before swapping `v.value`, and failed clone cleanup is retained separately for retry.
+- Tests have not been executed locally; no CI run has been confirmed for this commit.
+- Next: exercise composite values where an earlier object retain succeeds and a later retain fails, asserting reverse-order rollback, exact lease counts, old cell preservation, and retryable failed rollback. Then cover successful replacement whose previous-value Release fails (new value remains committed and old cleanup remains queued).
+
 ## 2026-12-10 — Interface object-return ownership handoff coverage
 
 - Added `TestInterfaceObjectReturnsCanBeOwnedByAnotherEnvironment` in `internal/interpreter/class_interface_identity_projection_test.go`.
