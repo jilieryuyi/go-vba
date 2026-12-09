@@ -111,6 +111,12 @@ func TestAttachProxyRevisionDoesNotRecreateRegistryAfterClose(t *testing.T) {
 	if context.proxyRevisions != nil && len(context.proxyRevisions) != 0 {
 		t.Fatalf("closed context recreated proxy revision registry with %d entries", len(context.proxyRevisions))
 	}
+	if revision := context.sharedProxyRevision("late-direct-identity"); revision != nil {
+		t.Fatal("closed context returned a shared proxy revision counter")
+	}
+	if context.proxyRevisions != nil {
+		t.Fatal("direct revision lookup recreated the closed proxy revision registry")
+	}
 }
 
 func TestExternalProxyRejectsDispatchSnapshotAfterContextClose(t *testing.T) {
