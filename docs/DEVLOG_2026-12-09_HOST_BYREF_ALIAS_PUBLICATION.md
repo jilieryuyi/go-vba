@@ -26,3 +26,12 @@ The change was committed directly to `main`. No local Go test execution was avai
 ## Architecture boundary
 
 GoVBA remains the VBA language runtime. Office document and application kernel functionality stays in the user's existing Go Office kernel and is integrated later through a Host Adapter.
+
+
+## Follow-up regression coverage
+
+Added `TestHostProcedureTransactionPreservesAliasesAcrossDistinctWrappers` to `internal/interpreter/host_procedure_transaction_alias_test.go`.
+
+The test constructs two distinct reference wrapper instances that expose the same stable Host location identity, then forwards both through a VBA procedure that writes through each alias. It asserts that the shared Host location receives the combined final value, the version advances exactly once, and the coordinator sees one Begin, one Commit, no Rollback, one Close, and one canonical location.
+
+This specifically guards against accidentally treating wrapper pointer identity as storage identity. The test has been committed but has not been executed in a Go test runner; CI/test status remains unverified.
