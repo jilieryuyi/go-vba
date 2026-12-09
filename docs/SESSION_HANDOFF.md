@@ -1,3 +1,12 @@
+## 2026-12-09 — Shared Host lease acquisition ownership
+
+- Added `acquireHostArgumentLeasesForContext` in `internal/interpreter/host_argument_lease.go`. It centralizes retention of retryable cleanup returned alongside acquisition errors and transfer of cleanup closures from `HostArgumentLeaseAcquirePanicError` into the owning EvaluationContext.
+- Both `host_procedure.go` and `class_runtime.go` now call this helper. The refactor deliberately does not merge staging, Host array metadata, write-back/rollback, or release-result policy; those paths have materially different semantics and should only be unified after dedicated tests.
+- Corrected `TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics`: expected events now include the initial failed release and the Context.Close retry in order; the test checks that the class procedure did not mutate Host storage after acquisition aborted.
+- Commits: `8986a07c` (test assertion), `4b97d363` (helper), `d3263e9a` and `b4eaf477` (call-site migration), `a3cebf65` (formatting).
+- CI run `48290630571` for `b4eaf477` failed in both Go 1.23 jobs, but job records contain `steps=null` and `logs_url=null`; no diagnostic logs are available. No local Go tests were executed. Do not claim compilation or test success.
+- Next: obtain actionable runner output; add a regression for ordinary acquisition errors with partial cleanup failure; then review Class Member release errors, which currently retain failed cleanup for retry but do not surface the release error in the immediate invocation result in the same way as Host Procedure calls.
+
 ## CI follow-up — class lease acquire-panic regression
 
 - Test commit `c74b066e` triggered workflow `48290074198`; both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` concluded failure.
