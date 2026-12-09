@@ -1,3 +1,13 @@
+## P10 Environment-owned clone cleanup across Context retries (2026-12-09)
+
+- Added `TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries` to exercise the full ownership chain: a failed partial clone is retained by a module Environment, Context teardown retries it, and the Context retains the Environment dependency and parent scope while the second Release attempt still fails.
+- The next Context.Close retries the same Environment-owned handle and only then detaches the module Environment and releases the parent scope.
+- This confirms the intended ownership model: the clone retry handle stays with the Environment/variable that accepted it; EvaluationContext tracks the Environment lifetime through a separate dependency token rather than copying the same handle into its own clone queue.
+- Commit: `91cca2d6`.
+- CI verification pending.
+
+---
+
 ## P10 Nil-token clone cleanup marker fix (2026-12-09)
 
 - Fixed `EvaluationContext.Close`: after a pending clone cleanup handle retries successfully, its deduplication-map entry is now deleted regardless of whether a dependency token exists. A nil token is a valid deduplication marker when dependency registration could not be recorded; it must not survive successful cleanup.
