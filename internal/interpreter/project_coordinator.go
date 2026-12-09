@@ -6,8 +6,7 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
-// ProjectExecutionCoordinator shares call-depth accounting and error frames
-// across EvaluationContexts that participate in one VBA project-reference graph.
+// projectExecutionFrame is the unique admission token for one active call.
 type projectExecutionFrame struct {
 	frame runtime.ErrorFrame
 }
