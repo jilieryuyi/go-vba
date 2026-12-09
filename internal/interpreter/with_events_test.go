@@ -1441,3 +1441,35 @@ func TestWithEventsBindingReservationRejectsConcurrentAndReentrantSameField(t *t
 	if err != nil { t.Fatalf("reserve field after completion: %v", err) }
 	releaseAgain()
 }
+
+
+func TestWithEventsCommitPinMakesReentrantDisposalRetryable(t *testing.T) {
+	instance := &classInstance{}
+	if err := instance.beginWithEventsCommit(); err != nil {
+		t.Fatalf("begin commit: %v", err)
+	}
+	err := instance.finishDisposeUnderGuard()
+	if !errors.Is(err, ErrClassInstanceDisposalInProgress) {
+		t.Fatalf("dispose during WithEvents commit = %v, want retryable in-progress error", err)
+	}
+	if instance.fields != nil {
+		t.Fatal("disposal closed fields while a WithEvents commit was active")
+	}
+	instance.endWithEventsCommit()
+	if got := instance.withEventsCommits; got != 0 {
+		t.Fatalf("active commit count = %d, want 0", got)
+	}
+}
+
+func TestWithEventsCommitCannotBeginAfterDisposalStarts(t *testing.T) {
+	instance := &classInstance{}
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+	if err := instance.beginWithEventsCommit(); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("begin commit during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if got := instance.withEventsCommits; got != 0 {
+		t.Fatalf("active commit count after rejected begin = %d, want 0", got)
+	}
+}
