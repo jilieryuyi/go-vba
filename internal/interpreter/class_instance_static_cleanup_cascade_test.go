@@ -237,3 +237,43 @@ func TestClassInstanceProcedureStaticEnvironmentDoesNotPublishWhenFieldsAreClose
 		t.Fatalf("failed creation published %d Static registry entries", len(instance.staticLocals))
 	}
 }
+
+
+func TestClassInstanceProcedureStaticEnvironmentRejectsExternalTeardownEntry(t *testing.T) {
+	fields := NewEnvironment()
+	instance := &classInstance{fields: fields}
+
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+	if environment, err := instance.procedureStaticEnvironment("blocked"); !errors.Is(err, ErrObjectDisposed) || environment != nil {
+		t.Fatalf("Static creation during ordinary disposal = (%v, %v), want (nil, ErrObjectDisposed)", environment, err)
+	}
+	if len(instance.staticLocals) != 0 {
+		t.Fatalf("ordinary disposal published %d Static scopes", len(instance.staticLocals))
+	}
+
+	instance.referenceMu.Lock()
+	instance.terminating = true
+	instance.referenceMu.Unlock()
+	environment, err := instance.procedureStaticEnvironment("terminate")
+	if err != nil {
+		t.Fatalf("Class_Terminate Static creation: %v", err)
+	}
+	if environment == nil {
+		t.Fatal("Class_Terminate Static creation returned nil Environment")
+	}
+	if err := environment.Close(); err != nil {
+		t.Fatalf("close termination Static Environment: %v", err)
+	}
+	instance.staticLocalsMu.Lock()
+	delete(instance.staticLocals, "terminate")
+	instance.staticLocalsMu.Unlock()
+	instance.referenceMu.Lock()
+	instance.disposing = false
+	instance.terminating = false
+	instance.referenceMu.Unlock()
+	if err := fields.Close(); err != nil {
+		t.Fatalf("close fields: %v", err)
+	}
+}
