@@ -100,11 +100,23 @@ func (s *ProjectExecutionCoordinator) leave(entry *projectExecutionFrame) {
 
 
 func (s *ProjectExecutionCoordinator) snapshotFor(entry *projectExecutionFrame) []runtime.ErrorFrame {
-	if entry == nil {
+	if s == nil || entry == nil {
 		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	active := make(map[*projectExecutionFrame]struct{}, len(s.frames))
+	for _, frame := range s.frames {
+		active[frame] = struct{}{}
 	}
 	frames := make([]runtime.ErrorFrame, 0, maxProcedureCallDepth)
 	for current := entry; current != nil; current = current.parent {
+		if _, exists := active[current]; !exists {
+			// A stale leaf or a partially unwound ancestry must never be
+			// presented as the current VBA call stack.
+			return nil
+		}
 		frames = append(frames, current.frame)
 	}
 	for left, right := 0, len(frames)-1; left < right; left, right = left+1, right-1 {
