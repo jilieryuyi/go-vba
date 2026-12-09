@@ -345,3 +345,42 @@ func TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic(t *testing.T) {
 		t.Fatalf("underlying Close attempts = %d, want 2", state.closes)
 	}
 }
+
+func TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree(t *testing.T) {
+	firstState := &ownerTokenTestState{}
+	secondState := &ownerTokenTestState{}
+	firstOwner := &ownerTokenTestOwner{state: firstState}
+	secondOwner := &ownerTokenTestOwner{state: secondState}
+	token := NewObjectReferenceOwnerToken()
+
+	value := Array([]Variant{
+		ObjectValue(firstOwner),
+		Array([]Variant{
+			Empty(),
+			ObjectValue(secondOwner),
+		}),
+	})
+	cloned, err := CloneOwnedObjectReferencesFor(value, token)
+	if err != nil {
+		t.Fatalf("CloneOwnedObjectReferencesFor nested tree: %v", err)
+	}
+	if firstState.retainedToken != token {
+		t.Fatalf("first nested owner received token %p, want %p", firstState.retainedToken, token)
+	}
+	if secondState.retainedToken != token {
+		t.Fatalf("second nested owner received token %p, want %p", secondState.retainedToken, token)
+	}
+	if closed, active := token.Status(); closed || active != 2 {
+		t.Fatalf("token status after nested clone = (closed %v, active %d), want (false, 2)", closed, active)
+	}
+
+	if err := CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("CloseOwnedObjectReferences nested tree: %v", err)
+	}
+	if firstState.closes != 1 || secondState.closes != 1 {
+		t.Fatalf("nested owner close calls = %d/%d, want 1/1", firstState.closes, secondState.closes)
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("token status after nested release = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+}
