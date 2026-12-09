@@ -56,8 +56,10 @@ type HostArgumentLease interface {
 // callback must be retry-safe: nil means fully released; a non-nil error means
 // the lease remains held and the same callback may be retried. If acquisition
 // returns both a non-nil callback and an error, the callback transfers cleanup
-// responsibility for any partially acquired lease to GoVBA and will be retained
-// for recovery; adapters must make it safe to invoke. If acquisition panics,
+// responsibility for any partially acquired lease to GoVBA. GoVBA will invoke
+// that callback before attempting a fresh acquisition; it will not perform
+// Host writes while only a partial lease is held. Adapters must make the
+// callback safe to retry. If acquisition panics,
 // the adapter must clean up any resource not represented by a returned callback.
 // This capability is independent of HostArgumentLease, which ends when the
 // invocation returns.
