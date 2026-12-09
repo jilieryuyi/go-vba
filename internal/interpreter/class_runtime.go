@@ -1544,7 +1544,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 				return runtime.Variant{}, storageErr
 			}
 			fieldName := field.Name
-			instance.fields.values[normalizeIdentifier(field.Name)] = &variable{
+			instance.fields.values[normalizeIdentifier(field.Name)] = c.attachProxyRevision(&variable{
 				name: fieldName,
 				readValue: func() (runtime.Variant, error) {
 					return storage.currentValue()
@@ -1552,7 +1552,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 				writeValue: func(value runtime.Variant, kind ast.AssignmentKind) error {
 					return instance.bindWithEvents(fieldName, storage, value, kind)
 				},
-			}
+			})
 		}
 	}
 	if initializer := instance.findProcedure("Class_Initialize", ast.SubProcedure); initializer != nil {
@@ -2137,6 +2137,10 @@ func (o *classInstance) hostMemberArgumentWithReference(parameter *ast.Parameter
 	case ast.ByRef:
 		cell := &variable{name: parameter.Name, value: value.Clone(), temporary: reference == nil}
 		if reference != nil {
+			// The reference callback may reach caller-owned Host storage. Bind
+			// this ByRef cell to the class instance's Context so it cannot outlive
+			// the interpreter session that issued the call.
+			cell.proxyContext = o.context
 			current, readErr := reference.Read()
 			if readErr != nil {
 				return procedureArgument{}, fmt.Errorf("read ByRef argument %s: %w", parameter.Name, readErr)
@@ -3048,7 +3052,7 @@ func (o *classInstance) invokeDefault(call *ast.CallExpression, caller *Evaluati
 }
 
 func (o *classInstance) memberCell(name string) *variable {
-	return &variable{
+	return o.context.attachProxyRevision(&variable{
 		name: name,
 		readValue: func() (runtime.Variant, error) {
 			return o.ReadMember(name)
@@ -3059,7 +3063,7 @@ func (o *classInstance) memberCell(name string) *variable {
 			}
 			return o.LetMember(name, value)
 		},
-	}
+	})
 }
 
 func (o *classInstance) className() string {
