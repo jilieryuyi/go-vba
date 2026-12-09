@@ -171,3 +171,77 @@ func TestCloneRollbackQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExha
 			len(ctx.pendingCloneCleanup), ctx.closed)
 	}
 }
+
+
+type dependencyOrderedCleanup struct {
+	attempts int
+	failures int
+}
+
+func (c *dependencyOrderedCleanup) close() error {
+	c.attempts++
+	if c.failures > 0 {
+		c.failures--
+		return errors.New("injected dependent cleanup failure")
+	}
+	return nil
+}
+
+func TestContextCloseEnforcesEnumeratorDependenciesWhenLeaseIsRetainedFirst(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	lease := &dependencyOrderedCleanup{}
+	firstEnumerator := &dependencyOrderedCleanup{failures: 1}
+	secondEnumerator := &dependencyOrderedCleanup{}
+
+	// Exercise the less common handoff order: a lease enters the retry queue
+	// before the enumerators that still use it.
+	ctx.retainPendingHostLeaseCleanup(lease.close)
+	ctx.retainPendingEnumeratorCleanup(firstEnumerator.close)
+	ctx.retainPendingEnumeratorCleanup(secondEnumerator.close)
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should report the failed enumerator cleanup")
+	}
+	if firstEnumerator.attempts != 1 || secondEnumerator.attempts != 1 {
+		t.Fatalf("first pass enumerator attempts = %d/%d, want 1/1", firstEnumerator.attempts, secondEnumerator.attempts)
+	}
+	if lease.attempts != 0 {
+		t.Fatalf("Host lease released while a dependent enumerator remained pending: attempts=%d", lease.attempts)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 1 {
+		t.Fatalf("pending Host lease tokens=%d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry enumerator then release lease: %v", err)
+	}
+	if firstEnumerator.attempts != 2 || secondEnumerator.attempts != 1 || lease.attempts != 1 {
+		t.Fatalf("final cleanup attempts enumerators=%d/%d lease=%d, want 2/1/1",
+			firstEnumerator.attempts, secondEnumerator.attempts, lease.attempts)
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("dependency registry invariant after teardown: %v", err)
+	}
+}
+
+func TestContextCloseLinksEnumeratorsToLeaseRetainedAfterEnumerator(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	enumerator := &dependencyOrderedCleanup{failures: 1}
+	lease := &dependencyOrderedCleanup{}
+
+	ctx.retainPendingEnumeratorCleanup(enumerator.close)
+	ctx.retainPendingHostLeaseCleanup(lease.close)
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should report enumerator cleanup failure")
+	}
+	if lease.attempts != 0 {
+		t.Fatalf("lease release ran despite later lease handoff dependency: attempts=%d", lease.attempts)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if enumerator.attempts != 2 || lease.attempts != 1 {
+		t.Fatalf("cleanup attempts enumerator=%d lease=%d, want 2/1", enumerator.attempts, lease.attempts)
+	}
+}
