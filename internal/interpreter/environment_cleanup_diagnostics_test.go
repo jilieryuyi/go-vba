@@ -66,10 +66,18 @@ func TestCleanupDiagnosticsMarksForeignRegistryEnvironmentToken(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	foreignContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	environment := NewEnvironment()
+	localEnvironment := NewEnvironment()
 
+	localToken, err := ctx.ensureEnvironmentCleanupToken(localEnvironment, cleanupOwnerEnvironment)
+	if err != nil {
+		t.Fatalf("register local Environment token: %v", err)
+	}
 	token, err := foreignContext.ensureEnvironmentCleanupToken(environment, cleanupOwnerEnvironment)
 	if err != nil {
 		t.Fatalf("register foreign Environment token: %v", err)
+	}
+	if token.ID() != localToken.ID() {
+		t.Fatalf("test requires colliding Registry-local IDs: local=%d foreign=%d", localToken.ID(), token.ID())
 	}
 	ctx.staticLocals[nil] = environment
 
