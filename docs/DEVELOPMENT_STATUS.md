@@ -20226,3 +20226,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Corrected the cross-Environment test to create the Class instance through a declared source variable (`Dim source As ...` / `Set source = New ...`) rather than treating a raw `Evaluate(New ...)` result as an independently leased Environment reference.
 - The receiving Environment now obtains a borrowed snapshot of the source variable and independently clones it; teardown order therefore exercises two actual Environment-owned leases. The source lease is released with `Set source = Nothing`.
 - Correction commit: `31abf861`. This fixture correction is important because `EvaluationContext.ReleaseObject` is an explicit disposal API, not the normal per-variable reference decrement path.
+
+## 2026-12-10 — shared Class instance across two receiving Environments
+
+- Added `TestClassInstanceReferenceSurvivesTwoReceivingEnvironmentsInEitherCloseOrder` in `internal/interpreter/class_lifecycle_test.go`.
+- The test creates one VBA Class instance in a source Context and retains the same object independently in two separate Environments.
+- It checks three independent references, closes the receiving Environments in both possible orders, verifies each close decrements exactly one reference without premature disposal, and confirms the source's final `Set source = Nothing` triggers exactly one `Class_Terminate`.
+- Commit: `aadd3418`. No local Go execution is claimed; CI results must be inspected before marking the regression verified.
