@@ -684,3 +684,102 @@ func TestNestedClassInstancesTerminateParentBeforeOwnedChild(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTerminate(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("parentTerminationCount", runtime.StringValue("")); err != nil {
+		t.Fatalf("declare parent termination trace: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "FailingNestedCleanupChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("missingChildCleanupTarget = 1"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "NestedCleanupParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "FailingNestedCleanupChild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New FailingNestedCleanupChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`parentTerminationCount = parentTerminationCount & "P"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("New NestedCleanupParent"))
+	if err != nil {
+		t.Fatalf("construct parent and child: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read parent object: %v", err)
+	}
+	parent, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("parent object type = %T, want *classInstance", object)
+	}
+	if got := ctx.classInstanceCount(); got != 2 {
+		t.Fatalf("registered instances before release = %d, want 2", got)
+	}
+
+	firstErr := ctx.ReleaseObject(value)
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first parent release error = %v, want nested ErrClassTerminateFailed", firstErr)
+	}
+	if parent.terminationDone != true {
+		t.Fatal("parent Class_Terminate was not recorded as completed after first attempt")
+	}
+	if parent.disposed {
+		t.Fatal("parent was marked disposed while its child cleanup remained pending")
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered instances after failed nested cleanup = %d, want only parent retained", got)
+	}
+	trace, err := ctx.Variables.Get("parentTerminationCount")
+	if err != nil {
+		t.Fatalf("read parent termination trace: %v", err)
+	}
+	if got, err := trace.Text(); err != nil || got != "P" {
+		t.Fatalf("parent termination trace after first release = %q, %v; want P", got, err)
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("retry parent release after child one-shot termination failure: %v", err)
+	}
+	if !parent.disposed {
+		t.Fatal("parent was not disposed after nested cleanup retry")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after successful retry = %d, want 0", got)
+	}
+	trace, err = ctx.Variables.Get("parentTerminationCount")
+	if err != nil {
+		t.Fatalf("read parent termination trace after retry: %v", err)
+	}
+	if got, err := trace.Text(); err != nil || got != "P" {
+		t.Fatalf("parent termination trace after retry = %q, %v; Class_Terminate must remain one-shot", got, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
