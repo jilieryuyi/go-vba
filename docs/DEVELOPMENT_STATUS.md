@@ -19586,3 +19586,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a test that checks disposal does not consume `Class_Terminate` while a commit is active. A follow-up correction removed an unnecessary atomic probe from that test.
 - Commits: `7a1855e2`, `a3139228`, `ae7e9d36`, `ec14d7f0`.
 - Validation: no CI run or status checks were returned for the final test correction commit. The prior run's two jobs failed, but their log artifacts returned 404; the failure cause remains unknown. No local Go toolchain is available here.
+
+## 2026-12-09 — Close the disposal-before-termination gap
+
+- Re-verified the actual `main` source after the previous batch and found that the early active-commit guard was not present in `dispose()` (the later cleanup guard alone was insufficient). Added the guard directly after `disposing` is set and before `beginHostByRefRecoveryShutdown` / `Class_Terminate`.
+- If a WithEvents commit is active, disposal now restores `disposing=false` and returns `ErrClassInstanceDisposalInProgress` without consuming `terminationDone`. The commit pin remains held through old subscription cleanup and previous-source lease release.
+- Strengthened the regression test to assert the disposal admission flag is restored, and cleaned a stale comment around the post-publication cleanup boundary.
+- Commits: `f1081d41` (actual early disposal guard), `e3bd3d5c` (assert restored admission state), `51ab531b` (comment clarification).
+- Validation: no new workflow run was reported for the final commits; the prior failed job logs were unavailable (404). No local Go test execution was possible. Do not treat this batch as CI-verified.
