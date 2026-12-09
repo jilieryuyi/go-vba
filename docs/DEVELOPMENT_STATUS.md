@@ -19751,3 +19751,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This makes the existing assertions that both elements contain the replacement object correspond to actual VBA statements, and explicitly exercises the refreshed value through the second alias.
 - Commit: `c5e7edf8`.
 - Validation remains pending: no local Go build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Host typed object-array ownership on CAS conflict
+
+- Added `internal/interpreter/class_host_typed_object_array_ownership_conflict_test.go`.
+- The regression stages a ByVal-owned Customer replacement into a Host typed object array, then injects a concurrent Host replacement at the CAS boundary.
+- It verifies conflict propagation, one Lease/snapshot/CAS, zero legacy writes, and balanced CloneAutomationObjectReference/Close counts after context teardown and release of both original Host-owned arrays.
+- Design note: `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_CLASS_HOST_OBJECT_ARRAY_OWNERSHIP_CONFLICT.md`.
+- Commits: test `560f6182`; addendum `2c9b756f`.
+- Validation pending; no local Go build/test/race/vet or Windows Automation result is claimed.
