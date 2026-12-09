@@ -19081,3 +19081,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test checks the event callback completes, the nested termination runs exactly once, subsequent source events remain dispatchable, and EvaluationContext.Close does not replay the already completed termination.
 - Test commits: d14db4dc and 996ed6fa (follow-up keeps assertions outside the closed Context).
 - Validation: test source is committed but has not been executed; CI runner allocation is still unavailable.
+
+
+## 2026-12-09 continuation — concurrent ReleaseObject calls dispose one Class instance once
+
+- Added TestConcurrentReleaseObjectDisposesClassStaticResourcesOnce.
+- Starts 32 goroutines together against the same Class object reference and accepts only successful completion or ErrClassInstanceDisposalInProgress.
+- Verifies the Static Host resource is closed exactly once and the Class instance reaches its disposed state with field and Static environments cleared.
+- Test commit: 8d866fe2b34aa280352eba95ee3a60679079a831.
+- Validation: committed test source has not been executed in this session; do not infer a passing test or race-detector result from the commit.
