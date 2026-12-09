@@ -1184,34 +1184,34 @@ type CleanupPhaseBlocker struct {
 // and the dependency-token ledger for the same owner. A mismatch can indicate
 // legacy/untracked work, a lost queue entry, or a failed token registration.
 type CleanupQueueMismatch struct {
-	Queue string
-	Owner string
-	QueueEntries int
-	DependencyTokens int
+	Queue             string
+	Owner             string
+	QueueEntries      int
+	DependencyTokens  int
 }
 
 // CleanupQueueTokenMismatch identifies a queue entry whose token does not
 // represent the obligation expected at that queue position.
 type CleanupQueueTokenMismatch struct {
-	Queue string
-	EntryIndex int
-	TokenID uint64
-	ExpectedOwner string
-	RegisteredOwner string
-	Reason string
+	Queue            string
+	EntryIndex       int
+	TokenID          uint64
+	ExpectedOwner    string
+	RegisteredOwner  string
+	Reason           string
 }
 
 type CleanupDiagnostics struct {
-	RegistrationErrors []error
-	DependencyInvariantError error
-	PendingDependencies []CleanupDependencyInfo
-	DependencyEvents []CleanupDependencyEvent
-	QueueEntries map[string]int
-	QueueTokenIDs map[string][]uint64
-	QueueUntrackedEntries map[string]int
-	QueueMismatches []CleanupQueueMismatch
-	QueueTokenMismatches []CleanupQueueTokenMismatch
-	Phases []CleanupPhaseDiagnostic
+	RegistrationErrors          []error
+	DependencyInvariantError    error
+	PendingDependencies         []CleanupDependencyInfo
+	DependencyEvents            []CleanupDependencyEvent
+	QueueEntries                map[string]int
+	QueueTokenIDs               map[string][]uint64
+	QueueUntrackedEntries       map[string]int
+	QueueMismatches             []CleanupQueueMismatch
+	QueueTokenMismatches        []CleanupQueueTokenMismatch
+	Phases                      []CleanupPhaseDiagnostic
 }
 
 // CleanupDiagnostics returns a point-in-time view of cleanup obligations.
