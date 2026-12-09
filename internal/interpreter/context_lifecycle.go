@@ -1179,6 +1179,8 @@ type CleanupDiagnostics struct {
 	DependencyInvariantError error
 	PendingDependencies []CleanupDependencyInfo
 	QueueEntries map[string]int
+	QueueTokenIDs map[string][]uint64
+	QueueUntrackedEntries map[string]int
 	QueueMismatches []CleanupQueueMismatch
 	Phases []CleanupPhaseDiagnostic
 }
@@ -1188,7 +1190,11 @@ type CleanupDiagnostics struct {
 // PendingDependencies and QueueEntries describe currently outstanding work.
 // All returned slices and maps are detached from the EvaluationContext.
 func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
-	result := CleanupDiagnostics{QueueEntries: make(map[string]int)}
+	result := CleanupDiagnostics{
+		QueueEntries: make(map[string]int),
+		QueueTokenIDs: make(map[string][]uint64),
+		QueueUntrackedEntries: make(map[string]int),
+	}
 	if c == nil {
 		return result
 	}
@@ -1235,6 +1241,42 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 				QueueEntries: queueCount, DependencyTokens: tokenCount,
 			})
 		}
+	}
+	recordQueueToken := func(queue string, token *CleanupDependencyToken) {
+		if token == nil {
+			result.QueueUntrackedEntries[queue]++
+			return
+		}
+		result.QueueTokenIDs[queue] = append(result.QueueTokenIDs[queue], token.ID())
+	}
+	for _, entry := range c.pendingHostLeaseCleanup {
+		recordQueueToken("host-lease", entry.token)
+	}
+	for _, entry := range c.pendingEnumeratorCleanup {
+		recordQueueToken("enumerator", entry.token)
+	}
+	for _, entry := range c.pendingTransactionCleanup {
+		recordQueueToken("transaction", entry.token)
+	}
+	for _, entry := range c.pendingCloneCleanup {
+		recordQueueToken("clone-rollback", entry.token)
+	}
+	for _, entry := range c.pendingVariantCleanup {
+		recordQueueToken("variant", entry.token)
+	}
+	for _, entry := range c.pendingLValueCleanup {
+		recordQueueToken("persistent-lvalue", entry.token)
+	}
+	for _, frame := range c.pendingFrameCleanup {
+		var token *CleanupDependencyToken
+		if frame != nil {
+			frame.cleanupTokenMu.Lock()
+			if frame.contextCleanupRegistry == c.cleanupDependencies {
+				token = frame.contextCleanupToken
+			}
+			frame.cleanupTokenMu.Unlock()
+		}
+		recordQueueToken("procedure-frame", token)
 	}
 	phaseNames := [...]string{
 		"class-termination", "clone-rollback", "variant",
