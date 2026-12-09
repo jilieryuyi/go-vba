@@ -4,6 +4,7 @@ import "testing"
 
 func TestInvokeDuringContextTeardownRestoresDepthAfterPanic(t *testing.T) {
 	context := &EvaluationContext{closing: true}
+	context.closingState.Store(true)
 	context.teardownDepth.Store(3)
 	panicked := false
 	func() {
@@ -29,6 +30,7 @@ func TestInvokeDuringContextTeardownRestoresDepthAfterPanic(t *testing.T) {
 
 func TestInvokeDuringContextTeardownRestoresDepthAfterError(t *testing.T) {
 	context := &EvaluationContext{closing: true}
+	context.closingState.Store(true)
 	context.teardownDepth.Store(2)
 	wantErr := errInjectedTeardownCallback
 	gotErr := invokeDuringContextTeardown(context, func() error {
@@ -41,7 +43,7 @@ func TestInvokeDuringContextTeardownRestoresDepthAfterError(t *testing.T) {
 		t.Fatalf("callback error = %v, want %v", gotErr, wantErr)
 	}
 	if context.teardownDepth.Load() != 2 {
-		t.Fatalf("teardown depth after error = %d, want 2", context.teardownDepth)
+		t.Fatalf("teardown depth after error = %d, want 2", context.teardownDepth.Load())
 	}
 }
 
