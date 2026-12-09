@@ -2939,17 +2939,10 @@ func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureD
 	if object, err := c.currentObject.Object(); err == nil {
 		if instance, ok := object.(*classInstance); ok &&
 			instance.ownsProcedure(procedure) {
-			if environment := instance.staticLocals[key]; environment != nil {
-				return environment, nil
-			}
-			environment, err := NewChildEnvironmentChecked(instance.fields)
+			environment, err := instance.procedureStaticEnvironment(key)
 			if err != nil {
 				return nil, fmt.Errorf("create Class Static Environment for %s.%s: %w", instance.class.module.Name, procedure.Name, err)
 			}
-			if instance.staticLocals == nil {
-				instance.staticLocals = make(map[string]*Environment)
-			}
-			instance.staticLocals[key] = environment
 			return environment, nil
 		}
 	}
