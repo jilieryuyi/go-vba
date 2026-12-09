@@ -104,3 +104,13 @@ Added `TestEvaluationContextCloseRetriesCrossInstanceFieldCleanupAfterReleaseCal
 The later-created owner instance has a field whose Host `Close` callback explicitly releases an earlier-created target instance. The target's own field resource fails its first Close attempt. The callback records and handles that nested release error, allowing owner teardown to finish; the context's reverse-construction snapshot then reaches the still-registered target and retries only its retained field cleanup.
 
 The test checks the original nested error identity, exactly one owner callback and nested release, two target-resource attempts, one `Class_Terminate` per instance, complete unregister/Context.Close, and no replay after idempotent Close. This complements the WithEvents cross-instance retry case with Environment-owned object resources. Production code was not changed; runtime verification remains pending.
+
+## Cross-instance callback-enqueued Environment cleanup handoff
+
+Added `TestEvaluationContextCloseRetainsCrossInstanceReentrantEnvironmentCleanupHandoff` in commit `6d4ae964`.
+
+The later-created owner instance is disposed first. Its field Host object's `Close` callback releases an earlier-created target instance. While the target's field resource is being released, that Host callback registers a new indexed-l-value cleanup snapshot into the owner's Environment through the teardown-only `retainLValueSnapshotFromCleanup` path.
+
+The owner Environment has already detached its current l-value batch, so the newly registered obligation must remain in the live queue and keep the owner instance registered. The first Context.Close is expected to report pending class-instance cleanup; the target can already be fully disposed. A second Close drains the handed-off owner obligation and completes teardown without replaying either instance's `Class_Terminate`, the owner's trigger callback, or the target resource callback.
+
+This is a focused regression test for cross-instance teardown plus same-Environment late queue registration. Production code was not changed. Go test, race, vet, and CI execution remain unverified.
