@@ -1164,11 +1164,22 @@ type CleanupPhaseBlocker struct {
 	Pending int
 }
 
+// CleanupQueueMismatch reports disagreement between a retained cleanup queue
+// and the dependency-token ledger for the same owner. A mismatch can indicate
+// legacy/untracked work, a lost queue entry, or a failed token registration.
+type CleanupQueueMismatch struct {
+	Queue string
+	Owner string
+	QueueEntries int
+	DependencyTokens int
+}
+
 type CleanupDiagnostics struct {
 	RegistrationErrors []error
 	DependencyInvariantError error
 	PendingDependencies []CleanupDependencyInfo
 	QueueEntries map[string]int
+	QueueMismatches []CleanupQueueMismatch
 	Phases []CleanupPhaseDiagnostic
 }
 
@@ -1197,6 +1208,32 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	for owner, count := range queues {
 		if count > 0 {
 			result.QueueEntries[owner] = count
+		}
+	}
+	tokenCounts := make(map[string]int)
+	for _, dependency := range result.PendingDependencies {
+		tokenCounts[dependency.Owner]++
+	}
+	queueOwners := []struct {
+		queue string
+		owner string
+	}{
+		{queue: "host-lease", owner: cleanupOwnerHostLease},
+		{queue: "enumerator", owner: cleanupOwnerEnumerator},
+		{queue: "transaction", owner: cleanupOwnerTransaction},
+		{queue: "clone-rollback", owner: cleanupOwnerCloneRollback},
+		{queue: "variant", owner: cleanupOwnerVariant},
+		{queue: "procedure-frame", owner: cleanupOwnerProcedureFrame},
+		{queue: "persistent-lvalue", owner: cleanupOwnerLValue},
+	}
+	for _, mapping := range queueOwners {
+		queueCount := queues[mapping.queue]
+		tokenCount := tokenCounts[mapping.owner]
+		if queueCount != tokenCount {
+			result.QueueMismatches = append(result.QueueMismatches, CleanupQueueMismatch{
+				Queue: mapping.queue, Owner: mapping.owner,
+				QueueEntries: queueCount, DependencyTokens: tokenCount,
+			})
 		}
 	}
 	phaseNames := [...]string{
