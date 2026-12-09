@@ -26,12 +26,12 @@ func (s *contextEventAdmissionSource) SubscribeEvent(_ string, handler func([]ru
 	return func() {
 		once.Do(func() {
 			s.mu.Lock()
-			s.unsubscribeCalls++
-			if s.panicFirstClose && s.unsubscribeCalls == 1 {
-				s.mu.Unlock()
-				panic("transient unsubscribe failure")
+		s.unsubscribeCalls++
+		if s.panicFirstClose && s.unsubscribeCalls == 1 {
+			s.mu.Unlock()
+			panic("transient unsubscribe failure")
 			}
-			s.handler = nil
+		s.handler = nil
 			s.mu.Unlock()
 		})
 	}, nil
