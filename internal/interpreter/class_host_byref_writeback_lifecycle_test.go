@@ -418,3 +418,96 @@ func TestClassHostByRefDuplicateAliasesPublishOneSharedValue(t *testing.T) {
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+type isolatedHostByRefDomain struct {
+	identity string
+	value runtime.Variant
+	writes int
+	failPublication bool
+}
+
+type isolatedHostByRefReference struct {
+	domain *isolatedHostByRefDomain
+}
+
+func (r *isolatedHostByRefReference) ArgumentReferenceIdentity() string {
+	return r.domain.identity
+}
+
+func (r *isolatedHostByRefReference) Read() (runtime.Variant, error) {
+	return r.domain.value.Clone(), nil
+}
+
+func (r *isolatedHostByRefReference) Write(value runtime.Variant) error {
+	r.domain.writes++
+	if r.domain.failPublication && r.domain.writes == 1 {
+		return errors.New("second Host domain publication failed")
+	}
+	r.domain.value = value.Clone()
+	return nil
+}
+
+func TestClassHostByRefDistinctDomainsRollbackInReverseCommitOrder(t *testing.T) {
+	firstDomain := &isolatedHostByRefDomain{
+		identity: "host-domain-a", value: runtime.Long(10),
+	}
+	secondDomain := &isolatedHostByRefDomain{
+		identity: "host-domain-b", value: runtime.Long(20), failPublication: true,
+	}
+	first := &isolatedHostByRefReference{domain: firstDomain}
+	second := &isolatedHostByRefReference{domain: secondDomain}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "MutateDistinctHostDomains",
+		Parameters: []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		},
+		Body: parseStatementsForContext("first = first + 1\nsecond = second + 10"),
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{
+			module: &ast.Module{Name: "ClassHostByRefDistinctDomainsRollback"},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				normalizeIdentifier(procedure.Name): {procedure},
+			},
+		},
+		fields: NewEnvironment(),
+	}
+
+	_, _, err := instance.invokeNamedProcedure(procedure, []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("invoke distinct Host domains: want second-domain publication error")
+	}
+	var writebackErr *HostByRefWritebackError
+	if !errors.As(err, &writebackErr) {
+		t.Fatalf("write-back error type = %T, want *HostByRefWritebackError", err)
+	}
+	if writebackErr.PendingCompensations != 0 {
+		t.Fatalf("pending compensations = %d, want 0 after successful rollback", writebackErr.PendingCompensations)
+	}
+	if got, _ := firstDomain.value.Int64(); got != 10 {
+		t.Fatalf("first Host domain after rollback = %d, want original 10", got)
+	}
+	if got, _ := secondDomain.value.Int64(); got != 20 {
+		t.Fatalf("second Host domain after rollback = %d, want original 20", got)
+	}
+	if firstDomain.writes != 2 || secondDomain.writes != 2 {
+		t.Fatalf("Host write counts: first=%d second=%d, want 2/2 (publication/restore and failed publication/restore)",
+			firstDomain.writes, secondDomain.writes)
+	}
+	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
+		t.Fatalf("pending recovery tasks = %d, want 0", pending)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("dispose class instance: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
