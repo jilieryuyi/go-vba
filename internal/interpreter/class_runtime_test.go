@@ -4787,3 +4787,45 @@ func TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics(t *testing
 	}
 }
 
+
+func TestHostClassInvocationSurfacesLeaseReleaseFailure(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	ctx := instance.context
+	events := []string{}
+	first := &retryableHostLeaseReference{
+		identity: "a-class-release",
+		value: runtime.Long(10),
+		events: &events,
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-class-release",
+		value: runtime.Long(20),
+		events: &events,
+	}
+	_, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: first},
+		{Name: "second", Value: runtime.Empty(), Reference: second},
+	})
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) || !errors.Is(err, errTransientHostLeaseRelease) {
+		t.Fatalf("class invocation error = %v, want HostArgumentLeaseReleaseError wrapping transient release failure", err)
+	}
+	if !releaseErr.WritesCommitted {
+		t.Fatal("lease release error did not report committed Host writes")
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first Host value = %d, want committed value 11", got)
+	}
+	if first.held != 1 || first.releaseAttempts != 1 {
+		t.Fatalf("after failed release: held=%d attempts=%d, want 1 and 1", first.held, first.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if first.held != 0 || first.releaseAttempts != 2 {
+		t.Fatalf("after retry: held=%d attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
+	}
+}
