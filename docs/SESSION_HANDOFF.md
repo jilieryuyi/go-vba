@@ -1,3 +1,11 @@
+## CI follow-up — shared Host ByRef snapshot reuse (2026-12-09)
+
+- Workflow run `48284942586` was created for regression commit `4abb6542`; both Go 1.23 Linux and Windows Native Automation jobs completed with failure.
+- GitHub job-step summaries were empty and the downloadable logs returned 404, so the cause is unknown. Do not attribute the failure to the new test or claim it passed.
+- Local Go execution is unavailable in this session. Keep validation pending and investigate through a fresh CI run or locally available Go 1.23 environment.
+
+---
+
 ## P10 Shared Host ByRef snapshot reuse (2026-12-09)
 
 - Fixed the staged alias-cell construction path to consume the already captured invocation snapshot instead of calling `ArgumentReference.Read` again.
