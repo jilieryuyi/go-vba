@@ -1,3 +1,9 @@
+## CI follow-up — class lease acquire-panic regression
+
+- Push workflow run `48290074198` for test commit `c74b066e` completed with failure in both Go 1.23 Linux and Windows Native Automation jobs.
+- GitHub returned no job steps or log URLs; direct job-log retrieval returned `BlobNotFound` for both jobs. The failure stage and cause remain unknown.
+- This does not establish that the new regression failed, nor that it passed. Local tests remain unexecuted; keep validation pending.
+
 ## 2026-12-09 — Class-member lease acquisition panic cleanup regression
 
 - Added `TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics` to cover the Class Member path independently of the existing Host Procedure regression.
