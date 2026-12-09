@@ -542,6 +542,8 @@ type classInstance struct {
 	disposing            bool
 	eventMu              sync.RWMutex
 	withEventsMu         sync.Mutex
+	withEventsDetachActive bool
+	withEventsDetachRetry  bool
 	eventClosed          bool
 	activeEventCallbacks int
 	activeInvocations    int
