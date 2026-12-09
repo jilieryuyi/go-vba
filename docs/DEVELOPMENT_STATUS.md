@@ -19872,5 +19872,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - While the callback is blocked, `EvaluationContext.Close` must report both active-invocation and pending-class-cleanup errors, leave the context in closing/not-closed state, and retain the live class field Environment. After write-back resumes, the invocation releases the Host lease exactly once; a second Close disposes the class and completes the context.
 - This extends the earlier synthetic active-invocation test to the real Host ByRef acquisition → execution → write-back → lease-release path. It is regression coverage only; no production semantics were changed.
 - Commit: `5d9f6e8ab9710cf9d53fdcf1611e3113490b6412`.
-- Validation: no local Go execution was performed. Commit-specific Actions lookup returned no workflow run at the time of update; formatting, focused test, full suite, race detector, vet, and Windows Automation remain unverified.
+- Validation: no local Go execution was performed. Push workflow run 48318842285 failed both Go 1.23 Linux and Windows jobs; GitHub returned steps=null and job-log downloads returned BlobNotFound, so no source-level diagnosis is available. A failed-job rerun was accepted and is currently queued. Formatting, focused test, full suite, race detector, vet, and Windows Automation remain unverified. Current plan checkbox completion is 2274/3619 (62.84%); this is registered-task delivery progress, not VBA compatibility.
 - Next: add a sibling scenario where the Host callback blocks during lease release after ByRef writes are committed, then verify Context.Close retains the instance until the outer invocation has completed cleanup handoff; obtain usable Go 1.23 runner logs before interpreting earlier failed/no-step runs.
+
+
+### CI rerun observation — active Class Host ByRef close regression
+
+- Original code run 48318842285: both Test (Go 1.23) and Windows native Automation (Go 1.23) concluded failure. Both jobs returned null step metadata; downloading either job log returned BlobNotFound.
+- GitHub accepted a failed-job rerun. The same run is currently queued; no rerun result is available yet.
+- Documentation-only run 48318960090 also concluded failure with null steps/log URLs; it does not validate the documentation or source test.
