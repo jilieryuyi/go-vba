@@ -29,7 +29,7 @@ func TestRegisterModuleLateProcedureValidationFailureClosesStagedEnvironment(t *
 	if _, exists := ctx.modules["laterejectedmodule"]; exists {
 		t.Fatal("late-failing module registration published a module")
 	}
-	if _, exists := root.Get("StagedValue"); exists {
+	if _, err := root.Get("StagedValue"); err == nil {
 		t.Fatal("late-failing module registration leaked a module variable into the project root")
 	}
 
