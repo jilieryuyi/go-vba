@@ -68,3 +68,70 @@ func TestClassInvocationAdmissionSeparatesDisposalAndTerminationPermit(t *testin
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+
+func TestClassDisposeDefersOneShotTerminateUntilActiveInvocationDrains(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var terminateCalls int
+	if err := ctx.RegisterBuiltinFunction("CountActiveInvocationTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		terminateCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination counter: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ActiveInvocationDisposalProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("CountActiveInvocationTerminate()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("New ActiveInvocationDisposalProbe"))
+	if err != nil {
+		t.Fatalf("construct class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read class object: %v", err)
+	}
+	instance := object.(*classInstance)
+
+	if err := instance.beginInvocation(); err != nil {
+		t.Fatalf("admit active invocation: %v", err)
+	}
+	firstErr := ctx.ReleaseObject(value)
+	if !errors.Is(firstErr, ErrClassInstanceInvocationsInProgress) {
+		t.Fatalf("ReleaseObject during active invocation = %v, want ErrClassInstanceInvocationsInProgress", firstErr)
+	}
+	instance.referenceMu.Lock()
+	active := instance.activeInvocations
+	disposing := instance.disposing
+	disposed := instance.disposed
+	terminationDone := instance.terminationDone
+	instance.referenceMu.Unlock()
+	if active != 1 || disposing || disposed || terminationDone {
+		t.Fatalf("state after deferred disposal: active=%d disposing=%v disposed=%v terminationDone=%v; want 1/false/false/false",
+			active, disposing, disposed, terminationDone)
+	}
+	if terminateCalls != 0 {
+		t.Fatalf("Class_Terminate calls while invocation remains active = %d, want 0", terminateCalls)
+	}
+
+	instance.endInvocation()
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("ReleaseObject after invocation drains: %v", err)
+	}
+	if terminateCalls != 1 || !instance.isDisposed() {
+		t.Fatalf("final state: Class_Terminate calls=%d disposed=%v, want 1/true", terminateCalls, instance.isDisposed())
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
