@@ -655,10 +655,10 @@ func (o *classInstance) detachWithEvents() error {
 		}
 		retry := o.withEventsDetachRetry
 		o.withEventsDetachRetry = false
-		if retry && len(failed) == 0 {
-			// A concurrent request may have arrived while callbacks were
-			// running even though this pass completed all of its work. There
-			// is nothing to retry, so consume the request without another pass.
+		if retry && len(o.withEventsUnsubs) == 0 {
+			// A concurrent request may arrive even though this pass completed
+			// all of its work. Retry only when callbacks actually published
+			// another cleanup obligation; otherwise consume the redundant request.
 			retry = false
 		}
 		if !retry {
