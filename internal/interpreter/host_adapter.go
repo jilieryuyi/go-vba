@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"fmt"
+	"reflect"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -40,10 +41,23 @@ func HostObjectFromVariant(value runtime.Variant) (HostObject, error) {
 		return nil, err
 	}
 	hostObject, ok := object.(HostObject)
-	if !ok || hostObject == nil {
-		return nil, fmt.Errorf("%w: object %T does not expose the VBA HostObject contract", ErrUnsupportedArgument, object)
+	if !ok || isNilHostAdapter(hostObject) {
+		return nil, fmt.Errorf("%w: object %T does not expose a non-nil VBA HostObject contract", ErrUnsupportedArgument, object)
 	}
 	return hostObject, nil
+}
+
+func isNilHostAdapter(value HostObject) bool {
+	if value == nil {
+		return true
+	}
+	reflected := reflect.ValueOf(value)
+	switch reflected.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return reflected.IsNil()
+	default:
+		return false
+	}
 }
 
 var (
