@@ -3929,13 +3929,22 @@ func (o *classInstance) procedureStaticEnvironment(key string) (*Environment, er
 	if o == nil {
 		return nil, ErrEnvironmentParentClosed
 	}
+	// Admission and registry publication share one lock-order boundary.
+	// Keep referenceMu held until staticLocalsMu is acquired: otherwise a
+	// caller can pass the lifecycle check, pause before taking the registry
+	// lock, and publish a new Static scope after disposal has already taken
+	// its teardown snapshot. Disposal takes referenceMu before it snapshots
+	// staticLocals, so this establishes a linearization point:
+	// either publication wins and teardown observes the scope, or disposal
+	// wins and the caller is rejected.
 	o.referenceMu.Lock()
 	unavailable := o.disposed || (o.disposing && !o.terminating)
-	o.referenceMu.Unlock()
 	if unavailable {
+		o.referenceMu.Unlock()
 		return nil, ErrObjectDisposed
 	}
 	o.staticLocalsMu.Lock()
+	o.referenceMu.Unlock()
 	defer o.staticLocalsMu.Unlock()
 	if environment := o.staticLocals[key]; environment != nil {
 		return environment, nil
