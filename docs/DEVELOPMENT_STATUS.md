@@ -19235,3 +19235,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `953701a356b893427825a938539dccaad21dcdb5`.
 - Plan checklist update: `d2b2b3f2408b1562d7ed9cd0e9038d5bed46a945`.
 - Validation remains pending. The regression has been committed but has not been executed locally in this session; CI results must be inspected before claiming it passes.
+
+
+## 2026-12-09 continuation — recover cleanup error formatter panics
+
+- Source audit found that `cleanupDependencyErrorMessage` installed a deferred fallback but did not call `recover()`; a panicking Host-supplied `error.Error()` therefore still unwound through cleanup bookkeeping instead of returning the documented fallback diagnostic.
+- Fixed the formatter boundary to recover the panic and return the stable message `cleanup error formatter panicked`. The existing `TestCleanupDependencyRecordFailureContainsPanickingErrorFormatter` already asserts that the pending token remains registered, the failure event records the fallback, registry invariants hold, and the token remains completable.
+- Source commit: `2899ede336617bea300c6e587f3e31f9d53ec35b`.
+- Validation: the test exists in the current tree, but it has not been executed in this workflow. Push workflow lookup returned no run for the source commit; do not claim test, race, vet, or Windows validation.
+- Next: run the focused formatter tests and full Go 1.23 Linux/Windows suites with actionable runner logs; then audit other deferred panic guards for the same missing-recover pattern.
