@@ -73,8 +73,11 @@ func TestClassInstanceReferenceLeaseSerializesConcurrentClose(t *testing.T) {
 	if err := instance.dispose(); !errors.Is(err, ErrClassInstanceDisposalInProgress) {
 		t.Fatalf("concurrent instance dispose error = %v, want ErrClassInstanceDisposalInProgress", err)
 	}
-	if instance.isDisposed() {
+ 	if instance.isDisposed() {
 		t.Fatal("instance reported disposed before the active cleanup completed")
+	}
+	if err := instance.ensureAlive(); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("external member access during disposal = %v, want ErrObjectDisposed", err)
 	}
 
 	close(state.resume)
