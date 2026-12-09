@@ -3754,3 +3754,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: API `a5a58e559cac2aef030eb3dad2e6cf99c327604f`; test `17206a1ccb1f6e9e461e200c1e033df64a4ae8fa`.
 - No Close ordering or Reset behavior changes in this batch. Validation pending Actions; no local test run is claimed.
 - Next: inspect ResetModuleStaticLocals / ResetAllModuleStaticLocals against Close-active, execution-active, and pending-cleanup states; add regression coverage for rejected reset attempts and ensure diagnostics remain readable after a failed Close.
+
+
+## P23 — Close / Static Reset mutual exclusion (2026-12-09)
+
+- Audited `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` against Close lifecycle state. Found asymmetric guards: reset did not reject an active/closing context, and Close did not reject an active module-static reset.
+- `beginModuleStaticReset` now returns `ErrEvaluationContextCloseReentrant` while Close is active/closing. `Close` now returns `ErrModuleStaticResetInProgress` while module Static reset is active. Both checks happen before mutating lifecycle state.
+- Added `TestEvaluationContextRejectsStaticResetWhileCloseIsActive` and `TestEvaluationContextRejectsCloseWhileModuleStaticResetIsActive` to verify the mutual exclusion and that rejected operations do not mark the context closed or leave reset active.
+- Commits: phase diagnostics API `a5a58e559cac2aef030eb3dad2e6cf99c327604f`; phase diagnostics test `17206a1ccb1f6e9e461e200c1e033df64a4ae8fa`; reset guard `426e16f17207cb90acccdc02a0b78a0af5ca7e9c`; Close guard `3ef51d9a04fe93b9b236ae8cf5e2ef1a83d1f9b0`; mutual-exclusion tests `a28bb513cf0b94efd19a6573672a5ad745d5a06a`.
+- Validation: no local test run; GitHub Actions run lookup for the latest docs commit is pending.
+- Next: add callback-driven reentrancy tests (a cleanup callback attempts Static reset; a Static environment release callback attempts Close), then inspect the semantics of nested failures and ensure outer operations retain the original cleanup obligation.
