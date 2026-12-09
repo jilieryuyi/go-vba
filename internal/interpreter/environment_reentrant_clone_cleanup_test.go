@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -267,5 +268,109 @@ func TestEvaluationContextClearsCloneCleanupDedupMarkerWithoutToken(t *testing.T
 	}
 	if len(ctx.pendingCloneCleanup) != 0 {
 		t.Fatalf("pending clone cleanup queue length=%d, want 0", len(ctx.pendingCloneCleanup))
+	}
+}
+
+
+func TestEvaluationContextRetainsVariableCloneCleanupEnqueuedDuringRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.projectEnvironment()
+	child, err := NewChildEnvironmentChecked(root)
+	if err != nil {
+		t.Fatalf("create child Environment: %v", err)
+	}
+	if err := child.Declare("item", runtime.Long(1), false); err != nil {
+		t.Fatalf("Declare item: %v", err)
+	}
+	cell, err := child.findVariable("item")
+	if err != nil {
+		t.Fatalf("find item: %v", err)
+	}
+	ctx.modules["variable-reentrant-clone"] = &moduleRuntime{
+		module:       &ast.Module{Name: "VariableReentrantClone"},
+		variables:    child,
+		staticLocals: make(map[string]*Environment),
+	}
+
+	outerCalls, nestedCalls := 0, 0
+	nestedRegistered := false
+	var outerPending *runtime.PendingObjectReferenceCleanup
+	outerLease := &reentrantCloneCleanupLease{close: func() error {
+		outerCalls++
+		switch outerCalls {
+		case 1:
+			return errors.New("outer initial rollback failure")
+		case 2:
+			if !nestedRegistered {
+				nestedRegistered = true
+				nestedLease := &reentrantCloneCleanupLease{close: func() error {
+					nestedCalls++
+					if nestedCalls == 1 {
+						return errors.New("nested initial rollback failure")
+					}
+					return nil
+				}}
+				nestedErr := pendingCloneCleanupForTest(t, nestedLease)
+				var nestedPending *runtime.PendingObjectReferenceCleanup
+				if !errors.As(nestedErr, &nestedPending) || nestedPending == nil {
+					t.Fatalf("nested pending cleanup handle unavailable: %v", nestedErr)
+				}
+				cell.retainPendingCloneCleanup(nestedErr)
+			}
+			return errors.New("outer retry failure")
+		default:
+			return nil
+		}
+	}}
+	outerErr := pendingCloneCleanupForTest(t, outerLease)
+	if !errors.As(outerErr, &outerPending) || outerPending == nil {
+		t.Fatalf("outer pending cleanup handle unavailable: %v", outerErr)
+	}
+	cell.retainPendingCloneCleanup(outerErr)
+
+	if err := ctx.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first context Close = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if outerCalls != 2 || nestedCalls != 1 || len(cell.pendingCloneCleanup) != 2 {
+		t.Fatalf("first close: outer=%d nested=%d variable queue=%d, want 2/1/2",
+			outerCalls, nestedCalls, len(cell.pendingCloneCleanup))
+	}
+	if _, retained := cell.pendingCloneCleanupSet[outerPending]; !retained {
+		t.Fatal("failed outer cleanup lost its variable deduplication marker")
+	}
+	environmentToken := child.contextCleanupToken
+	if environmentToken == nil || environmentToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("child context token = %#v, want retry owner", environmentToken)
+	}
+	tokenID := environmentToken.ID()
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry); got != 1 {
+		t.Fatalf("context retry token count=%d, want 1", got)
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("registry invariant after reentrant variable cleanup: %v", err)
+	}
+	if ctx.closed || ctx.modules["variable-reentrant-clone"].variables != child || child.closeComplete.Load() {
+		t.Fatal("context detached or completed child while variable cleanup remained pending")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close: %v", err)
+	}
+	if outerCalls != 3 || nestedCalls != 2 || len(cell.pendingCloneCleanup) != 0 {
+		t.Fatalf("second close: outer=%d nested=%d variable queue=%d, want 3/2/0",
+			outerCalls, nestedCalls, len(cell.pendingCloneCleanup))
+	}
+	if _, retained := cell.pendingCloneCleanupSet[outerPending]; retained {
+		t.Fatal("successful retry retained outer variable deduplication marker")
+	}
+	if child.contextCleanupToken != nil || environmentToken.ID() != tokenID || environmentToken.Owner() != "" {
+		t.Fatal("successful child cleanup did not complete and detach the original context token")
+	}
+	if !ctx.closed || ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("final context state: closed=%v pending tokens=%d, want true/0",
+			ctx.closed, ctx.cleanupDependencies.Pending())
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("registry invariant after successful context cleanup: %v", err)
 	}
 }
