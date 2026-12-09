@@ -66,6 +66,9 @@ func TestEnvironmentDeclareRetainsFailedPartialCloneCleanup(t *testing.T) {
 	if state.attempts != 1 {
 		t.Fatalf("initial partial clone Release attempts = %d, want 1", state.attempts)
 	}
+	if _, getErr := env.Get("item"); !errors.Is(getErr, ErrUnknownVariable) {
+		t.Fatalf("failed Declare published a variable: Get error = %v, want ErrUnknownVariable", getErr)
+	}
 	if len(env.pendingCloneCleanup) != 1 {
 		t.Fatalf("pending clone cleanup handles = %d, want 1", len(env.pendingCloneCleanup))
 	}
@@ -92,6 +95,15 @@ func TestEnvironmentAssignmentRetainsFailedPartialCloneCleanup(t *testing.T) {
 	err = cell.assignValue(source, ast.SetAssignment)
 	if !errors.Is(err, errPartialCloneForEnvironment) || !errors.Is(err, errPartialCloneRelease) {
 		t.Fatalf("assignment error = %v, want clone and rollback Release errors", err)
+	}
+	// The new value could not be fully retained. The assignment must therefore
+	// leave the previous cell value and its ownership untouched.
+	current, getErr := env.Get("item")
+	if getErr != nil {
+		t.Fatalf("read previous value after failed assignment: %v", getErr)
+	}
+	if got, valueErr := current.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("value after failed assignment = %v, %v; want previous value 1", current, valueErr)
 	}
 	if len(cell.pendingCloneCleanup) != 1 {
 		t.Fatalf("variable pending clone cleanup handles = %d, want 1", len(cell.pendingCloneCleanup))
