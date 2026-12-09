@@ -158,3 +158,6 @@ The correct boundary is: Host ByRef uses `Reference`; Host ByVal uses `Value`. T
 Correction commits:
 - `3aa18ce8af6a47c38bf396adbb706c0cc2ddd114` — change ByVal test inputs from Host references to values.
 - `bc1e76d3f62c55edca7f70baff1431b25cbebd65` — remove obsolete Host-reference test helper and correct test descriptions.
+
+
+The Host staging implementation was also simplified in `cccfe647b9cab98fb80b5c894858f0a53a0914be`: ParamArray and ByVal branches now consume `HostCallArgument.Value` directly. The previously present conditional `Reference.Read()` branches were unreachable after the preflight rule rejected Host references for non-ByRef parameters; removing them makes the API contract explicit and prevents future accidental adapter reads for value arguments.
