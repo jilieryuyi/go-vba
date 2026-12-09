@@ -23,12 +23,27 @@ var (
 // The registry is concurrency-safe even though EvaluationContext lifecycle
 // operations are currently serialized. This permits callbacks and future host
 // adapters to hand off obligations without relying on slice length snapshots.
+const cleanupDependencyEventLimit = 256
+
+// CleanupDependencyEvent is an immutable lifecycle record. Sequence is
+// monotonic within a registry; TokenID remains stable across owner transfers.
+type CleanupDependencyEvent struct {
+	Sequence uint64
+	TokenID uint64
+	Action string
+	FromOwner string
+	ToOwner string
+	Error string
+}
+
 type CleanupDependencyRegistry struct {
 	mu             sync.Mutex
 	nextID         uint64
 	exhausted      bool
 	pending        map[uint64]*CleanupDependencyToken
 	pendingByOwner map[string]int
+	nextEventSequence uint64
+	events []CleanupDependencyEvent
 }
 
 // CleanupDependencyToken is a stable handle for one cleanup obligation.
@@ -70,6 +85,7 @@ func (r *CleanupDependencyRegistry) Register(owner string) (*CleanupDependencyTo
 	token := &CleanupDependencyToken{registry: r, id: r.nextID, owner: owner}
 	r.pending[token.id] = token
 	r.pendingByOwner[owner]++
+	r.recordEventLocked(CleanupDependencyEvent{TokenID: token.id, Action: "registered", ToOwner: owner})
 	if r.nextID == ^uint64(0) {
 		r.exhausted = true
 	}
@@ -110,13 +126,17 @@ func (t *CleanupDependencyToken) Transfer(newOwner string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if t.completed {
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "transfer-rejected", Error: ErrCleanupDependencyCompleted.Error()})
 		return ErrCleanupDependencyCompleted
 	}
 	if r.pending[t.id] != t {
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "transfer-rejected", Error: ErrCleanupDependencyUnknown.Error()})
 		return ErrCleanupDependencyUnknown
 	}
-	r.moveOwnerLocked(t.owner, newOwner)
+	oldOwner := t.owner
+	r.moveOwnerLocked(oldOwner, newOwner)
 	t.owner = newOwner
+	r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "transferred", FromOwner: oldOwner, ToOwner: newOwner})
 	return nil
 }
 
@@ -134,16 +154,22 @@ func (t *CleanupDependencyToken) TransferFrom(expectedOwner, newOwner string) er
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if t.completed {
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "transfer-rejected", Error: ErrCleanupDependencyCompleted.Error()})
 		return ErrCleanupDependencyCompleted
 	}
 	if r.pending[t.id] != t {
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "transfer-rejected", Error: ErrCleanupDependencyUnknown.Error()})
 		return ErrCleanupDependencyUnknown
 	}
 	if t.owner != expectedOwner {
-		return fmt.Errorf("%w: expected %q, current %q", ErrCleanupDependencyOwnerMismatch, expectedOwner, t.owner)
+		err := fmt.Errorf("%w: expected %q, current %q", ErrCleanupDependencyOwnerMismatch, expectedOwner, t.owner)
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "transfer-rejected", FromOwner: t.owner, ToOwner: newOwner, Error: err.Error()})
+		return err
 	}
-	r.moveOwnerLocked(t.owner, newOwner)
+	oldOwner := t.owner
+	r.moveOwnerLocked(oldOwner, newOwner)
 	t.owner = newOwner
+	r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "transferred", FromOwner: oldOwner, ToOwner: newOwner})
 	return nil
 }
 
@@ -157,15 +183,19 @@ func (t *CleanupDependencyToken) Complete() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if t.completed {
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "completion-rejected", Error: ErrCleanupDependencyCompleted.Error()})
 		return false
 	}
 	if r.pending[t.id] != t {
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "completion-rejected", Error: ErrCleanupDependencyUnknown.Error()})
 		return false
 	}
+	owner := t.owner
 	t.completed = true
-	r.decrementOwnerLocked(t.owner)
+	r.decrementOwnerLocked(owner)
 	t.owner = ""
 	delete(r.pending, t.id)
+	r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "completed", FromOwner: owner})
 	return true
 }
 
@@ -304,6 +334,29 @@ func (r *CleanupDependencyRegistry) PendingOwners() map[string]int {
 	return owners
 }
 
+
+// Events returns a detached, sequence-ordered snapshot of the most recent
+// lifecycle events. The registry retains at most cleanupDependencyEventLimit
+// records to keep diagnostics bounded for long-lived contexts.
+func (r *CleanupDependencyRegistry) Events() []CleanupDependencyEvent {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]CleanupDependencyEvent(nil), r.events...)
+}
+
+func (r *CleanupDependencyRegistry) recordEventLocked(event CleanupDependencyEvent) {
+	r.nextEventSequence++
+	event.Sequence = r.nextEventSequence
+	if len(r.events) == cleanupDependencyEventLimit {
+		copy(r.events, r.events[1:])
+		r.events[len(r.events)-1] = event
+		return
+	}
+	r.events = append(r.events, event)
+}
 
 // CleanupDependencyInfo is a detached diagnostic view of one outstanding
 // cleanup obligation. ID remains stable across ownership transfers.
