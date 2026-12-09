@@ -1001,3 +1001,34 @@ func TestEvaluationContextCleanupDiagnosticsSeparatesHistoryFromLiveOwnership(t 
 		t.Fatalf("diagnostic snapshot mutation leaked into context: %#v", next)
 	}
 }
+
+
+func TestEvaluationContextCleanupDiagnosticsReportsBlockedTeardownPhases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	attempts := 0
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup,
+		ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error {
+			attempts++
+			return errors.New("Host lease remains locked")
+		}))
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) { t.Fatalf("Close error=%v, want pending sentinel", err) }
+	if attempts != 1 { t.Fatalf("cleanup attempts=%d, want 1", attempts) }
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.Phases) != 6 { t.Fatalf("phase diagnostics=%d, want 6", len(diagnostics.Phases)) }
+	first := diagnostics.Phases[0]
+	if first.Phase != "class-termination" || !first.Blocked || len(first.Blockers) != 1 {
+		t.Fatalf("class termination diagnostic=%#v", first)
+	}
+	if first.Blockers[0].Owner != cleanupOwnerHostLease || first.Blockers[0].Pending != 1 {
+		t.Fatalf("class termination blockers=%#v", first.Blockers)
+	}
+	for _, phase := range diagnostics.Phases[1:] {
+		if !phase.Blocked { t.Fatalf("phase %q should inherit the Host lease prerequisite", phase.Phase) }
+	}
+	first.Blockers[0].Owner = "mutated"
+	if got := ctx.CleanupDiagnostics().Phases[0].Blockers[0].Owner; got != cleanupOwnerHostLease {
+		t.Fatalf("phase snapshot mutation leaked into context: %q", got)
+	}
+}
