@@ -121,3 +121,44 @@ func TestRejectedLegacyChildPreservesAdmissionErrorAcrossPublicAPIs(t *testing.T
 		t.Fatalf("retry parent Close: %v", err)
 	}
 }
+
+
+func TestEnvironmentGetAndAssignHoldLifecycleReadLease(t *testing.T) {
+	env := NewEnvironment()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	cell := &variable{
+		name: "proxy",
+		readValue: func() (runtime.Variant, error) {
+			close(entered)
+			<-release
+			return runtime.String("value"), nil
+		},
+	}
+	if err := env.BindReference("proxy", cell); err != nil {
+		t.Fatalf("bind proxy: %v", err)
+	}
+
+	readDone := make(chan error, 1)
+	go func() {
+		_, err := env.Get("proxy")
+		readDone <- err
+	}()
+	<-entered
+	if err := env.Close(); !errors.Is(err, ErrEnvironmentClosing) {
+		t.Fatalf("Close during proxy read = %v, want ErrEnvironmentClosing", err)
+	}
+	close(release)
+	if err := <-readDone; err != nil {
+		t.Fatalf("proxy read: %v", err)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close after proxy read: %v", err)
+	}
+	if _, err := env.Get("proxy"); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("Get after Close = %v, want ErrEnvironmentClosed", err)
+	}
+	if err := env.Assign("proxy", runtime.String("next"), ast.LetAssignment); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("Assign after Close = %v, want ErrEnvironmentClosed", err)
+	}
+}
