@@ -19826,3 +19826,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `automation_owned_reference_commit_drains_pending_clone_cleanup_test.go`: a real Begin → Stage → failing StageBatch partial Clone → Commit flow checks that Commit retries the newer partial clone first, then releases the older staged owner and begin snapshots in reverse acquisition order.
 - Commits: `f2934cd1` (unified drain), `9f648e17` (snapshot sequence), `23ae57cb` / `41f5750b` / `d9e1864e` (regression test and fixture refinement).
 - GitHub Actions run `48315736478` terminated both Linux and Windows jobs before any steps were reported. No Go compiler/test output is available; validation remains unconfirmed.
+
+
+## 2026-12-09 — Stage single-value partial Clone cleanup retention
+
+- Fixed `AutomationOwnedReferenceTransaction.Stage`: if `NewAutomationOwnedValue` fails with an `AutomationCloneError` carrying a non-empty rollback cleanup scope, Stage now transfers that scope into the transaction cleanup queue and invokes the normal non-blocking retry path before returning the original clone error.
+- Previously Stage returned the wrapped Clone error directly. Unlike StageBatch, it did not enqueue a retained partial-clone cleanup obligation, so a provider's partial native reference could become unreachable from the transaction after Release failed.
+- Added `automation_owned_reference_stage_partial_clone_retry_test.go`: verifies provider failure is preserved, the partial reference's first failed Release is retried, the cleanup queue is empty after success, and no staged value is published.
+- Commits: `eeee6a88` (runtime fix), `f90ef742` (regression).
+- GitHub Actions run `48316364676` failed before reporting any job steps; Go compilation and tests remain unverified due to runner startup failure.
