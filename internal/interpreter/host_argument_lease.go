@@ -22,9 +22,9 @@ func (e *HostArgumentLeaseAcquireError) Error() string {
 	if e == nil {
 		return "<nil>"
 	}
-	message := fmt.Sprintf("acquire Host ByRef lease %q: %v", e.Key, e.Cause)
+	message := fmt.Sprintf("acquire Host ByRef lease %q: %s", e.Key, safeHostErrorMessage(e.Cause))
 	if e.CleanupError != nil {
-		message += fmt.Sprintf("; cleanup previously acquired leases: %v", e.CleanupError)
+		message += fmt.Sprintf("; cleanup previously acquired leases: %s", safeHostErrorMessage(e.CleanupError))
 	}
 	return message
 }
@@ -70,9 +70,9 @@ func (e *HostArgumentLeaseAcquirePanicError) Error() string {
 	if e == nil {
 		return "<nil>"
 	}
-	message := fmt.Sprintf("Host ByRef lease acquisition panicked for %q: %v", e.Key, e.Value)
+	message := fmt.Sprintf("Host ByRef lease acquisition panicked for %q: %s", e.Key, safeHostPanicMessage(e.Value))
 	if e.CleanupError != nil {
-		message += fmt.Sprintf("; cleanup previously acquired leases: %v", e.CleanupError)
+		message += fmt.Sprintf("; cleanup previously acquired leases: %s", safeHostErrorMessage(e.CleanupError))
 	}
 	return message
 }
@@ -197,15 +197,67 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 	return releaseAll, nil
 }
 
+// hostLeaseCallbackError snapshots callback diagnostics while preserving
+// errors.Is/errors.As traversal to the original Host error.
+type hostLeaseCallbackError struct {
+	message string
+	cause   error
+}
+
+func (e *hostLeaseCallbackError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	return e.message
+}
+
+func (e *hostLeaseCallbackError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
+
+func safeHostErrorMessage(err error) (message string) {
+	if err == nil {
+		return ""
+	}
+	defer func() {
+		if recover() != nil {
+			message = "Host callback error formatter panicked"
+		}
+	}()
+	return err.Error()
+}
+
+func safeHostPanicMessage(value any) (message string) {
+	defer func() {
+		if recover() != nil {
+			message = "Host callback panic value formatter panicked"
+		}
+	}()
+	return fmt.Sprint(value)
+}
+
 func callHostLeaseRelease(release func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("Host lease release panicked: %w", cause)
-			} else {
-				err = fmt.Errorf("Host lease release panicked: %v", recovered)
+			var cause error
+			if value, ok := recovered.(error); ok {
+				cause = value
+			}
+			err = &hostLeaseCallbackError{
+				message: "Host lease release panicked: " + safeHostPanicMessage(recovered),
+				cause: cause,
 			}
 		}
 	}()
-	return release()
+	err = release()
+	if err != nil {
+		return &hostLeaseCallbackError{
+			message: "Host lease release failed: " + safeHostErrorMessage(err),
+			cause: err,
+		}
+	}
+	return nil
 }
