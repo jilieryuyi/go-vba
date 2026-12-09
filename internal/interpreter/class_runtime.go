@@ -2431,9 +2431,14 @@ type hostArgumentStorageIdentity struct {
 
 func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
 	updated := cloneHostCallArguments(supplied)
-	if err := o.ensureAlive(); err != nil {
+	// Keep the instance alive across the entire Host call transaction, not
+	// merely the VBA procedure body. invokeBound takes a nested lease for
+	// execution; this outer lease also covers ByRef publication, rollback,
+	// recovery-queue registration, and final argument snapshot publication.
+	if err := o.beginInvocation(); err != nil {
 		return runtime.Variant{}, updated, err
 	}
+	defer o.endInvocation()
 	if procedure == nil {
 		return runtime.Variant{}, updated, ErrUnknownProcedure
 	}
