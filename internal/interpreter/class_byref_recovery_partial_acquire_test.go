@@ -10,14 +10,14 @@ import (
 )
 
 type partialAcquireRecoveryReference struct {
-	value runtime.Variant
-	acquireCalls int
-	writeCalls int
-	releaseCalls int
-	acquireFailure error
-	releaseFailures int
-	releasePanics int
-	acquirePanics int
+	value             runtime.Variant
+	acquireCalls      int
+	writeCalls        int
+	releaseCalls      int
+	acquireFailure    error
+	releaseFailures   int
+	releasePanics     int
+	acquirePanics     int
 	panicCleanupCalls int
 }
 
@@ -61,7 +61,6 @@ func (r *partialAcquireRecoveryReference) AcquireArgumentRecoveryLease() (func()
 		return nil
 	}, err
 }
-
 
 func TestByRefRecoveryAcquirePanicRequiresAdapterSelfCleanup(t *testing.T) {
 	reference := &partialAcquireRecoveryReference{
@@ -172,7 +171,6 @@ func TestByRefRecoveryRetainsCleanupFromPartialLeaseAcquisition(t *testing.T) {
 		t.Fatalf("Host value after recovery = %d, want 17", got)
 	}
 }
-
 
 func TestByRefRecoveryReleasePanicRetainsCompletedRestoreAndRetriesRelease(t *testing.T) {
 	reference := &partialAcquireRecoveryReference{
