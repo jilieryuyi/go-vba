@@ -4738,3 +4738,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `66963143`; devlog update: `f70e54a9`.
 - Contract clarified: the optional Host token-aware method receives the owner identity as context; the generic clone path remains responsible for registering the returned lease with that token. Legacy Host implementations remain supported without implementing the token-aware extension.
 - Next: inspect nested interface projection/unwrapping and partial-retain error behavior; add tests where Host acquisition returns both a non-nil lease and an error, ensuring rollback remains attached to the receiving owner.
+
+
+## 2026-12-10 — partial owner acquisition and panic-safe clone rollback
+
+- Fixed the token-aware clone branch so a non-nil lease returned alongside a retain error is registered with the receiving Owner Token before rollback. If token admission has closed and registration is rejected, the raw lease remains in the transaction for rollback and both retain/track errors are preserved.
+- Hardened clone transaction panic cleanup with an independent completion flag. `panic(nil)` can no longer bypass rollback in legacy panicnil mode.
+- Hardened `closeOwnedObjectReferencesForRollback` similarly: a Host Release panic(nil) is now a failed cleanup retained in `PendingObjectReferenceCleanup`, not a false success.
+- Added tests for token-counted partial retain rollback/retry, nested interface projection preserving the exact owner token, retain panic(nil) rollback, and rollback Release panic(nil) retry.
+- Commits: `1c3aa122`, `48c7ca85`, `56c47967`, `994b3b62`, `8fee8b44`, `3bb7736f`, `04d5c4a9`, `2d4d2afc`, `d429d008`; devlog: `8f02c12d`.
+- No local Go test/race/vet/gofmt result is claimed. Changes await a successful CI runner.
+- Next: audit the race where Environment closes Owner Token admission while a Host retain callback is in flight, and trace pending cleanup handoff into Environment/Context teardown.
