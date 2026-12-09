@@ -63,13 +63,11 @@ func TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose(t *testing.T) {
 	}
 
 	close(owner.resume)
-	var cloned Variant
 	select {
 	case got := <-result:
 		if !errors.Is(got.err, ErrObjectReferenceOwnerClosed) {
 			t.Fatalf("CloneOwnedObjectReferencesFor error = %v, want ErrObjectReferenceOwnerClosed", got.err)
 		}
-		cloned = got.value
 	case <-time.After(2 * time.Second):
 		t.Fatal("in-flight retain did not complete")
 	}
