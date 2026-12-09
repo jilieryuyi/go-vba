@@ -3793,14 +3793,14 @@ func retryTemporaryArgumentCellSafely(cell *variable) (err error) {
 	}()
 	if cell.ownsObjectReferences {
 		if closeErr := runtime.CloseOwnedObjectReferences(cell.value); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("release owned object references: %w", closeErr))
+			err = errors.Join(err, fmt.Errorf("release temporary argument %s: %w", cell.name, closeErr))
 		} else {
 			cell.value = runtime.Empty()
 			cell.ownsObjectReferences = false
 		}
 	}
 	if cleanupErr := cell.retryObjectCleanup(); cleanupErr != nil {
-		err = errors.Join(err, fmt.Errorf("retry object cleanup: %w", cleanupErr))
+		err = errors.Join(err, fmt.Errorf("retry temporary argument %s cleanup: %w", cell.name, cleanupErr))
 	}
 	completed = true
 	return err
@@ -3822,9 +3822,6 @@ func (o *classInstance) cleanupTemporaryArgumentCells(arguments []procedureArgum
 		}
 		seen[cell] = struct{}{}
 		cellErr := retryTemporaryArgumentCellSafely(cell)
-		if cellErr != nil {
-			cellErr = fmt.Errorf("temporary argument %s cleanup: %w", cell.name, cellErr)
-		}
 		if cellErr != nil {
 			result = errors.Join(result, cellErr)
 			// Different class procedures may finish concurrently. The queue is
@@ -3858,7 +3855,7 @@ func (o *classInstance) retryTemporaryArgumentCleanup() error {
 		cellErr := retryTemporaryArgumentCellSafely(cell)
 		if cellErr != nil {
 			remaining = append(remaining, cell)
-			result = errors.Join(result, fmt.Errorf("retry temporary argument %s cleanup: %w", cell.name, cellErr))
+			result = errors.Join(result, cellErr)
 		}
 	}
 	o.pendingArgumentMu.Lock()
