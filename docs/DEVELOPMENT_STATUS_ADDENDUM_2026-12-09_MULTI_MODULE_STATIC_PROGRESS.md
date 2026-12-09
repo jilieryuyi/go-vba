@@ -53,3 +53,11 @@ Date: 2026-12-09
 - Added tests for registration → ownership transfer → completion, nil registry handling, and deliberate owner-index drift.
 - Commits: `c8f055af7076ba1801c9320dd42e9e9039ebe765`, `48e1a4fdb166cf1deab12fbea1bccc9da552215d`, `0649d14ce2ac25eca5524bfc9d55371af8b0cc23`.
 - Validation is not yet confirmed by CI. Recent Actions runs fail immediately and GitHub returns empty job steps; downloading the job logs also returns BlobNotFound, so no Go test, race, vet, or Windows result can be asserted.
+
+## Follow-up — expose dependency-registry integrity in context diagnostics
+
+- Extended `CleanupDiagnostics` with `DependencyInvariantError`.
+- Every diagnostics snapshot now runs the registry's read-only `Validate()` and exposes an invariant violation alongside the pending-token snapshot. This makes ledger/index drift visible to callers without requiring access to internal registry fields.
+- Added `TestEvaluationContextCleanupDiagnosticsExposesDependencyRegistryInvariantFailure`, which deliberately corrupts the owner index and verifies the context-level diagnostics surface the invariant sentinel while preserving the token-ledger snapshot.
+- Commits: `97cd37eb5e631456cb55edc0fef1e6b6b1bf38cf`, `be8e2a133ae01d5b7ed2b734b0f922cb2bca6638`.
+- The validation field is nil for a healthy or absent registry. Validation is read-only and does not attempt automatic repair.
