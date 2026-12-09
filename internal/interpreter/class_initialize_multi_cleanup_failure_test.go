@@ -10,18 +10,50 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+var (
+	errCleanupFieldA = errors.New("field A Release failed")
+	errCleanupFieldB = errors.New("field B Release failed")
+	errCleanupStaticA = errors.New("Static A Release failed")
+	errCleanupStaticB = errors.New("Static B Release failed")
+)
+
+type multiCauseReleaseState struct {
+	attempts map[string]int
+	order []string
+	causes map[string]error
+}
+
+type multiCauseReleaseObject struct {
+	state *multiCauseReleaseState
+	name string
+}
+
+func (o *multiCauseReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &multiCauseReleaseObject{state: o.state, name: o.name}, nil
+}
+
+func (o *multiCauseReleaseObject) Close() error {
+	o.state.attempts[o.name]++
+	o.state.order = append(o.state.order, o.name)
+	if cause := o.state.causes[o.name]; cause != nil {
+		delete(o.state.causes, o.name)
+		return cause
+	}
+	return nil
+}
+
 // A constructor rollback can encounter several independent Host Release
 // failures. Every environment must still be visited, and only failed cells
 // must remain owned for the subsequent context teardown retry.
 func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	state := &selectiveReleaseState{
+	state := &multiCauseReleaseState{
 		attempts: make(map[string]int),
-		failOnce: map[string]bool{
-			"fieldA": true,
-			"fieldB": true,
-			"staticA": true,
-			"staticB": true,
+		causes: map[string]error{
+			"fieldA": errCleanupFieldA,
+			"fieldB": errCleanupFieldB,
+			"staticA": errCleanupStaticA,
+			"staticB": errCleanupStaticB,
 		},
 	}
 	sources := []struct {
@@ -34,7 +66,7 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 		{variable: "sourceStaticB", name: "staticB"},
 	}
 	for _, source := range sources {
-		if err := ctx.DeclareVariable(source.variable, runtime.ObjectValue(&selectiveReleaseObject{
+		if err := ctx.DeclareVariable(source.variable, runtime.ObjectValue(&multiCauseReleaseObject{
 			state: state,
 			name: source.name,
 		})); err != nil {
@@ -81,8 +113,15 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 	if !errors.Is(constructionErr, ErrClassInitializeFailed) {
 		t.Fatalf("construction error = %v, want ErrClassInitializeFailed", constructionErr)
 	}
-	if !errors.Is(constructionErr, errSelectiveRelease) {
-		t.Fatalf("construction error = %v, want aggregated Host Release failures", constructionErr)
+	for name, cause := range map[string]error{
+		"fieldA": errCleanupFieldA,
+		"fieldB": errCleanupFieldB,
+		"staticA": errCleanupStaticA,
+		"staticB": errCleanupStaticB,
+	} {
+		if !errors.Is(constructionErr, cause) {
+			t.Errorf("construction error = %v, want errors.Is for %s cause", constructionErr, name)
+		}
 	}
 	if got, want := state.order, []string{"staticB", "staticA", "fieldB", "fieldA"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("rollback cleanup order = %v, want %v", got, want)
