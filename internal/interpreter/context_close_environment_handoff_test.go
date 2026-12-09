@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -64,7 +65,7 @@ func TestEvaluationContextCloseStaticEnvironmentHandoffRetainsModuleAndRootAcros
 	ctx.modules["staticleasehandoff"] = module
 
 	firstErr := ctx.Close()
-	if firstErr == nil || !stringsContains(firstErr.Error(), "cleanup obligations were registered during context teardown") {
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup obligations were registered during context teardown") {
 		t.Fatalf("first Close error = %v, want retained teardown after Static callback handoff", firstErr)
 	}
 	if state.closeCalls != 1 || state.handoffCalls != 1 || state.leaseAttempts != 0 {
@@ -136,15 +137,3 @@ func TestEvaluationContextCloseModuleVariableHandoffRetainsRootAcrossLeaseRetry(
 	}
 }
 
-func stringsContains(value, fragment string) bool {
-	return len(fragment) == 0 || (len(value) >= len(fragment) && containsSubstring(value, fragment))
-}
-
-func containsSubstring(value, fragment string) bool {
-	for i := 0; i+len(fragment) <= len(value); i++ {
-		if value[i:i+len(fragment)] == fragment {
-			return true
-		}
-	}
-	return false
-}
