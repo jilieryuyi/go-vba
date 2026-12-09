@@ -54,6 +54,10 @@ func (r *partialAcquireRecoveryReference) AcquireArgumentRecoveryLease() (func()
 	r.acquireFailure = nil
 	return func() error {
 		r.releaseCalls++
+		if r.releasePanics > 0 {
+			r.releasePanics--
+			panic("partial recovery lease release panic")
+		}
 		if r.releaseFailures > 0 {
 			r.releaseFailures--
 			return errors.New("partial lease release failed")
@@ -217,5 +221,59 @@ func TestByRefRecoveryReleasePanicRetainsCompletedRestoreAndRetriesRelease(t *te
 	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 2 {
 		t.Fatalf("final acquire/write/release = %d/%d/%d, want 1/1/2",
 			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+}
+
+
+func TestByRefRecoveryPartialLeaseReleasePanicRetainsCleanupOnlyObligation(t *testing.T) {
+	acquireFailure := errors.New("partial lease acquisition failed")
+	reference := &partialAcquireRecoveryReference{
+		value: runtime.Long(99),
+		acquireFailure: acquireFailure,
+		releasePanics: 1,
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "PartialRecoveryLeaseReleasePanic"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1,
+			argumentIndex: 0,
+			reference: reference,
+			original: runtime.Long(17),
+			status: HostByRefCompensationPending,
+			failureKind: HostByRefCompensationFailureWriteError,
+			recoveryLease: reference,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	if err := instance.RetryHostByRefCompensationTask(1); !errors.Is(err, acquireFailure) {
+		t.Fatalf("initial retry error = %v, want partial acquisition error", err)
+	}
+	if err := instance.RetryHostByRefCompensationTask(1); err == nil || !strings.Contains(err.Error(), "release panicked") {
+		t.Fatalf("partial lease cleanup error = %v, want recovered release panic", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].Status != HostByRefCompensationFailed ||
+		tasks[0].FailureKind != HostByRefCompensationFailureReleaseError ||
+		!tasks[0].RecoveryLeaseHeld || tasks[0].RestoreCompleted {
+		t.Fatalf("task after partial release panic = %+v, want cleanup-only lease retained", tasks)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 0 || reference.releaseCalls != 1 {
+		t.Fatalf("after partial release panic acquire/write/release = %d/%d/%d, want 1/0/1",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+
+	if err := instance.RetryHostByRefCompensationTask(1); err != nil {
+		t.Fatalf("retry after partial release panic: %v", err)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending tasks after cleanup = %d, want 0", got)
+	}
+	if reference.acquireCalls != 2 || reference.writeCalls != 1 || reference.releaseCalls != 3 {
+		t.Fatalf("final acquire/write/release = %d/%d/%d, want 2/1/3",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+	if got, _ := reference.value.Int64(); got != 17 {
+		t.Fatalf("Host value after recovery = %d, want 17", got)
 	}
 }
