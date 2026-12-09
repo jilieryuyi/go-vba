@@ -189,3 +189,14 @@ Commits: `82fb243` (negative tests), `fac9b90` (cross-Registry ID collision), `f
 Validation: no local Go test execution is available. The latest commit has no associated push Actions run in the GitHub response; earlier runs on `4754eb6` and `82fb243` failed on both Linux and Windows but exposed empty job step lists, so their failure reason remains unknown. Do not treat these results as source-level test evidence.
 
 Next: inventory Environment parent chains as explicit retained scopes, and trace the close/reset paths that clear `Variables`, `rootVariables`, module Variables, and Static maps. Add tests proving that failed closes retain the correct slot and successful retries remove it without losing aliases.
+
+
+### Lexical parent Environment inventory — 2026-12-10
+
+CleanupDiagnostics now traverses the immutable lexical parent chain of every directly registered Environment slot. Ancestors are emitted as `environment-parent` entries, named with their originating slot and depth (for example `context-variables:current/parent[2]`). AliasCount includes these discovered parent references, so a project root Environment can be recognized both as an explicit root slot and as an ancestor of a nested active scope. The traversal does not invent cleanup queue ownership and does not register new tokens.
+
+`TestCleanupDiagnosticsInventoriesLexicalParentChain` builds root -> middle -> leaf, assigns leaf as the active Context Variables Environment and root as project root, then verifies both parent depths and alias counts.
+
+Commits: `17afe44` (parent inventory), `31bf2ea` (parent-chain regression test). No push Actions run are associated with the latest commit in the current GitHub response. No local Go test/gofmt/race/vet execution is available; implementation remains unverified.
+
+Next: trace the actual teardown/reset code for active and root Variables plus module Static/Variables slots, then add lifecycle tests proving that a failed Environment.Close retains the correct slot and a successful retry removes it without dropping other aliases.
