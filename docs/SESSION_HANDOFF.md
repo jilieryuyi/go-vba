@@ -1,3 +1,10 @@
+## CI follow-up — class lease acquire-panic regression
+
+- Test commit `c74b066e` triggered workflow `48290074198`; both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` concluded failure.
+- Job records expose `steps: null` and `logs_url: null`; direct log retrieval for both jobs returned `BlobNotFound`. No source-level diagnosis is possible from this run.
+- Do not infer a test failure or claim success. Local Go tests have not been run. Obtain actionable runner output before changing implementation based on CI.
+- Latest code change remains the class-specific retained-cleanup regression; next work is validation, then shared transaction orchestration refactoring.
+
 ## 2026-12-09 — Class-member acquire-panic cleanup regression
 
 - Added `TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics` in `internal/interpreter/class_runtime_test.go`, commit `c74b066e`.
