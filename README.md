@@ -357,6 +357,7 @@ Every implementation task should have an ID from the development plan. A change 
 
 | Work item | Scope | Plan |
 |---|---|---|
+| [Context.Close concurrent admission stress](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_ADMISSION_STRESS.md) | 32-contender single-owner regression and atomic completion publication checks | — |
 | [Staging Store writer lease](host_argument_transaction_staging_writer_lease.go) | Per-directory cross-process mutation exclusion and verified stale-marker cleanup | — |
 | [Staging cross-store crash test](host_argument_transaction_staging_cross_store_crash_test.go) | Verifies payload persistence before CommitDecided without unsafe recovery publication | — |
 | [Staging persistence crash matrix](host_argument_transaction_staging_crash_boundaries_test.go) | Subprocess crash tests across temp-write, sync, publish, and directory-sync boundaries | — |
