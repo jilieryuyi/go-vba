@@ -805,6 +805,9 @@ func (c *EvaluationContext) Close() error {
 	pendingEnumerators := c.pendingEnumeratorCleanup
 	c.pendingEnumeratorCleanup = nil
 	remainingEnumerators, cleanupErr := drainContextCleanupBatch(pendingEnumerators, func(entry trackedCleanupObligation) error {
+		if entry.token != nil && !entry.token.CanComplete() {
+			return fmt.Errorf("%w: For Each enumerator token %d still has dependent cleanup obligations", ErrCleanupDependencyBlocked, entry.token.ID())
+		}
 		if entry.cleanup == nil {
 			if entry.token != nil {
 				entry.token.Complete()
