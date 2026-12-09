@@ -19853,3 +19853,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added direct and nested SAFEARRAY regression cases in `automation_value_typed_nil_owned_reference_test.go`.
 - Commits: `e5f067a1` (initial guard), `06f2787a` (regression tests), `f69393c4` (cover all nilable dynamic kinds).
 - The regression source is present on main; execution is pending CI. Earlier workflow startup failures had no job steps and do not establish a test result.
+
+
+## 2026-12-09 — Enforce independent Automation clone ownership
+
+- Clone providers are now rejected when they return a typed-nil clone with no error. The error path also avoids adding typed-nil partial results to the rollback queue.
+- A provider returning the exact source wrapper as its “clone” is rejected. The clone contract requires a distinct wrapper owning an independent native reference; treating the source as newly acquired could otherwise release the caller's existing reference during rollback or later close.
+- Centralized nil-interface detection across nilable Go kinds and reused it for source wrappers, clone results, and pointer-backed identity keys.
+- Added `automation_value_clone_ownership_contract_test.go` for typed-nil clone results and source-wrapper reuse.
+- Commits: `10adfd8b`, `1231bf6b`, `c0a648bc`.
+- Tests are committed but not yet executed. Recent Actions jobs still fail before runner allocation (empty step lists); no Go test result is available.
