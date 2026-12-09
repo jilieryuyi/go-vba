@@ -162,14 +162,23 @@ func (v *variable) currentDispatchRevision() (uint64, error) {
 // parameter cell. A cell whose assignValue initiated the write has already
 // advanced its revision; every other alias must advance its own revision when
 // its observable snapshot changes.
-func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevision bool) {
+func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevision bool) error {
 	if v == nil {
-		return
+		return nil
+	}
+	// Alias publication mutates a retained parameter cell even though it does
+	// not invoke the Host callback itself. Keep it behind the same Context
+	// lifetime boundary as ordinary reads and writes.
+	if v.proxyContext != nil {
+		if err := v.proxyContext.ensureOpen(); err != nil {
+			return err
+		}
 	}
 	v.value = value.Clone()
 	if advanceRevision {
 		v.revisionCounter().Add(1)
 	}
+	return nil
 }
 
 // currentDispatchSnapshot reads a proxy value and its revision as one
