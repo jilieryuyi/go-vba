@@ -7517,3 +7517,12 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [x] Add regression tests for Lookup, Resolve, and registry Get hostile errors/panics.
 - [ ] Diagnose Actions failures (job metadata is missing steps/logs; artifact list is empty).
 - [ ] Execute gofmt, focused tests, full tests, race detector, vet, and Windows Automation in an environment with a real Go toolchain.
+
+## 2026-12-09 — public Host reference callback error handling
+
+- [x] Snapshot hostile returned errors from scalar Host reference Read and Write.
+- [x] Snapshot hostile returned errors from scalar versioned ReadWithVersion and CompareAndWrite.
+- [x] Snapshot hostile returned errors from array metadata and versioned array snapshot/CompareAndWriteArray.
+- [x] Preserve error causes and sentinel matching through Unwrap.
+- [x] Keep panic handling for potentially mutating writes in the interpreter's existing compensation path; do not disguise uncertain writes as definite failures.
+- [ ] Diagnose GitHub Actions job startup/runtime failures and obtain a functioning local Go toolchain for gofmt, focused tests, full tests, race, vet, and Windows Automation.
