@@ -26,3 +26,23 @@ go vet ./...
 ## Next
 
 Continue with ownership integration rather than expanding counters: verify that Environment.Close retries pending handles retained by owned Variable cells discovered through the values map, and that the same handle is not retried twice when it is also present in the Environment-level retained set. Preserve the existing ownership rules; do not treat diagnostic visibility as permission to take ownership or release resources from a non-owning alias.
+
+
+## Ownership follow-up
+
+Extended `environment_reentrant_clone_cleanup_test.go` with
+`TestEnvironmentCloseDeduplicatesCloneCleanupSharedWithOwnedVariable`.
+
+The regression deliberately places the same pending cleanup handle in both
+the owning Variable cell and the Environment-level queue. Environment.Close
+must drain the Variable-owned obligation first; the Environment-level pass
+must then observe the already-completed handle and remove its retained marker
+without invoking Host cleanup a second time. The expected Host callback count
+is exactly two overall: the initial failed rollback plus one successful retry.
+
+The test commit sequence is:
+- `09fc396fe46deaf79580e04c4e0188191c169b14` (initial assertion draft)
+- `afe1a0a4f4cbd3f959f26fd388d8063eb770917a` (corrected to assert the extracted pending handle)
+
+No local execution or passing CI result is claimed. Run the focused Environment
+cleanup tests and race suite before treating the regression as verified.
