@@ -58,3 +58,20 @@ Commit:
 - `873900880752f92a97308f8004d1ba2dc7aa4a87` — verify StageBatch failure atomicity.
 
 No local Go test execution is claimed. Run the focused StageBatch tests repeatedly and under the race detector, then run the full suite.
+
+ 
+## Overlapping StageBatch operations
+
+Added `TestAutomationOwnedReferenceCommitWaitsForEveryConcurrentStageBatch` to cover the multi-operation admission boundary rather than only a single blocked batch:
+
+- Starts two StageBatch calls against separate cells and blocks both candidate clones.
+- Releases the first batch and waits for it to publish while the second remains in flight.
+- Verifies Commit is still rejected and LifecycleStatus remains active/incomplete.
+- Releases the second batch, then verifies Commit succeeds and cleanup is complete.
+
+This protects the counter semantics when StageBatch calls overlap: Commit must wait for the entire active-stage set to drain, not merely observe that one batch completed.
+
+Commit:
+- `61fadbd45bb9c0186b597a8dd586845ae87eda27` — cover overlapping StageBatch admission.
+
+Validation remains pending; no local Go test or race-detector result is claimed.
