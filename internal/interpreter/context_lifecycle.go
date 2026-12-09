@@ -22,7 +22,7 @@ var ErrClassInstanceCleanupPending = errors.New("VBA class instance cleanup rema
 // ensureOpen prevents a context from being reused once teardown has started.
 // Close remains callable while closing so failed releases can be retried.
 func (c *EvaluationContext) ensureOpen() error {
-	if c == nil || c.closed || (c.closingState.Load() && c.teardownDepth.Load() == 0) {
+	if c == nil || c.closedState.Load() || (c.closingState.Load() && c.teardownDepth.Load() == 0) {
 		return ErrEvaluationContextClosed
 	}
 	return nil
@@ -276,7 +276,7 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	if c == nil || cleanup == nil {
 		return fmt.Errorf("%w: context and cleanup callback are required", ErrEvaluationContextClosed)
 	}
-	if c.closed {
+	if c.closedState.Load() {
 		return ErrEvaluationContextClosed
 	}
 	if c.closeActive {
@@ -453,7 +453,7 @@ func (c *EvaluationContext) HostByRefRecoveryStats() HostByRefContextRecoverySta
 // while Close itself is active. Every instance is attempted in registration
 // order and all failures are returned together.
 func (c *EvaluationContext) RetryHostByRefCompensations() error {
-	if c == nil || c.closed {
+	if c == nil || c.closedState.Load() {
 		return ErrEvaluationContextClosed
 	}
 	if c.closeActive {
@@ -667,7 +667,7 @@ func (c *EvaluationContext) hasPendingCleanupBeforeLValue() bool {
 // while resources whose cleanup failed remain attached for a later retry.
 // A context must not be closed while one of its procedures or statements runs.
 func (c *EvaluationContext) Close() error {
-	if c == nil || c.closed {
+	if c == nil || c.closedState.Load() {
 		return nil
 	}
 	if c.closeActive {
@@ -1180,6 +1180,7 @@ func (c *EvaluationContext) Close() error {
 	c.proxyRevisionMu.Unlock()
 
 	c.closed = true
+	c.closedState.Store(true)
 	c.closing = false
 	c.closingState.Store(false)
 	return nil
