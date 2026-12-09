@@ -7889,3 +7889,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Audit context-owned event subscription cleanup ownership and retry semantics.
 - [ ] Audit Enumerator.Close behavior across normal completion, Resume, Resume Next, Exit For, and Context.Close.
 - [ ] Validate focused/full tests, race detector, vet, and Windows Automation with actionable runner logs.
+
+
+## 2026-12-10 — Context-owned external Event subscriptions
+- [x] Track successful external EventSource subscriptions in EvaluationContext.
+- [x] Automatically unsubscribe Context-owned external subscriptions before Class_Terminate and object-graph teardown.
+- [x] Keep failed unsubscriptions registered and retry them on a later Close call.
+- [x] Transfer failed rollback obligations from partially successful SubscribeEvent calls into Context ownership.
+- [x] Cover automatic unsubscribe, idempotent Close, transient unsubscribe panic retry, and partial-registration rollback retry.
+- [ ] Validate focused/full tests, race detector, vet, and Windows Automation with actionable runner logs.
