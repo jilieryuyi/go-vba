@@ -3554,3 +3554,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Strengthened `externalObjectIdentityKey`: adapter-supplied identity strings are now scoped by concrete Go receiver type. This avoids accidental aliasing when independent adapters reuse a short/local key such as `default` or `1`.
 - Added `TestExternalPropertyReferenceIdentityScopesAdapterKeyByConcreteType`: same concrete type + same key groups; different concrete types + same key remain independent.
 - Implementation: `2d2276950dbff32dc7c38375aec999a2bb686e34`; regression test: `cc388fb5ac83192be02b61731934376ff1629a43`.
+
+
+## P10 — Procedure-frame cleanup token identity across retries (2026-12-09)
+
+- Added `internal/interpreter/procedure_frame_cleanup_token_identity_test.go`.
+- The regression captures the Environment cleanup token at the point a failed procedure activation is handed to `EvaluationContext`.
+- First `Close()` injects a transient object Release failure. The test requires the same token pointer and monotonic ID to survive the handoff from `context:procedure-frame` to `context:environment-retry`, and verifies the detached diagnostic snapshot reports that same ID under the retry owner.
+- The second `Close()` must finish the original frame cleanup, clear the Environment's token reference, drain the registry, and close the context.
+- Commit: `d588164eb4d49b81203ea909f2fde9dcac1fa563`.
+- This is regression coverage only; no runtime behavior changed. Local Go execution is unavailable in this session. CI has recently returned failed jobs without usable step summaries, so this test remains unverified until a runner provides actionable output.
+- Next: extend the queue-to-token audit to remaining cleanup owners and verify that each retry queue preserves the same token identity across detached-batch reentrancy, not only Environment-backed frame cleanup.
