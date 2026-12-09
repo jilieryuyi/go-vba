@@ -216,3 +216,59 @@ func TestConcurrentClassRegistrationWithIdentityDoesNotMutateContextIdentity(t *
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestClassDefinitionIdentityLookupSynchronizesWithRegistration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	const registrations = 64
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	var failures []error
+	var failureMu sync.Mutex
+
+	group.Add(1)
+	go func() {
+		defer group.Done()
+		<-start
+		for i := 0; i < registrations; i++ {
+			name := fmt.Sprintf("LookupClass%02d", i)
+			identity := fmt.Sprintf("LookupProject%02d", i)
+			if err := ctx.RegisterClassModuleWithIdentity(identity, &ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+				failureMu.Lock()
+				failures = append(failures, err)
+				failureMu.Unlock()
+				return
+			}
+		}
+	}()
+
+	for worker := 0; worker < 6; worker++ {
+		group.Add(1)
+		go func(worker int) {
+			defer group.Done()
+			<-start
+			for i := 0; i < registrations*4; i++ {
+				index := (i + worker) % registrations
+				name := fmt.Sprintf("LookupClass%02d", index)
+				identity := fmt.Sprintf("LookupProject%02d", index)
+				_, _ = ctx.ClassDefinitionByIdentity(identity, name)
+			}
+		}(worker)
+	}
+	close(start)
+	group.Wait()
+
+	if len(failures) != 0 {
+		t.Fatalf("concurrent class registration failed: %v", failures)
+	}
+	for i := 0; i < registrations; i++ {
+		name := fmt.Sprintf("LookupClass%02d", i)
+		identity := fmt.Sprintf("LookupProject%02d", i)
+		if _, ok := ctx.ClassDefinitionByIdentity(identity, name); !ok {
+			t.Errorf("missing registered class %s.%s", identity, name)
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
