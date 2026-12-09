@@ -196,3 +196,119 @@ func TestHostByRefCompensationRetainsClassInvocationLease(t *testing.T) {
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+type sharedIdentityHostByRefState struct {
+	value runtime.Variant
+	reads int
+	writes int
+	commitErr error
+	rollbackErr error
+}
+
+type sharedIdentityHostByRefReference struct {
+	state *sharedIdentityHostByRefState
+}
+
+func (r *sharedIdentityHostByRefReference) ArgumentReferenceIdentity() string {
+	return "shared-class-host-cell"
+}
+
+func (r *sharedIdentityHostByRefReference) Read() (runtime.Variant, error) {
+	r.state.reads++
+	return r.state.value.Clone(), nil
+}
+
+func (r *sharedIdentityHostByRefReference) Write(value runtime.Variant) error {
+	r.state.writes++
+	switch r.state.writes {
+	case 1:
+		// Model a Host callback that publishes the value but reports an
+		// uncertain failure. The interpreter must still attempt compensation.
+		r.state.value = value.Clone()
+		return r.state.commitErr
+	case 2:
+		// The immediate restore fails, leaving one durable recovery task.
+		return r.state.rollbackErr
+	default:
+		r.state.value = value.Clone()
+		return nil
+	}
+}
+
+func TestClassHostByRefDuplicateAliasesRetainOneRetryableRecovery(t *testing.T) {
+	commitErr := errors.New("shared Host publication outcome uncertain")
+	rollbackErr := errors.New("shared Host compensation temporarily unavailable")
+	state := &sharedIdentityHostByRefState{
+		value: runtime.Long(40), commitErr: commitErr, rollbackErr: rollbackErr,
+	}
+	// These are distinct adapter wrappers over one physical Host location.
+	first := &sharedIdentityHostByRefReference{state: state}
+	second := &sharedIdentityHostByRefReference{state: state}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "MutateAliasedHostArguments",
+		Parameters: []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		},
+		Body: parseStatementsForContext("first = first + 1\nsecond = second + 10"),
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{
+			module: &ast.Module{Name: "ClassHostByRefSharedIdentity"},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				normalizeIdentifier(procedure.Name): {procedure},
+			},
+		},
+		fields: NewEnvironment(),
+	}
+
+	_, _, err := instance.invokeNamedProcedure(procedure, []HostCallArgument{
+		{Name: "first", Value: runtime.Long(40), Reference: first},
+		{Name: "second", Value: runtime.Long(40), Reference: second},
+	})
+	if !errors.Is(err, commitErr) || !errors.Is(err, rollbackErr) {
+		t.Fatalf("write-back error = %v, want both commit and compensation causes", err)
+	}
+	var writebackErr *HostByRefWritebackError
+	if !errors.As(err, &writebackErr) {
+		t.Fatalf("write-back error type = %T, want *HostByRefWritebackError", err)
+	}
+	if writebackErr.PendingCompensations != 1 {
+		t.Fatalf("pending compensations = %d, want one shared-identity recovery task", writebackErr.PendingCompensations)
+	}
+	if state.reads != 1 {
+		t.Fatalf("Host reads = %d, want one snapshot for both aliases", state.reads)
+	}
+	if state.writes != 2 {
+		t.Fatalf("Host writes after failed publication = %d, want commit plus one compensation", state.writes)
+	}
+	if got, _ := state.value.Int64(); got != 51 {
+		t.Fatalf("Host value after uncertain publication and failed compensation = %d, want 51", got)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].ArgumentIndex != 1 || tasks[0].Status != HostByRefCompensationPending {
+		t.Fatalf("shared-identity recovery tasks = %+v, want one pending task for the canonical first argument", tasks)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry shared-identity compensation: %v", err)
+	}
+	if state.writes != 3 {
+		t.Fatalf("Host writes after recovery retry = %d, want exactly one additional restore", state.writes)
+	}
+	if got, _ := state.value.Int64(); got != 40 {
+		t.Fatalf("Host value after recovery retry = %d, want original value 40", got)
+	}
+	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
+		t.Fatalf("pending recoveries after successful retry = %d, want 0", pending)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("dispose class instance: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
