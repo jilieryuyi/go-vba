@@ -19617,3 +19617,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - GitHub Actions push run `48303863260` initially failed in both Go 1.23 jobs. The jobs API returned `steps=null` and `logs_url=null`, so there is still no compiler/test diagnostic and the failure cause is unknown. No local Go toolchain execution is available; do not claim gofmt, tests, race, or vet passed.
 - Triggered a retry of the failed jobs. At the time of this handoff, run `48303863260` had returned to `queued`; no retry result is yet available.
 - No runtime source change is claimed in this batch. The next code task remains an end-to-end regression combining an active Class Host ByRef invocation/lease with `EvaluationContext.Close` teardown, verifying that close remains retryable until writeback and lease cleanup handoff finish. Preserve the documented serialized lifecycle API contract; do not claim arbitrary concurrent context teardown is race-safe.
+
+
+## 2026-12-09 — Class Host invocation Close / Host lease cleanup retry integration
+
+- Added `internal/interpreter/class_host_close_integration_test.go` with `TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry`.
+- The Host ByRef reference requests `EvaluationContext.Close` from its own Read callback while the Class invocation is active. The test asserts the existing `ErrClassInstanceCleanupPending` and `ErrClassInstanceInvocationsInProgress` causes and confirms the context remains in retryable closing state without disposing the instance.
+- The VBA procedure then completes its staged ByRef writeback. Its Host argument lease release is injected to fail once; the failure must be returned as `HostArgumentLeaseReleaseError` and retained in the context cleanup queue. A subsequent Close retries the exact release, drains the queue, disposes the class instance, and closes the context.
+- Commits: `b60e92f` (initial integration regression), `b6bfdfc` (assert exact release failure cause), `fef1030` (assert deferred Close state and sentinels).
+- Actions run `48304812725` failed both Go 1.23 Linux and Windows Automation jobs. Job metadata again has `steps=null`, `logs_url=null`; log downloads are unavailable. No local Go toolchain execution is claimed. The test is committed but not yet verified by a successful runner.
+- Next: obtain actionable CI logs / a working Go 1.23 runner; if the test passes, proceed to Host lease acquisition/partial-acquisition rollback plus Class invocation teardown handoff, then run full tests, race, vet, and Windows Automation.
