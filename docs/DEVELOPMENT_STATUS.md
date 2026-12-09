@@ -1,3 +1,11 @@
+## 2026-12-09 — Class Member Lease release error propagation
+
+- Changed `classInstance.invokeNamedProcedure` to use named return values so its deferred Host Lease release can join cleanup failures into the invocation's returned error instead of silently retaining cleanup only.
+- A failed release is still retained in the owning EvaluationContext for retry. The returned `HostArgumentLeaseReleaseError` now exposes the release failure through `errors.Is/errors.As` and records whether the Host write-back phase completed.
+- Added `TestHostClassInvocationSurfacesLeaseReleaseFailure`: verifies a successful ByRef mutation remains committed, the release error is returned with `WritesCommitted=true`, and `Context.Close` retries the retained release.
+- Commits: `d33d82ee`, `d1d958bc`, `fa9e4aec`, `cf62f8e8`.
+- CI status for this newest batch is not yet available. Earlier workflow runs returned failed jobs with no step/log data; local tests have not been run. No pass is claimed.
+
 ## 2026-12-09 — Shared Host lease acquisition ownership
 
 - Added `acquireHostArgumentLeasesForContext` as the common EvaluationContext boundary for Host ByRef lease acquisition.
