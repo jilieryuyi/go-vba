@@ -2,6 +2,8 @@ package interpreter
 
 import (
 	"errors"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -275,5 +277,99 @@ func TestEnvironmentCloseRejectsReentrantCloseFromHostRelease(t *testing.T) {
 	}
 	if err := environment.Close(); err != nil {
 		t.Fatalf("idempotent Environment.Close after completion: %v", err)
+	}
+}
+
+
+type blockingEnvironmentReleaseObject struct {
+	entered chan struct{}
+	release chan struct{}
+	calls   atomic.Int32
+	once    sync.Once
+}
+
+func (o *blockingEnvironmentReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return o, nil
+}
+
+func (o *blockingEnvironmentReleaseObject) Close() error {
+	o.calls.Add(1)
+	o.once.Do(func() { close(o.entered) })
+	<-o.release
+	return nil
+}
+
+func TestEnvironmentConcurrentCloseRejectsSecondTeardown(t *testing.T) {
+	environment := NewEnvironment()
+	object := &blockingEnvironmentReleaseObject{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	if err := environment.Declare("blocking", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("Declare blocking object: %v", err)
+	}
+
+	firstResult := make(chan error, 1)
+	go func() { firstResult <- environment.Close() }()
+	<-object.entered
+
+	secondResult := make(chan error, 1)
+	go func() { secondResult <- environment.Close() }()
+	if err := <-secondResult; !errors.Is(err, ErrEnvironmentClosing) {
+		t.Fatalf("second concurrent Close = %v, want ErrEnvironmentClosing", err)
+	}
+	if environment.closeComplete.Load() {
+		t.Fatal("Environment published completion while the first Release callback was blocked")
+	}
+
+	close(object.release)
+	if err := <-firstResult; err != nil {
+		t.Fatalf("first concurrent Close: %v", err)
+	}
+	if got := object.calls.Load(); got != 1 {
+		t.Fatalf("Host Release calls = %d, want exactly 1", got)
+	}
+	if !environment.closeComplete.Load() {
+		t.Fatal("first Close did not publish completion")
+	}
+}
+
+func TestEnvironmentParentCloseWaitsWhileChildReleaseIsInFlight(t *testing.T) {
+	parent := NewEnvironment()
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child Environment: %v", err)
+	}
+	object := &blockingEnvironmentReleaseObject{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	if err := child.Declare("blocking", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("Declare child object: %v", err)
+	}
+
+	childResult := make(chan error, 1)
+	go func() { childResult <- child.Close() }()
+	<-object.entered
+
+	if err := parent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("parent Close during child Release = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if parent.closeComplete.Load() {
+		t.Fatal("parent published completion while child Release was in flight")
+	}
+
+	close(object.release)
+	if err := <-childResult; err != nil {
+		t.Fatalf("child Close: %v", err)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("retry parent Close after child completion: %v", err)
+	}
+	if got := object.calls.Load(); got != 1 {
+		t.Fatalf("child Host Release calls = %d, want exactly 1", got)
+	}
+	if !child.closeComplete.Load() || !parent.closeComplete.Load() {
+		t.Fatal("parent/child hierarchy did not complete after Release")
 	}
 }
