@@ -1,3 +1,11 @@
+## 2026-12-10 — CI failure classified as runner provisioning failure
+
+- Inspected the raw Actions jobs endpoint for both failed attempts: `48433820757` (rerun attempt 2) and `48434123284` (attempt 1).
+- In both runs, Linux and Windows jobs started and failed within approximately 3–4 seconds, with `steps: []`, `runner_id: 0`, and an empty runner name. No workflow step ran. This is strong evidence of a GitHub Actions runner allocation/provisioning failure, not a Go compile/test failure.
+- The missing job logs and zero artifacts are consistent with failure before runner execution. Do not interpret these runs as evidence that the new test is broken or that it passes.
+- Reran failed jobs for `48434123284`; attempt 2 is currently queued. Check the new attempt for non-empty steps and an assigned runner before drawing conclusions.
+- Once a runner executes, inspect diagnostics and then continue with the Environment Declare/Assign ownership transaction matrix. Local Go tests have still not been run in this session.
+
 ## 2026-12-10 — Fresh CI remains failing; diagnostics unavailable
 
 - Fresh push run `48434123284` for `43ec193` also completed with failure on both Linux Test and Windows native Automation jobs.
