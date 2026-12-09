@@ -410,7 +410,9 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) BeginOperation(
 		ProcedureName: operation.ProcedureName,
 		Metadata: append([]byte(nil), operation.Metadata...),
 	}
-	transaction, err := coordinator.BeginOperation(ctx, domain, publicOperation, publicLocations)
+	transaction, err := callPublicHostTransactionResult("BeginOperation", func() (HostArgumentTransaction, error) {
+		return coordinator.BeginOperation(ctx, domain, publicOperation, publicLocations)
+	}, nil)
 	if isNilInterface(transaction) {
 		if err != nil {
 			return nil, err
@@ -433,7 +435,9 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) Begin(ctx context.Cont
 		}
 		publicLocations[i] = converted
 	}
-	transaction, err := c.coordinator.Begin(ctx, domain, publicLocations)
+	transaction, err := callPublicHostTransactionResult("Begin", func() (HostArgumentTransaction, error) {
+		return c.coordinator.Begin(ctx, domain, publicLocations)
+	}, nil)
 	if isNilInterface(transaction) {
 		if err != nil {
 			return nil, err
@@ -455,7 +459,9 @@ type publicHostArgumentTransactionAdapter struct {
 }
 
 func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
-	value, err := t.transaction.Read(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
+	value, err := callPublicHostTransactionResult("Read", func() (Value, error) {
+		return t.transaction.Read(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
+	}, Value{})
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -463,13 +469,21 @@ func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, locatio
 }
 
 func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
-	return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()})
+	return callPublicHostTransactionCallback("Stage", func() error {
+		return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()})
+	})
 }
 
 func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
 	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
 	if !ok { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
-	value, metadata, err := arrayTransaction.ReadArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
+	var value Value
+	var metadata HostArrayArgumentMetadata
+	err := callPublicHostTransactionCallback("ReadArray", func() error {
+		var callbackErr error
+		value, metadata, callbackErr = arrayTransaction.ReadArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
+		return callbackErr
+	})
 	if err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
 	converted := metadata.toRuntime()
 	if err := converted.Validate(); err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
@@ -481,12 +495,15 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	if !ok { return fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
 	converted := metadata.Clone()
 	if err := converted.Validate(); err != nil { return err }
-	return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(converted))
+	return callPublicHostTransactionCallback("StageArray", func() error {
+		return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(converted))
+	})
 }
 
-func callPublicHostTransactionCallback(name string, callback func() error) (err error) {
+func callPublicHostTransactionResult[T any](name string, callback func() (T, error), zero T) (value T, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
+			value = zero
 			var cause error
 			if hostErr, ok := recovered.(error); ok {
 				cause = hostErr
@@ -502,15 +519,26 @@ func callPublicHostTransactionCallback(name string, callback func() error) (err 
 		}
 	}()
 	if callback == nil {
-		return fmt.Errorf("%w: nil Host transaction %s callback", ErrInvalidHostArgumentTransaction, name)
+		return zero, fmt.Errorf("%w: nil Host transaction %s callback", ErrInvalidHostArgumentTransaction, name)
 	}
-	if callbackErr := callback(); callbackErr != nil {
-		return &publicHostCallbackError{
+	value, callbackErr := callback()
+	if callbackErr != nil {
+		return value, &publicHostCallbackError{
 			message: "Host transaction " + name + " callback failed: " + safePublicHostErrorMessage(callbackErr),
 			cause: callbackErr,
 		}
 	}
-	return nil
+	return value, nil
+}
+
+func callPublicHostTransactionCallback(name string, callback func() error) error {
+	_, err := callPublicHostTransactionResult(name, func() (struct{}, error) {
+		if callback == nil {
+			return struct{}{}, fmt.Errorf("%w: nil Host transaction %s callback", ErrInvalidHostArgumentTransaction, name)
+		}
+		return struct{}{}, callback()
+	}, struct{}{})
+	return err
 }
 
 func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error {
