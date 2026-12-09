@@ -5215,6 +5215,19 @@ func (c *EvaluationContext) executeForEachWithGoSubCursor(statement *ast.ForEach
 		}
 		enumerator, enumErr := provider.VBAForEach()
 		if enumErr != nil {
+			// A provider may fail after allocating its cursor and return both
+			// the partial enumerator and an error. Roll back that acquisition
+			// immediately; if release fails, transfer the obligation to the
+			// Context so Close can retry it.
+			if enumerator != nil {
+				if closer, ok := enumerator.(runtime.EnumeratorCloser); ok {
+					cleanup := func() error { return retryContextCleanup(closer.Close) }
+					if cleanupErr := cleanup(); cleanupErr != nil {
+						c.retainPendingEnumeratorCleanup(cleanup)
+						enumErr = errors.Join(enumErr, fmt.Errorf("rollback partially created For Each enumerator: %w", cleanupErr))
+					}
+				}
+			}
 			return enumErr
 		}
 		if enumerator == nil {
