@@ -7898,3 +7898,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Transfer failed rollback obligations from partially successful SubscribeEvent calls into Context ownership.
 - [x] Cover automatic unsubscribe, idempotent Close, transient unsubscribe panic retry, and partial-registration rollback retry.
 - [ ] Validate focused/full tests, race detector, vet, and Windows Automation with actionable runner logs.
+
+
+## 2026-12-10 — Event subscription concurrency and ownership isolation
+- [x] Lease explicit unsubscribe operations so Context.Close cannot race adapter callbacks that may re-enter GoVBA.
+- [x] Verify two EvaluationContexts subscribing to the same EventSource retain independent listener ownership.
+- [x] Verify explicit repeated unsubscribe is idempotent and Context.Close does not invoke it again.
+- [x] Verify partially registered subscriptions whose rollback panics transfer the cleanup obligation to Context.Close retry.
+- [ ] Validate focused/full tests, race detector, vet, and Windows Automation when actionable runner logs are available.
