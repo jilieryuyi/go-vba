@@ -7,6 +7,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 type disposeRecoveryProbeReference struct {
@@ -164,5 +165,85 @@ func TestClassDisposeDoesNotRaceActiveHostByRefRecovery(t *testing.T) {
 	}
 	if !instance.disposed || instance.fields != nil {
 		t.Fatalf("final disposal state: disposed=%v fieldsNil=%v, want true/true", instance.disposed, instance.fields == nil)
+	}
+}
+
+
+func TestClassTerminateByRefRecoveryKeepsInstanceRegisteredUntilRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var instance *classInstance
+	reference := &disposeRecoveryProbeReference{value: runtime.Long(99)}
+	var terminateCalls int
+	if err := ctx.RegisterBuiltinFunction("EnqueueByRefRecoveryDuringTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		terminateCalls++
+		instance.byRefRecoveryMu.Lock()
+		id := instance.nextHostByRefRecoveryIDLocked()
+		instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, &hostByRefRecovery{
+			id: id, argumentIndex: 0, reference: reference,
+			original: runtime.Long(7), status: HostByRefCompensationPending,
+		})
+		instance.byRefRecoveryMu.Unlock()
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination callback: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "TerminateEnqueuesByRefRecovery",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "Class_Terminate",
+			Body: parseStatementsForContext("EnqueueByRefRecoveryDuringTerminate()"),
+		}},
+	}); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New TerminateEnqueuesByRefRecovery"))
+	if err != nil {
+		t.Fatalf("construct class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("get class object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object type = %T, want *classInstance", object)
+	}
+
+	firstErr := ctx.ReleaseObject(value)
+	if !errors.Is(firstErr, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("first ReleaseObject error = %v, want pending ByRef recovery barrier", firstErr)
+	}
+	if instance.disposed {
+		t.Fatal("instance marked disposed while Class_Terminate left a ByRef recovery task")
+	}
+	if instance.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("pending recovery tasks after first release = %d, want 1", instance.PendingHostByRefCompensations())
+	}
+	if terminateCalls != 1 || !instance.terminationDone {
+		t.Fatalf("termination calls/done = %d/%v, want 1/true", terminateCalls, instance.terminationDone)
+	}
+	if _, err := ctx.HostByRefContextRecoveryStats(); err != nil {
+		t.Fatalf("inspect context recovery registry: %v", err)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry retained ByRef recovery: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 7 {
+		t.Fatalf("Host value after recovery = %d, want 7", got)
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("retry ReleaseObject after recovery: %v", err)
+	}
+	if !instance.disposed || instance.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("final instance state: disposed=%v pending=%d, want true/0", instance.disposed, instance.PendingHostByRefCompensations())
+	}
+	if terminateCalls != 1 {
+		t.Fatalf("Class_Terminate replayed during disposal retry: %d calls, want exactly 1", terminateCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context after disposal: %v", err)
 	}
 }
