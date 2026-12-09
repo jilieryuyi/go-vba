@@ -275,6 +275,7 @@ type EvaluationContext struct {
 	proxyRevisionMu sync.Mutex
 	proxyRevisions map[any]*atomic.Uint64
 	closing                  bool
+	closingState             atomic.Bool
 	closed                   bool
 	closeActive              bool
 	teardownDepth            int
