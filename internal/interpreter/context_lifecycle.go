@@ -58,10 +58,7 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	if c == nil {
 		return environment.Close()
 	}
-	if c.environmentCleanupTokens == nil {
-		c.environmentCleanupTokens = make(map[*Environment]*CleanupDependencyToken)
-	}
-	token := c.environmentCleanupTokens[environment]
+	token := environment.contextCleanupToken
 	if token == nil {
 		if c.cleanupDependencies == nil {
 			c.cleanupDependencies = NewCleanupDependencyRegistry()
@@ -71,7 +68,7 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		if err != nil {
 			return fmt.Errorf("register Environment cleanup dependency: %w", err)
 		}
-		c.environmentCleanupTokens[environment] = token
+		environment.contextCleanupToken = token
 	}
 	currentOwner := token.Owner()
 	if currentOwner != owner && currentOwner != cleanupOwnerEnvironmentRetry {
@@ -86,7 +83,7 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		return err
 	}
 	token.Complete()
-	delete(c.environmentCleanupTokens, environment)
+	environment.contextCleanupToken = nil
 	return nil
 }
 
