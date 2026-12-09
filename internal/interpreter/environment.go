@@ -20,6 +20,7 @@ var (
 	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
 	ErrEnvironmentClosing = errors.New("VBA environment teardown is already in progress")
 	ErrEnvironmentCleanupPending = errors.New("VBA environment cleanup obligations remain; teardown is retryable")
+	ErrEnvironmentParentClosed = errors.New("VBA parent environment is already closed")
 	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
 	ErrUDTTypeMismatch    = errors.New("VBA user-defined type mismatch")
 	errAssignmentCommitted = errors.New("VBA assignment committed before cleanup error")
@@ -43,6 +44,7 @@ type Environment struct {
 	childrenMu          sync.Mutex
 	children            map[*Environment]struct{}
 	closeComplete       atomic.Bool
+	parentErr           error
 	closed              bool
 	closing             bool
 	lvalueCleanup       []environmentLValueCleanup
@@ -560,6 +562,13 @@ func NewChildEnvironment(parent *Environment) *Environment {
 	child := &Environment{dispatchOrder: nextEnvironmentDispatchOrder.Add(1), values: make(map[string]*variable), parent: parent}
 	if parent != nil {
 		parent.dispatchMu.RLock()
+		if parent.closed || parent.closing {
+			child.parentErr = ErrEnvironmentParentClosed
+			child.closed = true
+			child.closeComplete.Store(true)
+			parent.dispatchMu.RUnlock()
+			return child
+		}
 		parent.childrenMu.Lock()
 		if parent.children == nil {
 			parent.children = make(map[*Environment]struct{})
@@ -576,6 +585,7 @@ func normalizeIdentifier(name string) string {
 }
 
 func (e *Environment) Declare(name string, initial runtime.Variant, constant bool) error {
+	if e != nil && e.parentErr != nil { return e.parentErr }
 	return e.declare(name, initial, constant, 0, false)
 }
 
@@ -784,6 +794,8 @@ func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
 // for their storage. Failed releases remain attached for a later Close retry.
 func (e *Environment) Close() error {
 	if e == nil { return nil }
+	if e.closeComplete.Load() { return nil }
+	if e.parentErr != nil { return e.parentErr }
 	// A dispatch write lease holds a read lock until its caller-storage write
 	// finishes. TryLock deliberately rejects teardown instead of waiting:
 	// Host callbacks invoked by a leased write may re-enter Close on this same
