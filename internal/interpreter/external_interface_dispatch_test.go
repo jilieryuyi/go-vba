@@ -328,3 +328,45 @@ func TestExternalInterfaceViewKeepsBorrowedHostCompatibility(t *testing.T) {
 		t.Fatalf("release borrowed Host interface ownership: %v", err)
 	}
 }
+
+
+type externalInterfaceCloneFixture struct {
+	state *externalInterfaceCloneState
+}
+
+type externalInterfaceCloneState struct {
+	clones int
+	closes int
+}
+
+func (*externalInterfaceCloneFixture) VBATypeName() string { return "CloneHost" }
+func (*externalInterfaceCloneFixture) ImplementsVBAType(name string) bool {
+	return strings.EqualFold(name, "ICloneHost")
+}
+func (h *externalInterfaceCloneFixture) CloneAutomationObjectReference() (runtime.Object, error) {
+	h.state.clones++
+	return &externalInterfaceCloneFixture{state: h.state}, nil
+}
+func (h *externalInterfaceCloneFixture) Close() error {
+	h.state.closes++
+	return nil
+}
+
+func TestExternalInterfaceViewPreservesAutomationCloneOwnership(t *testing.T) {
+	state := &externalInterfaceCloneState{}
+	host := &externalInterfaceCloneFixture{state: state}
+	view := &externalInterfaceView{instance: host, interfaceName: "ICloneHost"}
+	owned, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(view))
+	if err != nil {
+		t.Fatalf("clone projected Automation Host reference: %v", err)
+	}
+	if state.clones != 1 || state.closes != 0 {
+		t.Fatalf("Automation clone counts after clone = clones:%d closes:%d, want 1/0", state.clones, state.closes)
+	}
+	if err := runtime.CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("release projected Automation Host reference: %v", err)
+	}
+	if state.clones != 1 || state.closes != 1 {
+		t.Fatalf("Automation clone counts after release = clones:%d closes:%d, want 1/1", state.clones, state.closes)
+	}
+}
