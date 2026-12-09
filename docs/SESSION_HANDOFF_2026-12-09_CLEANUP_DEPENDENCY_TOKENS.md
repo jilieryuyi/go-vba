@@ -211,3 +211,5 @@ The Context-level `staticLocals` map is now copied into a temporary slot slice a
 Commits: `4c2e0c0` (deterministic sort), `db45828` (ordering test), `bdeb359` and `3260cb0` (test corrections), `82a23ef` (imports).
 
 Validation: source was reviewed through GitHub file reads, but no local Go toolchain is available in this workflow. No successful Go test result is claimed. Latest Actions status must be checked against the current HEAD before treating CI as evidence.
+
+Latest CI follow-up: push run `48356651064` for commit `22e27e9` also failed immediately on both Linux and Windows with `steps=[]`, `runner_id=0`, and no runner name. This points to a runner/job initialization failure rather than a recorded Go test step, but the available metadata is insufficient to establish the root cause. No source-level pass/fail conclusion can be drawn.
