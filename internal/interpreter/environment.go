@@ -146,6 +146,11 @@ func (v *variable) revisionCounter() *atomic.Uint64 {
 // the Host provider is responsible for advancing its revision on every write.
 func (v *variable) currentDispatchRevision() (uint64, error) {
 	if v == nil { return 0, ErrUnknownVariable }
+	if v.proxyContext != nil {
+		if err := v.proxyContext.ensureOpen(); err != nil {
+			return 0, err
+		}
+	}
 	if v.externalDispatchRevision != nil {
 		return v.externalDispatchRevision()
 	}
