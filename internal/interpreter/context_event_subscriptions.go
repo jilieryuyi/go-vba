@@ -1,0 +1,90 @@
+package interpreter
+
+import (
+	"errors"
+	"fmt"
+	"sync"
+)
+
+type contextEventSubscription struct {
+	mu          sync.Mutex
+	unsubscribe func()
+	closed      bool
+}
+
+func (s *contextEventSubscription) close() error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
+	if s.unsubscribe == nil {
+		s.closed = true
+		return nil
+	}
+	if err := invokeContextCleanup(s.unsubscribe, func(remove func()) error {
+		remove()
+		return nil
+	}); err != nil {
+		return err
+	}
+	s.closed = true
+	return nil
+}
+
+func (c *EvaluationContext) retainEventSubscription(unsubscribe func()) (func(), error) {
+	if c == nil || unsubscribe == nil {
+		return nil, errors.New("cannot retain a nil event subscription")
+	}
+	subscription := &contextEventSubscription{unsubscribe: unsubscribe}
+	c.eventSubscriptionsMu.Lock()
+	if c.closedState.Load() || c.closingState.Load() {
+		c.eventSubscriptionsMu.Unlock()
+		return nil, ErrEvaluationContextClosed
+	}
+	c.nextEventSubscriptionID++
+	id := c.nextEventSubscriptionID
+	if c.eventSubscriptions == nil {
+		c.eventSubscriptions = make(map[uint64]*contextEventSubscription)
+	}
+	c.eventSubscriptions[id] = subscription
+	c.eventSubscriptionsMu.Unlock()
+
+	return func() {
+		if err := subscription.close(); err != nil {
+			// The obligation remains in the Context registry. Close will retry
+			// it even though the public unsubscribe signature cannot return an error.
+			return
+		}
+		c.eventSubscriptionsMu.Lock()
+		delete(c.eventSubscriptions, id)
+		c.eventSubscriptionsMu.Unlock()
+	}, nil
+}
+
+func (c *EvaluationContext) closeEventSubscriptions() error {
+	if c == nil {
+		return nil
+	}
+	c.eventSubscriptionsMu.Lock()
+	pending := make(map[uint64]*contextEventSubscription, len(c.eventSubscriptions))
+	for id, subscription := range c.eventSubscriptions {
+		pending[id] = subscription
+	}
+	c.eventSubscriptionsMu.Unlock()
+
+	var result error
+	for id, subscription := range pending {
+		if err := subscription.close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("unsubscribe Context event subscription %d: %w", id, err))
+			continue
+		}
+		c.eventSubscriptionsMu.Lock()
+		delete(c.eventSubscriptions, id)
+		c.eventSubscriptionsMu.Unlock()
+	}
+	return result
+}
