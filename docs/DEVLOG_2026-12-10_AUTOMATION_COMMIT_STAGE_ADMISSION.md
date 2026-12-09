@@ -93,3 +93,19 @@ Commit:
 - `bd6136a558cc656e91b45eeed39c3cbc5613eb8f` — cover Rollback during concurrent StageBatch.
 
 Validation remains pending; this change has not been run locally or confirmed by CI.
+
+
+## Rollback/StageBatch ownership accounting
+
+Strengthened the concurrent rollback regression after reviewing the existing single-Stage rollback race test. The multi-batch test now captures each cell's Release count immediately after Rollback, then verifies that each rejected batch contributes exactly one candidate release. It also inspects the terminal transaction to ensure there are no residual pending owners, clone-cleanup scopes, staged owners, or snapshots before declaring cleanup complete.
+
+This makes the test assert resource ownership accounting, not only the terminal state and error return.
+
+Commit:
+- `0afaa5a68ca8bda38ca05f97a49c6e7a2d3aa8ea` — assert rejected StageBatch candidates are released.
+
+## CI diagnostic review
+
+The repository's `.github/workflows/ci.yml` already runs formatting, the full Go 1.23 test suite, Linux race detection, and `go vet`; the Windows job runs formatting, tests, and vet. Both jobs are configured to upload diagnostic logs as artifacts even after failure.
+
+The previously observed failed run (`48404111261`) has no listed artifacts, and its job-log endpoint returned a missing-blob response. Therefore the failure cause remains unverified. No workflow change or passing result is claimed.
