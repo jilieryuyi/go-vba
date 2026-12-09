@@ -10,6 +10,8 @@ Date: 2026-12-09
 - [x] Add Context-level multi-instance failure aggregation and retry coverage.\n- [x] Specify cross-instance enqueue ordering: later instances can be serviced in the same pass; earlier instances retain newly published work for the next pass.\n- [x] Verify a class instance registered from a recovery callback is excluded from the current instance snapshot and handled on the next Context retry.\n- [ ] Run the focused recovery tests on Go 1.23.
 - [ ] Run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 - [ ] Verify Linux and Windows Actions with actual job steps and logs.
+- [ ] Exercise the real `newClassInstanceDefinition` path from a Host recovery callback (not a manually registered `classInstance`); assert registry ownership, current-pass snapshot exclusion, and next-pass retry.
+- [ ] Add the corresponding `ReleaseObject`/`Context.Close` handoff case where the newly constructed child owns a retryable ByRef recovery obligation; confirm context closing rejects new construction without losing already-registered work.
 - [x] Add a failure-path regression where the callback enqueues a new task and then returns an error; verify both tasks retain their independent states.
 - [x] Add a panic-path regression where the callback enqueues a new task and then panics; verify conversion to `HostByRefCompensationPanicError`, Failed/Panic state, reentrant task retention, and successful retry of both tasks.
 
