@@ -130,13 +130,21 @@ func (c *EvaluationContext) retainPendingCloneCleanup(cleanup *runtime.PendingOb
 	if c.cloneCleanupTokens == nil {
 		c.cloneCleanupTokens = make(map[*runtime.PendingObjectReferenceCleanup]*CleanupDependencyToken)
 	}
-	if c.cloneCleanupTokens[cleanup] == nil {
-		if c.cleanupDependencies == nil {
-			c.cleanupDependencies = NewCleanupDependencyRegistry()
-		}
-		if token, err := c.cleanupDependencies.Register(cleanupOwnerCloneRollback); err == nil {
-			c.cloneCleanupTokens[cleanup] = token
-		}
+	// The same retry handle can be handed off through multiple nested rollback
+	// paths. Retain it only once: duplicate queue entries could retry an already
+	// completed handle again in the same Close pass.
+	if _, retained := c.cloneCleanupTokens[cleanup]; retained {
+		return
+	}
+	if c.cleanupDependencies == nil {
+		c.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	if token, err := c.cleanupDependencies.Register(cleanupOwnerCloneRollback); err == nil {
+		c.cloneCleanupTokens[cleanup] = token
+	} else {
+		// Keep a nil-valued map entry as a deduplication marker. The cleanup
+		// handle remains queued even if dependency diagnostics cannot register it.
+		c.cloneCleanupTokens[cleanup] = nil
 	}
 	c.pendingCloneCleanup = append(c.pendingCloneCleanup, cleanup)
 }
