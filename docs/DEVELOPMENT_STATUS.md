@@ -19776,3 +19776,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Commit `a9977069` adds explicit assertions that the invocation error exposes the injected Release failure and that the one-shot failure has been consumed by context teardown.
 - No push-triggered Actions run was returned for the latest commits; validation remains unverified.
+
+
+### Multi-element Host object-array cleanup retry
+
+- Commit `5ac902c0` scopes the injected Release failure to the staged replacement object rather than any earlier snapshot object.
+- Commit `b8bcafd4` extends the conflict regression to two independently staged Customer elements, each with a one-shot Release failure. It checks that both failures surface and both references are retried during EvaluationContext teardown.
+- This is a regression-test expansion; production cleanup code is unchanged. Validation is still pending and no test pass is claimed.
