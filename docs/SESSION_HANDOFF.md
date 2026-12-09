@@ -1,3 +1,14 @@
+## P10 canonical ByRef alias compensation failure coverage (2026-12-09)
+
+- Added `TestHostProcedureAliasGroupCompensationFailureIsReportedOnceAtCanonicalInput` to `internal/interpreter/host_procedure_transaction_test.go`.
+- Scenario: two distinct wrappers alias one scalar Host cell; a third argument targets a separate cell. The canonical alias write commits, the later cell write fails, compensation of the later cell succeeds, and compensation of the canonical alias group fails.
+- Assertions require exactly one rollback error at canonical input index 1 (not duplicate alias input 2), one canonical rollback attempt, zero I/O through the alias wrapper, reverse-order event trace, and `StorageMayBeInconsistent()==true`. The test also records the intentionally unresolved shared value and the restored second cell.
+- Commit: `a3ec77ff`.
+- CI status: pending lookup; no test pass is claimed until a runner result is available. Prior Actions job logs have been unavailable (`BlobNotFound`).
+- Next: inspect legacy `Write` panic/partial-mutation semantics and add a regression for panic during canonical compensation; avoid changing adapter contracts without proving the current panic wrapper and error aggregation behavior.
+
+---
+
 ## P10 scalar alias-group compensation regression (2026-12-09)
 - CI run `48200248123` (#18044) completed with both Linux and Windows jobs failing. Both job-log retrievals returned `BlobNotFound`; the failure cause is unknown. No test pass is claimed.
 
