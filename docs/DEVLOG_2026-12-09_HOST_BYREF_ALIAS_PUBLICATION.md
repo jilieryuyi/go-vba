@@ -35,3 +35,21 @@ Added `TestHostProcedureTransactionPreservesAliasesAcrossDistinctWrappers` to `i
 The test constructs two distinct reference wrapper instances that expose the same stable Host location identity, then forwards both through a VBA procedure that writes through each alias. It asserts that the shared Host location receives the combined final value, the version advances exactly once, and the coordinator sees one Begin, one Commit, no Rollback, one Close, and one canonical location.
 
 This specifically guards against accidentally treating wrapper pointer identity as storage identity. The test has been committed but has not been executed in a Go test runner; CI/test status remains unverified.
+
+
+## Revision accounting hardening
+
+Refactored the production alias synchronization loop into `publishStagedAliasGroup` in `internal/interpreter/environment.go`. The Host procedure write callback now delegates to this shared helper, making the writer-vs-sibling revision rule explicit and directly testable.
+
+Added `TestPublishStagedAliasGroupAdvancesEachRevisionExactlyOnce` in `internal/interpreter/context_proxy_revision_lifecycle_test.go`. It verifies that the writer revision (already advanced by `assignValue`) is not incremented again, while a sibling alias advances once, and both snapshots receive the staged value.
+
+Commits:
+- `db231437efe3cd0ea9e745eb7dbe8be6c435b63d` — extract shared alias publisher.
+- `7435634ce28d45981d2b45e2e5ce40453c12949c` — use helper in Host procedure path.
+- `d85ed04ce0d40a45281d7554bb0ec52b9de03554` — add exact revision accounting test.
+
+## CI investigation
+
+The push workflow for commit `1eb3760af57b2705e9524b227054b5700f8c0cc0` was reported as failed for both Ubuntu and Windows jobs, but both job records had no runner assigned, no steps, and completed in approximately two seconds. The job-log endpoint returned an unavailable artifact error. This does not establish a Go source/test failure; it establishes that the run did not provide usable test evidence. Later commits have not yet returned a workflow run in the available query.
+
+The new helper and regression test are committed but remain unverified until a runner executes `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
