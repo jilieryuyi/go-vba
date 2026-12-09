@@ -194,3 +194,51 @@ func TestPersistentLValueOwnerLeaseReleaseFailureRemainsRetryable(t *testing.T) 
 		t.Fatalf("retain/release calls = %d/%d, want 1/2", state.retains, state.closes)
 	}
 }
+
+type environmentOwnerReentrantCloseObject struct {
+	env *Environment
+	state *environmentOwnerLeaseState
+	closeErr error
+}
+
+func (o *environmentOwnerReentrantCloseObject) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	if owner == nil {
+		return nil, runtime.ErrObjectReferenceOwnerClosed
+	}
+	o.state.retains++
+	o.closeErr = o.env.Close()
+	return &environmentOwnerLease{state: o.state}, nil
+}
+
+func TestLValueSnapshotCloneRollsBackWhenEnvironmentClosesDuringRetain(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentOwnerLeaseState{}
+	ctx := &EvaluationContext{Variables: env}
+	object := &environmentOwnerReentrantCloseObject{env: env, state: state}
+
+	_, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{runtime.ObjectValue(object)})
+	if !errors.Is(err, runtime.ErrObjectReferenceOwnerClosed) {
+		t.Fatalf("retain l-value snapshot error = %v, want owner admission closed", err)
+	}
+	if object.closeErr != nil {
+		t.Fatalf("reentrant Environment Close: %v", object.closeErr)
+	}
+	if !env.closeComplete.Load() {
+		t.Fatal("Environment Close from the Host retain callback did not complete")
+	}
+	if state.retains != 1 || state.closes != 1 {
+		t.Fatalf("retain/rollback release calls = %d/%d, want 1/1", state.retains, state.closes)
+	}
+	token := env.objectReferenceOwnerToken()
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("owner status after reentrant close rollback = (%v, %d), want (true, 0)", closed, active)
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("owner token did not drain after reentrant clone rollback")
+	}
+	if len(env.lvalueCleanup) != 0 {
+		t.Fatalf("l-value snapshots attached after owner admission closed = %d, want 0", len(env.lvalueCleanup))
+	}
+}
