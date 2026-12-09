@@ -123,6 +123,8 @@ type failingHostArgumentReference struct {
 	writeErr error
 	reads int
 	writes int
+	identityReads int
+	storageIdentityReads int
 }
 
 func (r *failingHostArgumentReference) Read() (runtime.Variant, error) {
@@ -720,8 +722,14 @@ func (r *classHostArrayArgumentReference) Write(value runtime.Variant) error {
 	r.metadata.Bounds = append([]runtime.ArrayBound(nil), bounds...)
 	return nil
 }
-func (r *classHostArrayArgumentReference) ArgumentReferenceIdentity() string { return r.identity }
-func (r *classHostArrayArgumentReference) ArrayStorageIdentity() string { return r.identity }
+func (r *classHostArrayArgumentReference) ArgumentReferenceIdentity() string {
+	r.identityReads++
+	return r.identity
+}
+func (r *classHostArrayArgumentReference) ArrayStorageIdentity() string {
+	r.storageIdentityReads++
+	return r.identity
+}
 func (r *classHostArrayArgumentReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
 	return r.metadata.Clone(), nil
 }
@@ -793,6 +801,9 @@ func TestHostClassByRefArrayPreservesDeclarationMetadata(t *testing.T) {
 	}
 	if reference.reads != 1 || reference.writes != 1 {
 		t.Fatalf("Host array reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if reference.identityReads != 1 || reference.storageIdentityReads != 1 {
+		t.Fatalf("Host array identity callbacks = %d/%d, want 1/1", reference.identityReads, reference.storageIdentityReads)
 	}
 	if len(reference.metadata.Bounds) != 1 || reference.metadata.Bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 2}) {
 		t.Fatalf("Host array metadata bounds = %#v, want [0 To 2]", reference.metadata.Bounds)
