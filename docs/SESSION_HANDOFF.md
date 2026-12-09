@@ -1,3 +1,12 @@
+## CI follow-up — alias recovery-lease negotiation (2026-12-09)
+
+- Workflow for the final regression adapter commit `e8bbbaa528dcfb6844830866b28f49bb7d64875d` was subsequently found: run `48238132080` completed with failure for both Go 1.23 Linux and Windows Native Automation jobs.
+- Job-step summaries are empty; no actionable failure cause can be determined. Local Go test execution remains unavailable.
+- Follow-up formatting-only commit `519ee6b660bc71622b86cd30c27c0bc5a5f8fd61` aligns the staged alias group fields. This does not change runtime behavior.
+- The earlier note saying no Actions run was returned was based on the initial lookup; this later lookup supersedes it. Validation remains unverified.
+
+---
+
 ## P10 Recovery-lease capability negotiation across Host ByRef aliases (2026-12-09)
 
 - Found a gap in Class `invokeNamedProcedure`: a staged alias group retained only the first `ArgumentReference` wrapper and attempted recovery-lease acquisition only from that wrapper. A later wrapper for the same `ArgumentReferenceIdentity` could expose `ArgumentReferenceRecoveryLease`, but that capability was ignored.
