@@ -43,3 +43,13 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - The workflow for commit `5e4de92e414f3f6a12c0e473e0966b2270682fa4` is run `48242250365`; both Windows Native Automation and Go 1.23 Test jobs concluded `failure`.
 - GitHub returned `steps: null` for both jobs and no job log URL. The failure cause remains unknown; this is not evidence of a source-level test failure or a passing test run.
 - Local Go execution remains unavailable in this session. Focused tests, full suite, race detector, and vet remain unverified.
+
+
+## 2026-12-09 implementation — real class construction during recovery
+
+- Added `internal/interpreter/context_byref_recovery_real_construction_test.go` in commit `8d194fb82d51447c0d1734467d108f049a46b595`.
+- Unlike the earlier registry-only fixture, the Host ByRef Write callback now calls the real `ctx.newClassInstance("RecoveryConstructedChild")` path. The child has a real field and `Class_Initialize` procedure, is registered through the production constructor, and receives its own retained Host ByRef recovery task.
+- Acceptance assertions: first Context pass restores only the publisher, the constructed child is present in Context stats with its task still Pending, and the second pass restores the child exactly once. This directly exercises registry snapshot exclusion across actual object construction.
+- This is a regression test addition, not a production behavior change: the inspected constructor/registry snapshot behavior already supports the intended contract. The test has not yet been executed locally. GitHub did not return a workflow run for the test commit at lookup time, so CI status is pending/unavailable.
+- Remaining: add the complementary construction failure/cleanup ownership and Close-versus-ReleaseObject boundary tests, then run focused tests, full suite, race detector, vet, and inspect actual CI job logs.
+- Development plan updated in commit `d357478ed3127b902479e0d53eac668f930cabba`.
