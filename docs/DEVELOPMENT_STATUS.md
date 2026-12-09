@@ -1,3 +1,9 @@
+## 2026-12-10 — Failed cleanup obligations remain transferable
+
+- Added `TestAutomationResourceFailedCleanupCanTransferToRetryOwner`: after a resource's first cleanup attempt fails, its source Scope retains ownership; `TransferTo` moves the still-live cleanup obligation to a target Scope, and only the target can complete the retry.
+- Added `TestAutomationResourceFailedCleanupSetTransfersAtomicallyForRetry`: multiple failed resources are moved as one transfer set, preserving source registration order and preventing the source Scope from retrying resources after ownership changes.
+- Both tests assert retry completion, exactly two cleanup attempts per resource (one failure and one success), and no repeated callback after success.
+- Validation: source/test/docs are committed; no local Go execution is claimed. No Actions run has yet been observed for this head.
 ## 2026-12-10 — Scope Close retains failed late registrations
 
 - Added `TestAutomationResourceScopeRetainsLateRegistrationCleanupFailure` for a resource registered while another resource's cleanup callback is actively running.
