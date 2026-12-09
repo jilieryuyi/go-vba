@@ -8,7 +8,8 @@ import (
 
 // projectExecutionFrame is the unique admission token for one active call.
 type projectExecutionFrame struct {
-	frame runtime.ErrorFrame
+	frame  runtime.ErrorFrame
+	parent *projectExecutionFrame
 }
 
 // ProjectExecutionCoordinator shares call-depth accounting and error frames
@@ -44,12 +45,26 @@ func (s *ProjectExecutionCoordinator) depth() int {
 	return s.depthValue
 }
 
-func (s *ProjectExecutionCoordinator) enter(frame runtime.ErrorFrame) (*projectExecutionFrame, error) {
+func (s *ProjectExecutionCoordinator) enter(frame runtime.ErrorFrame, parent *projectExecutionFrame) (*projectExecutionFrame, error) {
 	if s == nil {
 		return nil, ErrUnknownProcedure
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// A parent must still be active in this coordinator. This prevents an
+	// unrelated or already-unwound invocation from becoming part of the chain.
+	if parent != nil {
+		found := false
+		for _, active := range s.frames {
+			if active == parent {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, ErrUnknownProcedure
+		}
+	}
 	// Reject admission before sealing the project-reference graph. A call
 	// that never obtains a frame must not prevent the host from finishing
 	// project-reference configuration.
@@ -60,7 +75,7 @@ func (s *ProjectExecutionCoordinator) enter(frame runtime.ErrorFrame) (*projectE
 	// of every execution and error frame.
 	s.frozen = true
 	s.depthValue++
-	entry := &projectExecutionFrame{frame: frame}
+	entry := &projectExecutionFrame{frame: frame, parent: parent}
 	s.frames = append(s.frames, entry)
 	return entry, nil
 }
@@ -81,6 +96,21 @@ func (s *ProjectExecutionCoordinator) leave(entry *projectExecutionFrame) {
 		s.depthValue--
 		return
 	}
+}
+
+
+func (s *ProjectExecutionCoordinator) snapshotFor(entry *projectExecutionFrame) []runtime.ErrorFrame {
+	if entry == nil {
+		return nil
+	}
+	frames := make([]runtime.ErrorFrame, 0, maxProcedureCallDepth)
+	for current := entry; current != nil; current = current.parent {
+		frames = append(frames, current.frame)
+	}
+	for left, right := 0, len(frames)-1; left < right; left, right = left+1, right-1 {
+		frames[left], frames[right] = frames[right], frames[left]
+	}
+	return frames
 }
 
 func (s *ProjectExecutionCoordinator) snapshot() []runtime.ErrorFrame {
