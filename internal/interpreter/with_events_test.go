@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 	"strings"
 
@@ -1355,4 +1356,32 @@ func TestEventHandlerCanReleaseItsSourceAndStopRemainingSnapshot(t *testing.T) {
 		t.Fatalf("releasing already disposed source should be idempotent: %v", err)
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
+
+
+func TestWithEventsRebindRejectsQueuedWorkAfterDisposalBegins(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "DisposalRebindGuard"}},
+		withEventsGeneration: map[string]uint64{"source": 4},
+		withEventsUnsubs:     make(map[string][]func()),
+		listeners:            make(map[string]map[uint64]EventHandler),
+	}
+	// Model a setter that passed its outer liveness check, then waited for
+	// the WithEvents serialization lock while disposal began.
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+
+	err := instance.bindWithEvents("source", nil, runtime.Empty(), ast.SetAssignment)
+	if !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("queued WithEvents rebind during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if got := instance.withEventsGeneration["source"]; got != 4 {
+		t.Fatalf("WithEvents generation changed during rejected rebind: got %d, want 4", got)
+	}
+	if len(instance.withEventsUnsubs) != 0 {
+		t.Fatalf("subscriptions changed during rejected rebind: %d fields, want 0", len(instance.withEventsUnsubs))
+	}
 }
