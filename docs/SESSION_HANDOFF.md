@@ -4770,3 +4770,10 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `68c7d738`, `500c9db0`, `d6522be4`, `e56b9724`, `bb4fb1be`, `0c92fb15`, `f8ac1503`; devlog: `07d21e67`.
 - No local test/race/vet/gofmt result is claimed.
 - Next: verify all Environment clone call sites are protected by the intended dispatch/operation admission boundary; determine whether Environment.Close must explicitly wait on owner-token Done or can rely on existing lifecycle exclusion.
+
+
+### Environment dispatch-boundary verification
+
+- Traced every current `cloneEnvironmentOwnedObjectReferences` call path in `internal/interpreter/environment.go`: public declaration APIs acquire the Environment dispatch write lock before cloning; variable replacement acquires the owning Environment read lease before cloning.
+- `Environment.Close` uses `dispatchMu.TryLock`, so it rejects teardown while those retain callbacks are in flight. Under these current call paths, no additional blocking wait on owner-token `Done` is required and would risk changing the established reentrant-close behavior.
+- The token reservation remains necessary as a defensive runtime-level contract for direct `CloneOwnedObjectReferencesFor` callers and for correct accounting of callback races outside the Environment wrapper.
