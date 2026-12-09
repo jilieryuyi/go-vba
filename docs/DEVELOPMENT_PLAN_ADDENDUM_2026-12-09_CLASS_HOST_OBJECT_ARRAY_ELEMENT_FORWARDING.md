@@ -8,6 +8,8 @@ Added `internal/interpreter/class_host_typed_object_array_element_forwarding_tes
 
 The test supplies one Host-owned, project-qualified `Customer()` array through two ByRef aliases. The outer Class procedure forwards an array element into a nested procedure's typed ByRef parameter, which replaces the object reference.
 
+After the nested procedure replaces the first element, the outer procedure copies that refreshed element through the second ByRef alias into the second slot. This ensures the two-element assertions are backed by executed VBA statements rather than assuming an untouched slot changed.
+
 The assertions cover the end-to-end success path:
 - the nested element assignment publishes the replacement object instance;
 - the two array aliases observe the same committed array value;
