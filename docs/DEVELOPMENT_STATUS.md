@@ -19601,3 +19601,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test now verifies the retry actually marks the instance disposed and consumes the one-shot termination state only after the commit window closes.
 - Commit: `42160fc1`.
 - Validation: GitHub Actions run `48303062423` failed in both Go 1.23 jobs. The jobs endpoint again exposed no step details or log URLs, so the failure cannot be diagnosed from the available run data. No local Go test execution is available; this change is not CI-verified.
+
+## 2026-12-09 — Exercise re-entrant disposal from a real WithEvents adapter callback
+
+- Added a host-side test event source implementing the public `runtime.EventSource` contract and exercised it through a real VBA class WithEvents field assignment (not by manually incrementing the commit counter).
+- During replacement of the old source, its `Unsubscribe` callback calls `EvaluationContext.ReleaseObject` on the sink instance. The test asserts that this re-entrant disposal returns `ErrClassInstanceDisposalInProgress` while the binding commit is active, then verifies explicit disposal succeeds after the replacement completes.
+- Commits: `48f501b6` (integration test), `7eb9a5f2` (test synchronization import).
+- Validation: GitHub Actions run `48303725954` failed in both Go 1.23 jobs, but the jobs endpoint returned no steps and the log download endpoints returned BlobNotFound. No artifact was published. No local Go toolchain is available, so the test has not been independently executed. CI failure cause remains unknown.
