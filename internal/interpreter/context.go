@@ -260,6 +260,11 @@ type trackedVariantCleanup struct {
 	token *CleanupDependencyToken
 }
 
+type trackedCloneCleanup struct {
+	cleanup *runtime.PendingObjectReferenceCleanup
+	token   *CleanupDependencyToken
+}
+
 type trackedCleanupObligation struct {
 	cleanup func() error
 	token   *CleanupDependencyToken
@@ -277,8 +282,8 @@ type EvaluationContext struct {
 	classInstances           []*classInstance
 	pendingFrameCleanup      []*Environment
 	pendingVariantCleanup    []trackedVariantCleanup
-	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
-	cloneCleanupTokens       map[*runtime.PendingObjectReferenceCleanup]*CleanupDependencyToken
+	pendingCloneCleanup      []trackedCloneCleanup
+	cloneCleanupRetained     map[*runtime.PendingObjectReferenceCleanup]struct{}
 	pendingLValueCleanup     []trackedVariantCleanup
 	pendingHostLeaseCleanup  []trackedCleanupObligation
 	pendingEnumeratorCleanup []trackedCleanupObligation
