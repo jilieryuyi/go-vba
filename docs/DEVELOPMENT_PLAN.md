@@ -7484,3 +7484,10 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [x] Preserve ordinary panic text while replacing panicking Stringer diagnostics with a stable fallback.
 - [x] Add root-package regression tests for both formatting cases.
 - [ ] Run focused descriptor adapter tests, `go test -race`, and full Go 1.23 Linux/Windows checks.
+
+## 2026-12-09 — descriptor callback error formatting
+
+- [x] Snapshot Host descriptor callback errors behind a panic-safe diagnostic wrapper.
+- [x] Preserve the original error chain with `Unwrap()`.
+- [x] Add regression coverage for a panicking `Error()` formatter and `errors.Is` preservation.
+- [ ] Obtain actionable CI logs and run focused tests, race tests, and Windows Automation validation.
