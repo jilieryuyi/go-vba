@@ -3744,3 +3744,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Runtime behavior and Close ordering are unchanged; this adds an observability API and regression coverage.
 - Commits: API `a3f3cc2ec3be7fbd1af81ebb4fd0b6ff9beb71f5`; test `6585271877a15afb67f18ab7e27d981473cd44cb`.
 - Validation status: pending GitHub Actions; no local test execution is claimed.
+
+
+## P22 — Phase-level cleanup diagnostics (2026-12-09)
+
+- Extended `CleanupDiagnostics` with ordered `Phases`, each containing a stable phase name, blocked state, and detached blocker entries (`Owner`, `Pending`). The six teardown boundaries are reported in execution order: class termination, clone rollback, variant, procedure frame, persistent LValue, and environment.
+- Phase blockers are sourced from the same `cleanupPhaseBlockers` logic used by Close, so diagnostics reflect transitive prerequisites and distinguish tracked owners from legacy queue labels.
+- Added `TestEvaluationContextCleanupDiagnosticsReportsBlockedTeardownPhases`: a failed Host Lease cleanup must block all downstream phases, identify the Host Lease owner and count, and return a detached snapshot.
+- Commits: API `a5a58e559cac2aef030eb3dad2e6cf99c327604f`; test `17206a1ccb1f6e9e461e200c1e033df64a4ae8fa`.
+- No Close ordering or Reset behavior changes in this batch. Validation pending Actions; no local test run is claimed.
+- Next: inspect ResetModuleStaticLocals / ResetAllModuleStaticLocals against Close-active, execution-active, and pending-cleanup states; add regression coverage for rejected reset attempts and ensure diagnostics remain readable after a failed Close.
