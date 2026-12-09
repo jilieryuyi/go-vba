@@ -142,3 +142,19 @@ Commits:
 - `e7fdbcc7ca188b44eae578a68a711d82381ecde5` — cover nested Variant-array object lease cleanup.
 
 Verification remains pending: this workflow cannot run Go tests locally. Query GitHub Actions for these commits and inspect job logs; a failed run without runner steps/log artifacts is not evidence of a source-level test failure.
+
+
+## Correction: Host ByVal arguments are values, not Host references
+
+A follow-up review of `invokePublicProcedureWithHostArgumentsContext` found that the public Host entry point deliberately rejects `HostCallArgument.Reference` for ByVal parameters. Host references represent caller storage for ByRef only. The earlier ByVal lifecycle tests incorrectly supplied `Reference` and therefore did not model the supported API contract; their CI failures may be explained by this invalid setup, although unavailable runner logs prevent confirming that as the cause.
+
+Corrected the regression tests to pass `HostCallArgument.Value` for ByVal arrays and objects. The tests now verify:
+- caller array storage is unchanged after the callee mutates its ByVal copy;
+- replacing a scalar ByVal Object parameter does not change the caller's object Variant or object identity;
+- activation-scoped object-reference leases are retained and released for scalar Object values and nested objects in Variant arrays.
+
+The correct boundary is: Host ByRef uses `Reference`; Host ByVal uses `Value`. The earlier notes describing a Host `Read` for ByVal are superseded by this section.
+
+Correction commits:
+- `3aa18ce8af6a47c38bf396adbb706c0cc2ddd114` — change ByVal test inputs from Host references to values.
+- `bc1e76d3f62c55edca7f70baff1431b25cbebd65` — remove obsolete Host-reference test helper and correct test descriptions.
