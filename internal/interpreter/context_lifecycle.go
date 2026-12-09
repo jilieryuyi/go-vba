@@ -727,14 +727,24 @@ func (c *EvaluationContext) Close() error {
 	// Seal external operation admission before reading mutable execution state.
 	// An in-flight Host procedure has already acquired an operation lease, so
 	// Close exits here without racing its call-state fields.
+	wasClosing := c.closingState.Load()
 	if err := c.sealOperationsForClose(); err != nil {
 		return err
 	}
+	rejectClose := func(err error) error {
+		if !wasClosing {
+			c.operationMu.Lock()
+			c.closing = false
+			c.closingState.Store(false)
+			c.operationMu.Unlock()
+		}
+		return err
+	}
 	if c.moduleStaticResetActive {
-		return ErrModuleStaticResetInProgress
+		return rejectClose(ErrModuleStaticResetInProgress)
 	}
 	if c.executeDepth > 0 || c.callDepth > 0 || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
-		return ErrResetDuringExecution
+		return rejectClose(ErrResetDuringExecution)
 	}
 	var result error
 
