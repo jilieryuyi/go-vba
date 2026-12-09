@@ -131,6 +131,19 @@ func TestCleanupDependencyRegistryIDExhaustionIsSticky(t *testing.T) {
 	if token, err := registry.Register("still-exhausted"); token != nil || !errors.Is(err, ErrCleanupDependencyIDExhausted) {
 		t.Fatalf("Register after draining exhausted registry = (%v, %v), want sticky exhaustion", token, err)
 	}
+	events := registry.Events()
+	rejected := 0
+	for _, event := range events {
+		if event.Action == "registration-rejected" {
+			rejected++
+			if event.Error != ErrCleanupDependencyIDExhausted.Error() {
+				t.Fatalf("registration rejection event=%#v, want exhaustion reason", event)
+			}
+		}
+	}
+	if rejected != 3 {
+		t.Fatalf("recorded %d rejected registrations, want 3: %#v", rejected, events)
+	}
 }
 
 func TestCleanupDependencyTokenConcurrentCompletionIsExactlyOnce(t *testing.T) {
