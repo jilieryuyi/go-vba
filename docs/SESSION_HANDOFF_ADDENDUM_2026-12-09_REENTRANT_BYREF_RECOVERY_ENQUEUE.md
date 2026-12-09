@@ -203,3 +203,11 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 
 - The rerun of 48318842285 has completed and again failed both Windows native Automation and Go 1.23 Test. Latest job IDs 148356133913 and 148356134393 expose steps=null; both log downloads return BlobNotFound.
 - There is still no actionable compiler or test output. The regression remains unverified; next work should prioritize restoring Actions diagnostics or running the source in a working Go 1.23 environment before changing production lifecycle behavior.
+
+
+## 2026-12-09 continuation — failed Class construction cleanup ownership
+
+- Added `TestFailedClassConstructionRetainsParentUntilAsNewChildCleanupRetry` to `internal/interpreter/class_lifecycle_test.go`; commits `2fde385245df752725b7cde8944660279574ec91` and `3574d8f9ede9ea34a9d09c8f538202fd987dc920`.
+- Scenario: a real parent Class has a typed child field; parent `Class_Initialize` creates the child then raises. The child's `Class_Terminate` also raises. The regression expects constructor rollback to expose both lifecycle errors, retain the parent because its field Environment still owns cleanup work, and allow a later Context.Close to complete.
+- No production code changed. Test not executed locally; require usable Go 1.23 CI logs before treating it as passing.
+- Next: inspect and test constructor rollback when a child owns a pending Host ByRef compensation (rather than only a failing one-shot termination callback). Verify the parent retains the nested child recovery obligation through failed construction and Context-level retry, then Close completes without repeating Class_Initialize or Class_Terminate.
