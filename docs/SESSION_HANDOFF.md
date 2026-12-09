@@ -3865,3 +3865,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Source commit: `834d4106b289c6a30639f4bc0d1719a212f88f8d`; test commit: `fee00d27b7b381991a489e492c5463e23878aecd`.
 - CI runs `48281800177` and `48281961808` failed before exposing steps/logs; the cause remains unknown. No local test execution is claimed.
 - Next: audit transaction status lookup, descriptor Identity/Handle callbacks, and non-transaction versioned Host reference callbacks for the same error/panic boundary; then inspect state-machine cleanup and recovery handoff.
+
+## P34 — recovery and status lookup callback hardening (2026-12-09)
+
+- Audited the recovery path after P33 and found a second-order panic: the Lookup/Resolve panic recovery handlers formatted recovered values with `%v`, allowing a hostile Stringer to panic while handling the original panic.
+- Lookup and Resolve now wrap returned errors using the safe Host error formatter, preserve the original error chain, and clear partial resolution values on failure. Panic paths use the safe panic formatter and retain `ErrInvalidHostArgumentTransaction`.
+- The registry-backed read-only status adapter now applies the same protection to `Registry.Get`; neither callback panics nor hostile error formatters can escape as a second panic.
+- Regression coverage added for Lookup, Resolve, and registry Get with hostile panic values and hostile returned errors.
+- Source commits: `d65894b82ad50aecbff80ad37313d4fded4e4eac`, `48301df9b9c3fe4573fabd2f0ac229073ed3d6ab`; test commits: `043e269acad8aff3ae3f4d602349aca3be25ffa0`, `bd299baa813bd5a33ae19e0ef68813e1aff52cc8`.
+- Workflow configuration uses standard Go 1.23 setup, gofmt, tests, race, vet, and diagnostic artifact upload. Recent runs `48282648415`, `48282684776`, `48282757431` report both jobs failed but expose `steps=null`, `logs_url=null`; artifact queries return no artifacts. This is insufficient to diagnose source versus runner failure. No local Go execution was performed and no test pass is claimed.
+- Next: audit direct public Host reference callbacks (Read/Write, scalar and array versioned operations, identity and lease capabilities) and ensure safe error handling does not weaken failure-atomic write contracts; then inspect recovery state transitions and cleanup ownership.
