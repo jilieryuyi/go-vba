@@ -105,3 +105,17 @@ Extended `TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry` to
 ## CI status for Host Lease queue migration
 
 GitHub Actions created run `48259513961` for commit `87c872e`, but both jobs concluded `failure` almost immediately and report no executed steps and runner ID `0`. The available job metadata therefore does not establish a Go compile or test failure, nor does it establish a passing build. Treat this change as unverified until a runner executes the workflow and provides actionable logs.
+
+
+## Follow-up — bind rejected Transaction queue entries to their tokens
+
+The rejected Host argument Transaction queue has now also migrated to `[]trackedCleanupObligation`, matching the Host Lease representation.
+
+- Registration stores the cleanup callback and its token in one queue entry.
+- The detached-batch drain completes the token only after the callback returns successfully.
+- Failed callbacks retain the original entry and token for retry.
+- Reentrant enqueue during a drain creates a distinct entry; failed older entries retain their existing ordering ahead of newly enqueued work.
+
+Updated the direct queue-seeding tests to construct tracked entries explicitly, including nested/reentrant registration and late-phase enqueue cases. Extended the transaction retry test to verify the original token ID and owner survive a failed attempt while a second token is registered for reentrant work.
+
+Enumerator remains on the callback-wrapper representation and is the next candidate for migration. This change does not alter the established cleanup phase ordering.
