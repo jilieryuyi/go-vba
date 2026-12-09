@@ -544,6 +544,7 @@ type classInstance struct {
 	withEventsMu         sync.Mutex
 	withEventsDetachActive bool
 	withEventsDetachRetry  bool
+	withEventsBinding      map[string]bool
 	eventClosed          bool
 	activeEventCallbacks int
 	activeInvocations    int
