@@ -1,3 +1,10 @@
+## 2026-12-10 — CI formatting gate follow-up
+
+- Reviewed the CI workflow: both Linux and Windows jobs begin with a repository-wide `gofmt -l .` gate before compiling or running tests.
+- The recently added cleanup-transfer tests had been authored with non-gofmt indentation and compact one-line statements. Reformatted all three affected test files to standard gofmt layout.
+- The failed run's job-log endpoint currently returns an expired/missing log blob, and its job summary exposes no step details. Therefore formatting is a concrete defect corrected in the source, but it is not yet proven to be the only cause of the prior failures.
+- No local Go test or race-detector result is claimed. The formatting correction is committed separately so the next Actions run can verify the gate and expose any subsequent compile/test failures.
+
 ## 2026-12-10 — Permit retry-obligation transfer after a completed failed Close pass
 
 - Fixed `AutomationResource.TransferTo` and `AutomationResourceScope.TransferResourcesTo`: a source Scope that has completed a Close pass may still own failed cleanup obligations, so `closed` alone must not block transferring those pending resources. An actively `closing` source remains protected, and a closed/closing target remains ineligible.
