@@ -1,3 +1,4 @@
+- [x] Guard direct external dispatch-revision callbacks with an EvaluationContext operation lease and reject concurrent Close.
 ## 2026-12-10 — Context proxy operation admission
 
 - [x] Add reentrant-safe active operation accounting to EvaluationContext.
