@@ -313,3 +313,66 @@ func TestWithEventsCleansCallbackReturnedWithSubscribeError(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+type errorWithLiveAutomationUnsubscribeSource struct {
+	removed int
+}
+
+func (s *errorWithLiveAutomationUnsubscribeSource) SubscribeAutomationEvent(string, func([]runtime.AutomationEventArgument) error) (func(), error) {
+	return func() { s.removed++ }, errors.New("automation subscribe failed after partial registration")
+}
+
+func TestWithEventsCleansAutomationCallbackReturnedWithError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	sinkClass := &ast.Module{
+		Name: "ErrorWithLiveAutomationUnsubscribeSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "Object", IsObject: true}}},
+			},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Body: parseStatementsForContext("")},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Attach",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set source = item"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sinkClass); err != nil {
+		t.Fatal(err)
+	}
+	sink, err := ctx.Evaluate(parseExpressionForContext("New ErrorWithLiveAutomationUnsubscribeSink"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceObject := &errorWithLiveAutomationUnsubscribeSource{}
+	if err := ctx.DeclareVariable("partialAutomationFailureSource", runtime.ObjectValue(sourceObject)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sink", sink); err != nil {
+		t.Fatal(err)
+	}
+	err = ctx.Execute(parseStatementsForContext("sink.Attach(partialAutomationFailureSource)"))
+	if err == nil || !strings.Contains(err.Error(), "automation subscribe failed") {
+		t.Fatalf("binding error = %v, want Automation adapter subscribe error", err)
+	}
+	if sourceObject.removed != 1 {
+		t.Fatalf("partial Automation subscription cleanup calls = %d, want 1", sourceObject.removed)
+	}
+	object, err := sink.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	if got := len(instance.withEventsUnsubs); got != 0 {
+		t.Fatalf("retained subscription fields = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
