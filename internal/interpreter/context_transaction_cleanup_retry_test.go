@@ -32,12 +32,22 @@ func TestEvaluationContextCloseRetriesRejectedTransactionCleanupBeforeReentrantW
 		return nil
 	}))
 
+	initialTokens := ctx.cleanupDependencies.PendingTokens()
+	if len(initialTokens) != 1 || initialTokens[0].Owner != cleanupOwnerTransaction {
+		t.Fatalf("initial transaction token snapshot = %#v, want one transaction token", initialTokens)
+	}
+	stableTokenID := initialTokens[0].ID
+
 	err := ctx.Close()
 	if !errors.Is(err, primaryFailure) {
 		t.Fatalf("first Close error = %v, want original rejected-Begin cleanup failure", err)
 	}
 	if oldCalls != 1 || newCalls != 0 {
 		t.Fatalf("first Close calls old/new = %d/%d, want 1/0", oldCalls, newCalls)
+	}
+	afterFailure := ctx.cleanupDependencies.PendingTokens()
+	if len(afterFailure) != 2 || afterFailure[0].ID != stableTokenID || afterFailure[0].Owner != cleanupOwnerTransaction {
+		t.Fatalf("failed retry changed original transaction token identity: before=%#v after=%#v", initialTokens, afterFailure)
 	}
 	if len(ctx.pendingTransactionCleanup) != 2 || ctx.closed || !ctx.closing {
 		t.Fatalf("first Close state: pending=%d closed=%v closing=%v",
