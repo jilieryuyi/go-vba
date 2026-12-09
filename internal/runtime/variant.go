@@ -1405,7 +1405,22 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 				lease, retainErr := owner.RetainObjectReferenceFor(ownerToken)
 				if retainErr != nil {
 					if lease != nil {
-						tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
+						// A partially acquired Host lease still belongs to the
+						// receiving owner. Register it before rollback so a failed
+						// rollback remains visible to owner teardown and can be
+						// retried through the token-aware cleanup path.
+						tracked, trackErr := ownerToken.track(lease)
+						if trackErr != nil {
+							// The owner may have closed admission while the Host
+							// callback was running. Keep the raw lease in the
+							// transaction so rollback still attempts its release.
+							tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
+							return Variant{}, errors.Join(
+								fmt.Errorf("retain object reference for owner: %w", retainErr),
+								fmt.Errorf("track partially acquired object reference: %w", trackErr),
+							)
+						}
+						tx.track(Variant{kind: ObjectKind, object: object, objectLease: tracked, objectOwned: true, objectClose: &objectReferenceCloseState{}})
 					}
 					return Variant{}, fmt.Errorf("retain object reference for owner: %w", retainErr)
 				}
