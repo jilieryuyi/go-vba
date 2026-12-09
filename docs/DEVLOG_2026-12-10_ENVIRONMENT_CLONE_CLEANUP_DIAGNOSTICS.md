@@ -62,3 +62,10 @@ Added `TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgres
 The test deliberately validates the current implementation's batch restoration semantics: the handle's pending count remains four after panic because the detached batch is restored wholesale, while per-leaf close state prevents duplicate Host Release calls for the leaf that completed before the panic. A future optimization may prune completed leaves from the handle, but must preserve acquisition order and panic recovery semantics.
 
 Test commit: `9341dfda35e6d83ce6c8d80c2b4c4287fb7009fe`; formatting follow-up: `ef1bbd5fd891add4acc740da555b60649884fabf`. No local Go test, race test, or passing CI run is claimed; workflow lookup had not returned a run at inspection time.
+
+
+## Nested-array cleanup retry panic coverage
+
+Added `TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress` to exercise rollback through a two-level Variant Array tree. The tree contains four independently leased object references; the final retain returns a partial lease plus an error, initial rollback fails for every lease, and a later retry panics partway through reverse-acquisition cleanup. The test verifies the pending handle can be retried to completion and that per-leaf close state prevents duplicate Host callbacks for references released before the panic.
+
+Commit: `25dea4db7b409da0e1467d1d5f26ee046f5c26e4`. The test is committed but has not been run locally; CI status is checked separately.
