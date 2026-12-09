@@ -4624,3 +4624,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - This exercises the combined UDT/Array graph and the ascending-name acquisition / descending-name teardown ordering contract.
 - Commit: `5f710a06a855bf6dfbc30ecb5a09cc43d287e4f8`; devlog: `ed7a6b31b3036a5e3b74bb104a7e9e82347ea5e4`.
 - No local test result is claimed. Next: validate clone-time panic (not only Release panic) at nested UDT fields and confirm rollback retains all partially acquired leases when a Host retain callback panics.
+
+
+### Follow-up — Retain callback panic and rollback handoff
+
+- Added `TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup` in `internal/runtime/pending_object_reference_cleanup_panic_test.go`.
+- The test acquires one lease, panics from the next `RetainObjectReference`, injects a failure in rollback Release, and verifies the propagated panic error still exposes `PendingObjectReferenceCleanup` via `errors.As`. A later Retry must finish cleanup without losing the earlier lease.
+- Commit: `323b413a9a52e1b3bb1c8701242d9b7a03062794`; devlog: `d57b86890ee1bdf655243f7de7c78d37696e1099`.
+- No local test result is claimed. Next: add the same panic/rollback scenario through nested UDT and Array values, then inspect panic safety of clone callbacks returning owned Automation clones.
