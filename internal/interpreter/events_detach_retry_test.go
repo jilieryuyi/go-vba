@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -243,5 +244,31 @@ func TestConcurrentRollbackAfterDetachSnapshotDoesNotStrandCleanup(t *testing.T)
 	}
 	if len(instance.withEventsUnsubs) != 0 {
 		t.Fatalf("cleanup obligations stranded after concurrent detach = %v", instance.withEventsUnsubs)
+	}
+}
+
+
+// Field names are stored in a map, but adapter unsubscribe callbacks are
+// externally observable. Disposal must invoke them in stable key order.
+func TestDetachWithEventsUsesDeterministicFieldOrder(t *testing.T) {
+	var calls []string
+	instance := &classInstance{
+		listeners: make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs: map[string][]func(){
+			"zeta":  {func() { calls = append(calls, "zeta-1") }, func() { calls = append(calls, "zeta-2") }},
+			"alpha": {func() { calls = append(calls, "alpha-1") }},
+			"mu":    {func() { calls = append(calls, "mu-1") }},
+		},
+		withEventsGeneration: make(map[string]uint64),
+	}
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("detach WithEvents: %v", err)
+	}
+	want := []string{"alpha-1", "mu-1", "zeta-1", "zeta-2"}
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("unsubscribe order = %v, want %v", calls, want)
+	}
+	if len(instance.withEventsUnsubs) != 0 {
+		t.Fatalf("pending unsubscribers after successful detach = %v, want none", instance.withEventsUnsubs)
 	}
 }
