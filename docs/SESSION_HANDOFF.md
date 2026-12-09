@@ -1,3 +1,12 @@
+## 2026-12-10 — ByRef binding-path audit and retry coverage
+
+- Audited the procedure activation path: `invokeProcedureDeclaration` installs retained ByRef argument cells through `frame.BindReference`, so ordinary VBA procedure ByRef parameters enter the owner/borrower registry rather than bypassing it.
+- Project-level `VariableReference` arguments also flow through the same procedure activation binding for ByRef parameters. ParamArray references are read as values and do not remain aliases.
+- Added a regression test with two aliases from one borrower to two cells in the same owner. It verifies the dependency is Environment-scoped (one registration), survives a failed borrower Close, and is removed only after a successful retry.
+- Test commit: `c8db36d4d8268227a0fd22098c6bfa2419a59665`.
+- Remaining edge to investigate: project `VariableReference` reads happen before the callee frame registers its ByRef alias. A caller-context teardown racing that pre-bind read needs an explicit acquisition lease or an atomic reference-admission helper. The cell owner dependency protects the retained callee alias after binding, not necessarily the argument-evaluation-to-bind interval.
+- CI remains unverified; previous workflow jobs terminate without runner steps/logs.
+
 ## 2026-12-10 — Cross-Environment ByRef lifetime dependencies
 
 - Added an owner-side borrower registry protected by the existing Environment relationship mutex.
