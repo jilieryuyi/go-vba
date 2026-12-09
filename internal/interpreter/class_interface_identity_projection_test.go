@@ -137,3 +137,63 @@ Set interfaceRef = concreteRef
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+// A class interface projection must forward the receiving Environment owner
+// token to the concrete class instance. The projection is not a new owner and
+// must not silently fall back to an unscoped class reference.
+func TestClassInterfaceProjectionForwardsExactOwnerToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	contract := &ast.Module{Name: "IOwnerTokenProjection", Kind: ast.ClassModule}
+	concrete := &ast.Module{
+		Name: "OwnerTokenProjectionClass",
+		Kind: ast.ClassModule,
+		Implements: []string{"IOwnerTokenProjection"},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{contract, concrete}); err != nil {
+		t.Fatalf("register interface projection fixtures: %v", err)
+	}
+	value, err := ctx.NewClassInstance("OwnerTokenProjectionClass")
+	if err != nil {
+		t.Fatalf("construct class instance: %v", err)
+	}
+	projected, err := interfaceViewValue(value, "IOwnerTokenProjection")
+	if err != nil {
+		t.Fatalf("project class interface: %v", err)
+	}
+	object, err := projected.Object()
+	if err != nil {
+		t.Fatalf("read projected object: %v", err)
+	}
+	if _, ok := object.(*classInterfaceView); !ok {
+		t.Fatalf("projected object type = %T, want *classInterfaceView", object)
+	}
+
+	token := runtime.NewObjectReferenceOwnerToken()
+	owned, err := runtime.CloneOwnedObjectReferencesFor(projected, token)
+	if err != nil {
+		t.Fatalf("clone projected interface reference: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner status after projected clone = (%v, %d), want (false, 1)", closed, active)
+	}
+	if pending := token.CloseAdmission(); pending != 1 {
+		t.Fatalf("CloseAdmission pending = %d, want 1", pending)
+	}
+	if err := runtime.CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("release projected interface reference: %v", err)
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("owner token did not drain after projected interface release")
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("final owner status = (%v, %d), want (true, 0)", closed, active)
+	}
+	if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+		t.Fatalf("release construction reference: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
