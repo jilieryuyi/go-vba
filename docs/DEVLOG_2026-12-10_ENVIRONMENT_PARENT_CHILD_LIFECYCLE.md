@@ -102,3 +102,12 @@ Added `TestLegacyChildConstructorReturnsInertScopeAfterFailedParentClose` in `in
 The checked constructor already reports `ErrEnvironmentParentClosed` after a failed parent teardown. The legacy `NewChildEnvironment` API cannot return an error, so its documented compatibility behavior is to return an inert child carrying the admission error. The regression verifies that both `Declare` and `Close` on that rejected scope preserve the original error, that the parent child registry is unchanged, and that the rejected scope does not accidentally retry or take ownership of the parent's pending Host Release. The parent can then complete its own retry.
 
 This is test-only contract coverage; production behavior is unchanged. Local Go tests and a usable CI result are still required before marking it verified.
+
+## Rejected legacy child API consistency
+
+A rejected legacy child Environment stores the parent admission error in `parentErr`. Before this change, several operations did not consult that field: `Get` and `Assign` returned the generic closed-scope error, `BindReference` returned a closing error, and lookup-based metadata paths could report unknown variables. This made the legacy constructor's inert-scope contract inconsistent.
+
+The implementation now checks the stored admission error at the common variable lookup boundary and at direct operations that bypass it. The change covers binding, reads, writes, local-cell access, and lookup-backed metadata helpers. Declaration paths already routed through `declare` retain their existing guard.
+
+Regression coverage asserts that the rejected scope consistently returns `ErrEnvironmentParentClosed` and cannot bind, read, write, or mutate declaration metadata. The test has been committed but has not yet been executed in a Go test environment; CI did not report a run for the latest commit.
+
