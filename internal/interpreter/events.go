@@ -296,7 +296,9 @@ func (o *classInstance) beginWithEventsCommit() error {
 	o.withEventsMu.Lock()
 	defer o.withEventsMu.Unlock()
 	o.referenceMu.Lock()
-	unavailable := o.disposed || o.disposing
+	internalTerminationCall := o.terminating && o.isInternalCaller()
+	contextClosing := o.context != nil && o.context.closing && o.context.teardownDepth == 0
+	unavailable := o.disposed || o.disposing || contextClosing && !internalTerminationCall
 	o.referenceMu.Unlock()
 	if unavailable {
 		return ErrObjectDisposed
