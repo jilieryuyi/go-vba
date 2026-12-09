@@ -1507,6 +1507,10 @@ func TestRegisterClassModuleRejectsInvalidOrdinaryProcedureSignature(t *testing.
 
 func TestRegisterClassModulesRollsBackEarlierClassesAfterLateValidationFailure(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	seed := &ast.Module{Name: "ExistingStableClass", Kind: ast.ClassModule}
+	if err := ctx.RegisterClassModule(seed); err != nil {
+		t.Fatalf("register pre-existing class: %v", err)
+	}
 	longType := &ast.TypeReference{Name: "Long"}
 	contract := &ast.Module{
 		Name: "IRollbackContract",
@@ -1534,16 +1538,20 @@ func TestRegisterClassModulesRollsBackEarlierClassesAfterLateValidationFailure(t
 	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err == nil {
 		t.Fatal("RegisterClassModules accepted an implementation with a missing interface member")
 	}
-	if len(ctx.classes) != 0 {
-		t.Fatalf("failed class batch left %d class-name entries; want 0", len(ctx.classes))
+	if len(ctx.classes) != 1 || ctx.classes[normalizeIdentifier(seed.Name)] == nil ||
+		ctx.classes[normalizeIdentifier(seed.Name)].module != seed {
+		t.Fatalf("failed batch did not preserve the pre-existing class registration")
 	}
-	if len(ctx.classesByIdentity) != 0 {
-		t.Fatalf("failed class batch left %d identity entries; want 0", len(ctx.classesByIdentity))
+	if len(ctx.classesByIdentity) != 1 {
+		t.Fatalf("failed class batch left %d identity entries; want only the pre-existing entry", len(ctx.classesByIdentity))
 	}
 	// A subsequent valid registration must not see stale entries from the
 	// rolled-back batch.
 	if err := ctx.RegisterClassModule(contract); err != nil {
 		t.Fatalf("register contract after batch rollback: %v", err)
+	}
+	if len(ctx.classes) != 2 || len(ctx.classesByIdentity) != 2 {
+		t.Fatalf("registry sizes after recovery: names=%d identities=%d; want 2 each", len(ctx.classes), len(ctx.classesByIdentity))
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context after class batch rollback: %v", err)
