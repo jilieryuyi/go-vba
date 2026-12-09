@@ -140,3 +140,12 @@ A lifecycle-state mismatch was found in `CleanupDiagnostics`: a retained procedu
 `recordQueueToken` now accepts `context:environment-retry` for the `procedure-frame` queue only. Other queues and unexpected owners remain strict. `TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry` now checks the diagnostics snapshot after the first failed Close: the original token ID remains attached to the frame queue and `QueueTokenMismatches` stays empty. The existing swapped-owner test continues to cover genuinely invalid queue ownership.
 
 Latest commits: `1d19ccc` (fix) and `cfe1f61` (regression test). No workflow run is currently associated with the latest push; gofmt, focused tests, full tests, race tests, and vet remain unverified. Next audit should extend environment-token diagnostics to Module Static and module/root scopes without treating a retry-owned Environment token as a queue entry or manufacturing a second token.
+
+
+### Procedure-frame retry aggregate accounting — 2026-12-10
+
+The previous retry-owner fix also exposed a second diagnostic inconsistency: `QueueTokenMismatches` correctly accepted the retained frame token under `context:environment-retry`, but the aggregate `QueueMismatches` calculation still counted only tokens whose current owner was `context:procedure-frame`. A valid retry therefore appeared as one queue entry and zero dependency tokens.
+
+The aggregate comparison now adds only retry-owner tokens actually attached to `pendingFrameCleanup` (same Context registry and same Environment token pointer). It deliberately does not count unrelated module/root Environment retry tokens, so a retry token elsewhere cannot mask a missing frame token. The frame retry regression test now asserts both aggregate and per-entry diagnostics remain clean after the first failed Close.
+
+Commit sequence: `7a1857c` (accounting fix), `30422e1` (regression assertion). Runtime tests and race/vet checks are still unverified; no Actions run is associated with the latest push at the time of this handoff.
