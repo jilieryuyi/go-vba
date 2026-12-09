@@ -40,6 +40,9 @@ type Environment struct {
 	values              map[string]*variable
 	order               []*variable
 	parent              *Environment
+	childrenMu          sync.Mutex
+	children            map[*Environment]struct{}
+	closeComplete       atomic.Bool
 	closed              bool
 	closing             bool
 	lvalueCleanup       []environmentLValueCleanup
@@ -554,7 +557,16 @@ func NewEnvironment() *Environment {
 // NewChildEnvironment creates an isolated local scope that resolves names
 // through parent scopes without declaring new names in them.
 func NewChildEnvironment(parent *Environment) *Environment {
-	return &Environment{dispatchOrder: nextEnvironmentDispatchOrder.Add(1), values: make(map[string]*variable), parent: parent}
+	child := &Environment{dispatchOrder: nextEnvironmentDispatchOrder.Add(1), values: make(map[string]*variable), parent: parent}
+	if parent != nil {
+		parent.dispatchMu.RLock()
+		parent.childrenMu.Lock()
+		if parent.children == nil { parent.children = make(map[*Environment]struct{}) }
+		parent.children[child] = struct{}{}
+		parent.childrenMu.Unlock()
+		parent.dispatchMu.RUnlock()
+	}
+	return child
 }
 
 func normalizeIdentifier(name string) string {
@@ -781,6 +793,15 @@ func (e *Environment) Close() error {
 		e.dispatchMu.Unlock()
 		return ErrEnvironmentClosing
 	}
+	e.childrenMu.Lock()
+	for child := range e.children {
+		if child != nil && !child.closeComplete.Load() {
+			e.childrenMu.Unlock()
+			e.dispatchMu.Unlock()
+			return fmt.Errorf("%w: child Environment cleanup is pending", ErrEnvironmentCleanupPending)
+		}
+	}
+	e.childrenMu.Unlock()
 	// Publish scope expiry while exclusively holding the lifecycle lock. Once
 	// this lock is released, no new dispatch lease can be acquired.
 	e.closed = true
@@ -913,6 +934,14 @@ func (e *Environment) Close() error {
 	// this Environment released or detach its parent dependencies prematurely.
 	if pendingLValueCount > 0 || len(e.pendingCloneCleanup) > 0 {
 		result = errors.Join(result, ErrEnvironmentCleanupPending)
+	}
+	if result == nil {
+		e.closeComplete.Store(true)
+		if e.parent != nil {
+			e.parent.childrenMu.Lock()
+			delete(e.parent.children, e)
+			e.parent.childrenMu.Unlock()
+		}
 	}
 	return result
 }
