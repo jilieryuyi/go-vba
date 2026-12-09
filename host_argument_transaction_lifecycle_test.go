@@ -97,11 +97,13 @@ func TestPublicHostTransactionTerminalCallbacksContainPanics(t *testing.T) {
 		name string
 		call func(*publicHostArgumentTransactionAdapter) error
 		configure func(*transactionLifecycleFixture)
+		wantUnknown bool
 	}{
 		{
 			name: "Commit",
 			call: func(a *publicHostArgumentTransactionAdapter) error { return a.Commit(context.Background()) },
 			configure: func(f *transactionLifecycleFixture) { f.commit = func() error { panic(hostileTransactionLifecyclePanicValue{}) } },
+			wantUnknown: true,
 		},
 		{
 			name: "Rollback",
@@ -123,6 +125,9 @@ func TestPublicHostTransactionTerminalCallbacksContainPanics(t *testing.T) {
 			if err == nil { t.Fatal("expected panic to become an error") }
 			if !strings.Contains(err.Error(), "Host callback panic value formatter panicked") {
 				t.Fatalf("error = %q, want stable panic formatter fallback", err)
+			}
+			if test.wantUnknown != errors.Is(err, ErrHostArgumentCommitOutcomeUnknown) {
+				t.Fatalf("commit outcome unknown = %v, want %v", errors.Is(err, ErrHostArgumentCommitOutcomeUnknown), test.wantUnknown)
 			}
 		})
 	}
