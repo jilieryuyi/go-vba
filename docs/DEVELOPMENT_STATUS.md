@@ -19115,3 +19115,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Source commit: c7c9be0e78eabe85bcb8ef4c3a20d983dd6da2e2; regression commits: aeee15c19236364c71d05971044538c055da42a9 and 06f5f779a25acf3ffe144447bc998806f88c024b.
 - Devlog commit: c39657ff01b23dd0a50b3c3719a2187533b1113b.
 - Validation remains pending: GitHub Actions runner allocation has failed before test steps; no passing Go test or race-detector result is claimed.
+
+
+## 2026-12-09 continuation — WithEvents serialization and disposal guard
+
+- Revalidated class liveness inside the `withEventsMu` critical section so a queued WithEvents rebind cannot begin after disposal has started.
+- Revalidated liveness inside the `eventMu` critical section immediately before public event listener registration.
+- Added regression coverage proving a rejected queued rebind does not advance its source generation or install subscriptions.
+- Implementation commits: d291cbd6d5896aa2b1b27dd342b7ddac4a92eb29 and c4d8449eb55a6337654432ac671215baec8ee4a5.
+- Regression commit: fc499fee0fa61ee5252c05b4a85520dedf5941fb.
+- Devlog commit: 689c2d202069b92c7237bd207a0a9271d9b224c7.
+- Validation remains pending; current Actions failures occur before runner allocation and do not execute Go tests.
