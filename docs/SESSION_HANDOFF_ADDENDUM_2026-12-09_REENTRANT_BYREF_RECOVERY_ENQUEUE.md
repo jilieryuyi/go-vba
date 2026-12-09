@@ -64,3 +64,13 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Development plan updated in commit `e20ef90cfa511e316648d9edc2d9efe5afd4f6a0`.
 - Verification remains outstanding: local Go execution is unavailable; no workflow run was returned for commit `901ee473e44353c63bf81a9d28c4a7123f033d52` at lookup time. Do not treat either regression as executed until CI provides logs.
 - Next: exercise the same ownership boundary through `ReleaseObject` and a Host callback that attempts child construction during `Class_Terminate`; then run focused Go 1.23 tests, full suite, race detector, and vet.
+
+
+## 2026-12-09 continuation — explicit ReleaseObject ownership barrier
+
+- Added `TestReleaseObjectRetainsRealConstructedInstanceUntilByRefRecoveryCompletes` to `internal/interpreter/context_byref_recovery_real_construction_test.go` in commit `3fa3c7cb9a679de4786455bd4e1f6ff95165721b`.
+- The test creates a production class instance, gives it a pending Host ByRef compensation, and asserts `ReleaseObject` returns `ErrClassInstanceByRefRecoveryPending` without unregistering the instance or dropping its task. It then retries recovery through the owning Context, releases again, and verifies the instance is unregistered and rejects member access as disposed.
+- Together with the preceding Close test, the two public disposal entry points now have explicit regression coverage for the same ownership invariant: a class instance cannot surrender its Environment while a Host restore is unresolved.
+- Plan updated in commit `77e743a924d8202e19753621e2448a796875a852`.
+- CI status: the prior workflow runs for the test commits report failed jobs but GitHub exposes neither steps nor logs (job log retrieval returns BlobNotFound). A rerun request was accepted for run `48247478891`; its result is not yet available. No local Go execution has been performed in this session.
+- Next: add a lifecycle callback test proving a `Class_Terminate` Host callback cannot create a new class while Context.Close is in its closing phase; then get actionable Go 1.23 CI logs and address any actual failures before claiming validation.
