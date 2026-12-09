@@ -334,6 +334,13 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				var err error
 				release, err = acquireHostByRefRecoveryLease(recoveryLease)
 				if err == nil && release == nil { err = errors.New("adapter returned nil recovery lease release function") }
+				// Preserve a cleanup callback even when acquisition also reports
+				// an error: the adapter may have acquired a lease partially.
+				if release != nil {
+					o.byRefRecoveryMu.Lock()
+					item.recoveryLeaseRelease = release
+					o.byRefRecoveryMu.Unlock()
+				}
 				if err != nil {
 					o.byRefRecoveryMu.Lock()
 					item.status = HostByRefCompensationFailed
@@ -343,9 +350,6 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 					failures = append(failures, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
 					continue
 				}
-				o.byRefRecoveryMu.Lock()
-				item.recoveryLeaseRelease = release
-				o.byRefRecoveryMu.Unlock()
 			}
 			currentFailureKind = HostByRefCompensationFailurePanic
 			if err := item.reference.Write(item.original.Clone()); err != nil {
