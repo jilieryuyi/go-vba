@@ -1,3 +1,11 @@
+## 2026-12-09 — Transaction cleanup diagnostic history and batch aggregation
+
+- Added defensive `HostTransactionCleanupErrors()` history API.
+- Failed cleanup batches are retained diagnostically after successful retries and context closure; this history does not affect retry eligibility.
+- Regression coverage includes independent simultaneous failures, error-chain discoverability, retry success, and returned-slice isolation.
+- Commits: `7f4f1732`, `b20ee3ba`, `0b73f446`, `aff000a6`.
+- CI status is unverified: the previous run's log artifacts were unavailable, and the latest commit has no status checks reported yet.
+
 ## 2026-12-09 — Transaction cleanup diagnostic history
 
 - Added a defensive read API for transaction cleanup error history.
