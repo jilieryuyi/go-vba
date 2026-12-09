@@ -1,3 +1,12 @@
+## 2026-12-09 — Clone cleanup owner deduplication
+
+- [x] Deduplicate repeated pending clone cleanup handoffs within EvaluationContext.
+- [x] Deduplicate repeated pending clone cleanup handoffs within Environment.
+- [x] Deduplicate repeated pending clone cleanup handoffs within variable owners.
+- [x] Preserve distinct cleanup handles and retry failed handles.
+- [ ] Audit cross-owner transfer semantics and ensure a handle cannot remain queued in both a source and destination owner after ownership transfer.
+- [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows CI.
+
 ## 2026-12-09 — Clone rollback cleanup handoff
 
 - [x] Deduplicate repeated handoffs of the same pending clone rollback handle.
