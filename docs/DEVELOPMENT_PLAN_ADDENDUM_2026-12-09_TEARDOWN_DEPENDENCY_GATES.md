@@ -144,3 +144,11 @@ Date: 2026-12-09
 - [x] Include LValue tokens in the overall teardown obligation predicate and LValue-phase gate.
 - [x] Add regression coverage for a transient Release failure followed by successful Context.Close retry.
 - [ ] Extend token ownership into Environment-attached LValue batches. Their current Environment token already protects the containing scope; per-snapshot ownership handoff remains a separate follow-up.
+
+
+## P10-22 — Cleanup dependency diagnostics
+
+- [x] Expose a detached PendingOwners snapshot for diagnostics without leaking registry maps or token pointers.
+- [x] Count only live obligations and preserve exact owner keys.
+- [x] Add tests for grouped counts, caller mutation isolation, completed-token exclusion, and nil registries.
+- [ ] Integrate owner snapshots into structured teardown diagnostics after the existing Close error contract is reviewed.
