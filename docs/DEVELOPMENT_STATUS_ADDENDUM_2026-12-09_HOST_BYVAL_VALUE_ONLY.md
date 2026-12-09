@@ -39,3 +39,11 @@ The latest workflow run associated with `bfbe3846` is `48198721446` and conclude
 3. Assert the original caller values and returned argument snapshots remain unchanged on preflight rejection.
 4. Run focused and full Go tests, race detection, vet, and Windows native Automation tests when a functioning runner is available.
 
+
+## Additional preflight regressions (2026-12-09)
+
+- Added `internal/interpreter/host_procedure_byval_preflight_test.go`.
+- `TestHostProcedureRejectsByValReferenceBeforeAdapterCallbacks` supplies a callback-instrumented Host reference to a ByVal parameter and asserts rejection occurs without identity, lease, or Read callbacks. It also checks the returned value snapshot remains unchanged.
+- `TestHostProcedureRejectsTypedNilByRefBeforeAdapterCallbacks` verifies a typed-nil reference is rejected as `ErrUnsupportedArgument` before capability negotiation.
+- Commit: `78872227`.
+- These tests have been committed but have not yet been executed in a Go test runner. They are not reported as passing.
