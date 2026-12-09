@@ -393,3 +393,60 @@ func TestEvaluationContextRetainsVariableCloneCleanupEnqueuedDuringRetry(t *test
 		t.Fatalf("registry invariant after successful context cleanup: %v", err)
 	}
 }
+
+
+func TestEnvironmentCloneCleanupDiagnosticsIncludeDetachedReentrantRetry(t *testing.T) {
+	env := NewEnvironment()
+	releaseCalls := 0
+	lease := &reentrantCloneCleanupLease{close: func() error {
+		releaseCalls++
+		if releaseCalls == 1 {
+			return errors.New("initial environment clone rollback failure")
+		}
+		handles, pending, retrying, completed, objectValues := env.cloneCleanupStatus()
+		if handles != 1 || pending != 1 || retrying != 1 || completed != 0 || objectValues != 0 {
+			t.Fatalf("reentrant Environment cleanup status = %d/%d/%d/%d/%d, want 1/1/1/0/0",
+				handles, pending, retrying, completed, objectValues)
+		}
+		return nil
+	}}
+	pendingErr := pendingCloneCleanupForTest(t, lease)
+	env.retainPendingCloneCleanup(pendingErr)
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close: %v", err)
+	}
+	handles, pending, retrying, completed, objectValues := env.cloneCleanupStatus()
+	if handles != 0 || pending != 0 || retrying != 0 || completed != 0 || objectValues != 0 {
+		t.Fatalf("completed Environment cleanup status = %d/%d/%d/%d/%d, want all zero",
+			handles, pending, retrying, completed, objectValues)
+	}
+	if releaseCalls != 2 {
+		t.Fatalf("Host cleanup calls = %d, want initial failure plus one retry", releaseCalls)
+	}
+}
+
+func TestEnvironmentCloneCleanupDiagnosticsIncludeOwnedCellOutsideOrder(t *testing.T) {
+	env := NewEnvironment()
+	cell := &variable{name: "detached", ownerEnvironment: env}
+	releaseCalls := 0
+	lease := &reentrantCloneCleanupLease{close: func() error {
+		releaseCalls++
+		if releaseCalls == 1 {
+			return errors.New("initial detached variable clone rollback failure")
+		}
+		return nil
+	}}
+	pendingErr := pendingCloneCleanupForTest(t, lease)
+	cell.retainPendingCloneCleanup(pendingErr)
+	env.values["detached"] = cell
+
+	handles, pending, retrying, completed, objectValues := env.cloneCleanupStatus()
+	if handles != 1 || pending != 1 || retrying != 0 || completed != 0 || objectValues != 0 {
+		t.Fatalf("detached owned-cell cleanup status = %d/%d/%d/%d/%d, want 1/1/0/0/0",
+			handles, pending, retrying, completed, objectValues)
+	}
+	if releaseCalls != 1 {
+		t.Fatalf("diagnostic snapshot invoked Host cleanup %d times, want no additional calls", releaseCalls)
+	}
+}
