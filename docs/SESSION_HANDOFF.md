@@ -3660,3 +3660,7 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 
 - Closed the remaining Clone Rollback gap with `TestCloneRollbackQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted` in `internal/interpreter/context_cleanup_cross_queue_dependency_test.go`. It creates a real partial clone rollback handle under an exhausted registry, confirms the queue-only entry blocks Variant teardown, injects one rollback retry failure, and confirms a later Close drains the same handle. Commit: `ea2ecbe0615a8dfaab483915e4a90ca273822fe5`.
+
+
+- Validation follow-up: fixed the missing `fmt` import required by the multi-queue exhaustion test. Import-fix commit: `ebeaf23635fa2941181a753faf9a069c9fac0c54`.
+- The dedicated Clone Rollback exhaustion test was added in `ea2ecbe0615a8dfaab483915e4a90ca273822fe5`; it exercises a real pending rollback handle and retry failure while token registration is unavailable.
