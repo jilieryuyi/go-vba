@@ -1,3 +1,14 @@
+## P10 transaction cleanup diagnostic history — batch aggregation (2026-12-09)
+
+- Added `EvaluationContext.HostTransactionCleanupErrors()`, returning a defensive snapshot of failed rejected-transaction cleanup batches.
+- Each failed batch is recorded independently of the live retry queue. Successful retries remove obligations but do not erase prior diagnostics; history remains available after context closure.
+- Added tests for history surviving successful retry, defensive slice isolation, and two independent failures being aggregated into one batch while both callbacks remain retryable.
+- Commits: `7f4f1732`, `b20ee3ba`, `0b73f446`, `aff000a6`.
+- The earlier Actions run for `0b73f446` failed with unavailable job logs (artifact BlobNotFound); the latest test commit currently has no reported status checks. No pass is claimed.
+- Next: decide whether diagnostics should include structured attempt metadata (phase, attempt ordinal, timestamp) or remain a lightweight error-only API. Keep lifecycle access serialized as documented.
+
+---
+
 ## P10 transaction cleanup diagnostic history (2026-12-09)
 
 - Added `EvaluationContext.HostTransactionCleanupErrors()`, which returns a defensive snapshot of every failed rejected-transaction cleanup batch observed during Close.
