@@ -98,7 +98,7 @@ func (o *classStaticConcurrentReleaseObject) Close() error {
 	return nil
 }
 
-func TestConcurrentReleaseObjectDisposesClassStaticResourcesOnce(t *testing.T) {
+func TestConcurrentClassInstanceDisposeCallsReleaseStaticResourcesOnce(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	instance := &classInstance{
 		context: ctx,
@@ -129,7 +129,7 @@ func TestConcurrentReleaseObjectDisposesClassStaticResourcesOnce(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			results <- ctx.ReleaseObject(value)
+			results <- instance.dispose()
 		}()
 	}
 	close(start)
