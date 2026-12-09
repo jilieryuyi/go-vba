@@ -4219,3 +4219,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `b19e7707197db31a41459ead32260cf4af194aea` (tests), `5e1f5ecf2c00dd158a2a5e7d1e90630c1edb0d74` (devlog), `90a2e0c5689def74ffea37fd598cb5ea95c0b9e1` (README index).
 - No local Go test execution is claimed. Prior CI runs have returned failed Linux/Windows jobs with null step/log metadata, which is not actionable source evidence.
 - Next: add a child cleanup failure/retry case proving parent remains blocked until the child's actual successful completion; inspect Environment l-value/clone token handoff and preserve exact cleanup batch identity. Then run Environment and Context.Close lifecycle tests under `go test -race` on a usable runner.
+
+
+## 2026-12-10 — Environment child cleanup retry and nested scope coverage
+
+- Extended `internal/interpreter/environment_parent_lifecycle_regression_test.go`.
+- `TestEnvironmentParentRemainsBlockedUntilChildCleanupRetrySucceeds` injects a one-shot Release failure into a child-owned object, verifies parent Close remains blocked, then retries child cleanup and closes the parent.
+- `TestEnvironmentGrandparentWaitsForNestedChildTeardown` verifies a three-level hierarchy cannot close ancestors ahead of a live descendant and then closes leaf-to-root.
+- Commit: `d986879125429f5f56a5a52c7f560a34f88b3c61` (tests); follow-up devlog commit recorded separately.
+- No local Go test execution is claimed. Check Actions output for the test commit; prior workflows did not expose step/log details.
+- Next: audit cleanup token ownership for child Environment l-value and clone rollback queues; add exact token identity assertions across a failed child Close retry. Then run the focused Environment tests with `go test -race -count=50 ./internal/interpreter -run 'Environment(Parent|Grandparent|RejectsChild)'` when a usable runner is available.
