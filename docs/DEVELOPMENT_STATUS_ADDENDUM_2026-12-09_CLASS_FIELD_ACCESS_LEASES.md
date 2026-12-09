@@ -34,3 +34,38 @@ The change is committed, but the repository's Actions jobs continue to terminate
 ## Next
 
 Audit any remaining public member accessors and host adapter paths that touch instance Fields outside a procedure invocation. Then add deterministic tests around field-access admission and disposal retry semantics.
+
+
+## Follow-up — centralized leased scope snapshots
+
+The direct scalar field paths and indexed-array cell resolver now share
+`fieldsEnvironment()`. The helper snapshots the instance Fields Environment
+under `staticLocalsMu` and returns `ErrObjectDisposed` when the scope has
+already been detached. Its contract is intentionally narrow: callers must
+already hold an invocation lease. That lease, rather than the pointer snapshot
+mutex, keeps the Environment alive for the full member operation.
+
+This removes four independently maintained pointer-snapshot sequences and
+makes the lifecycle precondition explicit at the helper boundary.
+
+Commit: `2d2b6e9050e477e1b206f835fd0926ba9a12e749`.
+
+## Validation status — follow-up
+
+The push workflow completed with failure. Both jobs (`Test (Go 1.23)` and
+`Windows native Automation (Go 1.23)`) report failure with no step details
+provided by the workflow API. This does not establish a compile or test
+failure, but it also does not verify the change. Run `gofmt`,
+`go test ./...`, and `go test -race ./...` on a functioning runner.
+
+## Next implementation batch
+
+Continue the accessor audit beyond direct fields and array cells:
+
+- Verify every public host entry point that resolves an instance member either
+  acquires its own invocation lease or delegates to a procedure path that does.
+- Add deterministic race tests for disposal admission against host Property Get,
+  Property Let/Set, named-argument dispatch, and default-member dispatch.
+- Review whether the Fields Environment needs a dedicated synchronized cell
+  lookup API instead of direct access to its declaration map from the array
+  resolver; preserve the single-admission lease invariant while doing so.
