@@ -1798,6 +1798,12 @@ func (o *classInstance) ReadMemberWithNamedArguments(name string, supplied []run
 }
 
 func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
+	// Admit the complete public Host read before member lookup and access checks.
+	// Property Get dispatch and field access retain their nested leases.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, err
 	}
