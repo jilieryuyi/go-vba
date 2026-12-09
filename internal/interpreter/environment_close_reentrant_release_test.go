@@ -215,3 +215,60 @@ func TestChildEnvironmentCloseDoesNotReleaseBorrowedByRefAlias(t *testing.T) {
 		t.Fatalf("owner release calls after owner scope Close = %d, want exactly 1", state.closeCalls)
 	}
 }
+
+
+// Forwarding a ByRef cell through multiple Environment frames must not
+// transfer ownership to either intermediate alias scope.
+func TestNestedEnvironmentByRefAliasChainReleasesOnlyAtOriginalOwner(t *testing.T) {
+	root := NewEnvironment()
+	state := &environmentCloseReentrantState{}
+	if err := root.Declare("owner", runtime.ObjectValue(&environmentCloseReentrantObject{state: state}), false); err != nil {
+		t.Fatalf("declare root owner: %v", err)
+	}
+
+	middle, err := NewChildEnvironmentChecked(root)
+	if err != nil {
+		t.Fatalf("create middle scope: %v", err)
+	}
+	rootCell, err := middle.findVariable("owner")
+	if err != nil {
+		t.Fatalf("resolve root owner through middle scope: %v", err)
+	}
+	if err := middle.BindReference("middleAlias", rootCell); err != nil {
+		t.Fatalf("bind middle alias: %v", err)
+	}
+
+	leaf, err := NewChildEnvironmentChecked(middle)
+	if err != nil {
+		t.Fatalf("create leaf scope: %v", err)
+	}
+	middleCell, err := leaf.findVariable("middleAlias")
+	if err != nil {
+		t.Fatalf("resolve forwarded alias through leaf scope: %v", err)
+	}
+	if err := leaf.BindReference("leafAlias", middleCell); err != nil {
+		t.Fatalf("bind leaf alias: %v", err)
+	}
+
+	if err := leaf.Close(); err != nil {
+		t.Fatalf("close leaf alias scope: %v", err)
+	}
+	if state.closeCalls != 0 {
+		t.Fatalf("owner release calls after leaf close = %d, want 0", state.closeCalls)
+	}
+	if err := middle.Close(); err != nil {
+		t.Fatalf("close middle alias scope: %v", err)
+	}
+	if state.closeCalls != 0 {
+		t.Fatalf("owner release calls after middle close = %d, want 0", state.closeCalls)
+	}
+	if got, err := root.Get("owner"); err != nil || got.Kind() != runtime.ObjectKind {
+		t.Fatalf("root owner after alias chain teardown = %v, %v", got, err)
+	}
+	if err := root.Close(); err != nil {
+		t.Fatalf("close root owner scope: %v", err)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("owner release calls after root close = %d, want exactly 1", state.closeCalls)
+	}
+}
