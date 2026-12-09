@@ -4745,6 +4745,15 @@ func TestClassInitializeFailureRollsBackInstanceWithoutRunningTerminate(t *testi
 	if !errors.Is(err, ErrClassInitializeFailed) {
 		t.Fatalf("construct class error = %v, want ErrClassInitializeFailed", err)
 	}
+	// Failed construction must remove the provisional instance from the
+	// context registry after rollback succeeds. Otherwise every failed New
+	// leaves a dead instance retained until context teardown.
+	ctx.classInstancesMu.Lock()
+	remainingInstances := len(ctx.classInstances)
+	ctx.classInstancesMu.Unlock()
+	if remainingInstances != 0 {
+		t.Fatalf("class instance registry contains %d instance(s) after constructor rollback, want 0", remainingInstances)
+	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context after failed construction rollback: %v", err)
 	}
