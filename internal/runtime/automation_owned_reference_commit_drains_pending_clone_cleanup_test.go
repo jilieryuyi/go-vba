@@ -50,15 +50,23 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	}
 	oldStagedOwner := &commitPendingCloneCleanupObject{name: "older-staged-owner", events: &events}
 	oldStagedSource := &commitPendingCloneCleanupObject{name: "older-staged-source", clone: oldStagedOwner}
+	// Give the begin-time snapshots observable Release callbacks. Their
+	// acquisition precedes the staged owner and the later partial Clone scope.
+	snapshotA := &commitPendingCloneCleanupObject{name: "snapshot-A", events: &events}
+	snapshotB := &commitPendingCloneCleanupObject{name: "snapshot-B", events: &events}
+	cellOwnerA := &commitPendingCloneCleanupObject{clone: snapshotA}
+	cellOwnerB := &commitPendingCloneCleanupObject{clone: snapshotB}
+	initialSourceA := &commitPendingCloneCleanupObject{clone: cellOwnerA}
+	initialSourceB := &commitPendingCloneCleanupObject{clone: cellOwnerB}
 
 	cellA, err := NewAutomationOwnedReferenceCell("commit/pending-cleanup/a", AutomationValue{
-		VARTYPE: AutomationVTI4,
-		Value: int32(1),
+		VARTYPE: AutomationVTUnknown,
+		Value: initialSourceA,
 	})
 	if err != nil { t.Fatal(err) }
 	cellB, err := NewAutomationOwnedReferenceCell("commit/pending-cleanup/b", AutomationValue{
-		VARTYPE: AutomationVTI4,
-		Value: int32(2),
+		VARTYPE: AutomationVTUnknown,
+		Value: initialSourceB,
 	})
 	if err != nil { t.Fatal(err) }
 	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
@@ -85,7 +93,7 @@ func TestAutomationOwnedReferenceCommitDrainsPendingCloneCleanupBeforeOlderOwner
 	if err := tx.Commit(); err != nil {
 		t.Fatalf("Commit should finish retained cleanup successfully: %v", err)
 	}
-	want := []string{"partial-clone", "older-staged-owner"}
+	want := []string{"partial-clone", "older-staged-owner", "snapshot-B", "snapshot-A"}
 	if !reflect.DeepEqual(events, want) {
 		t.Fatalf("Commit cleanup events = %v, want %v (newer clone obligation first)", events, want)
 	}
