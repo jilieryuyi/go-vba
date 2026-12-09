@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -83,7 +84,7 @@ func TestLegacyChildConstructorReturnsInertScopeAfterFailedParentClose(t *testin
 func TestRejectedLegacyChildPreservesAdmissionErrorAcrossPublicAPIs(t *testing.T) {
 	parent := NewEnvironment()
 	state := &parentChildReleaseState{failures: 1}
-	if err := parent.Declare("source", runtime.StringValue("before"), false); err != nil {
+	if err := parent.Declare("source", runtime.String("before"), false); err != nil {
 		t.Fatalf("declare parent source: %v", err)
 	}
 	if err := parent.Declare("release-probe", runtime.ObjectValue(&parentChildReleaseObject{state: state}), false); err != nil {
@@ -101,7 +102,7 @@ func TestRejectedLegacyChildPreservesAdmissionErrorAcrossPublicAPIs(t *testing.T
 	if _, err := child.Get("source"); !errors.Is(err, ErrEnvironmentParentClosed) {
 		t.Errorf("Get on rejected child = %v, want ErrEnvironmentParentClosed", err)
 	}
-	if err := child.Assign("source", runtime.StringValue("after"), ast.AssignLet); !errors.Is(err, ErrEnvironmentParentClosed) {
+	if err := child.Assign("source", runtime.String("after"), ast.LetAssignment); !errors.Is(err, ErrEnvironmentParentClosed) {
 		t.Errorf("Assign on rejected child = %v, want ErrEnvironmentParentClosed", err)
 	}
 	if _, err := child.IsDeclaredVariant("source"); !errors.Is(err, ErrEnvironmentParentClosed) {
