@@ -7754,3 +7754,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Assert constructor rollback retains all three instances and preserves the Host panic diagnostic.
 - [x] Fail compensation retries before succeeding; assert one-shot lifecycle callbacks are not replayed and Context.Close drains the graph.
 - [ ] Verify focused/full Go 1.23 tests, race detector, vet, formatting, and Windows Automation with usable logs.
+
+## 2026-12-10 — Close callback cleanup-retention admission
+
+- [x] Exercise public transaction-cleanup retention from an active Close callback.
+- [x] Assert reentrant registration returns `ErrEvaluationContextCloseReentrant` and does not invoke or enqueue the rejected callback.
+- [ ] Run focused admission tests under `go test -race` and repeat them under load.
+- [ ] Run `gofmt`, `go test ./...`, and `go vet ./...` on Go 1.23 Linux and Windows with actionable logs.
+- [ ] Continue auditing exported cleanup ownership APIs outside `context_lifecycle.go`; preserve the serialized-lifecycle contract.
