@@ -2088,9 +2088,12 @@ func TestClassInstanceReferenceSurvivesIndependentEnvironmentClose(t *testing.T)
 		t.Fatalf("register class: %v", err)
 	}
 
-	original, err := ctx.Evaluate(parseExpressionForContext("New CrossEnvironmentLifetimeProbe"))
+	if err := ctx.Execute(parseStatementsForContext("Dim source As CrossEnvironmentLifetimeProbe\nSet source = New CrossEnvironmentLifetimeProbe")); err != nil {
+		t.Fatalf("construct and store source Class instance: %v", err)
+	}
+	original, err := ctx.Variables.Get("source")
 	if err != nil {
-		t.Fatalf("construct class instance: %v", err)
+		t.Fatalf("read source Class variable: %v", err)
 	}
 	object, err := original.Object()
 	if err != nil {
@@ -2136,8 +2139,8 @@ func TestClassInstanceReferenceSurvivesIndependentEnvironmentClose(t *testing.T)
 		t.Fatalf("Class_Terminate count after receiver close = %d, want 0", count)
 	}
 
-	if err := ctx.ReleaseObject(original); err != nil {
-		t.Fatalf("release source object: %v", err)
+	if err := ctx.Execute(parseStatementsForContext("Set source = Nothing")); err != nil {
+		t.Fatalf("release source Environment reference: %v", err)
 	}
 	if !instance.disposed {
 		t.Fatal("releasing the final source reference did not dispose the class instance")
