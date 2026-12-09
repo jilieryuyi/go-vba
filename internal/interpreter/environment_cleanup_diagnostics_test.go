@@ -16,7 +16,8 @@ func TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases(t *testing.T) {
 	if err != nil {
 		t.Fatalf("register shared Static Environment: %v", err)
 	}
-	ctx.Variables = rootVariables
+	ctx.Variables = NewEnvironment()
+	ctx.rootVariables = rootVariables
 	ctx.modules["alpha"] = &moduleRuntime{
 		variables: moduleVariables,
 		staticLocals: map[string]*Environment{"procedure": sharedStatic},
@@ -24,8 +25,8 @@ func TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases(t *testing.T) {
 	ctx.staticLocals[nil] = sharedStatic
 
 	diagnostics := ctx.CleanupDiagnostics()
-	if len(diagnostics.Environments) != 4 {
-		t.Fatalf("Environment diagnostics count = %d, want root + module variables + two Static aliases: %+v",
+	if len(diagnostics.Environments) != 5 {
+		t.Fatalf("Environment diagnostics count = %d, want context + root + module variables + two Static aliases: %+v",
 			len(diagnostics.Environments), diagnostics.Environments)
 	}
 	byScope := make(map[string]CleanupEnvironmentDiagnostic)
@@ -36,9 +37,13 @@ func TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases(t *testing.T) {
 		}
 		byScope[key] = item
 	}
-	root, ok := byScope["root-variables:root"]
+	root, ok := byScope["root-variables:project"]
 	if !ok || root.HasToken {
 		t.Fatalf("root Environment diagnostic = %+v, want visible untracked scope", root)
+	}
+	current, ok := byScope["context-variables:current"]
+	if !ok || current.HasToken {
+		t.Fatalf("current Variables diagnostic = %+v, want visible untracked scope", current)
 	}
 	module, ok := byScope["module-variables:alpha"]
 	if !ok || module.HasToken {
@@ -53,7 +58,11 @@ func TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases(t *testing.T) {
 	if !ok || contextStatic.TokenID != token.ID() || contextStatic.AliasCount != 2 {
 		t.Fatalf("context Static alias diagnostic = %+v, want same Environment identity", contextStatic)
 	}
-	diagnostics.Environments[2].TokenOwner = "corrupted"
+	for i := range diagnostics.Environments {
+		if diagnostics.Environments[i].TokenID == token.ID() {
+			diagnostics.Environments[i].TokenOwner = "corrupted"
+		}
+	}
 	next := ctx.CleanupDiagnostics()
 	for _, item := range next.Environments {
 		if item.TokenID == token.ID() && item.TokenOwner != cleanupOwnerEnvironment {
