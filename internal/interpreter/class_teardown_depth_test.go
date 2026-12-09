@@ -33,7 +33,7 @@ func TestInvokeDuringContextTeardownRestoresDepthAfterError(t *testing.T) {
 	wantErr := errInjectedTeardownCallback
 	gotErr := invokeDuringContextTeardown(context, func() error {
 		if context.teardownDepth.Load() != 3 {
-			t.Fatalf("teardown depth during callback = %d, want 3", context.teardownDepth)
+			t.Fatalf("teardown depth during callback = %d, want 3", context.teardownDepth.Load())
 		}
 		return wantErr
 	})
