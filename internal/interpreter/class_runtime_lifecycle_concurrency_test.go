@@ -110,3 +110,52 @@ func TestHostByRefRecoveryTaskIDsNeverWrapOrReuse(t *testing.T) {
 		t.Fatalf("recovery task ID counter wrapped or changed after exhaustion: %d", instance.nextByRefRecoveryID)
 	}
 }
+
+
+func TestConcurrentClassRegistrationPublishesExactlyOneDefinition(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	const workers = 24
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	var successCount int
+	var duplicateCount int
+	var unexpected []error
+	var resultMu sync.Mutex
+
+	for i := 0; i < workers; i++ {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			<-start
+			err := ctx.RegisterClassModule(&ast.Module{
+				Name: "ConcurrentRegistrationProbe",
+				Kind: ast.ClassModule,
+			})
+			resultMu.Lock()
+			defer resultMu.Unlock()
+			switch {
+			case err == nil:
+				successCount++
+			case errors.Is(err, ErrDuplicateProcedure):
+				duplicateCount++
+			default:
+				unexpected = append(unexpected, err)
+			}
+		}()
+	}
+	close(start)
+	group.Wait()
+
+	if len(unexpected) != 0 {
+		t.Fatalf("concurrent registration returned unexpected errors: %v", unexpected)
+	}
+	if successCount != 1 || duplicateCount != workers-1 {
+		t.Fatalf("registration results: success=%d duplicate=%d; want 1 and %d", successCount, duplicateCount, workers-1)
+	}
+	if len(ctx.classes) != 1 || len(ctx.classesByIdentity) != 1 {
+		t.Fatalf("registry sizes after concurrent registration: names=%d identities=%d; want 1 each", len(ctx.classes), len(ctx.classesByIdentity))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
