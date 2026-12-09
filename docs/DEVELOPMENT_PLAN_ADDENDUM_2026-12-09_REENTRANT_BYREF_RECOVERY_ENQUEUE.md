@@ -10,7 +10,8 @@ Date: 2026-12-09
 - [ ] Run the focused recovery tests on Go 1.23.
 - [ ] Run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 - [ ] Verify Linux and Windows Actions with actual job steps and logs.
-- [ ] Add failure-path variants where the enqueuing callback subsequently returns an error or panics; preserve both the original task's failure diagnostics and the independently enqueued task.
+- [x] Add a failure-path regression where the callback enqueues a new task and then returns an error; verify both tasks retain their independent states.
+- [ ] Add a panic-path regression where the callback enqueues a new task and then panics; verify panic propagation, cleanup, and queue retention.
 
 ## Acceptance criteria
 
