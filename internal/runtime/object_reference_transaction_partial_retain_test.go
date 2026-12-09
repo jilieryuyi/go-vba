@@ -8,6 +8,7 @@ import (
 
 type partialRetainRollbackState struct {
 	retainCalls int
+	failAt      int
 	closeCalls  map[int]int
 	closeOrder  []int
 }
@@ -20,7 +21,7 @@ type partialRetainRollbackLease struct {
 func (lease *partialRetainRollbackLease) Close() error {
 	lease.state.closeCalls[lease.id]++
 	lease.state.closeOrder = append(lease.state.closeOrder, lease.id)
-	if lease.id == 2 && lease.state.closeCalls[lease.id] == 1 {
+	if lease.id == lease.state.failAt && lease.state.closeCalls[lease.id] == 1 {
 		return errors.New("injected partial-retain Release failure")
 	}
 	return nil
@@ -28,6 +29,10 @@ func (lease *partialRetainRollbackLease) Close() error {
 
 type partialRetainRollbackOwner struct {
 	state *partialRetainRollbackState
+}
+
+func (owner *partialRetainRollbackOwner) RetainObjectReferenceFor(*ObjectReferenceOwnerToken) (ObjectReferenceLease, error) {
+	return owner.RetainObjectReference()
 }
 
 func (owner *partialRetainRollbackOwner) RetainObjectReference() (ObjectReferenceLease, error) {
@@ -43,7 +48,7 @@ func (owner *partialRetainRollbackOwner) RetainObjectReference() (ObjectReferenc
 }
 
 func TestCloneOwnedObjectReferencesRollsBackPartialRetainAndPreservesFailedRelease(t *testing.T) {
-	state := &partialRetainRollbackState{closeCalls: make(map[int]int)}
+	state := &partialRetainRollbackState{failAt: 2, closeCalls: make(map[int]int)}
 	owner := &partialRetainRollbackOwner{state: state}
 	source := Array([]Variant{ObjectValue(owner), ObjectValue(owner)})
 
@@ -81,5 +86,43 @@ func TestCloneOwnedObjectReferencesRollsBackPartialRetainAndPreservesFailedRelea
 	}
 	if want := []int{2, 1, 2}; !reflect.DeepEqual(state.closeOrder, want) {
 		t.Fatalf("idempotent retry changed release order = %v, want %v", state.closeOrder, want)
+	}
+}
+
+
+func TestCloneOwnedObjectReferencesForTracksPartialRetainUntilRollbackRetry(t *testing.T) {
+	state := &partialRetainRollbackState{failAt: 1, closeCalls: make(map[int]int)}
+	owner := &partialRetainRollbackOwner{state: state}
+	token := NewObjectReferenceOwnerToken()
+
+	_, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+	if err == nil {
+		t.Fatal("CloneOwnedObjectReferencesFor succeeded; want partial retain failure")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) {
+		t.Fatalf("clone error = %v, want PendingObjectReferenceCleanup", err)
+	}
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner token status after failed rollback = (closed %v, active %d), want (false, 1)", closed, active)
+	}
+	if state.retainCalls != 1 || state.closeCalls[1] != 1 {
+		t.Fatalf("retain/close calls = %d/%d, want 1/1", state.retainCalls, state.closeCalls[1])
+	}
+
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry partial retain rollback: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("owner token status after rollback retry = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+	if state.closeCalls[1] != 2 {
+		t.Fatalf("Host Close attempts after retry = %d, want 2", state.closeCalls[1])
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("idempotent pending rollback retry: %v", err)
+	}
+	if state.closeCalls[1] != 2 {
+		t.Fatalf("Host Close attempts after idempotent retry = %d, want 2", state.closeCalls[1])
 	}
 }
