@@ -13,9 +13,6 @@ func TestEvaluationContextCloseRetainsClassWhileInvocationLeaseIsActive(t *testi
 	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "ContextCloseActiveInvocation",
 		Kind: ast.ClassModule,
-		Declarations: []ast.Declaration{
-			procedure("Hold", ast.SubProcedure, nil, nil, ""),
-		},
 	}); err != nil {
 		t.Fatalf("register class: %v", err)
 	}
