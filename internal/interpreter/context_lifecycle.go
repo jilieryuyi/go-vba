@@ -1245,6 +1245,8 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	if c.cleanupDependencies != nil {
 		result.PendingDependencies, result.DependencyEvents, result.DependencyInvariantError = c.cleanupDependencies.SnapshotWithEvents()
 	}
+	registeredPendingTokenIDs := make(map[uint64]struct{}, len(result.PendingDependencies))
+	for _, dependency := range result.PendingDependencies { registeredPendingTokenIDs[dependency.ID] = struct{}{} }
 	// Inventory Environment-backed scopes separately from callback queues.
 	// Retry-owned tokens are meaningful only when attached to a concrete
 	// Environment slot; do not fold them into the ordinary queue counters.
@@ -1299,8 +1301,6 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		}
 		result.Environments = append(result.Environments, diagnostic)
 	}
-	registeredPendingTokenIDs := make(map[uint64]struct{}, len(result.PendingDependencies))
-	for _, dependency := range result.PendingDependencies { registeredPendingTokenIDs[dependency.ID] = struct{}{} }
 	queues := map[string]int{
 		"host-lease": len(c.pendingHostLeaseCleanup),
 		"enumerator": len(c.pendingEnumeratorCleanup),
