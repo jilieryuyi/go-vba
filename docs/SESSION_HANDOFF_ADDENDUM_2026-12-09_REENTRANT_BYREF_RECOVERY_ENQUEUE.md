@@ -240,3 +240,9 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Test path: `RegisterObjectFactory` installs an adapter factory; a real VBA class `Class_Initialize` executes `Set adapterObject = New HostFactoryPanicProbe`; the factory panics. Assertions cover `ErrClassInitializeFailed`, preserved `Class_Initialize panicked: adapter factory panic` diagnostic, exactly one factory invocation, zero registered instances after rollback, and successful Context.Close.
 - No production changes. Not run locally; confirm New-expression resolution and rollback assertions in CI before claiming pass.
 - Next: cover the harder partial-construction case: a child class is created and assigned before a subsequent adapter factory panics. Verify rollback releases the child exactly once, and if its Class_Terminate fails, retains the parent as the cleanup owner for a later Context.Close retry.
+
+
+## CI update — Host factory panic constructor rollback
+
+- Push run 48321064243 for commit 4e2e0822 reports both Go 1.23 jobs failed. The jobs have no step metadata or downloadable log URLs; artifact listing is empty. A failed-job rerun request was accepted.
+- Do not infer that the test itself failed: no compiler or assertion diagnostics are available. The test remains unverified.
