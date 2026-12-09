@@ -1,3 +1,10 @@
+## 2026-12-10 — StageBatch ordering across Stage and StageBatch admission
+
+- Extended the deterministic admission-order matrix to cover mixed operation kinds, not only StageBatch competing with StageBatch.
+- A two-cell StageBatch reserves its full sequence range before the first provider Clone. While that Clone is blocked, a later single-cell Stage completes; Rollback must still release in `B, A2, A1` order.
+- This verifies that the batch reservation and single-cell Stage share one transaction sequence domain, and that a later Stage cannot split the earlier batch's LIFO position.
+- Validation: regression committed; no local Go test result is claimed. A retry was requested for the previous Actions run `48407517316`; its result is pending.
+
 ## 2026-12-10 — Atomic StageBatch admission ordering
 
 - Fixed a gap in owned Automation ByRef cleanup ordering: `StageBatch` previously reserved a sequence immediately before each provider Clone. A concurrent Stage/StageBatch could therefore obtain a sequence between two members of an already-admitted multi-cell batch when the first Clone callback blocked.
