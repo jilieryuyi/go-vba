@@ -121,26 +121,36 @@ func (owner *ObjectReferenceOwnerToken) beginRetain() error {
 // finishRetain atomically converts an in-flight reservation into an active
 // lease. A reservation begun before CloseAdmission remains valid when the Host
 // callback completes after admission closes.
-func (owner *ObjectReferenceOwnerToken) finishRetain(lease ObjectReferenceLease) ObjectReferenceLease {
+func (owner *ObjectReferenceOwnerToken) finishRetain(lease ObjectReferenceLease) (ObjectReferenceLease, error) {
 	if owner == nil || lease == nil {
 		return lease
 	}
 	owner.mu.Lock()
 	owner.acquiring--
 	owner.active++
+	closed := owner.closed
 	owner.mu.Unlock()
-	return &ownerTokenLease{owner: owner, lease: lease}
+	tracked := &ownerTokenLease{owner: owner, lease: lease}
+	if closed {
+		return tracked, ErrObjectReferenceOwnerClosed
+	}
+	return tracked, nil
 }
 
 // cancelRetain abandons a reservation when Host acquisition fails or panics.
-func (owner *ObjectReferenceOwnerToken) cancelRetain() {
+func (owner *ObjectReferenceOwnerToken) cancelRetain() error {
 	if owner == nil {
-		return
+		return nil
 	}
 	owner.mu.Lock()
 	owner.acquiring--
+	closed := owner.closed
 	owner.closeDoneIfDrainedLocked()
 	owner.mu.Unlock()
+	if closed {
+		return ErrObjectReferenceOwnerClosed
+	}
+	return nil
 }
 
 func (owner *ObjectReferenceOwnerToken) track(lease ObjectReferenceLease) (ObjectReferenceLease, error) {
