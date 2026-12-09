@@ -174,6 +174,25 @@ func (t *CleanupDependencyToken) TransferFrom(expectedOwner, newOwner string) er
 	return nil
 }
 
+// RecordFailure attaches a cleanup callback failure to its outstanding
+// obligation. It is safe to call from retry paths; completed/unknown tokens
+// are ignored because they no longer represent pending cleanup work.
+func (t *CleanupDependencyToken) RecordFailure(err error) {
+	if t == nil || t.registry == nil || err == nil {
+		return
+	}
+	r := t.registry
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if t.completed || r.pending[t.id] != t {
+		return
+	}
+	r.recordEventLocked(CleanupDependencyEvent{
+		TokenID: t.id, Action: "cleanup-failed",
+		FromOwner: t.owner, Error: err.Error(),
+	})
+}
+
 // Complete discharges the obligation. Repeated completion is intentionally
 // idempotent so deferred cleanup paths can safely converge after retries.
 func (t *CleanupDependencyToken) Complete() bool {
