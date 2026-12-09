@@ -500,9 +500,11 @@ func (tx *AutomationOwnedReferenceTransaction) cleanupBeginSnapshots() error {
 		}
 		if err := snapshot.Close(); err != nil {
 			result = errors.Join(result, err)
-			cell.mu.Lock()
-			cell.pending = append(cell.pending, snapshot)
-			cell.mu.Unlock()
+			// The source cell may have been closed while Begin was creating
+			// snapshots. Transfer through the cell's deduplicating helper so a
+			// failed snapshot Release is retried immediately when Close already
+			// completed its final drain.
+			result = errors.Join(result, cell.retainPendingOwner(snapshot))
 		}
 		delete(tx.snapshots, cell)
 	}
