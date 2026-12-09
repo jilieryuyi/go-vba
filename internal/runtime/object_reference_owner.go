@@ -1,0 +1,118 @@
+package runtime
+
+import (
+	"errors"
+	"sync"
+)
+
+// ErrObjectReferenceOwnerClosed is returned when a clone tries to acquire an
+// owner-aware object reference after its receiving owner has closed admission.
+var ErrObjectReferenceOwnerClosed = errors.New("VBA object-reference owner is closed")
+
+// ObjectReferenceOwnerToken identifies one Environment or cleanup owner that
+// receives owned object references. Tokens are intentionally opaque and must
+// be created by the receiving owner, not by the referenced object.
+type ObjectReferenceOwnerToken struct {
+	mu     sync.Mutex
+	closed bool
+	active int
+}
+
+// NewObjectReferenceOwnerToken creates an open owner identity.
+func NewObjectReferenceOwnerToken() *ObjectReferenceOwnerToken {
+	return &ObjectReferenceOwnerToken{}
+}
+
+// CloseAdmission prevents new owner-aware references from being acquired.
+// Existing references remain valid and must be released before the owner can
+// finish teardown. The returned count is the number of outstanding leases.
+func (owner *ObjectReferenceOwnerToken) CloseAdmission() int {
+	if owner == nil {
+		return 0
+	}
+	owner.mu.Lock()
+	owner.closed = true
+	active := owner.active
+	owner.mu.Unlock()
+	return active
+}
+
+// Status reports whether admission is closed and how many owner-aware leases
+// remain outstanding.
+func (owner *ObjectReferenceOwnerToken) Status() (closed bool, active int) {
+	if owner == nil {
+		return true, 0
+	}
+	owner.mu.Lock()
+	closed, active = owner.closed, owner.active
+	owner.mu.Unlock()
+	return closed, active
+}
+
+// ObjectReferenceOwnerWithToken is an optional extension. Existing object
+// owners remain compatible through ObjectReferenceOwner.
+type ObjectReferenceOwnerWithToken interface {
+	RetainObjectReferenceFor(owner *ObjectReferenceOwnerToken) (ObjectReferenceLease, error)
+}
+
+type ownerTokenLease struct {
+	mu     sync.Mutex
+	owner  *ObjectReferenceOwnerToken
+	lease  ObjectReferenceLease
+	closed bool
+	closing bool
+}
+
+func (owner *ObjectReferenceOwnerToken) track(lease ObjectReferenceLease) (ObjectReferenceLease, error) {
+	if owner == nil {
+		return lease, nil
+	}
+	owner.mu.Lock()
+	defer owner.mu.Unlock()
+	if owner.closed {
+		return nil, ErrObjectReferenceOwnerClosed
+	}
+	owner.active++
+	return &ownerTokenLease{owner: owner, lease: lease}, nil
+}
+
+func (lease *ownerTokenLease) Close() (result error) {
+	if lease == nil {
+		return nil
+	}
+	lease.mu.Lock()
+	if lease.closed {
+		lease.mu.Unlock()
+		return nil
+	}
+	if lease.closing {
+		lease.mu.Unlock()
+		return ErrObjectReferenceReleaseInProgress
+	}
+	lease.closing = true
+	lease.mu.Unlock()
+
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			lease.mu.Lock()
+			lease.closing = false
+			lease.mu.Unlock()
+			panic(recovered)
+		}
+	}()
+	if lease.lease != nil {
+		result = lease.lease.Close()
+	}
+	lease.mu.Lock()
+	lease.closing = false
+	if result == nil {
+		lease.closed = true
+		lease.mu.Unlock()
+		lease.owner.mu.Lock()
+		lease.owner.active--
+		lease.owner.mu.Unlock()
+		return nil
+	}
+	lease.mu.Unlock()
+	return result
+}
