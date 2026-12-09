@@ -183,3 +183,8 @@ The test has not been executed locally; CI status must be checked separately.
 The interleaving regression also now registers a test cleanup guard for its blocking Release callback. If an assertion fails before the normal release point, the callback is still unblocked, preventing a leaked goroutine from obscuring the original failure.
 
 - `ac8ab52d12a28f428db872b8b3abf26cbc17dcdd` — guarantee callback release on test failure.
+
+
+The two peer-StageBatch barrier tests in `automation_owned_reference_stage_batch_failure_inflight_test.go` now use a shared `sync.Once`-guarded release helper registered with `t.Cleanup`. This ensures both blocked Clone callbacks are released on assertion failure as well as on the normal path, without double-closing the channel. The earlier blocking-Release interleaving test retains its own equivalent guard.
+
+- `89a657ee5e177d3bdb16192f9b961523a457b9e5` — guarantee StageBatch clone barriers are released when tests fail.
