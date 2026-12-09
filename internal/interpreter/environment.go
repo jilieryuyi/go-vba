@@ -767,9 +767,36 @@ func (e *Environment) findVariable(name string) (*variable, error) {
 }
 
 func (e *Environment) BindReference(name string, target *variable) error {
-	if e == nil || e.closed || target == nil || normalizeIdentifier(name) == "" {
+	if e == nil || target == nil || normalizeIdentifier(name) == "" {
 		return ErrInvalidAssignment
 	}
+	// Binding changes the scope's name table and must be atomic with respect
+	// to Close. TryLock mirrors Close's non-blocking lifecycle contract: a
+	// reentrant Host callback must not wait on a dispatch lease it already
+	// participates in.
+	if !e.dispatchMu.TryLock() {
+		return ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.Unlock()
+	if e.closed || e.closing {
+		return ErrEnvironmentClosing
+	}
+
+	// A ByRef alias borrows a cell, not its lifetime. Reject cells whose
+	// declaring scope has already expired; otherwise the alias could keep
+	// exposing storage after its owner completed teardown.
+	owner := target.ownerEnvironment
+	if owner != nil && owner != e {
+		if !owner.dispatchMu.TryRLock() {
+			return ErrEnvironmentParentClosed
+		}
+		ownerClosed := owner.closed || owner.closing
+		owner.dispatchMu.RUnlock()
+		if ownerClosed {
+			return ErrEnvironmentParentClosed
+		}
+	}
+
 	key := normalizeIdentifier(name)
 	if _, exists := e.values[key]; exists {
 		return fmt.Errorf("%w: %s", ErrDuplicateVariable, name)
