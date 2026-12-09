@@ -302,6 +302,49 @@ func TestEvaluationContextCloseReleasesOwnedEnvironmentsOnce(t *testing.T) {
 	}
 }
 
+func TestEvaluationContextCloseReportsChildEnvironmentBlockingParent(t *testing.T) {
+	root := NewEnvironment()
+	state := &environmentOwnedObjectState{failNext: 1}
+	child := NewChildEnvironment(root)
+	if err := child.Declare("moduleItem", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.rootVariables = root
+	ctx.Variables = child
+	ctx.modules["probe"] = &moduleRuntime{
+		module: &ast.Module{Name: "Probe"},
+		variables: child,
+	}
+
+	err := ctx.Close()
+	if err == nil {
+		t.Fatal("first Close should retain the failed child Environment")
+	}
+	if !strings.Contains(err.Error(), "module Probe variables") {
+		t.Fatalf("Close error = %v, want failed child Environment label", err)
+	}
+	if !strings.Contains(err.Error(), "retained parent Environment scopes") {
+		t.Fatalf("Close error = %v, want parent-retention diagnostic", err)
+	}
+	if !strings.Contains(err.Error(), "module Probe variables") {
+		t.Fatalf("Close error = %v, want child dependency in parent diagnostic", err)
+	}
+	if root.closed || child.closed || ctx.closed {
+		t.Fatalf("first Close released a dependent scope: root=%v child=%v context=%v", root.closed, child.closed, ctx.closed)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !root.closed || !child.closed || !ctx.closed {
+		t.Fatalf("retry did not close all scopes: root=%v child=%v context=%v", root.closed, child.closed, ctx.closed)
+	}
+	if state.releases != 1 {
+		t.Fatalf("child owned references released = %d, want exactly once", state.releases)
+	}
+}
+
 func TestEnvironmentParentWaitsForChildCleanupCompletion(t *testing.T) {
 	state := &environmentOwnedObjectState{failNext: 1}
 	parent := NewEnvironment()
