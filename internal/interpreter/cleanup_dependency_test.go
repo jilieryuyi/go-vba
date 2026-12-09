@@ -837,3 +837,41 @@ func TestEvaluationContextCloseDefersFreshTokenlessCleanupToNextPass(t *testing.
 		t.Fatalf("final state closed=%v first=%d transferred=%d queue=%d", ctx.closed, firstAttempts, transferredAttempts, len(ctx.pendingHostLeaseCleanup))
 	}
 }
+
+
+func TestEvaluationContextCloseConvergesAcrossMultipleTokenlessFailureRounds(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	ctx.cleanupDependencies.exhausted = true
+	hostAttempts, enumeratorAttempts, transactionAttempts := 0, 0, 0
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		hostAttempts++
+		if hostAttempts < 3 { return fmt.Errorf("Host lease release attempt %d failed", hostAttempts) }
+		return nil
+	})
+	ctx.retainPendingEnumeratorCleanup(func() error {
+		enumeratorAttempts++
+		if enumeratorAttempts == 1 { return errors.New("enumerator release attempt 1 failed") }
+		return nil
+	})
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error { transactionAttempts++; return nil }); err != nil { t.Fatal(err) }
+
+	for pass := 1; pass <= 2; pass++ {
+		err := ctx.Close()
+		if !errors.Is(err, ErrHostCleanupPending) {
+			t.Fatalf("Close pass %d error=%v, want retryable Host cleanup", pass, err)
+		}
+		if ctx.closed { t.Fatalf("context closed after failed pass %d", pass) }
+		blockers := ctx.cleanupPhaseBlockers(cleanupPhaseClassTermination)
+		if len(blockers) == 0 { t.Fatalf("pass %d lost external cleanup blockers", pass) }
+		if hostAttempts != pass { t.Fatalf("pass %d Host attempts=%d", pass, hostAttempts) }
+		if enumeratorAttempts != 2 { t.Fatalf("pass %d Enumerator attempts=%d, want 2 after first two passes", pass, enumeratorAttempts) }
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("third Close should converge: %v", err) }
+	if !ctx.closed || hostAttempts != 3 || enumeratorAttempts != 2 || transactionAttempts != 1 {
+		t.Fatalf("final state closed=%v attempts host=%d enumerator=%d transaction=%d", ctx.closed, hostAttempts, enumeratorAttempts, transactionAttempts)
+	}
+	if len(ctx.CleanupRegistrationErrors()) != 3 {
+		t.Fatalf("registration diagnostic count=%d, want 3", len(ctx.CleanupRegistrationErrors()))
+	}
+}
