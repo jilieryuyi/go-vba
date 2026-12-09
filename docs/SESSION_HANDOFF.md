@@ -1,3 +1,13 @@
+## Host class array callback snapshot and rank regression (2026-12-09)
+
+- Completed the rank guard regression: a one-dimensional Host array parameter rejects a two-dimensional `ReDim Preserve` before Host write-back; the same wrapper then succeeds with a one-dimensional resize and value update.
+- The test separately verifies per-invocation callback counts: one ByRef identity sample, one array-storage identity sample, one Host read, and one Host write.
+- Identity sampling now uses the same panic-safe snapshot helper as standard Host procedure calls, and the sampled ByRef identity is reused by array metadata preflight rather than invoking the callback twice.
+- Commits: `406a4e23`, `5a7c4dec`, `f9c30fa9`, `b30e8c7a`, `2221f78f`, `f2742b18`, `e2aa2606`.
+- CI run `48286505996` failed in both Go 1.23 jobs; job step summaries were empty and downloadable logs were unavailable. No local Go test execution is claimed. The latest fixture-field correction is committed after that run and remains unverified.
+
+---
+
 ## Host class ByRef array identity snapshot follow-up (2026-12-09)
 
 - Class-member invocation now samples each Host ByRef identity through the guarded callback helper once and passes that invocation snapshot into array metadata preflight. This removes a second call to `ArgumentReferenceIdentity` during metadata collection and makes panic handling consistent with standard Host procedure invocation.
