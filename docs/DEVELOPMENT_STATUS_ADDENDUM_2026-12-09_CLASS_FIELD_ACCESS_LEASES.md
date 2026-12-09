@@ -210,3 +210,35 @@ Commits:
 - `dd6283fcdf23e99b2485eeb0cca2cbb8ffdb71d0` — extend admission regression coverage.
 
 Validation remains pending; no successful Go or Race workflow has been observed.
+
+
+## Follow-up — Public Host member-operation admission
+
+A second pass over the public Host-facing member APIs found that several methods
+performed `ensureAlive`, member lookup, and access checks before delegating to
+a helper that acquired its own lease. The helper protected execution, but the
+public operation was not admitted atomically at its boundary.
+
+Added an outer invocation lease to:
+
+- `ReadMemberWithNamedArguments`
+- `InvokeMember`
+- `LetMember` and `SetMember`
+- `LetMemberWithNamedArguments` and `SetMemberWithNamedArguments`
+
+Nested dispatch continues to use its existing leases. This intentionally
+keeps the public operation admitted across lookup, access validation, dispatch,
+and field access without transferring or double-releasing the nested lease.
+
+Extended `TestClassMemberBindingRejectsDisposalAdmission` to assert that all
+six public APIs reject admission with `ErrObjectDisposed` once disposal has
+started.
+
+Commits:
+
+- `0c98ebdb80b6439e7d043760fc8156a120385297` — lease public Host member operations.
+- `fc4d471af5516451811c184c3c627c3326f2448d` — cover public admission rejection.
+
+CI diagnostics for the preceding run were unavailable: GitHub's job-log
+download returned a missing-blob response and the step endpoint returned no
+steps. Validation for this follow-up remains pending.
