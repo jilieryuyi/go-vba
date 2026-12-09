@@ -61,7 +61,8 @@ func TestContextCloseAggregatesActivationCleanupFailuresAndRetriesBoth(t *testin
 
 	// Cleanup proceeds across the complete detached activation batch. A
 	// failure in one frame must not suppress the independent frame's cleanup.
-	ctx.pendingFrameCleanup = []*Environment{ordinaryFrame, panicFrame}
+	ctx.retainPendingFrameCleanup(ordinaryFrame)
+	ctx.retainPendingFrameCleanup(panicFrame)
 
 	err := ctx.Close()
 	if !errors.Is(err, errActivationReleaseTransient) {
@@ -80,12 +81,24 @@ func TestContextCloseAggregatesActivationCleanupFailuresAndRetriesBoth(t *testin
 	if len(ctx.pendingFrameCleanup) != 2 {
 		t.Fatalf("retained activations after partial cleanup = %d, want 2", len(ctx.pendingFrameCleanup))
 	}
+	for _, frame := range []*Environment{ordinaryFrame, panicFrame} {
+		if frame.contextCleanupToken == nil || frame.contextCleanupToken.Owner() != cleanupOwnerEnvironmentRetry {
+			t.Fatalf("failed frame cleanup token = %#v, want retry owner", frame.contextCleanupToken)
+		}
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry); got != 2 {
+		t.Fatalf("pending frame retry tokens=%d, want 2", got)
+	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should retry both retained activations: %v", err)
 	}
 	if len(ctx.pendingFrameCleanup) != 0 {
 		t.Fatalf("retained activations after successful retry = %d, want 0", len(ctx.pendingFrameCleanup))
+	}
+	if ordinaryFrame.contextCleanupToken != nil || panicFrame.contextCleanupToken != nil ||
+		ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatal("successful frame retry retained cleanup tokens")
 	}
 	if ordinaryState.attempts != 2 || ordinaryState.successes != 1 {
 		t.Fatalf("ordinary cleanup final attempts/successes = %d/%d, want 2/1", ordinaryState.attempts, ordinaryState.successes)
