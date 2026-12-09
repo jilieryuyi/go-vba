@@ -71,7 +71,7 @@ func TestEvaluationContextCloseRetainsEarlierPhaseObligationsEnqueuedByRootClean
 				ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, func() error {
 					(*calls)++
 					return nil
-				})
+				}))
 			},
 			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingEnumeratorCleanup) },
 		},
