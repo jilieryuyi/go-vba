@@ -281,6 +281,7 @@ type EvaluationContext struct {
 	classInstancesMu         sync.Mutex
 	classInstances           []*classInstance
 	pendingFrameCleanup      []*Environment
+	frameCleanupRetained     map[*Environment]struct{}
 	pendingVariantCleanup    []trackedVariantCleanup
 	pendingCloneCleanup      []trackedCloneCleanup
 	cloneCleanupRetained     map[*runtime.PendingObjectReferenceCleanup]struct{}
