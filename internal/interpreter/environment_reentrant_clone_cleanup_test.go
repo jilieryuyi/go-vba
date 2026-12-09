@@ -450,3 +450,43 @@ func TestEnvironmentCloneCleanupDiagnosticsIncludeOwnedCellOutsideOrder(t *testi
 		t.Fatalf("diagnostic snapshot invoked Host cleanup %d times, want no additional calls", releaseCalls)
 	}
 }
+
+
+func TestEnvironmentCloseDeduplicatesCloneCleanupSharedWithOwnedVariable(t *testing.T) {
+	env := NewEnvironment()
+	cell := &variable{name: "shared", ownerEnvironment: env}
+	env.values["shared"] = cell
+
+	releaseCalls := 0
+	lease := &reentrantCloneCleanupLease{close: func() error {
+		releaseCalls++
+		if releaseCalls == 1 {
+			return errors.New("initial shared clone rollback failure")
+		}
+		return nil
+	}}
+	pendingErr := pendingCloneCleanupForTest(t, lease)
+
+	// Model a cleanup handle observed by both the operation scope and the
+	// variable that owns the affected cell. Both queues may contain the same
+	// pointer, but Host cleanup must execute only once after the initial fail.
+	cell.retainPendingCloneCleanup(pendingErr)
+	env.retainPendingCloneCleanup(pendingErr)
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close: %v", err)
+	}
+	if releaseCalls != 2 {
+		t.Fatalf("Host cleanup calls = %d, want 2 total (initial failure + one successful retry)", releaseCalls)
+	}
+	if len(cell.pendingCloneCleanup) != 0 || len(env.pendingCloneCleanup) != 0 {
+		t.Fatalf("shared cleanup remained queued: variable=%d environment=%d",
+			len(cell.pendingCloneCleanup), len(env.pendingCloneCleanup))
+	}
+	if _, retained := cell.pendingCloneCleanupSet[pendingHandleFromError(t, pendingErr)]; retained {
+		t.Fatal("variable retained completed shared cleanup handle")
+	}
+	if _, retained := env.pendingCloneCleanupSet[pendingHandleFromError(t, pendingErr)]; retained {
+		t.Fatal("Environment retained completed shared cleanup handle")
+	}
+}
