@@ -81,3 +81,9 @@ Commit:
 - `86fa1be7f7af00ebb488e31a80391dff27e1de7d` — add three-frame Host ByRef alias forwarding coverage.
 
 The GitHub Actions query has not returned a workflow run for this commit; execution remains unverified.
+
+
+CI follow-up for `86fa1be7f7af00ebb488e31a80391dff27e1de7d`:
+- Workflow run `48197175412` completed with failure for both Ubuntu and Windows jobs.
+- The job records did not expose step details, and the job-log endpoint returned a missing log artifact (404 BlobNotFound).
+- Therefore this run does not identify a failing Go test or compiler diagnostic. The new three-frame regression remains unverified; do not interpret the red status as proof that the source change failed.
