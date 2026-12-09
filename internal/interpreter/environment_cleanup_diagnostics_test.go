@@ -133,3 +133,40 @@ func TestCleanupDiagnosticsMarksAttachedCompletedEnvironmentToken(t *testing.T) 
 		t.Fatalf("pending dependencies = %d, want 0", len(diagnostics.PendingDependencies))
 	}
 }
+
+func TestCleanupDiagnosticsInventoriesLexicalParentChain(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	root := NewEnvironment()
+	middle := NewChildEnvironment(root)
+	leaf := NewChildEnvironment(middle)
+	ctx.Variables = leaf
+	ctx.rootVariables = root
+
+	diagnostics := ctx.CleanupDiagnostics()
+	parents := make(map[string]CleanupEnvironmentDiagnostic)
+	for _, item := range diagnostics.Environments {
+		if item.Scope == "environment-parent" {
+			parents[item.Name] = item
+		}
+	}
+	if len(parents) != 2 {
+		t.Fatalf("parent Environment diagnostics = %d, want 2: %+v", len(parents), diagnostics.Environments)
+	}
+	first, ok := parents["context-variables:current/parent[1]"]
+	if !ok || first.AliasCount != 1 {
+		t.Fatalf("middle parent diagnostic = %+v, want one discovered reference", first)
+	}
+	second, ok := parents["context-variables:current/parent[2]"]
+	if !ok || second.AliasCount != 2 {
+		t.Fatalf("root parent diagnostic = %+v, want parent-chain and root-slot aliases", second)
+	}
+	var rootSlot CleanupEnvironmentDiagnostic
+	for _, item := range diagnostics.Environments {
+		if item.Scope == "root-variables" {
+			rootSlot = item
+		}
+	}
+	if rootSlot.AliasCount != 2 {
+		t.Fatalf("project root alias count = %d, want 2: %+v", rootSlot.AliasCount, rootSlot)
+	}
+}
