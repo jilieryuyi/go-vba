@@ -17,7 +17,7 @@ func TestEvaluationContextCloseRetriesRejectedTransactionCleanupBeforeReentrantW
 	newCalls := 0
 	registered := false
 
-	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error {
 		oldCalls++
 		if !registered {
 			registered = true
@@ -30,7 +30,7 @@ func TestEvaluationContextCloseRetriesRejectedTransactionCleanupBeforeReentrantW
 			return primaryFailure
 		}
 		return nil
-	})
+	}))
 
 	err := ctx.Close()
 	if !errors.Is(err, primaryFailure) {
