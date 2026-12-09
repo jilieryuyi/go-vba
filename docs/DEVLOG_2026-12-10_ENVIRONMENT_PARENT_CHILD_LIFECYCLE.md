@@ -269,3 +269,11 @@ Public Host ByRef procedure invocation now holds an EvaluationContext operation 
 - The Context registry is per EvaluationContext and stores the exact unsubscriber returned by the source. A shared EventSource can therefore have independent subscriptions owned by multiple Contexts; closing one Context removes only its own listener.
 - Added tests for same-source/multiple-Context isolation, explicit repeated unsubscribe, and transfer/retry of a failed rollback after partial registration.
 - Commit additions: `48c34d33cff3bbf6d81077d7e2be7f16084244d3`, `28ddfa2dda5b8d3252b5a36464463b7c61c9bb37`, `5011925129dafce552bbd0d3faf0290c2287e53e`, `cd67129aa9315c9ebca032e0c044c999e97714c2`.
+
+
+## 2026-12-10 — Reentrant unsubscribe safety
+
+- Found and fixed a reentrancy hazard in the subscription wrapper: it previously held the per-subscription mutex while calling the host-provided unsubscribe callback. A host adapter that synchronously re-entered the returned unsubscribe closure could deadlock.
+- The wrapper now marks the subscription as closing under lock, releases the lock before invoking the adapter, and commits closed state only after successful completion. Recursive/concurrent attempts observe an in-progress error instead of blocking; a panic resets the in-progress state so Context.Close can retry.
+- Added a timeout-bounded regression test that forces synchronous re-entry from the host unsubscribe callback.
+- Commits: `4b2adecec1899244b7b0ac4edd08ce20fcb2cbef`, `6e7bd38f38cbce7444662b42b80b6a41c4dea142`.
