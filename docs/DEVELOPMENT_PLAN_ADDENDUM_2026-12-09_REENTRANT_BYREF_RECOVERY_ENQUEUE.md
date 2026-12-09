@@ -35,3 +35,5 @@ The callback may enqueue work while the recovery batch is executing, but the bat
 - [x] Cover the same mixed path when the child's one-shot `Class_Terminate` reports an error: the child still completes its own resource disposal, the parent remains independently releasable, and later parent/Context cleanup must not replay the failed callback.
 
 - [x] Add a three-level leaf-to-root explicit release test: release Grandchild, then Child, then Parent, and finally Context.Close; assert callback trace remains exactly `GCP` and the registry is empty at each completed boundary.
+
+- [x] Add a three-level failed-leaf retry regression: Grandchild `Class_Terminate` records then fails; retry its explicit release; subsequently release Child and Parent; verify callback trace remains exactly `GCP` and Context.Close is idempotent.
