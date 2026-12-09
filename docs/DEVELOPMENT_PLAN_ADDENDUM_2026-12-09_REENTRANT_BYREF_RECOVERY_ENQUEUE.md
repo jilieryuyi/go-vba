@@ -25,3 +25,5 @@ The callback may enqueue work while the recovery batch is executing, but the bat
 - [x] Add nested parent/owned-child lifecycle coverage asserting parent Class_Terminate precedes child Class_Terminate and both instances leave the Context registry.
 
 - [x] Cover nested child `Class_Terminate` failure while parent field cleanup is in progress; verify the parent remains registered and retry completes cleanup without invoking parent `Class_Terminate` twice.
+
+- [x] Extend nested failure coverage to a parent with two owned children: one child's `Class_Terminate` fails, while a healthy sibling must still be released in the same Environment.Close pass.
