@@ -73,6 +73,15 @@ func TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry(t *testing.T) {
 	if len(snapshot) != 1 || snapshot[0].ID != tokenID || snapshot[0].Owner != cleanupOwnerEnvironmentRetry {
 		t.Fatalf("pending token snapshot after failure = %#v, want original token under retry owner", snapshot)
 	}
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.QueueTokenMismatches) != 0 {
+		t.Fatalf("valid procedure-frame retry ownership was diagnosed as a queue mismatch: %+v", diagnostics.QueueTokenMismatches)
+	}
+	if len(diagnostics.QueueTokenIDs["procedure-frame"]) != 1 ||
+		diagnostics.QueueTokenIDs["procedure-frame"][0] != tokenID {
+		t.Fatalf("procedure-frame queue token snapshot = %#v, want original token ID %d",
+			diagnostics.QueueTokenIDs["procedure-frame"], tokenID)
+	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should complete retained frame cleanup: %v", err)
