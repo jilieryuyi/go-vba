@@ -19,6 +19,7 @@ var (
 	ErrConstantAssignment = errors.New("cannot assign to VBA constant")
 	ErrInvalidAssignment  = errors.New("invalid VBA assignment kind or target")
 	ErrEnvironmentClosing = errors.New("VBA environment teardown is already in progress")
+	ErrVariableBusy = errors.New("VBA variable is already being accessed")
 	ErrEnvironmentCleanupPending = errors.New("VBA environment cleanup obligations remain; teardown is retryable")
 	ErrEnvironmentParentClosed = errors.New("VBA parent environment is already closed")
 	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
@@ -88,6 +89,11 @@ func markAssignmentCommitted(err error) error {
 }
 
 type variable struct {
+	// accessMu serializes writes with reads to this storage cell. Environment
+	// leases protect the cell's lifetime; this lock protects its mutable value
+	// and metadata. TryLock avoids deadlocks when Host callbacks re-enter the
+	// same variable through Get/Assign.
+	accessMu                      sync.RWMutex
 	name                          string
 	proxyContext                  *EvaluationContext
 	value                         runtime.Variant
@@ -243,6 +249,10 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
+	if !v.accessMu.TryRLock() {
+		return runtime.Variant{}, ErrVariableBusy
+	}
+	defer v.accessMu.RUnlock()
 	if v.proxyContext != nil {
 		if err := v.proxyContext.ensureOpen(); err != nil {
 			return runtime.Variant{}, err
@@ -360,6 +370,10 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	if v == nil {
 		return ErrUnknownVariable
 	}
+	if !v.accessMu.TryLock() {
+		return ErrVariableBusy
+	}
+	defer v.accessMu.Unlock()
 	if v.proxyContext != nil {
 		if err := v.proxyContext.ensureOpen(); err != nil {
 			return err
