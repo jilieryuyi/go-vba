@@ -168,4 +168,5 @@ Date: 2026-12-09
 - [x] 后续 Close 只接受原始所有者或明确的 retry 所有者，拒绝意外 Owner 状态。
 - [x] 将 retry Owner 纳入 Context 的未完成清理依赖判断，阻止父级资源提前关闭。
 - [x] 增加失败转移、重试成功、Token 清零和依赖屏障测试。
-- [ ] 将该所有权模型扩展到 Static / module Environment 的完整 Close 链，并增加并发重入覆盖。
+- [x] 在嵌套 Static → Module → Project 的真实 Context.Close 路径验证失败后转入 retry Owner、父级保留及成功后 Token 清零。
+- [ ] 将该所有权模型扩展到 module Environment 与 procedure frame 的独立失败路径，并增加并发重入覆盖。
