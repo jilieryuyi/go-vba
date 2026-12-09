@@ -19018,3 +19018,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added TestResetModuleStaticLocalsRetainsReentrantStaticRegistrationForRetry. The first pass closes the original Environment but preserves the callback-enqueued scope; the retry closes that scope exactly once.
 - Commits: e01d1b9f (runtime fix), 04068efd (regression), 19732ef9 (devlog).
 - Validation: source and test files are committed; tests have not been executed. Recent Actions jobs continue to fail before runner allocation, so no passing CI is claimed.
+
+
+## 2026-12-09 continuation — Context.Close and reentrant module Static scopes
+
+- Extended the reentrant module Static regression through the full EvaluationContext.Close lifecycle.
+- A Static resource's Release callback registers another Static Environment under the module parent. The first Close must return ErrModuleStaticCleanupPending and retain the module parent; it must not mark the context closed or invalidate the newly registered scope.
+- A second Close must release the late scope exactly once and then close the module parent and context.
+- Test commit: c691b89d. Execution remains unverified because GitHub Actions runner allocation is failing before any job steps.
