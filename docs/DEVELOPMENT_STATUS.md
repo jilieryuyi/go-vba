@@ -19627,3 +19627,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: `b60e92f` (initial integration regression), `b6bfdfc` (assert exact release failure cause), `fef1030` (assert deferred Close state and sentinels).
 - Actions run `48304812725` failed both Go 1.23 Linux and Windows Automation jobs. Job metadata again has `steps=null`, `logs_url=null`; log downloads are unavailable. No local Go toolchain execution is claimed. The test is committed but not yet verified by a successful runner.
 - Next: obtain actionable CI logs / a working Go 1.23 runner; if the test passes, proceed to Host lease acquisition/partial-acquisition rollback plus Class invocation teardown handoff, then run full tests, race, vet, and Windows Automation.
+
+
+## 2026-12-09 — Class Host partial Lease acquisition rollback integration
+
+- Added `internal/interpreter/class_host_partial_acquire_test.go` with `TestClassHostPartialLeaseAcquisitionRollbackTransfersToContextClose`.
+- The Class Host invocation acquires the first ByRef Lease. The second adapter requests re-entrant `EvaluationContext.Close`, then returns an acquired partial release callback together with an acquisition error.
+- Rollback runs in LIFO order: the partial second Lease releases successfully; the first Lease release fails once. The test asserts the acquisition error and rollback error are both discoverable, the successful release is not repeated, and the failed cleanup closure is transferred to `pendingHostLeaseCleanup`.
+- A later `Close` retries only the retained first Lease, then disposes the class instance and closes the context.
+- Commits: `38dce32` (test), `03f7018` (capture re-entrant Close), `b4b8006` (fixture cleanup).
+- Validation pending. Do not claim gofmt, focused tests, full tests, race, vet, or Windows Automation passed until a runner with readable diagnostics is available.
