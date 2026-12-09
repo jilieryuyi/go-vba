@@ -17,8 +17,9 @@ type activationAggregateCleanupState struct {
 }
 
 type activationAggregateCleanupObject struct {
-	state  *activationAggregateCleanupState
-	closed bool
+	state   *activationAggregateCleanupState
+	closed  bool
+	onClose func()
 }
 
 func (*activationAggregateCleanupObject) VBATypeName() string { return "ActivationAggregateCleanup" }
@@ -32,6 +33,11 @@ func (o *activationAggregateCleanupObject) Close() error {
 		return nil
 	}
 	o.state.attempts++
+	if o.onClose != nil {
+		callback := o.onClose
+		o.onClose = nil
+		callback()
+	}
 	if o.state.panicOnce {
 		o.state.panicOnce = false
 		panic(errActivationReleaseTransient)
@@ -194,5 +200,47 @@ func TestProcedureFrameCleanupDeduplicatesRegisteredToken(t *testing.T) {
 	}
 	if got := ctx.cleanupDependencies.Pending(); got != 0 {
 		t.Fatalf("pending cleanup tokens after Close = %d, want 0", got)
+	}
+}
+
+func TestProcedureFrameCleanupDeduplicatesReentrantHandoffDuringClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	state := &activationAggregateCleanupState{}
+	frame := NewEnvironment()
+	object := &activationAggregateCleanupObject{state: state}
+	object.onClose = func() {
+		if err := ctx.retainPendingFrameCleanup(frame); err != nil {
+			t.Errorf("reentrant duplicate frame handoff: %v", err)
+		}
+	}
+	if err := frame.Declare("owned", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare owned object: %v", err)
+	}
+	if err := ctx.retainPendingFrameCleanup(frame); err != nil {
+		t.Fatalf("initial frame handoff: %v", err)
+	}
+
+	if err := ctx.Close(); !errors.Is(err, errActivationReleaseTransient) {
+		t.Fatalf("first Close error = %v, want transient release failure", err)
+	}
+	if got := len(ctx.pendingFrameCleanup); got != 1 || ctx.pendingFrameCleanup[0] != frame {
+		t.Fatalf("frame queue after reentrant failed Close = %#v, want one original frame", ctx.pendingFrameCleanup)
+	}
+	if got := len(ctx.frameCleanupRetained); got != 1 {
+		t.Fatalf("retained frame markers after failed Close = %d, want 1", got)
+	}
+	if state.attempts != 1 || state.successes != 0 {
+		t.Fatalf("first cleanup attempts/successes = %d/%d, want 1/0", state.attempts, state.successes)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry exactly once: %v", err)
+	}
+	if state.attempts != 2 || state.successes != 1 {
+		t.Fatalf("final cleanup attempts/successes = %d/%d, want 2/1", state.attempts, state.successes)
+	}
+	if len(ctx.pendingFrameCleanup) != 0 || len(ctx.frameCleanupRetained) != 0 {
+		t.Fatalf("final frame cleanup state: queue=%d retained=%d, want 0/0",
+			len(ctx.pendingFrameCleanup), len(ctx.frameCleanupRetained))
 	}
 }
