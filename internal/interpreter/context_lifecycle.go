@@ -1201,6 +1201,19 @@ type CleanupQueueTokenMismatch struct {
 	Reason           string
 }
 
+// CleanupEnvironmentDiagnostic describes one registry slot that retains an Environment.
+// AliasCount counts all discovered context/module slots that point to the same instance.
+type CleanupEnvironmentDiagnostic struct {
+	Scope string
+	Name string
+	TokenID uint64
+	TokenOwner string
+	HasToken bool
+	RegistryMatch bool
+	TokenPending bool
+	AliasCount int
+}
+
 type CleanupDiagnostics struct {
 	RegistrationErrors          []error
 	DependencyInvariantError    error
@@ -1212,6 +1225,7 @@ type CleanupDiagnostics struct {
 	QueueMismatches             []CleanupQueueMismatch
 	QueueTokenMismatches        []CleanupQueueTokenMismatch
 	Phases                      []CleanupPhaseDiagnostic
+	Environments                []CleanupEnvironmentDiagnostic
 }
 
 // CleanupDiagnostics returns a point-in-time view of cleanup obligations.
@@ -1231,6 +1245,62 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	if c.cleanupDependencies != nil {
 		result.PendingDependencies, result.DependencyEvents, result.DependencyInvariantError = c.cleanupDependencies.SnapshotWithEvents()
 	}
+	// Inventory Environment-backed scopes separately from callback queues.
+	// Retry-owned tokens are meaningful only when attached to a concrete
+	// Environment slot; do not fold them into the ordinary queue counters.
+	type environmentSlot struct {
+		scope string
+		name string
+		env *Environment
+	}
+	var environmentSlots []environmentSlot
+	if c.Variables != nil {
+		environmentSlots = append(environmentSlots, environmentSlot{scope: "root-variables", name: "root", env: c.Variables})
+	}
+	moduleNames := make([]string, 0, len(c.modules))
+	for name := range c.modules { moduleNames = append(moduleNames, name) }
+	sort.Strings(moduleNames)
+	for _, moduleName := range moduleNames {
+		moduleState := c.modules[moduleName]
+		if moduleState == nil { continue }
+		if moduleState.variables != nil {
+			environmentSlots = append(environmentSlots, environmentSlot{scope: "module-variables", name: moduleName, env: moduleState.variables})
+		}
+		staticNames := make([]string, 0, len(moduleState.staticLocals))
+		for name := range moduleState.staticLocals { staticNames = append(staticNames, name) }
+		sort.Strings(staticNames)
+		for _, name := range staticNames {
+			environmentSlots = append(environmentSlots, environmentSlot{scope: "module-static", name: moduleName + "." + name, env: moduleState.staticLocals[name]})
+		}
+	}
+	for procedure, environment := range c.staticLocals {
+		if environment == nil { continue }
+		name := "<procedure>"
+		if procedure != nil && procedure.Name != "" { name = procedure.Name }
+		environmentSlots = append(environmentSlots, environmentSlot{scope: "context-static", name: name, env: environment})
+	}
+	aliasCounts := make(map[*Environment]int, len(environmentSlots))
+	for _, slot := range environmentSlots { if slot.env != nil { aliasCounts[slot.env]++ } }
+	for _, slot := range environmentSlots {
+		diagnostic := CleanupEnvironmentDiagnostic{Scope: slot.scope, Name: slot.name}
+		if slot.env != nil {
+			diagnostic.AliasCount = aliasCounts[slot.env]
+			slot.env.cleanupTokenMu.Lock()
+			token := slot.env.contextCleanupToken
+			registry := slot.env.contextCleanupRegistry
+			if token != nil {
+				diagnostic.HasToken = true
+				diagnostic.TokenID = token.ID()
+				diagnostic.TokenOwner = token.Owner()
+				diagnostic.RegistryMatch = registry == c.cleanupDependencies && token.registry == c.cleanupDependencies
+				_, diagnostic.TokenPending = registeredPendingTokenIDs[diagnostic.TokenID]
+			}
+			slot.env.cleanupTokenMu.Unlock()
+		}
+		result.Environments = append(result.Environments, diagnostic)
+	}
+	registeredPendingTokenIDs := make(map[uint64]struct{}, len(result.PendingDependencies))
+	for _, dependency := range result.PendingDependencies { registeredPendingTokenIDs[dependency.ID] = struct{}{} }
 	queues := map[string]int{
 		"host-lease": len(c.pendingHostLeaseCleanup),
 		"enumerator": len(c.pendingEnumeratorCleanup),
