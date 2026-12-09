@@ -1385,3 +1385,39 @@ func TestWithEventsRebindRejectsWorkAfterDisposalBegins(t *testing.T) {
 		t.Fatalf("subscriptions changed during rejected rebind: %d fields, want 0", len(instance.withEventsUnsubs))
 	}
 }
+
+// A concurrent detach request arriving while adapter cleanup is in flight
+// must be coalesced into a retry pass. Otherwise a failed callback can be
+// republished after the competing detach has already taken its empty snapshot.
+func TestConcurrentDetachRetriesCleanupPublishedByActivePass(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var calls atomic.Int32
+	instance := &classInstance{
+		withEventsUnsubs:     map[string][]func(){"source": {func() {
+			if calls.Add(1) == 1 {
+				close(started)
+				<-release
+				panic("transient unsubscribe failure")
+			}
+		}}},
+		withEventsGeneration: make(map[string]uint64),
+		listeners:            make(map[string]map[uint64]EventHandler),
+	}
+	done := make(chan error, 1)
+	go func() { done <- instance.detachWithEvents() }()
+	<-started
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("coalesced detach request: %v", err)
+	}
+	close(release)
+	if err := <-done; err == nil {
+		t.Fatal("first detach pass should report the transient cleanup failure")
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("unsubscribe attempts = %d, want 2 (initial attempt plus retry)", got)
+	}
+	if got := len(instance.withEventsUnsubs["source"]); got != 0 {
+		t.Fatalf("retained cleanup callbacks after retry = %d, want 0", got)
+	}
+}
