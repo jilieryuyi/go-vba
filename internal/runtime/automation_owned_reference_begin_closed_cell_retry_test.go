@@ -37,12 +37,14 @@ func TestAutomationOwnedReferenceBeginCleanupRetriesSnapshotAfterSourceCellClose
 
 	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/begin-closed-cell/a", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
-		Value: &beginClosedCellRaceObject{close: func() error {
-			releaseCalls++
-			if releaseCalls == 1 {
-				return errBeginClosedCellSnapshotRelease
-			}
-			return nil
+		Value: &beginClosedCellRaceObject{clone: func() (Object, error) {
+			return &beginClosedCellRaceObject{close: func() error {
+				releaseCalls++
+				if releaseCalls == 1 {
+					return errBeginClosedCellSnapshotRelease
+				}
+				return nil
+			}}, nil
 		}},
 	})
 	if err != nil {
