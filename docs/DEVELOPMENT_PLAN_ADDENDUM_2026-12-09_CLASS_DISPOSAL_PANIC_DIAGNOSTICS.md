@@ -67,3 +67,10 @@ Regression coverage: `TestDetachWithEventsUsesDeterministicFieldOrder` verifies 
 Implementation commit: 67251221dddc76030b5dc676e6d0b2b40b99e157. Test commit: 24db6239a04bd2bae9eb194223d36be050f24bc9.
 
 CI remains unverified: the latest Actions runs have failed or queued without a runner being assigned; no Go test pass is claimed.
+
+
+## Follow-up: reverse-order multi-instance disposal and retry
+
+Added `TestEvaluationContextCloseDisposesInstancesInReverseOrderAndRetriesFailedSibling`. The test registers three class instances in construction order, injects a one-shot panic into the middle instance's WithEvents unsubscribe callback, and verifies that `EvaluationContext.Close` disposes in reverse registration order, continues cleaning the remaining sibling, retains only the failed instance, and retries only that instance on the next Close. This exercises the boundary between per-instance WithEvents retry ownership and the context-level class registry.
+
+Regression test commit: 16ef278699622971a22fca84d7cb6fd7a158b76b.
