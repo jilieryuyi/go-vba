@@ -182,3 +182,82 @@ func TestByRefRecoverySerializesRetryAndBlocksDisposeUntilCallbackReturns(t *tes
 		t.Fatal("instance was not disposed after recovery completed")
 	}
 }
+
+
+type panicOnceByRefRecoveryReference struct {
+	value runtime.Variant
+	writes int
+	panicked bool
+}
+
+func (r *panicOnceByRefRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *panicOnceByRefRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	if !r.panicked {
+		r.panicked = true
+		panic("transient Host restore panic")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func TestByRefRecoveryPanicRetainsTaskClearsGateAndKeepsDisposeBlocked(t *testing.T) {
+	reference := &panicOnceByRefRecoveryReference{value: runtime.Long(99)}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "RecoveryPanicRetry"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1,
+			argumentIndex: 3,
+			reference: reference,
+			original: runtime.Long(23),
+			status: HostByRefCompensationFailed,
+			failureKind: HostByRefCompensationFailureWriteError,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	err := instance.RetryHostByRefCompensationTask(1)
+	if err == nil {
+		t.Fatal("recovery after Host panic returned nil")
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 {
+		t.Fatalf("tasks after callback panic = %d, want 1", len(tasks))
+	}
+	if tasks[0].Status != HostByRefCompensationFailed ||
+		tasks[0].FailureKind != HostByRefCompensationFailurePanic ||
+		tasks[0].RestoreCompleted {
+		t.Fatalf("task after callback panic = %+v, want retained failed panic task", tasks[0])
+	}
+	if reference.writes != 1 {
+		t.Fatalf("Host writes after panic = %d, want 1", reference.writes)
+	}
+	if disposeErr := instance.dispose(); !errors.Is(disposeErr, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("Dispose with panic-retained recovery task = %v, want recovery-pending sentinel", disposeErr)
+	}
+	if instance.disposed {
+		t.Fatal("Dispose marked instance disposed while panic-retained recovery task remained")
+	}
+
+	if err := instance.RetryHostByRefCompensationTask(1); err != nil {
+		t.Fatalf("retry after recovered Host panic: %v", err)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending tasks after successful retry = %d, want 0", got)
+	}
+	if reference.writes != 2 {
+		t.Fatalf("Host writes after successful retry = %d, want 2", reference.writes)
+	}
+	if got, _ := reference.value.Int64(); got != 23 {
+		t.Fatalf("Host value after successful retry = %d, want 23", got)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("Dispose after panic task recovered: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("instance was not disposed after panic task recovered")
+	}
+}
