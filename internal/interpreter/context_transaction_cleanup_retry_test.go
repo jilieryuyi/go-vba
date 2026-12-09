@@ -57,6 +57,47 @@ func TestEvaluationContextCloseRetriesRejectedTransactionCleanupBeforeReentrantW
 }
 
 
+func TestEvaluationContextPreservesTransactionCleanupErrorsAfterSuccessfulRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	firstFailure := errors.New("transaction adapter remained busy")
+	calls := 0
+
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		calls++
+		if calls == 1 {
+			return firstFailure
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("retain cleanup: %v", err)
+	}
+
+	if err := ctx.Close(); !errors.Is(err, firstFailure) {
+		t.Fatalf("first Close = %v, want original cleanup failure", err)
+	}
+	history := ctx.HostTransactionCleanupErrors()
+	if len(history) != 1 || !errors.Is(history[0], firstFailure) {
+		t.Fatalf("diagnostic history after failed attempt = %#v, want original failure", history)
+	}
+
+	// The accessor must not expose the context's backing slice.
+	history[0] = errors.New("caller mutation")
+	if got := ctx.HostTransactionCleanupErrors(); len(got) != 1 || !errors.Is(got[0], firstFailure) {
+		t.Fatalf("diagnostic history changed through returned slice: %#v", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should finish cleanup: %v", err)
+	}
+	if calls != 2 || !ctx.closed {
+		t.Fatalf("cleanup calls/closed = %d/%v, want 2/true", calls, ctx.closed)
+	}
+	history = ctx.HostTransactionCleanupErrors()
+	if len(history) != 1 || !errors.Is(history[0], firstFailure) {
+		t.Fatalf("successful retry discarded historical failure: %#v", history)
+	}
+}
+
 func TestEvaluationContextRetriesHostByRefRecoveryAcrossRegisteredInstances(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	first := &classInstance{}
