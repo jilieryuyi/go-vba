@@ -98,3 +98,5 @@ Date: 2026-12-09
 - Procedure-frame token lookup is guarded by the Environment's cleanup-token mutex and only reports a token attached to this context's registry.
 - Added tests for untracked fallback visibility, token-ID correlation, and detached token-ID slices.
 - Commits: `bcfe9035b6a23eb2070aae8059e22a1e4554ba43`, `aad6108c450b73119ab2fe08a193f6fda93c9cbf`.
+
+- CI follow-up for commit `f45320edb310`: run `48273576518` again reports both jobs failed, but the Jobs API exposes no steps and the run has no uploaded diagnostic artifacts. This remains an execution/diagnostic gap; source tests and race checks have not been independently verified in this session.
