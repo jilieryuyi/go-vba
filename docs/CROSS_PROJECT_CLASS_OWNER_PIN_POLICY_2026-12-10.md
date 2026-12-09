@@ -1,0 +1,78 @@
+# Cross-project Class owner pin policy — 2026-12-10
+
+## Decision
+
+An Environment-owned reference to a Class instance declared by another EvaluationContext must pin the declaring Context's executable lifetime. The pin is released only when the receiving Environment successfully releases that exact object-reference lease.
+
+The declaring Context does not block waiting for another project. Its Close operation must fail with a typed, retryable lifecycle error while foreign owner leases remain. After the receiving Environment releases its value (or successfully closes), the caller may retry the declaring Context.Close.
+
+This policy is intentionally conservative: retaining the whole declaring Context is preferable to leaving a live Class allocation whose fields, procedures, Static storage, or runtime services have already been torn down.
+
+## Why the existing owner token is not sufficient
+
+The runtime now has an opt-in ObjectReferenceOwnerWithToken capability and CloneOwnedObjectReferencesFor. Environment storage uses a receiving Environment token, and Environment.Close closes admission and drains its own leases.
+
+That protects the receiving Environment's cleanup accounting. It does not, by itself, tell the declaring EvaluationContext that a different Environment still owns a reference. In particular, classInstance.RetainObjectReferenceFor currently delegates to the generic instance retain path; the runtime wrapper tracks the receiving token, but the declaring Context has no foreign-owner registry to consult before disposing its Class instances.
+
+The generic classInstance.references count must not be used as a substitute for this distinction: it includes internal clones, temporary values, and external references with different lifecycle meanings.
+
+## Required lifecycle contract
+
+1. Every successful owner-aware retain on a Class instance records the receiving owner token as a foreign-owner pin against the declaring Context.
+2. The corresponding lease releases that pin exactly once, only after the underlying Class reference release succeeds. Failed or panicking release remains retryable and keeps the pin.
+3. Interface projections forward the same receiving token to the concrete instance; they must not create a second, unrelated ownership identity.
+4. Context teardown closes new operation/retain admission before inspecting pins.
+5. Context.Close must first complete its own Environment and internal cleanup obligations. It then returns a typed retryable blocker if foreign owner pins remain; it must not run Class_Terminate or dispose pinned instances.
+6. Releasing the final foreign lease and retrying Context.Close must dispose each instance and invoke Class_Terminate at most once.
+7. No wait may occur while holding Context, Environment, or instance lifecycle locks. Release callbacks remain outside registry locks to preserve reentrancy.
+8. A failed foreign lease release or Class disposal remains visible as a retryable cleanup obligation; no owner record is dropped on error or panic.
+
+## Implementation sequence
+
+### O2.3 — Foreign-owner registry
+
+- Add a declaring-Context registry keyed by the exact receiving *runtime.ObjectReferenceOwnerToken.
+- Make registration linearizable with Context teardown admission.
+- Track in-flight retain callbacks separately from committed leases so a callback cannot publish a pin after teardown has passed its admission boundary.
+- Make release idempotent and preserve the pin across failed/panicking underlying release.
+- Keep legacy RetainObjectReference behavior unchanged for callers without a receiving token.
+
+### O2.4 — Class and interface integration
+
+- Make classInstance.RetainObjectReferenceFor acquire both the instance reference and declaring-Context foreign-owner pin as one rollback-safe operation.
+- Ensure classInterfaceView forwards the exact token to its concrete instance.
+- Ensure external Host interface wrappers preserve their existing ownership contract and are not reclassified as VBA Class instances.
+
+### O2.5 — Context.Close barrier
+
+- Locate the class registry disposal phase and insert the foreign-owner barrier after Context-owned Environment cleanup but before any Class disposal callback.
+- Return a typed error that reports outstanding owner leases without exposing mutable internal maps.
+- Preserve the Context's retryable close state; a later Close after foreign lease release resumes cleanup without repeating completed phases.
+
+### O2.6 — Regression matrix
+
+- Same-Context Environment ownership drains normally and does not block Context.Close.
+- Cross-Context Environment ownership blocks declaring Context.Close without disposing the Class.
+- Multiple receiving Environments pin independently; releasing one does not unblock the Context while another remains.
+- Interface projection preserves the exact token and releases one underlying pin.
+- Concurrent retain versus Context.Close has one deterministic admission winner.
+- Failed Release and panic keep the foreign pin and are retryable.
+- Reentrant Class_Terminate and Host Release callbacks do not deadlock or publish untracked pins.
+- Final foreign release followed by Context.Close runs disposal exactly once.
+
+## Validation gate
+
+Do not claim this policy is implemented until the above regression matrix passes. Required checks on Go 1.23 are:
+
+- gofmt -l .
+- focused owner-token and Class lifecycle tests
+- go test -count=1 ./...
+- go test -race -count=1 ./...
+- go vet ./...
+- Windows native Automation CI with actual job steps and logs
+
+Recent Actions attempts have failed before runner assignment (runner_id: 0, empty runner name, and no job steps). Those attempts are infrastructure failures, not evidence of a passing or failing Go test. The current tool runtime has no complete local checkout, so no local test result is claimed.
+
+## Scope
+
+This work changes only VBA runtime object lifetime and Host ownership boundaries. It does not implement Office object models and does not duplicate the existing Go Office document kernel.
