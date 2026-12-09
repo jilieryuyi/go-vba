@@ -171,7 +171,7 @@ Date: 2026-12-09
 - [x] 在嵌套 Static → Module → Project 的真实 Context.Close 路径验证失败后转入 retry Owner、父级保留及成功后 Token 清零。
 - [x] 增加 procedure-frame 专属 Owner 的失败转移与重试成功测试，确保专属初始 Owner 不影响统一 Retry Owner。
 - [x] 在独立 module Environment Release 失败测试中验证 Owner 转入 Retry、Project Root 保留、重试后 Token 清零。
-- [ ] 为 Environment 父子关系引入可查询的显式依赖边，逐步替代手工祖先屏障，并增加并发重入覆盖。
+- [x] 为 Environment 父子关系引入显式依赖边；后续逐步替代手工祖先屏障，并继续补充并发重入覆盖。
 
 
 ## P10-26：Environment 显式父子清理依赖边
@@ -181,5 +181,6 @@ Date: 2026-12-09
 - [x] 子 Environment 只有在全部变量、Clone rollback 与 LValue 清理均成功后才发布 `closeComplete`，并从父级边集合中解除登记。
 - [x] 增加直接调用 Environment API 的回归测试，覆盖子级首次 Release 失败、父级多次拒绝、子级重试成功及父级最终关闭。
 - [x] 增加多层孙子节点与 sibling 独立分支测试，验证未完成分支阻止祖先而不阻止独立 sibling 完成。
-- [ ] 增加并发创建/关闭测试及 race 验证。
+- [x] 增加并发创建/关闭竞态测试（64 轮），覆盖子级先登记与父级先关闭两种合法结果。
+- [ ] 在可运行 Go 工具链的 CI Runner 上执行 `go test -race ./internal/interpreter`；当前 Actions Runner 未启动，尚无 race 验证结果。
 - [ ] 在依赖边覆盖充分后，逐步移除 Context.Close 中重复的手工祖先阻断逻辑。
