@@ -1289,7 +1289,7 @@ func TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks(t *t
 		order = append(order, "transaction-1")
 		// Public registration correctly rejects transfers during Close. This
 		// models an internal owner transferring a newly discovered obligation.
-		ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+		ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error {
 			order = append(order, "transaction-2")
 			return nil
 		})
