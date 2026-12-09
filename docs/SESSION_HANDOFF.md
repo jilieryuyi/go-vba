@@ -1,3 +1,14 @@
+## P10 panic during canonical ByRef alias compensation (2026-12-09)
+
+- Added `TestHostProcedureAliasGroupCompensationPanicIsReportedOnceAtCanonicalInput` to `internal/interpreter/host_procedure_transaction_test.go`.
+- Extended the local legacy alias fixture with per-write panic injection. The test makes a later distinct location fail, lets its compensation succeed, then makes the canonical alias-group compensation mutate and panic.
+- Assertions require one rollback error at canonical input 1, preservation of the original panic through `errors.Is` / `errors.As`, operation label `Write rollback`, exactly one write through the canonical wrapper and none through the duplicate alias wrapper, and `StorageMayBeInconsistent()==true` despite the fixture's mutate-before-panic behavior.
+- Commit: `3ddae091`.
+- CI status: pending lookup; no test pass is claimed.
+- Next: consider a focused audit of Host adapter panic conversion boundaries and distinguish panic-after-mutation from panic-before-mutation only where the adapter contract can provide a reliable signal. Without such a signal, retain the conservative inconsistent-storage result.
+
+---
+
 ## P10 canonical ByRef alias compensation failure coverage (2026-12-09)
 
 - Added `TestHostProcedureAliasGroupCompensationFailureIsReportedOnceAtCanonicalInput` to `internal/interpreter/host_procedure_transaction_test.go`.
