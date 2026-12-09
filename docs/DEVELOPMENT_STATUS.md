@@ -19063,3 +19063,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Module Static and its parent Environment must remain open until the failed Class instances are retried successfully. Retry must not replay any Class_Terminate callback.
 - Test commit: 26bef140.
 - Validation: test source is committed but not executed; CI runner allocation remains unavailable.
+
+
+## 2026-12-09 continuation — WithEvents callback lease blocks dependent context teardown
+
+- Added TestEvaluationContextCloseRetainsModuleStaticUntilWithEventsCallbackDrains.
+- The integration test holds an admitted WithEvents callback lease while EvaluationContext.Close begins. The first Close must invalidate future callback admission, report ErrClassInstanceCallbacksInProgress and ErrClassInstanceCleanupPending, and retain the class instance, Module Static Environment, and module parent.
+- After the active callback releases its lease, a second Close must dispose the instance and finish Static/parent teardown. No callback may be admitted after disposal begins.
+- Test commit: 2c27bf1b.
+- Validation: source is committed but not executed; GitHub Actions runner allocation remains unavailable.
