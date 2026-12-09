@@ -17,14 +17,14 @@ func TestEvaluationContextCloseDefersEarlierQueueWorkRegisteredByLaterPhase(t *t
         {
             name: "enumerator callback registers Host lease cleanup",
             seed: func(ctx *EvaluationContext, enumeratorRuns, earlierRuns *int) {
-                ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, func() error {
+                ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, func() error {
                     *enumeratorRuns++
                     ctx.retainPendingHostLeaseCleanup(func() error {
                         *earlierRuns++
                         return nil
                     })
                     return nil
-                })
+                }))
             },
             wantEarlier: "Host lease",
         },
