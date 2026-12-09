@@ -49,3 +49,10 @@ Validation remains pending: no local Go test execution is available in this turn
 
 - Added a barrier-controlled concurrent regression, `TestConcurrentRollbackAfterDetachSnapshotDoesNotStrandCleanup`: detach pauses inside an already-snapshotted adapter callback while a second goroutine publishes a failed rollback obligation. The rollback path must trigger a second detach pass, retry the obligation, and leave no retained callbacks.
 - Concurrent regression commit: `39b29b7d0e51a154408dd2965deecdcfc6ccd684`.
+
+## Subscribe-time callback publication gate
+
+Added `TestWithEventsRejectsCallbackRaisedBeforeBindingPublication` using an adapter that invokes its event handler synchronously from `SubscribeEvent`. The test asserts that the callback is rejected while the candidate generation is not yet published, then accepted after the binding commits. This protects the existing generation gate while the larger Subscribe-outside-lock transaction refactor is designed.
+
+- Regression commit: `af571c3ec12aee6c1b500802839e4fa30b790693`.
+- The test is committed but has not been executed locally. CI validation is pending; recent runs expose failures without accessible job logs.
