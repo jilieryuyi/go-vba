@@ -23,3 +23,5 @@ The callback may enqueue work while the recovery batch is executing, but the bat
 
 - [x] Add a disposal-guard regression proving a reentrant ReleaseObject receives ErrClassInstanceDisposalInProgress and leaves the outer disposal retryable.
 - [x] Add nested parent/owned-child lifecycle coverage asserting parent Class_Terminate precedes child Class_Terminate and both instances leave the Context registry.
+
+- [x] Cover nested child `Class_Terminate` failure while parent field cleanup is in progress; verify the parent remains registered and retry completes cleanup without invoking parent `Class_Terminate` twice.
