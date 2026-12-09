@@ -65,3 +65,6 @@ These paths now synchronize reads of the target context's class-name index with 
 Added TestReferencedClassLookupSynchronizesWithRegistration, which races repeated referenced-class lookup/construction against publication and accepts the legitimate pre-publication not-found result while requiring successful lookup after publication.
 
 This change protects the registry map access; it does not hold the registry mutex across object construction, initialization, disposal, or host callbacks. CI validation is pending for the latest commit.
+
+
+Cross-project Implements resolution uses a non-blocking target-registry acquisition. The caller already owns its own context's registration lock; waiting on a second context could deadlock when two projects register cross-referencing classes concurrently. If the target registry is busy, registration now returns a retryable validation error instead of waiting or reading an unprotected map. Ordinary referenced-class lookups, which do not already own another context's registration lock, continue to use a short blocking lock around the map read.
