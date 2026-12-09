@@ -1,3 +1,9 @@
+## 2026-12-10 — Failed cleanup transfer versus target Close
+
+- Added `TestAutomationResourceFailedCleanupTransferRacingTargetCloseHasSingleOwner`, a 256-iteration race between transferring a resource whose first cleanup failed and closing the destination Scope.
+- If transfer wins, only the destination owns and retries the cleanup obligation. If destination Close wins, transfer must be rejected without mutating either registry and the source performs the retry.
+- Both outcomes assert exactly two cleanup attempts (one transient failure, one success), a completed resource, and empty final registries on both scopes.
+- Validation: regression committed; no local Go execution is claimed. CI status is checked separately for this commit.
 ## 2026-12-10 — Failed cleanup obligations remain transferable
 
 - Added `TestAutomationResourceFailedCleanupCanTransferToRetryOwner`: after a resource's first cleanup attempt fails, its source Scope retains ownership; `TransferTo` moves the still-live cleanup obligation to a target Scope, and only the target can complete the retry.
