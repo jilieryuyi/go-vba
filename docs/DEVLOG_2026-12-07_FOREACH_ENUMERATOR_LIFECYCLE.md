@@ -89,3 +89,14 @@ The Host Adapter guide now documents the internal For Each provider contract:
 per-loop enumerator ownership, stable exhaustion, optional retry-safe Close,
 Resume preservation, nested release order, and the distinction between this
 internal protocol and the root package's public API.
+
+
+## 2026-12-10 — Partial acquisition rollback
+
+A `ForEachProvider.VBAForEach` implementation can return a non-nil Enumerator together with an error after partially allocating a host cursor. The interpreter previously returned the provider error immediately and abandoned that resource.
+
+The execution path now detects this partial result. If the Enumerator implements `runtime.EnumeratorCloser`, it attempts immediate rollback under the standard cleanup panic boundary. If rollback fails, the same release obligation is retained in the Context-owned Enumerator cleanup queue for `EvaluationContext.Close` retry. The provider's original error remains discoverable through error wrapping/joining, including when rollback also fails.
+
+Regression tests cover successful immediate rollback (no redundant Close at Context.Close) and transient rollback failure (one retry during Context.Close).
+
+Commits: `72b2221dde910b58f3fc22f65111b8bf858f921b`, `8c2398f9cb2ab1f1640b04353a748c1f896c997c`.
