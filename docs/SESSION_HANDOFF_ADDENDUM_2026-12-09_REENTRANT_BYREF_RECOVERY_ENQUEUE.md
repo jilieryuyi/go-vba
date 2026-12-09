@@ -179,3 +179,12 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - The test starts with a real Parent → Child → Grandchild graph and queues a pending Host ByRef compensation on Grandchild. Releasing Parent first must run the one-shot callbacks in traversal order `PCG`, surface the descendant recovery-pending error, and retain all three instances. After Context-level compensation retry, releasing Parent again must dispose the entire graph, empty the registry, and preserve the callback trace `PCG`.
 - The commit currently has no workflow run visible yet. The immediately preceding CI runs for commits `797392fa` and `24ba1234` were marked failed, but their jobs had no steps or logs URLs; there is still no evidence to diagnose source failure versus runner/infrastructure failure. No local Go test execution was performed. The new parent-first test is unverified.
 - Current focused coverage now exercises both explicit leaf-first and ancestor-first disposal orders, plus a fail-once Host compensation write while a leaf is being released. Next work should inspect real CI diagnostics/workflow configuration and, once execution can be observed, fix any behavioral mismatch exposed by these assertions rather than weakening the ownership checks.
+
+
+## 2026-12-09 continuation — Context.Close during active Class Host ByRef transaction
+
+- Added `TestEvaluationContextCloseRetainsClassDuringHostByRefLease` in `internal/interpreter/class_runtime_test.go`, commit `5d9f6e8ab9710cf9d53fdcf1611e3113490b6412`.
+- The test drives the real public Class Host invocation path with two aliases of one Host reference. The Host write-back blocks while its deduplicated `ArgumentLease` is held. A concurrent `EvaluationContext.Close` must leave the class registered and its field Environment live, report the active invocation/cleanup blockers, and remain retryable.
+- Once the Host callback resumes, the test asserts one acquisition, one write, one release, zero held leases, and successful second Close.
+- This is an additional regression test; no production code changed. No local Go execution was performed, and commit-specific Actions lookup returned no run. Do not report this test as passing until Go 1.23 CI produces usable job logs.
+- Next: cover the complementary point where ByRef writes have committed but the Host lease-release callback is blocked. Assert Close cannot overtake release/cleanup handoff, and that retryable cleanup ownership is retained if release fails.
