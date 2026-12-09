@@ -1,3 +1,11 @@
+## 2026-12-09 — ByRef alias recovery-lease negotiation
+
+- [x] Preserve the first Read/Write wrapper as the staged storage proxy.
+- [x] Independently discover a recovery-lease-capable wrapper anywhere in the same explicit-identity alias group.
+- [x] Acquire and retain the discovered lease when commit and immediate compensation both fail.
+- [x] Release the lease after a successful retry without invoking the lease-only wrapper's Read/Write methods.
+- [ ] Run focused alias tests and full Go 1.23 test/race suites; validate on Linux and Windows CI.
+
 ## 2026-12-09 — Shared-identity ByRef compensation
 
 - [x] Cover a shared alias group's failed commit and failed compensation.
