@@ -4176,12 +4176,15 @@ func invokeClassInitialize(invoke func() error) (err error) {
 	if invoke == nil {
 		return ErrUnsupportedArgument
 	}
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = &classLifecyclePanicError{lifecycle: "Class_Initialize", value: recovered}
+		if !completed {
+			err = &classLifecyclePanicError{lifecycle: "Class_Initialize", value: recover()}
 		}
 	}()
-	return invoke()
+	err = invoke()
+	completed = true
+	return err
 }
 
 // invokeClassTerminate contains panics from user VBA and Host callbacks at the
@@ -4189,12 +4192,15 @@ func invokeClassInitialize(invoke func() error) (err error) {
 // expose the same error contract; relying on Close's outer cleanup guard would
 // otherwise let a direct release unwind through the adapter.
 func invokeClassTerminate(context *EvaluationContext, invoke func() error) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			err = &classLifecyclePanicError{lifecycle: "Class_Terminate", value: recovered}
+		if !completed {
+			err = &classLifecyclePanicError{lifecycle: "Class_Terminate", value: recover()}
 		}
 	}()
-	return invokeDuringContextTeardown(context, invoke)
+	err = invokeDuringContextTeardown(context, invoke)
+	completed = true
+	return err
 }
 
 // dispose runs Class_Terminate at most once. Explicit release is deterministic;
