@@ -123,3 +123,6 @@ Date: 2026-12-09
 - Wired failure recording into the generic tracked cleanup wrapper and the Host lease, Enumerator, Transaction, Clone Rollback, Variant, and persistent LValue retry boundaries. Successful retry continues to complete the same token, so the event stream shows failure(s) followed by completion without changing identity.
 - Extended the Host lease close/retry regression test to assert the failure event and the later completion event against the same Token ID.
 - Commits: `4ffe1688b43a01b824b06e5adf683b3f4f7745fc`, `879d1aec2ad693325b69e3bb3263504f465f69eb`, `1fe9cc4000eaba669a172b91cba824883da61931`.
+
+- Expanded the Host lease retry regression to fail twice before succeeding on the third Close. It verifies two distinct `cleanup-failed` events and one final `completed` event, all tied to the original stable Token ID.
+- Commit: `ef4cabd5cde069ec14705d59d237a4336da45815`.
