@@ -1,0 +1,39 @@
+# Automation transaction Commit admission during Stage — 2026-12-10
+
+## Finding
+
+Tracking in-flight operations fixed premature cleanup-completion reports, but a separate semantic race remained: `Commit` could publish the transaction while `Stage` was still cloning its candidate outside `tx.mu`. The Stage would later observe the closed transaction and reject its candidate, while Commit had already returned success without including that Stage call.
+
+## Change
+
+Added a dedicated `activeStages` counter, separate from `activeOperations`:
+- Stage increments both counters before invoking Clone and decrements them only after candidate acceptance/rejection and cleanup handling.
+- `AutomationOwnedReferenceTransaction.Commit` rejects with an explicit in-progress error while any Stage operation remains active. The transaction stays active, allowing the caller to retry Commit after Stage returns.
+- The combined ordinary/owned ByRef transaction coordinator applies the same admission rule before acquiring publication locks.
+
+Read operations remain tracked for cleanup completion but do not block Commit: their source snapshot pins preserve resource lifetime while publication proceeds.
+
+## Regression test
+
+Added `TestAutomationOwnedReferenceCommitRejectsInFlightStage`:
+- blocks candidate Clone;
+- verifies Commit is rejected and transaction remains active;
+- releases Clone and verifies Stage succeeds;
+- retries Commit and verifies the staged value is committed.
+
+Commits:
+- `4343c60fd2f25ed79042ab09852781425aa56981` — reject Commit while Stage is in flight.
+- `31a3b4c89322a3a877dfa6b711e20863fc9cc7c9` — add Commit/Stage race regression test.
+
+## Validation
+
+No local Go execution is claimed. Run:
+
+```sh
+gofmt -w internal/runtime/automation_owned_reference.go internal/runtime/automation_owned_reference_commit_inflight_stage_test.go
+go test ./internal/runtime -run 'TestAutomationOwnedReferenceCommitRejectsInFlightStage' -count=50
+go test -race ./internal/runtime -run 'TestAutomationOwnedReferenceCommitRejectsInFlightStage' -count=30
+go test ./...
+go test -race ./...
+go vet ./...
+```
