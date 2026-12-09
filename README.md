@@ -423,3 +423,4 @@ Every implementation task should have an ID from the development plan. A change 
 - [Owner-aware Variant clone design](docs/OWNER_AWARE_VARIANT_CLONE_DESIGN_2026-12-10.md) | Runtime clone call graph and backward-compatible owner-token propagation design.
 
 - [Owner-aware Variant clone implementation](docs/OWNER_AWARE_VARIANT_CLONE_IMPLEMENTATION_2026-12-10.md) | Runtime owner-token primitive, opt-in clone API, and retryable lease tests.
+- [Cross-project Class owner pin policy](docs/CROSS_PROJECT_CLASS_OWNER_PIN_POLICY_2026-12-10.md) | Defines how foreign Environment references pin the declaring Context and the required retryable Close barrier.
