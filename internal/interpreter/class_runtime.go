@@ -3033,7 +3033,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		bound[parameterIndex] = boundArgument
 	}
-	result, err := o.invokeBound(procedure, bound)
+	result, err = o.invokeBound(procedure, bound)
 	if err != nil {
 		return result, updated, err
 	}
