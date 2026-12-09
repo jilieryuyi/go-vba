@@ -1246,6 +1246,12 @@ func TestEvaluationContextCleanupDiagnosticsReportsQueueTokenMismatches(t *testi
 	if len(diagnostics.QueueMismatches) != 2 {
 		t.Fatalf("QueueMismatches = %#v, want missing host-lease token and orphan enumerator token", diagnostics.QueueMismatches)
 	}
+	if diagnostics.QueueUntrackedEntries["host-lease"] != 1 {
+		t.Fatalf("QueueUntrackedEntries = %#v, want one untracked Host lease", diagnostics.QueueUntrackedEntries)
+	}
+	if len(diagnostics.QueueTokenIDs["host-lease"]) != 0 {
+		t.Fatalf("QueueTokenIDs[host-lease] = %#v, want no token IDs", diagnostics.QueueTokenIDs["host-lease"])
+	}
 	want := []CleanupQueueMismatch{
 		{Queue: "host-lease", Owner: cleanupOwnerHostLease, QueueEntries: 1, DependencyTokens: 0},
 		{Queue: "enumerator", Owner: cleanupOwnerEnumerator, QueueEntries: 0, DependencyTokens: 1},
@@ -1261,5 +1267,25 @@ func TestEvaluationContextCleanupDiagnosticsReportsQueueTokenMismatches(t *testi
 	next := ctx.CleanupDiagnostics()
 	if next.QueueMismatches[0].QueueEntries != 1 {
 		t.Fatalf("mutating prior mismatch snapshot affected context: %#v", next.QueueMismatches)
+	}
+}
+
+
+func TestEvaluationContextCleanupDiagnosticsIdentifiesTrackedQueueTokens(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.retainPendingHostLeaseCleanup(func() error { return nil })
+	if got := ctx.CleanupDiagnostics(); len(got.QueueTokenIDs["host-lease"]) != 1 {
+		t.Fatalf("QueueTokenIDs = %#v, want one Host lease token", got.QueueTokenIDs)
+	} else if got.QueueTokenIDs["host-lease"][0] != got.PendingDependencies[0].ID {
+		t.Fatalf("queue token ID %d does not match pending dependency %#v",
+			got.QueueTokenIDs["host-lease"][0], got.PendingDependencies)
+	}
+
+	// Queue token ID slices are detached just like the outer diagnostic maps.
+	first := ctx.CleanupDiagnostics()
+	first.QueueTokenIDs["host-lease"][0] = 0
+	second := ctx.CleanupDiagnostics()
+	if second.QueueTokenIDs["host-lease"][0] == 0 {
+		t.Fatal("mutating a returned token ID slice affected later diagnostics")
 	}
 }
