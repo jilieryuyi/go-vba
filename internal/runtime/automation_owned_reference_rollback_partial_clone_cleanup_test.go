@@ -135,3 +135,103 @@ func TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup(t *t
 		t.Fatalf("close cell: %v", err)
 	}
 }
+
+
+func TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell("commit-inflight-partial-clone", AutomationValue{
+		VARTYPE: AutomationVTI4,
+		Value: int32(9),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationOwnedReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
+	partial := &rollbackInflightPartialCloneReference{
+		partialAutomationCloneRetryObject: &partialAutomationCloneRetryObject{
+			name: "CommitPartialClone",
+			state: state,
+		},
+		failAttempts: 3,
+	}
+	providerErr := errors.New("provider returned partial clone during commit")
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	unblock := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(unblock)
+
+	source := &rollbackInflightPartialCloneSource{
+		partialAutomationCloneRetryObject: &partialAutomationCloneRetryObject{
+			name: "CommitPartialSource",
+			state: state,
+		},
+		started: started,
+		release: release,
+		partial: partial,
+		cause: providerErr,
+	}
+	stageDone := make(chan error, 1)
+	go func() {
+		stageDone <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cell: {VARTYPE: AutomationVTUnknown, Value: source},
+		})
+	}()
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("provider Clone did not reach the in-flight barrier")
+	}
+	if err := tx.Commit(); err == nil {
+		t.Fatal("Commit succeeded while StageBatch Clone was in flight")
+	}
+	stateBeforeRelease, completeBeforeRelease := tx.LifecycleStatus()
+	if stateBeforeRelease != AutomationOwnedReferenceTransactionActive || completeBeforeRelease {
+		t.Fatalf("lifecycle after rejected Commit = (%s, %v), want (active, false)", stateBeforeRelease, completeBeforeRelease)
+	}
+
+	unblock()
+	select {
+	case stageErr := <-stageDone:
+		if !errors.Is(stageErr, providerErr) {
+			t.Fatalf("StageBatch error = %v, want provider error", stageErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("StageBatch did not finish after provider Clone was released")
+	}
+	if partial.closeCalls != 2 {
+		t.Fatalf("partial clone Release attempts before Commit = %d, want 2", partial.closeCalls)
+	}
+
+	commitErr := tx.Commit()
+	var cleanupErr *AutomationOwnedReferenceCommitCleanupError
+	if !errors.As(commitErr, &cleanupErr) {
+		t.Fatalf("Commit error = %v, want committed-with-cleanup error", commitErr)
+	}
+	stateAfterCommit, completeAfterCommit := tx.LifecycleStatus()
+	if stateAfterCommit != AutomationOwnedReferenceTransactionCommitted || completeAfterCommit {
+		t.Fatalf("lifecycle after Commit = (%s, %v), want (committed, false)", stateAfterCommit, completeAfterCommit)
+	}
+	if partial.closeCalls != 3 {
+		t.Fatalf("partial clone Release attempts after Commit = %d, want 3", partial.closeCalls)
+	}
+
+	if err := tx.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after committed cleanup failure: %v", err)
+	}
+	if partial.closeCalls != 4 {
+		t.Fatalf("partial clone Release attempts after retry = %d, want 4", partial.closeCalls)
+	}
+	stateFinal, completeFinal := tx.LifecycleStatus()
+	if stateFinal != AutomationOwnedReferenceTransactionCommitted || !completeFinal {
+		t.Fatalf("final lifecycle = (%s, %v), want (committed, true)", stateFinal, completeFinal)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("close cell: %v", err)
+	}
+}
