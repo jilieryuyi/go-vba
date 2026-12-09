@@ -4863,3 +4863,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `762f9249fdceb9054f777acd03e182834f8610fd`.
 - No local test/race/vet/gofmt result is claimed. Check Actions for this commit and require readable diagnostics before treating the regression as passing.
 - Next: move from generic runtime token propagation to interpreter integration coverage for typed class instances crossing Environment boundaries; distinguish Environment-owned leases from the class instance's own reference count and preserve retryable disposal.
+
+## 2026-12-10 — nested Variant owner-admission rollback
+
+- Added `TestNestedCloneRollsBackEarlierLeasesWhenOwnerAdmissionCloses` in `internal/runtime/object_reference_owner_test.go`.
+- The test pauses the second nested owner retain after the first lease is acquired, closes the receiving token's admission, and resumes the in-flight retain.
+- It asserts that the rejected in-flight lease and the earlier acquired lease are both released, the clone returns `ErrObjectReferenceOwnerClosed`, and the token drains to closed with zero active leases.
+- Commit: `bf55bec18fdaae32cb4c877b8b3ae99230be6633`.
+- No local test/race/vet/gofmt result is claimed. The latest Actions diagnostics must be inspected before this regression is considered verified.
+- Next: add interpreter-level coverage for a real typed Class instance assigned into a second Environment, then close the receiving Environment before the source Context. Verify exact instance identity, independent reference accounting, and retryable final disposal; do not change production lifecycle code until this contract is demonstrated by a failing test.
