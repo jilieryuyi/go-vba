@@ -265,7 +265,7 @@ func (o *classInstance) beginWithEventsBinding(key string) (func(), error) {
 	o.withEventsMu.Lock()
 	o.referenceMu.Lock()
 	internalTerminationCall := o.terminating && o.isInternalCaller()
-	contextClosing := o.context != nil && o.context.closing && o.context.teardownDepth == 0
+	contextClosing := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth == 0
 	unavailable := o.disposed || o.disposing || contextClosing && !internalTerminationCall
 	o.referenceMu.Unlock()
 	if unavailable {
@@ -314,7 +314,7 @@ func (o *classInstance) beginWithEventsCommit() error {
 	defer o.withEventsMu.Unlock()
 	o.referenceMu.Lock()
 	internalTerminationCall := o.terminating && o.isInternalCaller()
-	contextClosing := o.context != nil && o.context.closing && o.context.teardownDepth == 0
+	contextClosing := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth == 0
 	unavailable := o.disposed || o.disposing || contextClosing && !internalTerminationCall
 	o.referenceMu.Unlock()
 	if unavailable {
