@@ -1592,3 +1592,45 @@ func TestCleanupDependencyEventSequenceSaturatesWithoutWrapping(t *testing.T) {
 		t.Fatalf("registry invariant after event sequence exhaustion: %v", err)
 	}
 }
+
+
+func TestCleanupDependencyBlocksSharedLeaseUntilEveryEnumeratorCompletes(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	lease, err := registry.Register("host:lease")
+	if err != nil { t.Fatal(err) }
+	first, err := registry.Register("host:enumerator:first")
+	if err != nil { t.Fatal(err) }
+	second, err := registry.Register("host:enumerator:second")
+	if err != nil { t.Fatal(err) }
+
+	if err := registry.AddCleanupDependency(first, lease); err != nil { t.Fatal(err) }
+	if err := registry.AddCleanupDependency(second, lease); err != nil { t.Fatal(err) }
+	if lease.CanComplete() { t.Fatal("shared lease became completable while enumerators are pending") }
+	if lease.Complete() { t.Fatal("shared lease completed before dependent enumerators") }
+	if !first.Complete() { t.Fatal("first enumerator completion failed") }
+	if lease.CanComplete() { t.Fatal("lease became completable while second enumerator remains") }
+	if !second.Complete() { t.Fatal("second enumerator completion failed") }
+	if !lease.CanComplete() || !lease.Complete() { t.Fatal("lease did not become completable after all enumerators completed") }
+	if err := registry.Validate(); err != nil { t.Fatalf("registry invariant after dependency drain: %v", err) }
+	if registry.Pending() != 0 { t.Fatalf("pending tokens = %d, want 0", registry.Pending()) }
+}
+
+func TestCleanupDependencySupportsMultiplePrerequisitesAndRejectsCycles(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	enumerator, err := registry.Register("enumerator")
+	if err != nil { t.Fatal(err) }
+	leaseA, err := registry.Register("lease:a")
+	if err != nil { t.Fatal(err) }
+	leaseB, err := registry.Register("lease:b")
+	if err != nil { t.Fatal(err) }
+
+	if err := registry.AddCleanupDependency(enumerator, leaseA); err != nil { t.Fatal(err) }
+	if err := registry.AddCleanupDependency(enumerator, leaseB); err != nil { t.Fatal(err) }
+	if err := registry.AddCleanupDependency(leaseA, enumerator); !errors.Is(err, ErrCleanupDependencyCycle) {
+		t.Fatalf("cycle error = %v, want ErrCleanupDependencyCycle", err)
+	}
+	if leaseA.CanComplete() || leaseB.CanComplete() { t.Fatal("prerequisite lease became completable before enumerator") }
+	if !enumerator.Complete() { t.Fatal("enumerator completion failed") }
+	if !leaseA.Complete() || !leaseB.Complete() { t.Fatal("leases did not complete after enumerator") }
+	if err := registry.Validate(); err != nil { t.Fatalf("registry invariant after cycle rejection and drain: %v", err) }
+}
