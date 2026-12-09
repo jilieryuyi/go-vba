@@ -3764,3 +3764,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: phase diagnostics API `a5a58e559cac2aef030eb3dad2e6cf99c327604f`; phase diagnostics test `17206a1ccb1f6e9e461e200c1e033df64a4ae8fa`; reset guard `426e16f17207cb90acccdc02a0b78a0af5ca7e9c`; Close guard `3ef51d9a04fe93b9b236ae8cf5e2ef1a83d1f9b0`; mutual-exclusion tests `a28bb513cf0b94efd19a6573672a5ad745d5a06a`.
 - Validation: no local test run; GitHub Actions run lookup for the latest docs commit is pending.
 - Next: add callback-driven reentrancy tests (a cleanup callback attempts Static reset; a Static environment release callback attempts Close), then inspect the semantics of nested failures and ensure outer operations retain the original cleanup obligation.
+
+
+## P24 — Callback-driven lifecycle reentrancy (2026-12-09)
+
+- Added `TestCloseCallbackCannotReenterStaticReset`: a Host Lease cleanup callback attempts `ResetAllModuleStaticLocals` while the outer Close is active. The nested reset must return `ErrEvaluationContextCloseReentrant`; the outer cleanup still completes and all dependency tokens drain.
+- Added `TestStaticEnvironmentReleaseCannotReenterClose`: a Static-owned object's Release callback attempts `Close` while `ResetModuleStaticLocals` is active. The nested Close must return `ErrModuleStaticResetInProgress`; the outer Static reset still closes the object and removes the Static environment registration.
+- Reinstated the Close-side `moduleStaticResetActive` guard in the live `context_lifecycle.go` (the latest branch version had the reset-side guard but was missing this symmetric check).
+- Commits: callback tests `31aed2407a6206a9f2de5723e469a0301570a230`; Close guard `84d5861218aa6cf568c2341304028daeb1be9b70`; AST test import `602018a5082b4800fd0b0b0615916936e67b3480`.
+- Validation: source and test changes are committed; no local test execution is claimed. Check Actions for a runner result before treating tests as passed.
+- Next: inspect `ResetAllModuleStaticLocals` when a Release callback registers a new Static environment or queues a cleanup dependency; verify the new entry remains registered and that a retry converges without repeating already successful releases.
