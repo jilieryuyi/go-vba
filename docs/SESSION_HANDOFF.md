@@ -1,3 +1,9 @@
+## 2026-12-10 — Active ancestry validation
+
+- Hardened `snapshotFor` to validate the selected leaf and every ancestor against the coordinator's active token set while holding the coordinator mutex. A stale token or partially unwound ancestry now yields no call stack instead of misleading diagnostics.
+- Added `TestProjectExecutionCoordinatorRejectsStaleParentAndSnapshotTokens` for stale-parent admission and stale-lineage snapshots.
+- The coordinator-wide `snapshot()` remains a diagnostic helper for cleanup assertions; runtime error construction uses only `snapshotFor`.
+
 ## 2026-12-10 — Project error-frame lineage isolation
 
 - Replaced implicit coordinator-wide error snapshots at execution fault sites with `snapshotFor(activeFrame)`, which follows immutable parent tokens and returns only the current invocation's root-to-leaf ancestry.
