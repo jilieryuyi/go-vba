@@ -4102,3 +4102,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `f8cd73c`, `4ae293b`, `85dc1c4`.
 - Validation is pending. Prior Actions run `48305405483` failed without readable steps/logs; direct log retrieval returned BlobNotFound. Do not infer a Go compile failure from this infrastructure result.
 - Next: execute the new alias negotiation test together with partial acquisition rollback and close-retry regressions on Go 1.23; then cover multiple alias providers with deterministic capability selection and versioned-array lease identity alignment.
+
+
+## 2026-12-09 — Class Host split Lease / Versioned Array alias capabilities
+
+- New regression: `internal/interpreter/class_host_array_cross_capability_alias_test.go`, `TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases`.
+- First wrapper is the canonical staging/array-metadata wrapper and Lease provider; second alias wrapper is the versioned-array snapshot/CAS provider. Both declare the same ByRef identity, ArrayStorageIdentity, and non-empty Host transaction identity.
+- Class method performs ReDim Preserve and writes through both aliases. Assertions: one Lease acquire/release, one versioned snapshot, one CAS, no legacy writes, expected bounds and element 42 visible in both updated argument snapshots.
+- Commits: `d51fc0c`, `42ee39f`.
+- CI run `48306610716` completed in ~3 seconds with both jobs failed, no job steps, no logs, and no artifacts. Treat CI as infrastructure/runner unavailable until actionable diagnostics appear; do not infer source test failure.
+- Next: add the negative cross-capability test for mismatched Host transaction identities and assert rejection happens before lease acquisition or versioned reads. Then exercise the same split-capability contract in ordinary Host Procedure path and add conflict/compensation interaction coverage.
