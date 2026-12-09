@@ -4203,12 +4203,29 @@ func invokeClassTerminate(context *EvaluationContext, invoke func() error) (err 
 	return err
 }
 
-// dispose runs Class_Terminate at most once. Explicit release is deterministic;
-// automatic reference-counted destruction is intentionally not implied.
-func (o *classInstance) dispose() error {
+// dispose is the shared panic boundary for every disposal entry point,
+// including explicit ReleaseObject and reference-lease callbacks. Cleanup
+// callbacks may panic after partial progress; the instance remains registered
+// and its retryable ownership state is retained by the underlying disposal.
+func (o *classInstance) dispose() (err error) {
 	if o == nil {
 		return nil
 	}
+	completed := false
+	defer func() {
+		if !completed {
+			err = errors.Join(err, interpreterCallbackPanic("class instance disposal panicked", recover()))
+		}
+	}()
+	err = o.disposeUnderPanicBoundary()
+	completed = true
+	return err
+}
+
+// disposeUnderPanicBoundary runs Class_Terminate at most once. Explicit
+// release is deterministic; automatic reference-counted destruction is
+// intentionally not implied.
+func (o *classInstance) disposeUnderPanicBoundary() error {
 	// The disposal guard is shared by every reference lease and by explicit
 	// ReleaseObject calls. A second entry must not report success while the
 	// first teardown is still running: callers such as a lease would then
