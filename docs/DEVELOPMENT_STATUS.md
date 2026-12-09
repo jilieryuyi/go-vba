@@ -19663,3 +19663,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The wrappers intentionally share ByRef identity and ArrayStorageIdentity but report different non-empty Host transaction identities.
 - The regression asserts `ErrUnsupportedArgument` and verifies zero Lease acquisitions/releases, zero versioned snapshots/CAS calls, zero legacy reads, and zero writes. This protects the preflight boundary from accidentally combining capabilities that do not share one transaction domain.
 - Commit: `a1f556f`. Validation pending.
+
+
+## 2026-12-09 — Validation environment update
+
+- The current execution container reports Go `go1.23.2 linux/amd64` is installed.
+- Attempting to clone `https://github.com/jilieryuyi/go-vba.git` into the container failed because the environment could not resolve `github.com`; repository source is therefore not present locally and no local gofmt/test/race/vet result was produced.
+- The latest Actions runs continue to fail within approximately 3–4 seconds and expose empty job-step lists/no artifacts. Treat the CI status as non-diagnostic; no source-level failure has been isolated.
+- New split-capability positive and negative tests remain committed but unverified. Do not describe them as passing.
