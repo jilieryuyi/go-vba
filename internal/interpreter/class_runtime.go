@@ -2318,6 +2318,13 @@ func (o *classInstance) hostMemberArgument(parameter *ast.Parameter, value runti
 // supplied to a ByRef parameter, the procedure's variable cell reads and writes
 // the caller's storage directly instead of using a detached temporary.
 func (o *classInstance) hostMemberArgumentWithReference(parameter *ast.Parameter, value runtime.Variant, reference runtime.ArgumentReference) (procedureArgument, error) {
+	return o.hostMemberArgumentWithReferenceSnapshot(parameter, value, reference, nil)
+}
+
+// hostMemberArgumentWithReferenceSnapshot binds a Host reference using a value
+// already captured by the invocation transaction. A non-nil snapshot prevents
+// a second adapter read between alias grouping and staged-cell construction.
+func (o *classInstance) hostMemberArgumentWithReferenceSnapshot(parameter *ast.Parameter, value runtime.Variant, reference runtime.ArgumentReference, snapshot *runtime.Variant) (procedureArgument, error) {
 	if parameter == nil {
 		return procedureArgument{}, fmt.Errorf("%w: nil property setter value parameter", ErrUnsupportedArgument)
 	}
@@ -2331,9 +2338,15 @@ func (o *classInstance) hostMemberArgumentWithReference(parameter *ast.Parameter
 			// this ByRef cell to the class instance's Context so it cannot outlive
 			// the interpreter session that issued the call.
 			cell.proxyContext = o.context
-			current, readErr := reference.Read()
-			if readErr != nil {
-				return procedureArgument{}, fmt.Errorf("read ByRef argument %s: %w", parameter.Name, readErr)
+			current := runtime.Variant{}
+			if snapshot != nil {
+				current = snapshot.Clone()
+			} else {
+				var readErr error
+				current, readErr = reference.Read()
+				if readErr != nil {
+					return procedureArgument{}, fmt.Errorf("read ByRef argument %s: %w", parameter.Name, readErr)
+				}
 			}
 			cell.value = current.Clone()
 			value = current.Clone()
@@ -2777,7 +2790,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			stagedByIdentity[key] = group
 			stagedWrites = append(stagedWrites, group)
 		}
-		boundArgument, bindErr := o.hostMemberArgumentWithReference(parameter, referenceSnapshots[parameterIndex], nil)
+		snapshot := referenceSnapshots[parameterIndex].Clone()
+		boundArgument, bindErr := o.hostMemberArgumentWithReferenceSnapshot(parameter, snapshot, reference, &snapshot)
 		if bindErr != nil {
 			return runtime.Variant{}, updated, bindErr
 		}
