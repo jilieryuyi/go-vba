@@ -592,6 +592,22 @@ type classInstance struct {
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
+	if c == nil {
+		return fmt.Errorf("%w: nil evaluation context", ErrUnsupportedStatement)
+	}
+	release, err := c.beginOperation()
+	if err != nil {
+		return err
+	}
+	defer release()
+	c.classRegistrationMu.Lock()
+	defer c.classRegistrationMu.Unlock()
+	return c.registerClassModule(module)
+}
+
+// registerClassModule performs validation and publication while the caller
+// owns classRegistrationMu and an EvaluationContext operation lease.
+func (c *EvaluationContext) registerClassModule(module *ast.Module) error {
 	if c == nil || module == nil || module.Kind != ast.ClassModule || strings.TrimSpace(module.Name) == "" {
 		return fmt.Errorf("%w: expected a named Class Module", ErrUnsupportedStatement)
 	}
