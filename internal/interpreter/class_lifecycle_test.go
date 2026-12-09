@@ -977,3 +977,129 @@ func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *
 		t.Fatalf("termination callbacks repeated on Close retry: %q, %v; want GCP", got, err)
 	}
 }
+
+
+func TestExplicitlyReleasedChildRemainsSafeWhenParentAndContextClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("mixedReleaseOrder", runtime.StringValue("")); err != nil {
+		t.Fatalf("declare lifecycle trace: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "MixedReleaseChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`mixedReleaseOrder = mixedReleaseOrder & "C"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "MixedReleaseParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "MixedReleaseChild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New MixedReleaseChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`mixedReleaseOrder = mixedReleaseOrder & "P"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New MixedReleaseParent"))
+	if err != nil {
+		t.Fatalf("construct parent and child: %v", err)
+	}
+	parentObject, err := parentValue.Object()
+	if err != nil {
+		t.Fatalf("read parent object: %v", err)
+	}
+	parent, ok := parentObject.(*classInstance)
+	if !ok {
+		t.Fatalf("parent object type = %T, want *classInstance", parentObject)
+	}
+	childCell, err := parent.fields.findVariable("child")
+	if err != nil {
+		t.Fatalf("find parent child field: %v", err)
+	}
+	childObject, err := childCell.value.Object()
+	if err != nil {
+		t.Fatalf("read child field object: %v", err)
+	}
+	child, ok := childObject.(*classInstance)
+	if !ok {
+		t.Fatalf("child field object type = %T, want *classInstance", childObject)
+	}
+	if got := ctx.classInstanceCount(); got != 2 {
+		t.Fatalf("registered instances before explicit child release = %d, want 2", got)
+	}
+
+	if err := ctx.ReleaseObject(childCell.value); err != nil {
+		t.Fatalf("explicitly release child while parent remains alive: %v", err)
+	}
+	if !child.disposed || !child.terminationDone {
+		t.Fatalf("child lifecycle after explicit release: disposed=%v terminationDone=%v", child.disposed, child.terminationDone)
+	}
+	if parent.disposed || parent.terminationDone {
+		t.Fatalf("parent was affected by child release: disposed=%v terminationDone=%v", parent.disposed, parent.terminationDone)
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered instances after child release = %d, want parent only", got)
+	}
+	trace, err := ctx.Variables.Get("mixedReleaseOrder")
+	if err != nil {
+		t.Fatalf("read trace after child release: %v", err)
+	}
+	if got, err := trace.Text(); err != nil || got != "C" {
+		t.Fatalf("trace after child release = %q, %v; want C", got, err)
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("release parent after child was explicitly released: %v", err)
+	}
+	if !parent.disposed {
+		t.Fatal("parent was not disposed after its field cleanup")
+	}
+	if !child.disposed {
+		t.Fatal("child became undisposed during parent field cleanup")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after parent release = %d, want 0", got)
+	}
+	trace, err = ctx.Variables.Get("mixedReleaseOrder")
+	if err != nil {
+		t.Fatalf("read trace after parent release: %v", err)
+	}
+	if got, err := trace.Text(); err != nil || got != "CP" {
+		t.Fatalf("trace after parent release = %q, %v; want CP without duplicate child termination", got, err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close after explicit child and parent release: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("Context was not closed after mixed explicit release")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after Context.Close = %d, want 0", got)
+	}
+	trace, err = ctx.Variables.Get("mixedReleaseOrder")
+	if err == nil {
+		if got, textErr := trace.Text(); textErr != nil || got != "CP" {
+			t.Fatalf("trace after Context.Close = %q, %v; want CP", got, textErr)
+		}
+	}
+}
