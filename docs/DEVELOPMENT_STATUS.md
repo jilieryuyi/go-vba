@@ -19902,3 +19902,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Push run 48319676977 for commit 3574d8f9 completed with both Go 1.23 Test and Windows native Automation jobs marked failure. Latest job IDs 148358456793 and 148358457475 exposed steps=null; both log downloads returned BlobNotFound.
 - GitHub accepted a failed-job rerun request. The run's rerun status must be checked before the next implementation batch. There is no source-level diagnostic, and the new regression remains unverified.
+
+
+## 2026-12-09 — hostile panic payload formatting at Class lifecycle boundaries
+
+- Added `TestClassLifecyclePanicBoundariesContainHostilePanicFormatting` and `panickingLifecyclePanicValue` in `internal/interpreter/class_lifecycle_test.go`.
+- Exercises both `invokeClassInitialize` and `invokeClassTerminate` with a panic payload whose `String()` method itself panics. Each lifecycle boundary must return a stable diagnostic (`panic value formatting panicked`) rather than allowing a second panic to escape.
+- Production helpers `safeLifecyclePanicMessage`, `invokeClassInitialize`, and `invokeClassTerminate` already implement this containment; this change closes a regression-coverage gap without changing runtime semantics.
+- Commits: `5780b8d8` (initial regression), `1a81e91c` (assertion cleanup).
+- Validation: no local Go execution. GitHub Actions run 48319676977 still has both Go 1.23 jobs failed with null steps and BlobNotFound logs. The new test is unverified until an actionable Go 1.23 run is available.
