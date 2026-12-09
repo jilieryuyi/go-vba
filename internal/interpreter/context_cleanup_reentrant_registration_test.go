@@ -263,3 +263,55 @@ func TestVariantCallbackFailureRetainsOldAndNewCleanupObligations(t *testing.T) 
 			ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 }
+
+
+func TestVariantCallbackPanicRetainsFailedAndReentrantCleanupObligations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var nested *phaseReentrantCloseObject
+	panicked := false
+	outer := &phaseReentrantCloseObject{}
+	outer.onClose = func() error {
+		if !panicked {
+			panicked = true
+			nested = &phaseReentrantCloseObject{}
+			entry := ctx.trackVariantCleanup(runtime.ObjectValue(nested))
+			ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, entry)
+			panic("injected Variant cleanup panic")
+		}
+		return nil
+	}
+	entry := ctx.trackVariantCleanup(runtime.ObjectValue(outer))
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, entry)
+
+	firstErr := ctx.Close()
+	if firstErr == nil {
+		t.Fatal("first Close error = nil, want recovered cleanup panic")
+	}
+	if outer.attempts != 1 || outer.closed {
+		t.Fatalf("outer after panic: attempts=%d closed=%v, want 1/false", outer.attempts, outer.closed)
+	}
+	if nested == nil || nested.attempts != 0 || nested.closed {
+		t.Fatalf("nested Variant should remain queued after panic: %+v", nested)
+	}
+	if len(ctx.pendingVariantCleanup) != 2 || ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant) != 2 {
+		t.Fatalf("panic path lost an obligation: queue=%d tokens=%d",
+			len(ctx.pendingVariantCleanup), ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant))
+	}
+	if ctx.closed {
+		t.Fatal("context closed while panic and reentrant obligations remain")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry both obligations after panic: %v", err)
+	}
+	if outer.attempts != 2 || !outer.closed {
+		t.Fatalf("outer retry: attempts=%d closed=%v, want 2/true", outer.attempts, outer.closed)
+	}
+	if nested.attempts != 1 || !nested.closed {
+		t.Fatalf("nested cleanup: attempts=%d closed=%v, want 1/true", nested.attempts, nested.closed)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final state: pending tokens=%d closed=%v, want 0/true",
+			ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+}
