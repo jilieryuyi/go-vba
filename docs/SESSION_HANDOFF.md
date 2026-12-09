@@ -4092,3 +4092,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `38dce32`, `03f7018`, `b4b8006`.
 - No local Go toolchain execution is available; validation must remain pending until focused/full tests, race, vet, formatting, and Windows Automation have actionable CI output.
 - Next: execute the new test and previous Close/writeback retry test on a functioning Go 1.23 runner; then extend multi-alias Host Lease negotiation and cleanup ownership if these regressions pass.
+
+
+## 2026-12-09 — Class Host alias Lease negotiation
+
+- New regression: `internal/interpreter/class_host_alias_lease_negotiation_test.go`, test `TestClassHostAliasedByRefNegotiatesOneLeaseFromLaterWrapper`.
+- Two distinct ByRef wrappers share the same stable Host identity; only the second wrapper implements `runtime.ArgumentReferenceLease`. The test checks the interpreter does not lose the optional capability when the first staging wrapper lacks it, and acquires/releases one Lease for the aliased storage location.
+- It also checks one Host read, one Host write, and identical final values in both updated arguments.
+- Commits: `f8cd73c`, `4ae293b`, `85dc1c4`.
+- Validation is pending. Prior Actions run `48305405483` failed without readable steps/logs; direct log retrieval returned BlobNotFound. Do not infer a Go compile failure from this infrastructure result.
+- Next: execute the new alias negotiation test together with partial acquisition rollback and close-retry regressions on Go 1.23; then cover multiple alias providers with deterministic capability selection and versioned-array lease identity alignment.
