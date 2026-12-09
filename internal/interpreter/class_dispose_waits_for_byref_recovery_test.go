@@ -244,3 +244,68 @@ func TestClassTerminateByRefRecoveryKeepsInstanceRegisteredUntilRetry(t *testing
 		t.Fatalf("close context after disposal: %v", err)
 	}
 }
+
+
+func TestClassDisposeWaitsForRecoveryLeaseReleaseWithoutRepeatingRestore(t *testing.T) {
+	releaseFailure := errors.New("temporary class recovery lease release failure")
+	reference := &releaseRetryRecoveryReference{
+		value: runtime.Long(900),
+		releaseFailure: releaseFailure,
+	}
+	fields := NewEnvironment()
+	if err := fields.Declare("sentinel", runtime.Long(42), false); err != nil {
+		t.Fatalf("declare field: %v", err)
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "RecoveryLeaseDisposeBarrier"}},
+		fields: fields,
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1,
+			argumentIndex: 0,
+			reference: reference,
+			original: runtime.Long(17),
+			status: HostByRefCompensationFailed,
+			failureKind: HostByRefCompensationFailureWriteError,
+			recoveryLease: reference,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	if err := instance.RetryHostByRefCompensationTask(1); !errors.Is(err, releaseFailure) {
+		t.Fatalf("first recovery attempt = %v, want recovery lease release failure", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || !tasks[0].RestoreCompleted || !tasks[0].RecoveryLeaseHeld {
+		t.Fatalf("recovery state after failed release = %+v, want completed restore with held lease", tasks)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 1 {
+		t.Fatalf("first recovery counts = acquire/write/release %d/%d/%d, want 1/1/1",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+	if got, _ := reference.value.Int64(); got != 17 {
+		t.Fatalf("Host value after restore = %d, want 17", got)
+	}
+
+	if err := instance.dispose(); !errors.Is(err, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("dispose with held recovery lease = %v, want pending recovery barrier", err)
+	}
+	if instance.disposed || instance.fields != fields {
+		t.Fatalf("dispose crossed held-lease barrier: disposed=%v fieldsRetained=%v",
+			instance.disposed, instance.fields == fields)
+	}
+
+	if err := instance.RetryHostByRefCompensationTask(1); err != nil {
+		t.Fatalf("retry retained recovery lease: %v", err)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 2 {
+		t.Fatalf("lease-only retry counts = acquire/write/release %d/%d/%d, want 1/1/2",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("dispose after recovery lease release: %v", err)
+	}
+	if !instance.disposed || instance.fields != nil {
+		t.Fatalf("final disposal state: disposed=%v fieldsNil=%v, want true/true",
+			instance.disposed, instance.fields == nil)
+	}
+}
