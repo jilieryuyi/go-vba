@@ -4829,3 +4829,89 @@ func TestHostClassInvocationSurfacesLeaseReleaseFailure(t *testing.T) {
 		t.Fatalf("after retry: held=%d attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
 	}
 }
+
+
+type panicOnReadRetryableClassLeaseReference struct {
+	identity string
+	value runtime.Variant
+	panicValue any
+	held int
+	releaseAttempts int
+}
+
+func (r *panicOnReadRetryableClassLeaseReference) Read() (runtime.Variant, error) {
+	panic(r.panicValue)
+}
+
+func (r *panicOnReadRetryableClassLeaseReference) Write(value runtime.Variant) error {
+	if r.held != 1 {
+		return errors.New("class Host write occurred without its invocation lease")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *panicOnReadRetryableClassLeaseReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func (r *panicOnReadRetryableClassLeaseReference) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error {
+		r.releaseAttempts++
+		if r.releaseAttempts == 1 {
+			return errTransientHostLeaseRelease
+		}
+		r.held--
+		return nil
+	}, nil
+}
+
+func TestHostClassInvocationPreservesPanicWhenLeaseReleaseAlsoFails(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	ctx := instance.context
+	panicValue := errors.New("injected class Host read panic")
+	first := &panicOnReadRetryableClassLeaseReference{
+		identity: "a-class-panic-read",
+		value: runtime.Long(10),
+		panicValue: panicValue,
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-class-panic-read",
+		value: runtime.Long(20),
+	}
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+			{Name: "first", Value: runtime.Empty(), Reference: first},
+			{Name: "second", Value: runtime.Empty(), Reference: second},
+		})
+	}()
+	panicErr, ok := recovered.(*HostArgumentInvocationPanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v), want *HostArgumentInvocationPanicError", recovered, recovered)
+	}
+	if !errors.Is(panicErr, panicValue) {
+		t.Fatalf("panic error chain = %v, want original panic payload", panicErr)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(panicErr, &releaseErr) || !errors.Is(panicErr, errTransientHostLeaseRelease) {
+		t.Fatalf("panic cleanup chain = %v, want HostArgumentLeaseReleaseError wrapping transient release failure", panicErr)
+	}
+	if releaseErr.WritesCommitted {
+		t.Fatal("read panic before invocation/write-back reported committed Host writes")
+	}
+	if first.held != 1 || first.releaseAttempts != 1 {
+		t.Fatalf("after panic: held=%d release attempts=%d, want 1 and 1", first.held, first.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if first.held != 0 || first.releaseAttempts != 2 {
+		t.Fatalf("after retry: held=%d release attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
+	}
+}
