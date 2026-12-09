@@ -193,9 +193,7 @@ func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.
 			}
 		}
 		if attempt > 0 && !reflect.DeepEqual(current, previous) {
-			t.Fatalf("context Static diagnostics changed order between snapshots:
-first=%+v
-next=%+v", previous, current)
+			t.Fatalf("context Static diagnostics changed order between snapshots:\nfirst=%+v\nnext=%+v", previous, current)
 		}
 		previous = current
 	}
