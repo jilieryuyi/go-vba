@@ -46,3 +46,10 @@ The test commit sequence is:
 
 No local execution or passing CI result is claimed. Run the focused Environment
 cleanup tests and race suite before treating the regression as verified.
+
+
+## Panic-safe Variable cleanup retry
+
+Added `TestEnvironmentCloseRetainsVariableCloneCleanupAfterReleasePanic` to exercise the full Environment teardown path. A pending clone rollback first fails during transaction construction, then panics when Environment.Close retries it through the owning Variable, then succeeds on the next Environment.Close. The test asserts that the same handle and deduplication marker survive the panic, the Environment is not marked close-complete, and the successful retry removes the marker. The expected Host callback count is exactly three: initial failure, panic, successful retry.
+
+Test commit: `9cf869ab43a9e74616ebebf6d402f455ea7886c6`. No local Go test or race-test result is claimed; the push workflow lookup had not returned a run at the time of inspection. Run gofmt, the focused test repeatedly, the interpreter race suite, and `go test ./...` on Go 1.23.
