@@ -4575,3 +4575,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Development record: `docs/DEVLOG_2026-12-10_ENVIRONMENT_CLONE_CLEANUP_DIAGNOSTICS.md`, commit `f9a05bc84e1f2c05d858ccce38936638adfc3ef9`.
 - No local Go tests or race tests were executed. No Actions run was returned for the test commit at inspection time.
 - Next: verify Environment.Close actually drains pending clone cleanup retained by owned Variable cells discoverable through the values map, and deduplicates the same handle if also retained at Environment level. Keep ownership boundaries intact: diagnostics must not acquire cleanup ownership.
+
+
+
+### Follow-up — Environment.Close shared Variable/Environment clone handle
+
+- Added `TestEnvironmentCloseDeduplicatesCloneCleanupSharedWithOwnedVariable` to prove the same pending cleanup pointer can be present in both the owning Variable cell and Environment queue without duplicate Host release. Variable cleanup completes it first; the Environment pass removes its marker after observing completion.
+- Also covered Environment diagnostics during detached reentrant retry and owned cells present in `values` but absent from declaration order.
+- Final test-file commit: `afe1a0a4f4cbd3f959f26fd388d8063eb770917a`.
+- Devlog update: `262634a79ef547aa98388825eaa8c41ad7efb196`.
+- No local tests or CI pass is claimed. The workflow lookup for the initial diagnostic-test commit returned no run.
+- Next: inspect whether the shared-handle scenario is valid under all production handoff paths (not merely manually seeded test state); if valid, retain the regression, otherwise test the actual owner-transfer path and avoid introducing dual ownership.
