@@ -1579,6 +1579,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 var ErrClassInstanceReleaseInProgress = errors.New("VBA class instance reference release is already in progress")
 var ErrClassInstanceDisposalInProgress = errors.New("VBA class instance disposal is already in progress")
 var ErrClassInstanceCallbacksInProgress = errors.New("VBA class instance has active event callbacks")
+var ErrClassInstanceCleanupPending = errors.New("VBA class instance cleanup remains pending")
 
 type classInstanceReferenceLease struct {
 	instance    *classInstance
@@ -3270,6 +3271,12 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	o.referenceMu.Unlock()
 	if disposed && o.context != nil {
 		o.context.unregisterClassInstance(o)
+	} else {
+		// Cleanup callbacks may enqueue new Static scopes or other owned
+		// obligations after the current pass has snapshotted its work. Never
+		// report success while the instance still owns those obligations:
+		// callers must retain the instance and retry disposal.
+		cleanupErr = errors.Join(cleanupErr, ErrClassInstanceCleanupPending)
 	}
 	return cleanupErr
 }
