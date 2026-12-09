@@ -54,8 +54,19 @@ func TestContextByRefRecoveryCrossInstanceEnqueueFollowsInstanceSnapshotOrder(t 
 
 	// The first instance publishes work to the not-yet-visited second
 	// instance. The second publishes work back to the already-visited first.
-	firstRef.onWrite = func() { enqueueContextRecovery(second, secondRef, 20) }
-	secondRef.onWrite = func() { enqueueContextRecovery(first, firstRef, 10) }
+	firstPublished, secondPublished := false, false
+	firstRef.onWrite = func() {
+		if !firstPublished {
+			firstPublished = true
+			enqueueContextRecovery(second, secondRef, 20)
+		}
+	}
+	secondRef.onWrite = func() {
+		if !secondPublished {
+			secondPublished = true
+			enqueueContextRecovery(first, firstRef, 10)
+		}
+	}
 	enqueueContextRecovery(first, firstRef, 10)
 
 	if err := ctx.RetryHostByRefCompensations(); err != nil {
