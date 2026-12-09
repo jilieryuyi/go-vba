@@ -158,3 +158,23 @@ Commit:
 - `613de88053a6990bc9bc7f86afbcf3c7056dc41b` — retain partial-clone cleanup panic while a peer batch is in flight.
 
 No matching push workflow run was visible when checked; this test has not been reported as passing.
+
+
+## StageBatch failure queues cleanup during an already-running Release pass
+
+Added `TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass` to `automation_owned_reference_stage_batch_failure_inflight_test.go`.
+
+The test uses a blocking Release callback to hold one cleanup drain open while a concurrent StageBatch encounters a provider error and a partially allocated clone whose first cleanup attempt fails. It verifies:
+
+- the second StageBatch returns its provider failure without waiting for the active cleanup pass;
+- its partial-clone cleanup obligation is retained exactly once in `pendingCloneCleanup`;
+- completion of the first pass does not overwrite or lose the newly queued obligation;
+- Rollback subsequently retries and drains that obligation, with exactly two total cleanup attempts and an empty clone-cleanup queue.
+
+This exercises the detached-queue merge boundary directly: work admitted while callbacks are running must survive the current pass and remain available to the next one.
+
+Commits:
+- `e4990da77031f88e30ab629bf910c8d1d9683a5c` — add the interleaving regression.
+- `f1275a085ec95509e5b6db6569ce41c60d97acb3` — add the synchronization import required by the test.
+
+The test has not been executed locally; CI status must be checked separately.
