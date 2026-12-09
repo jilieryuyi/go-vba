@@ -1,3 +1,12 @@
+## 2026-12-09 — Class Member Lease release error propagation
+
+- [x] Surface deferred Host Lease release failures from Class Member invocations.
+- [x] Preserve cleanup retry registration in EvaluationContext.
+- [x] Report write-back completion through `HostArgumentLeaseReleaseError.WritesCommitted`.
+- [x] Add regression coverage for committed ByRef values plus failed release and successful Context.Close retry.
+- [ ] Obtain actionable CI logs / run Go 1.23 tests in a working environment.
+- [ ] Next: cover release failure when the VBA body itself returns an error or panics, ensuring both causes remain discoverable and write-commit state is accurate.
+
 ## 2026-12-09 — Shared Host lease acquisition ownership
 
 - [x] Centralize Host lease acquisition cleanup ownership at EvaluationContext.
