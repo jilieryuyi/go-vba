@@ -4786,3 +4786,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added `TestEnvironmentCloseWaitsForOwnerTokenRetainInFlight`: direct clone blocks in Host Retain, Environment.Close must remain pending, late acquisition is rolled back after admission closes, and a subsequent Close completes after the token drains.
 - Commits: `d49772fc`, `f258aeed`, `9b04c9cc`, `0df5704c`, `78e4fc5f`; devlog: `7112f26f`.
 - No local test/race/vet/gofmt result is claimed; CI validation remains outstanding.
+
+
+## 2026-12-10 — Host Argument Lease panic(nil) recovery
+
+- Audited Host ByRef argument lease acquisition/release and found remaining `recover() != nil` checks that could misclassify panic(nil) in legacy panicnil mode.
+- `acquireHostArgumentLeases` now uses a completion flag and converts acquisition panic(nil) into `HostArgumentLeaseAcquirePanicError`, preserving cleanup of previously acquired leases.
+- `callHostLeaseRelease`, `safeHostErrorMessage`, and `safeHostPanicMessage` now use completion flags so release/diagnostic callback panic(nil) cannot be mistaken for success.
+- Added `TestHostArgumentLeaseReleasePanicNilRemainsRetryable` and `TestHostArgumentLeaseAcquirePanicNilTransfersRollbackToContext`. The latter verifies a failed unwind remains in Context cleanup and succeeds after a later Close retry.
+- Commits: `448a59bc`, `39b5b151`, `d6229e39`; devlog: `006ba8bb`.
+- No local Go test/race/vet/gofmt result is claimed.
+- Next: audit Class Instance lease release, explicit Dispose, Class_Terminate, and Context teardown for the same panic/error/retry ownership contract.
