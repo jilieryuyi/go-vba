@@ -37,3 +37,8 @@ The test has not been run locally. GitHub Actions jobs continue to terminate bef
 ## Next
 
 Audit all call sites of staged alias publication and the surrounding Host transaction commit/rollback ordering. Confirm that publication errors are propagated rather than discarded, and continue checking snapshot/revision consistency when several ByRef parameters alias the same Host location.
+
+
+## Latest workflow observation
+
+Run `48195756484`, triggered by the audit record, completed with both jobs reporting `runner_id=0`, zero steps, and failure conclusions. The jobs did not reach a runner, so this run provides no Go test result.
