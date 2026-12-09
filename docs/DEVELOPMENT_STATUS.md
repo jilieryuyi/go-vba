@@ -19646,3 +19646,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test asserts capability negotiation selects the later lease-capable alias, acquires and releases exactly one Lease, and leaves no outstanding lease. The two VBA ByRef aliases still share one snapshot/staged value/publication, and both returned argument values are the same final value.
 - Commits: `f8cd73c` (test), `4ae293b` (initial import correction attempt), `85dc1c4` (import fix).
 - Validation remains pending. The preceding Actions run `48305405483` failed, but GitHub exposes neither job steps nor downloadable log blobs (404 BlobNotFound); this does not identify a source failure. The latest test commit has not yet returned a workflow run from the commit-runs endpoint.
+
+
+## 2026-12-09 — Class Host split Lease / Versioned Array alias capabilities
+
+- Added `internal/interpreter/class_host_array_cross_capability_alias_test.go`, test `TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases`.
+- Two distinct wrappers represent the same Host array location. The first/canonical wrapper exposes `ArgumentReferenceLease`; the second exposes `VersionedArrayArgumentReference`. Both expose equal stable ByRef identity, equal ArrayStorageIdentity, and equal non-empty Host transaction identity.
+- The test exercises a class method that ReDims and mutates the same array through both aliases. It asserts one Lease acquisition/release, one versioned snapshot, one CAS, zero legacy writes, updated bounds, and final element value 42 through both returned argument values.
+- Commits: `d51fc0c` (integration test), `42ee39f` (stronger returned-alias assertions).
+- Validation pending. Actions run `48306610716` failed almost immediately (created 12:54:59Z, completed 12:55:02Z); both jobs expose no steps, logs are unavailable, and no diagnostic artifacts were uploaded. The run cannot establish whether source compilation/tests executed.
