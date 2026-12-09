@@ -1514,7 +1514,7 @@ func (c *EvaluationContext) resolveImplementedInterface(reference string) (*clas
 		// in opposite directions would otherwise deadlock. A busy target is a
 		// retryable registration conflict rather than an unsafe map read.
 		if !target.classRegistrationMu.TryLock() {
-			return nil, fmt.Errorf("%w: referenced project class registry is busy; retry registration", ErrInvalidInterfaceImplementation)
+			return nil, fmt.Errorf("%w: %w; retry registration", ErrInvalidInterfaceImplementation, ErrClassRegistryBusy)
 		}
 		contract = target.classes[name]
 		target.classRegistrationMu.Unlock()
@@ -1759,6 +1759,11 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	constructed = true
 	return runtime.ObjectValue(instance), nil
 }
+
+// ErrClassRegistryBusy reports a transient cross-project registration
+// conflict. Callers may retry once the referenced project's registration
+// transaction has completed.
+var ErrClassRegistryBusy = errors.New("VBA class registry is busy")
 
 var ErrClassInstanceReleaseInProgress = errors.New("VBA class instance reference release is already in progress")
 var ErrClassInstanceDisposalInProgress = errors.New("VBA class instance disposal is already in progress")
