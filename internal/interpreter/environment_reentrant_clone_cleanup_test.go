@@ -164,6 +164,18 @@ func TestEvaluationContextDeduplicatesRepeatedPendingCloneCleanupHandoff(t *test
 		if releaseCalls == 1 {
 			return errors.New("initial clone rollback release failure")
 		}
+		// The context queue is detached while Retry invokes this callback.
+		// Diagnostics must still discover the retained handle and its in-flight
+		// resource through the deduplication set.
+		diagnostics := ctx.CleanupDiagnostics()
+		if diagnostics.CloneCleanupHandles != 1 ||
+			diagnostics.CloneCleanupPendingReferences != 1 ||
+			diagnostics.CloneCleanupRetryingHandles != 1 ||
+			diagnostics.CloneCleanupCompletedHandles != 0 {
+			t.Fatalf("in-flight clone cleanup diagnostics = handles:%d refs:%d retrying:%d complete:%d, want 1/1/1/0",
+				diagnostics.CloneCleanupHandles, diagnostics.CloneCleanupPendingReferences,
+				diagnostics.CloneCleanupRetryingHandles, diagnostics.CloneCleanupCompletedHandles)
+		}
 		return nil
 	}}
 	pending := pendingCloneCleanupForTest(t, lease)
@@ -183,6 +195,13 @@ func TestEvaluationContextDeduplicatesRepeatedPendingCloneCleanupHandoff(t *test
 	if releaseCalls != 2 || len(ctx.pendingCloneCleanup) != 0 || ctx.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("final state: release calls=%d queued=%d dependencies=%d, want 2/0/0",
 			releaseCalls, len(ctx.pendingCloneCleanup), ctx.cleanupDependencies.Pending())
+	}
+	diagnostics := ctx.CleanupDiagnostics()
+	if diagnostics.CloneCleanupHandles != 0 || diagnostics.CloneCleanupPendingReferences != 0 ||
+		diagnostics.CloneCleanupRetryingHandles != 0 || diagnostics.CloneCleanupCompletedHandles != 0 {
+		t.Fatalf("completed clone cleanup diagnostics = handles:%d refs:%d retrying:%d complete:%d, want 0/0/0/0",
+			diagnostics.CloneCleanupHandles, diagnostics.CloneCleanupPendingReferences,
+			diagnostics.CloneCleanupRetryingHandles, diagnostics.CloneCleanupCompletedHandles)
 	}
 }
 
