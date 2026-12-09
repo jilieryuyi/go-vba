@@ -1190,6 +1190,17 @@ type CleanupQueueMismatch struct {
 	DependencyTokens int
 }
 
+// CleanupQueueTokenMismatch identifies a queue entry whose token does not
+// represent the obligation expected at that queue position.
+type CleanupQueueTokenMismatch struct {
+	Queue string
+	EntryIndex int
+	TokenID uint64
+	ExpectedOwner string
+	RegisteredOwner string
+	Reason string
+}
+
 type CleanupDiagnostics struct {
 	RegistrationErrors []error
 	DependencyInvariantError error
@@ -1199,6 +1210,7 @@ type CleanupDiagnostics struct {
 	QueueTokenIDs map[string][]uint64
 	QueueUntrackedEntries map[string]int
 	QueueMismatches []CleanupQueueMismatch
+	QueueTokenMismatches []CleanupQueueTokenMismatch
 	Phases []CleanupPhaseDiagnostic
 }
 
@@ -1259,32 +1271,62 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 			})
 		}
 	}
-	recordQueueToken := func(queue string, token *CleanupDependencyToken) {
+	registeredOwners := make(map[uint64]string, len(result.PendingDependencies))
+	for _, dependency := range result.PendingDependencies {
+		registeredOwners[dependency.ID] = dependency.Owner
+	}
+	seenQueueTokens := make(map[uint64]string)
+	recordQueueToken := func(queue, expectedOwner string, index int, token *CleanupDependencyToken) {
 		if token == nil {
 			result.QueueUntrackedEntries[queue]++
+			result.QueueTokenMismatches = append(result.QueueTokenMismatches, CleanupQueueTokenMismatch{
+				Queue: queue, EntryIndex: index, ExpectedOwner: expectedOwner, Reason: "missing token",
+			})
 			return
 		}
-		result.QueueTokenIDs[queue] = append(result.QueueTokenIDs[queue], token.ID())
+		id := token.ID()
+		result.QueueTokenIDs[queue] = append(result.QueueTokenIDs[queue], id)
+		registeredOwner, registered := registeredOwners[id]
+		if !registered {
+			result.QueueTokenMismatches = append(result.QueueTokenMismatches, CleanupQueueTokenMismatch{
+				Queue: queue, EntryIndex: index, TokenID: id, ExpectedOwner: expectedOwner, Reason: "token is not pending in this context registry",
+			})
+			return
+		}
+		if registeredOwner != expectedOwner {
+			result.QueueTokenMismatches = append(result.QueueTokenMismatches, CleanupQueueTokenMismatch{
+				Queue: queue, EntryIndex: index, TokenID: id, ExpectedOwner: expectedOwner,
+				RegisteredOwner: registeredOwner, Reason: "token owner does not match queue owner",
+			})
+		}
+		if previousQueue, duplicate := seenQueueTokens[id]; duplicate {
+			result.QueueTokenMismatches = append(result.QueueTokenMismatches, CleanupQueueTokenMismatch{
+				Queue: queue, EntryIndex: index, TokenID: id, ExpectedOwner: expectedOwner,
+				RegisteredOwner: registeredOwner, Reason: "token is also attached to queue " + previousQueue,
+			})
+		} else {
+			seenQueueTokens[id] = queue
+		}
 	}
-	for _, entry := range c.pendingHostLeaseCleanup {
-		recordQueueToken("host-lease", entry.token)
+	for i, entry := range c.pendingHostLeaseCleanup {
+		recordQueueToken("host-lease", cleanupOwnerHostLease, i, entry.token)
 	}
-	for _, entry := range c.pendingEnumeratorCleanup {
-		recordQueueToken("enumerator", entry.token)
+	for i, entry := range c.pendingEnumeratorCleanup {
+		recordQueueToken("enumerator", cleanupOwnerEnumerator, i, entry.token)
 	}
-	for _, entry := range c.pendingTransactionCleanup {
-		recordQueueToken("transaction", entry.token)
+	for i, entry := range c.pendingTransactionCleanup {
+		recordQueueToken("transaction", cleanupOwnerTransaction, i, entry.token)
 	}
-	for _, entry := range c.pendingCloneCleanup {
-		recordQueueToken("clone-rollback", entry.token)
+	for i, entry := range c.pendingCloneCleanup {
+		recordQueueToken("clone-rollback", cleanupOwnerCloneRollback, i, entry.token)
 	}
-	for _, entry := range c.pendingVariantCleanup {
-		recordQueueToken("variant", entry.token)
+	for i, entry := range c.pendingVariantCleanup {
+		recordQueueToken("variant", cleanupOwnerVariant, i, entry.token)
 	}
-	for _, entry := range c.pendingLValueCleanup {
-		recordQueueToken("persistent-lvalue", entry.token)
+	for i, entry := range c.pendingLValueCleanup {
+		recordQueueToken("persistent-lvalue", cleanupOwnerLValue, i, entry.token)
 	}
-	for _, frame := range c.pendingFrameCleanup {
+	for i, frame := range c.pendingFrameCleanup {
 		var token *CleanupDependencyToken
 		if frame != nil {
 			frame.cleanupTokenMu.Lock()
@@ -1293,7 +1335,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 			}
 			frame.cleanupTokenMu.Unlock()
 		}
-		recordQueueToken("procedure-frame", token)
+		recordQueueToken("procedure-frame", cleanupOwnerProcedureFrame, i, token)
 	}
 	phaseNames := [...]string{
 		"class-termination", "clone-rollback", "variant",
