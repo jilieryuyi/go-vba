@@ -251,3 +251,13 @@ Public Host ByRef procedure invocation now holds an EvaluationContext operation 
 - Added `beginExternalOperation`, which rejects whenever `closingState` or `closedState` is set regardless of teardown depth, and switched both event registration and callback entry to this stricter lease.
 - Added a regression test proving an external event callback cannot inherit internal teardown re-entry privileges.
 - Commits: `0374de181d26711b779777fbf463874f373ee004`, `a3df2d4a4856b3d00933ad85850a5cc97812b66d`, `6c0ceccc6d5565fa6a28858ac4be2c3e559a40ce`.
+
+
+## 2026-12-10 — Context-owned external Event subscriptions
+
+- `EvaluationContext.SubscribeEvent` now transfers every successful external subscription into a Context-owned registry. The returned unsubscribe closure remains idempotent; on success it removes the obligation from the registry.
+- `EvaluationContext.Close` drains this registry after sealing external admission and validating that no procedure is executing, but before Host leases, Class_Terminate, or dependent object-graph teardown. This prevents event sources from retaining callbacks into a dismantled Context.
+- Unsubscribe panics are converted to cleanup errors and the exact subscription remains registered for a later Close retry. If an EventSource reports a SubscribeEvent error while also returning a live unsubscribe callback, and immediate rollback fails, that callback is also transferred to Context ownership rather than leaked.
+- Added regression coverage for automatic unsubscription, repeated Close idempotency, transient unsubscribe failure/retry, and partial registration rollback/retry.
+- Commits: `928766ac582f5e3e789d1762ec549aaf38a16fe2`, `4eb028bf18a55b4ae32eaa2ede92c9b03b85c0ba`, `0d2a2464a4fa86f963056baf93cd17ac31168f99`, `9d49b25d237b350655a8c5dbf2eec8bc05684de6`, `bd4a508a6e8b408a05c24ffcce722004530bcc00`, `3027287552c7ff5954668696477b5295e0614a9f`, `c7e15d0df4637d8ae514fffce7a9afd9d565e4cf`, `1e90f76369dc03f09ee5eda72159ecc3d37c7293`, `02d3f2b6c37c2176b6e46b7c05f63404a15054e4`.
+- CI status must be checked independently; source and regression-test commits are not evidence that the suite passed.
