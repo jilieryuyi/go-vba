@@ -1,3 +1,12 @@
+## 2026-12-09 — Explicit Host ByRef alias contract
+
+- [x] Test adapter-provided identity shared by separate HostCallArgument wrappers.
+- [x] Assert one Host snapshot and one final commit for the shared location.
+- [x] Assert staged updates through one alias are visible through the other alias.
+- [x] Reject incompatible Long/String declaration aliases before Host callbacks.
+- [ ] Run focused tests and full suite on Go 1.23 Linux/Windows; investigate the currently failing CI jobs.
+- [ ] Add rollback/recovery test for a single shared alias group when its one Host commit fails.
+
 ## 2026-12-09 — ByRef alias staging
 
 - [x] Align staged alias-group map key type with structured `hostArgumentStorageIdentity`.
