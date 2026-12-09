@@ -78,6 +78,7 @@ func markAssignmentCommitted(err error) error {
 
 type variable struct {
 	name                          string
+	proxyContext                  *EvaluationContext
 	value                         runtime.Variant
 	dispatchRevision              atomic.Uint64
 	sharedDispatchRevision        *atomic.Uint64
@@ -169,6 +170,11 @@ func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevi
 func (v *variable) currentValue() (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
+	}
+	if v.proxyContext != nil {
+		if err := v.proxyContext.ensureOpen(); err != nil {
+			return runtime.Variant{}, err
+		}
 	}
 	if v.readValue != nil {
 		value, err := v.readValue()
@@ -279,6 +285,14 @@ func (v *variable) prepareAssignment(value runtime.Variant, kind ast.AssignmentK
 }
 
 func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) error {
+	if v == nil {
+		return ErrUnknownVariable
+	}
+	if v.proxyContext != nil {
+		if err := v.proxyContext.ensureOpen(); err != nil {
+			return err
+		}
+	}
 	prepared, err := v.prepareAssignment(value, kind)
 	if err != nil {
 		return err
