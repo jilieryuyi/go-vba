@@ -1,3 +1,12 @@
+## 2026-12-10 — Nested UDT owner-token propagation regression
+
+- Added `TestCloneOwnedObjectReferencesForPropagatesOwnerAcrossNestedUDTFields` in `internal/runtime/object_reference_owner_test.go`.
+- The fixture contains a direct object field, a nested UDT object field, and an object nested inside an array field. The test asserts every leaf receives the exact same receiving owner-token pointer, each acquisition is counted once, and closing the cloned UDT releases all three leases.
+- This extends the prior nested-Array identity test to the UDT recursion branch; no production behavior was changed because the recursive implementation already threads the token through both branches.
+- Commit: `e006d7d`.
+- Tests have not been executed locally; CI must provide usable job steps/logs before validation is claimed.
+- Next: continue the owner-aware propagation audit through class/interface projections and Environment-owned composite mutation paths; separately decide the post-owner-Context-Close policy before changing Context disposal semantics.
+
 ## 2026-12-10 — Receiving Owner Token identity regression
 
 - Strengthened `internal/runtime/object_reference_owner_test.go`: the owner test double records the exact token passed to `RetainObjectReferenceFor`, and `TestCloneOwnedObjectReferencesForTracksOwnerLeases` asserts pointer identity with the receiving token supplied to `CloneOwnedObjectReferencesFor`.
