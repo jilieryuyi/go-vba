@@ -69,6 +69,7 @@ type Environment struct {
 	pendingCloneCleanupSet   map[*runtime.PendingObjectReferenceCleanup]struct{}
 	objectReferenceOwnerMu   sync.Mutex
 	objectReferenceOwner     *runtime.ObjectReferenceOwnerToken
+	ownerContext             *EvaluationContext
 }
 
 type assignmentCommittedError struct {
@@ -957,14 +958,16 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 // references stored in this Environment. It is created lazily so rejected or
 // value-only scopes do not allocate lifecycle state unnecessarily.
 func (e *Environment) objectReferenceOwnerToken() *runtime.ObjectReferenceOwnerToken {
-	if e == nil {
-		return nil
-	}
+	if e == nil { return nil }
+	e.cleanupTokenMu.Lock()
+	ownerContext := e.ownerContext
+	e.cleanupTokenMu.Unlock()
 	e.objectReferenceOwnerMu.Lock()
 	defer e.objectReferenceOwnerMu.Unlock()
 	if e.objectReferenceOwner == nil {
 		e.objectReferenceOwner = runtime.NewObjectReferenceOwnerToken()
 	}
+	e.objectReferenceOwner.SetOwnerIdentity(ownerContext)
 	return e.objectReferenceOwner
 }
 
