@@ -288,6 +288,7 @@ type EvaluationContext struct {
 	closedState              atomic.Bool
 	closeActive              atomic.Bool
 	teardownDepth            atomic.Int32
+	classRegistrationMu       sync.Mutex
 	classInstancesMu         sync.Mutex
 	classInstances           []*classInstance
 	pendingFrameCleanup      []*Environment
