@@ -3619,3 +3619,7 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `9f73568df350464a4b1bb817a072efef00ef6745`.
 - No runtime behavior changed. Local Go tests remain unavailable in this session; check CI before treating the regression as passing.
 - Next: cover same-phase reentrant registration (a Variant callback registers another Variant after the Variant batch has detached). The expected behavior should be explicit: the newly registered same-phase item must remain queued and force a retryable Close result rather than being silently dropped or incorrectly marked closed.
+
+
+- Follow-up in `context_cleanup_reentrant_registration_test.go`: `TestVariantCallbackSamePhaseRegistrationIsRetainedForNextClose` verifies that a Variant callback registering another Variant after the current Variant batch has detached does not cause same-pass reentrancy. The outer obligation completes; the nested obligation remains queued with its token, the first Close remains retryable, and the second Close drains it exactly once.
+- Follow-up test commit: `aafa3eb762d5852cc410d28274a307a984f7f83e`.
