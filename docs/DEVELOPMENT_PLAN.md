@@ -1,3 +1,11 @@
+## 2026-12-09 — Aliased ByRef recovery-lease release retry
+
+- [x] Exercise a recovery lease supplied by a later wrapper in a shared-identity alias group.
+- [x] Inject a one-shot lease release failure after Host value restoration.
+- [x] Require the recovery task to remain queued and the next retry to release the lease without repeating the restore write.
+- [ ] Run the focused alias regression, `go test ./...`, and `go test -race ./...` on Go 1.23 Linux and Windows.
+- [ ] Diagnose the recent Actions failures when job steps/logs become available.
+
 ## CI follow-up — ByRef alias recovery-lease negotiation
 
 - [ ] Diagnose workflow `48238132080` (Linux and Windows jobs failed; no step summaries/logs available).
