@@ -1145,10 +1145,24 @@ func (c *EvaluationContext) Close() error {
 // registration degradation. QueueEntries and PendingDependencies describe
 // overlapping views of the same obligations when a queue entry has a token;
 // callers must not add the two counts together.
+// CleanupPhaseDiagnostic describes one teardown boundary and its blockers.
+type CleanupPhaseDiagnostic struct {
+	Phase string
+	Blocked bool
+	Blockers []CleanupPhaseBlocker
+}
+
+// CleanupPhaseBlocker identifies one outstanding prerequisite for teardown.
+type CleanupPhaseBlocker struct {
+	Owner string
+	Pending int
+}
+
 type CleanupDiagnostics struct {
 	RegistrationErrors []error
 	PendingDependencies []CleanupDependencyInfo
 	QueueEntries map[string]int
+	Phases []CleanupPhaseDiagnostic
 }
 
 // CleanupDiagnostics returns a point-in-time view of cleanup obligations.
@@ -1177,6 +1191,23 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		if count > 0 {
 			result.QueueEntries[owner] = count
 		}
+	}
+	phaseNames := [...]string{
+		"class-termination", "clone-rollback", "variant",
+		"procedure-frame", "persistent-lvalue", "environment",
+	}
+	for phase := cleanupPhaseClassTermination; phase <= cleanupPhaseEnvironment; phase++ {
+		internalBlockers := c.cleanupPhaseBlockers(phase)
+		phaseDiagnostic := CleanupPhaseDiagnostic{
+			Phase: phaseNames[int(phase)],
+			Blocked: len(internalBlockers) > 0,
+		}
+		for _, blocker := range internalBlockers {
+			phaseDiagnostic.Blockers = append(phaseDiagnostic.Blockers, CleanupPhaseBlocker{
+				Owner: blocker.Owner, Pending: blocker.Pending,
+			})
+		}
+		result.Phases = append(result.Phases, phaseDiagnostic)
 	}
 	return result
 }
