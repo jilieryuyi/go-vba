@@ -1,3 +1,13 @@
+## 2026-12-10 — Rejected child public API admission guards
+
+- Audited public/read paths on the legacy rejected-child Environment returned when parent admission fails.
+- Fixed `BindReference`, `Get`, `Assign`, `localCell`, and `findVariable` to preserve `ErrEnvironmentParentClosed` rather than returning inconsistent errors or exposing ordinary lookup behavior.
+- `DeclareFixedLengthString`, `IsDeclaredVariant`, and `GetOwned` inherit the same guard through existing helper paths; declaration entry points using `declare` already had the guard.
+- Added `TestRejectedLegacyChildPreservesAdmissionErrorAcrossPublicAPIs` to verify binding, reads, writes, metadata lookup, and fixed-length declaration.
+- Code commit: `99c6b148b8099272149d903989b4f6c9729493ba`; test commit: `a6761f5c1ac4a56d4eed947136266ed56d4a81ad`; test API/import correction: `8d2d6a8745734d67dfeaa13d9d6d5fdcdc202d32`.
+- No GitHub Actions run was returned for the latest test commit. Tests remain unverified; run focused lifecycle tests, full Go 1.23 suite, and race tests.
+- Next: inspect Environment operations that retain cells across callbacks and add lifetime guards without changing the non-blocking reentrancy contract.
+
 ## 2026-12-10 — Legacy child constructor admission after failed parent Close
 
 - Added `TestLegacyChildConstructorReturnsInertScopeAfterFailedParentClose` to `internal/interpreter/environment_parent_failed_close_admission_test.go`.
