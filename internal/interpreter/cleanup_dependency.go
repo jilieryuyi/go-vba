@@ -8,6 +8,7 @@ import (
 )
 
 var (
+	ErrCleanupDependencyInvariant = errors.New("cleanup dependency registry invariant violation")
 	ErrCleanupDependencyCompleted = errors.New("cleanup dependency is already completed")
 	ErrCleanupDependencyUnknown   = errors.New("cleanup dependency is not registered")
 	ErrCleanupDependencyOwner        = errors.New("cleanup dependency owner is required")
@@ -186,6 +187,41 @@ func (r *CleanupDependencyRegistry) PendingFor(owner string) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.pendingByOwner[owner]
+}
+
+// Validate checks that the registry's token ledger and owner-count index
+// describe the same outstanding obligations. It is intended for diagnostics,
+// tests, and adapter health checks; it does not mutate or repair registry state.
+func (r *CleanupDependencyRegistry) Validate() error {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	expectedOwners := make(map[string]int)
+	for id, token := range r.pending {
+		if id == 0 || token == nil || token.registry != r || token.id != id ||
+			token.completed || token.owner == "" || id > r.nextID {
+			return fmt.Errorf("%w: invalid pending token at ID %d", ErrCleanupDependencyInvariant, id)
+		}
+		expectedOwners[token.owner]++
+	}
+	for owner, count := range r.pendingByOwner {
+		if owner == "" || count <= 0 || expectedOwners[owner] != count {
+			return fmt.Errorf("%w: owner %q index count %d does not match token count %d",
+				ErrCleanupDependencyInvariant, owner, count, expectedOwners[owner])
+		}
+		delete(expectedOwners, owner)
+	}
+	for owner, count := range expectedOwners {
+		return fmt.Errorf("%w: owner %q has %d token(s) missing from owner index",
+			ErrCleanupDependencyInvariant, owner, count)
+	}
+	if r.exhausted && r.nextID != ^uint64(0) {
+		return fmt.Errorf("%w: exhausted registry has next ID %d", ErrCleanupDependencyInvariant, r.nextID)
+	}
+	return nil
 }
 
 // moveOwnerLocked updates the owner index while the registry mutex is held.
