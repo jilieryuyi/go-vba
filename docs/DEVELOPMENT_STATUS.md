@@ -19578,3 +19578,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a regression test that verifies an active commit prevents `Class_Terminate` from being consumed.
 - Commits: `7a1855e2` (extend pin lifetime), `a3139228` (guard disposal before termination), `ae7e9d36` (regression test).
 - Validation: CI pending; local Go tests unavailable in this environment.
+
+## 2026-12-09 — Keep disposal out of the entire WithEvents commit window
+
+- Extended the commit pin through old-generation Unsubscribe callbacks and release of the previous-source lease. These operations can execute Host/VBA code just like the assignment itself.
+- Moved the active-commit check into `dispose()` immediately after it marks the instance as disposing, before invoking the one-shot `Class_Terminate`. A conflicting disposal now backs out cleanly and can be retried after the commit completes.
+- Added a test that checks disposal does not consume `Class_Terminate` while a commit is active. A follow-up correction removed an unnecessary atomic probe from that test.
+- Commits: `7a1855e2`, `a3139228`, `ae7e9d36`, `ec14d7f0`.
+- Validation: no CI run or status checks were returned for the final test correction commit. The prior run's two jobs failed, but their log artifacts returned 404; the failure cause remains unknown. No local Go toolchain is available here.
