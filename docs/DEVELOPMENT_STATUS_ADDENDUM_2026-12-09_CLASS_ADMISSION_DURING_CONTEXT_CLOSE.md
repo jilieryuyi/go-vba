@@ -22,12 +22,16 @@ leaving a gap for fresh external work to enter.
   `teardownDepth > 0`.
 - Internal calls made by the instance's own `Class_Terminate` remain admitted,
   preserving lifecycle callback behavior.
+- `beginWithEventsBinding` now acquires a lifecycle pin before adapter subscription
+  preparation begins, preventing Context.Close from overtaking the preparation
+  phase before the narrower assignment commit pin is acquired.
+- The binding reservation releases its pin on every normal/rollback path.
 - `beginWithEventsCommit` applies the same context-closing admission rule.
 - Extended
   `TestContextCloseRetainsClassWhileWithEventsCommitIsActive` to prove that,
   after the first Close is blocked, neither a new external invocation nor a new
-  WithEvents commit can enter, while the already-active commit can drain and a
-  later Close can finish.
+  WithEvents binding or commit can enter, while the already-active binding and
+  commit pins can drain and a later Close can finish.
 
 ## Validation
 
