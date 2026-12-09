@@ -19561,3 +19561,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: `413e2be2` (commit pin and disposal guard), `79e58cd0` (assignment outside global lock), `8a218990` (regression tests).
 - Validation: tests have not been executed locally. CI status for this batch is pending.
 - Follow-up: verify the assignment-error path's committed-write semantics and add a full integration test where releasing the previous WithEvents source synchronously calls back into the owner during `Class_Terminate`.
+
+## 2026-12-09 — Preserve post-commit assignment failures
+
+- `variable.replaceOwnedValue` can return an `assignmentCommittedError`: the replacement value is already installed, but releasing the previous owned object reference failed.
+- `bindWithEvents` now checks `errors.Is(err, errAssignmentCommitted)`. It rolls back candidate subscriptions only for pre-commit assignment failures. For post-commit cleanup failures it publishes the candidate generation/subscriptions, releases the commit pin, and returns the cleanup error with explicit committed-state context.
+- Added `TestWithEventsPublishesGenerationWhenAssignmentCommittedWithCleanupError` to ensure the generation is published, the commit pin is released, and the per-field reservation is not leaked.
+- Commits: `12ae1d77` (runtime behavior), `ab69514c` (regression test).
+- Validation: CI pending; no local Go execution environment is available.
