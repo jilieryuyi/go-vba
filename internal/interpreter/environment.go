@@ -567,6 +567,7 @@ func NewChildEnvironment(parent *Environment) *Environment {
 	if parent != nil {
 		parent.dispatchMu.RLock()
 		if parent.closed || parent.closing {
+			child.parent = nil
 			child.parentErr = ErrEnvironmentParentClosed
 			child.closed = true
 			child.closeComplete.Store(true)
@@ -589,7 +590,9 @@ func normalizeIdentifier(name string) string {
 }
 
 func (e *Environment) Declare(name string, initial runtime.Variant, constant bool) error {
-	if e != nil && e.parentErr != nil { return e.parentErr }
+	if e != nil && e.parentErr != nil {
+		return e.parentErr
+	}
 	return e.declare(name, initial, constant, 0, false)
 }
 
