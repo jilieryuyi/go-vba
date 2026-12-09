@@ -162,3 +162,39 @@ func TestEnvironmentGetAndAssignHoldLifecycleReadLease(t *testing.T) {
 		t.Fatalf("Assign after Close = %v, want ErrEnvironmentClosed", err)
 	}
 }
+
+
+func TestEnvironmentDeclarationAndMetadataAPIsRespectLifecycleLease(t *testing.T) {
+	env := NewEnvironment()
+	calls := []struct {
+		name string
+		call func() error
+	}{
+		{name: "Declare", call: func() error { return env.Declare("plain", runtime.Empty(), false) }},
+		{name: "DeclareTyped", call: func() error { return env.DeclareTyped("typed", runtime.Empty(), runtime.StringKind, false) }},
+		{name: "DeclareUserDefinedType", call: func() error { return env.DeclareUserDefinedType("udt", runtime.Empty(), "T", "module:T", false) }},
+		{name: "DeclareVariant", call: func() error { return env.DeclareVariant("variant", runtime.Empty(), false) }},
+		{name: "DeclareFixedLengthString", call: func() error { return env.DeclareFixedLengthString("missing", 8) }},
+		{name: "IsDeclaredVariant", call: func() error { _, err := env.IsDeclaredVariant("missing"); return err }},
+	}
+
+	env.dispatchMu.Lock()
+	for _, tc := range calls {
+		if err := tc.call(); !errors.Is(err, ErrEnvironmentClosing) {
+			t.Errorf("%s during exclusive lifecycle transition = %v, want ErrEnvironmentClosing", tc.name, err)
+		}
+	}
+	env.dispatchMu.Unlock()
+
+	if err := env.Declare("plain", runtime.String("ok"), false); err != nil {
+		t.Fatalf("Declare after rejected attempts: %v", err)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	for _, tc := range calls {
+		if err := tc.call(); !errors.Is(err, ErrEnvironmentClosed) {
+			t.Errorf("%s after Close = %v, want ErrEnvironmentClosed", tc.name, err)
+		}
+	}
+}
