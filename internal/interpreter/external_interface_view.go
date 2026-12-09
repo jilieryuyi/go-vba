@@ -33,6 +33,33 @@ type externalInterfaceView struct {
 	identityKey   string
 }
 
+// externalInterfaceNoopLease preserves the historical borrowed-host behavior
+// for adapters that do not expose an ownership protocol. Hosts that do expose
+// ObjectReferenceOwner are retained through the projected view.
+type externalInterfaceNoopLease struct{}
+
+func (externalInterfaceNoopLease) Close() error { return nil }
+
+// RetainObjectReference forwards ownership to the underlying Host object when
+// it supports the runtime lease contract. A projected interface is not a new
+// Host object and must never manufacture an independent ownership identity.
+func (v *externalInterfaceView) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	if v == nil || v.instance == nil {
+		return nil, ErrObjectDisposed
+	}
+	if owner, ok := v.instance.(runtime.ObjectReferenceOwner); ok {
+		lease, err := owner.RetainObjectReference()
+		if err != nil {
+			return lease, err
+		}
+		if lease == nil {
+			return nil, fmt.Errorf("retain external interface reference: Host returned a nil lease without an error")
+		}
+		return lease, nil
+	}
+	return externalInterfaceNoopLease{}, nil
+}
+
 func (v *externalInterfaceView) VBATypeName() string {
 	if v == nil {
 		return ""
