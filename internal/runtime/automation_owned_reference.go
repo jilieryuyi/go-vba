@@ -347,14 +347,16 @@ func (cell *AutomationOwnedReferenceCell) RetryCleanupStatus() (complete bool, e
 			cell.pendingCleanup = append(failedScopes, cell.pendingCleanup...)
 			currentOwner := cell.owner
 			complete = len(cell.pending) == 0 && len(cell.pendingCleanup) == 0
-			cell.mu.Unlock()
-
 			if currentOwner != nil {
+				// Keep the cell owner stable while observing its lifecycle state.
+				// Write/Close publish owner changes under cell.mu, so checking the
+				// owner after dropping this lock could inspect a stale generation.
 				currentOwner.mu.Lock()
 				ownerPending := len(currentOwner.pendingCleanup) != 0 || currentOwner.closing || currentOwner.closeRequested || currentOwner.cleanupPending || currentOwner.activeSnapshots != 0
 				currentOwner.mu.Unlock()
 				complete = complete && !ownerPending
 			}
+			cell.mu.Unlock()
 			complete = complete && result == nil
 			return complete, result
 		}
