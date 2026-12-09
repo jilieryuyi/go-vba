@@ -30,3 +30,6 @@ The callback may enqueue work while the recovery batch is executing, but the bat
 
 - [x] Add a three-level Parent → Child → Grandchild integration test through `EvaluationContext.Close`, asserting reverse-construction termination order and an empty class registry.
 - [x] Add a three-level Context.Close failure/retry regression: Grandchild `Class_Terminate` records its execution then fails; Child and Parent still terminate, all instances are unregistered, the first Close reports the one-shot failure, and a second Close completes without replaying callbacks.
+
+- [x] Cover mixed lifecycle ownership where a child is explicitly released while its parent still owns the field reference; parent field teardown and a later Context.Close must not replay the child's `Class_Terminate` or leave registered instances.
+- [x] Cover the same mixed path when the child's one-shot `Class_Terminate` reports an error: the child still completes its own resource disposal, the parent remains independently releasable, and later parent/Context cleanup must not replay the failed callback.
