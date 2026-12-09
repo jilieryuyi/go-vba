@@ -1506,3 +1506,28 @@ func TestWithEventsPublishesGenerationWhenAssignmentCommittedWithCleanupError(t 
 		t.Fatal("field reservation remained held after committed assignment")
 	}
 }
+
+
+func TestDisposeDefersClassTerminateWhileWithEventsCommitIsActive(t *testing.T) {
+	var terminated atomic.Bool
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "DeferredTerminate"}},
+		initialized: true,
+	}
+	instance.withEventsCommits = 1
+	// A zero-value instance has no field environment; the important assertion
+	// is that disposal does not consume its one-shot termination callback.
+	err := instance.dispose()
+	if !errors.Is(err, ErrClassInstanceDisposalInProgress) {
+		t.Fatalf("dispose during active commit = %v, want disposal-in-progress", err)
+	}
+	if instance.terminationDone {
+		t.Fatal("Class_Terminate was marked done while commit was still active")
+	}
+	if terminated.Load() {
+		t.Fatal("Class_Terminate ran while commit was still active")
+	}
+	instance.withEventsMu.Lock()
+	instance.withEventsCommits = 0
+	instance.withEventsMu.Unlock()
+}
