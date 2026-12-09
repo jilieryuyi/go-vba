@@ -180,3 +180,77 @@ func TestAutomationOwnedReferenceRollbackUsesStageBatchAdmissionOrderNotCloneCom
 	if err := cellA.Close(); err != nil { t.Fatal(err) }
 	if err := cellB.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceStageBatchReservesWholeBatchOrderBeforeClone(t *testing.T) {
+	cellA1, err := NewAutomationOwnedReferenceCell("stage-batch-whole-order/a1", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)})
+	if err != nil { t.Fatal(err) }
+	cellA2, err := NewAutomationOwnedReferenceCell("stage-batch-whole-order/a2", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(2)})
+	if err != nil { t.Fatal(err) }
+	cellB, err := NewAutomationOwnedReferenceCell("stage-batch-whole-order/b", AutomationValue{VARTYPE: AutomationVTI4, Value: int32(3)})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA1, cellA2, cellB)
+	if err != nil { t.Fatal(err) }
+
+	var eventsMu sync.Mutex
+	var events []string
+	startedA1 := make(chan struct{})
+	releaseA1 := make(chan struct{})
+	var releaseOnce sync.Once
+	unblockA1 := func() { releaseOnce.Do(func() { close(releaseA1) }) }
+	t.Cleanup(unblockA1)
+
+	batchA := make(chan error, 1)
+	go func() {
+		batchA <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cellA1: {VARTYPE: AutomationVTUnknown, Value: &stageAdmissionOrderObject{
+				label: "A1", started: startedA1, release: releaseA1, events: &events, mu: &eventsMu,
+			}},
+			cellA2: {VARTYPE: AutomationVTUnknown, Value: &stageAdmissionOrderObject{
+				label: "A2", events: &events, mu: &eventsMu,
+			}},
+		})
+	}()
+	select {
+	case <-startedA1:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first batch did not enter its first provider Clone")
+	}
+
+	// B is admitted after the entire A batch, but while A1's provider callback
+	// is blocked. Its sequence must follow both A entries, not split A in two.
+	batchB := make(chan error, 1)
+	go func() {
+		batchB <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cellB: {VARTYPE: AutomationVTUnknown, Value: &stageAdmissionOrderObject{
+				label: "B", events: &events, mu: &eventsMu,
+			}},
+		})
+	}()
+	select {
+	case err := <-batchB:
+		if err != nil { t.Fatalf("second StageBatch: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("second StageBatch did not finish while first Clone was blocked")
+	}
+
+	unblockA1()
+	select {
+	case err := <-batchA:
+		if err != nil { t.Fatalf("first StageBatch: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("first StageBatch did not finish after Clone release")
+	}
+
+	if err := tx.Rollback(); err != nil { t.Fatalf("Rollback: %v", err) }
+	eventsMu.Lock()
+	got := append([]string(nil), events...)
+	eventsMu.Unlock()
+	want := []string{"B", "A2", "A1"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("cleanup order = %v, want %v (LIFO by whole-batch admission)", got, want)
+	}
+	for _, cell := range []*AutomationOwnedReferenceCell{cellA1, cellA2, cellB} {
+		if err := cell.Close(); err != nil { t.Fatalf("close %q: %v", cell.Identity(), err) }
+	}
+}
