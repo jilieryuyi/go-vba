@@ -83,3 +83,10 @@ Added `context_close_cross_instance_terminate_release_test.go` to exercise Class
 A second regression case creates a two-instance release cycle. The active-disposal guard must return `ErrClassInstanceDisposalInProgress` rather than recurse indefinitely or deadlock. Both instances still complete their owned-resource cleanup, the lifecycle diagnostic prevents Context.Close from declaring success on that pass, and a subsequent Close completes without replaying either one-shot Class_Terminate callback.
 
 Regression commits: `f2bc32f8f396067370440f135aba4adc48bf7e51` (one-way cross-instance release), `7744ff0aaed110726cd785ca0871187ec8423d7f` (circular release coverage).
+
+
+## Follow-up: instances created during Class_Terminate
+
+Added `TestEvaluationContextCloseRetainsInstanceSpawnedByClassTerminate`. A Class_Terminate callback constructs a new class instance while Context.Close is processing its initial registry snapshot. The regression verifies the new instance is not lost or implicitly disposed by the stale snapshot: the first Close reports `ErrClassInstanceCleanupPending`, keeps the context open, and retains exactly the newly created instance. A fresh second Close snapshots and disposes that instance, invokes its one-shot terminator once, empties the registry, and completes teardown.
+
+Regression commit: `182e6e2aa214a90a1dcbc49b4cab1d8f752e901b`.
