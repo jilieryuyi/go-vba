@@ -898,7 +898,7 @@ func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Class_Terminate",
-				Body: parseStatementsForContext("missingGrandchildCleanupTarget = 1"),
+				Body: parseStatementsForContext("threeLevelFailureOrder = threeLevelFailureOrder & \"G\"\nmissingGrandchildCleanupTarget = 1"),
 			},
 		},
 	}); err != nil {
