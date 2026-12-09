@@ -130,13 +130,13 @@ type publicHostArgumentReference struct {
 func (r *publicHostArgumentReference) Read() (runtime.Variant, error) {
 	value, err := r.reference.Read()
 	if err != nil {
-		return runtime.Variant{}, err
+		return runtime.Variant{}, wrapPublicHostCallbackError("Read", err)
 	}
 	return value.inner.Clone(), nil
 }
 
 func (r *publicHostArgumentReference) Write(value runtime.Variant) error {
-	return r.reference.Write(Value{inner: value.Clone()})
+	return wrapPublicHostCallbackError("Write", r.reference.Write(Value{inner: value.Clone()}))
 }
 
 type publicHostArgumentIdentityAdapter struct {
@@ -182,13 +182,14 @@ type publicHostArgumentTransactionVersionedAdapter struct {
 func (r *publicHostArgumentTransactionVersionedAdapter) ReadWithVersion() (runtime.Variant, string, error) {
 	value, version, err := r.versioned.ReadWithVersion()
 	if err != nil {
-		return runtime.Variant{}, version, err
+		return runtime.Variant{}, version, wrapPublicHostCallbackError("ReadWithVersion", err)
 	}
 	return value.inner.Clone(), version, nil
 }
 
 func (r *publicHostArgumentTransactionVersionedAdapter) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
-	return r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
+	version, err := r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
+	return version, wrapPublicHostCallbackError("CompareAndWrite", err)
 }
 
 type publicHostArgumentDescriptorIdentityAdapter struct {
@@ -238,6 +239,16 @@ func safePublicHostPanicMessage(value any) (message string) {
 		}
 	}()
 	return fmt.Sprint(value)
+}
+
+func wrapPublicHostCallbackError(name string, err error) error {
+	if isNilInterface(err) {
+		return nil
+	}
+	return &publicHostCallbackError{
+		message: "Host " + name + " callback failed: " + safePublicHostErrorMessage(err),
+		cause: err,
+	}
 }
 
 func (r *publicHostArgumentTransactionReferenceAdapter) snapshotDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
@@ -594,13 +605,14 @@ type publicVersionedHostArgumentAdapter struct {
 func (r *publicVersionedHostArgumentAdapter) ReadWithVersion() (runtime.Variant, string, error) {
 	value, version, err := r.versioned.ReadWithVersion()
 	if err != nil {
-		return runtime.Variant{}, version, err
+		return runtime.Variant{}, version, wrapPublicHostCallbackError("ReadWithVersion", err)
 	}
 	return value.inner.Clone(), version, nil
 }
 
 func (r *publicVersionedHostArgumentAdapter) CompareAndWrite(expected string, value runtime.Variant) (string, error) {
-	return r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
+	version, err := r.versioned.CompareAndWrite(expected, Value{inner: value.Clone()})
+	return version, wrapPublicHostCallbackError("CompareAndWrite", err)
 }
 
 func adaptPublicHostArgumentReference(reference HostArgumentReference) (adapted runtime.ArgumentReference, err error) {
