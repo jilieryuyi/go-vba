@@ -407,7 +407,9 @@ func (c *EvaluationContext) NewReferencedClassInterface(aliases []string, classN
 	if !ok || instance == nil || instance.class == nil || instance.context != target {
 		return runtime.Variant{}, fmt.Errorf("%w: referenced class factory returned %T", ErrInvalidInterfaceImplementation, object)
 	}
+	target.classRegistrationMu.Lock()
 	contract := target.classes[normalizeIdentifier(interfaceName)]
+	target.classRegistrationMu.Unlock()
 	if contract == nil || contract.module == nil || !referencedClassIsExposed(contract.module) {
 		return runtime.Variant{}, fmt.Errorf("%w: interface %s is not exposed by the declaring project", ErrMemberNotAccessible, interfaceName)
 	}
@@ -453,7 +455,9 @@ func newReferencedClassInstanceInTarget(target *EvaluationContext, className str
 	if target == nil || strings.TrimSpace(className) == "" {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
+	target.classRegistrationMu.Lock()
 	definition := target.classes[normalizeIdentifier(className)]
+	target.classRegistrationMu.Unlock()
 	if definition == nil || definition.module == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s in referenced project %s", ErrUnknownProcedure, className, target.projectIdentity)
 	}
