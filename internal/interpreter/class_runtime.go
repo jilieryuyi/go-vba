@@ -1766,6 +1766,12 @@ func (o *classInstance) ensureAlive() error {
 // ReadMemberWithNamedArguments invokes a Property Get with host-supplied
 // positional/named indexes and preserves caller references for ByRef parameters.
 func (o *classInstance) ReadMemberWithNamedArguments(name string, supplied []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
+	// Admit the complete public Host operation before member lookup/access checks.
+	// Nested dispatch helpers take their own leases where required.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, nil, err
+	}
+	defer o.endInvocation()
 	updated := make([]runtime.NamedArgument, len(supplied))
 	arguments := make([]HostCallArgument, len(supplied))
 	for i, argument := range supplied {
@@ -1819,6 +1825,12 @@ func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 }
 
 func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	// Admit the complete public Host operation before member lookup/access checks.
+	// Nested dispatch helpers take their own leases where required.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, err
 	}
@@ -1837,6 +1849,12 @@ func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (
 }
 
 func (o *classInstance) LetMember(name string, value runtime.Variant) error {
+	// Admit the complete public Host operation before member lookup/access checks.
+	// Nested dispatch helpers take their own leases where required.
+	if err := o.beginInvocation(); err != nil {
+		return err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -1883,6 +1901,12 @@ func (o *classInstance) hasDeclaredField(name string) bool {
 }
 
 func (o *classInstance) SetMember(name string, value runtime.Variant) error {
+	// Admit the complete public Host operation before member lookup/access checks.
+	// Nested dispatch helpers take their own leases where required.
+	if err := o.beginInvocation(); err != nil {
+		return err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -1922,6 +1946,12 @@ func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.
 // positional and/or named index arguments. The final scalar value is separate
 // from the index arguments.
 func (o *classInstance) LetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
+	// Admit the complete public Host operation before member lookup/access checks.
+	// Nested dispatch helpers take their own leases where required.
+	if err := o.beginInvocation(); err != nil {
+		return err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -1964,6 +1994,12 @@ func (o *classInstance) SetMemberWithArguments(name string, arguments []runtime.
 // positional and/or named index arguments. The final assigned value is kept
 // separate from the index list, matching VBA Property Set call semantics.
 func (o *classInstance) SetMemberWithNamedArguments(name string, arguments []runtime.NamedArgument, value runtime.Variant) error {
+	// Admit the complete public Host operation before member lookup/access checks.
+	// Nested dispatch helpers take their own leases where required.
+	if err := o.beginInvocation(); err != nil {
+		return err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
