@@ -113,3 +113,18 @@ Commits:
 - `f3c2f97d` — assert atomic closing signal clears after successful teardown.
 
 Validation remains pending until GitHub Actions assigns runners; a workflow result with no runner and no steps is not a test execution.
+
+
+## Make teardown nesting observable without a data race
+
+The closing-state audit exposed a second related shared value: `teardownDepth`. It was incremented by teardown callback dispatch and read by Class/WithEvents admission checks. Those accesses could cross goroutines, so converting only the closing flag would still leave the admission decision race-prone.
+
+Changed `teardownDepth` to `atomic.Int32`, using atomic Add/Load for callback nesting and admission checks. Updated the panic/error restoration tests to use the atomic counter API.
+
+Commits:
+
+- `df4a7b77` — atomic teardown depth field.
+- `f59f9c14` — atomic ensureOpen depth read.
+- `c423e518` — atomic Class admission and callback nesting.
+- `9dba06db` — atomic WithEvents depth reads.
+- `3993fbd2`, `a6d19c4c`, `f4d68660` — teardown-depth regression test updates.
