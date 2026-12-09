@@ -3,7 +3,8 @@
 - [x] Add reentrant-safe active operation accounting to EvaluationContext.
 - [x] Seal operation admission atomically before Context teardown.
 - [x] Guard ownerless proxy cell read/write/snapshot/staged-publication entry points.
-- [x] Test Close rejection during an active proxy callback and nested reentrant reads.
+- [x] Test Close rejection during an active proxy read and write callback.
+- [x] Test nested reentrant proxy reads without serializing callbacks.
 - [ ] Audit direct Host adapter callbacks that do not pass through variable proxy cells.
 - [ ] Run Go 1.23 tests and race detector when GitHub Actions runner dispatch is available.
 
