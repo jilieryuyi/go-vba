@@ -37,6 +37,7 @@ var (
 	ErrInvalidInterfaceImplementation = errors.New("invalid VBA interface implementation")
 	ErrResetDuringExecution           = errors.New("cannot reset VBA Static storage during execution")
 	ErrModuleStaticResetInProgress    = errors.New("VBA module Static reset is already in progress")
+	ErrModuleStaticCleanupPending     = errors.New("VBA module Static cleanup remains pending; reset is retryable")
 	ErrEvaluationContextClosed        = errors.New("VBA evaluation context is closing or closed")
 	ErrEvaluationContextCloseReentrant = errors.New("reentrant EvaluationContext.Close is not supported")
 	ErrDuplicateObjectFactory         = errors.New("VBA object factory already registered")
@@ -2373,6 +2374,9 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 			break
 		}
 	}
+	if len(moduleState.staticLocals) > 0 {
+		cleanupErr = errors.Join(cleanupErr, ErrModuleStaticCleanupPending)
+	}
 	if handoffPending {
 		cleanupErr = errors.Join(cleanupErr, ErrHostCleanupPending)
 	}
@@ -2449,10 +2453,29 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 			break
 		}
 	}
+	if c.hasRegisteredModuleStaticLocals() {
+		cleanupErr = errors.Join(cleanupErr, ErrModuleStaticCleanupPending)
+	}
 	if handoffPending {
 		cleanupErr = errors.Join(cleanupErr, ErrHostCleanupPending)
 	}
 	return cleanupErr
+}
+
+// hasRegisteredModuleStaticLocals reports Static scopes that remain registered
+// after a reset pass. Release callbacks may enqueue new scopes after the pass
+// snapshots its keys; such scopes must keep reset retryable rather than letting
+// the caller observe a false successful reset.
+func (c *EvaluationContext) hasRegisteredModuleStaticLocals() bool {
+	if c == nil {
+		return false
+	}
+	for _, moduleState := range c.modules {
+		if moduleState != nil && len(moduleState.staticLocals) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // ExecuteModule executes a statement list in the registered module's variable
