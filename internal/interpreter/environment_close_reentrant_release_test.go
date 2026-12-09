@@ -61,3 +61,62 @@ func TestEnvironmentCloseRejectsReentrantCloseFromReleaseCallback(t *testing.T) 
 		t.Fatalf("object Close calls after idempotent Close = %d, want 1", state.closeCalls)
 	}
 }
+
+
+func TestChildEnvironmentReleaseCallbackCannotDeadlockClosingParent(t *testing.T) {
+	parent := NewEnvironment()
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+
+	state := &environmentCloseReentrantState{}
+	object := &environmentCloseReentrantObject{state: state}
+	object.onClose = func() {
+		state.nestedErr = parent.Close()
+	}
+	if err := child.Declare("resource", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare child resource: %v", err)
+	}
+
+	if err := child.Close(); err != nil {
+		t.Fatalf("child Close: %v", err)
+	}
+	if !errors.Is(state.nestedErr, ErrEnvironmentCleanupPending) {
+		t.Fatalf("parent Close from child release callback = %v, want ErrEnvironmentCleanupPending", state.nestedErr)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("child resource Close calls = %d, want 1", state.closeCalls)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("parent Close after child completed: %v", err)
+	}
+}
+
+func TestNestedEnvironmentTeardownRequiresLeafToRootOrder(t *testing.T) {
+	root := NewEnvironment()
+	middle, err := NewChildEnvironmentChecked(root)
+	if err != nil {
+		t.Fatalf("create middle: %v", err)
+	}
+	leaf, err := NewChildEnvironmentChecked(middle)
+	if err != nil {
+		t.Fatalf("create leaf: %v", err)
+	}
+
+	if err := root.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("root Close with descendants = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if err := middle.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("middle Close with active leaf = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if err := leaf.Close(); err != nil {
+		t.Fatalf("leaf Close: %v", err)
+	}
+	if err := middle.Close(); err != nil {
+		t.Fatalf("middle Close after leaf: %v", err)
+	}
+	if err := root.Close(); err != nil {
+		t.Fatalf("root Close after descendants: %v", err)
+	}
+}
