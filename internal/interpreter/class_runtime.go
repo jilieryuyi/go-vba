@@ -1551,7 +1551,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	if c == nil || definition == nil || definition.module == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: invalid Class definition", ErrUnsupportedStatement)
 	}
-	if c.closing || c.closed {
+	if c.closingState.Load() || c.closed {
 		return runtime.Variant{}, ErrEvaluationContextClosed
 	}
 	if err := c.ensureOpen(); err != nil {
@@ -1730,9 +1730,9 @@ func (o *classInstance) RetainObjectReference() (runtime.ObjectReferenceLease, e
 	}
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
-	teardownExecution := o.context != nil && o.context.closing && o.context.teardownDepth > 0
+	teardownExecution := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth > 0
 	if o.disposed || o.disposing || o.referenceDisposing || o.context == nil || o.context.closed ||
-		((o.terminating || o.context.closing) && !teardownExecution) {
+		((o.terminating || o.context.closingState.Load()) && !teardownExecution) {
 		return nil, ErrEvaluationContextClosed
 	}
 	o.references++
@@ -3618,7 +3618,7 @@ func (o *classInstance) beginInvocationWithTerminationPermit(terminationPermit b
 	defer o.referenceMu.Unlock()
 	allowTermination := terminationPermit && o.terminating
 	internalTerminationCall := o.terminating && o.isInternalCaller()
-	contextClosing := o.context != nil && o.context.closing && o.context.teardownDepth == 0
+	contextClosing := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth == 0
 	if ((o.disposed || o.disposing || o.referenceDisposing) && !allowTermination) ||
 		(contextClosing && !internalTerminationCall) {
 		return ErrObjectDisposed
@@ -4148,7 +4148,7 @@ func invokeDuringContextTeardown(context *EvaluationContext, invoke func() error
 	if invoke == nil {
 		return ErrUnsupportedArgument
 	}
-	if context == nil || !context.closing {
+	if context == nil || !context.closingState.Load() {
 		return invoke()
 	}
 	context.teardownDepth++
