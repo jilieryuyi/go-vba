@@ -7853,3 +7853,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Run focused admission tests under `go test -race` and repeat them under load.
 - [ ] Run `gofmt`, `go test ./...`, and `go vet ./...` on Go 1.23 Linux and Windows with actionable logs.
 - [ ] Continue auditing exported cleanup ownership APIs outside `context_lifecycle.go`; preserve the serialized-lifecycle contract.
+
+
+## Context / Host callback lifecycle follow-up
+- [x] Acquire Context operation lease at public Host ByRef procedure entry, before identity/capability negotiation and transaction callbacks.
+- [x] Seal operation admission before Close inspects Host invocation state.
+- [x] Restore operation admission when a first-time Close is rejected by execution/reset preflight; preserve sealing for retryable teardown.
+- [ ] Continue auditing direct Host adapter entry points outside proxy cells and Host ByRef procedure calls.
