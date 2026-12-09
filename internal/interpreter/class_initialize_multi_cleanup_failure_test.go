@@ -124,6 +124,9 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 	}
 
 	_, constructionErr := ctx.Evaluate(parseExpressionForContext("New MultipleConstructorCleanupFailures"))
+	if constructionErr == nil {
+		t.Fatal("construction unexpectedly succeeded")
+	}
 	if !strings.Contains(constructionErr.Error(), "staticB Release panic") {
 		t.Errorf("construction error = %v, want panic detail from Static B Release", constructionErr)
 	}
