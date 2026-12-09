@@ -1,3 +1,13 @@
+## 2026-12-09 — Partial-Begin transaction cleanup retry coverage
+
+- [x] Cover a partial transaction handle returned together with a Begin error.
+- [x] Cover panic on the initial Close attempt.
+- [x] Cover a normal Close error on the first context teardown retry.
+- [x] Verify a later retry closes the same retained handle and drains the cleanup queue.
+- [x] Verify retries do not repeat Begin or Rollback.
+- [ ] Determine whether intermediate cleanup retry diagnostics need durable aggregation without mutating the original invocation outcome.
+- [ ] Obtain actionable Go 1.23 Linux/Windows test results.
+
 ## 2026-12-09 — Registration-time Alias graph validation
 
 - [x] Build a transaction-local canonical Alias target graph across all libraries in the registration batch.
