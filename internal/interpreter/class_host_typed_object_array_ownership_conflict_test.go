@@ -10,8 +10,8 @@ import (
 )
 
 type classHostOwnedCustomerState struct {
-	clones         int
-	releases       int
+	clones          int
+	releases        int
 	releaseFailures map[string]int
 	releaseAttempts map[string]int
 }
