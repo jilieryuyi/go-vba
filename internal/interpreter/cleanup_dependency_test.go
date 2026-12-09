@@ -1143,3 +1143,88 @@ func TestCleanupDependencyRegistryValidateRequiresConsistentExhaustionWatermark(
 		})
 	}
 }
+
+
+func TestCleanupDependencyRegistrySnapshotIsConsistentDuringConcurrentTransfers(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	const tokenCount = 32
+	tokens := make([]*CleanupDependencyToken, 0, tokenCount)
+	for i := 0; i < tokenCount; i++ {
+		token, err := registry.Register("owner:a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens = append(tokens, token)
+	}
+
+	var wg sync.WaitGroup
+	for _, token := range tokens {
+		token := token
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 100; i++ {
+				from, to := "owner:a", "owner:b"
+				if i%2 != 0 {
+					from, to = to, from
+				}
+				if err := token.TransferFrom(from, to); err != nil {
+					t.Errorf("transfer token %d: %v", token.ID(), err)
+					return
+				}
+			}
+		}()
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 300; i++ {
+			snapshot, err := registry.Snapshot()
+			if err != nil {
+				t.Errorf("Snapshot during transfers: %v", err)
+				return
+			}
+			if len(snapshot) != tokenCount {
+				t.Errorf("snapshot contains %d tokens, want %d", len(snapshot), tokenCount)
+				return
+			}
+			for j := 1; j < len(snapshot); j++ {
+				if snapshot[j-1].ID >= snapshot[j].ID {
+					t.Errorf("snapshot IDs are not strictly ordered: %#v", snapshot)
+					return
+				}
+			}
+		}
+	}()
+	wg.Wait()
+
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invalid after concurrent transfers: %v", err)
+	}
+	for _, token := range tokens {
+		if !token.Complete() {
+			t.Fatalf("failed to complete token %d", token.ID())
+		}
+	}
+	if snapshot, err := registry.Snapshot(); err != nil || len(snapshot) != 0 {
+		t.Fatalf("final snapshot=%#v, error=%v; want empty valid snapshot", snapshot, err)
+	}
+}
+
+func TestCleanupDependencyRegistrySnapshotReturnsDataWithInvariantError(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	if _, err := registry.Register("owner:live"); err != nil {
+		t.Fatal(err)
+	}
+	registry.mu.Lock()
+	delete(registry.pendingByOwner, "owner:live")
+	registry.mu.Unlock()
+
+	snapshot, err := registry.Snapshot()
+	if !errors.Is(err, ErrCleanupDependencyInvariant) {
+		t.Fatalf("Snapshot error=%v, want ErrCleanupDependencyInvariant", err)
+	}
+	if len(snapshot) != 1 || snapshot[0].Owner != "owner:live" {
+		t.Fatalf("Snapshot=%#v, want best-effort live token snapshot", snapshot)
+	}
+}
