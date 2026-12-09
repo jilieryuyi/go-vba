@@ -3,7 +3,6 @@ package interpreter
 import (
 	"fmt"
 	"reflect"
-	"sync"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -99,30 +98,53 @@ func (v *externalInterfaceView) RetainObjectReference() (runtime.ObjectReference
 // externalInterfaceCloneLease owns the compatibility clone created for a Host
 // object that uses the older Automation clone protocol rather than leases.
 type externalInterfaceCloneLease struct {
-	mu     sync.Mutex
-	object runtime.Object
-	closed bool
+	mu      sync.Mutex
+	object  runtime.Object
+	closing bool
+	closed  bool
 }
 
-func (l *externalInterfaceCloneLease) Close() error {
+func (l *externalInterfaceCloneLease) Close() (result error) {
 	if l == nil {
 		return nil
 	}
 	l.mu.Lock()
-	defer l.mu.Unlock()
 	if l.closed {
+		l.mu.Unlock()
 		return nil
 	}
-	closer, ok := l.object.(interface{ Close() error })
+	if l.closing {
+		l.mu.Unlock()
+		return runtime.ErrObjectReferenceReleaseInProgress
+	}
+	l.closing = true
+	object := l.object
+	l.mu.Unlock()
+
+	// Host cleanup is an external callback. Never hold the lease mutex while
+	// invoking it: a Host Close callback may re-enter this same lease.
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			l.mu.Lock()
+			l.closing = false
+			l.mu.Unlock()
+			panic(recovered)
+		}
+	}()
+	closer, ok := object.(interface{ Close() error })
 	if !ok {
-		return fmt.Errorf("release external interface Automation clone: %T does not implement Close", l.object)
+		result = fmt.Errorf("release external interface Automation clone: %T does not implement Close", object)
+	} else {
+		result = closer.Close()
 	}
-	if err := closer.Close(); err != nil {
-		// Keep the lease open: failed Host cleanup is retryable.
-		return err
+
+	l.mu.Lock()
+	l.closing = false
+	if result == nil {
+		l.closed = true
 	}
-	l.closed = true
-	return nil
+	l.mu.Unlock()
+	return result
 }
 
 func (v *externalInterfaceView) VBATypeName() string {
