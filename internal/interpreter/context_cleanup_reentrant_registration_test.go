@@ -96,3 +96,73 @@ func TestCloneRollbackRecoveryDrainsFreshVariantAndFrameRegistrations(t *testing
 			ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 }
+
+
+type phaseReentrantCloseObject struct {
+	crossQueueCloseObject
+	onClose func() error
+}
+
+func (o *phaseReentrantCloseObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.attempts++
+	if o.onClose != nil {
+		if err := o.onClose(); err != nil {
+			return err
+		}
+	}
+	o.closed = true
+	return nil
+}
+
+func TestVariantAndFrameCallbacksRegisterLaterCleanupPhases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var frame *Environment
+	var frameObject, lvalueObject *phaseReentrantCloseObject
+	var registerErr error
+
+	frameObject = &phaseReentrantCloseObject{}
+	frameObject.onClose = func() error {
+		lvalueObject = &phaseReentrantCloseObject{}
+		entry := ctx.trackLValueCleanup(runtime.ObjectValue(lvalueObject))
+		ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, entry)
+		return nil
+	}
+	frame = NewEnvironment()
+	if err := frame.Declare("frame-owned", runtime.ObjectValue(frameObject), false); err != nil {
+		t.Fatalf("declare frame object: %v", err)
+	}
+
+	variantObject := &phaseReentrantCloseObject{}
+	variantObject.onClose = func() error {
+		registerErr = ctx.retainPendingFrameCleanup(frame)
+		return registerErr
+	}
+	variantEntry := ctx.trackVariantCleanup(runtime.ObjectValue(variantObject))
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, variantEntry)
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close should drain Variant -> Frame -> LValue registrations in phase order: %v", err)
+	}
+	if registerErr != nil {
+		t.Fatalf("Variant callback could not register frame cleanup: %v", registerErr)
+	}
+	if variantObject.attempts != 1 || !variantObject.closed {
+		t.Fatalf("Variant callback attempts=%d closed=%v, want 1/true", variantObject.attempts, variantObject.closed)
+	}
+	if frameObject.attempts != 1 || !frameObject.closed {
+		t.Fatalf("Frame callback attempts=%d closed=%v, want 1/true", frameObject.attempts, frameObject.closed)
+	}
+	if lvalueObject == nil || lvalueObject.attempts != 1 || !lvalueObject.closed {
+		t.Fatalf("LValue registered from frame callback was not drained: object=%+v", lvalueObject)
+	}
+	if frame.contextCleanupToken != nil {
+		t.Fatal("successfully closed frame retained its cleanup token")
+	}
+	if ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final state: pending tokens=%d closed=%v, want 0/true",
+			ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+}
