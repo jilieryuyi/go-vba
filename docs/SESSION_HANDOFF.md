@@ -1,3 +1,14 @@
+## 2026-12-10 — O2.1/O2.2 runtime owner-token foundation
+
+- Added `internal/runtime/object_reference_owner.go`: opaque owner token, close-admission state, active lease accounting, optional `ObjectReferenceOwnerWithToken` capability, and retryable owner-wrapped leases.
+- Added `CloneOwnedObjectReferencesFor(value, token)` while preserving `CloneOwnedObjectReferences(value)` and the legacy `ObjectReferenceOwner` contract.
+- Threaded the token through recursive Array and UDT cloning. Owner-aware object implementations receive the receiving token; legacy owners and non-owner objects preserve the existing behavior.
+- Hardened the race where token admission closes after an object retain callback but before token registration: the acquired raw lease is journaled into the existing clone rollback transaction, so a failed rollback remains retryable.
+- Added focused tests for nested owner lease accounting, admission closure, idempotent close admission, and failed release retry.
+- Important boundary: `classInstance` and `classInterfaceView` are not yet migrated to the optional owner-aware capability, and Environment storage call sites have not yet been migrated. Therefore this is runtime infrastructure, not yet an end-to-end cross-project Class lifetime fix.
+- GitHub Actions Run `48413681923` failed on both Windows native Automation and Go 1.23 jobs, but the GitHub job API returned `steps=null` and `logs_url=null`; no source-level diagnosis or passing test claim is possible.
+- Next: add focused runtime concurrency/panic tests; then integrate owner identity into `classInstance` and interface projections with a typed Context.Close blocker, followed by one Environment storage path.
+
 ## 2026-12-10 — Owner-aware Variant clone boundary traced (O1 follow-up)
 
 - Traced `internal/runtime/variant.go`: `ObjectReferenceOwner` currently accepts no owner identity; `CloneOwnedObjectReferences` invokes the unqualified `RetainObjectReference` for every owned object leaf; the resulting lease is stored on the Variant leaf and later released by `CloseOwnedObjectReferences`.
