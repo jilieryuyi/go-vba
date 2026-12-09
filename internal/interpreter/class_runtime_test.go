@@ -4140,3 +4140,78 @@ func TestClassMemberBindingRejectsDisposalAdmission(t *testing.T) {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+func TestNamedHostMemberAdmissionFailurePreservesArgumentSnapshots(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "NamedHostAdmissionSnapshotProbe",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NamedHostAdmissionSnapshotProbe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object = %T, want *classInstance", object)
+	}
+
+	supplied := []HostCallArgument{
+		{Name: "first", Value: runtime.String("original-first")},
+		{Name: "second", Value: runtime.Long(42)},
+	}
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+
+	_, invoked, invokeErr := instance.InvokeMemberWithNamedArguments("Missing", supplied)
+	if !errors.Is(invokeErr, ErrObjectDisposed) {
+		t.Fatalf("named invocation during disposal = %v, want ErrObjectDisposed", invokeErr)
+	}
+	if len(invoked) != len(supplied) {
+		t.Fatalf("named invocation returned %d arguments, want %d", len(invoked), len(supplied))
+	}
+	if invoked[0].Name != supplied[0].Name || invoked[0].Value.StringValue() != "original-first" {
+		t.Fatalf("first invocation snapshot = %#v, want original first argument", invoked[0])
+	}
+	if invoked[1].Name != supplied[1].Name {
+		t.Fatalf("second invocation name = %q, want %q", invoked[1].Name, supplied[1].Name)
+	}
+	if number, numberErr := invoked[1].Value.Int64(); numberErr != nil || number != 42 {
+		t.Fatalf("second invocation value = %v, %v; want 42", number, numberErr)
+	}
+
+	assigned, assignErr := instance.AssignPropertyWithNamedArguments("Missing", supplied, ast.LetAssignment)
+	if !errors.Is(assignErr, ErrObjectDisposed) {
+		t.Fatalf("named property assignment during disposal = %v, want ErrObjectDisposed", assignErr)
+	}
+	if len(assigned) != len(supplied) {
+		t.Fatalf("property assignment returned %d arguments, want %d", len(assigned), len(supplied))
+	}
+	if assigned[0].Name != supplied[0].Name || assigned[0].Value.StringValue() != "original-first" {
+		t.Fatalf("first assignment snapshot = %#v, want original first argument", assigned[0])
+	}
+	if assigned[1].Name != supplied[1].Name {
+		t.Fatalf("second assignment name = %q, want %q", assigned[1].Name, supplied[1].Name)
+	}
+	if number, numberErr := assigned[1].Value.Int64(); numberErr != nil || number != 42 {
+		t.Fatalf("second assignment value = %v, %v; want 42", number, numberErr)
+	}
+
+	instance.referenceMu.Lock()
+	instance.disposing = false
+	instance.referenceMu.Unlock()
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release class instance: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
