@@ -1,3 +1,11 @@
+## 2026-12-09 — Host class ByRef array metadata
+
+- [x] Require array-reference metadata for Host class ByRef array parameters.
+- [x] Validate array declaration metadata and the captured value before VBA execution.
+- [x] Preserve array allocation and element declaration metadata in staged parameter cells.
+- [x] Add class-member typed-array ByRef integration regression.
+- [ ] Verify focused test, `go test ./...`, race suite, and Windows Native Automation CI.
+
 ## 2026-12-09 — Shared Host ByRef snapshot reuse
 
 - [x] Reuse the invocation's captured Host value when constructing staged alias cells.
