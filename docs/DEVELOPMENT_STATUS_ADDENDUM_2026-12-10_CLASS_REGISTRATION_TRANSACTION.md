@@ -77,3 +77,12 @@ Cross-project Implements resolution uses a non-blocking target-registry acquisit
 The regression `TestNewReferencedClassInterfaceRejectsUnimplementedOrHiddenContract` now gives the implementation a `Class_Initialize` procedure that raises an error. The expected access-denied result proves the invalid interface request is rejected before constructor code runs. The concurrent referenced-class lookup test also disposes its final successful instance explicitly.
 
 Validation is still pending; the recent Actions jobs have failed before runner allocation (`runner_id=0`, zero steps), so no Go test result is available.
+
+
+## Retryable cross-project registration contention
+
+Cross-project Implements registration previously surfaced target-registry contention only as a generic interface implementation error. It now also wraps the exported sentinel `ErrClassRegistryBusy`, while retaining `ErrInvalidInterfaceImplementation` for compatibility. Callers can use `errors.Is(err, ErrClassRegistryBusy)` to distinguish transient contention from invalid interface definitions and safely retry after the target registration transaction completes.
+
+Added `TestCrossProjectClassRegistrationBusyErrorIsRetryable`: it deliberately holds the target registry mutex, verifies the attempted registration returns both the retryable sentinel and the legacy interface error classification, verifies no partial publication occurred, then retries the same module after releasing the lock and verifies successful publication. The test closes both contexts after the scenario.
+
+CI still needs to execute this test; previous workflow failures occurred before runner allocation, so this change is not yet runtime-validated.
