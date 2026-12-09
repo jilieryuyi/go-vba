@@ -1,0 +1,77 @@
+package interpreter
+
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	panicValue := &struct{ label string }{label: "intentional invocation panic"}
+	if err := ctx.RegisterBuiltinFunction("PanicDuringClassCall", func([]runtime.Variant) (runtime.Variant, error) {
+		panic(panicValue)
+	}); err != nil {
+		t.Fatalf("register panic builtin: %v", err)
+	}
+
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "InvocationPanicLeaseProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Explode",
+				Body: parseStatementsForContext("PanicDuringClassCall()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New InvocationPanicLeaseProbe"))
+	if err != nil {
+		t.Fatalf("construct class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read class object: %v", err)
+	}
+	instance := object.(*classInstance)
+	procedure := instance.class.procedures[normalizeIdentifier("Explode")][0]
+
+	previousVariables := ctx.Variables
+	previousProcedures := ctx.procedures
+	previousOptions := ctx.Options
+	previousModule := ctx.currentModule
+	previousObject := ctx.currentObject
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = instance.invokeBound(procedure, nil)
+	}()
+	if recovered != panicValue {
+		t.Fatalf("recovered panic = %#v, want original panic payload %#v", recovered, panicValue)
+	}
+
+	instance.referenceMu.Lock()
+	active, disposing, disposed := instance.activeInvocations, instance.disposing, instance.disposed
+	instance.referenceMu.Unlock()
+	if active != 0 || disposing || disposed {
+		t.Fatalf("instance after panic: active=%d disposing=%t disposed=%t; want 0,false,false",
+			active, disposing, disposed)
+	}
+	if ctx.Variables != previousVariables || ctx.procedures != previousProcedures ||
+		ctx.Options != previousOptions || ctx.currentModule != previousModule || ctx.currentObject != previousObject {
+		t.Fatal("EvaluationContext execution frame was not restored after a Class procedure panic")
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release instance after panic: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context after panic: %v", err)
+	}
+}
