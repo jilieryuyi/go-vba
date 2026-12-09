@@ -1,3 +1,11 @@
+## 2026-12-09 — Concurrent ByRef recovery/disposal guard
+
+- Added a goroutine-based regression that blocks inside Host `Write` while competing retry and disposal operations are attempted.
+- Confirms concurrent retry and Class disposal are rejected with their respective in-progress sentinels, and that the active recovery can complete without losing its queued task.
+- Confirms the original Host value is restored exactly once and the queue drains after the callback returns.
+- Commits: `9426f9fa552f635863448e20f636bfbddedef9b2` and `ae39a892160375d1f81c110365e43877ce296b10`.
+- Tests and CI remain unverified.
+
 ## 2026-12-09 — Partial ByRef recovery lease release panic
 
 - Added a regression for a cleanup callback returned with an acquisition error, followed by a panic during cleanup.
