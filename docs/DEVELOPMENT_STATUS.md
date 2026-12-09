@@ -19009,3 +19009,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Runtime behavior was already implemented by `removeStaticEnvironmentAliases`; this batch adds explicit regression protection rather than changing the cleanup algorithm.
 - Commits: `9f187f3e` (tests), `653a7b7c` (devlog).
 - Validation: GitHub Actions still fails before runner allocation (empty runner name, zero executed steps). No Go test, vet, or race pass is claimed.
+
+
+## 2026-12-09 continuation — reentrant module Static registration
+
+- Fixed a teardown success-reporting gap in module Static reset: a Host Release callback could register a new procedure-Static Environment after the reset pass had snapshotted its keys, while ResetModuleStaticLocals returned nil.
+- Added ErrModuleStaticCleanupPending. Single-module reset now reports pending registered scopes; ResetAllModuleStaticLocals checks the complete module registry after callbacks.
+- Added TestResetModuleStaticLocalsRetainsReentrantStaticRegistrationForRetry. The first pass closes the original Environment but preserves the callback-enqueued scope; the retry closes that scope exactly once.
+- Commits: e01d1b9f (runtime fix), 04068efd (regression), 19732ef9 (devlog).
+- Validation: source and test files are committed; tests have not been executed. Recent Actions jobs continue to fail before runner allocation, so no passing CI is claimed.
