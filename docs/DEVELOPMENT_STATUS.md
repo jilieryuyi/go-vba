@@ -19844,3 +19844,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This complements the ordinary Release-error regression and exercises the existing panic-to-retry behavior through the public Stage entry point.
 - Commits: `66f4c30d` (initial regression), `646efcfb` (fixture correction).
 - The new test source is present on main. No successful Actions run has yet been reported for this commit; execution remains unverified.
+
+
+## 2026-12-09 — Reject typed-nil owned Automation references before provider calls
+
+- `CloneOwnedAutomationValue` now detects an interface whose dynamic value is nil (pointer, map, slice, channel, function, or interface kind) before invoking `CloneAutomationObjectReference`.
+- Such a value is malformed as an owned COM reference. Rejecting it at the boundary avoids executing provider methods on a typed-nil receiver and returns an explicit diagnostic rather than relying on a recovered provider panic.
+- Added direct and nested SAFEARRAY regression cases in `automation_value_typed_nil_owned_reference_test.go`.
+- Commits: `e5f067a1` (initial guard), `06f2787a` (regression tests), `f69393c4` (cover all nilable dynamic kinds).
+- The regression source is present on main; execution is pending CI. Earlier workflow startup failures had no job steps and do not establish a test result.
