@@ -326,8 +326,20 @@ func TestReferencedClassLookupSynchronizesWithRegistration(t *testing.T) {
 	if registrationErr != nil {
 		t.Fatalf("register referenced class: %v", registrationErr)
 	}
-	if _, err := newReferencedClassInstanceInTarget(ctx, module.Name); err != nil {
+	finalValue, err := newReferencedClassInstanceInTarget(ctx, module.Name)
+	if err != nil {
 		t.Fatalf("lookup after publication: %v", err)
+	}
+	finalObject, err := finalValue.Object()
+	if err != nil {
+		t.Fatalf("read final referenced instance: %v", err)
+	}
+	finalInstance, ok := finalObject.(*classInstance)
+	if !ok || finalInstance == nil {
+		t.Fatalf("final referenced instance has unexpected type %T", finalObject)
+	}
+	if err := finalInstance.Dispose(); err != nil {
+		t.Fatalf("dispose final referenced instance: %v", err)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
