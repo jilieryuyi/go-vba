@@ -54,6 +54,14 @@ func (c *EvaluationContext) retainEventSubscription(unsubscribe func()) (func(),
 	c.eventSubscriptionsMu.Unlock()
 
 	return func() {
+		// Explicit host unsubscription is itself an external operation. Keep
+		// Close from dismantling the Context while the adapter executes its
+		// callback, which may synchronously re-enter GoVBA.
+		release, admissionErr := c.beginExternalOperation()
+		if admissionErr != nil {
+			return
+		}
+		defer release()
 		if err := subscription.close(); err != nil {
 			// The obligation remains in the Context registry. Close will retry
 			// it even though the public unsubscribe signature cannot return an error.
