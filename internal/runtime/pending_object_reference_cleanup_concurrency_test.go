@@ -50,11 +50,21 @@ func TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce(t *
 		t.Fatalf("CloneOwnedObjectReferences error = %T (%v), want pending cleanup", cloneErr, cloneErr)
 	}
 
+	if count, retrying, complete := pending.Status(); count != 1 || retrying || complete {
+		t.Fatalf("initial Status = (%d, %t, %t), want (1, false, false)", count, retrying, complete)
+	}
+
 	firstDone := make(chan error, 1)
 	go func() {
 		firstDone <- pending.Retry()
 	}()
 	<-lease.entered
+	if count, retrying, complete := pending.Status(); count != 1 || !retrying || complete {
+		t.Fatalf("in-flight Status = (%d, %t, %t), want (1, true, false)", count, retrying, complete)
+	}
+	if got := pending.Error(); got != "pending cleanup for 1 acquired object reference(s) (retry in progress)" {
+		t.Fatalf("Error during retry = %q, want explicit in-progress status", got)
+	}
 
 	if err := pending.Retry(); !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
 		t.Fatalf("concurrent Retry error = %v, want ErrObjectReferenceReleaseInProgress", err)
@@ -72,6 +82,9 @@ func TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce(t *
 	}
 	if err := pending.Retry(); err != nil {
 		t.Fatalf("Retry after completion: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("completed Status = (%d, %t, %t), want (0, false, true)", count, retrying, complete)
 	}
 	lease.mu.Lock()
 	defer lease.mu.Unlock()
