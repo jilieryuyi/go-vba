@@ -333,16 +333,19 @@ func TestProjectExecutionCoordinatorEnforcesSharedCallDepth(t *testing.T) {
 	if err := target.UseProjectExecutionCoordinator(coordinator); err != nil {
 		t.Fatal(err)
 	}
+	entries := make([]*projectExecutionFrame, 0, maxProcedureCallDepth)
 	for i := 0; i < maxProcedureCallDepth; i++ {
-		if err := coordinator.enter(runtime.ErrorFrame{Module: "Caller", Procedure: "Nested"}); err != nil {
+		entry, err := coordinator.enter(runtime.ErrorFrame{Module: "Caller", Procedure: "Nested"})
+		if err != nil {
 			t.Fatalf("enter frame %d: %v", i, err)
 		}
+		entries = append(entries, entry)
 	}
 	if _, err := target.InvokePublicProcedure("Api", "Answer", nil); !errors.Is(err, ErrProcedureDepth) {
 		t.Fatalf("shared depth error = %v, want ErrProcedureDepth", err)
 	}
-	for i := 0; i < maxProcedureCallDepth; i++ {
-		coordinator.leave()
+	for i := len(entries) - 1; i >= 0; i-- {
+		coordinator.leave(entries[i])
 	}
 	if got := coordinator.depth(); got != 0 {
 		t.Fatalf("coordinator depth after unwind = %d, want 0", got)
@@ -3884,5 +3887,40 @@ func TestProcedureStaticEnvironmentFailureReleasesCoordinatorReservation(t *test
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context after failed invocation: %v", err)
+	}
+}
+
+
+func TestProjectExecutionCoordinatorRemovesTheExactConcurrentFrame(t *testing.T) {
+	coordinator := NewProjectExecutionCoordinator()
+	first, err := coordinator.enter(runtime.ErrorFrame{Module: "FirstProject", Procedure: "FirstCall"})
+	if err != nil {
+		t.Fatalf("enter first frame: %v", err)
+	}
+	second, err := coordinator.enter(runtime.ErrorFrame{Module: "SecondProject", Procedure: "SecondCall"})
+	if err != nil {
+		t.Fatalf("enter second frame: %v", err)
+	}
+
+	// The first invocation may finish before the second even though it entered
+	// first. Leaving it must not pop the still-active second invocation.
+	coordinator.leave(first)
+	frames := coordinator.snapshot()
+	if len(frames) != 1 {
+		t.Fatalf("active frame count after out-of-order leave = %d, want 1", len(frames))
+	}
+	if frames[0].Module != "SecondProject" || frames[0].Procedure != "SecondCall" {
+		t.Fatalf("remaining frame = %#v, want SecondProject.SecondCall", frames[0])
+	}
+	if got := coordinator.depth(); got != 1 {
+		t.Fatalf("coordinator depth after first leave = %d, want 1", got)
+	}
+
+	coordinator.leave(second)
+	if got := coordinator.depth(); got != 0 {
+		t.Fatalf("coordinator depth after all frames leave = %d, want 0", got)
+	}
+	if frames := coordinator.snapshot(); len(frames) != 0 {
+		t.Fatalf("frames after all invocations leave = %#v, want none", frames)
 	}
 }
