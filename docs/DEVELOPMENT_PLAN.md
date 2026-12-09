@@ -1,3 +1,11 @@
+## 2026-12-10 — ByRef binding-path audit
+
+- [x] Confirm procedure activation routes retained ByRef cells through `frame.BindReference`.
+- [x] Cover multiple aliases per borrower and failed borrower-Close retry.
+- [ ] Close the project `VariableReference` pre-bind read/admission window with an explicit owner lease.
+- [ ] Audit temporary proxy cells whose `ownerEnvironment` is nil and rely on EvaluationContext/class-instance lifetime instead.
+- [ ] Run Go 1.23 tests and race detector when CI runner dispatch is available.
+
 ## 2026-12-10 — ByRef lifetime dependencies
 
 - [x] Register cross-Environment ByRef borrowers against cell owners.
