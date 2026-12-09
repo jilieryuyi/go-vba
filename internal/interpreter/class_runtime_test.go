@@ -4087,6 +4087,24 @@ func TestClassMemberBindingRejectsDisposalAdmission(t *testing.T) {
 	if _, err := instance.invoke(nil, nil); !errors.Is(err, ErrObjectDisposed) {
 		t.Fatalf("host positional invoke during disposal = %v, want ErrObjectDisposed", err)
 	}
+	if _, _, err := instance.ReadMemberWithNamedArguments("Missing", nil); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("ReadMemberWithNamedArguments during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if _, err := instance.InvokeMember("Missing", nil); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("InvokeMember during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.LetMember("Missing", runtime.Empty()); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("LetMember during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.SetMember("Missing", runtime.Empty()); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("SetMember during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.LetMemberWithNamedArguments("Missing", nil, runtime.Empty()); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("LetMemberWithNamedArguments during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.SetMemberWithNamedArguments("Missing", nil, runtime.Empty()); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("SetMemberWithNamedArguments during disposal = %v, want ErrObjectDisposed", err)
+	}
 	if err := instance.assignPropertyWithArguments("Missing", nil, runtime.Empty(), nil, ast.LetAssignment, nil); !errors.Is(err, ErrObjectDisposed) {
 		t.Fatalf("assignPropertyWithArguments during disposal = %v, want ErrObjectDisposed", err)
 	}
