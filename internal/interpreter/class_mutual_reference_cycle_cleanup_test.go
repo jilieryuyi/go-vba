@@ -144,3 +144,93 @@ func TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots(t *testing.T)
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+func TestThreeNodeCycleRetainsMultipleFailedCleanupNodesForRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var terminate [3]atomic.Int32
+	states := [3]*cyclicClassReleaseState{{}, {}, {}}
+	values := make([]runtime.Variant, 3)
+	instances := make([]*classInstance, 3)
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+
+	for i := range instances {
+		name := fmt.Sprintf("RetryCycleNode%d", i)
+		counter := &terminate[i]
+		if err := ctx.RegisterBuiltinFunction(fmt.Sprintf("RecordRetryCycleNode%d", i), func([]runtime.Variant) (runtime.Variant, error) {
+			counter.Add(1)
+			return runtime.Empty(), nil
+		}); err != nil {
+			t.Fatalf("register terminate callback %d: %v", i, err)
+		}
+		module := &ast.Module{
+			Name: name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mNext", Type: objectType}, {Name: "mResource", Type: objectType}}},
+				&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext(fmt.Sprintf("RecordRetryCycleNode%d()", i))},
+			},
+		}
+		if err := ctx.RegisterClassModule(module); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
+		if err != nil {
+			t.Fatalf("construct %s: %v", name, err)
+		}
+		values[i] = value
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		instances[i] = object.(*classInstance)
+		if err := instances[i].fields.Assign("mResource", runtime.ObjectValue(&cyclicClassReleaseObject{state: states[i]}), ast.SetAssignment); err != nil {
+			t.Fatalf("assign resource %d: %v", i, err)
+		}
+	}
+
+	for i := range instances {
+		if err := instances[i].fields.Assign("mNext", runtime.ObjectValue(instances[(i+1)%len(instances)]), ast.SetAssignment); err != nil {
+			t.Fatalf("link cycle node %d: %v", i, err)
+		}
+	}
+
+	if err := ctx.ReleaseObject(values[0]); err == nil {
+		t.Fatal("cycle disposal succeeded despite injected failures in multiple nodes")
+	}
+	for i, instance := range instances {
+		if got := terminate[i].Load(); got != 1 {
+			t.Errorf("node %d Class_Terminate calls after initial unwind = %d, want 1", i, got)
+		}
+		if got := states[i].closes.Load(); got < 1 {
+			t.Errorf("node %d resource was not attempted during initial unwind", i)
+		}
+		if instance.isDisposed() && states[i].closes.Load() == 1 {
+			t.Errorf("node %d marked disposed after its first resource close failed", i)
+		}
+	}
+
+	// Retry from each still-live root. A node may already have completed as a
+	// nested peer, so only retry instances whose cleanup remains pending.
+	for i, instance := range instances {
+		if instance.isDisposed() {
+			continue
+		}
+		if err := ctx.ReleaseObject(values[i]); err != nil {
+			t.Errorf("retry node %d: %v", i, err)
+		}
+	}
+	for i, instance := range instances {
+		if !instance.isDisposed() {
+			t.Errorf("node %d remained undisposed after retry pass", i)
+		}
+		if got := terminate[i].Load(); got != 1 {
+			t.Errorf("node %d Class_Terminate reran during retry: %d", i, got)
+		}
+		if got := states[i].closes.Load(); got < 2 {
+			t.Errorf("node %d resource close attempts = %d, want at least 2", i, got)
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext after cycle retries: %v", err)
+	}
+}
