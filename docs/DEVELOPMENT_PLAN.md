@@ -1,3 +1,11 @@
+## 2026-12-10 — Declaration API lifecycle safety
+
+- [x] Add read leases to declaration and declaration-metadata APIs.
+- [x] Keep UDT/Variant metadata updates inside the declaration lease.
+- [x] Add lifecycle-transition and post-Close regression coverage.
+- [ ] Audit other public APIs that return or mutate internal cells/metadata.
+- [ ] Run full Go 1.23 tests, race detector, and vet; investigate missing CI runs.
+
 ## 2026-12-10 — Environment operation lifetime leases
 
 - [x] Hold a read lease across `Get` and `Assign`, including proxy/Host callbacks.
