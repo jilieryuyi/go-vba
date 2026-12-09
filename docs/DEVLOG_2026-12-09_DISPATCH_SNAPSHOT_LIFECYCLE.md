@@ -35,3 +35,12 @@ The workflow run above did not execute any steps. The new regression test is com
 ## Next
 
 Audit direct proxy callback invocation sites and stale reference behavior during failed Close retries. Then add a focused workflow_dispatch retry after confirming runner availability.
+
+## Follow-up: registry resurrection race
+
+A further lifecycle race was identified: sharedProxyRevision checked ensureOpen before taking proxyRevisionMu and lazily recreated a nil map after acquiring the lock. A caller that passed the open check immediately before Close could therefore acquire the lock after Close had cleared the registry and recreate it.
+
+The nil registry is now a terminal sentinel. sharedProxyRevision checks it while holding proxyRevisionMu and returns nil instead of allocating a replacement. This makes registry teardown monotonic even when a late caller races with Close. The existing post-Close regression test now also calls sharedProxyRevision directly and asserts that neither a counter nor a registry is recreated.
+
+- abe81309e9cfe3aedfcfcc81eb7e8bcd7e88af15 — prevent proxy revision registry resurrection after Close.
+- adc3d408aa2b49f39fe640dbd6c4060820ce8b76 — cover direct late revision lookup.
