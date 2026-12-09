@@ -1412,18 +1412,19 @@ func retainObjectReferenceForOwnerToken(owner *ObjectReferenceOwnerToken, retain
 	reservationActive := true
 	defer func() {
 		if reservationActive {
-			owner.cancelRetain()
+			_ = owner.cancelRetain()
 		}
 	}()
 	lease, resultErr = retain()
 	if lease == nil {
-		owner.cancelRetain()
+		cancelErr := owner.cancelRetain()
 		reservationActive = false
-		return nil, resultErr
+		return nil, errors.Join(resultErr, cancelErr)
 	}
-	lease = owner.finishRetain(lease)
+	var finishErr error
+	lease, finishErr = owner.finishRetain(lease)
 	reservationActive = false
-	return lease, resultErr
+	return lease, errors.Join(resultErr, finishErr)
 }
 
 func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken) (Variant, error) {
