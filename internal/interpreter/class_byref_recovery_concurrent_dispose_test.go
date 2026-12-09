@@ -150,8 +150,8 @@ func TestByRefRecoverySerializesConcurrentBatchRetriesAndLeaseRelease(t *testing
 		t.Fatalf("overlapping batch retry error = %v, want recovery-in-progress sentinel", err)
 	}
 	stats := instance.HostByRefCompensationQueueStats()
-	if stats.Total != 1 || stats.Retrying != 1 || stats.RecoveryLeaseHeld != 0 {
-		t.Fatalf("queue stats during blocked retry = %+v, want one retrying task without a retained lease", stats)
+	if stats.Total != 1 || stats.Retrying != 1 || stats.RecoveryLeaseHeld != 1 {
+		t.Fatalf("queue stats during blocked retry = %+v, want one retrying task holding its active recovery lease", stats)
 	}
 	if reference.writes != 1 || reference.acquires != 1 || reference.releases != 0 {
 		t.Fatalf("callbacks while first retry is blocked: writes=%d acquire=%d release=%d, want 1/1/0",
