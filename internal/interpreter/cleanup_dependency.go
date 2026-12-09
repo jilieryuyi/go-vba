@@ -181,6 +181,10 @@ func (t *CleanupDependencyToken) RecordFailure(err error) {
 	if t == nil || t.registry == nil || err == nil {
 		return
 	}
+	// Error implementations are supplied by cleanup callbacks and may be
+	// panicking or reentrant. Format before taking the registry lock so an
+	// Error method that inspects this token cannot deadlock bookkeeping.
+	message := cleanupDependencyErrorMessage(err)
 	r := t.registry
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -189,7 +193,7 @@ func (t *CleanupDependencyToken) RecordFailure(err error) {
 	}
 	r.recordEventLocked(CleanupDependencyEvent{
 		TokenID: t.id, Action: "cleanup-failed",
-		FromOwner: t.owner, Error: cleanupDependencyErrorMessage(err),
+		FromOwner: t.owner, Error: message,
 	})
 }
 
@@ -258,9 +262,6 @@ func (r *CleanupDependencyRegistry) PendingFor(owner string) int {
 	return r.pendingByOwner[owner]
 }
 
-// Validate checks that the registry's token ledger and owner-count index
-// describe the same outstanding obligations. It is intended for diagnostics,
-// tests, and adapter health checks; it does not mutate or repair registry state.
 // Validate checks that the registry's token ledger and owner-count index
 // describe the same outstanding obligations. It is intended for diagnostics,
 // tests, and adapter health checks; it does not mutate or repair registry state.
