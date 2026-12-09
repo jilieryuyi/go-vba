@@ -123,9 +123,13 @@ func (l *externalInterfaceCloneLease) Close() (result error) {
 	l.mu.Unlock()
 
 	// Host cleanup is an external callback. Never hold the lease mutex while
-	// invoking it: a Host Close callback may re-enter this same lease.
+	// invoking it: a Host Close callback may re-enter this same lease. Track
+	// completion separately from recover so panic(nil) also restores retryability
+	// when GODEBUG=panicnil=1.
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			l.mu.Lock()
 			l.closing = false
 			l.mu.Unlock()
@@ -145,6 +149,7 @@ func (l *externalInterfaceCloneLease) Close() (result error) {
 		l.closed = true
 	}
 	l.mu.Unlock()
+	completed = true
 	return result
 }
 
