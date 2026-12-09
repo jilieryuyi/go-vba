@@ -574,3 +574,69 @@ func TestStaticResetRetainsEnvironmentsRegisteredByReleaseCallbacks(t *testing.T
 		})
 	}
 }
+
+
+// TestStaticResetHandsOffWhenReleaseRegistersContextCleanup ensures a Release
+// callback can transfer a new cleanup obligation without allowing the reset
+// pass to continue tearing down dependent Static environments.
+func TestStaticResetHandsOffWhenReleaseRegistersContextCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &moduleRuntime{
+		module: &ast.Module{Name: "ReentrantStatic"},
+		staticLocals: make(map[string]*Environment),
+	}
+	ctx.modules["reentrantstatic"] = module
+
+	leaseAttempts := 0
+	earlyObject := &phaseReentrantCloseObject{}
+	earlyObject.onClose = func() error {
+		entry := ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error {
+			leaseAttempts++
+			return nil
+		})
+		ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, entry)
+		return nil
+	}
+	earlyEnvironment := NewEnvironment()
+	if err := earlyEnvironment.Declare("early-owned", runtime.ObjectValue(earlyObject), false); err != nil {
+		t.Fatalf("declare early Static object: %v", err)
+	}
+
+	laterObject := &phaseReentrantCloseObject{}
+	laterEnvironment := NewEnvironment()
+	if err := laterEnvironment.Declare("later-owned", runtime.ObjectValue(laterObject), false); err != nil {
+		t.Fatalf("declare later Static object: %v", err)
+	}
+	module.staticLocals["early"] = earlyEnvironment
+	module.staticLocals["later"] = laterEnvironment
+
+	resetErr := ctx.ResetModuleStaticLocals("ReentrantStatic")
+	if !errors.Is(resetErr, ErrHostCleanupPending) || !errors.Is(resetErr, ErrModuleStaticCleanupPending) {
+		t.Fatalf("reset error=%v, want both Host and Static cleanup pending", resetErr)
+	}
+	if earlyObject.attempts != 1 || !earlyObject.closed {
+		t.Fatalf("early object attempts=%d closed=%v, want 1/true", earlyObject.attempts, earlyObject.closed)
+	}
+	if laterObject.attempts != 0 || laterObject.closed {
+		t.Fatalf("later Static environment was released after handoff: attempts=%d closed=%v", laterObject.attempts, laterObject.closed)
+	}
+	if module.staticLocals["later"] != laterEnvironment {
+		t.Fatal("dependent Static environment was not retained for Close")
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending Host Lease cleanup=%d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close should drain handed-off cleanup and remaining Static environment: %v", err)
+	}
+	if leaseAttempts != 1 {
+		t.Fatalf("handed-off Host Lease attempts=%d, want 1", leaseAttempts)
+	}
+	if laterObject.attempts != 1 || !laterObject.closed {
+		t.Fatalf("later object attempts=%d closed=%v, want 1/true", laterObject.attempts, laterObject.closed)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final state: pending tokens=%d closed=%v", ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+}
