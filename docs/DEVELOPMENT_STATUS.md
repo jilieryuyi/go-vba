@@ -1,3 +1,10 @@
+## 2026-12-10 — Commit preserves late partial Clone cleanup obligations
+
+- Extended the in-flight partial-Clone regression matrix with `TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup`.
+- Commit is first rejected while StageBatch is inside the provider Clone callback. The provider then returns a partial owned clone plus an error; immediate rollback and cleanup-drain Release attempts fail. A later Commit establishes the committed outcome but reports `AutomationOwnedReferenceCommitCleanupError`, with lifecycle `(committed, false)`.
+- A subsequent explicit `RetryCleanup` succeeds and transitions the lifecycle to `(committed, true)`. This verifies terminal publication and native resource cleanup remain independently observable.
+- Validation: regression committed; no local Go execution is claimed. Latest Actions results have not yet been observed.
+
 ## 2026-12-10 — Rollback retains in-flight partial Clone cleanup
 
 - Added `TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup` for the failure path where Rollback terminalizes a transaction while StageBatch is blocked inside an external Clone provider. The provider then returns a non-nil owned partial clone together with an error.
