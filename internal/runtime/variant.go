@@ -1248,19 +1248,38 @@ func reverseVariantSlice(values []Variant) {
 type PendingObjectReferenceCleanup struct {
 	mu       sync.Mutex
 	values   []Variant
+	inFlight int
 	retrying bool
+}
+
+// Status reports the number of acquired object-reference values that still
+// require cleanup, whether a Retry pass is active, and whether cleanup is
+// complete. Values being released by an active Retry remain counted as
+// pending until that pass confirms their release.
+func (p *PendingObjectReferenceCleanup) Status() (pending int, retrying bool, complete bool) {
+	if p == nil {
+		return 0, false, true
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	pending = len(p.values) + p.inFlight
+	retrying = p.retrying
+	complete = !retrying && pending == 0
+	return pending, retrying, complete
 }
 
 func (p *PendingObjectReferenceCleanup) Error() string {
 	if p == nil {
 		return "pending object-reference cleanup"
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if len(p.values) == 0 {
-		return "pending object-reference cleanup"
+	pending, retrying, complete := p.Status()
+	if complete {
+		return "pending object-reference cleanup (complete)"
 	}
-	return fmt.Sprintf("pending cleanup for %d acquired object reference(s)", len(p.values))
+	if retrying {
+		return fmt.Sprintf("pending cleanup for %d acquired object reference(s) (retry in progress)", pending)
+	}
+	return fmt.Sprintf("pending cleanup for %d acquired object reference(s)", pending)
 }
 
 func (p *PendingObjectReferenceCleanup) Retry() (result error) {
@@ -1274,6 +1293,7 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	}
 	p.retrying = true
 	original := p.values
+	p.inFlight = len(original)
 	p.values = nil
 	p.mu.Unlock()
 
@@ -1286,6 +1306,7 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 		if recovered := recover(); recovered != nil {
 			p.mu.Lock()
 			p.values = append(original, p.values...)
+			p.inFlight = 0
 			p.retrying = false
 			p.mu.Unlock()
 			panic(recovered)
@@ -1306,6 +1327,7 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 
 	p.mu.Lock()
 	p.values = append(remaining, p.values...)
+	p.inFlight = 0
 	p.retrying = false
 	p.mu.Unlock()
 	return result
