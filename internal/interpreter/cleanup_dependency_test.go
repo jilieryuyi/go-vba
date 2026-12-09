@@ -1337,8 +1337,10 @@ func TestCleanupDependencyRegistryBoundsLifecycleEventHistory(t *testing.T) {
 	if len(events) != cleanupDependencyEventLimit {
 		t.Fatalf("retained %d events, want bounded limit %d", len(events), cleanupDependencyEventLimit)
 	}
-	if events[0].Sequence != 41 || events[len(events)-1].Sequence != uint64(cleanupDependencyEventLimit+40) {
-		t.Fatalf("unexpected retained event sequence window: first=%d last=%d", events[0].Sequence, events[len(events)-1].Sequence)
+	wantFirst := uint64((cleanupDependencyEventLimit+20)*2 - cleanupDependencyEventLimit + 1)
+	wantLast := uint64((cleanupDependencyEventLimit + 20) * 2)
+	if events[0].Sequence != wantFirst || events[len(events)-1].Sequence != wantLast {
+		t.Fatalf("unexpected retained event sequence window: first=%d last=%d, want %d..%d", events[0].Sequence, events[len(events)-1].Sequence, wantFirst, wantLast)
 	}
 }
 
