@@ -19298,3 +19298,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added regression cases for hostile Stringer panic values and hostile Error() implementations across Lookup, Resolve, and registry Get.
 - Source commits: `d65894b82ad50aecbff80ad37313d4fded4e4eac`, `48301df9b9c3fe4573fabd2f0ac229073ed3d6ab`; test commits: `043e269acad8aff3ae3f4d602349aca3be25ffa0`, `bd299baa813bd5a33ae19e0ef68813e1aff52cc8`.
 - CI runs `48282648415`, `48282684776`, and `48282757431` failed in both Go 1.23 Test and Windows native Automation. Jobs expose no steps/log URLs and no diagnostics artifacts were uploaded. Root cause remains unknown; no tests are claimed as passing.
+
+## 2026-12-09 continuation — public Host reference callback error snapshots
+
+- Added `wrapPublicHostCallbackError` and applied it to public scalar Host reference `Read`/`Write`, scalar versioned `ReadWithVersion`/`CompareAndWrite`, array `ArrayMetadata`, and versioned array snapshot/compare-and-write callbacks.
+- The wrapper snapshots hostile `Error()` text into a stable message and preserves the original error with `Unwrap()`; error sentinels and failure-atomic compare-and-write contracts remain intact.
+- Panic behavior is intentionally not converted for ordinary Write/CompareAndWrite callbacks: the interpreter's existing panic/compensation path must retain control because a Host mutation may have taken effect before the panic. This change only normalizes returned errors.
+- Added `host_argument_reference_callback_error_test.go` covering hostile returned errors across scalar, versioned scalar, array metadata, and versioned array callbacks.
+- Source commits: `e7c6f24dafa970c76d234ecb2aa82f42a72cfe69`, `580d05bf92fa21e8c16727d6653c56cb74bf5487`; test commit: `ea9d5a6986c0b25deaf689ba9f1601367457d016`.
+- CI runs `48283645600`, `48283694160`, and `48283824266` all failed in Go 1.23 Test and Windows native Automation; job metadata again exposed no steps/log URLs. A local clone/test attempt was blocked because the environment could not resolve github.com. No test pass is claimed.
