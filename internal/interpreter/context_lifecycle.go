@@ -273,7 +273,9 @@ func (c *EvaluationContext) registerClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
 		return
 	}
+	c.classInstancesMu.Lock()
 	c.classInstances = append(c.classInstances, instance)
+	c.classInstancesMu.Unlock()
 }
 
 // unregisterClassInstance removes an instance after all of its owned resources
@@ -282,6 +284,8 @@ func (c *EvaluationContext) unregisterClassInstance(instance *classInstance) {
 	if c == nil || instance == nil {
 		return
 	}
+	c.classInstancesMu.Lock()
+	defer c.classInstancesMu.Unlock()
 	for i, candidate := range c.classInstances {
 		if candidate == instance {
 			copy(c.classInstances[i:], c.classInstances[i+1:])
@@ -292,13 +296,42 @@ func (c *EvaluationContext) unregisterClassInstance(instance *classInstance) {
 	}
 }
 
+// snapshotClassInstances returns a stable registry snapshot. Never hold the
+// registry lock while invoking Class_Terminate or releasing owned resources.
+func (c *EvaluationContext) snapshotClassInstances() []*classInstance {
+	if c == nil {
+		return nil
+	}
+	c.classInstancesMu.Lock()
+	defer c.classInstancesMu.Unlock()
+	return append([]*classInstance(nil), c.classInstances...)
+}
+
+func (c *EvaluationContext) classInstanceCount() int {
+	if c == nil {
+		return 0
+	}
+	c.classInstancesMu.Lock()
+	defer c.classInstancesMu.Unlock()
+	return len(c.classInstances)
+}
+
+func (c *EvaluationContext) clearClassInstances() {
+	if c == nil {
+		return
+	}
+	c.classInstancesMu.Lock()
+	c.clearClassInstances()
+	c.classInstancesMu.Unlock()
+}
+
 // HostByRefRecoveryStats returns a point-in-time aggregate over class instances
 // still registered with this context. Context lifecycle methods are not safe for
 // concurrent use; callers must coordinate this read with execution and Close.
 func (c *EvaluationContext) HostByRefRecoveryStats() HostByRefContextRecoveryStats {
 	var result HostByRefContextRecoveryStats
 	if c == nil { return result }
-	for _, instance := range c.classInstances {
+	for _, instance := range c.snapshotClassInstances() {
 		if instance == nil { continue }
 		result.RegisteredInstances++
 		stats := instance.HostByRefCompensationQueueStats()
@@ -336,7 +369,7 @@ func (c *EvaluationContext) RetryHostByRefCompensations() error {
 		(c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return ErrResetDuringExecution
 	}
-	instances := append([]*classInstance(nil), c.classInstances...)
+	instances := c.snapshotClassInstances()
 	var result error
 	for _, instance := range instances {
 		if instance == nil || instance.PendingHostByRefCompensations() == 0 {
@@ -518,10 +551,10 @@ func (c *EvaluationContext) Close() error {
 	// instance is still registered after the disposal pass, stop teardown here.
 	// A later Close takes a fresh instance snapshot and retries disposal before
 	// any dependent environments are closed.
-	if len(c.classInstances) > 0 {
+	if c.classInstanceCount() > 0 {
 		return errors.Join(result, ErrClassInstanceCleanupPending, fmt.Errorf(
 			"%d class instance(s) remain registered; dependent context resources were retained for a later Close",
-			len(c.classInstances),
+			c.classInstanceCount(),
 		))
 	}
 
