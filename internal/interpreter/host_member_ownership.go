@@ -171,17 +171,26 @@ func (c *EvaluationContext) cloneEnvironmentOwnedObjectReferences(value runtime.
 
 func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Variant) ([]runtime.Variant, error) {
 	owner := c.Variables
+	ownerLeaseHeld := false
 	if owner != nil {
 		// Keep the Environment alive from the first owner-aware AddRef through
 		// publication of the matching cleanup records. Close uses TryLock, so a
 		// Host callback that re-enters Close is rejected instead of completing
 		// teardown in the clone/registration gap.
 		owner.dispatchMu.RLock()
-		if owner.closed || owner.closing {
+		if owner.closing {
 			owner.dispatchMu.RUnlock()
 			return nil, ErrEnvironmentClosing
 		}
-		defer owner.dispatchMu.RUnlock()
+		if owner.closed {
+			// Preserve the low-level setup path for contexts whose Environment
+			// has already completed teardown: these snapshots are context-owned.
+			owner.dispatchMu.RUnlock()
+			owner = nil
+		} else {
+			ownerLeaseHeld = true
+			defer owner.dispatchMu.RUnlock()
+		}
 	}
 
 	owned := make([]runtime.Variant, 0, len(values))
