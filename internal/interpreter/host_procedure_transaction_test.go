@@ -4570,7 +4570,7 @@ func TestHostProcedureRetainsPanickingTransactionCloseForContextRetry(t *testing
 	if len(ctx.pendingTransactionCleanup) != 1 {
 		t.Fatalf("pending transaction cleanup callbacks = %d, want 1", len(ctx.pendingTransactionCleanup))
 	}
-	coordinator.panicClose = false
+	coordinator.panicCloseCause = nil
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("context Close should retry transaction after panic: %v", err)
 	}
