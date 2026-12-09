@@ -7745,3 +7745,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Assert initialization and termination errors plus original Host panic diagnostic remain discoverable.
 - [x] Assert Context.Close retries cleanup without replaying Child Class_Terminate.
 - [ ] Verify focused/full Go 1.23 tests, race detector, vet, and Windows Automation with usable logs.
+
+
+## 2026-12-09 — three-level construction rollback with Grandchild compensation
+
+- [x] Construct Parent → Child → Grandchild through the production Class constructor path.
+- [x] Enqueue Host ByRef compensation on the real Grandchild from the later Host factory callback, then panic the factory.
+- [x] Assert constructor rollback retains all three instances and preserves the Host panic diagnostic.
+- [x] Fail compensation retries before succeeding; assert one-shot lifecycle callbacks are not replayed and Context.Close drains the graph.
+- [ ] Verify focused/full Go 1.23 tests, race detector, vet, formatting, and Windows Automation with usable logs.
