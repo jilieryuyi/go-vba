@@ -1,3 +1,12 @@
+## P10 Nil-token clone cleanup marker fix (2026-12-09)
+
+- Fixed `EvaluationContext.Close`: after a pending clone cleanup handle retries successfully, its deduplication-map entry is now deleted regardless of whether a dependency token exists. A nil token is a valid deduplication marker when dependency registration could not be recorded; it must not survive successful cleanup.
+- Added `TestEvaluationContextClearsCloneCleanupDedupMarkerWithoutToken`, which injects the nil-token state and verifies retry, queue drain, and marker removal.
+- Commits: `1ccb8e61` (fix), `20fa0b60` (test).
+- CI verification pending.
+
+---
+
 ## P10 Environment and variable clone cleanup deduplication (2026-12-09)
 
 - Extended pointer-identity deduplication from EvaluationContext to `Environment` and individual `variable` owners.
