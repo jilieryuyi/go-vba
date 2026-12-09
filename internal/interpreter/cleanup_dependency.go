@@ -9,9 +9,9 @@ import (
 var (
 	ErrCleanupDependencyCompleted = errors.New("cleanup dependency is already completed")
 	ErrCleanupDependencyUnknown   = errors.New("cleanup dependency is not registered")
-	ErrCleanupDependencyOwner           = errors.New("cleanup dependency owner is required")
-	ErrCleanupDependencyOwnerMismatch = errors.New("cleanup dependency owner does not match expected owner")
-	ErrCleanupDependencyIDExhausted  = errors.New("cleanup dependency identifier space exhausted")
+	ErrCleanupDependencyOwner          = errors.New("cleanup dependency owner is required")
+	ErrCleanupDependencyOwnerMismatch  = errors.New("cleanup dependency owner does not match expected owner")
+	ErrCleanupDependencyIDExhausted    = errors.New("cleanup dependency identifier space exhausted")
 )
 
 // CleanupDependencyRegistry tracks teardown prerequisites independently of
@@ -22,10 +22,10 @@ var (
 // operations are currently serialized. This permits callbacks and future host
 // adapters to hand off obligations without relying on slice length snapshots.
 type CleanupDependencyRegistry struct {
-	mu        sync.Mutex
-	nextID    uint64
-	exhausted bool
-	pending   map[uint64]*CleanupDependencyToken
+	mu             sync.Mutex
+	nextID         uint64
+	exhausted      bool
+	pending        map[uint64]*CleanupDependencyToken
 	pendingByOwner map[string]int
 }
 
@@ -226,7 +226,6 @@ func (r *CleanupDependencyRegistry) HasPendingBefore(owners ...string) bool {
 	}
 	return false
 }
-
 
 // PendingOwners returns a point-in-time count of outstanding obligations,
 // grouped by their current owner. The returned map is a detached snapshot:
