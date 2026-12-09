@@ -4,6 +4,9 @@ Date: 2026-12-09
 
 ## Delivered
 
+- Added callback-error coverage: the Host callback enqueues a second obligation and then returns an error. The original task is asserted Failed, the newly enqueued task remains Pending, and a subsequent retry must restore both exactly once.
+- Additional commits: `2ec3f61caaf5f47234d89e66667e8d64f839e7c6` and `7deab9da20ec596fb700c8abfea62a0c1c109453`.
+
 - Added `TestBatchByRefRecoveryPreservesTaskEnqueuedReentrantlyByHostCallback` in `internal/interpreter/class_byref_recovery_reentrant_enqueue_test.go`.
 - Added `TestBatchByRefRecoveryPreservesReentrantEnqueueWhenHostCallbackFails`: a callback enqueues a second obligation and then returns an error; the test checks that the original task is retained as Failed, the new task remains Pending, and a later retry drains both obligations.
 - Commits: `c05a4a3780f35f298e862e473b1d787963095f48`, `2ec3f61caaf5f47234d89e66667e8d64f839e7c6`, `7deab9da20ec596fb700c8abfea62a0c1c109453`.
@@ -16,7 +19,7 @@ Date: 2026-12-09
 
 - No workflow run was returned immediately after the push-triggered lookup for the latest test commit. The previous run `48240884082` failed both jobs before any step was reported; job logs returned 404 (`BlobNotFound`).
 - Local Go execution is unavailable in this session. Compilation, focused tests, full suite, race detector, and vet are therefore **unverified**.
-- The latest earlier workflow run `48238307439` failed both Linux and Windows jobs with `steps: null` and no logs. It does not establish a source-level failure or a passing result for this new commit.
+- The latest workflow run observed during this pass is `48241189172`. Both Linux and Windows jobs failed with empty step lists; downloading either job log returned HTTP 404 (`BlobNotFound`). This is an infrastructure/runner diagnostic gap, not evidence that the source tests passed or failed.
 
 ## Scope
 
