@@ -468,6 +468,7 @@ type classInstance struct {
 	class                *classDefinition
 	fields               *Environment
 	staticLocals         map[string]*Environment
+	staticLocalsMu       sync.Mutex
 	pendingArgumentCells []*variable
 	byRefRecoveryMu      sync.Mutex
 	pendingByRefRecovery []*hostByRefRecovery
@@ -3289,6 +3290,32 @@ func (o *classInstance) endWithEventsCallback() {
 	o.eventMu.Unlock()
 }
 
+// procedureStaticEnvironment returns the persistent local scope for a
+// Class procedure. Multiple active calls may first-touch Static procedures
+// concurrently, so registry publication must be atomic.
+func (o *classInstance) procedureStaticEnvironment(key string) (*Environment, error) {
+	if o == nil {
+		return nil, ErrEnvironmentParentClosed
+	}
+	o.staticLocalsMu.Lock()
+	defer o.staticLocalsMu.Unlock()
+	if environment := o.staticLocals[key]; environment != nil {
+		return environment, nil
+	}
+	if o.fields == nil {
+		return nil, ErrEnvironmentParentClosed
+	}
+	environment, err := NewChildEnvironmentChecked(o.fields)
+	if err != nil {
+		return nil, err
+	}
+	if o.staticLocals == nil {
+		o.staticLocals = make(map[string]*Environment)
+	}
+	o.staticLocals[key] = environment
+	return environment, nil
+}
+
 func (o *classInstance) finishDispose() error {
 	if o == nil {
 		return nil
@@ -3343,22 +3370,32 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	// Procedure Static scopes are children of the instance field scope.
 	// Tear them down first so the parent does not report pending children and
 	// require an otherwise unnecessary second disposal pass.
+	o.staticLocalsMu.Lock()
 	staticKeys := make([]string, 0, len(o.staticLocals))
 	for key := range o.staticLocals {
 		staticKeys = append(staticKeys, key)
 	}
+	o.staticLocalsMu.Unlock()
 	sort.Sort(sort.Reverse(sort.StringSlice(staticKeys)))
 	for _, key := range staticKeys {
+		o.staticLocalsMu.Lock()
 		environment := o.staticLocals[key]
+		o.staticLocalsMu.Unlock()
 		if environment == nil {
+			o.staticLocalsMu.Lock()
 			delete(o.staticLocals, key)
+			o.staticLocalsMu.Unlock()
 			continue
 		}
 		if err := environment.Close(); err != nil {
 			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release Static locals of %s: %w", o.class.module.Name, err))
 			continue
 		}
-		delete(o.staticLocals, key)
+		o.staticLocalsMu.Lock()
+		if o.staticLocals[key] == environment {
+			delete(o.staticLocals, key)
+		}
+		o.staticLocalsMu.Unlock()
 	}
 	if o.fields != nil {
 		if err := o.fields.Close(); err != nil {
@@ -3367,11 +3404,14 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 			o.fields = nil
 		}
 	}
+	o.staticLocalsMu.Lock()
 	if len(o.staticLocals) == 0 {
 		o.staticLocals = nil
 	}
+	staticLocalsRemaining := len(o.staticLocals)
+	o.staticLocalsMu.Unlock()
 	pendingRecovery := o.PendingHostByRefCompensations()
-	disposed := o.fields == nil && len(o.staticLocals) == 0 &&
+	disposed := o.fields == nil && staticLocalsRemaining == 0 &&
 		len(o.pendingArgumentCells) == 0 && pendingRecovery == 0 && !pendingUnsubscribers
 	o.referenceMu.Lock()
 	o.disposed = disposed
