@@ -1,3 +1,9 @@
+## 2026-12-10 — Owner-token admission rollback test / CI
+
+- Added regression coverage for the race where the object callback returns a lease after owner admission has closed; rejected registration must roll back the lease.
+- Latest Actions Run `48414002884`: Go 1.23 and Windows native Automation jobs both failed, with unavailable steps/logs (`null`). Root cause undiagnosed; no passing validation claim.
+- Runtime owner-aware clone foundation remains opt-in and is not yet wired into interpreter Class/Interface or Environment lifecycle.
+
 ## 2026-12-10 — Runtime owner-aware clone foundation (O2.1/O2.2)
 
 - Added owner token and lease accounting in `internal/runtime/object_reference_owner.go`.
