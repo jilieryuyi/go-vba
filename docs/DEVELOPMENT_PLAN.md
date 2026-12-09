@@ -1,3 +1,11 @@
+## 2026-12-09 — Multiple Class Member Lease release failures
+
+- [x] Verify Class Member release aggregation when more than one Host location fails to release.
+- [x] Verify committed ByRef writes are not rolled back merely because Lease release failed.
+- [x] Verify the context retains one aggregate retry obligation and retries all outstanding callbacks.
+- [ ] Next: strengthen class-call lifecycle concurrency coverage and verify `EvaluationContext.Close` cannot race an active class invocation into premature teardown.
+- [ ] Keep runtime tests and CI evidence as prerequisites before cleanup-coordinator refactoring.
+
 ## 2026-12-09 — Lease release callback panic coverage
 
 - [x] Audit the common Lease release loop and confirm callback panics are normalized and aggregated instead of escaping the cleanup loop.
