@@ -254,28 +254,57 @@ func (o *classInstance) rollbackWithEventsSubscriptions(key string, subscription
 	return result
 }
 
+// beginWithEventsBinding reserves one field's binding transaction without
+// holding withEventsMu across adapter calls. Re-entrant or concurrent writes to
+// the same field fail fast instead of waiting on adapter code that may itself
+// be waiting for the caller to return.
+func (o *classInstance) beginWithEventsBinding(key string) (func(), error) {
+	if o == nil {
+		return nil, ErrObjectDisposed
+	}
+	o.withEventsMu.Lock()
+	if o.withEventsBinding == nil {
+		o.withEventsBinding = make(map[string]bool)
+	}
+	if o.withEventsBinding[key] {
+		o.withEventsMu.Unlock()
+		return nil, fmt.Errorf("WithEvents field %s binding is already in progress", key)
+	}
+	o.withEventsBinding[key] = true
+	o.withEventsMu.Unlock()
+
+	var once sync.Once
+	release := func() {
+		once.Do(func() {
+			o.withEventsMu.Lock()
+			delete(o.withEventsBinding, key)
+			o.withEventsMu.Unlock()
+		})
+	}
+	return release, nil
+}
+
 func (o *classInstance) bindWithEvents(fieldName string, storage *variable, value runtime.Variant, kind ast.AssignmentKind) error {
 	if kind != ast.SetAssignment {
 		return fmt.Errorf("%w: WithEvents field %s requires Set assignment", ErrInvalidAssignment, fieldName)
 	}
 	key := normalizeIdentifier(fieldName)
-	o.withEventsMu.Lock()
-	locked := true
-	unlock := func() {
-		if locked {
-			locked = false
-			o.withEventsMu.Unlock()
-		}
+	unlock, reserveErr := o.beginWithEventsBinding(key)
+	if reserveErr != nil {
+		return reserveErr
 	}
 	rollbackAndReturn := func(cause error, subscriptions []func()) error {
-		// Adapter-owned unsubscribe callbacks may re-enter disposal or binding.
-		// Never invoke them while holding the serialization mutex.
+		// Keep the per-field reservation until every partially-created
+		// subscription has either been removed or transferred to retry
+		// ownership. This prevents a new candidate generation from making
+		// callbacks from the failed candidate appear current.
+		rollbackErr := o.rollbackWithEventsSubscriptions(key, subscriptions)
 		unlock()
-		return errors.Join(cause, o.rollbackWithEventsSubscriptions(key, subscriptions))
+		return errors.Join(cause, rollbackErr)
 	}
-	// A setter can pass its outer ensureAlive check and then wait behind
-	// another WithEvents rebind. Revalidate after acquiring the serialization
-	// lock so a queued rebind cannot start after disposal has begun.
+	// Adapter Subscribe calls below run without withEventsMu held. The
+	// per-field reservation prevents overlapping writes to this field while
+	// still allowing unrelated WithEvents fields to bind independently.
 	if err := o.ensureAlive(); err != nil {
 		unlock()
 		return err
@@ -438,14 +467,16 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		return closeErr
 	}
 	if err := storage.assignValue(value, ast.SetAssignment); err != nil {
+		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
 		unlock()
-		return errors.Join(err, releasePreviousSourceHold(), o.rollbackWithEventsSubscriptions(key, nextUnsubs))
+		return errors.Join(err, releasePreviousSourceHold(), rollbackErr)
 	}
 	o.eventMu.Lock()
 	if o.eventClosed {
 		o.eventMu.Unlock()
+		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
 		unlock()
-		return errors.Join(ErrObjectDisposed, releasePreviousSourceHold(), o.rollbackWithEventsSubscriptions(key, nextUnsubs))
+		return errors.Join(ErrObjectDisposed, releasePreviousSourceHold(), rollbackErr)
 	}
 	oldUnsubs := o.withEventsUnsubs[key]
 	o.withEventsGeneration[key] = nextGeneration
