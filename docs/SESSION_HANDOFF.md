@@ -1,3 +1,9 @@
+## 2026-12-10 — VariableReference acquisition lifecycle lease
+
+- `ReferenceVariable` and `ReferenceModuleVariable` now acquire an external EvaluationContext operation lease before traversing context-owned variable/module storage. This prevents `Close` from sealing and tearing down the context while a public reference-acquisition call is in flight.
+- The lease is released on every return path. A regression verifies both APIs reject acquisition after Context.Close; a companion test verifies completed acquisition does not leave a lease that blocks Close.
+- Validation is pending. No local test execution or passing CI result is claimed.
+
 ## 2026-12-10 — Exact caller object identity after Class panic
 
 - Extended `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` with a second live Class instance as the caller's `currentObject` sentinel.
