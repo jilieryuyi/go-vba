@@ -1,3 +1,10 @@
+## 2026-12-09 — Nil-token cleanup marker
+
+- [x] Remove Context clone-cleanup dedup markers after successful retry even when no dependency token was registered.
+- [x] Add a regression test for a nil-token retained handle.
+- [ ] Continue auditing cleanup ownership across nested Environment/Context lifetimes and validate that ownership remains with the actual queue until successful release.
+- [ ] Diagnose CI failures once job logs are available; rerun focused and full test suites.
+
 ## 2026-12-09 — Clone cleanup owner deduplication
 
 - [x] Deduplicate repeated pending clone cleanup handoffs within EvaluationContext.
