@@ -19281,3 +19281,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added lifecycle regressions covering hostile returned errors across all three terminal methods and hostile panic values across all three methods, including Commit outcome classification.
 - Source commits: `f4ff2b31e70560f921f9a7007651138317295cc9`, `64b7e6b590fb57299f7ea7c7a83c63bc3066bcc6`; test commits: `bc9dc3c5296c75361ff55aa682fdb290fb2cda40`, `ce5b401f104c189b998c66819b45e41ad4f93911`.
 - Tests have not been run locally; validation remains pending.
+
+## 2026-12-09 continuation — transaction Begin and data-path callback isolation
+
+- Extended the panic-safe Host transaction callback wrapper to the coordinator `Begin` and `BeginOperation` entry points and transaction `Read`, `Stage`, `ReadArray`, and `StageArray` methods.
+- Returned Host errors are snapshotted into stable diagnostic wrappers while retaining the original cause through `Unwrap()`; callback panics are converted to safe errors.
+- Preserved partial-Begin ownership semantics: when Begin returns both a non-nil transaction and an error, the adapted handle is still returned with the wrapped error so the interpreter can Close it exactly once without Rollback.
+- Added `host_argument_transaction_data_path_test.go` covering Begin panic/error formatting, partial handle preservation, and hostile errors/panics across scalar and array transaction data callbacks.
+- Source commit: `834d4106b289c6a30639f4bc0d1719a212f88f8d`; test commit: `fee00d27b7b381991a489e492c5463e23878aecd`.
+- GitHub Actions runs `48281800177` and `48281961808` both failed in Go 1.23 Test and Windows native Automation; job steps/log URLs were unavailable (steps/logs null). No test pass is claimed.
