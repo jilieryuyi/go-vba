@@ -453,40 +453,44 @@ func (c *EvaluationContext) cleanupPhaseBlockers(phase cleanupPhase) []cleanupPh
 			blockers = append(blockers, cleanupPhaseBlocker{Owner: owner, Pending: pending})
 		}
 	}
-	addExternal := func() {
-		if c.cleanupDependencies != nil {
-			for _, owner := range []string{cleanupOwnerHostLease, cleanupOwnerEnumerator, cleanupOwnerTransaction} {
-				add(owner, c.cleanupDependencies.PendingFor(owner))
-			}
+	pendingFor := func(owner string) int {
+		if c.cleanupDependencies == nil {
+			return 0
 		}
-		add("queue:host-lease", len(c.pendingHostLeaseCleanup))
-		add("queue:enumerator", len(c.pendingEnumeratorCleanup))
-		add("queue:transaction", len(c.pendingTransactionCleanup))
+		return c.cleanupDependencies.PendingFor(owner)
+	}
+	addTrackedQueue := func(owner, queue string, queued int) {
+		tracked := pendingFor(owner)
+		add(owner, tracked)
+		// Most callbacks are represented both by a queue entry and a token.
+		// Report only the untracked remainder as a legacy queue blocker.
+		if queued > tracked {
+			add(queue, queued-tracked)
+		}
+	}
+	addExternal := func() {
+		addTrackedQueue(cleanupOwnerHostLease, "queue:host-lease", len(c.pendingHostLeaseCleanup))
+		addTrackedQueue(cleanupOwnerEnumerator, "queue:enumerator", len(c.pendingEnumeratorCleanup))
+		addTrackedQueue(cleanupOwnerTransaction, "queue:transaction", len(c.pendingTransactionCleanup))
 	}
 	addToken := func(owner string) {
-		if c.cleanupDependencies != nil {
-			add(owner, c.cleanupDependencies.PendingFor(owner))
-		}
+		add(owner, pendingFor(owner))
 	}
 	switch phase {
 	case cleanupPhaseClassTermination, cleanupPhaseCloneRollback:
 		addExternal()
 	case cleanupPhaseVariant:
 		addExternal()
-		add("queue:clone-rollback", len(c.pendingCloneCleanup))
-		addToken(cleanupOwnerCloneRollback)
+		addTrackedQueue(cleanupOwnerCloneRollback, "queue:clone-rollback", len(c.pendingCloneCleanup))
 	case cleanupPhaseProcedureFrame:
 		blockers = append(blockers, c.cleanupPhaseBlockers(cleanupPhaseVariant)...)
-		add("queue:variant", len(c.pendingVariantCleanup))
-		addToken(cleanupOwnerVariant)
+		addTrackedQueue(cleanupOwnerVariant, "queue:variant", len(c.pendingVariantCleanup))
 	case cleanupPhasePersistentLValue:
 		blockers = append(blockers, c.cleanupPhaseBlockers(cleanupPhaseProcedureFrame)...)
-		add("queue:procedure-frame", len(c.pendingFrameCleanup))
-		addToken(cleanupOwnerProcedureFrame)
+		addTrackedQueue(cleanupOwnerProcedureFrame, "queue:procedure-frame", len(c.pendingFrameCleanup))
 	case cleanupPhaseEnvironment:
 		blockers = append(blockers, c.cleanupPhaseBlockers(cleanupPhasePersistentLValue)...)
-		add("queue:persistent-lvalue", len(c.pendingLValueCleanup))
-		addToken(cleanupOwnerLValue)
+		addTrackedQueue(cleanupOwnerLValue, "queue:persistent-lvalue", len(c.pendingLValueCleanup))
 		addToken(cleanupOwnerEnvironmentLValue)
 		addToken(cleanupOwnerEnvironmentRetry)
 	default:
