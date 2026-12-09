@@ -144,7 +144,7 @@ func (owned *AutomationOwnedValue) Replace(replacement AutomationValue) (Automat
 		}
 		return AutomationValue{}, errors.Join(fmt.Errorf("Automation owned value has active snapshots"), cleanupErr)
 	}
-	if owned.closed || owned.closing {
+	if owned.closed || owned.closing || owned.closeRequested {
 		owned.mu.Unlock()
 		// A rejected replacement is cleaned outside the owner lock because
 		// its Release callback may re-enter this owner.
@@ -274,7 +274,7 @@ func (owned *AutomationOwnedValue) RetryPendingCleanup() error {
 	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
 	owned.closing = false
 	closeRequested := owned.closeRequested
-	owned.closeRequested = false
+	// Keep the request visible until Close atomically takes over teardown.
 	owned.mu.Unlock()
 	if closeRequested {
 		result = errors.Join(result, owned.Close())
@@ -306,6 +306,7 @@ func (owned *AutomationOwnedValue) Close() error {
 		return nil
 	}
 	owned.closed = true
+	owned.closeRequested = false
 	owned.resources = nil
 	if owned.activeSnapshots > 0 {
 		owned.cleanupPending = true
@@ -380,7 +381,7 @@ func (owned *AutomationOwnedValue) finishSnapshot() error {
 	owned.pendingCleanup = append(failed, owned.pendingCleanup...)
 	owned.closing = false
 	closeRequested := owned.closeRequested
-	owned.closeRequested = false
+	// Preserve the deferred request until Close takes ownership of teardown.
 	owned.mu.Unlock()
 	if closeRequested {
 		result = errors.Join(result, owned.Close())
