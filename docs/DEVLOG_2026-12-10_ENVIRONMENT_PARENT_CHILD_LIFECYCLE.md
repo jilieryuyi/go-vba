@@ -223,3 +223,13 @@ Public Host ByRef procedure invocation now holds an EvaluationContext operation 
 - Added `isNilHostAdapter` using the same nil-capable-kind handling already used for Host ByRef lease providers, and regression coverage using a typed-nil `*classInstance` wrapped in `runtime.ObjectValue`.
 - Commits: `1cd486a3c351b1a62f6f8100d9e92675943e36b4` (fix), `640301ee006635450156db7cc54321121cb147e7` (tests).
 - CI continues to fail before job steps are created; no test result is available from GitHub Actions yet.
+
+
+## 2026-12-10 — Typed interface HostObject admission
+
+- Audited `classInterfaceView`: unlike `classInstance`, its public HostObject methods entered contract lookup and procedure dispatch without first acquiring the concrete instance's invocation lease.
+- Added a shared `beginHostInvocation` guard and applied it to all 12 public HostObject entry points: member read, named read, method invoke, named invoke, property assignment, default-member lookup/invoke/assignment, and Let/Set variants.
+- The guard uses `classInstance.beginInvocation`, so calls are rejected once the owning EvaluationContext has sealed teardown admission, and active calls participate in the same instance-disposal barrier as direct class HostObject calls.
+- Added table-driven regression coverage for every public entry point when Context closing admission is already sealed.
+- Commits: `8313620f6733f5a77e50831692dd923822299cc8`, `9526d10a4cf5156c5766be194e5bbfda2c5cb394`, `3fefa21552a73a168dbe6b2316e8ed791ea54398`.
+- GitHub Actions has not yet supplied an actionable test log; do not treat the regression suite as verified until a runner executes the jobs.
