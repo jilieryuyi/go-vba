@@ -27,3 +27,6 @@ The callback may enqueue work while the recovery batch is executing, but the bat
 - [x] Cover nested child `Class_Terminate` failure while parent field cleanup is in progress; verify the parent remains registered and retry completes cleanup without invoking parent `Class_Terminate` twice.
 
 - [x] Extend nested failure coverage to a parent with two owned children: one child's `Class_Terminate` fails, while a healthy sibling must still be released in the same Environment.Close pass.
+
+- [x] Add a three-level Parent → Child → Grandchild integration test through `EvaluationContext.Close`, asserting reverse-construction termination order and an empty class registry.
+- [x] Add a three-level Context.Close failure/retry regression: Grandchild `Class_Terminate` records its execution then fails; Child and Parent still terminate, all instances are unregistered, the first Close reports the one-shot failure, and a second Close completes without replaying callbacks.
