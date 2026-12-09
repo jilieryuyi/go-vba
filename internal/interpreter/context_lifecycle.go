@@ -1166,6 +1166,7 @@ type CleanupPhaseBlocker struct {
 
 type CleanupDiagnostics struct {
 	RegistrationErrors []error
+	DependencyInvariantError error
 	PendingDependencies []CleanupDependencyInfo
 	QueueEntries map[string]int
 	Phases []CleanupPhaseDiagnostic
@@ -1183,6 +1184,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	result.RegistrationErrors = c.CleanupRegistrationErrors()
 	if c.cleanupDependencies != nil {
 		result.PendingDependencies = c.cleanupDependencies.PendingTokens()
+		result.DependencyInvariantError = c.cleanupDependencies.Validate()
 	}
 	queues := map[string]int{
 		"host-lease": len(c.pendingHostLeaseCleanup),
