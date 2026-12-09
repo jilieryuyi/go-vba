@@ -205,15 +205,12 @@ func cleanupDependencyErrorMessage(err error) (message string) {
 	if err == nil {
 		return ""
 	}
-	completed := false
 	defer func() {
-		if !completed {
+		if recover() != nil {
 			message = "cleanup error formatter panicked"
 		}
 	}()
-	message = err.Error()
-	completed = true
-	return message
+	return err.Error()
 }
 
 // Complete discharges the obligation. Repeated completion is intentionally
