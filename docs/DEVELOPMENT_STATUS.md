@@ -19254,3 +19254,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestHostLeaseCallbackContainsPanickingErrorFormatters` and `TestHostLeaseCallbackContainsPanickingPanicValueFormatter`, including an `errors.Is` assertion for the original Host sentinel.
 - Source commit: `c4d37b0fd05d6481f9563fc79fde390c6a5a0812`; regression commit: `c7de563da1af3d8a780ef1ecd350532fe870e416`.
 - Validation is pending. No local Go execution is claimed; inspect the corresponding Actions jobs before marking this work verified.
+
+
+## 2026-12-09 continuation — transaction descriptor panic diagnostic hardening
+
+- A further public Host adapter audit found `snapshotDescriptor` recovered panics but interpolated the recovered value with `%v`. A hostile panic value whose `String()` panics could therefore escape the descriptor recovery boundary itself.
+- Added `safePublicHostPanicMessage` and used it to build the stable descriptor error without invoking untrusted formatting outside a recovery guard.
+- Added root-package regressions for a panic value with a panicking `String()` and for preserving ordinary panic text.
+- Source commit: `02afb89e4ca523ac8281ac83e592000cd8785fbd`; test commit: `f7222df0fd25a95a31f225ac678435c3ed07bd49`.
+- Validation remains pending until GitHub Actions provides actionable runner logs; no local test execution is claimed.
