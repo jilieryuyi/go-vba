@@ -14,6 +14,7 @@ var ErrObjectReferenceOwnerClosed = errors.New("VBA object-reference owner is cl
 // be created by the receiving owner, not by the referenced object.
 type ObjectReferenceOwnerToken struct {
 	mu         sync.Mutex
+	ownerIdentity any
 	closed     bool
 	active     int
 	acquiring  int
@@ -24,6 +25,19 @@ type ObjectReferenceOwnerToken struct {
 // NewObjectReferenceOwnerToken creates an open owner identity.
 func NewObjectReferenceOwnerToken() *ObjectReferenceOwnerToken {
 	return &ObjectReferenceOwnerToken{done: make(chan struct{})}
+}
+
+// SetOwnerIdentity associates the receiving Environment's lifecycle owner.
+func (owner *ObjectReferenceOwnerToken) SetOwnerIdentity(identity any) {
+	if owner == nil { return }
+	owner.mu.Lock(); owner.ownerIdentity = identity; owner.mu.Unlock()
+}
+
+// OwnerIdentity returns the opaque receiving-owner identity.
+func (owner *ObjectReferenceOwnerToken) OwnerIdentity() any {
+	if owner == nil { return nil }
+	owner.mu.Lock(); identity := owner.ownerIdentity; owner.mu.Unlock()
+	return identity
 }
 
 // CloseAdmission prevents new owner-aware references from being acquired.
