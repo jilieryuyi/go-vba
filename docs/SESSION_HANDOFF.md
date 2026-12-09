@@ -1,4 +1,5 @@
 ## P10 panic during canonical ByRef alias compensation (2026-12-09)
+- CI run `48200717554` (#18049) completed with Linux and Windows jobs failing. Both job-log retrievals are unavailable (`BlobNotFound` in the preceding runs; current job records expose no log URL). The cause is unknown; do not attribute it to this test.
 
 - Added `TestHostProcedureAliasGroupCompensationPanicIsReportedOnceAtCanonicalInput` to `internal/interpreter/host_procedure_transaction_test.go`.
 - Extended the local legacy alias fixture with per-write panic injection. The test makes a later distinct location fail, lets its compensation succeed, then makes the canonical alias-group compensation mutate and panic.
