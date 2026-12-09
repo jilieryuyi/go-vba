@@ -19225,3 +19225,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added the corresponding acceptance checklist to `docs/DEVELOPMENT_PLAN.md` in commit `40f75b8e545f76890b8a7061f39c4d004592bb2a`.
 - No runtime code or regression test was changed in this pass. The acceptance item remains open rather than being marked complete.
 - Validation remains unverified: recent Actions jobs did not expose runner steps/logs, and no local Go test execution is claimed.
+
+## 2026-12-09 — Class Host ByRef shared-identity recovery regression
+
+- Added `TestClassHostByRefDuplicateAliasesRetainOneRetryableRecovery` to exercise the actual `classInstance.invokeNamedProcedure` path with two distinct Host wrapper objects reporting one storage identity.
+- The test asserts one snapshot read, shared staged visibility across both VBA ByRef parameters, one canonical Host publication attempt, failed immediate compensation, and exactly one retained recovery task.
+- The simulated publication callback changes the Host value before returning an error, exercising the uncertain-publication rollback path. The rollback callback then fails once; explicit retry restores the original value exactly once and drains the queue.
+- Both the publication and rollback errors are checked with `errors.Is`; the structured `HostByRefWritebackError` is checked with `errors.As`.
+- Test commit: `953701a356b893427825a938539dccaad21dcdb5`.
+- Plan checklist update: `d2b2b3f2408b1562d7ed9cd0e9038d5bed46a945`.
+- Validation remains pending. The regression has been committed but has not been executed locally in this session; CI results must be inspected before claiming it passes.
