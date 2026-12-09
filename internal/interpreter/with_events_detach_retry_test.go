@@ -199,3 +199,58 @@ func TestDetachWithEventsDrainsCleanupPublishedByReentrantCallback(t *testing.T)
 			pending, active, retry)
 	}
 }
+
+func TestDetachWithEventsRetainsEarlierFailureAcrossLaterFieldReentrancy(t *testing.T) {
+	instance := &classInstance{
+		withEventsUnsubs: map[string][]func(){},
+		withEventsGeneration: map[string]uint64{"alpha": 3, "beta": 8},
+	}
+	alphaCalls := 0
+	betaCalls := 0
+	instance.withEventsUnsubs["alpha"] = []func(){
+		func() {
+			alphaCalls++
+			if alphaCalls == 1 {
+				panic(errors.New("temporary alpha unsubscribe failure"))
+			}
+		},
+	}
+	instance.withEventsUnsubs["beta"] = []func(){
+		func() {
+			betaCalls++
+			// This is deliberately later in the stable alpha/beta field order.
+			// The active detach pass has not published alpha's failure yet.
+			if err := instance.detachWithEvents(); err != nil {
+				t.Errorf("reentrant detach from beta unsubscribe: %v", err)
+			}
+		},
+	}
+
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("outer detach: %v", err)
+	}
+	if alphaCalls != 2 || betaCalls != 1 {
+		t.Fatalf("unsubscribe calls after reentrant pass: alpha=%d beta=%d, want 2/1",
+			alphaCalls, betaCalls)
+	}
+	instance.withEventsMu.Lock()
+	pending := 0
+	for _, callbacks := range instance.withEventsUnsubs {
+		pending += len(callbacks)
+	}
+	active := instance.withEventsDetachActive
+	retry := instance.withEventsDetachRetry
+	instance.withEventsMu.Unlock()
+	if pending != 0 || active || retry {
+		t.Fatalf("after reentrant retry: pending=%d active=%v retry=%v, want 0/false/false",
+			pending, active, retry)
+	}
+	instance.eventMu.RLock()
+	alphaGeneration := instance.withEventsGeneration["alpha"]
+	betaGeneration := instance.withEventsGeneration["beta"]
+	instance.eventMu.RUnlock()
+	if alphaGeneration != 4 || betaGeneration != 9 {
+		t.Fatalf("generations after reentrant retry: alpha=%d beta=%d, want 4/9",
+			alphaGeneration, betaGeneration)
+	}
+}
