@@ -1292,7 +1292,7 @@ func TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks(t *t
 		ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error {
 			order = append(order, "transaction-2")
 			return nil
-		})
+		}))
 		return nil
 	}))
 
