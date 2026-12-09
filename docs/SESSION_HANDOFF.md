@@ -1,3 +1,13 @@
+## P10 complete-signature Host argument preflight (2026-12-09)
+
+- Added `TestHostProcedurePreflightsAllArgumentsBeforeSamplingAnyByRefIdentity` in `internal/interpreter/host_procedure_byval_preflight_test.go`.
+- The signature deliberately places a valid ByRef argument before an invalid ByVal argument carrying a Host reference. The regression asserts the entire call is rejected with `ErrUnsupportedArgument` and that the earlier valid ByRef identity/lease/read callbacks are never invoked.
+- Commit: `e8adbd05`.
+- No push workflow run was returned for this commit at lookup time. Previous run `48199173045` failed both Linux and Windows jobs, but its log blobs were unavailable (BlobNotFound); the cause remains unknown. Do not claim tests pass.
+- Next: verify this test compiles/runs on a functioning runner, then expand the same preflight barrier to transaction identity and array metadata capabilities; after that resume ByRef alias write-back atomicity and compensation semantics.
+
+---
+
 ## P10 Host ByVal / ParamArray preflight expansion (2026-12-09)
 
 - Added explicit ByVal and ParamArray negative tests: a callback-instrumented Host reference must be rejected before identity, lease, or Read callbacks run.
