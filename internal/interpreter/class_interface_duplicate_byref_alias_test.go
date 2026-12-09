@@ -981,6 +981,73 @@ func (r *classLeaseHostArrayReference) AcquireArgumentLease() (func() error, err
 	}, nil
 }
 
+
+func TestHostClassByRefArraySharesMatchingLeaseAndVersionedDomain(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "MatchingLeaseArrayDomain", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Resize",
+				Parameters: []*ast.Parameter{
+					{Name: "values", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}}},
+					{Name: "mirror", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef, IsArray: true, Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}}},
+				},
+				Body: parseStatementsForContext("ReDim Preserve values(0 To 2)\nvalues(0) = values(0) + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New MatchingLeaseArrayDomain"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance := object.(*classInstance)
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(23)); err != nil { t.Fatal(err) }
+	versioned := &classVersionedHostArrayReference{
+		classHostArrayArgumentReference: &classHostArrayArgumentReference{
+			identity: "same-storage", value: array,
+			metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}},
+		},
+		version: "v1", transactionIdentity: "same-transaction",
+	}
+	lease := &classLeaseHostArrayReference{
+		classHostArrayArgumentReference: &classHostArrayArgumentReference{
+			identity: "same-storage", value: array,
+			metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}},
+		},
+		transactionIdentity: "same-transaction",
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("Resize", []HostCallArgument{
+		{Name: "values", Value: array.Clone(), Reference: versioned},
+		{Name: "mirror", Value: array.Clone(), Reference: lease},
+	})
+	if err != nil { t.Fatalf("invoke matching transaction domain: %v", err) }
+	if lease.acquires != 1 || lease.releases != 1 {
+		t.Fatalf("lease acquire/release = %d/%d, want 1/1", lease.acquires, lease.releases)
+	}
+	if versioned.casWrites != 1 || versioned.writes != 0 || versioned.reads != 0 {
+		t.Fatalf("versioned CAS/legacy callbacks = %d/%d/%d, want 1/0/0", versioned.casWrites, versioned.writes, versioned.reads)
+	}
+	if versioned.version != "v1-next" {
+		t.Fatalf("version = %q, want v1-next", versioned.version)
+	}
+	bounds, err := versioned.metadata.BoundsSnapshot()
+	if err != nil { t.Fatal(err) }
+	if len(bounds) != 1 || bounds[0].Lower != 0 || bounds[0].Upper != 2 {
+		t.Fatalf("committed bounds = %#v, want 0 To 2", bounds)
+	}
+	got, err := versioned.value.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if number, ok := got.Int64(); !ok || number != 24 {
+		t.Fatalf("committed element = %v, want 24", got)
+	}
+	if err := ctx.Close(); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(array); err != nil { t.Fatal(err) }
+}
+
 func TestHostClassByRefArrayRejectsMismatchedLeaseTransactionDomain(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	module := &ast.Module{
