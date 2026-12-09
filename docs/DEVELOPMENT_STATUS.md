@@ -19217,3 +19217,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `class_host_byref_writeback_lifecycle_test.go`: a deterministic blocking Host `Write` callback verifies disposal returns `ErrClassInstanceInvocationsInProgress` while write-back is active, preserves fields, and can be retried after the call completes.
 - Implementation: `bab86122a568be63708e1f160d56fa31917215f4`; regression test: `722ed22c7ef77a0b5427f3425a8b25f1dcf57559`; devlog: `e6d8a16a79c4177fcdf708e9318036f4bd77eaec`.
 - Validation remains pending: no local Go test execution was performed, and CI runner allocation must be checked before claiming test results.
+
+## 2026-12-09 — Host ByRef alias recovery acceptance gap
+
+- Reviewed the current staged-alias publication lifecycle, shared-identity recovery lease negotiation, retryable compensation API, and existing class invocation lifecycle tests.
+- Confirmed the remaining gap is end-to-end coverage through a real class Host invocation with duplicate ByRef parameters backed by distinct wrappers for one Host storage identity. Existing tests cover the lower-level behaviors, but do not by themselves prove the complete invocation → staged alias visibility → failed publication → retained compensation → public retry sequence.
+- Added the corresponding acceptance checklist to `docs/DEVELOPMENT_PLAN.md` in commit `40f75b8e545f76890b8a7061f39c4d004592bb2a`.
+- No runtime code or regression test was changed in this pass. The acceptance item remains open rather than being marked complete.
+- Validation remains unverified: recent Actions jobs did not expose runner steps/logs, and no local Go test execution is claimed.
