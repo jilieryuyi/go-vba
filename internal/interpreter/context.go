@@ -2181,7 +2181,10 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) (resultErr error)
 		return fmt.Errorf("module %s UDT declarations: %w", module.Name, err)
 	}
 
-	moduleVariables := NewChildEnvironment(c.projectEnvironment())
+	moduleVariables, err := NewChildEnvironmentChecked(c.projectEnvironment())
+	if err != nil {
+		return fmt.Errorf("create module %s Environment: %w", module.Name, err)
+	}
 	moduleCommitted := false
 	defer func() {
 		if moduleCommitted {
