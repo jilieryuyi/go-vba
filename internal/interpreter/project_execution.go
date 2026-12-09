@@ -374,10 +374,28 @@ func referencedClassIsExposed(module *ast.Module) bool {
 // interface contract is resolved in the declaring project's context, so
 // same-named interfaces in the consumer cannot change dispatch semantics.
 func (c *EvaluationContext) NewReferencedClassInterface(aliases []string, className, interfaceName string) (runtime.Variant, error) {
+	if c == nil || len(aliases) == 0 || strings.TrimSpace(className) == "" {
+		return runtime.Variant{}, fmt.Errorf("%w: referenced Class construction requires an alias path and class name", ErrUnsupportedStatement)
+	}
 	if strings.TrimSpace(interfaceName) == "" {
 		return runtime.Variant{}, fmt.Errorf("%w: referenced interface name is empty", ErrInvalidInterfaceImplementation)
 	}
-	created, err := c.NewReferencedClassInstance(aliases, className)
+	releaseCaller, err := c.beginExternalOperation()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer releaseCaller()
+	target, err := c.resolveReferencedProjectPath(aliases)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	releaseTarget, err := target.beginExternalOperation()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer releaseTarget()
+
+	created, err := newReferencedClassInstanceInTarget(target, className)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -386,10 +404,10 @@ func (c *EvaluationContext) NewReferencedClassInterface(aliases []string, classN
 		return runtime.Variant{}, err
 	}
 	instance, ok := object.(*classInstance)
-	if !ok || instance == nil || instance.class == nil || instance.context == nil {
+	if !ok || instance == nil || instance.class == nil || instance.context != target {
 		return runtime.Variant{}, fmt.Errorf("%w: referenced class factory returned %T", ErrInvalidInterfaceImplementation, object)
 	}
-	contract := instance.context.classes[normalizeIdentifier(interfaceName)]
+	contract := target.classes[normalizeIdentifier(interfaceName)]
 	if contract == nil || contract.module == nil || !referencedClassIsExposed(contract.module) {
 		return runtime.Variant{}, fmt.Errorf("%w: interface %s is not exposed by the declaring project", ErrMemberNotAccessible, interfaceName)
 	}
@@ -414,15 +432,26 @@ func (c *EvaluationContext) NewReferencedClassInstance(aliases []string, classNa
 	if c == nil || len(aliases) == 0 || strings.TrimSpace(className) == "" {
 		return runtime.Variant{}, fmt.Errorf("%w: referenced Class construction requires an alias path and class name", ErrUnsupportedStatement)
 	}
-	if err := c.ensureOpen(); err != nil {
+	releaseCaller, err := c.beginExternalOperation()
+	if err != nil {
 		return runtime.Variant{}, err
 	}
+	defer releaseCaller()
 	target, err := c.resolveReferencedProjectPath(aliases)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	if err := target.ensureOpen(); err != nil {
+	releaseTarget, err := target.beginExternalOperation()
+	if err != nil {
 		return runtime.Variant{}, err
+	}
+	defer releaseTarget()
+	return newReferencedClassInstanceInTarget(target, className)
+}
+
+func newReferencedClassInstanceInTarget(target *EvaluationContext, className string) (runtime.Variant, error) {
+	if target == nil || strings.TrimSpace(className) == "" {
+		return runtime.Variant{}, ErrUnknownProcedure
 	}
 	definition := target.classes[normalizeIdentifier(className)]
 	if definition == nil || definition.module == nil {
