@@ -216,3 +216,13 @@ func TestContextCloseRetainsClassAndDependentEnvironmentsUntilInvocationDrains(t
 		t.Fatal("Class instance retained fields or remained undisposed after context Close retry")
 	}
 }
+
+
+func TestRetainObjectReferenceRejectsAtomicallyClosedContext(t *testing.T) {
+	ctx := &EvaluationContext{}
+	ctx.closedState.Store(true)
+	instance := &classInstance{context: ctx}
+	if _, err := instance.RetainObjectReference(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("RetainObjectReference after context completion = %v, want ErrEvaluationContextClosed", err)
+	}
+}
