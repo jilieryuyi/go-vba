@@ -19085,8 +19085,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 ## 2026-12-09 continuation — concurrent ReleaseObject calls dispose one Class instance once
 
-- Added TestConcurrentReleaseObjectDisposesClassStaticResourcesOnce.
-- Starts 32 goroutines together against the same Class object reference and accepts only successful completion or ErrClassInstanceDisposalInProgress.
+- Added TestConcurrentClassInstanceDisposeCallsReleaseStaticResourcesOnce.
+- Starts 32 goroutines together against the same Class instance and accepts only successful completion or ErrClassInstanceDisposalInProgress.
 - Verifies the Static Host resource is closed exactly once and the Class instance reaches its disposed state with field and Static environments cleared.
 - Test commit: 8d866fe2b34aa280352eba95ee3a60679079a831.
 - Validation: committed test source has not been executed in this session; do not infer a passing test or race-detector result from the commit.
+
+
+- Follow-up correction: the concurrency test drives the instance-level disposal guard, not concurrent EvaluationContext.ReleaseObject calls, because EvaluationContext lifecycle APIs require serialized access.
+- Correction commit: 0ef15ff9610c4761b65c8c25f281d79dd5806129.
