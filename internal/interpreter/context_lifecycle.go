@@ -802,11 +802,14 @@ func (c *EvaluationContext) Close() error {
 	seen := make(map[*Environment]struct{})
 	failedEnvironments := make(map[*Environment]error)
 	blockedEnvironments := make(map[*Environment]struct{})
+	blockedEnvironmentReasons := make(map[*Environment][]string)
 	// A child Environment that failed to close still depends on every parent
-	// in its lexical chain. Preserve those parents for the next Close attempt.
-	blockEnvironmentAncestors := func(environment *Environment) {
+	// in its lexical chain. Preserve those parents and retain the child label
+	// so Close can explain why each ancestor was not released.
+	blockEnvironmentAncestors := func(environment *Environment, childLabel string) {
 		for parent := environment.parent; parent != nil; parent = parent.parent {
 			blockedEnvironments[parent] = struct{}{}
+			blockedEnvironmentReasons[parent] = append(blockedEnvironmentReasons[parent], childLabel)
 		}
 	}
 	closeEnvironment := func(label string, environment *Environment) error {
@@ -825,7 +828,7 @@ func (c *EvaluationContext) Close() error {
 		seen[environment] = struct{}{}
 		if err := c.closeTrackedEnvironment(environment); err != nil {
 			failedEnvironments[environment] = err
-			blockEnvironmentAncestors(environment)
+			blockEnvironmentAncestors(environment, "pending Static Environment")
 			return fmt.Errorf("%s: %w", label, err)
 		}
 		return nil
@@ -842,7 +845,7 @@ func (c *EvaluationContext) Close() error {
 			if environment != nil {
 				// The registry contains only entries not removed by a successful
 				// reset; therefore every non-nil entry is still pending.
-				blockEnvironmentAncestors(environment)
+				blockEnvironmentAncestors(environment, "procedure Static locals")
 			}
 		}
 	}
@@ -869,7 +872,7 @@ func (c *EvaluationContext) Close() error {
 				remaining := c.modules[remainingName]
 				if remaining != nil && remaining.variables != nil {
 					blockedEnvironments[remaining.variables] = struct{}{}
-					blockEnvironmentAncestors(remaining.variables)
+					blockEnvironmentAncestors(remaining.variables, "module "+remaining.module.Name+" variables")
 				}
 			}
 			break
@@ -894,7 +897,7 @@ func (c *EvaluationContext) Close() error {
 		for procedure, environment := range c.staticLocals {
 			if c.hasPendingCleanupObligations() {
 				for _, remaining := range c.staticLocals {
-					blockEnvironmentAncestors(remaining)
+					blockEnvironmentAncestors(remaining, "procedure Static locals")
 				}
 				break
 			}
@@ -915,13 +918,13 @@ func (c *EvaluationContext) Close() error {
 		for _, module := range c.modules {
 			if module != nil && module.variables != nil {
 				blockedEnvironments[module.variables] = struct{}{}
-				blockEnvironmentAncestors(module.variables)
+				blockEnvironmentAncestors(module.variables, "module "+module.module.Name+" variables")
 			}
 		}
 		for _, environment := range c.staticLocals {
 			blockEnvironmentAncestors(environment)
 		}
-		blockEnvironmentAncestors(c.Variables)
+		blockEnvironmentAncestors(c.Variables, "current variables")
 	}
 	if _, blocked := blockedEnvironments[root]; !blocked &&
 		(c.cleanupDependencies == nil || c.cleanupDependencies.PendingFor(cleanupOwnerEnvironment) == 0) &&
@@ -940,6 +943,29 @@ func (c *EvaluationContext) Close() error {
 				c.Variables = nil
 			}
 		}
+	}
+
+	// Report parent scopes retained because a child Environment failed or
+	// remains registered for retry. The child label makes the dependency
+	// actionable without exposing Environment pointers in public errors.
+	if len(blockedEnvironmentReasons) > 0 {
+		labels := make([]string, 0, len(blockedEnvironmentReasons))
+		for _, reasons := range blockedEnvironmentReasons {
+			for _, reason := range reasons {
+				labels = append(labels, reason)
+			}
+		}
+		sort.Strings(labels)
+		unique := labels[:0]
+		for _, label := range labels {
+			if len(unique) == 0 || unique[len(unique)-1] != label {
+				unique = append(unique, label)
+			}
+		}
+		result = errors.Join(result, fmt.Errorf(
+			"retained parent Environment scopes because child cleanup is pending: %s",
+			strings.Join(unique, ", "),
+		))
 	}
 
 	// A cleanup callback can transfer a new obligation while Close is
