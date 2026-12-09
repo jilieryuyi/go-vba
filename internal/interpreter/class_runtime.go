@@ -2821,6 +2821,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	if leaseErr != nil {
 		return runtime.Variant{}, updated, leaseErr
 	}
+	hostWritesCommitted := false
 	defer func() {
 		releaseErr := releaseLeases()
 		if releaseErr == nil {
@@ -2829,7 +2830,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		o.context.retainPendingHostLeaseCleanup(releaseLeases)
 		err = errors.Join(err, &HostArgumentLeaseReleaseError{
 			Cause: releaseErr,
-			WritesCommitted: false,
+			WritesCommitted: hostWritesCommitted,
 		})
 	}()
 
@@ -3158,6 +3159,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			return result, updated, fmt.Errorf("write ByRef argument %d: %w", group.inputIndex+1, writeErr)
 		}
 	}
+	hostWritesCommitted = true
 	// Publish the final parameter snapshots to the adapter in the original
 	// argument order. Aliased parameters intentionally expose the same value.
 	for parameterIndex, inputIndex := range positions {
