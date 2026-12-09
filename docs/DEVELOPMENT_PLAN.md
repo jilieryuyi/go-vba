@@ -7664,3 +7664,13 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [ ] Run the focused test, `go test ./...`, `go test -race ./...`, `go vet ./...`, and formatting on Go 1.23 Linux and Windows; require readable job steps/logs before marking validation complete.
 
 Implementation: `internal/interpreter/class_host_close_integration_test.go`, commit `fef10304` (test source and assertion correction commits `b60e92f`, `b6bfdfc`). GitHub Actions run `48304812725` failed both Go 1.23 jobs; GitHub returned `steps=null` and `logs_url=null`. No local Go toolchain execution is claimed. Keep validation open until actionable results are available.
+
+
+## 2026-12-09 — Class Host partial Lease acquisition rollback
+
+- [x] Add a Class Host integration regression where the first ByRef Lease is acquired, the next adapter returns both a partial release handle and an acquisition error, and re-entrant Close is requested during acquisition.
+- [x] Inject failure while rolling back the earlier acquired Lease; assert both acquisition and rollback causes remain discoverable and the exact failed cleanup closure is retained by EvaluationContext.
+- [x] Assert successful partial cleanup is not repeated, then retry Close and verify the retained Lease is released exactly once and class/context teardown completes.
+- [ ] Run focused tests, full Go 1.23 tests, race, vet, formatting, and Windows Native Automation; require readable CI job steps/logs.
+
+Implementation: `internal/interpreter/class_host_partial_acquire_test.go`, commits `38dce32`, `03f7018`, `b4b8006`. Validation is pending; no local Go toolchain result is claimed.
