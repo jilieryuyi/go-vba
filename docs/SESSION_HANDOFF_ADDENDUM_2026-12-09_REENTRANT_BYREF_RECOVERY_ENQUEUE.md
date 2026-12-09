@@ -53,3 +53,14 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - This is a regression test addition, not a production behavior change: the inspected constructor/registry snapshot behavior already supports the intended contract. The test has not yet been executed locally. GitHub did not return a workflow run for the test commit at lookup time, so CI status is pending/unavailable.
 - Remaining: add the complementary construction failure/cleanup ownership and Close-versus-ReleaseObject boundary tests, then run focused tests, full suite, race detector, vet, and inspect actual CI job logs.
 - Development plan updated in commit `d357478ed3127b902479e0d53eac668f930cabba`.
+
+
+## 2026-12-09 continuation — Close boundary for real constructed child
+
+- Updated `internal/interpreter/context_byref_recovery_real_construction_test.go` in commit `901ee473e44353c63bf81a9d28c4a7123f033d52`.
+- Removed an unverified test-only error identifier from the prior integration test; initialization mismatch now records an explicit local test error.
+- Added `TestContextCloseRetainsRealConstructedInstanceUntilByRefRecoveryCompletes`: construct a real class instance, attach a pending Host ByRef compensation, call Context.Close, assert the instance remains registered and the compensation remains queued, assert further class construction is rejected with `ErrEvaluationContextClosed`, retry the retained compensation while Context is closing, then Close successfully and assert the registry is empty.
+- This covers the Context.Close handoff boundary, including the critical rule that dependent class/environment resources cannot be torn down while ByRef restoration remains unresolved.
+- Development plan updated in commit `e20ef90cfa511e316648d9edc2d9efe5afd4f6a0`.
+- Verification remains outstanding: local Go execution is unavailable; no workflow run was returned for commit `901ee473e44353c63bf81a9d28c4a7123f033d52` at lookup time. Do not treat either regression as executed until CI provides logs.
+- Next: exercise the same ownership boundary through `ReleaseObject` and a Host callback that attempts child construction during `Class_Terminate`; then run focused Go 1.23 tests, full suite, race detector, and vet.
