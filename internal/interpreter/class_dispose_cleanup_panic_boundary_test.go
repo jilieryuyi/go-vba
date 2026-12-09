@@ -15,7 +15,7 @@ type directDisposePanicState struct {
 }
 
 type directDisposePanicObject struct {
-	state *directDisposePanicState
+	state  *directDisposePanicState
 	closed bool
 }
 
@@ -90,9 +90,8 @@ func TestReleaseObjectContainsCleanupPanicAndAllowsRetry(t *testing.T) {
 	}
 }
 
-
 type directDisposeErrorPanicState struct {
-	cause error
+	cause    error
 	attempts int
 }
 
