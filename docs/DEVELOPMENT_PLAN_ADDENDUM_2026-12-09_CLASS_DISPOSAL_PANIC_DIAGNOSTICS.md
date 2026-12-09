@@ -56,3 +56,14 @@ Regression coverage: `TestTemporaryArgumentCleanupRetryContainsPerCellPanic` inj
 Implementation commits: e804cd97252ff749ebcedc3499f299b4e798d615, c9d8e9840e140a120a7475f7898c1e633fa7eaf0. Test commit: 0eee9c2fcb872358a46474fb7dc25eddad492f9c.
 
 CI remains unavailable at runner initialization: the latest workflow run has runner_id=0 and no executed steps. No compile or test pass is claimed.
+
+
+## Follow-up: deterministic WithEvents teardown order
+
+`detachWithEvents` previously traversed the per-field unsubscribe map directly. Although each field preserved its own callback registration order, map iteration made cross-field adapter teardown order nondeterministic. The detach pass now snapshots and sorts field keys before invoking callbacks. This makes host-visible teardown ordering and joined diagnostic ordering reproducible while preserving callback order within each field and the existing failed-callback retry behavior.
+
+Regression coverage: `TestDetachWithEventsUsesDeterministicFieldOrder` verifies lexicographic field order and registration order within a field.
+
+Implementation commit: 67251221dddc76030b5dc676e6d0b2b40b99e157. Test commit: 24db6239a04bd2bae9eb194223d36be050f24bc9.
+
+CI remains unverified: the latest Actions runs have failed or queued without a runner being assigned; no Go test pass is claimed.
