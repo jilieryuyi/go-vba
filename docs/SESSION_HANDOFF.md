@@ -1,3 +1,14 @@
+## 2026-12-10 — Cross-Environment ByRef lifetime dependencies
+
+- Added an owner-side borrower registry protected by the existing Environment relationship mutex.
+- `BindReference` now registers the borrowing Environment while holding the owner's lifecycle read lease. Duplicate-name rejection occurs before registration, preventing leaked dependencies on failed binds.
+- Owner `Close` refuses teardown with `ErrEnvironmentCleanupPending` while any registered borrower has not completed teardown.
+- A borrower releases owner registrations only after its own Close has completed successfully. Failed/retryable cleanup therefore continues to keep borrowed cells alive.
+- Added regression tests for owner-close rejection, successful borrower-then-owner teardown, and duplicate-bind registration rollback.
+- Code commits: `48170b408398654df090966919b251fc656e9467`, `da9c69b7ecf4c33e19bd11688698e305f912ef5c`. Tests: `e9e51917dc4d5da476a63503853aa937c193b302`.
+- Remaining audit: alias registrations currently model Environment-level borrowing (one dependency per borrower/owner pair), not individual alias counts. This is sufficient while bindings are immutable until Environment.Close; any future unbind/rebind API must update the registry transactionally. Direct internal cell pointer retention outside BindReference also needs auditing.
+- CI validation pending; previous runs fail before producing runner steps/logs, so do not infer a code failure or a pass.
+
 ## 2026-12-10 — Variable-cell access serialization
 
 - Added `variable.accessMu sync.RWMutex` to separate cell-value safety from Environment lifetime safety.
