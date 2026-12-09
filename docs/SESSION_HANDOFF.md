@@ -4407,3 +4407,10 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - This change is diagnostic only; it does not alter cleanup ownership, retry order, or Close semantics.
 - Go tests, race tests, and gofmt have not been run in this environment. The latest push commit did not yet expose a workflow run.
 - Next: add deterministic Environment/Variable reentrant retry coverage that asserts the diagnostic remains stable while a detached batch is in a Host callback, then run focused lifecycle tests and the full suite on a functioning Go 1.23 Linux/Windows runner.
+
+
+### Follow-up: Host procedure entry now participates in Context operation admission
+- `invokePublicProcedureWithHostArgumentsContext` acquires the Context operation lease before touching Host argument identity/capability callbacks, staging, or write-back. This closes the pre-bind gap for the public Host ByRef procedure API.
+- `Close` seals external operation admission before inspecting mutable execution/call state, so an in-flight Host procedure is rejected by the lease count before Close reads its invocation flag. If Close preflight rejects because execution/reset is active, newly introduced admission sealing is rolled back; a Context already in retryable closing state remains sealed.
+- Commits: `994325b6f0e1ba07eee2b092295eecea218056b1`, `92fc276d9d2c9051b20b1bf35777647843f60416`, `0e3cd6f98876d17d2f7a3ec55c05056f6937bdf5`.
+- Direct class-member calls remain protected by class-instance invocation leases; ordinary interpreter execution remains subject to the documented single-threaded Context contract.
