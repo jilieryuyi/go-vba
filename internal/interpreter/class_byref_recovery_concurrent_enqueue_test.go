@@ -83,8 +83,8 @@ func TestTargetedByRefRecoveryPreservesConcurrentlyEnqueuedTask(t *testing.T) {
 func TestBatchByRefRecoveryPreservesTaskEnqueuedDuringActiveBatch(t *testing.T) {
 	first := &blockingTargetedRecoveryReference{
 		entered: make(chan struct{}),
-		resume: make(chan struct{}),
-		value: runtime.Long(90),
+		resume:  make(chan struct{}),
+		value:   runtime.Long(90),
 	}
 	later := &recordingByRefRecoveryReference{value: runtime.Long(80)}
 	instance := &classInstance{
