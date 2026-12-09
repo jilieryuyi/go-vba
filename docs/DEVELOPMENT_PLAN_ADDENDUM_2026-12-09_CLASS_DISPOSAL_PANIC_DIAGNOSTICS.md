@@ -45,3 +45,14 @@ The mixed-failure regression fixture now defines its own shared-state Automation
 Regression test commit: f2581e282cac13e783f63f8765a19454efbc6317.
 
 The current CI run still reports runner_id=0 with no steps for both Linux and Windows jobs. Compilation and test execution therefore remain unverified; do not interpret the Actions failure as a code-level test failure or as a passing test result.
+
+
+## Follow-up: per-cell temporary argument cleanup panic isolation
+
+A second detached-queue hazard was found in `retryTemporaryArgumentCleanup`: a panic from `runtime.CloseOwnedObjectReferences` or `cell.retryObjectCleanup` could escape the loop after the pending-argument batch had been detached, skipping sibling cells and bypassing the queue's normal failed-entry merge. Added `retryTemporaryArgumentCellSafely` to contain callback panics per cell and preserve the callback panic as `InterpreterCallbackPanicError`. Both immediate temporary-argument cleanup and deferred queue retries now use the same per-cell boundary. Failed cells are retained; successful siblings are not replayed; reentrant queue additions remain intact.
+
+Regression coverage: `TestTemporaryArgumentCleanupRetryContainsPerCellPanic` injects a one-shot Release panic, verifies the sibling is still released in the first pass, confirms only the failed cell remains queued, and verifies the second pass completes without repeating the sibling release.
+
+Implementation commits: e804cd97252ff749ebcedc3499f299b4e798d615, c9d8e9840e140a120a7475f7898c1e633fa7eaf0. Test commit: 0eee9c2fcb872358a46474fb7dc25eddad492f9c.
+
+CI remains unavailable at runner initialization: the latest workflow run has runner_id=0 and no executed steps. No compile or test pass is claimed.
