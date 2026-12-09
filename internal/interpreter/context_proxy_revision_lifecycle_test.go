@@ -374,11 +374,14 @@ func TestPublishStagedAliasGroupAdvancesEachRevisionExactlyOnce(t *testing.T) {
 	alias := context.attachProxyRevision(&variable{name: "alias", value: runtime.Long(1)})
 	writerBefore := writer.revisionCounter().Load()
 	aliasBefore := alias.revisionCounter().Load()
+	writer.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+		return publishStagedAliasGroup([]*variable{writer, alias}, writer, value)
+	}
 
-	// assignValue advances the writer before invoking its write callback.
-	writer.revisionCounter().Add(1)
-	if err := publishStagedAliasGroup([]*variable{writer, alias}, writer, runtime.Long(9)); err != nil {
-		t.Fatalf("publish staged alias group: %v", err)
+	// Exercise the real assignment path: assignValue advances the writer
+	// revision before the Host-style write callback publishes sibling aliases.
+	if err := writer.assignValue(runtime.Long(9), ast.LetAssignment); err != nil {
+		t.Fatalf("assign through Host-style alias callback: %v", err)
 	}
 
 	if got := writer.revisionCounter().Load(); got != writerBefore+1 {
@@ -391,6 +394,27 @@ func TestPublishStagedAliasGroupAdvancesEachRevisionExactlyOnce(t *testing.T) {
 		got, err := cell.value.Int64()
 		if err != nil || got != 9 {
 			t.Fatalf("%s snapshot = %d (err %v), want 9", name, got, err)
+		}
+	}
+
+	writerRevision := writer.revisionCounter().Load()
+	aliasRevision := alias.revisionCounter().Load()
+	if err := context.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	if err := publishStagedAliasGroup([]*variable{writer, alias}, writer, runtime.Long(11)); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("publish after Context.Close() = %v, want ErrEvaluationContextClosed", err)
+	}
+	if got := writer.revisionCounter().Load(); got != writerRevision {
+		t.Fatalf("closed-context publication advanced writer revision to %d, want %d", got, writerRevision)
+	}
+	if got := alias.revisionCounter().Load(); got != aliasRevision {
+		t.Fatalf("closed-context publication advanced alias revision to %d, want %d", got, aliasRevision)
+	}
+	for name, cell := range map[string]*variable{"writer": writer, "alias": alias} {
+		got, err := cell.value.Int64()
+		if err != nil || got != 9 {
+			t.Fatalf("closed-context publication changed %s snapshot to %d (err %v), want 9", name, got, err)
 		}
 	}
 }
