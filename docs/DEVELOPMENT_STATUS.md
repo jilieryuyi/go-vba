@@ -1,3 +1,10 @@
+## 2026-12-09 — Shared Host ByRef snapshot reuse
+
+- Fixed duplicate Host reads during staged alias-cell construction. The transaction now passes its previously captured value into the binding helper, so aliased parameters cannot observe a second, potentially inconsistent Host snapshot.
+- Added a regression asserting one read and one commit for two ByRef parameters sharing one Host storage identity, including sequential staged updates.
+- Commits: `44ba5e72`, `4abb6542`.
+- Tests have not been executed locally; CI result is pending.
+
 ## 2026-12-09 — Aliased ByRef recovery-lease release retry
 
 - Added an invocation-level regression where the first wrapper owns Host Read/Write and a later wrapper with the same explicit identity supplies the recovery lease.
