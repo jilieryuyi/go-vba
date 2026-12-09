@@ -50,3 +50,18 @@ Batch rollback no longer stores only module pointers and reconstructs their owne
 The late-failure rollback regression now begins with a pre-existing unrelated class. It verifies that the failed batch removes its own earlier publication while preserving the pre-existing class and both indexes, then verifies that the contract can be registered successfully afterward. This protects against future rollback code accidentally deleting unrelated entries.
 
 Validation remains pending because recent Actions runs fail before runner allocation; no test pass is claimed.
+
+
+## Cross-project class registry read synchronization
+
+The registry audit found additional readers outside the class registration implementation:
+
+- Implements resolution against a referenced project.
+- Referenced public interface projection.
+- Referenced class construction.
+
+These paths now synchronize reads of the target context's class-name index with classRegistrationMu. Local Implements resolution deliberately avoids relocking when the target is the same context, because the registration caller already owns that lock. Cross-project resolution locks only the target registry for the short map read and releases it before validation or callbacks.
+
+Added TestReferencedClassLookupSynchronizesWithRegistration, which races repeated referenced-class lookup/construction against publication and accepts the legitimate pre-publication not-found result while requiring successful lookup after publication.
+
+This change protects the registry map access; it does not hold the registry mutex across object construction, initialization, disposal, or host callbacks. CI validation is pending for the latest commit.
