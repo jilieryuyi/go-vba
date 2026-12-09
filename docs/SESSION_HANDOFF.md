@@ -1,3 +1,14 @@
+## P10 transaction cleanup diagnostic history (2026-12-09)
+
+- Added `EvaluationContext.HostTransactionCleanupErrors()`, which returns a defensive snapshot of every failed rejected-transaction cleanup batch observed during Close.
+- The history is intentionally diagnostic-only: it does not keep the cleanup queue pending, does not change retry ordering, and remains inspectable after a later retry succeeds and the context closes.
+- `Close` records the aggregated error from each failed transaction cleanup batch. Successful callbacks are not repeated, and old failures are retained in the diagnostic history.
+- Commits: `7f4f1732` (context storage), `b20ee3ba` (history API and recording), `0b73f446` (retry/history regression test).
+- CI verification is pending; no test pass is claimed.
+- Next: cover multiple independent failures in one batch and repeated failures from the same callback, then document the public API and error-retention semantics.
+
+---
+
 ## P10 partial-Begin Close retry after panic and subsequent error (2026-12-09)
 
 - Extended `TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics` to cover the full retained-handle sequence: the initial Close panics, the first context teardown retry returns a normal Close error, and the second retry succeeds.
