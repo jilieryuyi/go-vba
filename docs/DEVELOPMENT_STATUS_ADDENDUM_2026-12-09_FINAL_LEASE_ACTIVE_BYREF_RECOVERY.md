@@ -8,11 +8,11 @@ The regression test exercises the overlap between two independently retryable li
 
 1. A class instance has a retained Host ByRef compensation task.
 2. The compensation retry enters its Host reference `Write` callback and remains active.
-3. The final object-reference lease is closed while that callback is still running.
-4. The first lease close must return `ErrClassInstanceByRefRecoveryInProgress`, retain the lease as a retry handle, and leave the instance fields and one-shot `Class_Terminate` callback untouched.
-5. After the Host restore completes, retrying the same lease must dispose the instance, invoke `Class_Terminate` exactly once, and remain idempotent.
+3. Two independent object-reference leases are held; the non-final lease is closed while the callback is still running and must release normally without starting disposal.
+4. The final object-reference lease is then closed while that callback is still running. It must return `ErrClassInstanceByRefRecoveryInProgress`, retain the lease as a retry handle, and leave the instance fields and one-shot `Class_Terminate` callback untouched.
+5. After the Host restore completes, retrying the same final lease must dispose the instance, invoke `Class_Terminate` exactly once, and remain idempotent.
 
-The test also checks the committed reference decrement: the retry must not decrement the reference count twice.
+The test also checks the intermediate reference count, the committed final decrement, and that neither retry nor idempotent close decrements the count twice.
 
 ## Lifecycle invariant covered
 
