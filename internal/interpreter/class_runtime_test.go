@@ -5084,3 +5084,127 @@ func TestHostClassInvocationAggregatesMultipleLeaseReleaseFailures(t *testing.T)
 		t.Fatalf("pending cleanup tasks after retry = %d, want 0", len(ctx.pendingHostLeaseCleanup))
 	}
 }
+
+
+type contextCloseBlockingHostLeaseReference struct {
+	value        runtime.Variant
+	writeEntered chan struct{}
+	writeResume  chan struct{}
+	acquires     int
+	releases     int
+	held         int
+	writes       int
+}
+
+func (r *contextCloseBlockingHostLeaseReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *contextCloseBlockingHostLeaseReference) Write(value runtime.Variant) error {
+	if r.held != 1 {
+		return errors.New("Host ByRef write occurred without the invocation lease")
+	}
+	r.writes++
+	if r.writes == 1 {
+		close(r.writeEntered)
+		<-r.writeResume
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func (*contextCloseBlockingHostLeaseReference) ArgumentReferenceIdentity() string {
+	return "context-close-active-class-lease"
+}
+
+func (r *contextCloseBlockingHostLeaseReference) AcquireArgumentLease() (func() error, error) {
+	r.acquires++
+	r.held++
+	return func() error {
+		r.releases++
+		r.held--
+		return nil
+	}, nil
+}
+
+func TestEvaluationContextCloseRetainsClassDuringHostByRefLease(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	ctx := instance.context
+	reference := &contextCloseBlockingHostLeaseReference{
+		value:        runtime.Long(10),
+		writeEntered: make(chan struct{}),
+		writeResume:  make(chan struct{}),
+	}
+
+	type invocationResult struct {
+		value runtime.Variant
+		err   error
+	}
+	invocationDone := make(chan invocationResult, 1)
+	go func() {
+		value, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+			{Name: "first", Value: runtime.Long(10), Reference: reference},
+			{Name: "second", Value: runtime.Long(10), Reference: reference},
+		})
+		invocationDone <- invocationResult{value: value, err: err}
+	}()
+
+	select {
+	case <-reference.writeEntered:
+	case <-time.After(3 * time.Second):
+		close(reference.writeResume)
+		t.Fatal("class invocation did not reach Host ByRef write-back while holding its lease")
+	}
+	if reference.acquires != 1 || reference.held != 1 || reference.releases != 0 {
+		close(reference.writeResume)
+		t.Fatalf("lease state during blocked write: acquires=%d held=%d releases=%d; want 1/1/0",
+			reference.acquires, reference.held, reference.releases)
+	}
+
+	closeErr := ctx.Close()
+	if !errors.Is(closeErr, ErrClassInstanceCleanupPending) ||
+		!errors.Is(closeErr, ErrClassInstanceInvocationsInProgress) {
+		close(reference.writeResume)
+		t.Fatalf("Context.Close during Host ByRef write-back = %v, want cleanup-pending and active-invocation errors", closeErr)
+	}
+	if ctx.closed || !ctx.closing {
+		close(reference.writeResume)
+		t.Fatalf("context state during active Host lease: closed=%t closing=%t; want false/true", ctx.closed, ctx.closing)
+	}
+	instance.referenceMu.Lock()
+	active, disposed, fields := instance.activeInvocations, instance.disposed, instance.fields
+	instance.referenceMu.Unlock()
+	if active == 0 || disposed || fields == nil {
+		close(reference.writeResume)
+		t.Fatalf("class state during active Host lease: active=%d disposed=%t fields-nil=%t; want active>0 and live fields",
+			active, disposed, fields == nil)
+	}
+
+	close(reference.writeResume)
+	select {
+	case result := <-invocationDone:
+		if result.err != nil {
+			t.Fatalf("class invocation after Host write resumes: %v", result.err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("class invocation did not finish after Host write-back resumed")
+	}
+	if reference.held != 0 || reference.acquires != 1 || reference.releases != 1 || reference.writes != 1 {
+		t.Fatalf("Host lease completion: held=%d acquires=%d releases=%d writes=%d; want 0/1/1/1",
+			reference.held, reference.acquires, reference.releases, reference.writes)
+	}
+	instance.referenceMu.Lock()
+	active = instance.activeInvocations
+	instance.referenceMu.Unlock()
+	if active != 0 {
+		t.Fatalf("active invocation count after Host transaction = %d, want 0", active)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry after Host ByRef transaction: %v", err)
+	}
+	if !ctx.closed || ctx.closing || ctx.classInstanceCount() != 0 {
+		t.Fatalf("context after successful retry: closed=%t closing=%t instances=%d; want true/false/0",
+			ctx.closed, ctx.closing, ctx.classInstanceCount())
+	}
+}
