@@ -3003,7 +3003,11 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	// Bind and validate every argument before creating persistent procedure
 	// state. A rejected call must not allocate a Static-local environment or
 	// otherwise mutate the callee merely because binding was attempted.
-	frame := NewChildEnvironment(parentEnvironment)
+	// The final lexical parent is procedure Static storage, which is only
+	// resolved after argument binding succeeds. Keep the frame detached until
+	// then; attachToParent atomically installs both the lookup pointer and the
+	// parent's teardown ownership edge.
+	frame := NewEnvironment()
 	// Every activation owns its local cells and ByVal snapshots. ByRef aliases
 	// remain borrowed because Environment.Close only releases cells whose
 	// ownerEnvironment is this frame. A returned object is cloned into a
@@ -3489,7 +3493,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	// Reserve the shared project frame before creating persistent Static storage.
 	// If the coordinator rejects entry, the callee must remain untouched.
 	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
-	frame.parent = staticEnvironment
+	if err := frame.attachToParent(staticEnvironment); err != nil {
+		return runtime.Variant{}, fmt.Errorf("attach %s activation to Static Environment: %w", procedure.Name, err)
+	}
 	c.callStack = append(c.callStack, frameInfo)
 	c.Variables = frame
 	c.currentModule = moduleState
