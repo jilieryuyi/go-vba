@@ -4886,3 +4886,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - The final source lease is released through Set source = Nothing, not EvaluationContext.ReleaseObject (which is an explicit disposal API rather than a normal variable-reference decrement).
 - Correction commit: 31abf861; status note: f654ae8f.
 - CI run 48430287201 again failed before reporting any job steps; logs are unavailable (null logs URL). A rerun was requested. No source-level test failure or passing result can be inferred.
+
+## 2026-12-10 — two independent receivers and close-order permutations
+
+- Added `TestClassInstanceReferenceSurvivesTwoReceivingEnvironmentsInEitherCloseOrder` in `internal/interpreter/class_lifecycle_test.go`.
+- A source Context owns a VBA Class instance while two independent Environments each retain it. Subtests close left-first and right-first, asserting the reference count drops one at a time, the instance remains alive while any owner remains, and final source release runs `Class_Terminate` exactly once.
+- Code commit: `aadd3418`; status commit: `24596622`.
+- No local Go test/race/vet/gofmt result is claimed. Check CI diagnostics before considering the test verified.
+- Next: exercise object-variable replacement (old instance release and new instance retention), then inject retryable `Class_Terminate` cleanup failure while two receiver leases remain. Avoid asserting unsynchronized internal state in parallel tests; use deterministic lifecycle barriers where concurrency is involved.
