@@ -69,3 +69,34 @@ Continue the accessor audit beyond direct fields and array cells:
 - Review whether the Fields Environment needs a dedicated synchronized cell
   lookup API instead of direct access to its declaration map from the array
   resolver; preserve the single-admission lease invariant while doing so.
+
+
+## Follow-up — Optional argument binding admission
+
+A second lifecycle window was found during the host-entry audit. Class
+procedure Optional defaults are evaluated in a temporary class execution frame
+before `invokeBound` obtains the procedure's normal invocation lease. The
+binding helper previously switched `EvaluationContext.Variables` directly to
+the instance Fields Environment during this preparation phase. Disposal could
+therefore close that Environment while an Optional default expression was
+being evaluated.
+
+`bindOptionalClassProcedureArgument` now obtains its own short-lived
+invocation lease before snapshotting Fields through `fieldsEnvironment()`.
+The lease remains held through Optional default binding and is released on
+every return path. The subsequent procedure execution still obtains its
+ordinary independent lease; no lease is transferred or double-released.
+
+A regression test, `TestOptionalClassArgumentBindingRejectsDisposalAdmission`,
+models disposal winning admission and verifies that Optional binding returns
+`ErrObjectDisposed` before it switches the caller frame.
+
+Commits:
+
+- `d095b1cc13d8f8c460a4785a5bece0be8538f32a` — lease class scope during Optional binding.
+- `68853b321ba4dbb4e6273fc557664efdc850af06` — add regression test.
+- `807337f6114a50339c56732eff9029dbcea6827e` — keep test assertions limited to comparable state.
+
+Validation: the workflow lookup for the latest test commit returned no run.
+No passing CI result is available yet; run `gofmt`, `go test ./...`, and
+`go test -race ./...` on a functioning Go runner.
