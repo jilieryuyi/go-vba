@@ -7375,3 +7375,4 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Extend child lifecycle tests to concurrent close attempts on sibling scopes, holding both cleanup callbacks open while parent teardown is attempted.
 
 - [x] Reject ByRef alias binding when the target cell's declaring Environment has expired, and reject mutation of a closing/closed alias Environment.
+- [x] Verify ByRef binding fails promptly when the destination scope has an active dispatch lease or the target owner is in exclusive teardown.
