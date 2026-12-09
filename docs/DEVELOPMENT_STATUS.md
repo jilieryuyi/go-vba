@@ -1,3 +1,10 @@
+## 2026-12-10 — Persistent l-value snapshot ownership
+
+- Persistent ByRef/property l-value snapshots are now cloned with the active Environment's ObjectReferenceOwnerToken, rather than using the context-wide unowned clone path. Their release remains attached to the Environment's indexed-l-value cleanup queue, so owner accounting and retryable release obligations now describe the same lifetime.
+- The Environment-aware clone boundary converts Host AddRef panics into interpreter callback errors and transfers failed clone-transaction cleanup handles to the Environment.
+- Added regression coverage for successful Environment drain and failed-then-retried release of an owner-aware l-value snapshot.
+- Local Go tests were not run in this environment; CI must confirm compilation and behavior.
+
 ## 2026-12-10 — Zero-value Owner Token safety
 
 - Added a concurrent zero-value initialization regression: many goroutines call Done and CloseAdmission simultaneously, and all observers must receive the same non-nil completion channel, closed exactly once after admission closes.
