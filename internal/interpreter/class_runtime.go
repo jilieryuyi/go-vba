@@ -2774,6 +2774,62 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		arrayRequests = append(arrayRequests, hostArrayMetadataRequest{inputIndex: inputIndex, parameter: parameter, reference: arrayReference})
 	}
+	// Class-member Host calls use the same per-location lease boundary as
+	// ordinary Host procedures. Negotiate the lease and versioned-array
+	// capabilities independently across aliases, but require both wrappers
+	// to identify the same concrete transaction domain before combining them.
+	leaseRequests := make([]hostArgumentLeaseRequest, 0, len(supplied))
+	leaseProviderByIdentity := make(map[hostArgumentStorageIdentity]runtime.ArgumentReference)
+	versionedProviderByIdentity := make(map[hostArgumentStorageIdentity]runtime.VersionedArrayArgumentReference)
+	for parameterIndex, inputIndex := range positions {
+		if inputIndex < 0 || parameterIndex >= len(parameters) || inputIndex >= len(supplied) {
+			continue
+		}
+		parameter := parameters[parameterIndex]
+		reference := supplied[inputIndex].Reference
+		if parameter == nil || parameter.Passing != ast.ByRef || isNilHostArgumentReference(reference) ||
+			supplied[inputIndex].Value.Kind() == runtime.MissingKind {
+			continue
+		}
+		key := referenceKeyByParameter[parameterIndex]
+		leaseRequests = append(leaseRequests, hostArgumentLeaseRequest{key: fmt.Sprintf("%d:%d:%s", key.kind, key.position, key.identity), reference: reference})
+		if _, exists := leaseProviderByIdentity[key]; !exists {
+			if _, ok := reference.(runtime.ArgumentReferenceLease); ok {
+				leaseProviderByIdentity[key] = reference
+			}
+		}
+		if _, exists := versionedProviderByIdentity[key]; !exists {
+			if versioned, ok := reference.(runtime.VersionedArrayArgumentReference); ok && versioned != nil {
+				versionedProviderByIdentity[key] = versioned
+			}
+		}
+	}
+	for key, leaseProvider := range leaseProviderByIdentity {
+		versionedProvider := versionedProviderByIdentity[key]
+		if versionedProvider == nil {
+			continue
+		}
+		matches, matchErr := hostArgumentTransactionIdentitiesMatch(leaseProvider, versionedProvider)
+		if matchErr != nil {
+			return runtime.Variant{}, updated, fmt.Errorf("validate Host array transaction domain: %w", matchErr)
+		}
+		if !matches {
+			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef lease and versioned array wrappers do not share a declared transaction identity", ErrUnsupportedArgument)
+		}
+	}
+	releaseLeases, leaseErr := acquireHostArgumentLeases(leaseRequests)
+	if leaseErr != nil {
+		if releaseLeases != nil {
+			o.context.retainPendingHostLeaseCleanup(releaseLeases)
+		}
+		return runtime.Variant{}, updated, leaseErr
+	}
+	defer func() {
+		if releaseErr := releaseLeases(); releaseErr != nil {
+			o.context.retainPendingHostLeaseCleanup(releaseLeases)
+		}
+	}()
+
 	arrayIdentities := make(map[int]string, len(arrayRequests))
 	for _, request := range arrayRequests {
 		for parameterIndex, inputIndex := range positions {
