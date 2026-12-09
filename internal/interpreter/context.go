@@ -2342,65 +2342,11 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 	if moduleState == nil {
 		return fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
 	}
-	keys := make([]string, 0, len(moduleState.staticLocals))
-	for key := range moduleState.staticLocals {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	seen := make(map[*Environment]error)
-	var cleanupErr error
-	handoffPending := false
-	for _, key := range keys {
-		if c.hasPendingCleanupObligations() {
-			handoffPending = true
-			break
-		}
-		environment, exists := moduleState.staticLocals[key]
-		if !exists {
-			continue
-		}
-		if environment == nil {
-			delete(moduleState.staticLocals, key)
-			continue
-		}
-		if previousErr, visited := seen[environment]; visited {
-			if previousErr == nil {
-				c.removeStaticEnvironmentAliases(environment)
-			}
-			// A failed shared Environment has already contributed its error
-			// on the first visit. Keep its aliases for retry without duplicating
-			// the same cleanup failure for each additional alias.
-			continue
-		}
-		err := c.closeTrackedEnvironment(environment)
-		seen[environment] = err
-		if err != nil {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, err))
-			if c.hasPendingCleanupObligations() {
-				handoffPending = true
-				break
-			}
-			continue
-		}
-		c.removeStaticEnvironmentAliases(environment)
-		if c.hasPendingCleanupObligations() {
-			handoffPending = true
-			break
-		}
-	}
-	if len(moduleState.staticLocals) > 0 {
-		cleanupErr = errors.Join(cleanupErr, ErrModuleStaticCleanupPending)
-	}
-	if handoffPending {
-		cleanupErr = errors.Join(cleanupErr, ErrHostCleanupPending)
-	}
-	return cleanupErr
+	return c.resetModuleStaticEnvironmentEntries([]string{normalizeIdentifier(moduleName)}, false)
 }
 
 // ResetAllModuleStaticLocals releases procedure Static storage for every
-// registered standard module. Cleanup order is stable across runs. If multiple
-// procedure entries share one Environment, it is closed once per reset pass;
-// every alias is retained on failure and removed together on success.
+// registered standard module. Cleanup order is stable across runs.
 func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 	if err := c.beginModuleStaticReset(); err != nil {
 		return err
@@ -2414,9 +2360,19 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 		moduleNames = append(moduleNames, name)
 	}
 	sort.Strings(moduleNames)
+	return c.resetModuleStaticEnvironmentEntries(moduleNames, true)
+}
+
+// resetModuleStaticEnvironmentEntries is the shared Static cleanup coordinator
+// for module-scoped reset and context-wide reset. An Environment is one cleanup
+// obligation even when it has several procedure or module aliases. Failed
+// obligations retain all aliases for a later retry; successful obligations
+// remove all aliases atomically from the registries.
+func (c *EvaluationContext) resetModuleStaticEnvironmentEntries(moduleNames []string, allModules bool) error {
 	seen := make(map[*Environment]error)
 	var cleanupErr error
 	handoffPending := false
+
 	for _, moduleName := range moduleNames {
 		moduleState := c.modules[moduleName]
 		if moduleState == nil {
@@ -2427,7 +2383,12 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 			keys = append(keys, key)
 		}
 		sort.Strings(keys)
+
 		for _, key := range keys {
+			if c.hasPendingCleanupObligations() {
+				handoffPending = true
+				break
+			}
 			environment, exists := moduleState.staticLocals[key]
 			if !exists {
 				continue
@@ -2445,6 +2406,7 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 				// the same cleanup failure for each additional alias.
 				continue
 			}
+
 			err := c.closeTrackedEnvironment(environment)
 			seen[environment] = err
 			if err != nil {
@@ -2455,10 +2417,10 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 				}
 				continue
 			}
+
 			c.removeStaticEnvironmentAliases(environment)
-			// A Release callback can transfer a new Host/frame/Variant cleanup
-			// obligation to the context. Stop resetting further Static scopes;
-			// they may be required by that newly handed-off work.
+			// Release callbacks can hand new cleanup obligations to the context.
+			// Stop before closing further scopes that those obligations may need.
 			if c.hasPendingCleanupObligations() {
 				handoffPending = true
 				break
@@ -2468,7 +2430,12 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 			break
 		}
 	}
-	if c.hasRegisteredModuleStaticLocals() {
+
+	if allModules {
+		if c.hasRegisteredModuleStaticLocals() {
+			cleanupErr = errors.Join(cleanupErr, ErrModuleStaticCleanupPending)
+		}
+	} else if len(c.modules[moduleNames[0]].staticLocals) > 0 {
 		cleanupErr = errors.Join(cleanupErr, ErrModuleStaticCleanupPending)
 	}
 	if handoffPending {
