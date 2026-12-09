@@ -46,3 +46,6 @@ A race existed when a rollback callback failed after `detachWithEvents` had alre
 - Test fixture correction: `f5386fa52fcc02dce162dc3019459bb5da6e8668`
 
 Validation remains pending: no local Go test execution is available in this turn. Existing CI runs have reported failures without exposing job steps or logs, so their cause remains unknown.
+
+- Added a barrier-controlled concurrent regression, `TestConcurrentRollbackAfterDetachSnapshotDoesNotStrandCleanup`: detach pauses inside an already-snapshotted adapter callback while a second goroutine publishes a failed rollback obligation. The rollback path must trigger a second detach pass, retry the obligation, and leave no retained callbacks.
+- Concurrent regression commit: `39b29b7d0e51a154408dd2965deecdcfc6ccd684`.
