@@ -73,6 +73,10 @@ func TestAutomationOwnedReferenceReadRetainsOwnerWhenRollbackFinalReleaseFails(t
 	if err := tx.Rollback(); err != nil {
 		t.Fatalf("Rollback with active Read pin: %v", err)
 	}
+	state, cleanupComplete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || cleanupComplete {
+		t.Fatalf("lifecycle while Read is in flight = (%s, %v), want (rolled_back, false)", state, cleanupComplete)
+	}
 	close(release)
 	select {
 	case err := <-readDone:
@@ -91,6 +95,10 @@ func TestAutomationOwnedReferenceReadRetainsOwnerWhenRollbackFinalReleaseFails(t
 	if !retained { t.Fatal("transaction did not retain the pinned snapshot owner") }
 	if err := tx.RetryCleanup(); err != nil {
 		t.Fatalf("RetryCleanup: %v", err)
+	}
+	state, cleanupComplete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || !cleanupComplete {
+		t.Fatalf("lifecycle after Read cleanup retry = (%s, %v), want (rolled_back, true)", state, cleanupComplete)
 	}
 	tx.mu.Lock()
 	pending = len(tx.pending)
