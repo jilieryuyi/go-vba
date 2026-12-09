@@ -4073,3 +4073,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Verified the intended behavior asserted by the test: re-entrant disposal sees `ErrClassInstanceDisposalInProgress` during the commit, and explicit disposal retry succeeds after the commit window closes.
 - Actions run `48303863260` failed both Go 1.23 jobs. The job API returned no steps and no log URLs; cause remains unknown. Retried failed jobs; run was queued when checked. No local Go test execution is claimed.
 - Next implementation: join Class Host ByRef invocation lease lifetime, Host argument lease ownership, writeback/cleanup handoff, and `EvaluationContext.Close` retry in one deterministic integration test. Keep lifecycle API serialization constraints explicit.
+
+
+## 2026-12-09 — Class Host invocation Close / Host lease cleanup retry integration
+
+- New test: `internal/interpreter/class_host_close_integration_test.go`, `TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry`.
+- Scenario: Host ByRef Read callback calls `ctx.Close()` during a live class invocation. Close returns both `ErrClassInstanceCleanupPending` and `ErrClassInstanceInvocationsInProgress`; the context remains `closing=true, closed=false` and the instance stays alive. VBA then commits the ByRef writeback. Host lease release fails once and its exact callback is retained in `pendingHostLeaseCleanup`. A later Close retries the release, drains the queue, disposes the class, and finishes context teardown.
+- Commits: `b60e92f`, `b6bfdfc`, `fef1030`. Latest tested commit `fef10304c1f914ee075fe8d7a750374708f8456f`.
+- Actions run `48304812725` failed both jobs with `steps=null`, `logs_url=null`; no actionable diagnostic is available. No local Go test, race, vet, or gofmt result is claimed.
+- Next: solve CI runner observability / execute with a real Go 1.23 toolchain. Then extend coverage to partial Host lease acquisition failure and acquisition rollback with the class invocation lease still active. Keep all lifecycle APIs serialized as documented.
