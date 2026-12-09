@@ -829,8 +829,15 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
-			tx.reserveCleanupOrder(owners)
-			cleanupErr := tx.closeOwners(owners)
+			// A failed clone may leave a partial-clone cleanup scope. It was
+			// acquired after every successfully cloned candidate in this batch,
+			// so drain both obligation classes through the shared sequence rather
+			// than closing owners separately and postponing the clone rollback.
+			tx.mu.Lock()
+			tx.reserveCleanupOrderLocked(owners)
+			tx.mergePendingLocked(owners)
+			tx.mu.Unlock()
+			_, cleanupErr := tx.RetryCleanupStatus()
 			return errors.Join(fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err), cleanupErr)
 		}
 		tx.mu.Lock()
