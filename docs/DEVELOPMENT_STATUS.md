@@ -19138,3 +19138,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commits: 253b6dc358bbcc02e21eaac630116070d003e17c and 1dec001a7961cc00d342f0217f6679b706b44480.
 - Devlog commit: 2f9064e090a6b4fb3443b2abb083dfe91729d417.
 - Validation remains pending because GitHub Actions fails before runner allocation; no Go test or race-detector pass is claimed.
+
+
+### Follow-up — scoped termination invocation admission
+
+- Tightened the active-call barrier: the `terminating` state alone no longer grants invocation admission. Only the disposal path can pass the explicit internal termination permit to `invokeBoundWithTerminationPermit`.
+- Ordinary invocation attempts remain rejected while disposal is active, including during the Class_Terminate callback window.
+- Regression test updated to assert both rejection of ordinary calls and acceptance of the explicit termination permit.
+- Commits: `161dd4d31924e7ef7a779f8f752f1fe497d2aa79` (implementation), `6ba42f82dde7404bf360939dafd08870e3e08e6a` (test), `05f743b547e19634606ebb3800b90e2a882c3335` (devlog).
