@@ -132,3 +132,11 @@ Fixed diagnostic event sequence wraparound in commit `04a22e20`. `CleanupDepende
 Added `TestCleanupDependencyEventSequenceSaturatesWithoutWrapping` in commit `51ef7024`. It places the event sequence immediately before `MaxUint64`, verifies the final representable event is retained, then completes the token and verifies ownership reaches zero while event history remains stable and the registry validates.
 
 This is a defensive diagnostic-integrity fix; it does not change cleanup ordering or token ownership semantics. Tests, race detection, vet, and CI have not been run in this environment.
+
+## Atomic detachment of completed Environment cleanup tokens
+
+Fixed a handoff race in commit `be0b3e65`. Previously `closeTrackedEnvironmentAs` completed the token first and only afterward acquired `Environment.cleanupTokenMu` to clear the Environment's token/registry pointers. A concurrent caller entering `ensureEnvironmentCleanupToken` could observe the completed token during that gap and treat it as a live ownership attachment, producing a spurious owner-mismatch failure.
+
+Token completion and pointer detachment now happen together under `cleanupTokenMu`, the same lock used by token attachment. Added `TestEvaluationContextSuccessfulEnvironmentCloseDetachesCompletedToken` in commit `9c4ff338` to assert successful close leaves no stale token attachment and no pending registry obligations.
+
+The change narrows the critical section to local registry bookkeeping; it does not invoke Host callbacks while holding `cleanupTokenMu`. Tests, race detection, vet, and CI have not been run in this environment.
