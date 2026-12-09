@@ -142,8 +142,8 @@ func TestCloneOwnedObjectReferencesForRollsBackLeaseWhenAdmissionClosesDuringRet
 	}()
 
 	<-owner.entered
-	if pending := token.CloseAdmission(); pending != 0 {
-		t.Fatalf("CloseAdmission while retain callback is blocked = %d, want 0", pending)
+	if pending := token.CloseAdmission(); pending != 1 {
+		t.Fatalf("CloseAdmission while retain callback is blocked = %d, want 1 in-flight acquisition", pending)
 	}
 	close(owner.resume)
 
