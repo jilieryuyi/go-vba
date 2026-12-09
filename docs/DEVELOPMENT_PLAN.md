@@ -1,3 +1,10 @@
+## 2026-12-10 — Exact caller object identity after Class panic
+
+- Extended `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` with a second live Class instance as the caller's `currentObject` sentinel.
+- After the nested member panic, the test now resolves the restored object and compares its identity with the exact original sentinel. This closes the previous gap where checking only `Variant.Kind()` could accept restoration of the wrong object.
+- The sentinel reference is explicitly released after restoring the test's original `currentObject`.
+- Test execution remains unverified; no successful local or CI result is claimed.
+
 - [x] Verify Class panic unwinding restores a non-empty outer project invocation, Static-local scope, procedure-static flag, Execute depth, call depth, and caller error stack.
 - [x] Extend Class invocation panic-unwind coverage to assert restoration of Static-local state, project-frame ancestry, call depth, Execute depth, and the complete caller error-frame stack.
 - [x] Validate that every frame in a requested error lineage is still active before exposing it as a VBA call stack.
