@@ -238,6 +238,12 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	key := normalizeIdentifier(fieldName)
 	o.withEventsMu.Lock()
 	defer o.withEventsMu.Unlock()
+	// A setter can pass its outer ensureAlive check and then wait behind
+	// another WithEvents rebind. Revalidate after acquiring the serialization
+	// lock so a queued rebind cannot start after disposal has begun.
+	if err := o.ensureAlive(); err != nil {
+		return err
+	}
 	o.eventMu.RLock()
 	if o.eventClosed {
 		o.eventMu.RUnlock()
