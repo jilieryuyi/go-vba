@@ -7457,3 +7457,12 @@ The current implementation has staged alias snapshots, identity-based grouping, 
 
 Validation boundary: recent Actions failures have exposed no runner steps or actionable logs. Until a runner executes these checks successfully, this workstream remains implemented-but-unverified; no atomicity or race-safety claim is made for arbitrary Host adapters.
 
+
+
+## 2026-12-09 — Cleanup error formatter panic containment
+
+- [x] Recover panics from Host-supplied `error.Error()` while producing the stable cleanup diagnostic fallback.
+- [x] Reuse the existing regression that verifies token retention, event recording, invariant validity, and successful completion after formatter panic.
+- [ ] Run focused cleanup dependency tests and `go test -race`.
+- [ ] Obtain actionable Go 1.23 Linux/Windows results for `gofmt`, `go test ./...`, and `go vet ./...`.
+- [ ] Audit other cleanup/error formatting panic boundaries for deferred handlers that fail to call `recover()`.
