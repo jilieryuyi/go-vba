@@ -773,3 +773,67 @@ func TestSharedStaticEnvironmentFailureRetainsAliasesAcrossModules(t *testing.T)
 		t.Fatalf("successful shared release was repeated: attempts=%d", object.attempts)
 	}
 }
+
+
+// TestDuplicateModuleRegistrationPreservesExistingStaticOwnership verifies
+// that a rejected same-name registration cannot replace the live module
+// runtime or orphan its procedure Static Environment.
+func TestDuplicateModuleRegistrationPreservesExistingStaticOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	original := &ast.Module{
+		Name: "StableModule",
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "OriginalWorker"},
+		},
+	}
+	if err := ctx.RegisterModule(original); err != nil {
+		t.Fatalf("register original module: %v", err)
+	}
+	moduleState := ctx.modules["stablemodule"]
+	if moduleState == nil {
+		t.Fatal("original module runtime was not registered")
+	}
+	procedure := moduleState.procedures["originalworker"]
+	if procedure == nil {
+		t.Fatal("original procedure was not registered")
+	}
+
+	object := &phaseReentrantCloseObject{}
+	staticEnvironment := NewChildEnvironment(moduleState.variables)
+	if err := staticEnvironment.Declare("owned", runtime.ObjectValue(object), false); err != nil {
+		t.Fatal(err)
+	}
+	moduleState.staticLocals = map[string]*Environment{"originalworker": staticEnvironment}
+
+	replacement := &ast.Module{
+		Name: "STABLEMODULE",
+			Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "ReplacementWorker"},
+		},
+	}
+	if err := ctx.RegisterModule(replacement); !errors.Is(err, ErrDuplicateProcedure) {
+		t.Fatalf("duplicate registration error = %v, want ErrDuplicateProcedure", err)
+	}
+	if ctx.modules["stablemodule"] != moduleState {
+		t.Fatal("duplicate registration replaced the original module runtime")
+	}
+	if moduleState.procedures["originalworker"] != procedure {
+		t.Fatal("duplicate registration changed the original procedure registry")
+	}
+	if _, exists := moduleState.procedures["replacementworker"]; exists {
+		t.Fatal("rejected replacement procedure was published")
+	}
+	if moduleState.staticLocals["originalworker"] != staticEnvironment {
+		t.Fatal("duplicate registration orphaned the original Static Environment")
+	}
+	if object.attempts != 0 || object.closed {
+		t.Fatalf("duplicate registration unexpectedly released Static object: attempts=%d closed=%v", object.attempts, object.closed)
+	}
+
+	if err := ctx.ResetModuleStaticLocals("StableModule"); err != nil {
+		t.Fatalf("reset original module Static storage: %v", err)
+	}
+	if object.attempts != 1 || !object.closed {
+		t.Fatalf("original Static object attempts=%d closed=%v, want 1/true", object.attempts, object.closed)
+	}
+}
