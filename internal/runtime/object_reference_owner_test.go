@@ -21,9 +21,6 @@ type ownerTokenTestLease struct {
 
 func (owner *ownerTokenTestOwner) RetainObjectReferenceFor(token *ObjectReferenceOwnerToken) (ObjectReferenceLease, error) {
 	owner.state.retains++
-	if closed, _ := token.Status(); closed {
-		return nil, ErrObjectReferenceOwnerClosed
-	}
 	return &ownerTokenTestLease{state: owner.state}, nil
 }
 
@@ -60,8 +57,8 @@ func TestCloneOwnedObjectReferencesForTracksOwnerLeases(t *testing.T) {
 	if closed, active := token.Status(); !closed || active != 0 {
 		t.Fatalf("final token status = (closed %v, active %d), want (true, 0)", closed, active)
 	}
-	if state.retains != 2 || state.closes != 1 {
-		t.Fatalf("retain/close calls = %d/%d, want 2/1", state.retains, state.closes)
+	if state.retains != 2 || state.closes != 2 {
+		t.Fatalf("retain/close calls = %d/%d, want 2/2 (the rejected acquisition must roll back)", state.retains, state.closes)
 	}
 }
 
