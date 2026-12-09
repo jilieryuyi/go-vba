@@ -2862,6 +2862,13 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			if snapshotErr := validateHostArrayReadSnapshot(parameter, current, metadata); snapshotErr != nil {
 				return runtime.Variant{}, updated, snapshotErr
 			}
+			if arraySnapshot, versioned := arrayVersionSnapshots[key]; versioned && arraySnapshot.reference != nil {
+				// The versioned read is the authoritative value/metadata pair;
+				// ensure this parameter declaration also accepts that snapshot.
+				if metadataErr := o.context.validateHostArrayArgumentMetadata(parameter, arraySnapshot.metadata); metadataErr != nil {
+					return runtime.Variant{}, updated, metadataErr
+				}
+			}
 		}
 		referenceSnapshots[parameterIndex] = current.Clone()
 		hasReferenceSnapshot[parameterIndex] = true
@@ -3005,7 +3012,18 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		if writeErr != nil {
 			rollbackErrors := make([]error, 0)
 			pending := make([]*hostByRefRecovery, 0)
-			for j := i; j >= 0; j-- {
+			lastRollback := i
+			if group.arrayVersioned != nil {
+				// CompareAndWriteArray is failure-atomic. A failed CAS must
+				// never be followed by a blind Write or a CAS using a stale
+				// token against the conflicting location.
+				lastRollback--
+				var adapterPanic *HostArgumentAdapterPanicError
+				if errors.Is(writeErr, runtime.ErrHostArrayVersionTokenInvalid) || errors.As(writeErr, &adapterPanic) {
+					rollbackErrors = append(rollbackErrors, fmt.Errorf("cannot safely compensate versioned array argument %d after an unknown commit outcome: %w", group.inputIndex+1, writeErr))
+				}
+			}
+			for j := lastRollback; j >= 0; j-- {
 				target := stagedWrites[j]
 				var restoreErr error
 				if target.arrayVersioned != nil {
@@ -3022,6 +3040,11 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				}
 				if restoreErr != nil {
 					rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", target.inputIndex+1, restoreErr))
+					if target.arrayVersioned != nil {
+						// The generic recovery queue only stores scalar values
+						// and cannot safely restore array declaration metadata.
+						continue
+					}
 					item := &hostByRefRecovery{
 						argumentIndex: target.inputIndex+1,
 						reference: target.reference,
