@@ -1,3 +1,10 @@
+## 2026-12-09 — Lease release callback panic coverage
+
+- [x] Audit the common Lease release loop and confirm callback panics are normalized and aggregated instead of escaping the cleanup loop.
+- [x] Add Class Member regression coverage for a release callback panic followed by successful retry through EvaluationContext.Close.
+- [ ] Obtain actionable CI logs or run Go 1.23 tests locally.
+- [ ] Next: mirror the combined VBA-error + Lease-release-failure and panic + Lease-release-failure regression cases in Host Procedure where missing, then compare the two invocation cleanup defers for safe extraction.
+
 ## 2026-12-09 — Class Member panic/error cleanup parity
 
 - [x] Preserve both panic payload and Lease release failure when Class Member cleanup fails during panic unwinding.
