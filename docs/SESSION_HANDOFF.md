@@ -1,3 +1,14 @@
+## P10 Typed identity key correction in ByRef alias staging (2026-12-09)
+
+- Inspected `invokeNamedProcedure` while advancing shared Host ByRef storage consistency.
+- Found the staged alias-group map declared as `map[string]*stagedReferenceGroup` while the lookup key is `hostArgumentStorageIdentity` (a struct containing the identity namespace, position, and adapter identity). This key/type mismatch prevents the package from compiling.
+- Corrected the map to `map[hostArgumentStorageIdentity]*stagedReferenceGroup`, preserving the intended separation between adapter identities and positional fallbacks.
+- Commit: `f18de9156f905fc00536c1f223bea1040a9f9e6c`.
+- The workflow associated with the preceding batch-panic regression (`48236453242`) and the workflow triggered for this correction (`48236806656`) both report failure. GitHub job metadata exposes no steps/logs; local Go tests are unavailable here. Do not treat the fix as validated until focused and full tests pass.
+- Next: add an invocation-level alias regression proving a shared adapter identity snapshots once, stages a single shared value, and commits exactly once; also test declaration mismatch rejection before any Host read.
+
+---
+
 ## P10 Partial ByRef recovery batch panic (2026-12-09)
 
 - Added `TestByRefRecoveryBatchPanicRetainsOnlyIncompleteTasksInOrder`.
