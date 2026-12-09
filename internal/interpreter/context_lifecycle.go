@@ -780,8 +780,36 @@ func (c *EvaluationContext) Close() error {
 		return errors.Join(ErrHostCleanupPending, err)
 	}
 
-	// Host leases protect external storage, so retry failed unlocks before
-	// invoking class termination or releasing any dependent object graph.
+	// Host enumerators may depend on Host ByRef leases acquired by their provider.
+	// Release the cursor first, while its backing Host storage is still leased;
+	// release the leases only after every enumerator close attempt has run.
+	pendingEnumerators := c.pendingEnumeratorCleanup
+	c.pendingEnumeratorCleanup = nil
+	remainingEnumerators, cleanupErr := drainContextCleanupBatch(pendingEnumerators, func(entry trackedCleanupObligation) error {
+		if entry.cleanup == nil {
+			if entry.token != nil {
+				entry.token.Complete()
+			}
+			return nil
+		}
+		if err := retryContextCleanup(entry.cleanup); err != nil {
+			if entry.token != nil { entry.token.RecordFailure(err) }
+			return fmt.Errorf("retry Host For Each enumerator cleanup: %w", err)
+		}
+		if entry.token != nil {
+			entry.token.Complete()
+		}
+		return nil
+	})
+	c.pendingEnumeratorCleanup = prependContextCleanupRetries(remainingEnumerators, c.pendingEnumeratorCleanup)
+	if cleanupErr != nil {
+		c.hostEnumeratorCleanupErrors = append(c.hostEnumeratorCleanupErrors, cleanupErr)
+	}
+	result = errors.Join(result, cleanupErr)
+
+	// Host leases protect external storage used by class termination and object
+	// teardown. They are released after enumerators, which may still need them
+	// while closing, but before any dependent object graph is disposed.
 	// Detach each queue before invoking callbacks. A callback may transfer a
 	// second cleanup obligation to this context; ranging over a slice reused
 	// with [:0] would let append overwrite the active batch and silently lose
@@ -807,32 +835,6 @@ func (c *EvaluationContext) Close() error {
 	c.pendingHostLeaseCleanup = prependContextCleanupRetries(remainingHostLeases, c.pendingHostLeaseCleanup)
 	if cleanupErr != nil {
 		c.hostLeaseCleanupErrors = append(c.hostLeaseCleanupErrors, cleanupErr)
-	}
-	result = errors.Join(result, cleanupErr)
-
-	// Host enumerators may own cursors or adapter resources. Their cleanup is
-	// independent of ByRef leases and is retried before dependent transactions.
-	pendingEnumerators := c.pendingEnumeratorCleanup
-	c.pendingEnumeratorCleanup = nil
-	remainingEnumerators, cleanupErr := drainContextCleanupBatch(pendingEnumerators, func(entry trackedCleanupObligation) error {
-		if entry.cleanup == nil {
-			if entry.token != nil {
-				entry.token.Complete()
-			}
-			return nil
-		}
-		if err := retryContextCleanup(entry.cleanup); err != nil {
-			if entry.token != nil { entry.token.RecordFailure(err) }
-			return fmt.Errorf("retry Host For Each enumerator cleanup: %w", err)
-		}
-		if entry.token != nil {
-			entry.token.Complete()
-		}
-		return nil
-	})
-	c.pendingEnumeratorCleanup = prependContextCleanupRetries(remainingEnumerators, c.pendingEnumeratorCleanup)
-	if cleanupErr != nil {
-		c.hostEnumeratorCleanupErrors = append(c.hostEnumeratorCleanupErrors, cleanupErr)
 	}
 	result = errors.Join(result, cleanupErr)
 
