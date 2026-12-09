@@ -18780,3 +18780,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added nil-safe behavior and a phase truth-table regression test.
 - Commits: 5a5b89fa, 1d8e5682, 8a21685b.
 - GitHub Actions returned no workflow run for the latest test commit; tests are not yet verified.
+
+
+## 2026-12-09 — Checked child Environment lifecycle regressions
+
+- Added interpreter-level regression coverage for the checked child-scope constructor rejecting a closed parent with `ErrEnvironmentParentClosed`.
+- Verified the legacy `NewChildEnvironment` API remains source-compatible but returns a rejected scope whose declaration and Close operations surface the parent-closed error.
+- Verified an active child prevents parent teardown; after child Close, parent Close completes and reads are rejected as closed.
+- Existing implementation uses the parent's dispatch read lease while registering the child and the parent's exclusive lifecycle lock while beginning Close, so registration and teardown share one synchronization boundary.
+- Code/test commit: `6c2d9f02`.
+- Plan update: `1bf02ee2`.
+- CI verification pending; the latest Actions runs available before this batch failed without job step summaries, so no test-pass claim is made.
+- Remaining: deterministic concurrent registration/Close stress coverage and actionable Linux/Windows CI diagnostics.
