@@ -20250,3 +20250,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Receiver Close retries the old lease's disposal obligation without replaying the one-shot `Class_Terminate`; it releases the replacement's receiver lease but does not dispose the replacement while the source still owns it. Releasing the source's final reference then terminates the replacement once.
 - Code commits: `f6e8c493` (initial test), `c4b2e0dd` (correct one-shot lifecycle assertions).
 - No local Go test execution is claimed; CI verification remains pending.
+
+## 2026-12-10 — verify pending cleanup diagnostics drain on retry
+
+- Extended `TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails` to inspect the receiving variable's pending cleanup queue and in-flight count immediately after the failed replacement. It expects exactly one queued old-value cleanup and no in-flight retry.
+- The test also inspects the receiving Environment's owner-token status before and after Close: one live replacement lease before teardown, then closed admission with zero outstanding leases after successful cleanup.
+- After Close, queued/in-flight cleanup diagnostics must be zero, `hasPendingCleanupObligations()` must be false, and a second Close must be idempotent without recreating obligations.
+- Test commit: `f5c2653c`. CI/local test results not yet verified.
