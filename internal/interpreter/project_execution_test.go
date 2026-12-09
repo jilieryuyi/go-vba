@@ -4130,3 +4130,70 @@ func TestReferencedPublicProcedureHoldsBothContextOperationLeases(t *testing.T) 
 		t.Fatalf("target Close after invocation: %v", err)
 	}
 }
+
+
+func TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts(t *testing.T) {
+	owner := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	if err := owner.RegisterBuiltinFunction("BlockConstruction", func([]runtime.Variant) (runtime.Variant, error) {
+		close(entered)
+		<-release
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	exposed := []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}}
+	contract := &ast.Module{
+		Name: "IReader", Kind: ast.ClassModule, Attributes: exposed,
+		Declarations: []ast.Declaration{
+			procedure("Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, ""),
+		},
+	}
+	implementation := &ast.Module{
+		Name: "Reader", Kind: ast.ClassModule, Attributes: exposed, Implements: []string{"IReader"},
+		Declarations: []ast.Declaration{
+			procedure("Class_Initialize", ast.SubProcedure, nil, nil, "BlockConstruction()"),
+			procedure("_IReader_Read", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "_IReader_Read = 7"),
+		},
+	}
+	if err := owner.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+		t.Fatalf("register exposed interface and implementation: %v", err)
+	}
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Lib", owner); err != nil {
+		t.Fatal(err)
+	}
+
+	type constructionResult struct {
+		value runtime.Variant
+		err error
+	}
+	done := make(chan constructionResult, 1)
+	go func() {
+		value, err := caller.NewReferencedClassInterface([]string{"Lib"}, "Reader", "IReader")
+		done <- constructionResult{value: value, err: err}
+	}()
+	<-entered
+
+	if err := caller.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("caller Close during referenced construction = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	if err := owner.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("owner Close during referenced construction = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	close(release)
+	result := <-done
+	if result.err != nil {
+		t.Fatalf("construct referenced interface after releasing initializer: %v", result.err)
+	}
+	if result.value.Kind() != runtime.ObjectKind {
+		t.Fatalf("constructed interface kind = %s, want Object", result.value.Kind())
+	}
+	if err := caller.Close(); err != nil {
+		t.Fatalf("caller Close after construction: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("owner Close after construction: %v", err)
+	}
+}
