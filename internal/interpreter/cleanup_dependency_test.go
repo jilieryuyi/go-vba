@@ -1228,3 +1228,38 @@ func TestCleanupDependencyRegistrySnapshotReturnsDataWithInvariantError(t *testi
 		t.Fatalf("Snapshot=%#v, want best-effort live token snapshot", snapshot)
 	}
 }
+
+
+func TestEvaluationContextCleanupDiagnosticsReportsQueueTokenMismatches(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, trackedCleanupObligation{
+		cleanup: func() error { return nil },
+	})
+	if ctx.cleanupDependencies == nil {
+		ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	if _, err := ctx.cleanupDependencies.Register(cleanupOwnerEnumerator); err != nil {
+		t.Fatal(err)
+	}
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.QueueMismatches) != 2 {
+		t.Fatalf("QueueMismatches = %#v, want missing host-lease token and orphan enumerator token", diagnostics.QueueMismatches)
+	}
+	want := []CleanupQueueMismatch{
+		{Queue: "host-lease", Owner: cleanupOwnerHostLease, QueueEntries: 1, DependencyTokens: 0},
+		{Queue: "enumerator", Owner: cleanupOwnerEnumerator, QueueEntries: 0, DependencyTokens: 1},
+	}
+	for i := range want {
+		if diagnostics.QueueMismatches[i] != want[i] {
+			t.Fatalf("QueueMismatches[%d] = %#v, want %#v", i, diagnostics.QueueMismatches[i], want[i])
+		}
+	}
+
+	// Diagnostics are detached; callers cannot mutate a later snapshot.
+	diagnostics.QueueMismatches[0].QueueEntries = 99
+	next := ctx.CleanupDiagnostics()
+	if next.QueueMismatches[0].QueueEntries != 1 {
+		t.Fatalf("mutating prior mismatch snapshot affected context: %#v", next.QueueMismatches)
+	}
+}
