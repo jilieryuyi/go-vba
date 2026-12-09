@@ -227,7 +227,7 @@ func TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries(t *te
 		t.Fatalf("pending Environment retry tokens=%d, want 1", got)
 	}
 	environmentToken := moduleVariables.contextCleanupToken
-	if environmentToken == nil || environmentToken.Owner() != cleanupOwnerEnvironmentRetry {
+	if environmentToken == nil || environmentToken.Owner() != cleanupOwnerEnvironmentRetry || moduleVariables.contextCleanupRegistry != ctx.cleanupDependencies {
 		t.Fatalf("Environment cleanup token = %#v, want attached retry token", environmentToken)
 	}
 	environmentTokenID := environmentToken.ID()
@@ -235,7 +235,7 @@ func TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries(t *te
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second context Close: %v", err)
 	}
-	if moduleVariables.contextCleanupToken != nil || environmentToken.ID() != environmentTokenID {
+	if moduleVariables.contextCleanupToken != nil || moduleVariables.contextCleanupRegistry != nil || environmentToken.ID() != environmentTokenID {
 		t.Fatalf("Environment token was not completed and detached after successful retry: attached=%v ID=%d want ID=%d", moduleVariables.contextCleanupToken != nil, environmentToken.ID(), environmentTokenID)
 	}
 	if state.attempts != 3 || !ctx.closed || ctx.cleanupDependencies.Pending() != 0 {
@@ -282,19 +282,55 @@ func TestEvaluationContextRetainsVariableOwnedCloneCleanupAcrossRetries(t *testi
 		t.Fatalf("pending Environment retry tokens=%d, want 1", got)
 	}
 	environmentToken := moduleVariables.contextCleanupToken
-	if environmentToken == nil || environmentToken.Owner() != cleanupOwnerEnvironmentRetry {
+	if environmentToken == nil || environmentToken.Owner() != cleanupOwnerEnvironmentRetry || moduleVariables.contextCleanupRegistry != ctx.cleanupDependencies {
 		t.Fatalf("Environment cleanup token = %#v, want attached retry token", environmentToken)
 	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second context Close: %v", err)
 	}
-	if moduleVariables.contextCleanupToken != nil {
+	if moduleVariables.contextCleanupToken != nil || moduleVariables.contextCleanupRegistry != nil {
 		t.Fatal("successful Environment retry retained its context cleanup token")
 	}
 	if state.attempts != 3 || !ctx.closed || ctx.cleanupDependencies.Pending() != 0 ||
 		len(cell.pendingCloneCleanup) != 0 {
 		t.Fatalf("final state: releases=%d closed=%v dependencies=%d variableQueue=%d, want 3/true/0/0",
 			state.attempts, ctx.closed, ctx.cleanupDependencies.Pending(), len(cell.pendingCloneCleanup))
+	}
+}
+
+
+func TestEnvironmentCleanupTokenCannotBeReusedAcrossContexts(t *testing.T) {
+	first := NewEvaluationContext(semantic.ModuleOptions{})
+	second := NewEvaluationContext(semantic.ModuleOptions{})
+	environment := NewEnvironment()
+	state, source := newPartialCloneCleanupSource()
+	state.failures = 2
+	if err := environment.Declare("item", source, false); !errors.Is(err, errPartialCloneForEnvironment) ||
+		!errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("Declare error = %v, want clone and rollback Release errors", err)
+	}
+
+	if err := first.closeTrackedEnvironment(environment); !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("first context close = %v, want pending clone rollback", err)
+	}
+	token := environment.contextCleanupToken
+	if token == nil || environment.contextCleanupRegistry != first.cleanupDependencies {
+		t.Fatal("first context did not attach its token and registry to the Environment")
+	}
+
+	if err := second.closeTrackedEnvironment(environment); !errors.Is(err, ErrCleanupDependencyOwnerMismatch) {
+		t.Fatalf("second context close = %v, want cross-context token ownership rejection", err)
+	}
+	if environment.contextCleanupToken != token || environment.contextCleanupRegistry != first.cleanupDependencies {
+		t.Fatal("rejected cross-context close changed the original Environment token")
+	}
+
+	if err := first.closeTrackedEnvironment(environment); err != nil {
+		t.Fatalf("first context retry: %v", err)
+	}
+	if environment.contextCleanupToken != nil || environment.contextCleanupRegistry != nil ||
+		first.cleanupDependencies.Pending() != 0 || second.cleanupDependencies.Pending() != 0 {
+		t.Fatal("successful owner-context retry did not complete and detach Environment cleanup state")
 	}
 }
