@@ -3617,7 +3617,10 @@ func (o *classInstance) beginInvocationWithTerminationPermit(terminationPermit b
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
 	allowTermination := terminationPermit && o.terminating
-	if (o.disposed || o.disposing || o.referenceDisposing) && !allowTermination {
+	internalTerminationCall := o.terminating && o.isInternalCaller()
+	contextClosing := o.context != nil && o.context.closing && o.context.teardownDepth == 0
+	if ((o.disposed || o.disposing || o.referenceDisposing) && !allowTermination) ||
+		(contextClosing && !internalTerminationCall) {
 		return ErrObjectDisposed
 	}
 	o.activeInvocations++
