@@ -91,7 +91,7 @@ func (e *HostArgumentLeaseAcquirePanicError) Unwrap() []error {
 	return causes
 }
 
-func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() error, error) {
+func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (releaseResult func() error, resultErr error) {
 	// A location may be represented by several interchangeable wrappers.
 	// Keep the first lease-capable wrapper, not merely the first wrapper: the
 	// first staging proxy may implement legacy ArgumentReference only while a
@@ -149,9 +149,12 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 		return errors.Join(releaseErrors...)
 	}
 	// A buggy adapter may panic while acquiring a later location. Do not leak
-	// leases already acquired for earlier locations.
+	// leases already acquired for earlier locations. Use an independent
+	// completion flag because recover() may return nil for panic(nil).
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			cleanupErr := releaseAll()
 			var retryCleanup func() error
 			if cleanupErr != nil {
@@ -180,6 +183,7 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 			if cleanupErr != nil {
 				retryCleanup = releaseAll
 			}
+			completed = true
 			return retryCleanup, &HostArgumentLeaseAcquireError{Key: key, Cause: err, CleanupError: cleanupErr}
 		}
 		if release == nil {
@@ -188,12 +192,14 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (func() erro
 			if cleanupErr != nil {
 				retryCleanup = releaseAll
 			}
+			completed = true
 			return retryCleanup, &HostArgumentLeaseAcquireError{
 				Key: key, Cause: errors.New("nil release function"), CleanupError: cleanupErr,
 			}
 		}
 		acquired = append(acquired, acquiredLease{key: key, release: release})
 	}
+	completed = true
 	return releaseAll, nil
 }
 
@@ -222,26 +228,36 @@ func safeHostErrorMessage(err error) (message string) {
 	if err == nil {
 		return ""
 	}
+	completed := false
 	defer func() {
-		if recover() != nil {
+		if !completed {
+			_ = recover()
 			message = "Host callback error formatter panicked"
 		}
 	}()
-	return err.Error()
+	message = err.Error()
+	completed = true
+	return message
 }
 
 func safeHostPanicMessage(value any) (message string) {
+	completed := false
 	defer func() {
-		if recover() != nil {
+		if !completed {
+			_ = recover()
 			message = "Host callback panic value formatter panicked"
 		}
 	}()
-	return fmt.Sprint(value)
+	message = fmt.Sprint(value)
+	completed = true
+	return message
 }
 
 func callHostLeaseRelease(release func() error) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			var cause error
 			if value, ok := recovered.(error); ok {
 				cause = value
@@ -253,6 +269,7 @@ func callHostLeaseRelease(release func() error) (err error) {
 		}
 	}()
 	err = release()
+	completed = true
 	if err != nil {
 		return &hostLeaseCallbackError{
 			message: "Host lease release failed: " + safeHostErrorMessage(err),
