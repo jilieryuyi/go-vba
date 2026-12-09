@@ -58,6 +58,39 @@ func (e *HostByRefWritebackError) Unwrap() []error {
 // reference during explicit compensation retry into an error. The recovery
 // queue is retained unchanged so the adapter may retry after reconciling the
 // callback failure.
+type hostByRefCallbackError struct {
+	message string
+	cause error
+}
+
+func (e *hostByRefCallbackError) Error() string {
+	if e == nil { return "Host ByRef callback failed" }
+	return e.message
+}
+
+func (e *hostByRefCallbackError) Unwrap() error {
+	if e == nil { return nil }
+	return e.cause
+}
+
+func safeHostByRefErrorMessage(err error) (message string) {
+	if err == nil { return "" }
+	completed := false
+	defer func() {
+		if !completed {
+			message = "error formatter panicked"
+		}
+	}()
+	message = err.Error()
+	completed = true
+	return message
+}
+
+func preserveHostByRefCallbackError(err error) error {
+	if err == nil { return nil }
+	return &hostByRefCallbackError{message: safeHostByRefErrorMessage(err), cause: err}
+}
+
 type HostByRefCompensationPanicError struct {
 	ArgumentIndex int
 	PanicValue any
@@ -364,10 +397,10 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				if err := releaseHostByRefRecoveryLease(release); err != nil {
 					o.byRefRecoveryMu.Lock()
 					item.status = HostByRefCompensationFailed
-					item.lastError = err.Error()
+					item.lastError = safeHostByRefErrorMessage(err)
 					item.failureKind = HostByRefCompensationFailureReleaseError
 					o.byRefRecoveryMu.Unlock()
-					failures = append(failures, fmt.Errorf("release partial ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
+					failures = append(failures, fmt.Errorf("release partial ByRef recovery lease for argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
 					continue
 				}
 				o.byRefRecoveryMu.Lock()
@@ -394,7 +427,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 					item.lastError = err.Error()
 					item.failureKind = HostByRefCompensationFailureAcquireError
 					o.byRefRecoveryMu.Unlock()
-					failures = append(failures, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
+					failures = append(failures, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
 					continue
 				}
 			}
@@ -405,7 +438,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				item.lastError = err.Error()
 				item.failureKind = HostByRefCompensationFailureWriteError
 				o.byRefRecoveryMu.Unlock()
-				failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, err))
+				failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
 				continue
 			}
 			o.byRefRecoveryMu.Lock()
@@ -420,7 +453,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				item.lastError = err.Error()
 				item.failureKind = HostByRefCompensationFailureReleaseError
 				o.byRefRecoveryMu.Unlock()
-				failures = append(failures, fmt.Errorf("release ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
+				failures = append(failures, fmt.Errorf("release ByRef recovery lease for argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
 				continue
 			}
 			o.byRefRecoveryMu.Lock()
