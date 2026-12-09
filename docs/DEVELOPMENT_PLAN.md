@@ -1,3 +1,13 @@
+## 2026-12-09 — Versioned Host class ByRef array write-back
+
+- [x] Negotiate versioned array capability among class-member ByRef aliases.
+- [x] Read array value, metadata, and version atomically.
+- [x] Commit array value and updated bounds through compare-and-write.
+- [x] Avoid blind compensation of a failed versioned CAS.
+- [x] Add versioned class-array integration regression.
+- [ ] Obtain usable CI logs and execute focused/full/race test suites.
+- [ ] Add transaction-domain identity validation between class-member lease providers and versioned array providers.
+
 ## 2026-12-09 — Host class array rank and identity snapshots
 
 - [x] Carry declared rank into Host class ByRef array cells.
