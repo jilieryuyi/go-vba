@@ -318,3 +318,51 @@ func TestStagedAliasSnapshotRejectsPublicationAfterContextClose(t *testing.T) {
 		t.Fatalf("stale publication changed stored snapshot to %d (err %v), want 1", got, err)
 	}
 }
+
+
+func TestExternalProxyRemainsSealedBetweenFailedCloseAttempts(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	host := &lifecycleGuardHostMember{}
+	proxy, err := hostMemberCell(context, host, "Value")
+	if err != nil {
+		t.Fatalf("create Host member cell: %v", err)
+	}
+	cleanupErr := errors.New("injected Host cleanup failure")
+	attempts := 0
+	context.retainPendingHostLeaseCleanup(func() error {
+		attempts++
+		if attempts == 1 {
+			return cleanupErr
+		}
+		return nil
+	})
+
+	if err := context.Close(); !errors.Is(err, ErrHostCleanupPending) || !errors.Is(err, cleanupErr) {
+		t.Fatalf("first Close error = %v, want retained Host cleanup failure", err)
+	}
+	if !context.closing || context.closed {
+		t.Fatalf("context lifecycle after failed Close: closing=%t closed=%t, want true/false", context.closing, context.closed)
+	}
+	if _, err := proxy.currentValue(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("proxy read between Close attempts = %v, want ErrEvaluationContextClosed", err)
+	}
+	if err := proxy.assignValue(runtime.Long(2), ast.LetAssignment); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("proxy write between Close attempts = %v, want ErrEvaluationContextClosed", err)
+	}
+	if host.reads != 0 || host.writes != 0 {
+		t.Fatalf("sealed proxy invoked Host callbacks: reads=%d writes=%d", host.reads, host.writes)
+	}
+
+	if err := context.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if attempts != 2 {
+		t.Fatalf("Host cleanup attempts = %d, want 2", attempts)
+	}
+	if _, err := proxy.currentValue(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("proxy read after successful retry = %v, want ErrEvaluationContextClosed", err)
+	}
+	if host.reads != 0 || host.writes != 0 {
+		t.Fatalf("stale proxy invoked Host callbacks after retry: reads=%d writes=%d", host.reads, host.writes)
+	}
+}
