@@ -1,3 +1,13 @@
+## P10 Recovery-lease capability negotiation across Host ByRef aliases (2026-12-09)
+
+- Found a gap in Class `invokeNamedProcedure`: a staged alias group retained only the first `ArgumentReference` wrapper and attempted recovery-lease acquisition only from that wrapper. A later wrapper for the same `ArgumentReferenceIdentity` could expose `ArgumentReferenceRecoveryLease`, but that capability was ignored.
+- The staged alias group now retains the first recovery-lease-capable wrapper found among all aliases, independently of the first Read/Write staging proxy. Compensation writes continue through the original proxy; recovery lease acquisition uses the negotiated provider.
+- Added `TestHostClassAliasedByRefNegotiatesRecoveryLeaseAcrossWrappers`. The first wrapper owns Read/Write and fails commit plus immediate compensation; the later alias wrapper supplies identity and recovery-lease capability only. The test asserts lease acquisition, retention, release after retry, and restoration of the original Host value. Its Read/Write methods fail if called.
+- Commits: `0e37a4c8` (runtime), `725d3cba` (test), `e8bbbaa5` (complete test adapter).
+- No Actions run was returned for the final test commit and local Go tests are unavailable. Validation remains unverified.
+
+---
+
 ## P10 Shared-identity ByRef compensation retry (2026-12-09)
 
 - Added `TestHostClassInvocationAliasedCommitFailureCreatesOneRetryableCompensation` to `class_interface_duplicate_byref_alias_test.go`.
