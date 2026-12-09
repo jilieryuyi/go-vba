@@ -46,6 +46,12 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 	previousOptions := ctx.Options
 	previousModule := ctx.currentModule
 	previousObject := ctx.currentObject
+	previousStaticLocals := ctx.currentStaticLocals
+	previousProcedureStatic := ctx.currentProcedureStatic
+	previousProjectFrame := ctx.activeProjectFrame
+	previousCallDepth := ctx.callDepth
+	previousExecuteDepth := ctx.executeDepth
+	previousCallStack := append([]runtime.ErrorFrame(nil), ctx.callStack...)
 
 	var recovered any
 	func() {
@@ -65,8 +71,19 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 	}
 	if ctx.Variables != previousVariables || ctx.procedures != previousProcedures ||
 		ctx.Options != previousOptions || ctx.currentModule != previousModule ||
-		ctx.currentObject.Kind() != previousObject.Kind() {
+		ctx.currentObject.Kind() != previousObject.Kind() ||
+		ctx.currentStaticLocals != previousStaticLocals ||
+		ctx.currentProcedureStatic != previousProcedureStatic ||
+		ctx.activeProjectFrame != previousProjectFrame ||
+		ctx.callDepth != previousCallDepth || ctx.executeDepth != previousExecuteDepth ||
+		len(ctx.callStack) != len(previousCallStack) {
 		t.Fatal("EvaluationContext execution frame was not restored after a Class procedure panic")
+	}
+	for index := range previousCallStack {
+		if ctx.callStack[index] != previousCallStack[index] {
+			t.Fatalf("call stack frame %d was not restored after panic: got %+v, want %+v",
+				index, ctx.callStack[index], previousCallStack[index])
+		}
 	}
 
 	if err := ctx.ReleaseObject(value); err != nil {
