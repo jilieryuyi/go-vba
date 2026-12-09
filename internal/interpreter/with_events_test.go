@@ -2,12 +2,12 @@ package interpreter
 
 import (
 	"errors"
-	"testing"
 	"strings"
+	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestWithEventsAutomaticallyBindsAndUnbindsClassEvents(t *testing.T) {
@@ -1359,7 +1359,7 @@ func TestEventHandlerCanReleaseItsSourceAndStopRemainingSnapshot(t *testing.T) {
 }
 
 
-func TestWithEventsRebindRejectsQueuedWorkAfterDisposalBegins(t *testing.T) {
+func TestWithEventsRebindRejectsWorkAfterDisposalBegins(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	instance := &classInstance{
 		context: ctx,
@@ -1368,8 +1368,8 @@ func TestWithEventsRebindRejectsQueuedWorkAfterDisposalBegins(t *testing.T) {
 		withEventsUnsubs:     make(map[string][]func()),
 		listeners:            make(map[string]map[uint64]EventHandler),
 	}
-	// Model a setter that passed its outer liveness check, then waited for
-	// the WithEvents serialization lock while disposal began.
+	// Model a setter whose outer liveness check has already passed while
+	// disposal begins before it enters the WithEvents critical section.
 	instance.referenceMu.Lock()
 	instance.disposing = true
 	instance.referenceMu.Unlock()
