@@ -10,6 +10,7 @@ type ownerTokenTestState struct {
 	retains int
 	closes  int
 	fail    bool
+	panicNil bool
 }
 
 type ownerTokenTestOwner struct {
@@ -27,6 +28,10 @@ func (owner *ownerTokenTestOwner) RetainObjectReferenceFor(token *ObjectReferenc
 
 func (lease *ownerTokenTestLease) Close() error {
 	lease.state.closes++
+	if lease.state.panicNil {
+		lease.state.panicNil = false
+		panic(nil)
+	}
 	if lease.state.fail {
 		lease.state.fail = false
 		return errors.New("injected release failure")
@@ -294,5 +299,45 @@ func TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization(
 	case <-first:
 	default:
 		t.Fatal("zero-value token drain notification remained open after concurrent CloseAdmission")
+	}
+}
+
+
+func TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic(t *testing.T) {
+	state := &ownerTokenTestState{panicNil: true}
+	owner := &ownerTokenTestOwner{state: state}
+	token := NewObjectReferenceOwnerToken()
+
+	cloned, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+	if err != nil {
+		t.Fatalf("CloneOwnedObjectReferencesFor: %v", err)
+	}
+	didPanic := false
+	func() {
+		completed := false
+		defer func() {
+			if !completed {
+				didPanic = true
+				_ = recover()
+			}
+		}()
+		_ = CloseOwnedObjectReferences(cloned)
+		completed = true
+	}()
+	if !didPanic {
+		t.Fatal("first CloseOwnedObjectReferences did not propagate panic(nil)")
+	}
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("token status after panic = (closed %v, active %d), want (false, 1)", closed, active)
+	}
+
+	if err := CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("retry CloseOwnedObjectReferences: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("token status after retry = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+	if state.closes != 2 {
+		t.Fatalf("underlying Close attempts = %d, want 2", state.closes)
 	}
 }
