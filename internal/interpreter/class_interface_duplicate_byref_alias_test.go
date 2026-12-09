@@ -434,6 +434,14 @@ func (r *aliasRecoveryLeaseCapability) ArgumentReferenceIdentity() string {
 	return r.identity
 }
 
+func (r *aliasRecoveryLeaseCapability) Read() (runtime.Variant, error) {
+	return runtime.Variant{}, errors.New("lease-only alias wrapper must not be used for reads")
+}
+
+func (r *aliasRecoveryLeaseCapability) Write(runtime.Variant) error {
+	return errors.New("lease-only alias wrapper must not be used for writes")
+}
+
 func (r *aliasRecoveryLeaseCapability) AcquireArgumentRecoveryLease() (func() error, error) {
 	r.acquires++
 	return func() error {
