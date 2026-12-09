@@ -2412,6 +2412,11 @@ type HostCallArgument struct {
 // Optional parameters may be omitted by name; ByRef updates are returned in the
 // corresponding original argument entries.
 func (o *classInstance) InvokeMemberWithNamedArguments(name string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, updated, err
+	}
+	defer o.endInvocation()
 	updated := cloneHostCallArguments(supplied)
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, updated, err
@@ -2822,6 +2827,11 @@ func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
 // host-supplied positional and named arguments. The final argument is the
 // property's assigned value and participates in the same name binding.
 func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
+	if err := o.beginInvocation(); err != nil {
+		return updated, err
+	}
+	defer o.endInvocation()
 	updated := cloneHostCallArguments(supplied)
 	if err := o.ensureAlive(); err != nil {
 		return updated, err
@@ -2846,6 +2856,11 @@ func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied [
 // DefaultMemberName returns the registered VBA default member for host
 // adapters without exposing the class definition.
 func (o *classInstance) DefaultMemberName() (string, error) {
+	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
+	if err := o.beginInvocation(); err != nil {
+		return "", err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return "", err
 	}
@@ -2858,6 +2873,11 @@ func (o *classInstance) DefaultMemberName() (string, error) {
 // InvokeDefaultMemberWithNamedArguments invokes the class default member using
 // the same Optional, ParamArray, named-argument, and ByRef write-back rules.
 func (o *classInstance) InvokeDefaultMemberWithNamedArguments(arguments []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, cloneHostCallArguments(arguments), err
+	}
+	defer o.endInvocation()
 	name, err := o.DefaultMemberName()
 	if err != nil {
 		return runtime.Variant{}, cloneHostCallArguments(arguments), err
@@ -2868,6 +2888,11 @@ func (o *classInstance) InvokeDefaultMemberWithNamedArguments(arguments []HostCa
 // AssignDefaultPropertyWithNamedArguments assigns through a default Property
 // Let/Set while preserving the unified named-argument and ByRef contract.
 func (o *classInstance) AssignDefaultPropertyWithNamedArguments(arguments []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
+	if err := o.beginInvocation(); err != nil {
+		return cloneHostCallArguments(arguments), err
+	}
+	defer o.endInvocation()
 	name, err := o.DefaultMemberName()
 	if err != nil {
 		return cloneHostCallArguments(arguments), err
@@ -2880,6 +2905,11 @@ func (o *classInstance) AssignDefaultPropertyWithNamedArguments(arguments []Host
 // ByRef. The caller can explicitly apply those values to its own storage.
 // InvokeMember remains the simpler value-only API.
 func (o *classInstance) InvokeMemberWithWriteBack(name string, values []runtime.Variant) (runtime.Variant, []runtime.Variant, error) {
+	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, cloneVariants(values), err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, cloneVariants(values), err
 	}
