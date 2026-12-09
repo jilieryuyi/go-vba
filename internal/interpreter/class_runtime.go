@@ -419,6 +419,10 @@ func containsHostByRefRecovery(items []*hostByRefRecovery, target *hostByRefReco
 	return false
 }
 
+// ErrClassInitializeFailed reports that VBA Class_Initialize returned an error
+// or panicked. Construction is rolled back and no instance is returned.
+var ErrClassInitializeFailed = errors.New("VBA Class_Initialize callback failed")
+
 // ErrClassTerminateFailed reports that the one-shot VBA Class_Terminate
 // callback returned an error or panicked. Instance resource cleanup still runs;
 // callers must not retry the callback, but may inspect this error separately
@@ -1560,8 +1564,11 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		if len(initializer.Parameters) != 0 {
 			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize must not declare parameters", ErrUnsupportedArgument)
 		}
-		if _, err := instance.invoke(initializer, nil); err != nil {
-			return runtime.Variant{}, fmt.Errorf("Class_Initialize %s: %w", name, err)
+		if _, err := invokeClassInitialize(func() error {
+			_, invokeErr := instance.invoke(initializer, nil)
+			return invokeErr
+		}); err != nil {
+			return runtime.Variant{}, fmt.Errorf("%w: Class_Initialize %s: %w", ErrClassInitializeFailed, name, err)
 		}
 	}
 	instance.initialized = true
@@ -3279,6 +3286,21 @@ func invokeDuringContextTeardown(context *EvaluationContext, invoke func() error
 	}
 	context.teardownDepth++
 	defer func() { context.teardownDepth-- }()
+	return invoke()
+}
+
+// invokeClassInitialize contains panics from user VBA and Host callbacks at
+// the construction boundary. The caller's deferred rollback remains responsible
+// for releasing any resources acquired before the callback failed.
+func invokeClassInitialize(invoke func() error) (err error) {
+	if invoke == nil {
+		return ErrUnsupportedArgument
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("Class_Initialize panicked: %v", recovered)
+		}
+	}()
 	return invoke()
 }
 
