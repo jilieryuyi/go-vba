@@ -99,3 +99,14 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Both jobs again returned `steps: null` and `logs_url: null`; fetching job logs returned GitHub BlobNotFound (2026-12-09T06:57:56Z). The run has no downloadable artifacts.
 - A rerun request was accepted. Its result has not yet been checked.
 - The current blocker is observability, not an identified source failure. Obtain runner logs or a usable artifact before interpreting these statuses.
+
+
+## 2026-12-09 continuation — reentrant disposal and nested ownership
+
+- Added `TestClassInstanceDisposeRejectsReentrantReleaseAndRemainsRetryable` and `TestNestedClassInstancesTerminateParentBeforeOwnedChild` to `internal/interpreter/class_lifecycle_test.go` in commit `69c6de66a3b06cb1952c2d3c53218152ef59dddb`; corrected the Variant string assertion to use the actual `Text()` accessor in follow-up commit `928d6175c38eb4fb608a5c1ecf9839af65599bd2`.
+- The first test exercises the same-instance disposal guard: a reentrant ReleaseObject receives `ErrClassInstanceDisposalInProgress`, does not mark the instance disposed or unregister it, and the outer release can subsequently complete. The test injects the in-progress state directly; it is a guard contract test, not yet a callback-driven end-to-end reentrancy test.
+- The second test constructs a parent whose `Class_Initialize` creates an owned child. On parent release it records lifecycle order and asserts parent termination precedes child termination (`PC`), both objects are unregistered, and Context.Close succeeds.
+- Development plan updated in commit `74dfc30076028d3f0c2df3db4c3e1744b4d25df7`.
+- Workflow lookup for follow-up test commit `928d6175c38eb4fb608a5c1ecf9839af65599bd2`: run 48248211788 (completed/failure).
+- No local Go execution was performed. These tests remain unverified until the runner returns usable steps/logs; previous GitHub job logs repeatedly returned BlobNotFound.
+- Next: replace the injected reentrancy fixture with a real Host callback path where feasible, then cover nested child cleanup failure and retry without repeating parent Class_Terminate.
