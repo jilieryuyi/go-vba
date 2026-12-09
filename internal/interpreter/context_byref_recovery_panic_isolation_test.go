@@ -9,10 +9,45 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+type contextIsolationPanicOnceReference struct {
+	value runtime.Variant
+	writes int
+	panicked bool
+}
+
+func (r *contextIsolationPanicOnceReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *contextIsolationPanicOnceReference) Write(value runtime.Variant) error {
+	r.writes++
+	if !r.panicked {
+		r.panicked = true
+		panic("context recovery isolation test panic")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+type contextIsolationRecordingReference struct {
+	value runtime.Variant
+	writes int
+}
+
+func (r *contextIsolationRecordingReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *contextIsolationRecordingReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
 func TestContextByRefRecoveryContinuesAfterInstanceCallbackPanic(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	panicking := &panicOnceByRefRecoveryReference{value: runtime.Long(90)}
-	later := &recordingByRefRecoveryReference{value: runtime.Long(80)}
+	panicking := &contextIsolationPanicOnceReference{value: runtime.Long(90)}
+	later := &contextIsolationRecordingReference{value: runtime.Long(80)}
 
 	first := &classInstance{
 		context: ctx,
