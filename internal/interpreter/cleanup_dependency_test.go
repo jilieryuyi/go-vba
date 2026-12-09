@@ -876,3 +876,62 @@ func TestEvaluationContextCloseConvergesAcrossMultipleTokenlessFailureRounds(t *
 		t.Fatalf("registration diagnostic count=%d, want 3", len(ctx.CleanupRegistrationErrors()))
 	}
 }
+
+
+func TestEvaluationContextClosePreservesMixedTrackedAndTokenlessQueueOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	trackedAttempts, tokenlessAttempts := 0, 0
+	trackedFailure := errors.New("tracked Host lease release failed")
+	tracked := ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error {
+		trackedAttempts++
+		if trackedAttempts == 1 { return trackedFailure }
+		return nil
+	})
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, tracked)
+	ctx.cleanupDependencies.exhausted = true
+	ctx.retainPendingHostLeaseCleanup(func() error { tokenlessAttempts++; return nil })
+	if len(ctx.pendingHostLeaseCleanup) != 2 || ctx.pendingHostLeaseCleanup[0].token == nil || ctx.pendingHostLeaseCleanup[1].token != nil {
+		t.Fatal("fixture must contain one tracked and one tokenless Host lease obligation")
+	}
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, trackedFailure) || !errors.Is(firstErr, ErrHostCleanupPending) {
+		t.Fatalf("first Close error=%v, want tracked release failure and pending sentinel", firstErr)
+	}
+	if trackedAttempts != 1 || tokenlessAttempts != 1 {
+		t.Fatalf("first pass attempts tracked=%d tokenless=%d", trackedAttempts, tokenlessAttempts)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 1 {
+		t.Fatalf("tracked Host lease tokens=%d, want 1 retained token", got)
+	}
+	blockers := ctx.cleanupPhaseBlockers(cleanupPhaseClassTermination)
+	if len(blockers) != 1 || blockers[0].Owner != cleanupOwnerHostLease || blockers[0].Pending != 1 {
+		t.Fatalf("mixed queue blockers=%#v, want one tracked Host lease blocker", blockers)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+	if !ctx.closed || trackedAttempts != 2 || tokenlessAttempts != 1 {
+		t.Fatalf("final state closed=%v tracked=%d tokenless=%d", ctx.closed, trackedAttempts, tokenlessAttempts)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 0 {
+		t.Fatalf("Host lease tokens after Close=%d, want 0", got)
+	}
+}
+
+func TestEvaluationContextCloseDoesNotRepeatSuccessfulMixedQueueEntries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	first, second := 0, 0
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup,
+		ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error { first++; return nil }))
+	ctx.cleanupDependencies.exhausted = true
+	ctx.retainPendingHostLeaseCleanup(func() error { second++; return errors.New("persistent tokenless failure") })
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) { t.Fatalf("first Close error=%v", err) }
+	if first != 1 || second != 1 { t.Fatalf("first pass first=%d second=%d", first, second) }
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 0 {
+		t.Fatalf("completed token count=%d, want 0", got)
+	}
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) { t.Fatalf("second Close error=%v", err) }
+	if first != 1 || second != 2 { t.Fatalf("successful callback repeated: first=%d second=%d", first, second) }
+}
