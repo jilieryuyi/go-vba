@@ -566,3 +566,74 @@ func TestEnvironmentParentChildRegistryTracksRetryCompletion(t *testing.T) {
 		t.Fatal("parent did not complete after child registry became empty")
 	}
 }
+
+
+func TestEnvironmentNestedCleanupFailureBlocksEveryAncestor(t *testing.T) {
+	grandparent := NewEnvironment()
+	parent, err := NewChildEnvironmentChecked(grandparent)
+	if err != nil {
+		t.Fatalf("create parent: %v", err)
+	}
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+
+	state := &lvalueCleanupRetryState{failNext: 1, label: "nested-descendant"}
+	registry := NewCleanupDependencyRegistry()
+	value := runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})
+	if err := child.retainLValueSnapshots([]runtime.Variant{value}, registry); err != nil {
+		t.Fatalf("retain descendant cleanup: %v", err)
+	}
+	token := child.lvalueCleanup[0].token
+	if token == nil || registry.Pending() != 1 {
+		t.Fatalf("initial descendant cleanup state: token=%v pending=%d, want token and 1", token, registry.Pending())
+	}
+
+	if err := child.Close(); err == nil {
+		t.Fatal("first leaf Close should retain its transient cleanup failure")
+	}
+	if child.closeComplete.Load() {
+		t.Fatal("leaf published completion despite failed cleanup")
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry after leaf cleanup failure: %v", err)
+	}
+
+	for name, ancestor := range map[string]*Environment{"parent": parent, "grandparent": grandparent} {
+		if err := ancestor.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+			t.Fatalf("%s Close with live descendant = %v, want ErrEnvironmentCleanupPending", name, err)
+		}
+		if ancestor.closeComplete.Load() {
+			t.Fatalf("%s completed while leaf cleanup remained pending", name)
+		}
+	}
+	if registry.Pending() != 1 || token.Owner() != cleanupOwnerEnvironmentLValue {
+		t.Fatalf("descendant dependency changed while ancestors were blocked: pending=%d owner=%q",
+			registry.Pending(), token.Owner())
+	}
+
+	if err := child.Close(); err != nil {
+		t.Fatalf("retry leaf Close: %v", err)
+	}
+	if registry.Pending() != 0 || token.Owner() != "" {
+		t.Fatalf("leaf retry did not discharge original dependency: pending=%d owner=%q",
+			registry.Pending(), token.Owner())
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry after leaf retry: %v", err)
+	}
+
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close parent after leaf retry: %v", err)
+	}
+	if err := grandparent.Close(); err != nil {
+		t.Fatalf("close grandparent after parent: %v", err)
+	}
+	if !child.closeComplete.Load() || !parent.closeComplete.Load() || !grandparent.closeComplete.Load() {
+		t.Fatal("nested hierarchy did not complete after leaf cleanup retry")
+	}
+	if got := state.attempts; got != 2 {
+		t.Fatalf("leaf Host Release attempts = %d, want 2 (one failure and one success)", got)
+	}
+}
