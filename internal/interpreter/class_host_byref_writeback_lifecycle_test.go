@@ -312,3 +312,49 @@ func TestClassHostByRefDuplicateAliasesRetainOneRetryableRecovery(t *testing.T) 
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+func TestClassHostByRefDuplicateAliasesRejectIncompatibleDeclarationsBeforeRead(t *testing.T) {
+	state := &sharedIdentityHostByRefState{value: runtime.Long(12)}
+	first := &sharedIdentityHostByRefReference{state: state}
+	second := &sharedIdentityHostByRefReference{state: state}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "RejectIncompatibleAliasedArguments",
+		Parameters: []*ast.Parameter{
+			{Name: "numberValue", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "textValue", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByRef},
+		},
+		Body: parseStatementsForContext("numberValue = numberValue + 1"),
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{
+			module: &ast.Module{Name: "ClassHostByRefAliasDeclarationValidation"},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				normalizeIdentifier(procedure.Name): {procedure},
+			},
+		},
+		fields: NewEnvironment(),
+	}
+
+	_, _, err := instance.invokeNamedProcedure(procedure, []HostCallArgument{
+		{Name: "numberValue", Value: runtime.Long(12), Reference: first},
+		{Name: "textValue", Value: runtime.Long(12), Reference: second},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("incompatible aliased declarations error = %v, want ErrUnsupportedArgument", err)
+	}
+	if state.reads != 0 || state.writes != 0 {
+		t.Fatalf("Host access before alias declaration rejection = reads %d, writes %d; want 0/0", state.reads, state.writes)
+	}
+	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
+		t.Fatalf("pending recoveries after preflight rejection = %d, want 0", pending)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("dispose class instance: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
