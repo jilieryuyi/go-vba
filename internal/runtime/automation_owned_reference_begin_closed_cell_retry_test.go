@@ -1,46 +1,106 @@
 package runtime
 
 import (
+	"errors"
 	"testing"
+	"time"
 )
 
+var (
+	errBeginClosedCellLaterClone = errors.New("later Begin snapshot clone failure")
+	errBeginClosedCellSnapshotRelease = errors.New("first snapshot Release failure")
+)
+
+type beginClosedCellRaceObject struct {
+	clone func() (Object, error)
+	close func() error
+}
+
+func (object *beginClosedCellRaceObject) CloneAutomationObjectReference() (Object, error) {
+	if object.clone != nil {
+		return object.clone()
+	}
+	return &beginClosedCellRaceObject{close: object.close}, nil
+}
+
+func (object *beginClosedCellRaceObject) Close() error {
+	if object.close != nil {
+		return object.close()
+	}
+	return nil
+}
+
 func TestAutomationOwnedReferenceBeginCleanupRetriesSnapshotAfterSourceCellClosed(t *testing.T) {
-	cell, err := NewAutomationOwnedReferenceCell("com/transaction/begin-closed-cell", AutomationValue{
+	cloneStarted := make(chan struct{})
+	continueClone := make(chan struct{})
+	releaseCalls := 0
+
+	cellA, err := NewAutomationOwnedReferenceCell("com/transaction/begin-closed-cell/a", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
-		Value:   &beginRetryAutomationObject{},
+		Value: &beginClosedCellRaceObject{close: func() error {
+			releaseCalls++
+			if releaseCalls == 1 {
+				return errBeginClosedCellSnapshotRelease
+			}
+			return nil
+		}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cell.Close(); err != nil {
-		t.Fatalf("close source cell: %v", err)
-	}
-
-	releaseCalls := 0
-	snapshot, err := AdoptAutomationOwnedValue(AutomationValue{
+	cellB, err := NewAutomationOwnedReferenceCell("com/transaction/begin-closed-cell/b", AutomationValue{
 		VARTYPE: AutomationVTUnknown,
-		Value:   &beginRetryAutomationObject{closeCalls: &releaseCalls},
+		Value: &beginClosedCellRaceObject{clone: func() (Object, error) {
+			close(cloneStarted)
+			<-continueClone
+			return nil, errBeginClosedCellLaterClone
+		}},
 	})
 	if err != nil {
-		t.Fatalf("adopt partial Begin snapshot: %v", err)
-	}
-	tx := &AutomationOwnedReferenceTransaction{
-		snapshots: map[*AutomationOwnedReferenceCell]automationOwnedReferenceSnapshot{
-			cell: {owner: snapshot},
-		},
+		t.Fatal(err)
 	}
 
-	err = tx.cleanupBeginSnapshots()
-	if err == nil {
-		t.Fatal("cleanupBeginSnapshots should preserve the initial Release failure even when retry succeeds")
-}
+	beginDone := make(chan error, 1)
+	go func() {
+		_, beginErr := BeginAutomationOwnedReferenceTransaction(cellB, cellA)
+		beginDone <- beginErr
+	}()
+	select {
+	case <-cloneStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Begin did not reach the later cell's blocked Clone callback")
+	}
+
+	if err := cellA.Close(); err != nil {
+		t.Fatalf("close source cell while Begin is snapshotting: %v", err)
+	}
+	close(continueClone)
+
+	select {
+	case beginErr := <-beginDone:
+		if beginErr == nil {
+			t.Fatal("Begin succeeded despite later snapshot Clone failure")
+		}
+		if !errors.Is(beginErr, errBeginClosedCellLaterClone) {
+			t.Fatalf("Begin error %v does not preserve later Clone failure", beginErr)
+		}
+		if !errors.Is(beginErr, errBeginClosedCellSnapshotRelease) {
+			t.Fatalf("Begin error %v does not preserve first snapshot Release failure", beginErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Begin did not finish after later Clone callback was released")
+	}
+
 	if releaseCalls != 2 {
-		t.Fatalf("snapshot Release attempts = %d, want failed cleanup plus immediate closed-cell retry", releaseCalls)
+		t.Fatalf("snapshot Release attempts = %d, want failed cleanup plus immediate retry", releaseCalls)
 	}
-	if len(cell.pending) != 0 {
-		t.Fatalf("closed source cell retained %d pending owners after immediate retry, want 0", len(cell.pending))
+	cellA.mu.Lock()
+	pending := len(cellA.pending)
+	cellA.mu.Unlock()
+	if pending != 0 {
+		t.Fatalf("closed source cell retained %d pending owners after immediate retry, want 0", pending)
 	}
-	if len(tx.snapshots) != 0 {
-		t.Fatalf("partial transaction retained %d snapshots after cleanup", len(tx.snapshots))
+	if err := cellB.Close(); err != nil {
+		t.Fatalf("close later source cell: %v", err)
 	}
 }
