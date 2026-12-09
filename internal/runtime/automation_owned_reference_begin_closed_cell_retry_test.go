@@ -31,9 +31,9 @@ func TestAutomationOwnedReferenceBeginCleanupRetriesSnapshotAfterSourceCellClose
 	}
 
 	err = tx.cleanupBeginSnapshots()
-	if !errors.Is(err, errors.New("injected snapshot Release failure")) && err == nil {
-		t.Fatal("cleanupBeginSnapshots should preserve the initial Release failure")
-	}
+	if err == nil {
+		t.Fatal("cleanupBeginSnapshots should preserve the initial Release failure even when retry succeeds")
+}
 	if releaseCalls != 2 {
 		t.Fatalf("snapshot Release attempts = %d, want failed cleanup plus immediate closed-cell retry", releaseCalls)
 	}
