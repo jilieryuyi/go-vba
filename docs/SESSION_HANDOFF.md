@@ -1,3 +1,11 @@
+## 2026-12-09 — Class-member acquire-panic cleanup regression
+
+- Added `TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics` in `internal/interpreter/class_runtime_test.go`, commit `c74b066e`.
+- The test uses the production Class Member invocation path, not only the shared lease helper: the first wrapper acquires a lease, the later wrapper panics during acquisition, and the first release fails transiently.
+- Required behavior: the class invocation propagates `HostArgumentLeaseAcquirePanicError`; EvaluationContext retains the retry closure; `Context.Close` retries release exactly once and empties the pending cleanup queue. No VBA body or Host storage read/write should run after acquisition aborts.
+- This is test coverage only; no production code changed in this batch. Local Go tests and CI have not been run, so the regression is unverified.
+- Next implementation batch: run focused and full Go 1.23 tests with usable logs; then consolidate duplicated Host Procedure/Class Member lease transaction orchestration into a shared helper, preserving the distinct staging and array metadata paths.
+
 ## 2026-12-09 — Matching transaction-domain integration and acquire-panic cleanup
 
 - Added `TestHostClassByRefArraySharesMatchingLeaseAndVersionedDomain`: two distinct wrappers share one ByRef storage identity and one declared transaction domain; the class invocation must acquire/release one lease, perform one versioned CAS, avoid legacy Read/Write, and publish resized bounds and element changes.
