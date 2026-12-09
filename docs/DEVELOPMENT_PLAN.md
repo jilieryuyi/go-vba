@@ -7357,6 +7357,7 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify dependency truth table for Host, Enumerator, Transaction, Clone, Variant, Frame, and LValue queues.
 - [x] Make dependency predicates nil-safe.
 - [ ] Audit CloseAllFiles, Environment.Close, and Class_Terminate error propagation for hidden cleanup handoffs.
+- [x] Verify child-scope Close never releases a borrowed ByRef alias owned by its parent; owner cleanup occurs exactly once at the declaring scope.
 - [ ] Obtain actionable Go 1.23 Linux/Windows test results.
 
 
