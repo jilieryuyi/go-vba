@@ -176,3 +176,22 @@ func (r *CleanupDependencyRegistry) HasPendingBefore(owners ...string) bool {
 	}
 	return false
 }
+
+
+// PendingOwners returns a point-in-time count of outstanding obligations,
+// grouped by their current owner. The returned map is a detached snapshot:
+// callers may retain or modify it without affecting registry state.
+func (r *CleanupDependencyRegistry) PendingOwners() map[string]int {
+	owners := make(map[string]int)
+	if r == nil {
+		return owners
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, token := range r.pending {
+		if token != nil && !token.completed && token.owner != "" {
+			owners[token.owner]++
+		}
+	}
+	return owners
+}
