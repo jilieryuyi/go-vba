@@ -196,3 +196,139 @@ func TestHostClassByRefWritebackPreservesCommitAndCompensationErrors(t *testing.
 		t.Fatalf("write counts first=%d second=%d, want commit plus compensation attempts", first.writes, second.writes)
 	}
 }
+
+
+type countedHostByRefIdentityReference struct {
+	identity string
+	value    runtime.Variant
+	reads    int
+	writes   int
+}
+
+func (r *countedHostByRefIdentityReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *countedHostByRefIdentityReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *countedHostByRefIdentityReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func TestHostClassInvocationExplicitIdentitySnapshotsAndCommitsOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostExplicitIdentityByRef",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind:   ast.SubProcedure,
+				Name:   "UpdateAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "writer", Type: longType, Passing: ast.ByRef},
+					{Name: "observer", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("writer = writer + 1\nobserver = observer + 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostExplicitIdentityByRef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class object = %T, want *classInstance", object)
+	}
+
+	reference := &countedHostByRefIdentityReference{
+		identity: "shared-host-location",
+		value:    runtime.Long(5),
+	}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("UpdateAliases", []HostCallArgument{
+		{Name: "writer", Value: runtime.Long(5), Reference: reference},
+		{Name: "observer", Value: runtime.Long(5), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased Host ByRef arguments: %v", err)
+	}
+	if reference.reads != 1 {
+		t.Fatalf("Host reference reads = %d, want one snapshot for the shared location", reference.reads)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("Host reference writes = %d, want one commit for the shared location", reference.writes)
+	}
+	if got, _ := reference.value.Int64(); got != 16 {
+		t.Fatalf("Host value = %d, want 16 after both aliases mutate shared staged storage", got)
+	}
+	for i, argument := range updated {
+		if got, _ := argument.Value.Int64(); got != 16 {
+			t.Errorf("updated argument %d = %d, want shared value 16", i, got)
+		}
+	}
+}
+
+func TestHostClassInvocationRejectsIncompatibleExplicitIdentityBeforeRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostIncompatibleIdentityByRef",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind:   ast.SubProcedure,
+				Name:   "AcceptAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "number", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "text", Type: &ast.TypeReference{Name: "String"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("number = number + 1\ntext = text & \"!\""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostIncompatibleIdentityByRef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class object = %T, want *classInstance", object)
+	}
+
+	reference := &countedHostByRefIdentityReference{
+		identity: "one-physical-location",
+		value:    runtime.Long(5),
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("AcceptAliases", []HostCallArgument{
+		{Name: "number", Value: runtime.Long(5), Reference: reference},
+		{Name: "text", Value: runtime.String("5"), Reference: reference},
+	})
+	if err == nil {
+		t.Fatal("incompatible declarations sharing one Host identity must be rejected")
+	}
+	if reference.reads != 0 || reference.writes != 0 {
+		t.Fatalf("Host callbacks before alias declaration rejection: reads=%d writes=%d, want 0/0",
+			reference.reads, reference.writes)
+	}
+}
