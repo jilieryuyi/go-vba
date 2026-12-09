@@ -1807,7 +1807,17 @@ func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 	if err := o.checkFieldAccess(name); err != nil {
 		return runtime.Variant{}, err
 	}
-	return o.fields.Get(name)
+	if err := o.beginInvocationWithTerminationPermit(true); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer o.endInvocation()
+	o.staticLocalsMu.Lock()
+	fields := o.fields
+	o.staticLocalsMu.Unlock()
+	if fields == nil {
+		return runtime.Variant{}, ErrObjectDisposed
+	}
+	return fields.Get(name)
 }
 
 func (o *classInstance) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
@@ -1845,7 +1855,17 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 	if err := o.checkFieldAccess(name); err != nil {
 		return err
 	}
-	return o.fields.Assign(name, value, ast.LetAssignment)
+	if err := o.beginInvocationWithTerminationPermit(true); err != nil {
+		return err
+	}
+	defer o.endInvocation()
+	o.staticLocalsMu.Lock()
+	fields := o.fields
+	o.staticLocalsMu.Unlock()
+	if fields == nil {
+		return ErrObjectDisposed
+	}
+	return fields.Assign(name, value, ast.LetAssignment)
 }
 
 func (o *classInstance) hasReadOnlyProperty(name string) bool {
@@ -1883,7 +1903,17 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 	if err := o.checkFieldAccess(name); err != nil {
 		return err
 	}
-	return o.fields.Assign(name, value, ast.SetAssignment)
+	if err := o.beginInvocationWithTerminationPermit(true); err != nil {
+		return err
+	}
+	defer o.endInvocation()
+	o.staticLocalsMu.Lock()
+	fields := o.fields
+	o.staticLocalsMu.Unlock()
+	if fields == nil {
+		return ErrObjectDisposed
+	}
+	return fields.Assign(name, value, ast.SetAssignment)
 }
 
 func (o *classInstance) LetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
@@ -2875,6 +2905,10 @@ func (o *classInstance) arrayFieldCell(name string) (*variable, error) {
 }
 
 func (o *classInstance) readArrayField(name string, indices []int64) (runtime.Variant, error) {
+	if err := o.beginInvocationWithTerminationPermit(true); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer o.endInvocation()
 	cell, err := o.arrayFieldCell(name)
 	if err != nil {
 		return runtime.Variant{}, err
@@ -2887,6 +2921,10 @@ func (o *classInstance) readArrayField(name string, indices []int64) (runtime.Va
 }
 
 func (o *classInstance) writeArrayField(name string, indices []int64, value runtime.Variant, kind ast.AssignmentKind) error {
+	if err := o.beginInvocationWithTerminationPermit(true); err != nil {
+		return err
+	}
+	defer o.endInvocation()
 	cell, err := o.arrayFieldCell(name)
 	if err != nil {
 		return err
