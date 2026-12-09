@@ -7376,3 +7376,4 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 
 - [x] Reject ByRef alias binding when the target cell's declaring Environment has expired, and reject mutation of a closing/closed alias Environment.
 - [x] Verify ByRef binding fails promptly when the destination scope has an active dispatch lease or the target owner is in exclusive teardown.
+- [x] Close class-instance procedure Static child Environments before the parent field Environment; make Static teardown ordering deterministic and cover single-pass disposal.
