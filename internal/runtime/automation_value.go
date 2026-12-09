@@ -265,8 +265,11 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 			// provider code, so reject this malformed owned reference before
 			// crossing the external Automation boundary.
 			ownedValue := reflect.ValueOf(owned)
-			if ownedValue.Kind() == reflect.Ptr && ownedValue.IsNil() {
-				return AutomationValue{}, fmt.Errorf("clone COM object reference: nil owned reference %T", owned)
+			switch ownedValue.Kind() {
+			case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+				if ownedValue.IsNil() {
+					return AutomationValue{}, fmt.Errorf("clone COM object reference: nil owned reference %T", owned)
+				}
 			}
 			if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
 				if existing, found := clonedAliases[key]; found {
