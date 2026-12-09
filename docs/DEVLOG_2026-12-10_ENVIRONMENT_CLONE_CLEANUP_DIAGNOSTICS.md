@@ -69,3 +69,10 @@ Test commit: `9341dfda35e6d83ce6c8d80c2b4c4287fb7009fe`; formatting follow-up: `
 Added `TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress` to exercise rollback through a two-level Variant Array tree. The tree contains four independently leased object references; the final retain returns a partial lease plus an error, initial rollback fails for every lease, and a later retry panics partway through reverse-acquisition cleanup. The test verifies the pending handle can be retried to completion and that per-leaf close state prevents duplicate Host callbacks for references released before the panic.
 
 Commit: `25dea4db7b409da0e1467d1d5f26ee046f5c26e4`. The test is committed but has not been run locally; CI status is checked separately.
+
+
+## UDT field and nested-array cleanup retry panic coverage
+
+Added `TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress`. The test builds a typed UDT with deterministic field names, an Array nested in one field, and five independently leased references. The last field returns a partial lease plus a retain error; rollback then fails for every acquired reference. During retry, descending UDT field traversal and reverse Array element traversal release several references before a middle leaf panics. A subsequent retry must complete without invoking Host Close again for any leaf already released before the panic.
+
+This covers the combined UDT/Array ownership graph and exercises the ordering contract implemented by ascending-name UDT acquisition and descending-name teardown. Commit: `5f710a06a855bf6dfbc30ecb5a09cc43d287e4f8`. No local test result is claimed.
