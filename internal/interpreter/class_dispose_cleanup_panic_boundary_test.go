@@ -88,3 +88,76 @@ func TestReleaseObjectContainsCleanupPanicAndAllowsRetry(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+type directDisposeErrorPanicObject struct {
+	cause error
+	attempts int
+}
+
+func (o *directDisposeErrorPanicObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &directDisposeErrorPanicObject{cause: o.cause}, nil
+}
+
+func (o *directDisposeErrorPanicObject) Close() error {
+	o.attempts++
+	if o.attempts == 1 {
+		panic(o.cause)
+	}
+	return nil
+}
+
+func TestReleaseObjectCleanupPanicPreservesErrorCauseAndRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	cause := errors.New("underlying object cleanup panic")
+	object := &directDisposeErrorPanicObject{cause: cause}
+	fields := NewChildEnvironment(ctx.projectEnvironment())
+	if err := fields.Declare("resource", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare resource: %v", err)
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "DisposePanicCauseProbe"}},
+		fields: fields,
+		initialized: true,
+		staticLocals: make(map[string]*Environment),
+		listeners: make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs: make(map[string][]func()),
+		withEventsGeneration: make(map[string]uint64),
+	}
+	ctx.registerClassInstance(instance)
+
+	firstErr := ctx.ReleaseObject(runtime.ObjectValue(instance))
+	if firstErr == nil {
+		t.Fatal("first ReleaseObject succeeded despite cleanup panic")
+	}
+	if !errors.Is(firstErr, cause) {
+		t.Fatalf("first ReleaseObject error = %v, want original panic cause", firstErr)
+	}
+	var panicErr *InterpreterCallbackPanicError
+	if !errors.As(firstErr, &panicErr) {
+		t.Fatalf("first ReleaseObject error = %T, want InterpreterCallbackPanicError", firstErr)
+	}
+	if object.attempts != 1 {
+		t.Fatalf("cleanup attempts after panic = %d, want 1", object.attempts)
+	}
+	if instance.isDisposed() {
+		t.Fatal("instance marked disposed after cleanup panic")
+	}
+
+	if err := ctx.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
+		t.Fatalf("ReleaseObject retry: %v", err)
+	}
+	if object.attempts != 2 {
+		t.Fatalf("cleanup attempts after retry = %d, want 2", object.attempts)
+	}
+	if !instance.isDisposed() {
+		t.Fatal("instance not disposed after successful cleanup retry")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after retry = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
