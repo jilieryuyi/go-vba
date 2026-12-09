@@ -346,3 +346,84 @@ func TestVariantQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted(
 			ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 }
+
+
+func TestCleanupQueuesRetainOwnershipWhenDependencyTokenRegistrationIsExhausted(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(*EvaluationContext, *int) error
+	}{
+		{
+			name: "host lease",
+			setup: func(ctx *EvaluationContext, attempts *int) error {
+				ctx.retainPendingHostLeaseCleanup(func() error { *attempts++; return nil })
+				return nil
+			},
+		},
+		{
+			name: "enumerator",
+			setup: func(ctx *EvaluationContext, attempts *int) error {
+				ctx.retainPendingEnumeratorCleanup(func() error { *attempts++; return nil })
+				return nil
+			},
+		},
+		{
+			name: "transaction",
+			setup: func(ctx *EvaluationContext, attempts *int) error {
+				return ctx.RetainHostArgumentTransactionCleanup(func() error { *attempts++; return nil })
+			},
+		},
+		{
+			name: "persistent lvalue",
+			setup: func(ctx *EvaluationContext, attempts *int) error {
+				object := &crossQueueCloseObject{}
+				entry := ctx.trackLValueCleanup(runtime.ObjectValue(object))
+				ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, entry)
+				return nil
+			},
+		},
+		{
+			name: "procedure frame",
+			setup: func(ctx *EvaluationContext, attempts *int) error {
+				frame := NewEnvironment()
+				if err := frame.Declare("owned", runtime.ObjectValue(&crossQueueCloseObject{}), false); err != nil {
+					return err
+				}
+				err := ctx.retainPendingFrameCleanup(frame)
+				if !errors.Is(err, ErrCleanupDependencyIDExhausted) {
+					return fmt.Errorf("retain frame error = %v, want token ID exhaustion", err)
+				}
+				return nil
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			ctx.cleanupDependencies = &CleanupDependencyRegistry{
+				nextID:         ^uint64(0),
+				exhausted:      true,
+				pending:        make(map[uint64]*CleanupDependencyToken),
+				pendingByOwner: make(map[string]int),
+			}
+			attempts := 0
+			if err := tt.setup(ctx, &attempts); err != nil {
+				t.Fatalf("setup cleanup obligation: %v", err)
+			}
+			if !ctx.hasPendingCleanupObligations() {
+				t.Fatal("queue-owned cleanup obligation was not reported as pending")
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("Close should drain queue-owned cleanup without tokens: %v", err)
+			}
+			if tt.name != "persistent lvalue" && tt.name != "procedure frame" && attempts != 1 {
+				t.Fatalf("cleanup callback attempts = %d, want 1", attempts)
+			}
+			if !ctx.closed || ctx.cleanupDependencies.Pending() != 0 {
+				t.Fatalf("final state: closed=%v pending tokens=%d, want true/0",
+					ctx.closed, ctx.cleanupDependencies.Pending())
+			}
+		})
+	}
+}
