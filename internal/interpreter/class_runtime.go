@@ -2938,23 +2938,24 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		return runtime.Variant{}, updated, leaseErr
 	}
 	hostWritesCommitted := false
+	var invocationPanicValue any
+	var invocationPanicked bool
 	defer func() {
-		recovered := recover()
 		releaseErr := releaseLeases()
 		if releaseErr != nil {
 			o.context.retainPendingHostLeaseCleanup(releaseLeases)
 		}
-		if recovered != nil {
+		if invocationPanicked {
 			if releaseErr != nil {
 				panic(&HostArgumentInvocationPanicError{
-					Value: recovered,
+					Value: invocationPanicValue,
 					CleanupError: &HostArgumentLeaseReleaseError{
 						Cause: releaseErr,
 						WritesCommitted: hostWritesCommitted,
 					},
 				})
 			}
-			panic(recovered)
+			panic(invocationPanicValue)
 		}
 		if releaseErr != nil {
 			err = errors.Join(err, &HostArgumentLeaseReleaseError{
@@ -2964,6 +2965,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 	}()
 
+	result, updated, err, invocationPanicValue, invocationPanicked = invokeHostMemberBodySafely(func() (runtime.Variant, []HostCallArgument, error) {
 	arrayIdentities := make(map[int]string, len(arrayRequests))
 	for _, request := range arrayRequests {
 		for parameterIndex, inputIndex := range positions {
@@ -3314,6 +3316,21 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 	}
 	return result, updated, nil
+	})
+	return result, updated, err
+}
+
+func invokeHostMemberBodySafely(invoke func() (runtime.Variant, []HostCallArgument, error)) (result runtime.Variant, updated []HostCallArgument, err error, panicValue any, panicked bool) {
+	completed := false
+	defer func() {
+		if !completed {
+			panicValue = recover()
+			panicked = true
+		}
+	}()
+	result, updated, err = invoke()
+	completed = true
+	return result, updated, err, nil, false
 }
 
 func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
