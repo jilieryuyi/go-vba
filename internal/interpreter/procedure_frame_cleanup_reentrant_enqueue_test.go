@@ -38,7 +38,7 @@ func (o *activationCleanupEnqueueObject) Close() error {
 		}), false); err != nil {
 			return err
 		}
-		o.ctx.pendingFrameCleanup = append(o.ctx.pendingFrameCleanup, next)
+		o.ctx.retainPendingFrameCleanup(next)
 	}
 	o.state.releases++
 	return nil
@@ -57,7 +57,7 @@ func TestContextCloseRetainsActivationEnqueuedDuringDetachedCleanup(t *testing.T
 	}), false); err != nil {
 		t.Fatalf("declare first activation object: %v", err)
 	}
-	ctx.pendingFrameCleanup = []*Environment{first}
+	ctx.retainPendingFrameCleanup(first)
 
 	firstErr := ctx.Close()
 	if firstErr == nil {
