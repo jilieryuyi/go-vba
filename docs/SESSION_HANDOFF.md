@@ -1,3 +1,10 @@
+## 2026-12-10 — External dispatch revision callback lifecycle
+
+- Fixed variable.currentDispatchRevision to acquire the owning EvaluationContext operation lease before invoking externalDispatchRevision. The previous implementation only checked ensureOpen, leaving a race with Close for direct revision reads outside currentDispatchSnapshot.
+- Added TestContextCloseRejectsActiveExternalDispatchRevisionCallback: a blocked Host revision callback keeps Close retryable, does not seal the Context, and allows teardown after the callback releases.
+- Commits: `a365960f` (fix), `5ea52563` (regression test).
+- CI for the preceding proxy-write test was observed as failed, but job step details and logs were unavailable from the Actions API; do not interpret this as a Go test failure. The new commit's CI must be checked separately.
+
 ## 2026-12-10 — Ownerless proxy write admission regression
 
 - Added a deterministic blocked ownerless proxy-write regression alongside the existing blocked-read and nested reentrant-read cases.
