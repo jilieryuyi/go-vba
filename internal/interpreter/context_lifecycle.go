@@ -58,17 +58,21 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	if c == nil {
 		return environment.Close()
 	}
+	if c.cleanupDependencies == nil {
+		c.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
 	token := environment.contextCleanupToken
+	if token != nil && environment.contextCleanupRegistry != c.cleanupDependencies {
+		return fmt.Errorf("Environment cleanup token belongs to another context registry: %w", ErrCleanupDependencyOwnerMismatch)
+	}
 	if token == nil {
-		if c.cleanupDependencies == nil {
-			c.cleanupDependencies = NewCleanupDependencyRegistry()
-		}
 		var err error
 		token, err = c.cleanupDependencies.Register(owner)
 		if err != nil {
 			return fmt.Errorf("register Environment cleanup dependency: %w", err)
 		}
 		environment.contextCleanupToken = token
+		environment.contextCleanupRegistry = c.cleanupDependencies
 	}
 	currentOwner := token.Owner()
 	if currentOwner != owner && currentOwner != cleanupOwnerEnvironmentRetry {
@@ -84,6 +88,7 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	}
 	token.Complete()
 	environment.contextCleanupToken = nil
+	environment.contextCleanupRegistry = nil
 	return nil
 }
 
