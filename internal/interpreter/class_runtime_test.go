@@ -4876,9 +4876,11 @@ func TestHostClassInvocationPreservesPanicWhenLeaseReleaseAlsoFails(t *testing.T
 		value: runtime.Long(10),
 		panicValue: panicValue,
 	}
+	events := []string{}
 	second := &leaseAwareHostReference{
 		identity: "z-class-panic-read",
 		value: runtime.Long(20),
+		events: &events,
 	}
 	var recovered any
 	func() {
