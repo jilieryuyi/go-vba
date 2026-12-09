@@ -1,7 +1,6 @@
 package interpreter
 
 import (
-    "errors"
     "testing"
     "time"
 
@@ -69,5 +68,4 @@ func TestExternalInterfaceCloneLeaseWaiterCanRetryAfterClosePanic(t *testing.T) 
     if state.closes != 2 { t.Fatalf("Host Close calls = %d, want 2 (panic then successful retry)", state.closes) }
     if err := lease.Close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
     if state.closes != 2 { t.Fatalf("Host Close calls after idempotent Close = %d, want 2", state.closes) }
-    _ = errors.New("keep errors imported")
 }
