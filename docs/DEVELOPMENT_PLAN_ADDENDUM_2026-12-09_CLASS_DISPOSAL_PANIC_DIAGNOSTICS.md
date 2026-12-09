@@ -21,3 +21,18 @@ The tests exercise explicit disposal rather than relying on the outer `Evaluatio
 ## Next
 
 Continue with disposal retry tests across multiple owned resources, including mixed successful cleanup, error return, and panic in a single teardown pass. Preserve the one-shot `Class_Terminate` rule and keep retryable resource ownership attached until each release succeeds.
+
+
+## Follow-up: per-environment panic containment
+
+A later disposal pass exposed a broader reliability boundary: a panic escaping one owned Environment's Close could abort traversal before sibling environments were attempted. Added closeClassEnvironment around each owned Static and field Environment. A failed environment remains attached for retry; successful siblings are detached and are not released again. The aggregate keeps both ordinary cleanup causes and contained callback panic diagnostics.
+
+Regression coverage combines:
+- an ordinary release error in one Static Environment;
+- a successful sibling Static Environment;
+- a panic from a field-owned object release;
+- a retry that revisits only the two failed environments and unregisters the instance.
+
+Implementation/test commits: ca8144433632cd84d91eb830064c6684ee840951, ca38915ebab5bce63e0c036568e4865d5e3f32c3, e63cbfdc50e00aeefadc6c318fd8f8fefd87f483.
+
+Validation remains pending: the GitHub Actions jobs have repeatedly terminated with runner_id=0 and no steps, so no Go test, race, vet, or Windows Automation result is claimed.
