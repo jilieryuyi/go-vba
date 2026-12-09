@@ -233,3 +233,25 @@ func TestByRefRecoveryContainsPanickingCallbackErrorFormatter(t *testing.T) {
 		t.Fatalf("pending tasks after successful retry = %d, want 0", got)
 	}
 }
+
+
+func TestHostByRefWritebackErrorSafelyFormatsPanickingCommitError(t *testing.T) {
+	cause := errors.New("underlying commit failure")
+	writebackErr := &HostByRefWritebackError{
+		ArgumentIndex: 2,
+		CommitError: panickingByRefErrorFormatter{cause: cause},
+		CompensationErrors: []error{errors.New("compensation failure")},
+		PendingCompensations: 1,
+	}
+
+	message := writebackErr.Error()
+	if !strings.Contains(message, "error formatter panicked") {
+		t.Fatalf("writeback error message = %q, want safe formatter diagnostic", message)
+	}
+	if !strings.Contains(message, "pending compensations: 1") {
+		t.Fatalf("writeback error message = %q, want pending compensation count", message)
+	}
+	if !errors.Is(writebackErr, cause) {
+		t.Fatal("writeback error lost errors.Is access to wrapped commit cause")
+	}
+}
