@@ -2883,14 +2883,21 @@ func arrayArgumentIndices(arguments []runtime.Variant) ([]int64, error) {
 	return indices, nil
 }
 
+// arrayFieldCell resolves a field cell for callers that already hold an
+// invocation lease. Keeping lifecycle admission at readArrayField/writeArrayField
+// avoids a second ensureAlive check observing a transient disposal attempt after
+// the outer operation has successfully acquired its lease.
 func (o *classInstance) arrayFieldCell(name string) (*variable, error) {
-	if err := o.ensureAlive(); err != nil {
-		return nil, err
-	}
 	if err := o.checkFieldAccess(name); err != nil {
 		return nil, err
 	}
-	cell := o.fields.values[normalizeIdentifier(name)]
+	o.staticLocalsMu.Lock()
+	fields := o.fields
+	o.staticLocalsMu.Unlock()
+	if fields == nil {
+		return nil, ErrObjectDisposed
+	}
+	cell := fields.values[normalizeIdentifier(name)]
 	if cell == nil {
 		return nil, fmt.Errorf("%w: class field %s", ErrUnknownVariable, name)
 	}
