@@ -246,3 +246,12 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 
 - Push run 48321064243 for commit 4e2e0822 reports both Go 1.23 jobs failed. The jobs have no step metadata or downloadable log URLs; artifact listing is empty. A failed-job rerun request was accepted.
 - Do not infer that the test itself failed: no compiler or assertion diagnostics are available. The test remains unverified.
+
+
+## 2026-12-09 continuation — nested Child retained after later Host factory panic
+
+- Added `TestFailedClassConstructionRetainsChildAfterLaterHostFactoryPanic`, commit `e2dc97e1531a3bc6e7e601dc27bd4de6f21715b9`.
+- Scenario: Parent Class_Initialize creates and assigns a typed Child, then invokes a registered Host object factory that panics. Child Class_Terminate increments a counter and raises. Constructor rollback must preserve both the original initialization/Host panic and nested termination error, retain Parent as the sole registered cleanup owner, and allow Context.Close to finish cleanup.
+- The test asserts the Host factory and Child Class_Terminate each execute exactly once, the Parent remains registered after failed rollback, and Class_Terminate is not replayed during Context.Close retry.
+- No production code changed. Not run locally; await actionable Go 1.23 CI logs.
+- Next: add a deeper Parent → Child → Grandchild partial-construction chain with a Host ByRef compensation queued on Grandchild before the later adapter panic. Verify compensation retry and context teardown preserve the entire ownership chain and do not replay any lifecycle callback.
