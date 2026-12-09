@@ -4217,3 +4217,73 @@ func TestNamedHostMemberAdmissionFailurePreservesArgumentSnapshots(t *testing.T)
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+func TestReleaseObjectDefersDisposalUntilActiveInvocationLeaves(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ActiveInvocationReleaseProbe",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ActiveInvocationReleaseProbe"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object = %T, want *classInstance", object)
+	}
+
+	// Model a public member operation that has passed lifecycle admission and
+	// is still executing while the Host requests explicit release.
+	if err := instance.beginInvocation(); err != nil {
+		t.Fatalf("admit active invocation: %v", err)
+	}
+	releaseStarted := make(chan struct{})
+	releaseDone := make(chan error, 1)
+	go func() {
+		close(releaseStarted)
+		releaseDone <- ctx.ReleaseObject(value)
+	}()
+	<-releaseStarted
+
+	select {
+	case releaseErr := <-releaseDone:
+		if !errors.Is(releaseErr, ErrClassInstanceInvocationsInProgress) {
+			t.Fatalf("ReleaseObject with active invocation = %v, want ErrClassInstanceInvocationsInProgress", releaseErr)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("ReleaseObject did not reject disposal while invocation was active")
+	}
+
+	instance.referenceMu.Lock()
+	active := instance.activeInvocations
+	disposed := instance.disposed
+	fields := instance.fields
+	instance.referenceMu.Unlock()
+	if active != 1 || disposed || fields == nil {
+		t.Fatalf("state after rejected release: active=%d disposed=%t fields-nil=%t; want active=1, live fields",
+			active, disposed, fields == nil)
+	}
+
+	instance.endInvocation()
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("ReleaseObject after invocation exits: %v", err)
+	}
+	instance.referenceMu.Lock()
+	disposed = instance.disposed
+	active = instance.activeInvocations
+	instance.referenceMu.Unlock()
+	if !disposed || active != 0 {
+		t.Fatalf("state after successful release: disposed=%t active=%d; want disposed=true active=0", disposed, active)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
