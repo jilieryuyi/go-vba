@@ -8,6 +8,14 @@ import (
 	"time"
 )
 
+func registerStageBatchGateRelease(t *testing.T, release chan struct{}) func() {
+	t.Helper()
+	var once sync.Once
+	unblock := func() { once.Do(func() { close(release) }) }
+	t.Cleanup(unblock)
+	return unblock
+}
+
 func TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight(t *testing.T) {
 	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
 	providerErr := errors.New("first StageBatch clone failed")
@@ -41,6 +49,7 @@ func TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatc
 	gate.release = make(chan struct{})
 	started, release := gate.started, gate.release
 	gate.mu.Unlock()
+	unblock := registerStageBatchGateRelease(t, release)
 
 	failedBatchDone := make(chan error, 1)
 	blockedBatchDone := make(chan error, 1)
@@ -85,7 +94,7 @@ func TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatc
 		t.Fatal("Commit succeeded while the second StageBatch remained in flight")
 	}
 
-	close(release)
+	unblock()
 	select {
 	case stageErr := <-blockedBatchDone:
 		if stageErr != nil {
@@ -130,6 +139,7 @@ func TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsIn
 	gate.release = make(chan struct{})
 	started, release := gate.started, gate.release
 	gate.mu.Unlock()
+	unblock := registerStageBatchGateRelease(t, release)
 
 	failedBatchDone := make(chan error, 1)
 	blockedBatchDone := make(chan error, 1)
@@ -175,7 +185,7 @@ func TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsIn
 		t.Fatal("Commit succeeded while peer StageBatch remained in flight")
 	}
 
-	close(release)
+	unblock()
 	select {
 	case stageErr := <-blockedBatchDone:
 		if stageErr != nil { t.Fatalf("peer StageBatch: %v", stageErr) }
@@ -294,7 +304,7 @@ func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanu
 		t.Fatalf("queued clone cleanup while peer cleanup pass is active = %d, want 1", pendingCloneCleanup)
 	}
 
-	close(release)
+	unblock()
 	select {
 	case err := <-replacementDone:
 		if err != nil { t.Fatalf("replacement Stage: %v", err) }
