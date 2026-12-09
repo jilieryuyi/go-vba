@@ -85,3 +85,70 @@ func TestByRefRecoveryBatchPanicRetainsOnlyIncompleteTasksInOrder(t *testing.T) 
 		t.Fatalf("third Host value after retry = %d, want 33", got)
 	}
 }
+
+
+type panickingByRefPanicStringer struct{}
+
+func (panickingByRefPanicStringer) String() string {
+	panic("injected panic while formatting panic payload")
+}
+
+type panicPayloadRecoveryReference struct {
+	value runtime.Variant
+	writes int
+}
+
+func (r *panicPayloadRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *panicPayloadRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	if r.writes == 1 {
+		panic(panickingByRefPanicStringer{})
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func TestByRefRecoveryResetsActiveGuardWhenPanicPayloadStringerPanics(t *testing.T) {
+	reference := &panicPayloadRecoveryReference{value: runtime.Long(99)}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "PanicPayloadFormatterRecovery"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1, argumentIndex: 0, reference: reference,
+			original: runtime.Long(17), status: HostByRefCompensationPending,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	firstErr := instance.RetryHostByRefCompensation()
+	if firstErr == nil {
+		t.Fatal("first retry succeeded despite injected callback panic")
+	}
+	// Calling Error must itself be safe even though the panic payload's
+	// String method panics.
+	_ = firstErr.Error()
+
+	instance.byRefRecoveryMu.Lock()
+	active := instance.byRefRecoveryActive
+	instance.byRefRecoveryMu.Unlock()
+	if active {
+		t.Fatal("recovery-active guard remained set after panic handling")
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].Status != HostByRefCompensationFailed ||
+		tasks[0].FailureKind != HostByRefCompensationFailurePanic {
+		t.Fatalf("retained task after formatter panic = %+v", tasks)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry after panic-payload formatting failure: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 17 {
+		t.Fatalf("Host value after successful retry = %d, want 17", got)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending tasks after successful retry = %d, want 0", got)
+	}
+}
