@@ -62,7 +62,7 @@ func TestEvaluationContextCloseRetriesCrossInstanceFieldCleanupAfterReleaseCallb
 	} {
 		counter := item.counter
 		if err := ctx.RegisterBuiltinFunction(item.marker, func([]runtime.Variant) (runtime.Variant, error) {
-			*counter++
+			(*counter)++
 			return runtime.Empty(), nil
 		}); err != nil {
 			t.Fatalf("register %s: %v", item.marker, err)
