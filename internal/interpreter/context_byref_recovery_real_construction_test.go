@@ -239,3 +239,95 @@ func TestReleaseObjectRetainsRealConstructedInstanceUntilByRefRecoveryCompletes(
 		t.Fatalf("member access after successful ReleaseObject error = %v, want ErrObjectDisposed", err)
 	}
 }
+
+
+func TestContextCloseRetainsConstructedClassUntilRecoveryLeaseReleaseCompletes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "CloseRecoveryLeaseChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "Class_Terminate",
+			Body: parseStatementsForContext(""),
+		}},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	value, err := ctx.newClassInstance("CloseRecoveryLeaseChild")
+	if err != nil {
+		t.Fatalf("construct child: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read child object: %v", err)
+	}
+	child, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object type = %T, want *classInstance", object)
+	}
+
+	releaseFailure := errors.New("temporary Host recovery lease release failure during Close")
+	reference := &releaseRetryRecoveryReference{
+		value: runtime.Long(900),
+		releaseFailure: releaseFailure,
+	}
+	child.byRefRecoveryMu.Lock()
+	id := child.nextHostByRefRecoveryIDLocked()
+	child.pendingByRefRecovery = append(child.pendingByRefRecovery, &hostByRefRecovery{
+		id: id,
+		argumentIndex: 0,
+		reference: reference,
+		original: runtime.Long(25),
+		status: HostByRefCompensationFailed,
+		failureKind: HostByRefCompensationFailureWriteError,
+		recoveryLease: reference,
+	})
+	child.byRefRecoveryMu.Unlock()
+
+	firstCloseErr := ctx.Close()
+	if !errors.Is(firstCloseErr, ErrClassInstanceCleanupPending) {
+		t.Fatalf("first Close = %v, want retained class-instance cleanup", firstCloseErr)
+	}
+	if ctx.closed || !ctx.closing || ctx.classInstanceCount() != 1 || child.disposed {
+		t.Fatalf("first Close crossed class barrier: closed=%v closing=%v instances=%d disposed=%v",
+			ctx.closed, ctx.closing, ctx.classInstanceCount(), child.disposed)
+	}
+	if !child.terminationDone {
+		t.Fatal("Class_Terminate did not complete before recovery barrier")
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); !errors.Is(err, releaseFailure) {
+		t.Fatalf("first Context recovery retry = %v, want lease release failure", err)
+	}
+	tasks := child.HostByRefCompensationTasks()
+	if len(tasks) != 1 || !tasks[0].RestoreCompleted || !tasks[0].RecoveryLeaseHeld {
+		t.Fatalf("retained recovery task = %+v, want completed restore with held lease", tasks)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 1 {
+		t.Fatalf("first recovery counts = acquire/write/release %d/%d/%d, want 1/1/1",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+	if got, _ := reference.value.Int64(); got != 25 {
+		t.Fatalf("Host value after restore = %d, want 25", got)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry retained Context recovery lease: %v", err)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 2 {
+		t.Fatalf("lease-only Context retry counts = acquire/write/release %d/%d/%d, want 1/1/2",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+	if child.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("pending child recovery after lease retry = %d, want 0", child.PendingHostByRefCompensations())
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after recovery lease release: %v", err)
+	}
+	if !ctx.closed || ctx.closing || ctx.classInstanceCount() != 0 || !child.disposed {
+		t.Fatalf("final Close state: closed=%v closing=%v instances=%d disposed=%v, want true/false/0/true",
+			ctx.closed, ctx.closing, ctx.classInstanceCount(), child.disposed)
+	}
+}
