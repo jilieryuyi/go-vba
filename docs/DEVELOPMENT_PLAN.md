@@ -7860,3 +7860,9 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Seal operation admission before Close inspects Host invocation state.
 - [x] Restore operation admission when a first-time Close is rejected by execution/reset preflight; preserve sealing for retryable teardown.
 - [ ] Continue auditing direct Host adapter entry points outside proxy cells and Host ByRef procedure calls.
+
+
+## 2026-12-10 — Close admission rollback regression coverage
+- [x] Add deterministic coverage proving a first Close rejected by active execution restores external operation admission.
+- [x] Add deterministic coverage proving a retryable teardown remains sealed when a later Close preflight is rejected.
+- [ ] Run focused tests, race detector, full suite, and vet with actionable Go 1.23 runner logs.
