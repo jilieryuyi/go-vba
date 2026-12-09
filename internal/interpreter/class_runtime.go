@@ -2823,15 +2823,29 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	}
 	hostWritesCommitted := false
 	defer func() {
+		recovered := recover()
 		releaseErr := releaseLeases()
-		if releaseErr == nil {
-			return
+		if releaseErr != nil {
+			o.context.retainPendingHostLeaseCleanup(releaseLeases)
 		}
-		o.context.retainPendingHostLeaseCleanup(releaseLeases)
-		err = errors.Join(err, &HostArgumentLeaseReleaseError{
-			Cause: releaseErr,
-			WritesCommitted: hostWritesCommitted,
-		})
+		if recovered != nil {
+			if releaseErr != nil {
+				panic(&HostArgumentInvocationPanicError{
+					Value: recovered,
+					CleanupError: &HostArgumentLeaseReleaseError{
+						Cause: releaseErr,
+						WritesCommitted: hostWritesCommitted,
+					},
+				})
+			}
+			panic(recovered)
+		}
+		if releaseErr != nil {
+			err = errors.Join(err, &HostArgumentLeaseReleaseError{
+				Cause: releaseErr,
+				WritesCommitted: hostWritesCommitted,
+			})
+		}
 	}()
 
 	arrayIdentities := make(map[int]string, len(arrayRequests))
