@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -69,6 +70,86 @@ func TestClassStaticReleaseCallbackCannotReenterInstanceDisposal(t *testing.T) {
 	}
 	if !instance.isDisposed() || instance.fields != nil || instance.staticLocals != nil {
 		t.Fatalf("outer disposal did not complete: disposed=%v fieldsNil=%v static=%d",
+			instance.isDisposed(), instance.fields == nil, len(instance.staticLocals))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
+
+
+type classStaticConcurrentReleaseState struct {
+	mu         sync.Mutex
+	closeCalls int
+}
+
+type classStaticConcurrentReleaseObject struct {
+	state *classStaticConcurrentReleaseState
+}
+
+func (o *classStaticConcurrentReleaseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &classStaticConcurrentReleaseObject{state: o.state}, nil
+}
+
+func (o *classStaticConcurrentReleaseObject) Close() error {
+	o.state.mu.Lock()
+	o.state.closeCalls++
+	o.state.mu.Unlock()
+	return nil
+}
+
+func TestConcurrentReleaseObjectDisposesClassStaticResourcesOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "ConcurrentReleaseProbe"}},
+		fields: NewEnvironment(),
+		withEventsGeneration: make(map[string]uint64),
+		withEventsUnsubs: make(map[string][]func()),
+		listeners: make(map[string]map[uint64]EventHandler),
+	}
+	value := runtime.ObjectValue(instance)
+
+	state := &classStaticConcurrentReleaseState{}
+	staticScope, err := NewChildEnvironmentChecked(instance.fields)
+	if err != nil {
+		t.Fatalf("create Static child scope: %v", err)
+	}
+	if err := staticScope.Declare("resource", runtime.ObjectValue(&classStaticConcurrentReleaseObject{state: state}), false); err != nil {
+		t.Fatalf("declare Static resource: %v", err)
+	}
+	instance.staticLocals = map[string]*Environment{"worker": staticScope}
+
+	const callers = 32
+	start := make(chan struct{})
+	results := make(chan error, callers)
+	var wg sync.WaitGroup
+	wg.Add(callers)
+	for i := 0; i < callers; i++ {
+		go func() {
+			defer wg.Done()
+			<-start
+			results <- ctx.ReleaseObject(value)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+
+	for err := range results {
+		if err != nil && !errors.Is(err, ErrClassInstanceDisposalInProgress) {
+			t.Errorf("concurrent ReleaseObject returned unexpected error: %v", err)
+		}
+	}
+
+	state.mu.Lock()
+	closeCalls := state.closeCalls
+	state.mu.Unlock()
+	if closeCalls != 1 {
+		t.Fatalf("Static resource Close calls = %d, want exactly 1", closeCalls)
+	}
+	if !instance.isDisposed() || instance.fields != nil || instance.staticLocals != nil {
+		t.Fatalf("concurrent disposal did not complete: disposed=%v fieldsNil=%v static=%d",
 			instance.isDisposed(), instance.fields == nil, len(instance.staticLocals))
 	}
 	if err := ctx.Close(); err != nil {
