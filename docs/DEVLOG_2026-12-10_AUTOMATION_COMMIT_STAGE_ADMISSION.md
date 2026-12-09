@@ -201,3 +201,23 @@ Extended the in-flight Rollback and partial-clone-panic regressions to assert th
 
 - `5c0f0dbe11d3a575835c6b69879a2dafb8afe4f3` — assert all owner/clone cleanup tracking is cleared after concurrent Rollback drains rejected StageBatch candidates.
 - `c23f931e8159b2d0a098499f05b503c11b006637` — assert the same bookkeeping invariant after retrying a retained partial-clone cleanup panic.
+
+
+## Preserve Stage admission order across concurrent Clone completion
+
+A concurrency audit found that cleanup sequence numbers were assigned after `NewAutomationOwnedValue` returned. Because provider Clone callbacks execute outside the transaction lock, two overlapping Stage operations could complete in the opposite order from their admission; the later-completing operation would incorrectly receive the newer sequence and be released first during Rollback. The same completion-order issue existed for each candidate inside StageBatch.
+
+The transaction now reserves a sequence immediately before invoking each provider Clone and transfers that exact sequence to either the successful owner or a partial-clone cleanup scope. This keeps the transaction's deterministic LIFO policy independent of callback latency, while retaining the existing rule that provider callbacks run outside `tx.mu`.
+
+Added two deterministic regressions:
+- `TestAutomationOwnedReferenceRollbackUsesStageAdmissionOrderNotCloneCompletionOrder`
+- `TestAutomationOwnedReferenceRollbackUsesStageBatchAdmissionOrderNotCloneCompletionOrder`
+
+Both start operation A first, block both provider callbacks, let B finish first, then verify Rollback still releases B before A because B was admitted later.
+
+Commits:
+- `9374f674dce2512f707f65e52bfadc18b4e267d3` — reserve cleanup order before provider Clone and preserve it for partial clone rollback.
+- `caa5e17df3840e90659f3a5d849cbb45f6047630` — cover concurrent Stage completion inversion.
+- `3df157a9fdc630164788726b71bfc813d9190445` — cover concurrent StageBatch completion inversion.
+
+Validation: source and test files were read back from GitHub after each change. No local Go test or race-detector execution is claimed; run the focused tests repeatedly and under `-race`, then the full runtime suite.
