@@ -2061,3 +2061,96 @@ func TestFailedThreeLevelConstructionRetainsGraphUntilGrandchildByRefRecovery(t 
 	if got := ctx.classInstanceCount(); got != 0 { t.Fatalf("registered instances after Close = %d, want 0", got) }
 	if got, err := traceCell.value.Text(); err != nil || got != "CG" { t.Fatalf("lifecycle callbacks replayed during teardown: %q, %v; want CG", got, err) }
 }
+
+func TestClassInstanceReferenceSurvivesIndependentEnvironmentClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("terminationCount", runtime.Long(0)); err != nil {
+		t.Fatalf("declare termination counter: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "CrossEnvironmentLifetimeProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("terminationCount = terminationCount + 1"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.FunctionProcedure,
+				Name: "Value",
+				ReturnType: &ast.TypeReference{Name: "Long"},
+				Body: parseStatementsForContext("Value = 73"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+
+	original, err := ctx.Evaluate(parseExpressionForContext("New CrossEnvironmentLifetimeProbe"))
+	if err != nil {
+		t.Fatalf("construct class instance: %v", err)
+	}
+	object, err := original.Object()
+	if err != nil {
+		t.Fatalf("read constructed object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object type = %T, want *classInstance", object)
+	}
+	initialReferences := instance.references
+
+	receiver := NewEnvironment()
+	if err := receiver.Declare("held", original, false); err != nil {
+		t.Fatalf("copy object into receiving Environment: %v", err)
+	}
+	if got, want := instance.references, initialReferences+1; got != want {
+		t.Fatalf("class instance references after receiving Environment clone = %d, want %d", got, want)
+	}
+	received, err := receiver.Get("held")
+	if err != nil {
+		t.Fatalf("read receiving Environment object: %v", err)
+	}
+	receivedObject, err := received.Object()
+	if err != nil {
+		t.Fatalf("read received object identity: %v", err)
+	}
+	if receivedObject != object {
+		t.Fatalf("receiving Environment changed object identity: got %p, want %p", receivedObject, object)
+	}
+
+	if err := receiver.Close(); err != nil {
+		t.Fatalf("close receiving Environment: %v", err)
+	}
+	if got, want := instance.references, initialReferences; got != want {
+		t.Fatalf("class instance references after receiving Environment close = %d, want %d", got, want)
+	}
+	if instance.disposed {
+		t.Fatal("closing receiving Environment disposed an instance still owned by the source Context")
+	}
+	if got, err := ctx.Evaluate(parseExpressionForContext("terminationCount")); err != nil {
+		t.Fatalf("read termination count: %v", err)
+	} else if count, _ := got.Int64(); count != 0 {
+		t.Fatalf("Class_Terminate count after receiver close = %d, want 0", count)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("CrossEnvironmentLifetimeProbe.Value"))
+	_ = value
+	_ = err
+	if err := ctx.ReleaseObject(original); err != nil {
+		t.Fatalf("release source object: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("releasing the final source reference did not dispose the class instance")
+	}
+	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
+		t.Fatalf("read final termination count: %v", err)
+	} else if count, _ := got.Int64(); count != 1 {
+		t.Fatalf("Class_Terminate count after final release = %d, want 1", count)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close source Context: %v", err)
+	}
+}
