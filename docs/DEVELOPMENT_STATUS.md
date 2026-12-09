@@ -1,3 +1,11 @@
+## 2026-12-09 — Recovery-lease negotiation across ByRef alias wrappers
+
+- Fixed Class Host ByRef staged alias groups to discover the first recovery-lease-capable wrapper across all aliases, rather than checking only the first Read/Write wrapper.
+- Recovery still writes through the selected storage proxy, while the lease provider is independently selected from the alias set.
+- Added a regression with a lease-only later alias wrapper, failed commit and failed immediate compensation, then successful retry and lease release.
+- Commits: `0e37a4c8`, `725d3cba`, `e8bbbaa5`.
+- CI run was not returned for the final commit; local tests have not run. Validation remains unverified.
+
 ## 2026-12-09 — Shared-identity ByRef compensation retry
 
 - Added regression for one physical Host location aliased by two VBA ByRef parameters when both commit and compensation fail.
