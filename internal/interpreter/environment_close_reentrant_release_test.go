@@ -272,3 +272,53 @@ func TestNestedEnvironmentByRefAliasChainReleasesOnlyAtOriginalOwner(t *testing.
 		t.Fatalf("owner release calls after root close = %d, want exactly 1", state.closeCalls)
 	}
 }
+
+
+// BindReference must reject a storage cell after its declaring Environment
+// has completed teardown; an alias cannot extend the owner's lifetime.
+func TestBindReferenceRejectsCellFromClosedOwnerEnvironment(t *testing.T) {
+	owner := NewEnvironment()
+	if err := owner.Declare("value", runtime.Long(42), false); err != nil {
+		t.Fatalf("declare owner value: %v", err)
+	}
+	target, err := owner.findVariable("value")
+	if err != nil {
+		t.Fatalf("find owner cell: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close owner scope: %v", err)
+	}
+
+	aliasScope := NewEnvironment()
+	if err := aliasScope.BindReference("stale", target); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("BindReference error = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if _, err := aliasScope.Get("stale"); !errors.Is(err, ErrUnknownVariable) {
+		t.Fatalf("stale alias lookup error = %v, want ErrUnknownVariable", err)
+	}
+	if err := aliasScope.Close(); err != nil {
+		t.Fatalf("close alias scope: %v", err)
+	}
+}
+
+// BindReference must not mutate a scope whose teardown has completed.
+func TestBindReferenceRejectsClosedAliasEnvironment(t *testing.T) {
+	owner := NewEnvironment()
+	if err := owner.Declare("value", runtime.Long(7), false); err != nil {
+		t.Fatalf("declare owner value: %v", err)
+	}
+	target, err := owner.findVariable("value")
+	if err != nil {
+		t.Fatalf("find owner cell: %v", err)
+	}
+	aliasScope := NewEnvironment()
+	if err := aliasScope.Close(); err != nil {
+		t.Fatalf("close alias scope: %v", err)
+	}
+	if err := aliasScope.BindReference("alias", target); !errors.Is(err, ErrEnvironmentClosing) {
+		t.Fatalf("BindReference error = %v, want ErrEnvironmentClosing", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close owner scope: %v", err)
+	}
+}
