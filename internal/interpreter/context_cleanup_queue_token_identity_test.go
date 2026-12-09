@@ -73,3 +73,46 @@ func TestCleanupDiagnosticsRejectsForeignRegistryTokenWithCollidingID(t *testing
 		t.Fatalf("foreign token identity details were not preserved: %+v", mismatch)
 	}
 }
+
+
+func TestCleanupDiagnosticsReportsMissingQueueToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, trackedCleanupObligation{
+		cleanup: func() error { return nil },
+	})
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if diagnostics.QueueUntrackedEntries["host-lease"] != 1 {
+		t.Fatalf("untracked host lease entries = %d, want 1", diagnostics.QueueUntrackedEntries["host-lease"])
+	}
+	if len(diagnostics.QueueTokenMismatches) != 1 {
+		t.Fatalf("queue token mismatches = %d, want 1: %+v", len(diagnostics.QueueTokenMismatches), diagnostics.QueueTokenMismatches)
+	}
+	mismatch := diagnostics.QueueTokenMismatches[0]
+	if mismatch.Queue != "host-lease" || mismatch.EntryIndex != 0 || mismatch.Reason != "missing token" {
+		t.Fatalf("unexpected missing-token diagnostic: %+v", mismatch)
+	}
+}
+
+func TestCleanupDiagnosticsDetectsDuplicateQueueTokenAttachment(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerHostLease)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := trackedCleanupObligation{cleanup: func() error { return nil }, token: token}
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, entry, entry)
+
+	diagnostics := ctx.CleanupDiagnostics()
+	foundDuplicate := false
+	for _, mismatch := range diagnostics.QueueTokenMismatches {
+		if mismatch.Queue == "host-lease" && mismatch.EntryIndex == 1 &&
+			mismatch.TokenID == token.ID() && mismatch.Reason == "token is also attached to queue host-lease" {
+			foundDuplicate = true
+			break
+		}
+	}
+	if !foundDuplicate {
+		t.Fatalf("duplicate queue attachment was not diagnosed: %+v", diagnostics.QueueTokenMismatches)
+	}
+}
