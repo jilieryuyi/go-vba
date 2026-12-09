@@ -1,3 +1,12 @@
+## 2026-12-10 — Direct cell access owner leases
+
+- Closed the project-reference pre-bind read gap at the cell boundary: `variable.currentValue` and `variable.assignValue` now acquire a non-blocking read lease from `ownerEnvironment` when one exists, even when called through a retained internal cell pointer rather than `Environment.Get/Assign`.
+- This protects the argument snapshot/refresh before a procedure frame has installed its ByRef alias. If owner teardown wins admission first, direct access returns `ErrEnvironmentClosing` or `ErrEnvironmentClosed`; if cell access wins, owner Close cannot pass its exclusive lifecycle transition until the operation finishes.
+- Cells without an Environment owner (temporary Host/class/proxy cells) continue to rely on their existing EvaluationContext/class-instance lifecycle guards; those paths remain a separate audit item.
+- Added `TestDirectVariableCellAccessRequiresOwnerLifecycleLease` for direct read/write attempts during owner transition and after Close.
+- Code commit: `b89a320137f5907c5e55fa77cabad531f26ce647`. Test commit: `f72e3ca22b8e67512d10f614ad13ce4bccaecde2`.
+- Validation is still pending; GitHub Actions has repeatedly failed before runner steps/logs appear. Do not treat this as a passing test run.
+
 ## 2026-12-10 — ByRef binding-path audit and retry coverage
 
 - Audited the procedure activation path: `invokeProcedureDeclaration` installs retained ByRef argument cells through `frame.BindReference`, so ordinary VBA procedure ByRef parameters enter the owner/borrower registry rather than bypassing it.
