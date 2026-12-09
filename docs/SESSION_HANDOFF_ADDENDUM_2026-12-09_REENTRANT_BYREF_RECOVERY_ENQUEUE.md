@@ -197,3 +197,9 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - A failed-job rerun was accepted; the same run is currently queued. Check it before the next source change.
 - Docs commit run 48318960090 also failed without step metadata or logs.
 - Plan progress after adding the regression: 2274 / 3619 checked tasks = 62.84%. This is the checkbox-based registered-task delivery ratio only.
+
+
+### Rerun result
+
+- The rerun of 48318842285 has completed and again failed both Windows native Automation and Go 1.23 Test. Latest job IDs 148356133913 and 148356134393 expose steps=null; both log downloads return BlobNotFound.
+- There is still no actionable compiler or test output. The regression remains unverified; next work should prioritize restoring Actions diagnostics or running the source in a working Go 1.23 environment before changing production lifecycle behavior.
