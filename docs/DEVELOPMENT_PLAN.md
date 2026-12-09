@@ -1,3 +1,12 @@
+## 2026-12-10 — Context proxy operation admission
+
+- [x] Add reentrant-safe active operation accounting to EvaluationContext.
+- [x] Seal operation admission atomically before Context teardown.
+- [x] Guard ownerless proxy cell read/write/snapshot/staged-publication entry points.
+- [x] Test Close rejection during an active proxy callback and nested reentrant reads.
+- [ ] Audit direct Host adapter callbacks that do not pass through variable proxy cells.
+- [ ] Run Go 1.23 tests and race detector when GitHub Actions runner dispatch is available.
+
 ## 2026-12-10 — Staged alias and proxy lifecycle audit
 
 - [x] Synchronize staged alias snapshot publication with variable-cell access.
