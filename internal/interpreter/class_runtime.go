@@ -4130,6 +4130,24 @@ func (e *classLifecycleError) Unwrap() error {
 	return e.cause
 }
 
+// classLifecyclePanicError preserves the callback stage and an error-valued
+// panic payload while keeping formatting safe for hostile payloads.
+type classLifecyclePanicError struct {
+	lifecycle string
+	value any
+}
+
+func (e *classLifecyclePanicError) Error() string {
+	if e == nil { return "class lifecycle callback panicked" }
+	return fmt.Sprintf("%s panicked: %s", e.lifecycle, safeLifecyclePanicMessage(e.value))
+}
+
+func (e *classLifecyclePanicError) Unwrap() error {
+	if e == nil { return nil }
+	cause, _ := e.value.(error)
+	return cause
+}
+
 // preserveClassLifecycleError freezes diagnostics from user/Host cleanup
 // errors before they enter a lifecycle aggregate. The original cause remains
 // available to errors.Is and errors.As, but its Error method is never invoked
@@ -4160,7 +4178,7 @@ func invokeClassInitialize(invoke func() error) (err error) {
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("Class_Initialize panicked: %s", safeLifecyclePanicMessage(recovered))
+			err = &classLifecyclePanicError{lifecycle: "Class_Initialize", value: recovered}
 		}
 	}()
 	return invoke()
@@ -4173,7 +4191,7 @@ func invokeClassInitialize(invoke func() error) (err error) {
 func invokeClassTerminate(context *EvaluationContext, invoke func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("Class_Terminate panicked: %s", safeLifecyclePanicMessage(recovered))
+			err = &classLifecyclePanicError{lifecycle: "Class_Terminate", value: recovered}
 		}
 	}()
 	return invokeDuringContextTeardown(context, invoke)
