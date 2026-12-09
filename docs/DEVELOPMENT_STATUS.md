@@ -19423,3 +19423,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `host_argument_reference_callback_error_test.go` covering hostile returned errors across scalar, versioned scalar, array metadata, and versioned array callbacks.
 - Source commits: `e7c6f24dafa970c76d234ecb2aa82f42a72cfe69`, `580d05bf92fa21e8c16727d6653c56cb74bf5487`; test commit: `ea9d5a6986c0b25deaf689ba9f1601367457d016`.
 - CI runs `48283645600`, `48283694160`, and `48283824266` all failed in Go 1.23 Test and Windows native Automation; job metadata again exposed no steps/log URLs. A local clone/test attempt was blocked because the environment could not resolve github.com. No test pass is claimed.
+
+## 2026-12-09 — Active Class invocation teardown validation follow-up
+
+- Latest repository commit inspected: `c3d48686507c6a93fe200116cffb52328c0a9e3d` (`test(interpreter): simplify active invocation lifecycle fixture`). It removes an unused procedure declaration from the deterministic active-invocation teardown test; no runtime behavior changed in that commit.
+- The lifecycle regression holds an invocation lease while calling `EvaluationContext.Close`, verifies the context remains in the closing state and the Class instance remains registered and undisposed, then releases the lease and retries Close successfully.
+- Push workflow run `48293232965` completed with failure in both Go 1.23 jobs. GitHub returned `steps=null` and `logs_url=null`; the failure cause is unknown and must not be attributed to the test or source code.
+- Requested a retry of the failed jobs. The retry result is not yet available. Local tests have not been run; this coverage remains unverified.
+- Next implementation focus: exercise teardown ownership across concurrent/reentrant Close attempts and multiple outstanding Class invocation leases, then verify cleanup queue/state invariants under retry. Keep each regression deterministic and avoid relying on timing-only sleeps.
