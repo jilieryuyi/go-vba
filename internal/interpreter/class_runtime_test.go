@@ -4917,3 +4917,46 @@ func TestHostClassInvocationPreservesPanicWhenLeaseReleaseAlsoFails(t *testing.T
 		t.Fatalf("after retry: held=%d release attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
 	}
 }
+
+
+func TestHostClassInvocationJoinsVBAErrorWithLeaseReleaseFailure(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	ctx := instance.context
+	events := []string{}
+	first := &retryableHostLeaseReference{
+		identity: "a-class-vba-error",
+		value: runtime.Long(10),
+		events: &events,
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-class-vba-error",
+		value: runtime.Long(20),
+		events: &events,
+	}
+	_, _, err := instance.InvokeMemberWithNamedArguments("FailAfterMutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: first},
+		{Name: "second", Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil || !strings.Contains(err.Error(), "intentional failure") {
+		t.Fatalf("class invocation error = %v, want original VBA Err.Raise failure", err)
+	}
+	if !errors.Is(err, errTransientHostLeaseRelease) {
+		t.Fatalf("class invocation error chain = %v, want transient Lease release failure too", err)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) {
+		t.Fatalf("class invocation error type = %T, want HostArgumentLeaseReleaseError in joined chain", err)
+	}
+	if releaseErr.WritesCommitted {
+		t.Fatal("failed VBA invocation reported Host writes as committed")
+	}
+	if first.held != 1 || first.releaseAttempts != 1 {
+		t.Fatalf("after VBA error: held=%d release attempts=%d, want 1 and 1", first.held, first.releaseAttempts)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if first.held != 0 || first.releaseAttempts != 2 {
+		t.Fatalf("after retry: held=%d release attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
+	}
+}
