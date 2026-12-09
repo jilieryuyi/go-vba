@@ -71,3 +71,40 @@ func TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic(t *testing.T)
 		t.Fatalf("Release calls after completed retry = %d, want 3", lease.calls)
 	}
 }
+
+
+type multiPanicRetryCleanupLease struct { calls int; panicOnCall int }
+func (l *multiPanicRetryCleanupLease) Close() error {
+	l.calls++
+	if l.calls == l.panicOnCall { panic("injected multi-reference Release panic") }
+	if l.calls == 1 { return errors.New("initial multi-reference rollback failure") }
+	return nil
+}
+type multiPanicRetryCleanupOwner struct { lease *multiPanicRetryCleanupLease; failRetain bool }
+func (o *multiPanicRetryCleanupOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	if o.failRetain { return o.lease, errors.New("injected terminal retain failure") }
+	return o.lease, nil
+}
+
+func TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress(t *testing.T) {
+	leases := []*multiPanicRetryCleanupLease{{}, {}, {panicOnCall: 2}, {}}
+	values := make([]Variant, len(leases))
+	for i, lease := range leases { values[i] = ObjectValue(&multiPanicRetryCleanupOwner{lease: lease, failRetain: i == len(leases)-1}) }
+	_, cloneErr := CloneOwnedObjectReferences(Array(values))
+	if cloneErr == nil { t.Fatal("CloneOwnedObjectReferences error = nil, want partial retain failure") }
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil { t.Fatalf("clone error = %T (%v), want pending cleanup", cloneErr, cloneErr) }
+	if count, retrying, complete := pending.Status(); count != 4 || retrying || complete { t.Fatalf("initial Status = (%d,%t,%t), want (4,false,false)", count,retrying,complete) }
+	panicked := false
+	func() { defer func(){ if recovered:=recover(); recovered!=nil { panicked=true } }(); _ = pending.Retry() }()
+	if !panicked { t.Fatal("Retry did not propagate injected second-reference panic") }
+	if count, retrying, complete := pending.Status(); count != 4 || retrying || complete { t.Fatalf("post-panic Status = (%d,%t,%t), want (4,false,false)",count,retrying,complete) }
+	wantAfterPanic := []int{1,1,2,2}
+	for i,want := range wantAfterPanic { if leases[i].calls != want { t.Errorf("lease %d calls after panic = %d, want %d",i,leases[i].calls,want) } }
+	if err := pending.Retry(); err != nil { t.Fatalf("Retry after panic: %v",err) }
+	if count,retrying,complete := pending.Status(); count != 0 || retrying || !complete { t.Fatalf("final Status = (%d,%t,%t), want (0,false,true)",count,retrying,complete) }
+	wantFinal := []int{2,2,3,2}
+	for i,want := range wantFinal { if leases[i].calls != want { t.Errorf("lease %d total Close calls = %d, want %d",i,leases[i].calls,want) } }
+	if err := pending.Retry(); err != nil { t.Fatalf("completed Retry: %v",err) }
+	for i,want := range wantFinal { if leases[i].calls != want { t.Errorf("lease %d calls after completed retry = %d, want %d",i,leases[i].calls,want) } }
+}
