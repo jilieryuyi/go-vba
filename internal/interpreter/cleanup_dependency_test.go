@@ -151,7 +151,6 @@ func TestCleanupDependencyTokenConcurrentTransferAndCompleteRemainConsistent(t *
 	}
 }
 
-
 func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	failure := errors.New("injected Host lease release failure")
@@ -202,7 +201,6 @@ func TestEvaluationContextTracksEnumeratorAndTransactionCleanupTokens(t *testing
 	}
 }
 
-
 func TestCleanupDependencyRegistryPendingOwnersReturnsDetachedSnapshot(t *testing.T) {
 	registry := NewCleanupDependencyRegistry()
 	first, err := registry.Register("context:variant")
@@ -244,7 +242,6 @@ func TestCleanupDependencyRegistryPendingOwnersReturnsDetachedSnapshot(t *testin
 		t.Fatalf("nil registry should return an empty snapshot, got %#v", got)
 	}
 }
-
 
 func TestCleanupDependencyTokenTransferFromRequiresCurrentOwner(t *testing.T) {
 	registry := NewCleanupDependencyRegistry()
