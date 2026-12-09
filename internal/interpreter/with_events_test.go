@@ -1513,9 +1513,12 @@ func TestDisposeDefersClassTerminateWhileWithEventsCommitIsActive(t *testing.T) 
 		class: &classDefinition{module: &ast.Module{Name: "DeferredTerminate"}},
 		initialized: true,
 	}
-	instance.withEventsCommits = 1
-	// A zero-value instance has no field environment; the important assertion
-	// is that disposal does not consume its one-shot termination callback.
+	if err := instance.beginWithEventsCommit(); err != nil {
+		t.Fatalf("begin WithEvents commit: %v", err)
+	}
+
+	// Disposal must remain retryable and must not consume the one-shot
+	// termination callback while a commit still owns the instance.
 	err := instance.dispose()
 	if !errors.Is(err, ErrClassInstanceDisposalInProgress) {
 		t.Fatalf("dispose during active commit = %v, want disposal-in-progress", err)
@@ -1529,7 +1532,28 @@ func TestDisposeDefersClassTerminateWhileWithEventsCommitIsActive(t *testing.T) 
 	if stillDisposing {
 		t.Fatal("disposal admission flag remained set after deferring teardown")
 	}
-	instance.withEventsMu.Lock()
-	instance.withEventsCommits = 0
-	instance.withEventsMu.Unlock()
+
+	instance.endWithEventsCommit()
+	if got := instance.withEventsCommits; got != 0 {
+		t.Fatalf("active commit count after completion = %d, want 0", got)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("retry disposal after commit completion: %v", err)
+	}
+	if !instance.terminationDone {
+		t.Fatal("Class_Terminate was not consumed by the successful retry")
+	}
+	instance.referenceMu.Lock()
+	disposed := instance.disposed
+	instance.referenceMu.Unlock()
+	if !disposed {
+		t.Fatal("instance was not marked disposed after retry")
+	}
+	// A later retry must not run the one-shot termination callback again.
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("idempotent disposal after successful retry: %v", err)
+	}
+	if !instance.terminationDone {
+		t.Fatal("Class_Terminate one-shot state was reset")
+	}
 }
