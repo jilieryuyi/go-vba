@@ -4,6 +4,9 @@ Date: 2026-12-09
 
 ## Delivered
 
+- Added `TestBatchByRefRecoveryPreservesReentrantEnqueueWhenHostCallbackPanics`: a Host `Write` callback enqueues a second obligation and panics. The test verifies panic propagation, that the interrupted original task is not marked Completed, and that the new task remains Pending and is not executed by the interrupted batch.
+- Panic regression commit: `5258fb80e0bf9671efab97c21468c0f4c1c38649`.
+
 - Added callback-error coverage: the Host callback enqueues a second obligation and then returns an error. The original task is asserted Failed, the newly enqueued task remains Pending, and a subsequent retry must restore both exactly once.
 - Additional commits: `2ec3f61caaf5f47234d89e66667e8d64f839e7c6` and `7deab9da20ec596fb700c8abfea62a0c1c109453`.
 
@@ -29,4 +32,4 @@ This is an interpreter lifecycle regression for Host ByRef compensation queue ow
 
 - Confirm the new regression is compiled and run by a functioning Go 1.23 runner.
 - Run focused recovery tests, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
-- Extend reentrant-enqueue coverage to a callback that enqueues a task and then panics, verifying cleanup and queue retention under panic unwinding.
+- Inspect and harden recovery state cleanup after callback panic; the regression currently verifies propagation and queue retention, but retryability of the interrupted task after panic remains to be established.
