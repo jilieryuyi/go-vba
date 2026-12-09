@@ -1,3 +1,11 @@
+## 2026-12-09 — Cross-layer Environment/Variable clone cleanup validation
+
+- Added end-to-end Context teardown tests for clone rollback handles owned by a module Environment and by one of its variable cells.
+- Verified both owner queues retain the exact retry handle across repeated Context.Close attempts; Context retains the Environment dependency and lexical parent until the owner cleanup succeeds.
+- Confirmed ownership is layered rather than duplicated: Context tracks Environment lifetime, while Environment/variable retains the clone cleanup handle.
+- Commits: `91cca2d6`, `98a09ea1`.
+- CI verification pending.
+
 ## 2026-12-09 — Environment-owned clone cleanup integration test
 
 - Added an end-to-end Context teardown test for a pending clone rollback owned by a module Environment.
