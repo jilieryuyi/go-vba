@@ -36,35 +36,35 @@ type environmentLValueCleanup struct {
 }
 
 type Environment struct {
-	dispatchOrder       uint64
-	dispatchMu          sync.RWMutex
-	lvalueCleanupMu     sync.Mutex
-	cleanupTokenMu      sync.Mutex
-	values              map[string]*variable
-	order               []*variable
-	parent              *Environment
-	childrenMu          sync.Mutex
-	children            map[*Environment]struct{}
+	dispatchOrder            uint64
+	dispatchMu               sync.RWMutex
+	lvalueCleanupMu          sync.Mutex
+	cleanupTokenMu           sync.Mutex
+	values                   map[string]*variable
+	order                    []*variable
+	parent                   *Environment
+	childrenMu               sync.Mutex
+	children                 map[*Environment]struct{}
 	// borrowers are Environments that hold ByRef aliases to cells owned here.
 	// Protected by childrenMu so Close and BindReference agree on admission.
-	borrowers           map[*Environment]struct{}
+	borrowers                map[*Environment]struct{}
 	// borrowedOwners records the owners this Environment must keep alive until
 	// its own teardown has completed successfully. Mutated under dispatchMu.
-	borrowedOwners      map[*Environment]struct{}
-	closeComplete       atomic.Bool
-	parentErr           error
-	closed              bool
-	closing             bool
-	lvalueCleanup       []environmentLValueCleanup
-	cleanupDependencies *CleanupDependencyRegistry
+	borrowedOwners           map[*Environment]struct{}
+	closeComplete            atomic.Bool
+	parentErr                error
+	closed                   bool
+	closing                  bool
+	lvalueCleanup             []environmentLValueCleanup
+	cleanupDependencies      *CleanupDependencyRegistry
 	// contextCleanupToken travels with this Environment across failed Close retries.
 	// cleanupTokenMu protects attachment when an Environment is presented to multiple contexts.
-	contextCleanupToken *CleanupDependencyToken
-	contextCleanupRegistry *CleanupDependencyRegistry
-	pendingCloneCleanup    []*runtime.PendingObjectReferenceCleanup
-	pendingCloneCleanupSet map[*runtime.PendingObjectReferenceCleanup]struct{}
-	objectReferenceOwnerMu sync.Mutex
-	objectReferenceOwner   *runtime.ObjectReferenceOwnerToken
+	contextCleanupToken      *CleanupDependencyToken
+	contextCleanupRegistry   *CleanupDependencyRegistry
+	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
+	pendingCloneCleanupSet   map[*runtime.PendingObjectReferenceCleanup]struct{}
+	objectReferenceOwnerMu   sync.Mutex
+	objectReferenceOwner     *runtime.ObjectReferenceOwnerToken
 }
 
 type assignmentCommittedError struct {
