@@ -436,3 +436,63 @@ func TestEnvironmentChildCreationRacingParentClose(t *testing.T) {
 		}
 	}
 }
+
+
+func TestEnvironmentParentCloseRacingChildCompletion(t *testing.T) {
+	for iteration := 0; iteration < 100; iteration++ {
+		parent := NewEnvironment()
+		child, err := NewChildEnvironmentChecked(parent)
+		if err != nil {
+			t.Fatalf("iteration %d: create child: %v", iteration, err)
+		}
+		object := &blockingEnvironmentReleaseObject{
+			entered: make(chan struct{}),
+			release: make(chan struct{}),
+		}
+		if err := child.Declare("blocking", runtime.ObjectValue(object), false); err != nil {
+			t.Fatalf("iteration %d: Declare child object: %v", iteration, err)
+		}
+
+		childResult := make(chan error, 1)
+		go func() { childResult <- child.Close() }()
+		<-object.entered
+
+		// Release the child and start the parent attempt from the same barrier.
+		// Parent may observe either the still-live child or its published
+		// completion, but it must never complete before child cleanup does.
+		startParent := make(chan struct{})
+		parentResult := make(chan error, 1)
+		go func() {
+			<-startParent
+			parentResult <- parent.Close()
+		}()
+		close(object.release)
+		close(startParent)
+
+		childErr := <-childResult
+		parentErr := <-parentResult
+		if childErr != nil {
+			t.Fatalf("iteration %d: child Close: %v", iteration, childErr)
+		}
+		if parentErr != nil && !errors.Is(parentErr, ErrEnvironmentCleanupPending) && !errors.Is(parentErr, ErrEnvironmentClosing) {
+			t.Fatalf("iteration %d: parent Close during child completion = %v, want nil or retryable lifecycle error", iteration, parentErr)
+		}
+		if !child.closeComplete.Load() {
+			t.Fatalf("iteration %d: child Close returned without publishing completion", iteration)
+		}
+		if parentErr != nil {
+			if parent.closeComplete.Load() {
+				t.Fatalf("iteration %d: parent published completion despite returning an error", iteration)
+			}
+			if err := parent.Close(); err != nil {
+				t.Fatalf("iteration %d: retry parent Close: %v", iteration, err)
+			}
+		}
+		if !parent.closeComplete.Load() {
+			t.Fatalf("iteration %d: parent did not complete after child teardown", iteration)
+		}
+		if got := object.calls.Load(); got != 1 {
+			t.Fatalf("iteration %d: child Host Release calls = %d, want 1", iteration, got)
+		}
+	}
+}
