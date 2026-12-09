@@ -4797,3 +4797,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `448a59bc`, `39b5b151`, `d6229e39`; devlog: `006ba8bb`.
 - No local Go test/race/vet/gofmt result is claimed.
 - Next: audit Class Instance lease release, explicit Dispose, Class_Terminate, and Context teardown for the same panic/error/retry ownership contract.
+
+
+## 2026-12-10 — Class ByRef recovery panic(nil) safety
+
+- Continued the panic(nil) audit into Class Instance ByRef compensation. `retryHostByRefCompensation` now uses a completion flag so a Host restore callback panic(nil) is recorded as a failed task instead of escaping the recovery boundary and leaving the recovery-active flag stuck.
+- `acquireHostByRefRecoveryLease` and `releaseHostByRefRecoveryLease` now convert panic(nil) into typed callback errors, retaining retry state.
+- Fixed `safeLifecyclePanicMessage` to call recover when its formatter callback panics.
+- Added nil-panic acquisition/release tests and `TestHostByRefRecoveryPanicNilPreservesRetryableTask`.
+- Commits: `aa86e493`, `5e418bcb`, `c4132933`; devlog: `9a53f07c`.
+- No local Go test/race/vet/gofmt result is claimed.
+- Next: audit Class_Terminate, field/environment cleanup, explicit Dispose re-entry, and reference lease state after partial teardown errors.
