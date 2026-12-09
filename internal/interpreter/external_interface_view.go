@@ -44,6 +44,23 @@ func (externalInterfaceNoopLease) Close() error { return nil }
 // RetainObjectReference forwards ownership to the underlying Host object when
 // it supports the runtime lease contract. A projected interface is not a new
 // Host object and must never manufacture an independent ownership identity.
+
+// RetainObjectReferenceFor forwards the receiving owner identity when the
+// underlying Host adapter supports it. Legacy Host ownership contracts remain
+// compatible through the existing retain path.
+func (v *externalInterfaceView) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	if v == nil || v.instance == nil {
+		return nil, ErrObjectDisposed
+	}
+	if owner == nil {
+		return nil, runtime.ErrObjectReferenceOwnerClosed
+	}
+	if tokenOwner, ok := v.instance.(runtime.ObjectReferenceOwnerWithToken); ok {
+		return tokenOwner.RetainObjectReferenceFor(owner)
+	}
+	return v.RetainObjectReference()
+}
+
 func (v *externalInterfaceView) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
 	if v == nil || v.instance == nil {
 		return nil, ErrObjectDisposed
