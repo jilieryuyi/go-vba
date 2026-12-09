@@ -1261,6 +1261,8 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		{queue: "procedure-frame", owner: cleanupOwnerProcedureFrame},
 		{queue: "persistent-lvalue", owner: cleanupOwnerLValue},
 	}
+	// Iterate the explicit owner order rather than the queues map so repeated
+	// diagnostics have stable output independent of Go map iteration order.
 	for _, mapping := range queueOwners {
 		queueCount := queues[mapping.queue]
 		tokenCount := tokenCounts[mapping.owner]
