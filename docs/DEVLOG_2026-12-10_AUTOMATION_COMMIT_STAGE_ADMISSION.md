@@ -109,3 +109,22 @@ Commit:
 The repository's `.github/workflows/ci.yml` already runs formatting, the full Go 1.23 test suite, Linux race detection, and `go vet`; the Windows job runs formatting, tests, and vet. Both jobs are configured to upload diagnostic logs as artifacts even after failure.
 
 The previously observed failed run (`48404111261`) has no listed artifacts, and its job-log endpoint returned a missing-blob response. Therefore the failure cause remains unverified. No workflow change or passing result is claimed.
+
+
+## Failed StageBatch while a peer batch remains in flight
+
+Added `TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatchIsInFlight`:
+
+- Runs two StageBatch calls concurrently against separate cells.
+- The first batch fails during provider cloning and returns a partial clone whose first Release attempt fails.
+- Verifies the partial-clone cleanup is retried in acquisition order and the failed batch returns its provider error.
+- Keeps the second batch blocked and verifies the transaction remains Active with cleanup incomplete.
+- Verifies Commit remains rejected while that independent StageBatch is in flight.
+- Releases the second clone, confirms that batch can still stage successfully, then rolls the transaction back and checks terminal cleanup completion.
+
+The test covers the important distinction between a failed StageBatch and the lifetime of its peer operation: one batch's failure must neither publish partial candidates nor make the transaction appear quiescent while another admitted batch is still active.
+
+Commit:
+- `066edd90a4dc5661ef742d1dad28404f2bc58fd3` — cover failed StageBatch concurrent with an in-flight batch.
+
+Validation remains pending; no local Go or race-detector execution is claimed.
