@@ -533,7 +533,7 @@ func TestStaticResetRetainsEnvironmentsRegisteredByReleaseCallbacks(t *testing.T
 
 			earlyObject := &phaseReentrantCloseObject{}
 			earlyObject.onClose = func() error {
-				module.staticLocals["late"] = lateEnvironment
+				module.staticLocals["early"] = lateEnvironment
 				return nil
 			}
 			earlyEnvironment := NewEnvironment()
@@ -552,11 +552,8 @@ func TestStaticResetRetainsEnvironmentsRegisteredByReleaseCallbacks(t *testing.T
 			if lateObject.attempts != 0 || lateObject.closed {
 				t.Fatalf("late object ran in first pass: attempts=%d closed=%v", lateObject.attempts, lateObject.closed)
 			}
-			if module.staticLocals["late"] != lateEnvironment {
-				t.Fatal("Static environment registered by Release callback was lost")
-			}
-			if _, exists := module.staticLocals["early"]; exists {
-				t.Fatal("successfully released early Static environment remains registered")
+			if module.staticLocals["early"] != lateEnvironment {
+				t.Fatal("replacement Static environment registered by Release callback was lost")
 			}
 
 			if err := resetter.reset(ctx); err != nil {
