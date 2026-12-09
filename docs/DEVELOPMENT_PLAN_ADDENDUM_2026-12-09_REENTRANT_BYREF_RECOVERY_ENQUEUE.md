@@ -7,7 +7,7 @@ Date: 2026-12-09
 - [x] Add an end-to-end batch recovery regression where a Host Write callback synchronously enqueues another compensation task.
 - [x] Assert the active batch does not consume or execute work added after its initial batch snapshot.
 - [x] Assert the newly enqueued task remains Pending and is completed by a later batch exactly once.
-- [x] Add Context-level multi-instance failure aggregation and retry coverage.\n- [x] Specify cross-instance enqueue ordering: later instances can be serviced in the same pass; earlier instances retain newly published work for the next pass.\n- [ ] Run the focused recovery tests on Go 1.23.
+- [x] Add Context-level multi-instance failure aggregation and retry coverage.\n- [x] Specify cross-instance enqueue ordering: later instances can be serviced in the same pass; earlier instances retain newly published work for the next pass.\n- [x] Verify a class instance registered from a recovery callback is excluded from the current instance snapshot and handled on the next Context retry.\n- [ ] Run the focused recovery tests on Go 1.23.
 - [ ] Run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 - [ ] Verify Linux and Windows Actions with actual job steps and logs.
 - [x] Add a failure-path regression where the callback enqueues a new task and then returns an error; verify both tasks retain their independent states.
