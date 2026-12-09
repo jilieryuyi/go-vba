@@ -1557,3 +1557,85 @@ func TestDisposeDefersClassTerminateWhileWithEventsCommitIsActive(t *testing.T) 
 		t.Fatal("Class_Terminate one-shot state was reset")
 	}
 }
+
+type reentrantDisposeEventSource struct {
+	onUnsubscribe func()
+	handler       func([]runtime.Variant) error
+}
+
+func (s *reentrantDisposeEventSource) SubscribeEvent(_ string, handler func([]runtime.Variant) error) (func(), error) {
+	s.handler = handler
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			if s.onUnsubscribe != nil {
+				s.onUnsubscribe()
+			}
+			s.handler = nil
+		})
+	}, nil
+}
+
+func TestWithEventsUnsubscribeReentrantDisposeIsDeferredUntilCommitCompletes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	sinkClass := &ast.Module{
+		Name: "ReentrantUnsubscribeSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{
+					Name: "source",
+					Type: &ast.TypeReference{Name: "Object", IsObject: true},
+				}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess,
+				Kind: ast.SubProcedure,
+				Name: "source_Changed",
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sinkClass); err != nil {
+		t.Fatalf("register sink class: %v", err)
+	}
+	sinkValue, err := ctx.Evaluate(parseExpressionForContext("New ReentrantUnsubscribeSink"))
+	if err != nil {
+		t.Fatalf("create sink: %v", err)
+	}
+	if err := ctx.DeclareVariable("sink", sinkValue); err != nil {
+		t.Fatalf("declare sink: %v", err)
+	}
+
+	first := &reentrantDisposeEventSource{}
+	second := &reentrantDisposeEventSource{}
+	if err := ctx.DeclareVariable("firstSource", runtime.ObjectValue(first)); err != nil {
+		t.Fatalf("declare first source: %v", err)
+	}
+	if err := ctx.DeclareVariable("secondSource", runtime.ObjectValue(second)); err != nil {
+		t.Fatalf("declare second source: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set sink.source = firstSource")); err != nil {
+		t.Fatalf("bind first WithEvents source: %v", err)
+	}
+
+	var reentrantErr error
+	first.onUnsubscribe = func() {
+		reentrantErr = ctx.ReleaseObject(sinkValue)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set sink.source = secondSource")); err != nil {
+		t.Fatalf("replace WithEvents source: %v", err)
+	}
+	if !errors.Is(reentrantErr, ErrClassInstanceDisposalInProgress) {
+		t.Fatalf("reentrant ReleaseObject from Unsubscribe = %v, want disposal-in-progress", reentrantErr)
+	}
+	if err := ctx.ReleaseObject(sinkValue); err != nil {
+		t.Fatalf("retry ReleaseObject after WithEvents commit: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
+
