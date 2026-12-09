@@ -19783,3 +19783,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit `5ac902c0` scopes the injected Release failure to the staged replacement object rather than any earlier snapshot object.
 - Commit `b8bcafd4` extends the conflict regression to two independently staged Customer elements, each with a one-shot Release failure. It checks that both failures surface and both references are retried during EvaluationContext teardown.
 - This is a regression-test expansion; production cleanup code is unchanged. Validation is still pending and no test pass is claimed.
+
+
+## 2026-12-09 — Begin snapshot cleanup after source-cell closure
+
+- Production fix: `cleanupBeginSnapshots` now transfers failed snapshot releases through `cell.retainPendingOwner` instead of appending directly to the pending slice.
+- This closes a stranded-cleanup edge case when the source cell has already completed `Close`: the helper deduplicates the obligation and immediately retries cleanup.
+- Regression: `automation_owned_reference_begin_closed_cell_retry_test.go` verifies the initial Release error remains visible, the immediate retry is attempted, and the closed cell's pending queue is empty afterward.
+- Commits: `b8de4a10` (runtime fix), `699b1aa3` / `e81df124` (regression and assertion correction).
+- Validation remains pending; no Go test, race, vet, or Windows Automation pass is claimed.
