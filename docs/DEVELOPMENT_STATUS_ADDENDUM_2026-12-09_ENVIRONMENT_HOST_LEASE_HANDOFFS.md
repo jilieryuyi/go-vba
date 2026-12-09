@@ -159,3 +159,6 @@ The interpreter-level Clone Rollback queue now stores `trackedCloneCleanup` entr
 Lifecycle tests now exercise duplicate handoff suppression, stable token ID/owner across a failed Close, and token plus marker completion after successful retry. Direct context test fixtures now use the retention helper or an explicit empty tracked entry.
 
 The Environment cleanup path still uses its own environment-to-token map because it supports synchronous close attempts and retry-owner transfers; that lifecycle needs a separate design pass rather than a mechanical queue conversion.
+
+
+The Clone Rollback queue migration and its fixture cleanup were committed through `88bde48`. No workflow run was returned for that final fixture-only commit at the time of the repository readback. No local Go toolchain execution was performed in this session, so compilation and test results remain unverified.
