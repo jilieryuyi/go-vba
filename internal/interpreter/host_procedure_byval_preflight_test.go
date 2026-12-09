@@ -121,3 +121,53 @@ func TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks(t *testin
 		t.Fatalf("adapter callbacks ran during ParamArray preflight: %#v", events)
 	}
 }
+
+func TestHostProcedurePreflightsAllArgumentsBeforeSamplingAnyByRefIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostMixedArgumentPreflight",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Accept", ast.SubProcedure, []*ast.Parameter{
+				{
+					Name: "writable",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+				},
+				{
+					Name: "snapshot",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByVal,
+				},
+			}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	validByRef := &leaseAwareHostReference{
+		identity: "valid-first-byref",
+		value: runtime.Long(11),
+		events: &events,
+	}
+	invalidByVal := &leaseAwareHostReference{
+		identity: "invalid-later-byval",
+		value: runtime.Long(22),
+		events: &events,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostMixedArgumentPreflight", "Accept",
+		[]HostCallArgument{
+			{Name: "writable", Value: runtime.Long(11), Reference: validByRef},
+			{Name: "snapshot", Value: runtime.Long(22), Reference: invalidByVal},
+		},
+	)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+	if len(events) != 0 {
+		t.Fatalf("ByRef identity was sampled before full argument preflight completed: %#v", events)
+	}
+}
