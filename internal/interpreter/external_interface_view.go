@@ -57,7 +57,47 @@ func (v *externalInterfaceView) RetainObjectReference() (runtime.ObjectReference
 		}
 		return lease, nil
 	}
+	// Preserve the runtime's legacy Automation clone contract. Because this
+	// view itself implements ObjectReferenceOwner, the generic clone path will
+	// no longer see the wrapped object's CloneAutomationObjectReference method.
+	if cloner, ok := v.instance.(interface {
+		CloneAutomationObjectReference() (runtime.Object, error)
+	}); ok {
+		clone, err := cloner.CloneAutomationObjectReference()
+		if err != nil {
+			if clone != nil {
+				return &externalInterfaceCloneLease{object: clone}, err
+			}
+			return nil, err
+		}
+		if clone == nil {
+			return nil, fmt.Errorf("retain external interface reference: Host returned a nil Automation clone")
+		}
+		return &externalInterfaceCloneLease{object: clone}, nil
+	}
 	return externalInterfaceNoopLease{}, nil
+}
+
+// externalInterfaceCloneLease owns the compatibility clone created for a Host
+// object that uses the older Automation clone protocol rather than leases.
+type externalInterfaceCloneLease struct {
+	object runtime.Object
+	closed bool
+}
+
+func (l *externalInterfaceCloneLease) Close() error {
+	if l == nil || l.closed {
+		return nil
+	}
+	closer, ok := l.object.(interface{ Close() error })
+	if !ok {
+		return fmt.Errorf("release external interface Automation clone: %T does not implement Close", l.object)
+	}
+	if err := closer.Close(); err != nil {
+		return err
+	}
+	l.closed = true
+	return nil
 }
 
 func (v *externalInterfaceView) VBATypeName() string {
