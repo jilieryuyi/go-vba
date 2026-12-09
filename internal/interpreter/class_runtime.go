@@ -4294,6 +4294,7 @@ func safeLifecyclePanicMessage(value any) (message string) {
 	completed := false
 	defer func() {
 		if !completed {
+			_ = recover()
 			message = "panic value formatting panicked"
 		}
 	}()
