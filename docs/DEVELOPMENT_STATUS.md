@@ -1,3 +1,11 @@
+## 2026-12-09 — Host Lease and Enumerator cleanup diagnostics
+
+- Added retained failure history for Host ByRef lease and Host enumerator cleanup batches.
+- Added defensive snapshot APIs `HostLeaseCleanupErrors()` and `HostEnumeratorCleanupErrors()`.
+- Added regression coverage proving both histories survive successful retry after a failed Close.
+- Commits: `21f64187`, `e2e029a0`, `95d4caa1`.
+- CI verification pending.
+
 ## 2026-12-09 — Repeated transaction cleanup failure history
 
 - Added a regression test covering two failed cleanup attempts followed by successful recovery.
