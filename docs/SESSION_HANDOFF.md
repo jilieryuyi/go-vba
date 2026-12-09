@@ -1,3 +1,14 @@
+## P12 Mixed cleanup errors, typed causes, and Release panic (2026-12-09)
+
+- Extended `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` to combine ordinary errors from three Host references with a one-shot panic from the fourth (Static B).
+- Added a typed cleanup error for field A and an `errors.As` assertion, while retaining independent `errors.Is` assertions for ordinary cleanup causes and `ErrClassInitializeFailed`.
+- The test continues to require all four resources to be visited during rollback and retried exactly once during context teardown.
+- Commits: `aa7330a6` (typed errors), `dfc3a03f` (mixed error/panic), `e6177a73` (nil guard).
+- CI workflow lookup for `e6177a73` had not returned a run at documentation time. Test execution remains unverified.
+- Next: validate whether panic conversion preserves typed and sentinel errors while cleanup continues; if not, fix the runtime's per-reference panic containment and aggregation.
+
+---
+
 ## P11 Distinct cleanup error-chain assertions (2026-12-09)
 
 - Strengthened `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` with four distinct sentinel errors, one per Host reference (two instance fields and two method Static environments).
