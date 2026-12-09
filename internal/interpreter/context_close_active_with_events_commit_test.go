@@ -66,6 +66,16 @@ func TestContextCloseRetainsClassWhileWithEventsCommitIsActive(t *testing.T) {
 		instance.endWithEventsCommit()
 		t.Fatalf("WithEvents commit pins after blocked Close = %d, want 1", commits)
 	}
+	// A failed Close leaves the context in closing state while the instance's
+	// per-attempt disposing flag is reset. That must not reopen external entry.
+	if err := instance.beginInvocation(); !errors.Is(err, ErrObjectDisposed) {
+		instance.endWithEventsCommit()
+		t.Fatalf("new external invocation after Close began = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.beginWithEventsCommit(); !errors.Is(err, ErrObjectDisposed) {
+		instance.endWithEventsCommit()
+		t.Fatalf("new WithEvents commit after Close began = %v, want ErrObjectDisposed", err)
+	}
 
 	instance.endWithEventsCommit()
 	if err := ctx.Close(); err != nil {
