@@ -422,3 +422,104 @@ func TestHostClassInvocationAliasedCommitFailureCreatesOneRetryableCompensation(
 		t.Fatalf("recovery queue after retry = %d, want 0", got)
 	}
 }
+
+
+type aliasRecoveryLeaseCapability struct {
+	identity string
+	acquires int
+	releases int
+}
+
+func (r *aliasRecoveryLeaseCapability) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func (r *aliasRecoveryLeaseCapability) AcquireArgumentRecoveryLease() (func() error, error) {
+	r.acquires++
+	return func() error {
+		r.releases++
+		return nil
+	}, nil
+}
+
+func TestHostClassAliasedByRefNegotiatesRecoveryLeaseAcrossWrappers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	module := &ast.Module{
+		Name: "HostAliasedRecoveryLease",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "UpdateAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "writer", Type: longType, Passing: ast.ByRef},
+					{Name: "observer", Type: longType, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("writer = writer + 1\nobserver = observer + 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostAliasedRecoveryLease"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class object = %T, want *classInstance", object)
+	}
+
+	commitErr := errors.New("shared Host location rejected commit")
+	compensationErr := errors.New("shared Host location rejected compensation")
+	first := &failingHostArgumentReference{
+		identity: "shared-location",
+		value: runtime.Long(5),
+		writeErrByCall: map[int]error{1: commitErr, 2: compensationErr},
+	}
+	// The first wrapper owns Read/Write, while a later wrapper for the same
+	// physical identity contributes the optional recovery-lease capability.
+	leaseProvider := &aliasRecoveryLeaseCapability{identity: "shared-location"}
+	_, _, err = instance.InvokeMemberWithNamedArguments("UpdateAliases", []HostCallArgument{
+		{Name: "writer", Value: runtime.Long(5), Reference: first},
+		{Name: "observer", Value: runtime.Long(5), Reference: leaseProvider},
+	})
+	if err == nil {
+		t.Fatal("expected commit and compensation to fail")
+	}
+	if !errors.Is(err, commitErr) || !errors.Is(err, compensationErr) {
+		t.Fatalf("writeback error lost commit or compensation cause: %v", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 {
+		t.Fatalf("pending recovery tasks = %d, want one shared-location task", len(tasks))
+	}
+	if !tasks[0].RecoveryLeaseHeld {
+		t.Fatal("recovery lease from the later alias wrapper was not acquired")
+	}
+	if leaseProvider.acquires != 1 || leaseProvider.releases != 0 {
+		t.Fatalf("lease acquire/release counts before retry = %d/%d, want 1/0",
+			leaseProvider.acquires, leaseProvider.releases)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry shared Host compensation: %v", err)
+	}
+	if leaseProvider.acquires != 1 || leaseProvider.releases != 1 {
+		t.Fatalf("lease acquire/release counts after retry = %d/%d, want 1/1",
+			leaseProvider.acquires, leaseProvider.releases)
+	}
+	if got, _ := first.value.Int64(); got != 5 {
+		t.Fatalf("Host value after retry = %d, want original value 5", got)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending recovery tasks after retry = %d, want 0", got)
+	}
+}
