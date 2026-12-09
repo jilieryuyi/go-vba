@@ -273,3 +273,27 @@ func TestClassHostByRefArgumentRejectsCallbacksAfterContextClose(t *testing.T) {
 	}
 }
 
+
+func TestLazyAsNewCellRejectsCallbacksAfterContextClose(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := context.declareAsNew(context.Variables, &ast.VariableDeclarator{
+		Name: "Item",
+		Type: &ast.TypeReference{Name: "LifecycleGuardClass"},
+	}); err != nil {
+		t.Fatalf("declare As New cell: %v", err)
+	}
+	cell, err := context.Variables.findVariable("Item")
+	if err != nil {
+		t.Fatalf("find As New cell: %v", err)
+	}
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close context: %v", err)
+	}
+	if _, err := cell.currentValue(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale As New read = %v, want ErrEvaluationContextClosed", err)
+	}
+	if err := cell.assignValue(runtime.Nothing(), ast.SetAssignment); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale As New write = %v, want ErrEvaluationContextClosed", err)
+	}
+}
+
