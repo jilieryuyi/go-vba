@@ -19498,3 +19498,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test makes a queued temporary cell's object-release callback enqueue a second cell while the detached cleanup batch is being processed, then fail once. It verifies the failed older obligation remains first, the reentrant obligation is not lost, and a subsequent retry drains both exactly once per successful release.
 - Test commit: `4046d7281c7130feba6290af6876941b09424924`.
 - This specifically exercises the callback-outside-lock and merge-back behavior introduced by the synchronized queue change. No local test or race-detector execution is available; CI must be inspected before claiming verification.
+
+
+- CI follow-up for the reentrant cleanup regression: Run `48296357666` reports both Go 1.23 jobs failed, but GitHub again returned no step metadata and no job log URLs. Combined commit status has no status entries. The cause remains undiagnosed; neither compilation nor test execution can be confirmed from this run.
