@@ -26,6 +26,7 @@ type CleanupDependencyRegistry struct {
 	nextID    uint64
 	exhausted bool
 	pending   map[uint64]*CleanupDependencyToken
+	pendingByOwner map[string]int
 }
 
 // CleanupDependencyToken is a stable handle for one cleanup obligation.
@@ -39,7 +40,7 @@ type CleanupDependencyToken struct {
 
 // NewCleanupDependencyRegistry creates an empty dependency registry.
 func NewCleanupDependencyRegistry() *CleanupDependencyRegistry {
-	return &CleanupDependencyRegistry{pending: make(map[uint64]*CleanupDependencyToken)}
+	return &CleanupDependencyRegistry{pending: make(map[uint64]*CleanupDependencyToken), pendingByOwner: make(map[string]int)}
 }
 
 // Register creates one outstanding obligation owned by owner.
@@ -58,11 +59,15 @@ func (r *CleanupDependencyRegistry) Register(owner string) (*CleanupDependencyTo
 	if r.pending == nil {
 		r.pending = make(map[uint64]*CleanupDependencyToken)
 	}
+	if r.pendingByOwner == nil {
+		r.pendingByOwner = make(map[string]int)
+	}
 	// Never wrap the monotonic identifier. Once the maximum value has been
 	// issued, exhaustion is sticky so a later Register cannot reuse ID 1.
 	r.nextID++
 	token := &CleanupDependencyToken{registry: r, id: r.nextID, owner: owner}
 	r.pending[token.id] = token
+	r.pendingByOwner[owner]++
 	if r.nextID == ^uint64(0) {
 		r.exhausted = true
 	}
@@ -108,6 +113,8 @@ func (t *CleanupDependencyToken) Transfer(newOwner string) error {
 	if r.pending[t.id] != t {
 		return ErrCleanupDependencyUnknown
 	}
+	r.moveOwnerLocked(t.owner, newOwner)
+	r.moveOwnerLocked(t.owner, newOwner)
 	t.owner = newOwner
 	return nil
 }
@@ -154,6 +161,7 @@ func (t *CleanupDependencyToken) Complete() bool {
 		return false
 	}
 	t.completed = true
+	r.decrementOwnerLocked(t.owner)
 	t.owner = ""
 	delete(r.pending, t.id)
 	return true
@@ -176,13 +184,30 @@ func (r *CleanupDependencyRegistry) PendingFor(owner string) int {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	count := 0
-	for _, token := range r.pending {
-		if token.owner == owner && !token.completed {
-			count++
-		}
+	return r.pendingByOwner[owner]
+}
+
+// moveOwnerLocked updates the owner index while the registry mutex is held.
+func (r *CleanupDependencyRegistry) moveOwnerLocked(oldOwner, newOwner string) {
+	if oldOwner == newOwner {
+		return
 	}
-	return count
+	r.decrementOwnerLocked(oldOwner)
+	if r.pendingByOwner == nil {
+		r.pendingByOwner = make(map[string]int)
+	}
+	r.pendingByOwner[newOwner]++
+}
+
+func (r *CleanupDependencyRegistry) decrementOwnerLocked(owner string) {
+	if owner == "" || r.pendingByOwner == nil {
+		return
+	}
+	if count := r.pendingByOwner[owner]; count <= 1 {
+		delete(r.pendingByOwner, owner)
+	} else {
+		r.pendingByOwner[owner] = count - 1
+	}
 }
 
 // HasPendingBefore reports whether any outstanding obligation belongs to one
@@ -194,11 +219,9 @@ func (r *CleanupDependencyRegistry) HasPendingBefore(owners ...string) bool {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for _, token := range r.pending {
-		for _, owner := range owners {
-			if token.owner == owner {
-				return true
-			}
+	for _, owner := range owners {
+		if r.pendingByOwner[owner] > 0 {
+			return true
 		}
 	}
 	return false
@@ -215,9 +238,9 @@ func (r *CleanupDependencyRegistry) PendingOwners() map[string]int {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for _, token := range r.pending {
-		if token != nil && !token.completed && token.owner != "" {
-			owners[token.owner]++
+	for owner, count := range r.pendingByOwner {
+		if owner != "" && count > 0 {
+			owners[owner] = count
 		}
 	}
 	return owners
