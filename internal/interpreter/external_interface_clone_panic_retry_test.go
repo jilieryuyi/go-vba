@@ -1,7 +1,6 @@
 package interpreter
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -75,5 +74,4 @@ func TestExternalInterfaceCloneLeaseRestoresRetryabilityAfterClosePanic(t *testi
 	if state.clones != 1 {
 		t.Fatalf("Automation clone count changed during retry: %d", state.clones)
 	}
-	_ = fmt.Sprintf("%v", state)
 }
