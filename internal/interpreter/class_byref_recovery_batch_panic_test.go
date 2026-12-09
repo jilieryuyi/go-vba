@@ -11,7 +11,7 @@ import (
 type batchPanicRecoveryReference struct {
 	value      runtime.Variant
 	writeCalls int
-	panicWrite bool
+	panicWrites int
 }
 
 func (r *batchPanicRecoveryReference) Read() (runtime.Variant, error) {
@@ -20,7 +20,8 @@ func (r *batchPanicRecoveryReference) Read() (runtime.Variant, error) {
 
 func (r *batchPanicRecoveryReference) Write(value runtime.Variant) error {
 	r.writeCalls++
-	if r.panicWrite {
+	if r.panicWrites > 0 {
+		r.panicWrites--
 		panic("batch restore panic")
 	}
 	r.value = value.Clone()
@@ -29,7 +30,7 @@ func (r *batchPanicRecoveryReference) Write(value runtime.Variant) error {
 
 func TestByRefRecoveryBatchPanicRetainsOnlyIncompleteTasksInOrder(t *testing.T) {
 	first := &batchPanicRecoveryReference{value: runtime.Long(101)}
-	second := &batchPanicRecoveryReference{value: runtime.Long(202), panicWrite: true}
+	second := &batchPanicRecoveryReference{value: runtime.Long(202), panicWrites: 1}
 	third := &batchPanicRecoveryReference{value: runtime.Long(303)}
 	instance := &classInstance{
 		class: &classDefinition{module: &ast.Module{Name: "BatchRecoveryPanic"}},
