@@ -1307,6 +1307,22 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 			scope: "context-static", name: name, env: environment,
 		})
 	}
+
+	// Include lexical ancestors even when they are not directly registered in
+	// a Context or Module slot. Parent edges are immutable after publication.
+	directSlots := append([]environmentSlot(nil), environmentSlots...)
+	for _, slot := range directSlots {
+		parent := slot.env.parent
+		for depth := 1; parent != nil; depth++ {
+			environmentSlots = append(environmentSlots, environmentSlot{
+				scope: "environment-parent",
+				name:  fmt.Sprintf("%s:%s/parent[%d]", slot.scope, slot.name, depth),
+				env:   parent,
+			})
+			parent = parent.parent
+		}
+	}
+
 	aliasCounts := make(map[*Environment]int, len(environmentSlots))
 	for _, slot := range environmentSlots {
 		if slot.env != nil {
