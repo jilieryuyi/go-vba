@@ -1,3 +1,9 @@
+## 2026-12-09 — Multiple Class Member Lease release failures
+
+- Added `TestHostClassInvocationAggregatesMultipleLeaseReleaseFailures`.
+- The regression acquires two distinct Host ByRef leases, commits both staged writes, injects a failure from both release callbacks, verifies both resources remain held and the structured release error reports `WritesCommitted=true`, then confirms `EvaluationContext.Close` retries both outstanding releases and empties the cleanup queue.
+- Commit: `8a659a21`. No GitHub Actions workflow run is currently associated with this commit; tests have not been executed locally.
+
 ## 2026-12-09 — Lease release callback panic coverage
 
 - Audited `acquireHostArgumentLeases`: release callbacks are invoked through `callHostLeaseRelease`, which converts callback panics into an error while preserving an error-valued panic payload in the unwrap chain. The common release loop continues attempting the remaining callbacks and retains failed obligations for retry.
