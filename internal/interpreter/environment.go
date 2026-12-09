@@ -902,6 +902,45 @@ func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
 	return owned, nil
 }
 
+// cloneCleanupStatus returns a deduplicated snapshot of clone rollback work
+// retained by this Environment and its owned variable cells. It walks the
+// retained sets, not the retry queues, because Close detaches active batches
+// while invoking Host Release callbacks.
+func (e *Environment) cloneCleanupStatus() (handles, pendingReferences, retryingHandles, completedHandles, pendingObjectValues int) {
+	if e == nil {
+		return
+	}
+	seen := make(map[*runtime.PendingObjectReferenceCleanup]struct{}, len(e.pendingCloneCleanupSet))
+	for cleanup := range e.pendingCloneCleanupSet {
+		if cleanup != nil {
+			seen[cleanup] = struct{}{}
+		}
+	}
+	for _, cell := range e.order {
+		if cell == nil || cell.ownerEnvironment != e {
+			continue
+		}
+		for cleanup := range cell.pendingCloneCleanupSet {
+			if cleanup != nil {
+				seen[cleanup] = struct{}{}
+			}
+		}
+		pendingObjectValues += len(cell.pendingObjectCleanup)
+	}
+	for cleanup := range seen {
+		pending, retrying, complete := cleanup.Status()
+		handles++
+		pendingReferences += pending
+		if retrying {
+			retryingHandles++
+		}
+		if complete {
+			completedHandles++
+		}
+	}
+	return
+}
+
 // Close releases COM references owned by variables declared in this scope.
 // Bound ByRef aliases are not owners; the declaring scope remains responsible
 // for their storage. Failed releases remain attached for a later Close retry.
