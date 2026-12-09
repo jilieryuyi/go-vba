@@ -495,3 +495,47 @@ func TestCleanupDependencyRegistryConcurrentRegistrationPreservesUniqueIDsAndOwn
 		t.Fatalf("registry retained obligations after concurrent completion: pending=%d owners=%#v", registry.Pending(), registry.PendingOwners())
 	}
 }
+
+
+func TestCleanupDependencyPendingTokensPreservesIdentityAcrossTransfer(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	first, err := registry.Register("environment:module")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := registry.Register("context:host-lease")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	before := registry.PendingTokens()
+	if len(before) != 2 || before[0].ID != first.ID() || before[0].Owner != "environment:module" ||
+		before[1].ID != second.ID() || before[1].Owner != "context:host-lease" {
+		t.Fatalf("initial token snapshot = %#v, want stable ID order and owners", before)
+	}
+
+	if err := first.TransferFrom("environment:module", "context:environment-retry"); err != nil {
+		t.Fatal(err)
+	}
+	after := registry.PendingTokens()
+	if len(after) != 2 || after[0].ID != first.ID() || after[0].Owner != "context:environment-retry" ||
+		after[1].ID != second.ID() || after[1].Owner != "context:host-lease" {
+		t.Fatalf("transferred token snapshot = %#v, want same IDs with updated owner", after)
+	}
+
+	// A diagnostic snapshot is detached in both directions.
+	after[0].ID = 0
+	after[0].Owner = "caller:modified"
+	after = append(after, CleanupDependencyInfo{ID: 999, Owner: "caller:invented"})
+	current := registry.PendingTokens()
+	if len(current) != 2 || current[0].ID != first.ID() || current[0].Owner != "context:environment-retry" {
+		t.Fatalf("mutating snapshot changed registry ledger: %#v", current)
+	}
+
+	if !first.Complete() || !second.Complete() {
+		t.Fatal("failed to complete tokens after snapshot assertions")
+	}
+	if got := registry.PendingTokens(); len(got) != 0 {
+		t.Fatalf("completed tokens remain in diagnostic snapshot: %#v", got)
+	}
+}
