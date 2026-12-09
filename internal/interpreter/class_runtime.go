@@ -1999,6 +1999,12 @@ func (o *classInstance) SetMemberWithNamedArguments(name string, arguments []run
 // assignPropertyWithArguments binds indexed Property Let/Set arguments from
 // their AST nodes, preserving names and caller storage for ByRef parameters.
 func (o *classInstance) assignPropertyWithArguments(name string, supplied []*ast.Argument, value runtime.Variant, valueExpression ast.Expression, kind ast.AssignmentKind, caller *EvaluationContext) error {
+	// Keep the receiver alive while AST arguments are evaluated and ByRef
+	// cells are bound. The eventual setter execution takes a nested lease.
+	if err := o.beginInvocation(); err != nil {
+		return err
+	}
+	defer o.endInvocation()
 	if err := o.ensureAlive(); err != nil {
 		return err
 	}
@@ -2964,6 +2970,12 @@ func (o *classInstance) invokePropertyGetDefault(name string, call *ast.CallExpr
 	if getter == nil || len(getter.Parameters) != 0 {
 		return runtime.Variant{}, false, nil
 	}
+	// The getter and delegated default-member call form one dispatch
+	// transaction: disposal of the owner must not split the two operations.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, true, err
+	}
+	defer o.endInvocation()
 	value, err := o.ReadMember(name)
 	if err != nil {
 		return runtime.Variant{}, true, err
@@ -3018,6 +3030,12 @@ func (o *classInstance) assignThroughPropertyGetDefault(name string, supplied []
 }
 
 func (o *classInstance) invokeCall(name string, call *ast.CallExpression, caller *EvaluationContext) (runtime.Variant, error) {
+	// Source-level argument evaluation and binding precede invokeBound's
+	// execution lease. Reserve the receiver for this complete call transaction.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer o.endInvocation()
 	if call == nil || caller == nil {
 		return runtime.Variant{}, ErrUnsupportedArgument
 	}
