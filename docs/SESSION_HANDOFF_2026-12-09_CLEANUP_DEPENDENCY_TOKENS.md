@@ -174,3 +174,18 @@ Next: add negative coverage for foreign-registry Environment tokens and complete
 
 
 Follow-up CI observation: push run `48355270276` for the handoff commit `4754eb6` also concluded failure on Linux and Windows with empty job `steps` arrays. This remains non-diagnostic runner output, not evidence that tests passed or evidence of a source-level failure. The latest source remains unverified.
+
+
+### Foreign/completed token boundaries and root-scope correction — 2026-12-10
+
+Added two negative diagnostics tests:
+- `TestCleanupDiagnosticsMarksForeignRegistryEnvironmentToken` creates two Context registries whose first tokens have the same numeric ID, then attaches the foreign Environment to a slot in the local Context. The inventory must report the foreign token ID while keeping `RegistryMatch=false` and `TokenPending=false`. This explicitly tests that Registry identity, not ID alone, governs pending membership.
+- `TestCleanupDiagnosticsMarksAttachedCompletedEnvironmentToken` completes a token while deliberately leaving its pointer attached to the Environment. The inventory must preserve visibility of the stale attachment while reporting it as non-pending and ownerless.
+
+The inventory was also corrected after tracing `EvaluationContext`: `Variables` is the active/current variable Environment, while `rootVariables` is the project root Environment. They normally alias immediately after construction, but can diverge when the active scope changes. They are now reported independently as `context-variables` and `root-variables`, and alias counts expose the normal shared case. The alias inventory test now exercises distinct current and project-root environments.
+
+Commits: `82fb243` (negative tests), `fac9b90` (cross-Registry ID collision), `fd864f9` (current/root scope distinction), `42e801d` (scope test update).
+
+Validation: no local Go test execution is available. The latest commit has no associated push Actions run in the GitHub response; earlier runs on `4754eb6` and `82fb243` failed on both Linux and Windows but exposed empty job step lists, so their failure reason remains unknown. Do not treat these results as source-level test evidence.
+
+Next: inventory Environment parent chains as explicit retained scopes, and trace the close/reset paths that clear `Variables`, `rootVariables`, module Variables, and Static maps. Add tests proving that failed closes retain the correct slot and successful retries remove it without losing aliases.
