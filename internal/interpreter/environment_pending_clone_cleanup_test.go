@@ -334,3 +334,71 @@ func TestEnvironmentCleanupTokenCannotBeReusedAcrossContexts(t *testing.T) {
 		t.Fatal("successful owner-context retry did not complete and detach Environment cleanup state")
 	}
 }
+
+
+func TestChildEnvironmentCloneRollbackKeepsContextTokenAcrossRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	parent := ctx.projectEnvironment()
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child Environment: %v", err)
+	}
+	state, source := newPartialCloneCleanupSource()
+	state.failures = 2
+	if err := child.Declare("item", source, false); !errors.Is(err, errPartialCloneForEnvironment) ||
+		!errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("Declare error = %v, want clone and rollback Release errors", err)
+	}
+
+	if err := ctx.closeTrackedEnvironment(child); !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("first tracked child close = %v, want pending clone rollback", err)
+	}
+	if state.attempts != 2 || child.closeComplete.Load() {
+		t.Fatalf("first close: Release attempts=%d child complete=%v, want 2/false", state.attempts, child.closeComplete.Load())
+	}
+	token := child.contextCleanupToken
+	if token == nil || child.contextCleanupRegistry != ctx.cleanupDependencies {
+		t.Fatal("context did not attach its cleanup token to the child Environment")
+	}
+	tokenID := token.ID()
+	if tokenID == 0 || token.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("child token after failed Close = ID %d owner %q, want nonzero/%q",
+			tokenID, token.Owner(), cleanupOwnerEnvironmentRetry)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry); got != 1 {
+		t.Fatalf("context retry dependency count=%d, want 1", got)
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry invariant after failed child Close: %v", err)
+	}
+
+	if err := parent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("parent Close while child clone rollback is pending = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if parent.closeComplete.Load() {
+		t.Fatal("parent completed while child clone rollback remained pending")
+	}
+
+	if err := ctx.closeTrackedEnvironment(child); err != nil {
+		t.Fatalf("retry tracked child Close: %v", err)
+	}
+	if child.contextCleanupToken != nil || child.contextCleanupRegistry != nil {
+		t.Fatal("successful child retry retained its context cleanup token")
+	}
+	if token.ID() != tokenID || token.Owner() != "" {
+		t.Fatalf("completed token identity/owner = %d/%q, want %d/empty", token.ID(), token.Owner(), tokenID)
+	}
+	if state.attempts != 3 || ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("successful retry: Release attempts=%d pending dependencies=%d, want 3/0",
+			state.attempts, ctx.cleanupDependencies.Pending())
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry invariant after successful child retry: %v", err)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("parent Close after child completion: %v", err)
+	}
+	if !child.closeComplete.Load() || !parent.closeComplete.Load() {
+		t.Fatal("child and parent must complete after clone rollback token is discharged")
+	}
+}
