@@ -1303,3 +1303,81 @@ func TestInterfaceViewOptionalPropertyIndexDefaultIsApplied(t *testing.T) {
 		t.Fatalf("Optional interface property result = %v, %v; want 20 (setter and getter each apply default 5)", result, convErr)
 	}
 }
+
+
+func TestClassInterfaceViewRetainsConcreteInstanceForOwnedVariantClones(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	contract := &ast.Module{
+		Name: "ILeaseReader", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{{
+			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
+			ReturnType: longType,
+		}},
+	}
+	implementation := &ast.Module{
+		Name: "LeaseReader", Kind: ast.ClassModule, Implements: []string{"ILeaseReader"},
+		Declarations: []ast.Declaration{{
+			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_ILeaseReader_Read",
+			ReturnType: longType,
+			Body: parseStatementsForContext("_ILeaseReader_Read = 23"),
+		}},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{implementation, contract}); err != nil {
+		t.Fatalf("register class and interface: %v", err)
+	}
+	created, err := ctx.Evaluate(parseExpressionForContext("New LeaseReader"))
+	if err != nil {
+		t.Fatalf("construct class: %v", err)
+	}
+	object, err := created.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("created object = %T, want *classInstance", object)
+	}
+	projected, err := interfaceViewValue(created, "ILeaseReader")
+	if err != nil {
+		t.Fatalf("project interface: %v", err)
+	}
+	viewObject, err := projected.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := viewObject.(*classInterfaceView); !ok {
+		t.Fatalf("projected object = %T, want *classInterfaceView", viewObject)
+	}
+
+	owned, err := runtime.CloneOwnedObjectReferences(projected)
+	if err != nil {
+		t.Fatalf("clone interface view ownership: %v", err)
+	}
+	instance.referenceMu.Lock()
+	gotReferences := instance.references
+	instance.referenceMu.Unlock()
+	if gotReferences != 1 {
+		t.Fatalf("instance references after cloning interface view = %d, want 1", gotReferences)
+	}
+	result, err := instance.InvokeMember("Read", nil)
+	if err != nil {
+		t.Fatalf("invoke concrete instance while interface reference is owned: %v", err)
+	}
+	if got, _ := result.Int64(); got != 23 {
+		t.Fatalf("Read() = %d, want 23", got)
+	}
+	if err := runtime.CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("release cloned interface view: %v", err)
+	}
+	instance.referenceMu.Lock()
+	gotReferences = instance.references
+	disposing := instance.referenceDisposing
+	instance.referenceMu.Unlock()
+	if gotReferences != 0 || disposing {
+		t.Fatalf("instance state after interface view release: references=%d referenceDisposing=%v, want 0/false", gotReferences, disposing)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
