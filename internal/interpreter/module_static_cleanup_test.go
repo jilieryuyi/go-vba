@@ -1,12 +1,69 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
+
+
+func TestResetModuleStaticLocalsInvalidatesPreviouslyIssuedDispatchReferences(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	staticEnvironment := NewEnvironment()
+	if err := staticEnvironment.DeclareTyped("counter", runtime.Long(11), runtime.LongKind, false); err != nil {
+		t.Fatalf("declare Static counter: %v", err)
+	}
+	module := &moduleRuntime{
+		module:       &ast.Module{Name: "StaticGenerationProbe"},
+		staticLocals: map[string]*Environment{"worker": staticEnvironment},
+	}
+	ctx.modules["staticgenerationprobe"] = module
+
+	staleReference, err := staticEnvironment.DispatchReference("counter")
+	if err != nil {
+		t.Fatalf("create dispatch reference: %v", err)
+	}
+	if err := ctx.ResetModuleStaticLocals("StaticGenerationProbe"); err != nil {
+		t.Fatalf("reset Static locals: %v", err)
+	}
+
+	if _, err := staleReference.Read(); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("stale Static dispatch read = %v, want ErrEnvironmentClosed", err)
+	}
+	if err := staleReference.Write(runtime.Long(99)); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("stale Static dispatch write = %v, want ErrEnvironmentClosed", err)
+	}
+
+	// A subsequent invocation receives a fresh Environment; an old dispatch
+	// reference must never become valid against the replacement storage.
+	replacement := NewEnvironment()
+	if err := replacement.DeclareTyped("counter", runtime.Long(22), runtime.LongKind, false); err != nil {
+		t.Fatalf("declare replacement Static counter: %v", err)
+	}
+	freshReference, err := replacement.DispatchReference("counter")
+	if err != nil {
+		t.Fatalf("create replacement dispatch reference: %v", err)
+	}
+	if err := freshReference.Write(runtime.Long(33)); err != nil {
+		t.Fatalf("write replacement Static counter: %v", err)
+	}
+	if _, err := staleReference.Read(); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("stale reference became valid after Static storage recreation: %v", err)
+	}
+	value, err := replacement.Get("counter")
+	if err != nil {
+		t.Fatalf("read replacement Static counter: %v", err)
+	}
+	if got, _ := value.Int64(); got != 33 {
+		t.Fatalf("replacement Static counter = %d, want 33", got)
+	}
+	if err := replacement.Close(); err != nil {
+		t.Fatalf("close replacement Environment: %v", err)
+	}
+}
 
 func TestResetModuleStaticLocalsReleasesCOMReferences(t *testing.T) {
 	state := &environmentOwnedObjectState{}
