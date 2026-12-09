@@ -135,3 +135,71 @@ func TestClassDisposeDefersOneShotTerminateUntilActiveInvocationDrains(t *testin
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+
+func TestContextCloseRetainsClassAndDependentEnvironmentsUntilInvocationDrains(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var terminateCalls int
+	if err := ctx.RegisterBuiltinFunction("CountContextCloseTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		terminateCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination counter: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ContextCloseActiveInvocationProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("CountContextCloseTerminate()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ContextCloseActiveInvocationProbe"))
+	if err != nil {
+		t.Fatalf("construct class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read class object: %v", err)
+	}
+	instance := object.(*classInstance)
+	if err := instance.beginInvocation(); err != nil {
+		t.Fatalf("admit active invocation: %v", err)
+	}
+
+	firstCloseErr := ctx.Close()
+	if !errors.Is(firstCloseErr, ErrClassInstanceInvocationsInProgress) {
+		t.Fatalf("first context Close = %v, want ErrClassInstanceInvocationsInProgress", firstCloseErr)
+	}
+	if ctx.closed {
+		t.Fatal("context closed while its registered Class instance still had an active invocation")
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered Class instances after deferred Close = %d, want 1", got)
+	}
+	if terminateCalls != 0 {
+		t.Fatalf("Class_Terminate calls before active invocation drained = %d, want 0", terminateCalls)
+	}
+	if instance.fields == nil {
+		t.Fatal("Class field Environment was released before active invocation drained")
+	}
+
+	instance.endInvocation()
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry context Close after invocation drains: %v", err)
+	}
+	if !ctx.closed || ctx.classInstanceCount() != 0 {
+		t.Fatalf("context final state: closed=%v registered classes=%d, want true/0", ctx.closed, ctx.classInstanceCount())
+	}
+	if terminateCalls != 1 {
+		t.Fatalf("Class_Terminate calls after context Close retry = %d, want exactly 1", terminateCalls)
+	}
+	if instance.fields != nil || !instance.isDisposed() {
+		t.Fatal("Class instance retained fields or remained undisposed after context Close retry")
+	}
+}
