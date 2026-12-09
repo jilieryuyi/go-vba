@@ -137,3 +137,14 @@ The declaration APIs mutate shared `values`/`order` maps or declaration metadata
 - Correction commit: `f1406550741856d8f28ca6d04b872d97869df271`.
 - The prior CI run `48372943650` failed on both jobs before any runner was assigned: both jobs report empty steps, runner_id=0, and complete within 2–3 seconds. Job logs return BlobNotFound and the run has no artifacts. The workflow itself is active. This is not evidence of a Go test failure; CI infrastructure/dispatch remains unresolved.
 
+
+## 2026-12-10 — Variable-cell access serialization
+
+- Added `variable.accessMu sync.RWMutex` to separate cell-value safety from Environment lifetime safety.
+- `currentValue` uses `TryRLock`; `assignValue` uses `TryLock`. Concurrent access to the same cell is rejected with the new `ErrVariableBusy` instead of racing over the Variant, ownership flags, cleanup queues, or proxy callbacks.
+- Try-lock behavior is intentional: Host/Proxy callbacks can re-enter the same cell. A blocking mutex could deadlock; a busy error makes the contention explicit.
+- Added deterministic tests for a blocked read callback versus Assign and a blocked write callback versus Get.
+- Code commit: `f19b3f7975c54bb982168cb5c41760013b281ead`. Test commit: `52682a976064ce3d890a60723fb3e44aa5e0d45a`.
+- Important remaining ownership issue: a ByRef alias in a different Environment borrows a cell whose owner may close independently. The cell mutex serializes cell operations, but it does not yet register a lifetime dependency between alias Environment and owner Environment. This must be addressed before claiming cross-scope alias teardown is race-safe.
+- Validation remains pending; no local Go runtime is available through the GitHub connector. CI runner dispatch/log issue persists.
+
