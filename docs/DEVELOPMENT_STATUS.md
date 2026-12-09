@@ -19431,3 +19431,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Push workflow run `48293232965` completed with failure in both Go 1.23 jobs. GitHub returned `steps=null` and `logs_url=null`; the failure cause is unknown and must not be attributed to the test or source code.
 - Requested a retry of the failed jobs. The retry result is not yet available. Local tests have not been run; this coverage remains unverified.
 - Next implementation focus: exercise teardown ownership across concurrent/reentrant Close attempts and multiple outstanding Class invocation leases, then verify cleanup queue/state invariants under retry. Keep each regression deterministic and avoid relying on timing-only sleeps.
+
+
+## 2026-12-09 — Multiple active Class invocation leases during Context Close
+
+- Added `TestEvaluationContextCloseWaitsForEveryActiveClassInvocationLease` in `internal/interpreter/context_close_multiple_active_class_invocations_test.go`.
+- The regression acquires two independent invocation leases on one Class instance. The first Close must retain the instance; after releasing only one lease, a second Close must still remain blocked; only after releasing the final lease may Close dispose and unregister the instance.
+- Each blocked stage asserts the context remains closing but not closed, rejects new context admission, and keeps the instance registered and undisposed.
+- Test commit: `754fd0ccac1277b6f2ade3790c9d8324c22a3027`.
+- Local tests have not been run. CI validation is pending; prior workflow failures have no usable step/log metadata, so no pass or root cause is claimed.
