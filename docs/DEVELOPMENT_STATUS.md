@@ -19272,3 +19272,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added regressions for a panicking error formatter and sentinel preservation through the wrapper.
 - Source commit: `01de431cb45ee24278adb94f4caacd6fb4511503`; test commit: `c258bae8151aafeec237a9957a8f2d263c6f4f97`.
 - GitHub Actions run `48280665433` failed in both Go 1.23 Test and Windows native Automation jobs; job metadata and logs are unavailable (steps/logs null; log download reports BlobNotFound). No test pass is claimed.
+
+## 2026-12-09 continuation — transaction terminal callback isolation
+
+- Wrapped public Host transaction `Commit`, `Rollback`, and `Close` callbacks with one panic-safe adapter boundary.
+- Returned Host errors are snapshotted into stable diagnostic messages while preserving their original causes through `Unwrap()`; callback panics are converted to stable errors even when the panic value's formatter also panics.
+- Important outcome rule: a panic during `Commit` is explicitly marked with `ErrHostArgumentCommitOutcomeUnknown`, because the adapter cannot prove whether publication occurred. Rollback/Close panics remain ordinary callback failures.
+- Added lifecycle regressions covering hostile returned errors across all three terminal methods and hostile panic values across all three methods, including Commit outcome classification.
+- Source commits: `f4ff2b31e70560f921f9a7007651138317295cc9`, `64b7e6b590fb57299f7ea7c7a83c63bc3066bcc6`; test commits: `bc9dc3c5296c75361ff55aa682fdb290fb2cda40`, `ce5b401f104c189b998c66819b45e41ad4f93911`.
+- Tests have not been run locally; validation remains pending.
