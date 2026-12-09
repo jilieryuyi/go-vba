@@ -79,3 +79,43 @@ func TestContextProxyOperationLeaseAllowsReentrantReads(t *testing.T) {
 		t.Fatalf("Close after reentrant reads: %v", err)
 	}
 }
+
+
+func TestContextCloseRejectsActiveOwnerlessProxyWrite(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	cell := &variable{
+		name:         "externalProxy",
+		proxyContext: ctx,
+		writeValue: func(runtime.Variant, ast.AssignmentKind) error {
+			close(entered)
+			<-release
+			return nil
+		},
+	}
+
+	writeDone := make(chan error, 1)
+	go func() {
+		writeDone <- cell.assignValue(runtime.String("updated"), ast.LetAssignment)
+	}()
+	<-entered
+
+	if err := ctx.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("Close during active proxy callback = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	if ctx.closingState.Load() {
+		t.Fatal("Context sealed itself despite an active external proxy write")
+	}
+
+	close(release)
+	if err := <-writeDone; err != nil {
+		t.Fatalf("proxy write after release: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after proxy operation completed: %v", err)
+	}
+	if !ctx.closedState.Load() {
+		t.Fatal("Context did not finish Close after operation lease was released")
+	}
+}
