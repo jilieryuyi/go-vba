@@ -96,3 +96,105 @@ func TestClassAsNewFieldIsOwnedByParentEnvironment(t *testing.T) {
 	}
 
 }
+
+
+func TestClassAsNewFieldRepeatedReadsReuseSingleOwnedInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var childTerminateCalls int
+	if err := ctx.RegisterBuiltinFunction("MarkRepeatedAsNewChildTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		childTerminateCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register child termination marker: %v", err)
+	}
+	childModule := &ast.Module{
+		Name: "RepeatedAsNewChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("MarkRepeatedAsNewChildTermination()"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(childModule); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	parentModule := &ast.Module{
+		Name: "RepeatedAsNewParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Child",
+				Type: &ast.TypeReference{Name: "RepeatedAsNewChild", IsObject: true},
+				IsAsNew: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(parentModule); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New RepeatedAsNewParent"))
+	if err != nil {
+		t.Fatalf("construct parent: %v", err)
+	}
+	if err := ctx.DeclareVariable("repeatedParent", parentValue); err != nil {
+		t.Fatalf("declare parent variable: %v", err)
+	}
+
+	firstValue, err := ctx.Evaluate(parseExpressionForContext("repeatedParent.Child"))
+	if err != nil {
+		t.Fatalf("first lazy field read: %v", err)
+	}
+	firstObject, err := firstValue.Object()
+	if err != nil {
+		t.Fatalf("read first child object: %v", err)
+	}
+	firstInstance, ok := firstObject.(*classInstance)
+	if !ok {
+		t.Fatalf("first child object type = %T, want *classInstance", firstObject)
+	}
+
+	secondValue, err := ctx.Evaluate(parseExpressionForContext("repeatedParent.Child"))
+	if err != nil {
+		t.Fatalf("second lazy field read: %v", err)
+	}
+	secondObject, err := secondValue.Object()
+	if err != nil {
+		t.Fatalf("read second child object: %v", err)
+	}
+	secondInstance, ok := secondObject.(*classInstance)
+	if !ok {
+		t.Fatalf("second child object type = %T, want *classInstance", secondObject)
+	}
+	if firstInstance != secondInstance {
+		t.Fatal("repeated As New field reads constructed different instances")
+	}
+	if firstInstance.isDisposed() {
+		t.Fatal("repeated As New field read returned a disposed instance")
+	}
+	if got := len(ctx.snapshotClassInstances()); got != 2 {
+		t.Fatalf("registered instances after repeated reads = %d, want parent and one child", got)
+	}
+	if childTerminateCalls != 0 {
+		t.Fatalf("child Class_Terminate calls before parent release = %d, want 0", childTerminateCalls)
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("release parent: %v", err)
+	}
+	if !firstInstance.isDisposed() {
+		t.Fatal("parent release did not dispose its cached As New child")
+	}
+	if childTerminateCalls != 1 {
+		t.Fatalf("child Class_Terminate calls after parent release = %d, want exactly 1", childTerminateCalls)
+	}
+	if got := len(ctx.snapshotClassInstances()); got != 0 {
+		t.Fatalf("registered instances after parent release = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
