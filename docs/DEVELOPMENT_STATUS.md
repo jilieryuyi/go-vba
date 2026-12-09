@@ -1,5 +1,6 @@
 ## 2026-12-10 — Zero-value Owner Token safety
 
+- Added a concurrent zero-value initialization regression: many goroutines call Done and CloseAdmission simultaneously, and all observers must receive the same non-nil completion channel, closed exactly once after admission closes.
 - Hardened `ObjectReferenceOwnerToken.Done()` for the exported type's zero value. The completion channel is now initialized lazily under the token mutex, and drain completion is safe whether callers use the constructor or a zero-value token.
 - Added a regression test that obtains the notification channel before acquiring a lease, closes admission, verifies the channel remains open while the lease is active, and confirms it closes after release.
 - This is an API robustness fix; it does not change Environment or Class ownership semantics. Local Go tests were not run in this environment.
