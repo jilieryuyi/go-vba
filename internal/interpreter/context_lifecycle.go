@@ -76,17 +76,20 @@ func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environme
 	return token, nil
 }
 
-func (c *EvaluationContext) retainPendingFrameCleanup(frame *Environment) {
+func (c *EvaluationContext) retainPendingFrameCleanup(frame *Environment) error {
 	if c == nil || frame == nil {
-		return
+		return nil
 	}
 	// Bind the obligation at the point ownership transfers to the context,
-	// not later when a Close pass happens to drain the frame queue.
-	_, _ = c.ensureEnvironmentCleanupToken(frame, cleanupOwnerProcedureFrame)
+	// not later when a Close pass happens to drain the frame queue. The queue
+	// itself remains the fallback ownership record if token registration fails.
+	_, tokenErr := c.ensureEnvironmentCleanupToken(frame, cleanupOwnerProcedureFrame)
 	c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
+	if tokenErr != nil {
+		return fmt.Errorf("register procedure activation cleanup dependency: %w", tokenErr)
+	}
+	return nil
 }
-
-
 
 func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, owner string) error {
 	if environment == nil {
