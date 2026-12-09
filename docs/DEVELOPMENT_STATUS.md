@@ -19244,3 +19244,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Source commit: `2899ede336617bea300c6e587f3e31f9d53ec35b`.
 - Validation: the test exists in the current tree, but it has not been executed in this workflow. Push workflow lookup returned no run for the source commit; do not claim test, race, vet, or Windows validation.
 - Next: run the focused formatter tests and full Go 1.23 Linux/Windows suites with actionable runner logs; then audit other deferred panic guards for the same missing-recover pattern.
+
+
+## 2026-12-09 continuation — contain Host lease diagnostic formatter panics
+
+- A wider audit found a second panic boundary: Host lease release callbacks may return an error whose `Error()` panics, or panic with a value whose `String()` panics. The old release recovery path formatted both values directly, allowing the diagnostic path itself to panic while unwinding cleanup.
+- Added a safe callback-error wrapper that snapshots a fallback diagnostic while preserving the original error through `Unwrap`; both returned release errors and recovered panic values now pass through panic-safe formatting.
+- Hardened `HostArgumentLeaseAcquireError.Error` and `HostArgumentLeaseAcquirePanicError.Error` so later diagnostic rendering cannot re-trigger hostile formatter panics.
+- Added `TestHostLeaseCallbackContainsPanickingErrorFormatters` and `TestHostLeaseCallbackContainsPanickingPanicValueFormatter`, including an `errors.Is` assertion for the original Host sentinel.
+- Source commit: `c4d37b0fd05d6481f9563fc79fde390c6a5a0812`; regression commit: `c7de563da1af3d8a780ef1ecd350532fe870e416`.
+- Validation is pending. No local Go execution is claimed; inspect the corresponding Actions jobs before marking this work verified.
