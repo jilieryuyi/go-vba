@@ -71,11 +71,11 @@ func TestFinalReferenceLeaseRetriesAfterActiveHostByRefRecovery(t *testing.T) {
 	instance.byRefRecoveryMu.Lock()
 	taskID := instance.nextHostByRefRecoveryIDLocked()
 	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, &hostByRefRecovery{
-		id: taskID,
+		id:            taskID,
 		argumentIndex: 0,
-		reference: reference,
-		original: runtime.Long(11),
-		status: HostByRefCompensationPending,
+		reference:     reference,
+		original:      runtime.Long(11),
+		status:        HostByRefCompensationPending,
 	})
 	instance.byRefRecoveryMu.Unlock()
 
