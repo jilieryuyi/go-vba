@@ -494,3 +494,56 @@ func TestEnvironmentCloseDeduplicatesCloneCleanupSharedWithOwnedVariable(t *test
 		t.Fatal("Environment retained completed shared cleanup handle")
 	}
 }
+
+
+func TestEnvironmentCloseRetainsVariableCloneCleanupAfterReleasePanic(t *testing.T) {
+	env := NewEnvironment()
+	cell := &variable{name: "panic-retry", ownerEnvironment: env}
+	env.values["panic-retry"] = cell
+
+	releaseCalls := 0
+	lease := &reentrantCloneCleanupLease{close: func() error {
+		releaseCalls++
+		switch releaseCalls {
+		case 1:
+			return errors.New("initial clone rollback failure")
+		case 2:
+			panic("injected Host Release panic")
+		default:
+			return nil
+		}
+	}}
+	pendingErr := pendingCloneCleanupForTest(t, lease)
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(pendingErr, &pending) || pending == nil {
+		t.Fatalf("pending cleanup handle unavailable: %v", pendingErr)
+	}
+	cell.retainPendingCloneCleanup(pendingErr)
+
+	firstErr := env.Close()
+	if firstErr == nil {
+		t.Fatal("first Environment Close should report the recovered Host panic")
+	}
+	if env.closeComplete.Load() {
+		t.Fatal("Environment marked close complete while Variable cleanup remained pending")
+	}
+	if len(cell.pendingCloneCleanup) != 1 || cell.pendingCloneCleanup[0] != pending {
+		t.Fatalf("Variable did not retain the original pending handle after panic: %#v", cell.pendingCloneCleanup)
+	}
+	if _, retained := cell.pendingCloneCleanupSet[pending]; !retained {
+		t.Fatal("Variable lost its deduplication marker after Host panic")
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("second Environment Close should retry successfully: %v", err)
+	}
+	if releaseCalls != 3 {
+		t.Fatalf("Host Release calls = %d, want 3 (initial failure, panic, successful retry)", releaseCalls)
+	}
+	if !env.closeComplete.Load() || len(cell.pendingCloneCleanup) != 0 {
+		t.Fatalf("final state: closeComplete=%v pending=%d, want true/0", env.closeComplete.Load(), len(cell.pendingCloneCleanup))
+	}
+	if _, retained := cell.pendingCloneCleanupSet[pending]; retained {
+		t.Fatal("successful retry retained the completed cleanup marker")
+	}
+}
