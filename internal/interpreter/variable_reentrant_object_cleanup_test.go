@@ -191,3 +191,55 @@ func TestVariableNestedObjectCleanupKeepsAllInFlightBatchesVisible(t *testing.T)
 		t.Fatal("variable retained cleanup obligations after both batches completed")
 	}
 }
+
+
+type panicOnceVariableCleanupLease struct {
+	attempts int
+}
+
+func (l *panicOnceVariableCleanupLease) Close() error {
+	l.attempts++
+	if l.attempts == 1 {
+		panic("transient Release panic")
+	}
+	return nil
+}
+
+func TestVariableObjectCleanupPanicRemainsRetryableAndVisible(t *testing.T) {
+	environment := NewEnvironment()
+	lease := &panicOnceVariableCleanupLease{}
+	value := ownedCleanupVariant(t, lease)
+	cell := &variable{
+		name:                 "panic-once",
+		ownerEnvironment:     environment,
+		pendingObjectCleanup: []runtime.Variant{value},
+	}
+	environment.values = map[string]*variable{"panic-once": cell}
+	environment.order = []*variable{cell}
+
+	if err := cell.retryObjectCleanup(); err == nil {
+		t.Fatal("first retryObjectCleanup error = nil, want recovered Release panic")
+	}
+	if lease.attempts != 1 {
+		t.Fatalf("Release attempts after panic = %d, want 1", lease.attempts)
+	}
+	if got := len(cell.pendingObjectCleanup); got != 1 {
+		t.Fatalf("pending object cleanup after panic = %d, want 1", got)
+	}
+	if !cell.hasPendingCleanupObligations() {
+		t.Fatal("variable lost cleanup obligation after Release panic")
+	}
+	if _, _, _, _, pending := environment.cloneCleanupStatus(); pending != 1 {
+		t.Fatalf("diagnostic pending object cleanup after panic = %d, want 1", pending)
+	}
+
+	if err := cell.retryObjectCleanup(); err != nil {
+		t.Fatalf("retryObjectCleanup after recovered panic: %v", err)
+	}
+	if lease.attempts != 2 || len(cell.pendingObjectCleanup) != 0 {
+		t.Fatalf("after retry: Release attempts=%d pending=%d, want 2 and 0", lease.attempts, len(cell.pendingObjectCleanup))
+	}
+	if cell.hasPendingCleanupObligations() {
+		t.Fatal("variable retained cleanup obligations after successful retry")
+	}
+}
