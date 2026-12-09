@@ -78,3 +78,45 @@ func TestLegacyChildConstructorReturnsInertScopeAfterFailedParentClose(t *testin
 		t.Fatalf("parent retry state: attempts=%d complete=%v, want 2/true", state.attempts, parent.closeComplete.Load())
 	}
 }
+
+
+func TestRejectedLegacyChildPreservesAdmissionErrorAcrossPublicAPIs(t *testing.T) {
+	parent := NewEnvironment()
+	state := &parentChildReleaseState{failures: 1}
+	if err := parent.Declare("source", runtime.StringValue("before"), false); err != nil {
+		t.Fatalf("declare parent source: %v", err)
+	}
+	if err := parent.Declare("release-probe", runtime.ObjectValue(&parentChildReleaseObject{state: state}), false); err != nil {
+		t.Fatalf("declare parent release probe: %v", err)
+	}
+	source := parent.values["source"]
+	if err := parent.Close(); err == nil {
+		t.Fatal("first parent Close should fail and remain retryable")
+	}
+
+	child := NewChildEnvironment(parent)
+	if err := child.BindReference("alias", source); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Errorf("BindReference on rejected child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if _, err := child.Get("source"); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Errorf("Get on rejected child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if err := child.Assign("source", runtime.StringValue("after"), ast.AssignLet); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Errorf("Assign on rejected child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if _, err := child.IsDeclaredVariant("source"); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Errorf("IsDeclaredVariant on rejected child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if err := child.DeclareFixedLengthString("source", 8); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Errorf("DeclareFixedLengthString on rejected child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if _, err := child.localCell("source"); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Errorf("localCell on rejected child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if got, err := parent.Get("source"); err == nil {
+		t.Errorf("parent Get after failed Close unexpectedly succeeded with %v", got)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("retry parent Close: %v", err)
+	}
+}
