@@ -226,3 +226,9 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - No production change: existing safe panic formatting and lifecycle wrappers are now directly covered.
 - Not run locally. Previous Go 1.23 Actions jobs remain uninformative (steps null; logs BlobNotFound). Verify this regression on an actionable runner before marking it passing.
 - Next: add an end-to-end construction rollback case where a Host adapter callback panics while Class_Initialize is executing; assert the constructor returns `ErrClassInitializeFailed`, performs rollback, preserves the original panic diagnostic, and does not leak a registered instance or child field environment.
+
+
+## CI update — lifecycle panic boundary regression
+
+- Code commit 1a81e91c triggered push run 48320339396. Both Go 1.23 Linux and Windows jobs concluded failure; job payloads have steps=null/logs_url=null and downloads return BlobNotFound. Artifact listing is empty despite the workflow's always-upload diagnostics step.
+- A failed-job rerun request was accepted. Do not treat this as a source test failure or passing validation; no executable diagnostic is available.
