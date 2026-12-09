@@ -114,3 +114,13 @@ The later-created owner instance is disposed first. Its field Host object's `Clo
 The owner Environment has already detached its current l-value batch, so the newly registered obligation must remain in the live queue and keep the owner instance registered. The first Context.Close is expected to report pending class-instance cleanup; the target can already be fully disposed. A second Close drains the handed-off owner obligation and completes teardown without replaying either instance's `Class_Terminate`, the owner's trigger callback, or the target resource callback.
 
 This is a focused regression test for cross-instance teardown plus same-Environment late queue registration. Production code was not changed. Go test, race, vet, and CI execution remain unverified.
+
+## Dual pending obligations across a failing cross-instance callback
+
+Added `TestEvaluationContextCloseRetainsBothCrossInstanceCleanupObligationsAfterCallbackFailure` in commit `4ea437ed`.
+
+This extends the queue-handoff case with an independent failure on the target side. While owner A is closing, its Host field callback releases target B. B's resource callback transfers a new l-value cleanup obligation into A's already-closing Environment and then returns an error. B's resource release fails again when the context teardown snapshot reaches it, so both A and B remain registered after the first Close: A owns the newly handed-off obligation; B owns the failed resource-release obligation.
+
+The next Close must independently drain A's transferred obligation and retry B's resource release. The target callback succeeds on its third attempt overall; the late owner cleanup runs once. Neither instance's `Class_Terminate`, A's trigger callback, nor the nested release is replayed. This checks that a failure after queue transfer does not roll back or erase the transferred obligation, and that retry state remains independently owned by both instances.
+
+Production code was not changed. The regression source is committed, but Go tests, race detection, vet, and CI have not been executed.
