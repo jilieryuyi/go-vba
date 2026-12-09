@@ -877,15 +877,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		cell.readValue = func() (runtime.Variant, error) { return stage.value.Clone(), nil }
 		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 			stage.value = value.Clone()
-			for _, alias := range stage.cells {
-				// The assigning cell has already advanced its revision in
-				// assignValue. Other cells that represent the same Host
-				// location must advance theirs when the staged snapshot changes.
-				if err := alias.publishStagedAliasSnapshot(stage.value, alias != cell); err != nil {
-					return err
-				}
-			}
-			return nil
+			return publishStagedAliasGroup(stage.cells, cell, stage.value)
 		}
 		ref := &VariableReference{owner: c, cell: cell}
 		projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Reference: ref})
