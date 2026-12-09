@@ -458,3 +458,58 @@ func TestCloseOwnedAutomationValueHandlesCyclicArrayPayload(t *testing.T) {
 		t.Fatalf("owned object Release calls = %d, want 1", owned.closed)
 	}
 }
+
+
+func TestAutomationOwnedValueTakeRejectsDuringPendingCleanupRetry(t *testing.T) {
+	current := &automationOwnedObjectFixture{}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: current})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var pendingScope AutomationResourceScope
+	if _, err := pendingScope.Own(func() error {
+		close(entered)
+		<-release
+		return nil
+	}); err != nil {
+		t.Fatalf("register pending cleanup resource: %v", err)
+	}
+	owner.mu.Lock()
+	owner.pendingCleanup = append(owner.pendingCleanup, &pendingScope)
+	owner.mu.Unlock()
+
+	retryDone := make(chan error, 1)
+	go func() {
+		retryDone <- owner.RetryPendingCleanup()
+	}()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		close(release)
+		t.Fatal("pending cleanup retry did not enter its blocking Release")
+	}
+
+	if _, err := owner.Take(); err == nil {
+		close(release)
+		t.Fatal("Take succeeded while RetryPendingCleanup was active")
+	}
+	close(release)
+	select {
+	case err := <-retryDone:
+		if err != nil {
+			t.Fatalf("RetryPendingCleanup: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("pending cleanup retry did not finish after Release was unblocked")
+	}
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("Close after pending cleanup retry: %v", err)
+	}
+	if current.closed != 1 {
+		t.Fatalf("current owned value Release count = %d, want 1", current.closed)
+	}
+}
