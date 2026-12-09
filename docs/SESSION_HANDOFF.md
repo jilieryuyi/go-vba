@@ -3720,3 +3720,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `16148549645beb6fad0d67654a475ba35db14172`; assertion correction: `47f1d974315ec1d487c32589b3f6ce4aa1ac3174`.
 - Runtime behavior unchanged; this adds a deterministic multi-round recovery regression around queue-backed ownership when diagnostic tokens cannot be created.
 - Validation has not run; no test pass is claimed.
+
+
+## P20 — Mixed tracked/tokenless cleanup queue ownership (2026-12-09)
+
+- Added `TestEvaluationContextClosePreservesMixedTrackedAndTokenlessQueueOwnership`: a single Host Lease queue contains one token-backed obligation and one tokenless fallback obligation after registry exhaustion. The token-backed callback fails once; the tokenless callback succeeds. The test verifies the successful fallback is not repeated, the failed token remains registered and visible as the sole phase blocker, and the next Close completes the token exactly once.
+- Added `TestEvaluationContextCloseDoesNotRepeatSuccessfulMixedQueueEntries`: a tracked callback succeeds while a tokenless sibling fails across multiple Close passes. The successful callback must run once; only the failed tokenless callback is retried.
+- Test commit: `bb27d408f28105df76d6d83423ffd2db549c2809`.
+- Runtime behavior unchanged. The batch covers mixed queue ownership, registry exhaustion after initial token allocation, blocker accounting, and no-repeat semantics for successful callbacks.
+- Validation has not run locally; no CI result has yet been returned for these commits.
+- Next: extend the matrix across Host Lease, Enumerator, and Transaction queues, then audit whether teardown diagnostics can report registration degradation alongside active queue blockers without misrepresenting ownership counts.
