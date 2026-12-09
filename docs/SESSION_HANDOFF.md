@@ -1,3 +1,10 @@
+## 2026-12-09 — Multiple Class Member Lease release failures
+
+- Added `TestHostClassInvocationAggregatesMultipleLeaseReleaseFailures` in `internal/interpreter/class_runtime_test.go`.
+- It exercises two distinct Host ByRef locations whose release callbacks both fail on the first attempt. It checks that both writes remain committed, `HostArgumentLeaseReleaseError.WritesCommitted` is true, both leases remain outstanding, and the single retained cleanup closure retries both successfully through `EvaluationContext.Close`.
+- Commit: `8a659a21`. No workflow run is currently associated with this commit and local Go tests have not been run.
+- Next focus: inspect EvaluationContext shutdown admission/active invocation accounting and add a deterministic race regression for Close versus an in-flight Class Member call. Avoid introducing synchronization changes until the current ownership and lock ordering are understood.
+
 ## 2026-12-09 — Lease release callback panic coverage
 
 - Reviewed `internal/interpreter/host_argument_lease.go`: `callHostLeaseRelease` catches callback panics and returns `hostLeaseCallbackError`; when the panic payload is an error, it remains discoverable through `errors.Is`. The common release loop continues through all leases, retains failed callbacks, and retries only outstanding obligations.
