@@ -240,3 +240,90 @@ func TestReleaseObjectCleanupPanicWithHostileFormatterRemainsRetryable(t *testin
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+// A panic while closing one owned Environment must not strand sibling
+// environments or erase an earlier ordinary cleanup error. Only failed
+// environments remain attached for the next disposal attempt.
+func TestClassDisposalContinuesAcrossEnvironmentErrorAndPanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	staticCause := errors.New("Static environment release failed")
+	state := &multiCauseReleaseState{
+		attempts: make(map[string]int),
+		causes: map[string]error{"zStatic": staticCause},
+		panicOnce: map[string]bool{"field": true},
+	}
+	newEnvironment := func(name string) *Environment {
+		t.Helper()
+		environment := NewEnvironment()
+		if err := environment.Declare("resource", runtime.ObjectValue(&multiCauseReleaseObject{
+			state: state,
+			name: name,
+		}), false); err != nil {
+			t.Fatalf("declare %s resource: %v", name, err)
+		}
+		return environment
+	}
+	fields := newEnvironment("field")
+	successfulStatic := newEnvironment("aStatic")
+	failedStatic := newEnvironment("zStatic")
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "MixedEnvironmentDisposalProbe"}},
+		fields: fields,
+		staticLocals: map[string]*Environment{
+			"aStatic": successfulStatic,
+			"zStatic": failedStatic,
+		},
+		withEventsGeneration: make(map[string]uint64),
+		withEventsUnsubs: make(map[string][]func()),
+		listeners: make(map[string]map[uint64]EventHandler),
+	}
+	ctx.registerClassInstance(instance)
+
+	firstErr := ctx.ReleaseObject(runtime.ObjectValue(instance))
+	if firstErr == nil {
+		t.Fatal("first disposal succeeded despite injected cleanup failures")
+	}
+	if !errors.Is(firstErr, staticCause) {
+		t.Fatalf("first disposal error = %v, want earlier Static cleanup cause", firstErr)
+	}
+	var panicErr *InterpreterCallbackPanicError
+	if !errors.As(firstErr, &panicErr) {
+		t.Fatalf("first disposal error = %T, want contained environment cleanup panic", firstErr)
+	}
+	if state.attempts["zStatic"] != 1 || state.attempts["aStatic"] != 1 || state.attempts["field"] != 1 {
+		t.Fatalf("first-pass release attempts = %#v, want one attempt per environment", state.attempts)
+	}
+	if instance.disposed {
+		t.Fatal("instance marked disposed while failed environments remain")
+	}
+	if instance.staticLocals["zStatic"] != failedStatic {
+		t.Fatal("failed Static environment was not retained for retry")
+	}
+	if _, exists := instance.staticLocals["aStatic"]; exists {
+		t.Fatal("successfully closed Static environment was retained")
+	}
+	if instance.fields != fields {
+		t.Fatal("field environment that panicked during release was discarded")
+	}
+
+	if err := ctx.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
+		t.Fatalf("retry disposal: %v", err)
+	}
+	if !instance.disposed || instance.fields != nil || instance.staticLocals != nil {
+		t.Fatal("retry did not complete disposal of all owned environments")
+	}
+	if state.attempts["zStatic"] != 2 || state.attempts["field"] != 2 {
+		t.Fatalf("failed environments were not retried exactly once: %#v", state.attempts)
+	}
+	if state.attempts["aStatic"] != 1 {
+		t.Fatalf("successfully closed Static environment was released again: %#v", state.attempts)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after retry = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
