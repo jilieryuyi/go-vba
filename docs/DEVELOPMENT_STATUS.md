@@ -20198,3 +20198,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - GitHub returned `steps=null` and `logs_url=null` for both jobs. This is non-diagnostic; it does not establish a source-level test failure or a passing test.
 - No local Go test execution is claimed. The new regression remains implemented but unverified.
 - Current plan checklist count: 2295 checked / 3649 total (62.89%). This is task-list delivery ratio, not VBA compatibility.
+
+## 2026-12-10 — nested Variant owner-token propagation
+
+- Added `TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree` in `internal/runtime/object_reference_owner_test.go`.
+- The regression clones a nested Variant Array containing two independently owned objects and verifies both owners receive the exact same receiving Environment token, the token tracks both leases, and closing the cloned tree releases both leases exactly once.
+- Test commit: `762f9249fdceb9054f777acd03e182834f8610fd`. No local Go execution is claimed; inspect the associated GitHub Actions run and obtain actionable logs before marking it verified.
+- This is a focused ownership-propagation regression, not a claim that cross-Context lifecycle behavior or VBA compatibility is complete.
