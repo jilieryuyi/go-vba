@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"sync"
 	"testing"
 )
 
@@ -260,5 +261,38 @@ func TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle(t *testing.T) 
 	}
 	if closed, active := token.Status(); !closed || active != 0 {
 		t.Fatalf("final status = (closed %v, active %d), want (true, 0)", closed, active)
+	}
+}
+
+func TestZeroValueObjectReferenceOwnerDoneIsStableUnderConcurrentInitialization(t *testing.T) {
+	var token ObjectReferenceOwnerToken
+	const workers = 32
+	channels := make(chan <-chan struct{}, workers)
+	var wait sync.WaitGroup
+	wait.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wait.Done()
+			channels <- token.Done()
+			token.CloseAdmission()
+		}()
+	}
+	wait.Wait()
+	close(channels)
+	var first <-chan struct{}
+	for done := range channels {
+		if done == nil {
+			t.Fatal("concurrent Done returned a nil channel")
+		}
+		if first == nil {
+			first = done
+		} else if done != first {
+			t.Fatal("concurrent Done calls returned different channels")
+		}
+	}
+	select {
+	case <-first:
+	default:
+		t.Fatal("zero-value token drain notification remained open after concurrent CloseAdmission")
 	}
 }
