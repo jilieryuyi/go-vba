@@ -58,3 +58,70 @@ func TestEvaluationContextCloseReportsEveryFailedChildBlockingSharedRoot(t *test
 			alphaState.attempts, betaState.attempts, rootState.attempts, ctx.closed)
 	}
 }
+
+
+func TestEvaluationContextCloseRetriesAllSiblingBlockersAcrossPartialProgress(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	rootState := &teardownParentGateState{}
+	if err := root.Declare("rootResource", runtime.ObjectValue(&teardownParentGateObject{state: rootState}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	type child struct {
+		name     string
+		state    *teardownParentGateState
+		env      *Environment
+	}
+	children := []child{
+		{name: "Alpha", state: &teardownParentGateState{failNext: 2}},
+		{name: "Beta", state: &teardownParentGateState{failNext: 1}},
+		{name: "Gamma", state: &teardownParentGateState{failNext: 3}},
+	}
+	for i := range children {
+		entry := &children[i]
+		entry.env = NewChildEnvironment(root)
+		if err := entry.env.Declare(strings.ToLower(entry.name)+"Resource",
+			runtime.ObjectValue(&teardownParentGateObject{state: entry.state}), false); err != nil {
+			t.Fatal(err)
+		}
+		key := strings.ToLower(entry.name)
+		ctx.modules[key] = &moduleRuntime{module: &ast.Module{Name: entry.name}, variables: entry.env}
+	}
+
+	assertBlocked := func(pass int, wantAttempts [3]int) {
+		t.Helper()
+		err := ctx.Close()
+		if !errors.Is(err, ErrEnvironmentCleanupPending) {
+			t.Fatalf("Close pass %d error = %v, want ErrEnvironmentCleanupPending", pass, err)
+		}
+		for i, entry := range children {
+			label := "module " + entry.name + " variables"
+			if !strings.Contains(err.Error(), label) {
+				t.Errorf("Close pass %d error %q omits blocker %q", pass, err, label)
+			}
+			if entry.state.attempts != wantAttempts[i] {
+				t.Errorf("Close pass %d %s attempts = %d, want %d", pass, entry.name, entry.state.attempts, wantAttempts[i])
+			}
+			if entry.env.closed {
+				t.Errorf("Close pass %d closed blocked child %s", pass, entry.name)
+			}
+		}
+		if rootState.attempts != 0 || root.closed || ctx.closed || ctx.rootVariables != root {
+			t.Fatalf("Close pass %d released shared root before every child completed: root attempts=%d root closed=%v context closed=%v",
+				pass, rootState.attempts, root.closed, ctx.closed)
+		}
+	}
+
+	assertBlocked(1, [3]int{1, 1, 1})
+	assertBlocked(2, [3]int{2, 2, 2})
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("third Close should finish remaining child retries before shared root: %v", err)
+	}
+	if children[0].state.attempts != 3 || children[1].state.attempts != 2 ||
+		children[2].state.attempts != 3 || rootState.attempts != 1 || !ctx.closed {
+		t.Fatalf("final attempts alpha=%d beta=%d gamma=%d root=%d closed=%v; want 3/2/3/1/true",
+			children[0].state.attempts, children[1].state.attempts,
+			children[2].state.attempts, rootState.attempts, ctx.closed)
+	}
+}
