@@ -1140,3 +1140,43 @@ func (c *EvaluationContext) Close() error {
 	c.closing = false
 	return nil
 }
+
+// CleanupDiagnostics is a detached snapshot of cleanup ownership and
+// registration degradation. QueueEntries and PendingDependencies describe
+// overlapping views of the same obligations when a queue entry has a token;
+// callers must not add the two counts together.
+type CleanupDiagnostics struct {
+	RegistrationErrors []error
+	PendingDependencies []CleanupDependencyInfo
+	QueueEntries map[string]int
+}
+
+// CleanupDiagnostics returns a point-in-time view of cleanup obligations.
+// RegistrationErrors records historical token-allocation failures, while
+// PendingDependencies and QueueEntries describe currently outstanding work.
+// All returned slices and maps are detached from the EvaluationContext.
+func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
+	result := CleanupDiagnostics{QueueEntries: make(map[string]int)}
+	if c == nil {
+		return result
+	}
+	result.RegistrationErrors = c.CleanupRegistrationErrors()
+	if c.cleanupDependencies != nil {
+		result.PendingDependencies = c.cleanupDependencies.PendingTokens()
+	}
+	queues := map[string]int{
+		"host-lease": len(c.pendingHostLeaseCleanup),
+		"enumerator": len(c.pendingEnumeratorCleanup),
+		"transaction": len(c.pendingTransactionCleanup),
+		"clone-rollback": len(c.pendingCloneCleanup),
+		"variant": len(c.pendingVariantCleanup),
+		"procedure-frame": len(c.pendingFrameCleanup),
+		"persistent-lvalue": len(c.pendingLValueCleanup),
+	}
+	for owner, count := range queues {
+		if count > 0 {
+			result.QueueEntries[owner] = count
+		}
+	}
+	return result
+}
