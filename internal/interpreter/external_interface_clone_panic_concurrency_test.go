@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -147,5 +148,60 @@ func TestExternalInterfaceCloneLeaseReentrantCloseDoesNotDeadlock(t *testing.T) 
 	}
 	if state.closes != 1 {
 		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", state.closes)
+	}
+}
+
+
+type retryErrorCloneState struct {
+	closes int
+}
+
+type retryErrorCloneHost struct {
+	state *retryErrorCloneState
+}
+
+func (*retryErrorCloneHost) VBATypeName() string { return "RetryErrorCloneHost" }
+func (*retryErrorCloneHost) ImplementsVBAType(name string) bool {
+	return name == "IRetryErrorCloneHost"
+}
+func (h *retryErrorCloneHost) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &retryErrorCloneHost{state: h.state}, nil
+}
+func (h *retryErrorCloneHost) Close() error {
+	h.state.closes++
+	if h.state.closes == 1 {
+		return errors.New("transient Host close failure")
+	}
+	return nil
+}
+
+func TestExternalInterfaceCloneLeaseRestoresRetryabilityAfterCloseError(t *testing.T) {
+	state := &retryErrorCloneState{}
+	view := &externalInterfaceView{
+		instance:      &retryErrorCloneHost{state: state},
+		interfaceName: "IRetryErrorCloneHost",
+	}
+	lease, err := view.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain external clone: %v", err)
+	}
+
+	if err := lease.Close(); err == nil || err.Error() != "transient Host close failure" {
+		t.Fatalf("first Close error = %v, want transient Host close failure", err)
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host Close attempts after first error = %d, want 1", state.closes)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("retry Close after error: %v", err)
+	}
+	if state.closes != 2 {
+		t.Fatalf("Host Close attempts after retry = %d, want 2", state.closes)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("idempotent Close after retry: %v", err)
+	}
+	if state.closes != 2 {
+		t.Fatalf("Host Close attempts after completion = %d, want 2", state.closes)
 	}
 }
