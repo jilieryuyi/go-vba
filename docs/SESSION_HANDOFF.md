@@ -4082,3 +4082,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `b60e92f`, `b6bfdfc`, `fef1030`. Latest tested commit `fef10304c1f914ee075fe8d7a750374708f8456f`.
 - Actions run `48304812725` failed both jobs with `steps=null`, `logs_url=null`; no actionable diagnostic is available. No local Go test, race, vet, or gofmt result is claimed.
 - Next: solve CI runner observability / execute with a real Go 1.23 toolchain. Then extend coverage to partial Host lease acquisition failure and acquisition rollback with the class invocation lease still active. Keep all lifecycle APIs serialized as documented.
+
+
+## 2026-12-09 — Class Host partial Lease acquisition rollback integration
+
+- New test: `internal/interpreter/class_host_partial_acquire_test.go`, `TestClassHostPartialLeaseAcquisitionRollbackTransfersToContextClose`.
+- Scenario: first ByRef Lease acquired; second adapter requests re-entrant `ctx.Close()` while Class Host invocation is active, then returns a partial release callback plus acquisition error. LIFO rollback successfully releases the partial second Lease but first Lease release fails once.
+- The test checks both causes via errors.Is/errors.As, verifies only the failed cleanup closure remains in `pendingHostLeaseCleanup`, and retries Close. The retry must release the first Lease exactly once, avoid repeating successful partial release, dispose the class, and close the context.
+- Commits: `38dce32`, `03f7018`, `b4b8006`.
+- No local Go toolchain execution is available; validation must remain pending until focused/full tests, race, vet, formatting, and Windows Automation have actionable CI output.
+- Next: execute the new test and previous Close/writeback retry test on a functioning Go 1.23 runner; then extend multi-alias Host Lease negotiation and cleanup ownership if these regressions pass.
