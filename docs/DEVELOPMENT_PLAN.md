@@ -1,3 +1,11 @@
+## 2026-12-09 — Transaction cleanup diagnostic contract
+
+- [x] Verify repeated failures across separate Close attempts are retained in chronological order.
+- [x] Verify a later successful cleanup does not erase prior diagnostic entries.
+- [x] Define current history granularity: one aggregated error per failed transaction-cleanup drain pass.
+- [ ] Decide whether Host lease and enumerator cleanup need equivalent diagnostic history based on concrete host-adapter observability requirements.
+- [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows CI.
+
 ## 2026-12-09 — Transaction cleanup diagnostic history
 
 - [x] Retain failed transaction cleanup batch errors independently from retry callbacks.
