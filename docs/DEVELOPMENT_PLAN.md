@@ -7906,3 +7906,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify explicit repeated unsubscribe is idempotent and Context.Close does not invoke it again.
 - [x] Verify partially registered subscriptions whose rollback panics transfer the cleanup obligation to Context.Close retry.
 - [ ] Validate focused/full tests, race detector, vet, and Windows Automation when actionable runner logs are available.
+
+
+## 2026-12-10 — Reentrant unsubscribe safety
+- [x] Never hold the Context subscription mutex while calling a host-provided unsubscribe callback.
+- [x] Mark an unsubscribe as in-progress and reject recursive/concurrent attempts without deadlocking.
+- [x] Keep failed unsubscribe obligations retryable after the external callback returns or panics.
+- [x] Add a regression test where the host unsubscribe callback synchronously re-enters the public unsubscribe closure.
+- [ ] Validate focused/full tests, race detector, vet, and Windows Automation when actionable runner logs are available.
