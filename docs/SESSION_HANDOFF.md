@@ -1,3 +1,12 @@
+## 2026-12-10 — Interface object-return ownership handoff coverage
+
+- Added `TestInterfaceObjectReturnsCanBeOwnedByAnotherEnvironment` in `internal/interpreter/class_interface_identity_projection_test.go`.
+- The fixture exercises both an interface-typed Property Get and an interface-typed Function return. Each returned value is stored in a separate receiving Environment, the caller's temporary result lease is released, and the receiver's two owner-token leases are checked to remain active until receiver cleanup.
+- The interface contract explicitly declares the matching Property Set used to initialize the holder; the implementation uses its private `_IInterfaceReturnHolder_*` members.
+- Commits: implementation/test `3a72fa0`; fixture contract correction `3db5fc2`.
+- No local test execution is claimed. CI status must be inspected and usable job logs are required before considering this regression validated.
+- Next: add injected retain failure during Environment declaration/replacement to verify transactional rollback and preservation of the previous cell value; then cover returned objects nested inside Variant/Array/UDT values. Do not change Context.Close semantics or claim post-owner-Context-Close object survival.
+
 ## 2026-12-10 — Environment-owned Class interface view integration
 
 - Added `TestEnvironmentStoredClassInterfaceViewOwnsConcreteInstance` to `internal/interpreter/class_interface_identity_projection_test.go`.
