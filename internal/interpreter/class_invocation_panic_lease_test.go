@@ -41,6 +41,19 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 	instance := object.(*classInstance)
 	procedure := instance.class.procedures[normalizeIdentifier("Explode")][0]
 
+	// Use a distinct live object as the caller's With/Me identity sentinel.
+	// Comparing only Variant.Kind would miss restoring the wrong Class instance.
+	sentinelValue, err := ctx.Evaluate(parseExpressionForContext("New InvocationPanicLeaseProbe"))
+	if err != nil {
+		t.Fatalf("construct caller sentinel: %v", err)
+	}
+	sentinelObject, err := sentinelValue.Object()
+	if err != nil {
+		t.Fatalf("read caller sentinel: %v", err)
+	}
+	originalObject := ctx.currentObject
+	ctx.currentObject = sentinelValue
+
 	previousVariables := ctx.Variables
 	previousProcedures := ctx.procedures
 	previousOptions := ctx.Options
@@ -84,6 +97,11 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 		t.Fatalf("instance after panic: active=%d disposing=%t disposed=%t; want 0,false,false",
 			active, disposing, disposed)
 	}
+	actualObject, actualObjectErr := ctx.currentObject.Object()
+	if actualObjectErr != nil || actualObject != sentinelObject {
+		t.Fatalf("caller object identity after panic = %T (%v), want original sentinel %T",
+			actualObject, actualObjectErr, sentinelObject)
+	}
 	if ctx.Variables != previousVariables || ctx.procedures != previousProcedures ||
 		ctx.Options != previousOptions || ctx.currentModule != previousModule ||
 		ctx.currentObject.Kind() != previousObject.Kind() ||
@@ -115,7 +133,11 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 	ctx.executeDepth = 0
 	ctx.callStack = nil
 	ctx.projectExecution.leave(callerFrame)
+	ctx.currentObject = originalObject
 
+	if err := ctx.ReleaseObject(sentinelValue); err != nil {
+		t.Fatalf("release caller sentinel: %v", err)
+	}
 	if err := ctx.ReleaseObject(value); err != nil {
 		t.Fatalf("release instance after panic: %v", err)
 	}
