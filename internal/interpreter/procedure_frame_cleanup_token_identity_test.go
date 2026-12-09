@@ -1,0 +1,92 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+var errProcedureFrameTokenRetry = errors.New("procedure frame release failed once")
+
+type procedureFrameTokenRetryObject struct {
+	attempts int
+	closed   bool
+}
+
+func (*procedureFrameTokenRetryObject) VBATypeName() string { return "ProcedureFrameTokenRetry" }
+
+func (o *procedureFrameTokenRetryObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &procedureFrameTokenRetryObject{}, nil
+}
+
+func (o *procedureFrameTokenRetryObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.attempts++
+	if o.attempts == 1 {
+		return errProcedureFrameTokenRetry
+	}
+	o.closed = true
+	return nil
+}
+
+func TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	object := &procedureFrameTokenRetryObject{}
+	frame := NewEnvironment()
+	if err := frame.Declare("owned", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare owned object: %v", err)
+	}
+
+	if err := ctx.retainPendingFrameCleanup(frame); err != nil {
+		t.Fatalf("retain procedure frame: %v", err)
+	}
+	token := frame.contextCleanupToken
+	if token == nil {
+		t.Fatal("procedure frame handoff did not register a cleanup token")
+	}
+	tokenID := token.ID()
+	if tokenID == 0 || token.Owner() != cleanupOwnerProcedureFrame {
+		t.Fatalf("initial token = id %d owner %q, want non-zero ID and procedure-frame owner", tokenID, token.Owner())
+	}
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, errProcedureFrameTokenRetry) {
+		t.Fatalf("first Close error = %v, want transient frame cleanup failure", firstErr)
+	}
+	if frame.contextCleanupToken != token {
+		t.Fatal("failed frame cleanup replaced or detached its original token")
+	}
+	if got := token.ID(); got != tokenID {
+		t.Fatalf("token ID after failed cleanup = %d, want stable ID %d", got, tokenID)
+	}
+	if got := token.Owner(); got != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("token owner after failed cleanup = %q, want %q", got, cleanupOwnerEnvironmentRetry)
+	}
+	if len(ctx.pendingFrameCleanup) != 1 || ctx.pendingFrameCleanup[0] != frame {
+		t.Fatalf("retry queue = %#v, want exactly the original frame", ctx.pendingFrameCleanup)
+	}
+	snapshot := ctx.cleanupDependencies.PendingTokens()
+	if len(snapshot) != 1 || snapshot[0].ID != tokenID || snapshot[0].Owner != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("pending token snapshot after failure = %#v, want original token under retry owner", snapshot)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should complete retained frame cleanup: %v", err)
+	}
+	if object.attempts != 2 || !object.closed {
+		t.Fatalf("object cleanup attempts=%d closed=%v, want 2/true", object.attempts, object.closed)
+	}
+	if frame.contextCleanupToken != nil {
+		t.Fatal("successful frame cleanup retained its Environment token")
+	}
+	if got := ctx.cleanupDependencies.Pending(); got != 0 {
+		t.Fatalf("pending cleanup tokens after retry = %d, want 0", got)
+	}
+	if !ctx.closed {
+		t.Fatal("context did not finish closing after the retained frame was released")
+	}
+}
