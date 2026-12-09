@@ -4717,4 +4717,61 @@ func TestClassTerminateErrorIsOneShotAndCleanupRemainsIdempotent(t *testing.T) {
 	}
 }
 
+func TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	ctx := instance.context
+
+	acquirePanic := errors.New("class Host lease acquisition panicked")
+	events := []string{}
+	first := &retryableHostLeaseReference{
+		identity: "a-class-first",
+		value: runtime.Long(10),
+		events: &events,
+	}
+	second := &leaseAwareHostReference{
+		identity: "z-class-second",
+		value: runtime.Long(20),
+		events: &events,
+		acquirePanic: acquirePanic,
+	}
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+			{Name: "first", Value: runtime.Empty(), Reference: first},
+			{Name: "second", Value: runtime.Empty(), Reference: second},
+		})
+	}()
+
+	panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v), want *HostArgumentLeaseAcquirePanicError", recovered, recovered)
+	}
+	if panicErr.Key != "identity:z-class-second" || !errors.Is(panicErr, acquirePanic) {
+		t.Fatalf("panic key/cause = %q / %v, want identity:z-class-second and original panic", panicErr.Key, recovered)
+	}
+	if !errors.Is(panicErr.CleanupError, errTransientHostLeaseRelease) || panicErr.Cleanup == nil {
+		t.Fatalf("panic cleanup = %v, retry=%v; want transient release failure and retained retry", panicErr.CleanupError, panicErr.Cleanup != nil)
+	}
+	if first.held != 1 || first.releaseAttempts != 1 {
+		t.Fatalf("after class acquisition panic: held=%d release attempts=%d, want 1 and 1", first.held, first.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending context lease cleanups = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+	if len(events) != 2 || events[0] != "acquire:a-class-first" || events[1] != "acquire:z-class-second" {
+		t.Fatalf("class Host lease acquisition events = %#v, want both acquisitions in stable order", events)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if first.held != 0 || first.releaseAttempts != 2 {
+		t.Fatalf("after Context.Close: held=%d release attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 0 {
+		t.Fatalf("pending context lease cleanups after retry = %d, want 0", len(ctx.pendingHostLeaseCleanup))
+	}
+}
 
