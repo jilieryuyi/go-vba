@@ -925,9 +925,13 @@ func (e *Environment) BindReference(name string, target *variable) error {
 		return ErrEnvironmentClosing
 	}
 
-	// A ByRef alias borrows a cell, not its lifetime. Reject cells whose
-	// declaring scope has already expired; otherwise the alias could keep
-	// exposing storage after its owner completed teardown.
+	key := normalizeIdentifier(name)
+	if _, exists := e.values[key]; exists {
+		return fmt.Errorf("%w: %s", ErrDuplicateVariable, name)
+	}
+
+	// A ByRef alias borrows a cell, not its lifetime. Register the borrower
+	// under the owner's lifecycle read lease so Close cannot miss admission.
 	owner := target.ownerEnvironment
 	if owner != nil && owner != e {
 		if !owner.dispatchMu.TryRLock() {
@@ -935,9 +939,6 @@ func (e *Environment) BindReference(name string, target *variable) error {
 		}
 		ownerClosed := owner.closed || owner.closing
 		if !ownerClosed {
-			// Register while holding the owner's lifecycle read lease. Close
-			// takes the exclusive lease before inspecting borrowers, so it
-			// cannot miss an alias admitted concurrently with teardown.
 			owner.childrenMu.Lock()
 			if owner.borrowers == nil {
 				owner.borrowers = make(map[*Environment]struct{})
@@ -949,11 +950,6 @@ func (e *Environment) BindReference(name string, target *variable) error {
 		if ownerClosed {
 			return ErrEnvironmentParentClosed
 		}
-	}
-
-	key := normalizeIdentifier(name)
-	if _, exists := e.values[key]; exists {
-		return fmt.Errorf("%w: %s", ErrDuplicateVariable, name)
 	}
 	e.values[key] = target
 	if owner != nil && owner != e {
