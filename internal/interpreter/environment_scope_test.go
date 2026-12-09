@@ -232,3 +232,64 @@ func TestEnvironmentCloseUsesReverseDeclarationOrderAndRetriesInThatOrder(t *tes
 		t.Fatalf("retry cleanup order = %q, want CBA",got)
 	}
 }
+
+
+func TestNewChildEnvironmentCheckedRejectsClosedParent(t *testing.T) {
+	parent := NewEnvironment()
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close parent: %v", err)
+	}
+
+	child, err := NewChildEnvironmentChecked(parent)
+	if child != nil {
+		t.Fatal("checked constructor returned a child for a closed parent")
+	}
+	if !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("checked constructor error = %v, want ErrEnvironmentParentClosed", err)
+	}
+}
+
+func TestLegacyChildEnvironmentConstructorReturnsExpiredScopeForClosedParent(t *testing.T) {
+	parent := NewEnvironment()
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close parent: %v", err)
+	}
+
+	child := NewChildEnvironment(parent)
+	if child == nil {
+		t.Fatal("legacy constructor returned nil")
+	}
+	if err := child.Declare("local", runtime.Long(1), false); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("Declare on rejected child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if err := child.Close(); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("Close on rejected child = %v, want ErrEnvironmentParentClosed", err)
+	}
+}
+
+func TestParentEnvironmentCloseWaitsForChildScope(t *testing.T) {
+	parent := NewEnvironment()
+	if err := parent.Declare("shared", runtime.Long(1), false); err != nil {
+		t.Fatal(err)
+	}
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+
+	if err := parent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("parent Close with active child = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if _, err := parent.Get("shared"); err != nil {
+		t.Fatalf("parent was closed before child: %v", err)
+	}
+	if err := child.Close(); err != nil {
+		t.Fatalf("close child: %v", err)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close parent after child: %v", err)
+	}
+	if _, err := parent.Get("shared"); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("parent Get after final Close = %v, want ErrEnvironmentClosed", err)
+	}
+}
