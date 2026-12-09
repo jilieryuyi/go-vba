@@ -2314,6 +2314,9 @@ func (c *EvaluationContext) beginModuleStaticReset() error {
 	if c == nil {
 		return ErrUnknownProcedure
 	}
+	if c.closeActive || c.closing {
+		return ErrEvaluationContextCloseReentrant
+	}
 	if c.executeDepth > 0 || c.callDepth > 0 {
 		return ErrResetDuringExecution
 	}
