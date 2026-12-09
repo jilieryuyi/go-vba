@@ -1,6 +1,8 @@
 package interpreter
 
 import (
+	"errors"
+	"fmt"
 	"sync"
 	"testing"
 
@@ -165,5 +167,73 @@ func TestClassInstanceProcedureStaticEnvironmentPublishesOneConcurrentScope(t *t
 	}
 	if err := instance.dispose(); err != nil {
 		t.Fatalf("dispose instance: %v", err)
+	}
+}
+
+
+func TestClassInstanceProcedureStaticEnvironmentPublishesDistinctConcurrentScopes(t *testing.T) {
+	fields := NewEnvironment()
+	instance := &classInstance{fields: fields}
+	const callers = 48
+	environments := make([]*Environment, callers)
+	errorsByCaller := make([]error, callers)
+	start := make(chan struct{})
+	var wait sync.WaitGroup
+	wait.Add(callers)
+	for i := 0; i < callers; i++ {
+		go func(index int) {
+			defer wait.Done()
+			<-start
+			environments[index], errorsByCaller[index] = instance.procedureStaticEnvironment(fmt.Sprintf("worker_%d", index))
+		}(i)
+	}
+	close(start)
+	wait.Wait()
+
+	unique := make(map[*Environment]struct{}, callers)
+	for i, err := range errorsByCaller {
+		if err != nil {
+			t.Fatalf("concurrent Static lookup %d: %v", i, err)
+		}
+		if environments[i] == nil {
+			t.Fatalf("concurrent Static lookup %d returned nil Environment", i)
+		}
+		unique[environments[i]] = struct{}{}
+	}
+	if len(unique) != callers {
+		t.Fatalf("unique Static Environments = %d, want %d", len(unique), callers)
+	}
+	instance.staticLocalsMu.Lock()
+	registrySize := len(instance.staticLocals)
+	instance.staticLocalsMu.Unlock()
+	if registrySize != callers {
+		t.Fatalf("published Static registry entries = %d, want %d", registrySize, callers)
+	}
+	fields.childrenMu.RLock()
+	childCount := len(fields.children)
+	fields.childrenMu.RUnlock()
+	if childCount != callers {
+		t.Fatalf("field Environment child ownership edges = %d, want %d", childCount, callers)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("dispose instance: %v", err)
+	}
+}
+
+func TestClassInstanceProcedureStaticEnvironmentDoesNotPublishWhenFieldsAreClosed(t *testing.T) {
+	fields := NewEnvironment()
+	if err := fields.Close(); err != nil {
+		t.Fatalf("close fields: %v", err)
+	}
+	instance := &classInstance{fields: fields}
+	environment, err := instance.procedureStaticEnvironment("worker")
+	if !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("Static Environment creation error = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if environment != nil {
+		t.Fatal("failed creation returned an Environment")
+	}
+	if len(instance.staticLocals) != 0 {
+		t.Fatalf("failed creation published %d Static registry entries", len(instance.staticLocals))
 	}
 }
