@@ -53,3 +53,15 @@ Commits:
 The push workflow for commit `1eb3760af57b2705e9524b227054b5700f8c0cc0` was reported as failed for both Ubuntu and Windows jobs, but both job records had no runner assigned, no steps, and completed in approximately two seconds. The job-log endpoint returned an unavailable artifact error. This does not establish a Go source/test failure; it establishes that the run did not provide usable test evidence. Later commits have not yet returned a workflow run in the available query.
 
 The new helper and regression test are committed but remain unverified until a runner executes `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+
+
+## Assignment-path and closed-context regression coverage
+
+Strengthened `TestPublishStagedAliasGroupAdvancesEachRevisionExactlyOnce` so it no longer simulates the writer revision increment manually. The test now invokes the real `variable.assignValue` path, with a Host-style `writeValue` callback delegating to `publishStagedAliasGroup`. This verifies the actual ordering contract: `assignValue` advances the writer revision before callback publication, while the sibling alias advances once.
+
+The same test now closes the owning `EvaluationContext` and verifies a retained alias group cannot publish afterward: publication returns `ErrEvaluationContextClosed`, neither revision changes, and neither stored snapshot is mutated.
+
+Commit:
+- `9b0a999290a373b4535650561950e67fdb5729ea` — exercise alias publication through the assignment lifecycle.
+
+The push-run query has not yet returned a workflow run for this commit. The test remains committed but not executed in this environment.
