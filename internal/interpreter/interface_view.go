@@ -181,11 +181,14 @@ func (v *classInterfaceView) ReadMember(name string) (runtime.Variant, error) {
 // host adapters. Named parameters are resolved against the interface contract,
 // then translated to the private implementation's parameter names.
 func (v *classInterfaceView) ReadMemberWithNamedArguments(name string, supplied []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
+	updated := make([]runtime.NamedArgument, len(supplied))
 	if err := v.beginHostInvocation(); err != nil {
-		return err
+		for i, argument := range supplied {
+			updated[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
+		}
+		return runtime.Variant{}, updated, err
 	}
 	defer v.instance.endInvocation()
-	updated := make([]runtime.NamedArgument, len(supplied))
 	hostArguments := make([]HostCallArgument, len(supplied))
 	for i, argument := range supplied {
 		updated[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone(), Reference: argument.Reference}
@@ -226,7 +229,7 @@ func (v *classInterfaceView) InvokeMember(name string, arguments []runtime.Varia
  // translated to implementation parameter names before binding.
 func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
 	if err := v.beginHostInvocation(); err != nil {
-		return runtime.Variant{}, cloneHostCallArguments(arguments), err
+		return runtime.Variant{}, cloneHostCallArguments(supplied), err
 	}
 	defer v.instance.endInvocation()
 	updated := cloneHostCallArguments(supplied)
@@ -273,7 +276,7 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 
 func (v *classInterfaceView) DefaultMemberName() (string, error) {
 	if err := v.beginHostInvocation(); err != nil {
-		return err
+		return "", err
 	}
 	defer v.instance.endInvocation()
 	if v == nil || v.instance == nil {
