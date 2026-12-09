@@ -195,3 +195,89 @@ func TestContextCloseRetriesFailedEventUnsubscription(t *testing.T) {
 		t.Fatal("event source retained the callback after successful retry")
 	}
 }
+
+type sharedContextEventSource struct {
+	mu sync.Mutex
+	next uint64
+	handlers map[uint64]func([]runtime.Variant) error
+}
+
+func (*sharedContextEventSource) VBATypeName() string { return "SharedContextEventSource" }
+
+func (s *sharedContextEventSource) SubscribeEvent(_ string, handler func([]runtime.Variant) error) (func(), error) {
+	s.mu.Lock()
+	if s.handlers == nil {
+		s.handlers = make(map[uint64]func([]runtime.Variant) error)
+	}
+	s.next++
+	id := s.next
+	s.handlers[id] = handler
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		delete(s.handlers, id)
+		s.mu.Unlock()
+	}, nil
+}
+
+func (s *sharedContextEventSource) fireAll(arguments []runtime.Variant) []error {
+	s.mu.Lock()
+	handlers := make([]func([]runtime.Variant) error, 0, len(s.handlers))
+	for _, handler := range s.handlers {
+		handlers = append(handlers, handler)
+	}
+	s.mu.Unlock()
+	var errs []error
+	for _, handler := range handlers {
+		errs = append(errs, handler(arguments))
+	}
+	return errs
+}
+
+func (s *sharedContextEventSource) listenerCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.handlers)
+}
+
+func TestContextEventSubscriptionsAreIsolatedAcrossContexts(t *testing.T) {
+	source := &sharedContextEventSource{}
+	first := NewEvaluationContext(semantic.ModuleOptions{})
+	second := NewEvaluationContext(semantic.ModuleOptions{})
+	firstCalls, secondCalls := 0, 0
+	if _, err := first.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		firstCalls++
+		return nil
+	}); err != nil {
+		t.Fatalf("first SubscribeEvent: %v", err)
+	}
+	if _, err := second.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		secondCalls++
+		return nil
+	}); err != nil {
+		t.Fatalf("second SubscribeEvent: %v", err)
+	}
+	if got := source.listenerCount(); got != 2 {
+		t.Fatalf("listener count before Close = %d, want 2", got)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if got := source.listenerCount(); got != 1 {
+		t.Fatalf("listener count after first Close = %d, want 1", got)
+	}
+	for _, err := range source.fireAll([]runtime.Variant{runtime.Long(5)}) {
+		if err != nil {
+			t.Fatalf("remaining context callback: %v", err)
+		}
+	}
+	if firstCalls != 0 || secondCalls != 1 {
+		t.Fatalf("callback counts = (%d, %d), want (0, 1)", firstCalls, secondCalls)
+	}
+	if err := second.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if got := source.listenerCount(); got != 0 {
+		t.Fatalf("listener count after second Close = %d, want 0", got)
+	}
+}
