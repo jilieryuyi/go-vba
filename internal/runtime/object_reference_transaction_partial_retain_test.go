@@ -89,7 +89,6 @@ func TestCloneOwnedObjectReferencesRollsBackPartialRetainAndPreservesFailedRelea
 	}
 }
 
-
 func TestCloneOwnedObjectReferencesForTracksPartialRetainUntilRollbackRetry(t *testing.T) {
 	state := &partialRetainRollbackState{failAt: 1, closeCalls: make(map[int]int)}
 	owner := &partialRetainRollbackOwner{state: state}
