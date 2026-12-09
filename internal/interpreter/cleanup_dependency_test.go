@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 
@@ -241,5 +242,76 @@ func TestCleanupDependencyRegistryPendingOwnersReturnsDetachedSnapshot(t *testin
 	}
 	if got := (*CleanupDependencyRegistry)(nil).PendingOwners(); len(got) != 0 {
 		t.Fatalf("nil registry should return an empty snapshot, got %#v", got)
+	}
+}
+
+
+func TestCleanupDependencyTokenTransferFromRequiresCurrentOwner(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	token, err := registry.Register("environment:lvalue-snapshot")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := token.TransferFrom("stale:environment", "context:retry"); !errors.Is(err, ErrCleanupDependencyOwnerMismatch) {
+		t.Fatalf("stale TransferFrom error=%v, want ErrCleanupDependencyOwnerMismatch", err)
+	}
+	if token.Owner() != "environment:lvalue-snapshot" ||
+		registry.PendingFor("environment:lvalue-snapshot") != 1 ||
+		registry.PendingFor("context:retry") != 0 {
+		t.Fatalf("rejected stale handoff changed ownership: owner=%q owners=%#v", token.Owner(), registry.PendingOwners())
+	}
+
+	if err := token.TransferFrom("environment:lvalue-snapshot", "context:retry"); err != nil {
+		t.Fatalf("valid TransferFrom: %v", err)
+	}
+	if token.Owner() != "context:retry" ||
+		registry.PendingFor("environment:lvalue-snapshot") != 0 ||
+		registry.PendingFor("context:retry") != 1 {
+		t.Fatalf("valid handoff did not update owner: owner=%q owners=%#v", token.Owner(), registry.PendingOwners())
+	}
+
+	if err := token.TransferFrom("environment:lvalue-snapshot", "context:late-retry"); !errors.Is(err, ErrCleanupDependencyOwnerMismatch) {
+		t.Fatalf("late stale handoff error=%v, want owner mismatch", err)
+	}
+	if token.Owner() != "context:retry" || registry.Pending() != 1 {
+		t.Fatalf("late stale handoff overwrote current owner: owner=%q pending=%d", token.Owner(), registry.Pending())
+	}
+	if !token.Complete() || registry.Pending() != 0 {
+		t.Fatal("token should remain completable after rejected stale handoffs")
+	}
+}
+
+func TestCleanupDependencyTokenConcurrentTransferFromHasSingleOwnerWinner(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	token, err := registry.Register("owner:source")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 32
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	winners := 0
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			owner := fmt.Sprintf("owner:destination:%d", i)
+			if err := token.TransferFrom("owner:source", owner); err == nil {
+				mu.Lock()
+				winners++
+				mu.Unlock()
+			} else if !errors.Is(err, ErrCleanupDependencyOwnerMismatch) {
+				t.Errorf("TransferFrom error=%v, want owner mismatch or success", err)
+			}
+		}(i)
+	}
+	wg.Wait()
+	if winners != 1 || registry.Pending() != 1 || token.Owner() == "owner:source" {
+		t.Fatalf("conditional handoff winners=%d owner=%q pending=%d, want 1/non-source/1", winners, token.Owner(), registry.Pending())
+	}
+	if !token.Complete() || registry.Pending() != 0 {
+		t.Fatal("token did not complete after concurrent conditional handoff")
 	}
 }
