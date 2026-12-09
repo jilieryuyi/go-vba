@@ -4,6 +4,10 @@ Date: 2026-12-09
 
 ## Delivered
 
+- Fixed a disposal barrier gap: `finishDisposeUnderGuard` now includes retained Host ByRef compensation tasks in its completion predicate and returns `ErrClassInstanceByRefRecoveryPending` while any remain. This prevents an instance from being marked disposed/unregistered after `Class_Terminate` enqueues a new compensation obligation.
+- Added `TestClassTerminateByRefRecoveryKeepsInstanceRegisteredUntilRetry`: `Class_Terminate` reentrantly publishes a recovery task; first `ReleaseObject` must remain retryable, the retained restore is retried, and a second release completes without replaying `Class_Terminate`.
+- Implementation commit: `bd13560fdb4143fcddb18ad8f6e88728079f81a0`; regression test commits: `a510ba39cf8ed7f537a1844e086320ae9473500`, `3f93b62e3c1440d0d37d1db2aef070343eb37ea8`.
+
 - Added `TestByRefRecoveryPreservesTaskEnqueuedReentrantlyDuringLeaseRelease`: the lease release callback re-enters the same instance, verifies a nested batch retry is rejected while the outer batch is active, and enqueues a new recovery obligation. The outer batch completes only its initial snapshot; the new obligation remains Pending and is drained by the next retry.
 - Lease-release reentrancy regression commit: `28b0151673a746d1239bdf959bd05631da7dcc8d`.
 
