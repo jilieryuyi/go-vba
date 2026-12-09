@@ -119,3 +119,8 @@ The rejected Host argument Transaction queue has now also migrated to `[]tracked
 Updated the direct queue-seeding tests to construct tracked entries explicitly, including nested/reentrant registration and late-phase enqueue cases. Extended the transaction retry test to verify the original token ID and owner survive a failed attempt while a second token is registered for reentrant work.
 
 Enumerator remains on the callback-wrapper representation and is the next candidate for migration. This change does not alter the established cleanup phase ordering.
+
+
+## CI status for Transaction queue migration
+
+GitHub Actions run `48260135721` for commit `52cfd1d` also terminated both Go 1.23 jobs before any steps executed. Both jobs show runner ID `0`, empty step lists, and `failure` conclusions. This is an infrastructure/runner startup failure in the available metadata, not a reported compiler or test assertion. The code remains unverified by CI; no local Go toolchain was available in this workflow.
