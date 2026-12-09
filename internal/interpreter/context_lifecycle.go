@@ -1368,6 +1368,7 @@ type CleanupDiagnostics struct {
 	RegistrationErrors          []error
 	DependencyInvariantError    error
 	PendingDependencies         []CleanupDependencyInfo
+	DependencyEdges             []CleanupDependencyEdge
 	DependencyEvents            []CleanupDependencyEvent
 	QueueEntries                map[string]int
 	QueueTokenIDs               map[string][]uint64
@@ -1416,6 +1417,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	}
 	if c.cleanupDependencies != nil {
 		result.PendingDependencies, result.DependencyEvents, result.DependencyInvariantError = c.cleanupDependencies.SnapshotWithEvents()
+		result.DependencyEdges = c.cleanupDependencies.DependencyEdges()
 	}
 	registeredPendingTokenIDs := make(map[uint64]struct{}, len(result.PendingDependencies))
 	for _, dependency := range result.PendingDependencies {
