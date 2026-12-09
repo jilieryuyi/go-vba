@@ -124,3 +124,18 @@ Enumerator remains on the callback-wrapper representation and is the next candid
 ## CI status for Transaction queue migration
 
 GitHub Actions run `48260135721` for commit `52cfd1d` also terminated both Go 1.23 jobs before any steps executed. Both jobs show runner ID `0`, empty step lists, and `failure` conclusions. This is an infrastructure/runner startup failure in the available metadata, not a reported compiler or test assertion. The code remains unverified by CI; no local Go toolchain was available in this workflow.
+
+
+## Follow-up — bind Enumerator queue entries to their tokens
+
+The Host `For Each` Enumerator cleanup queue has now migrated from bare callbacks to `[]trackedCleanupObligation`, completing the same identity model already used by Host Lease and rejected Transaction cleanup.
+
+- Enumerator registration stores its callback and token in one queue entry.
+- The detached Enumerator drain completes the token only after a successful callback.
+- Failed callbacks retain the original entry and token for the next `Close` attempt.
+- Reentrant registrations remain in the live queue and are not folded into the detached batch.
+- The established order remains unchanged: Enumerator cleanup still runs in its existing phase relative to Host Lease and Transaction cleanup.
+
+Updated direct queue-seeding tests and late-phase enqueue fixtures to construct tracked entries. The combined Host Lease / Enumerator retry test now asserts that the Enumerator token ID survives a failed close and that the Enumerator owner has no pending token after successful retry.
+
+The three callback queues Host Lease, Enumerator, and Transaction now share one queue-entry representation. Clone Rollback, Environment, Variant, LValue, and Frame retain their specialized representations pending a separate audit.
