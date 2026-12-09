@@ -62,6 +62,19 @@ This is a focused regression for the ownership-transfer window between adapter c
 
 Validation remains pending: the test has been added to the repository, but no Go test, race, vet, or CI success is claimed in this handoff.
 
+## Context.Close with partial WithEvents cleanup and reentrant teardown
+
+Added `TestEvaluationContextCloseRetriesPartialWithEventsCleanupAfterReentrantTeardown` in commits `86ebd508` and `7630f449`.
+
+The test constructs a real class instance and installs two deterministic unsubscribe obligations:
+
+- `alpha` fails on its first attempt and must remain registered for retry.
+- `beta` succeeds, then re-enters both `EvaluationContext.Close` and `ReleaseObject` while the outer instance disposal is active. The nested calls must return their explicit reentrancy/in-progress sentinels rather than deadlock or claim success.
+
+The first Close must retain the instance in the context registry, leave the context in its retryable closing state, preserve the original alpha failure, and run `Class_Terminate` only once. The second Close must retry alpha only, avoid replaying beta or Class_Terminate, unregister the instance, and finish context teardown.
+
+Validation is pending; this regression has not yet been executed with Go, race detection, vet, or CI. The test is intended to establish the combined lifecycle contract before changing production synchronization.
+
 ## Architecture
 
 GoVBA remains a standalone VBA language runtime/interpreter. Office object-model integration remains behind Host Adapters and will later connect to the user's existing Go Office kernel.
