@@ -3483,12 +3483,13 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 	}
 	frameInfo := runtime.ErrorFrame{Module: frameModule, Procedure: procedure.Name, CallSite: c.pendingCallSite}
-	if err := c.projectExecution.enter(frameInfo); err != nil {
+	coordinatorFrame, err := c.projectExecution.enter(frameInfo)
+	if err != nil {
 		return runtime.Variant{}, err
 	}
-	// Release the coordinator reservation on every exit path, including
+	// Release this exact coordinator frame on every exit path, including
 	// failures while creating or attaching the procedure's Static Environment.
-	defer c.projectExecution.leave()
+	defer c.projectExecution.leave(coordinatorFrame)
 	// Reserve the shared project frame before creating persistent Static storage.
 	// If the coordinator rejects entry, the callee must remain untouched.
 	staticEnvironment, err := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
