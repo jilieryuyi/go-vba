@@ -18968,3 +18968,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Strengthened the multi-resource constructor rollback regression test to use four distinct sentinel errors and assert `errors.Is` independently for every Release failure, in addition to `ErrClassInitializeFailed`.
 - This makes the error-chain contract explicit rather than merely checking a shared generic cleanup sentinel.
 - Commit: `12903338`. CI workflow lookup had not yet returned a run; execution remains unverified.
+
+
+## 2026-12-09 — Mixed constructor cleanup errors and panic
+
+- Multi-resource rollback regression now combines three ordinary Host Release errors with a one-shot Release panic from the fourth reference.
+- Added `errors.As` coverage for a typed cleanup error and retained `errors.Is` checks for the other ordinary causes and `ErrClassInitializeFailed`.
+- All resources must still be visited and retried during context teardown.
+- Commits: `aa7330a6`, `dfc3a03f`, `e6177a73`. CI run not yet available; execution unverified.
