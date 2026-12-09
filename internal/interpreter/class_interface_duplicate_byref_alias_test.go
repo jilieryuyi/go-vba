@@ -821,3 +821,83 @@ func TestHostClassByRefArrayPreservesDeclarationMetadata(t *testing.T) {
 		t.Fatalf("Host array element = %v, want 42", got)
 	}
 }
+
+
+type classVersionedHostArrayReference struct {
+	*classHostArrayArgumentReference
+	version string
+	casWrites int
+}
+
+func (r *classVersionedHostArrayReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
+	return r.value.Clone(), r.metadata.Clone(), r.version, nil
+}
+
+func (r *classVersionedHostArrayReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
+	if expected != r.version {
+		return r.version, runtime.ErrHostArrayVersionConflict
+	}
+	r.value = value.Clone()
+	r.metadata = metadata.Clone()
+	r.version = r.version + "-next"
+	r.casWrites++
+	return r.version, nil
+}
+
+func TestHostClassByRefArrayUsesVersionedAtomicWriteback(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "VersionedHostClassArray",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Resize",
+				Parameters: []*ast.Parameter{{
+					Name: "values", Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef, IsArray: true,
+					Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}},
+				}},
+				Body: parseStatementsForContext("ReDim Preserve values(0 To 2)\nvalues(0) = values(0) + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New VersionedHostClassArray"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance := object.(*classInstance)
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(8)); err != nil { t.Fatal(err) }
+	base := &classHostArrayArgumentReference{
+		identity: "versioned-class-array", value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		},
+	}
+	reference := &classVersionedHostArrayReference{classHostArrayArgumentReference: base, version: "v1"}
+	if _, _, err := instance.InvokeMemberWithNamedArguments("Resize", []HostCallArgument{{
+		Name: "values", Value: array.Clone(), Reference: reference,
+	}}); err != nil {
+		t.Fatalf("invoke versioned class ByRef array: %v", err)
+	}
+	if reference.casWrites != 1 {
+		t.Fatalf("CompareAndWriteArray calls = %d, want 1", reference.casWrites)
+	}
+	if reference.reads != 0 || reference.writes != 0 {
+		t.Fatalf("legacy Read/Write calls = %d/%d, want 0/0", reference.reads, reference.writes)
+	}
+	if reference.version != "v1-next" {
+		t.Fatalf("version = %q, want v1-next", reference.version)
+	}
+	if len(reference.metadata.Bounds) != 1 || reference.metadata.Bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 2}) {
+		t.Fatalf("committed bounds = %#v, want [0 To 2]", reference.metadata.Bounds)
+	}
+	got, err := reference.value.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if n, _ := got.Int64(); n != 9 {
+		t.Fatalf("committed element = %v, want 9", got)
+	}
+}
