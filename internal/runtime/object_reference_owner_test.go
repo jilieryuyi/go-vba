@@ -7,10 +7,11 @@ import (
 )
 
 type ownerTokenTestState struct {
-	retains  int
-	closes   int
-	fail     bool
-	panicNil bool
+	retains       int
+	closes        int
+	fail          bool
+	panicNil      bool
+	retainedToken *ObjectReferenceOwnerToken
 }
 
 type ownerTokenTestOwner struct {
@@ -23,6 +24,7 @@ type ownerTokenTestLease struct {
 
 func (owner *ownerTokenTestOwner) RetainObjectReferenceFor(token *ObjectReferenceOwnerToken) (ObjectReferenceLease, error) {
 	owner.state.retains++
+	owner.state.retainedToken = token
 	return &ownerTokenTestLease{state: owner.state}, nil
 }
 
@@ -47,6 +49,9 @@ func TestCloneOwnedObjectReferencesForTracksOwnerLeases(t *testing.T) {
 	cloned, err := CloneOwnedObjectReferencesFor(Array([]Variant{ObjectValue(owner)}), token)
 	if err != nil {
 		t.Fatalf("CloneOwnedObjectReferencesFor: %v", err)
+	}
+	if state.retainedToken != token {
+		t.Fatalf("RetainObjectReferenceFor received token %p, want receiving token %p", state.retainedToken, token)
 	}
 	if closed, active := token.Status(); closed || active != 1 {
 		t.Fatalf("token status = (closed %v, active %d), want (false, 1)", closed, active)
