@@ -480,51 +480,78 @@ func (o *classInstance) detachWithEvents() error {
 	if o == nil {
 		return nil
 	}
-	// Serialize the state transition and detach the current subscription
-	// batch while holding withEventsMu, but never hold that mutex while invoking
-	// adapter-owned unsubscribe callbacks. An unsubscribe implementation may
-	// synchronously re-enter event teardown (or other class code); keeping the
-	// serialization lock across that callback would deadlock the reentrant path.
+
+	// A concurrent or re-entrant detach request cannot take a second snapshot
+	// while the current pass is executing adapter callbacks. Record the request
+	// and let the active pass retry any cleanup obligations it publishes.
 	o.withEventsMu.Lock()
-	o.eventMu.Lock()
-	alreadyClosed := o.eventClosed
-	o.eventClosed = true
-	subscriptionsByField := o.withEventsUnsubs
-	o.withEventsUnsubs = make(map[string][]func())
-	if !alreadyClosed {
-		for key := range subscriptionsByField {
-			o.withEventsGeneration[key]++
-		}
+	if o.withEventsDetachActive {
+		o.withEventsDetachRetry = true
+		o.withEventsMu.Unlock()
+		return nil
 	}
-	o.eventMu.Unlock()
+	o.withEventsDetachActive = true
 	o.withEventsMu.Unlock()
 
 	var result error
-	failed := make(map[string][]func())
-	for key, subscriptions := range subscriptionsByField {
-		for _, unsubscribe := range subscriptions {
-			if unsubscribe == nil {
-				continue
-			}
-			if err := invokeContextCleanup(unsubscribe, func(remove func()) error {
-				remove()
-				return nil
-			}); err != nil {
-				failed[key] = append(failed[key], unsubscribe)
-				result = errors.Join(result, fmt.Errorf("unsubscribe WithEvents field %s: %w", key, err))
+	for {
+		o.withEventsMu.Lock()
+		o.eventMu.Lock()
+		alreadyClosed := o.eventClosed
+		o.eventClosed = true
+		subscriptionsByField := o.withEventsUnsubs
+		o.withEventsUnsubs = make(map[string][]func())
+		if !alreadyClosed {
+			for key := range subscriptionsByField {
+				o.withEventsGeneration[key]++
 			}
 		}
-	}
-	if len(failed) > 0 {
-		// Successful removals are not retried. Keep only failed callbacks
-		// attached so a later disposal attempt can finish the event teardown.
+		o.eventMu.Unlock()
+		o.withEventsMu.Unlock()
+
+		failed := make(map[string][]func())
+		for key, subscriptions := range subscriptionsByField {
+			for _, unsubscribe := range subscriptions {
+				if unsubscribe == nil {
+					continue
+				}
+				if err := invokeContextCleanup(unsubscribe, func(remove func()) error {
+					remove()
+					return nil
+				}); err != nil {
+					failed[key] = append(failed[key], unsubscribe)
+					result = errors.Join(result, fmt.Errorf("unsubscribe WithEvents field %s: %w", key, err))
+				}
+			}
+		}
+
+		// Publish failed cleanup obligations under the same lock order used by
+		// the snapshot phase. This prevents a second detach from taking a
+		// snapshot between failure publication and ownership transfer.
+		o.withEventsMu.Lock()
 		o.eventMu.Lock()
 		for key, subscriptions := range failed {
 			o.withEventsUnsubs[key] = append(o.withEventsUnsubs[key], subscriptions...)
 		}
+		retry := o.withEventsDetachRetry
+		o.withEventsDetachRetry = false
+		if retry && len(failed) == 0 {
+			// A concurrent request may have arrived while callbacks were
+			// running even though this pass completed all of its work. There
+			// is nothing to retry, so consume the request without another pass.
+			retry = false
+		}
+		if !retry {
+			o.withEventsDetachActive = false
+		}
 		o.eventMu.Unlock()
+		o.withEventsMu.Unlock()
+		if !retry {
+			return result
+		}
+		// The next iteration retries retained failures. Keep the active flag
+		// set across iterations so re-entrant requests coalesce safely.
 	}
-	return result
 }
 
 // snapshotEventHandlers returns a stable, registration-ordered handler list.
