@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -89,5 +90,95 @@ func TestByRefRecoveryReleaseFailureRetriesLeaseWithoutRepeatingRestore(t *testi
 	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 2 {
 		t.Fatalf("after retry acquire/write/release = %d/%d/%d, want 1/1/2",
 			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+}
+
+
+type blockingByRefRecoveryReference struct {
+	entered chan struct{}
+	resume chan struct{}
+	writes int
+	value runtime.Variant
+}
+
+func (r *blockingByRefRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *blockingByRefRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	select {
+	case r.entered <- struct{}{}:
+	default:
+	}
+	<-r.resume
+	return nil
+}
+
+func TestByRefRecoverySerializesRetryAndBlocksDisposeUntilCallbackReturns(t *testing.T) {
+	reference := &blockingByRefRecoveryReference{
+		entered: make(chan struct{}, 1),
+		resume: make(chan struct{}),
+		value: runtime.Long(99),
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "RecoveryRetryDisposeSerialization"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1,
+			argumentIndex: 0,
+			reference: reference,
+			original: runtime.Long(17),
+			status: HostByRefCompensationFailed,
+			failureKind: HostByRefCompensationFailureWriteError,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	firstResult := make(chan error, 1)
+	go func() {
+		firstResult <- instance.RetryHostByRefCompensationTask(1)
+	}()
+
+	select {
+	case <-reference.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first recovery did not enter Host Write callback")
+	}
+
+	if err := instance.RetryHostByRefCompensationTask(1); !errors.Is(err, errHostByRefRecoveryInProgress) {
+		t.Fatalf("overlapping recovery = %v, want recovery-in-progress sentinel", err)
+	}
+	if err := instance.dispose(); !errors.Is(err, ErrClassInstanceByRefRecoveryInProgress) {
+		t.Fatalf("Dispose during Host recovery callback = %v, want recovery-in-progress sentinel", err)
+	}
+	if instance.disposed {
+		t.Fatal("Dispose marked instance disposed while recovery callback was still running")
+	}
+	if reference.writes != 1 {
+		t.Fatalf("Host writes while first callback blocked = %d, want exactly 1", reference.writes)
+	}
+
+	close(reference.resume)
+	select {
+	case err := <-firstResult:
+		if err != nil {
+			t.Fatalf("first recovery result: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first recovery did not finish after Host callback was released")
+	}
+
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending recovery tasks after callback = %d, want 0", got)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("Host writes after recovery completion = %d, want 1", reference.writes)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("Dispose after recovery callback completion: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("instance was not disposed after recovery completed")
 	}
 }
