@@ -2006,3 +2006,58 @@ func TestFailedClassConstructionRetainsChildAfterLaterHostFactoryPanic(t *testin
 		t.Fatalf("child Class_Terminate replayed during retry: %v, %v; want 1", got, err)
 	}
 }
+
+
+func TestFailedThreeLevelConstructionRetainsGraphUntilGrandchildByRefRecovery(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("partialGraphTerminationOrder", runtime.StringValue("")); err != nil { t.Fatalf("declare lifecycle trace: %v", err) }
+	traceCell := ctx.Variables.values[normalizeIdentifier("partialGraphTerminationOrder")]
+	hostRef := &flakyLifecycleRecoveryReference{value: runtime.Long(90), failWrites: 2}
+	factoryCalls := 0
+	if err := ctx.RegisterObjectFactory("ThreeLevelHostPanicProbe", func() (runtime.Object, error) {
+		factoryCalls++
+		var grandchild *classInstance
+		ctx.classInstancesMu.Lock()
+		for _, instance := range ctx.classInstances {
+			if instance != nil && instance.class != nil && instance.class.module != nil && instance.class.module.Name == "ThreeLevelGrandchild" { grandchild = instance; break }
+		}
+		ctx.classInstancesMu.Unlock()
+		if grandchild == nil { return nil, errors.New("Grandchild was not registered before Host factory") }
+		enqueueConstructionRecovery(grandchild, hostRef, 25)
+		panic("three-level late adapter panic")
+	}); err != nil { t.Fatalf("register Host factory: %v", err) }
+	if err := ctx.RegisterClassModule(&ast.Module{Name:"ThreeLevelGrandchild", Kind:ast.ClassModule, Declarations:[]ast.Declaration{
+		&ast.ProcedureDeclaration{Kind:ast.SubProcedure, Name:"Class_Terminate", Body:parseStatementsForContext("partialGraphTerminationOrder = partialGraphTerminationOrder & \"G\"")},
+	}}); err != nil { t.Fatalf("register Grandchild: %v", err) }
+	if err := ctx.RegisterClassModule(&ast.Module{Name:"ThreeLevelChild", Kind:ast.ClassModule, Declarations:[]ast.Declaration{
+		&ast.VariableDeclaration{Variables:[]*ast.VariableDeclarator{{Name:"grandchild", Type:&ast.TypeReference{Name:"ThreeLevelGrandchild", IsObject:true}}}},
+		&ast.ProcedureDeclaration{Kind:ast.SubProcedure, Name:"Class_Initialize", Body:parseStatementsForContext("Set grandchild = New ThreeLevelGrandchild")},
+		&ast.ProcedureDeclaration{Kind:ast.SubProcedure, Name:"Class_Terminate", Body:parseStatementsForContext("partialGraphTerminationOrder = partialGraphTerminationOrder & \"C\"")},
+	}}); err != nil { t.Fatalf("register Child: %v", err) }
+	if err := ctx.RegisterClassModule(&ast.Module{Name:"ThreeLevelParent", Kind:ast.ClassModule, Declarations:[]ast.Declaration{
+		&ast.VariableDeclaration{Variables:[]*ast.VariableDeclarator{{Name:"child", Type:&ast.TypeReference{Name:"ThreeLevelChild", IsObject:true}}}},
+		&ast.ProcedureDeclaration{Kind:ast.SubProcedure, Name:"Class_Initialize", Body:parseStatementsForContext("Set child = New ThreeLevelChild: Set adapterObject = New ThreeLevelHostPanicProbe")},
+		&ast.VariableDeclaration{Variables:[]*ast.VariableDeclarator{{Name:"adapterObject", Type:&ast.TypeReference{Name:"Object", IsObject:true}}}},
+	}}); err != nil { t.Fatalf("register Parent: %v", err) }
+	_, constructErr := ctx.Evaluate(parseExpressionForContext("New ThreeLevelParent"))
+	if !errors.Is(constructErr, ErrClassInitializeFailed) { t.Fatalf("construction error = %v, want ErrClassInitializeFailed", constructErr) }
+	if !errors.Is(constructErr, ErrClassInstanceByRefRecoveryPending) { t.Fatalf("construction cleanup error = %v, want pending Grandchild compensation", constructErr) }
+	if !strings.Contains(constructErr.Error(), "three-level late adapter panic") { t.Fatalf("construction error = %v, want original Host panic", constructErr) }
+	if factoryCalls != 1 { t.Fatalf("Host factory calls = %d, want 1", factoryCalls) }
+	if got := ctx.classInstanceCount(); got != 3 { t.Fatalf("retained graph size = %d, want Parent/Child/Grandchild", got) }
+	if got, err := traceCell.value.Text(); err != nil || got != "CG" { t.Fatalf("termination trace = %q, %v; want CG", got, err) }
+	var grandchild *classInstance
+	ctx.classInstancesMu.Lock()
+	for _, instance := range ctx.classInstances { if instance != nil && instance.class != nil && instance.class.module != nil && instance.class.module.Name == "ThreeLevelGrandchild" { grandchild = instance; break } }
+	ctx.classInstancesMu.Unlock()
+	if grandchild == nil || grandchild.PendingHostByRefCompensations() != 1 { t.Fatalf("retained Grandchild=%v pending=%d; want one pending task", grandchild != nil, func() int { if grandchild == nil { return -1 }; return grandchild.PendingHostByRefCompensations() }()) }
+	if err := ctx.RetryHostByRefCompensations(); err == nil { t.Fatal("first compensation retry unexpectedly succeeded") }
+	if got := ctx.classInstanceCount(); got != 3 { t.Fatalf("graph size after failed compensation retry = %d, want 3", got) }
+	if err := ctx.RetryHostByRefCompensations(); err != nil { t.Fatalf("second compensation retry: %v", err) }
+	if got := grandchild.PendingHostByRefCompensations(); got != 0 { t.Fatalf("Grandchild pending tasks after retry = %d, want 0", got) }
+	if got, err := hostRef.value.Int64(); err != nil || got != 25 { t.Fatalf("Host value after compensation = %d, %v; want 25", got, err) }
+	if hostRef.writes != 3 { t.Fatalf("Host compensation writes = %d, want 3", hostRef.writes) }
+	if err := ctx.Close(); err != nil { t.Fatalf("Context.Close after compensation retry: %v", err) }
+	if got := ctx.classInstanceCount(); got != 0 { t.Fatalf("registered instances after Close = %d, want 0", got) }
+	if got, err := traceCell.value.Text(); err != nil || got != "CG" { t.Fatalf("lifecycle callbacks replayed during teardown: %q, %v; want CG", got, err) }
+}
