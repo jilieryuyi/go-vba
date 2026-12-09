@@ -1,3 +1,10 @@
+## 2026-12-09 — Shared Host ByRef snapshot reuse
+
+- [x] Reuse the invocation's captured Host value when constructing staged alias cells.
+- [x] Add a regression asserting one Host read and one commit for shared-identity ByRef aliases.
+- [ ] Run focused alias tests and `go test ./...` on Go 1.23.
+- [ ] Run `go test -race ./...` and Windows Native Automation CI.
+
 ## 2026-12-09 — Aliased ByRef recovery-lease release retry
 
 - [x] Exercise a recovery lease supplied by a later wrapper in a shared-identity alias group.
