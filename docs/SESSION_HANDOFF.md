@@ -4719,3 +4719,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `94b39ee7` (implementation), `429bcf08` (error retry), `0dcff47f` (nil panic), `5b719c4d` (panicnil-compatible assertion), `0694b898` (devlog).
 - No local tests or formatting checks have been executed in this environment. Recent Actions jobs still fail before runner initialization (zero steps, runner_id=0), so CI has not validated the source.
 - Next: audit token-aware Host ownership forwarding and Environment/Context teardown interactions; preserve independent owner tokens and retryable cleanup without holding locks across callbacks.
+
+
+## 2026-12-10 — owner-token lease panic(nil) recovery
+
+- The ownership audit found that `ownerTokenLease.Close` had the same `recover()!=nil` flaw previously fixed in the legacy external clone lease. It now uses an independent callback-completion flag, restores `closing=false` for every panic payload (including `panic(nil)` under `GODEBUG=panicnil=1`), and re-propagates the panic.
+- Added `TestOwnerTokenLeaseRestoresRetryabilityAfterNilPanic`; it checks that the owner token retains its active count after panic, permits retry, and drains exactly once after successful release.
+- Commits: `09ecf83f` (runtime fix), `2750a4bf` (regression test), `0ee05afd` (devlog).
+- Inspected Environment.Close and EvaluationContext.Close lifecycle sections: owner admission is closed before cleanup, pending obligations are retained, and teardown rejects/reports in-flight work. No additional lock-held external callback defect was confirmed in those inspected sections.
+- No local Go test/race/vet/gofmt result is claimed; CI validation remains pending a functioning runner.
+- Next: trace token-aware ownership forwarding through external interface projections, distinguish native Host leases from legacy clone/no-op fallback, and test owner identity preservation across nested projections.
