@@ -1,3 +1,11 @@
+## 2026-12-09 — Transaction cleanup diagnostic history
+
+- Added a defensive read API for transaction cleanup error history.
+- Each failed transaction cleanup batch is recorded, while retry eligibility continues to depend only on outstanding callbacks.
+- Added regression coverage proving history survives successful retry and caller mutation of the returned slice cannot mutate internal state.
+- Commits: `7f4f1732`, `b20ee3ba`, `0b73f446`.
+- CI verification pending.
+
 ## 2026-12-09 — Partial-Begin transaction Close retry sequence
 
 - Extended the partial-Begin panic regression to exercise two subsequent context cleanup attempts: a normal Close error followed by successful Close.
