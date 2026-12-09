@@ -341,6 +341,7 @@ type EvaluationContext struct {
 	errState                 *errState
 	callDepth                int
 	projectExecution         *ProjectExecutionCoordinator
+	activeProjectFrame       *projectExecutionFrame
 	callStack                []runtime.ErrorFrame
 	projectReferences        map[string]*EvaluationContext
 	referencedEnums          []*moduleRuntime
@@ -2877,7 +2878,7 @@ func (c *EvaluationContext) evaluateCallAt(call *ast.CallExpression) (runtime.Va
 	}
 	if moduleTarget != nil {
 		if referencedProjectTarget != nil {
-			return referencedProjectTarget.invokeProcedureDeclaration(procedure, moduleTarget, arguments)
+			return referencedProjectTarget.invokeProcedureDeclarationWithParent(procedure, moduleTarget, arguments, c.activeProjectFrame)
 		}
 		return c.invokeProcedureDeclaration(procedure, moduleTarget, arguments)
 	}
@@ -2966,7 +2967,11 @@ func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureD
 	return environment, nil
 }
 
-func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument) (result runtime.Variant, resultErr error) {
+func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument) (runtime.Variant, error) {
+	return c.invokeProcedureDeclarationWithParent(procedure, moduleState, arguments, c.activeProjectFrame)
+}
+
+func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument, parentFrame *projectExecutionFrame) (result runtime.Variant, resultErr error) {
 	if procedure == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
@@ -3483,13 +3488,18 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 		}
 	}
 	frameInfo := runtime.ErrorFrame{Module: frameModule, Procedure: procedure.Name, CallSite: c.pendingCallSite}
-	coordinatorFrame, err := c.projectExecution.enter(frameInfo)
+	coordinatorFrame, err := c.projectExecution.enter(frameInfo, parentFrame)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	// Release this exact coordinator frame on every exit path, including
-	// failures while creating or attaching the procedure's Static Environment.
-	defer c.projectExecution.leave(coordinatorFrame)
+	// Keep the active lineage local to this EvaluationContext. Referenced-project
+	// calls pass the parent token explicitly instead of consulting a global stack.
+	previousProjectFrame := c.activeProjectFrame
+	c.activeProjectFrame = coordinatorFrame
+	defer func() {
+		c.activeProjectFrame = previousProjectFrame
+		c.projectExecution.leave(coordinatorFrame)
+	}()
 	// Reserve the shared project frame before creating persistent Static storage.
 	// If the coordinator rejects entry, the callee must remain untouched.
 	staticEnvironment, err := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
@@ -5942,7 +5952,7 @@ func (c *EvaluationContext) executeWithGoSubFrames(statements []ast.Statement, c
 		// its cursor or transfers the continuation into procedure state.
 		nestedContinuation, err := cloneResumeContinuationError(err)
 		err = MapExecutionError(err)
-		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshot())
+		err = runtime.WithExecutionContext(err, statement.GetSpan(), c.projectExecution.snapshotFor(c.activeProjectFrame))
 		line := 0
 		if lineNode, ok := statement.(ast.ErlLineNode); ok {
 			line = int(lineNode.GetErlLine())
