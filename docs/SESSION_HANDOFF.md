@@ -1,3 +1,15 @@
+## P15 Reference Lease retry after reentrant Static enqueue (2026-12-09)
+
+- Extended the reentrant Static cleanup regression through the public `runtime.ObjectReferenceLease` path instead of calling `instance.dispose()` directly.
+- First `lease.Close()` must return `ErrClassInstanceCleanupPending` (or an error chain containing it), keep the lease open and retryable, and leave its reference decrement committed exactly once.
+- Second `lease.Close()` must retry disposal without decrementing again, release the newly enqueued Static scope, and finally close the lease.
+- Existing `class_instance_reference_lease_retry_concurrency_test.go` already verifies retry after an ordinary field Release error; this regression now covers the new pending-cleanup sentinel specifically.
+- Commit: `871de832`.
+- CI and local test execution remain unverified. The latest known workflow for `7d9cfd17` failed in both jobs without exposed step logs; this newer test commit has not yet been validated.
+- Next: inspect context-owned instance registry and context teardown retry to ensure registered instances with reentrant work are retried in the same Close call when safe, or retained for a subsequent Close call without being unregistered.
+
+---
+
 ## P14 Reentrant Static cleanup registration (2026-12-09)
 
 - Added `TestClassInstanceDisposeRetainsStaticEnvironmentEnqueuedDuringStaticCleanup` to cover a Host Release callback that registers a new Static Environment after `finishDisposeUnderGuard` snapshots the current Static keys.
