@@ -284,6 +284,44 @@ func (o *classInstance) beginWithEventsBinding(key string) (func(), error) {
 	return release, nil
 }
 
+// beginWithEventsCommit pins the instance's field storage against disposal
+// while assignValue runs. It deliberately does not retain withEventsMu: the
+// assignment can release an old object and synchronously execute Host/VBA
+// lifecycle callbacks. Disposal observes the pin and returns a retryable
+// in-progress error instead of deadlocking on a re-entrant callback.
+func (o *classInstance) beginWithEventsCommit() error {
+	if o == nil {
+		return ErrObjectDisposed
+	}
+	o.withEventsMu.Lock()
+	defer o.withEventsMu.Unlock()
+	o.referenceMu.Lock()
+	unavailable := o.disposed || o.disposing
+	o.referenceMu.Unlock()
+	if unavailable {
+		return ErrObjectDisposed
+	}
+	o.eventMu.RLock()
+	closed := o.eventClosed
+	o.eventMu.RUnlock()
+	if closed {
+		return ErrObjectDisposed
+	}
+	o.withEventsCommits++
+	return nil
+}
+
+func (o *classInstance) endWithEventsCommit() {
+	if o == nil {
+		return
+	}
+	o.withEventsMu.Lock()
+	if o.withEventsCommits > 0 {
+		o.withEventsCommits--
+	}
+	o.withEventsMu.Unlock()
+}
+
 func (o *classInstance) bindWithEvents(fieldName string, storage *variable, value runtime.Variant, kind ast.AssignmentKind) error {
 	if kind != ast.SetAssignment {
 		return fmt.Errorf("%w: WithEvents field %s requires Set assignment", ErrInvalidAssignment, fieldName)
@@ -471,27 +509,30 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	// gate. Thus either disposal closes the gate first (and no assignment occurs),
 	// or this commit publishes completely before disposal can snapshot cleanup.
 	// Adapter Subscribe/Unsubscribe callbacks are never invoked in this section.
-	o.withEventsMu.Lock()
-	o.eventMu.RLock()
-	closed := o.eventClosed
-	o.eventMu.RUnlock()
-	if closed {
-		o.withEventsMu.Unlock()
-		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
-		unlock()
-		return errors.Join(ErrObjectDisposed, releasePreviousSourceHold(), rollbackErr)
-	}
-	if err := storage.assignValue(value, ast.SetAssignment); err != nil {
-		o.withEventsMu.Unlock()
+	if err := o.beginWithEventsCommit(); err != nil {
 		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
 		unlock()
 		return errors.Join(err, releasePreviousSourceHold(), rollbackErr)
 	}
+	// assignValue can release an owned object reference. That release may run
+	// Class_Terminate and re-enter this instance, so no WithEvents mutex may be
+	// held across the assignment. The commit pin makes disposal retry instead.
+	assignErr := storage.assignValue(value, ast.SetAssignment)
+	if assignErr != nil {
+		o.endWithEventsCommit()
+		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
+		unlock()
+		return errors.Join(assignErr, releasePreviousSourceHold(), rollbackErr)
+	}
+	o.withEventsMu.Lock()
 	o.eventMu.Lock()
 	oldUnsubs := o.withEventsUnsubs[key]
 	o.withEventsGeneration[key] = nextGeneration
 	o.withEventsUnsubs[key] = nextUnsubs
 	o.eventMu.Unlock()
+	if o.withEventsCommits > 0 {
+		o.withEventsCommits--
+	}
 	o.withEventsMu.Unlock()
 	// The new binding and generation are now published atomically. Release the
 	// serialization lock before calling adapter-owned cleanup for the old source:
