@@ -19083,7 +19083,7 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Validation: test source is committed but has not been executed; CI runner allocation is still unavailable.
 
 
-## 2026-12-09 continuation — concurrent ReleaseObject calls dispose one Class instance once
+## 2026-12-09 continuation — concurrent Class instance disposal releases Static resources once
 
 - Added TestConcurrentClassInstanceDisposeCallsReleaseStaticResourcesOnce.
 - Starts 32 goroutines together against the same Class instance and accepts only successful completion or ErrClassInstanceDisposalInProgress.
@@ -19094,3 +19094,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Follow-up correction: the concurrency test drives the instance-level disposal guard, not concurrent EvaluationContext.ReleaseObject calls, because EvaluationContext lifecycle APIs require serialized access.
 - Correction commit: 0ef15ff9610c4761b65c8c25f281d79dd5806129.
+
+- Follow-up fixture cleanup commit: 159a7edce2fdd5b6ecf8f2f3417d4f2f22ba6fd6.
