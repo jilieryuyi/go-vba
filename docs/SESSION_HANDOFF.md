@@ -1,3 +1,13 @@
+## 2026-12-10 — Class ownership edge inventory (O1)
+
+- Traced the current ownership edges across Context registry, generic Variant clone leases, interface projections, referenced Class construction, cross-project calls, and Context.Close disposal.
+- Confirmed the generic `classInstance.references` count cannot identify external owners: it is acquired by the runtime's unqualified owned-object clone protocol and does not carry consuming Context identity.
+- Confirmed referenced Class construction holds caller/target operation leases only during construction/projection; those operation leases end when the factory returns and are not a returned-object lifetime anchor.
+- Confirmed Context.Close still owns the registered-instance disposal obligation and blocks dependent environment teardown while an instance remains registered.
+- Added `docs/CLASS_OWNERSHIP_EDGE_INVENTORY_2026-12-10.md` with source evidence, policy alternatives, a safe owner-aware lease boundary, and a regression matrix.
+- No runtime behavior was changed in this batch: adding a counter only to `classInstance` would miss references because generic Variant clones do not identify the consuming Context. No test result is claimed.
+- Next: trace the generic runtime clone/Variant storage call graph and design the owner identity propagation API before implementing external-owner accounting.
+
 ## 2026-12-10 — Cross-project Class object ownership boundary
 
 - Recorded the unresolved distinction between Context-internal Variant/Environment ownership and externally retained Class references.
