@@ -39,6 +39,14 @@ Date: 2026-12-09
 - The test verifies restored values, per-instance pending counts, aggregate stats, and that the next pass drains the earlier instance's deferred obligation.
 - Commits: `8173ea54b47094a42faf3e6d2600ebd24f39c70a` (test), `b8bb308545e3b35857a03635f14115ea8cbaa15c` (one-shot callback correction).
 
+## Delivered — instance registration during an active context retry
+
+- Added `TestContextByRefRecoveryDefersNewlyRegisteredInstanceUntilNextPass` in `internal/interpreter/context_byref_recovery_new_instance_snapshot_test.go`.
+- A recovery callback registers a new class instance and publishes a ByRef recovery obligation to it.
+- The new instance is visible in context registry/statistics immediately, but is not visited by the already-captured instance snapshot; its task remains pending and untouched until the next context retry.
+- The next retry discovers the registered instance, restores its Host value once, and drains its queue.
+- Commit: `2c32e9f256fd4c477eebee7e3540c4bc23fa2f4d`.
+
 ## Verification
 
 - No workflow run was returned immediately after the push-triggered lookup for the latest test commit. The previous run `48240884082` failed both jobs before any step was reported; job logs returned 404 (`BlobNotFound`).
