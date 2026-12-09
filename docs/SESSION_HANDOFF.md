@@ -4902,3 +4902,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - The source Context retains both objects until explicit `Set first = Nothing: Set second = Nothing`; both then dispose and `Class_Terminate` runs once per instance.
 - Code commit: `f7383b47`; status commit: `a0f0109e`.
 - Next: add a deterministic failure-injection test for previous-value Release failure after replacement commits. Verify the replacement remains visible, the old cleanup obligation remains attached, and Environment.Close retries it without replaying assignment or decrementing twice. Inspect existing flaky object-reference test doubles before introducing another helper.
+
+## 2026-12-10 — committed replacement with retryable old-value cleanup
+
+- Added `TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails` in `internal/interpreter/class_lifecycle_test.go`.
+- Fixture: source Context creates two instances; receiver retains the first; source drops its first reference so receiver owns the old instance's final lease. The class's first `Class_Terminate` increments a counter and raises an error once.
+- `receiver.Assign("held", secondValue, ast.SetAssignment)` must return an error marked `errAssignmentCommitted` and wrapping `ErrClassTerminateFailed`, while `held` already resolves to the second object.
+- `receiver.Close()` retries disposal of the old value, must not replay its one-shot `Class_Terminate`, and releases only the receiver's lease on the replacement. The source's final release then disposes the replacement.
+- Code commits: `f6e8c493`, assertion correction `c4b2e0dd`; status commit `7a0782c6`.
+- Next: inspect this regression's CI and add a focused assertion for cleanup diagnostics / pending obligation counts if the public diagnostic API supports it. If the test exposes a mismatch, fix production cleanup accounting rather than weakening the contract.
