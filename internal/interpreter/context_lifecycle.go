@@ -43,6 +43,30 @@ func (c *EvaluationContext) beginOperation() (func(), error) {
 	}, nil
 }
 
+// beginExternalOperation admits callbacks originating outside the interpreter.
+// Unlike beginOperation, it never permits admission during teardown: teardownDepth
+// is reserved for cleanup code that must re-enter internal proxy paths, not for
+// late notifications from external event sources.
+func (c *EvaluationContext) beginExternalOperation() (func(), error) {
+	if c == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	c.operationMu.Lock()
+	if c.closedState.Load() || c.closingState.Load() {
+		c.operationMu.Unlock()
+		return nil, ErrEvaluationContextClosed
+	}
+	c.activeOperations++
+	c.operationMu.Unlock()
+	return func() {
+		c.operationMu.Lock()
+		if c.activeOperations > 0 {
+			c.activeOperations--
+		}
+		c.operationMu.Unlock()
+	}, nil
+}
+
 // sealOperationsForClose prevents new external proxy operations from entering.
 // Existing operations are never waited on: Close returns a retryable admission
 // error rather than blocking or deadlocking a Host callback that re-enters it.
