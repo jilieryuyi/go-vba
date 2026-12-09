@@ -735,6 +735,19 @@ func TestHostClassByRefArrayPreservesDeclarationMetadata(t *testing.T) {
 			&ast.ProcedureDeclaration{
 				Access: ast.PublicAccess,
 				Kind: ast.SubProcedure,
+				Name: "ResizeWrongRank",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}},
+				}},
+				Body: parseStatementsForContext("ReDim Preserve values(0 To 2, 0 To 1)"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
 				Name: "IncrementArray",
 				Parameters: []*ast.Parameter{{
 					Name: "values",
@@ -764,6 +777,14 @@ func TestHostClassByRefArrayPreservesDeclarationMetadata(t *testing.T) {
 			ElementDefault: runtime.Long(0),
 			Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
 		},
+	}
+	if _, _, err := instance.InvokeMemberWithNamedArguments("ResizeWrongRank", []HostCallArgument{{
+		Name: "values", Value: array.Clone(), Reference: reference,
+	}}); err == nil {
+		t.Fatal("ReDim with a rank different from the declared Host array parameter should fail")
+	}
+	if reference.writes != 0 {
+		t.Fatalf("Host writes after rejected rank change = %d, want 0", reference.writes)
 	}
 	if _, _, err := instance.InvokeMemberWithNamedArguments("IncrementArray", []HostCallArgument{{
 		Name: "values", Value: array.Clone(), Reference: reference,
