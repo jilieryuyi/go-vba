@@ -3052,7 +3052,14 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
 			cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 				group.value = value.Clone()
-				for _, aliasCell := range group.cells { aliasCell.publishStagedAliasSnapshot(group.value, aliasCell != cell) }
+				for _, aliasCell := range group.cells {
+					if aliasCell == cell {
+						continue // assignValue already owns this cell's access lock.
+					}
+					if err := aliasCell.publishStagedAliasSnapshot(group.value, true); err != nil {
+						return err
+					}
+				}
 				return nil
 			}
 			bound[parameterIndex] = boundArgument
@@ -3075,10 +3082,14 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 			group.value = value.Clone()
 			for _, aliasCell := range group.cells {
-				// assignValue already advanced the initiating cell's revision;
-				// other aliases need their own revision advanced as their
+				if aliasCell == cell {
+					continue // assignValue already owns this cell's access lock.
+				}
+				// Other aliases need their own revision advanced as their
 				// observable staged snapshot changes.
-				aliasCell.publishStagedAliasSnapshot(group.value, aliasCell != cell)
+				if err := aliasCell.publishStagedAliasSnapshot(group.value, true); err != nil {
+					return err
+				}
 			}
 			return nil
 		}
