@@ -1164,3 +1164,74 @@ func TestForEachGoSubResumeRetriesTwiceWithoutRestartingEnumerator(t *testing.T)
 			ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+var errForEachProviderPartialFailure = errors.New("For Each provider failed after allocating enumerator")
+
+type partialForEachProvider struct {
+	enumerator runtime.Enumerator
+	err        error
+}
+
+func (p *partialForEachProvider) VBAForEach() (runtime.Enumerator, error) {
+	return p.enumerator, p.err
+}
+
+type partialForEachEnumerator struct {
+	closeCalls int
+	failFirst  bool
+}
+
+func (*partialForEachEnumerator) Next() (runtime.Variant, bool, error) {
+	return runtime.Empty(), false, nil
+}
+
+func (e *partialForEachEnumerator) Close() error {
+	e.closeCalls++
+	if e.failFirst && e.closeCalls == 1 {
+		return errors.New("transient partial enumerator rollback failure")
+	}
+	return nil
+}
+
+func TestForEachProviderPartialEnumeratorIsClosedOnError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	enumerator := &partialForEachEnumerator{}
+	provider := &partialForEachProvider{enumerator: enumerator, err: errForEachProviderPartialFailure}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(provider)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("For Each item In items\nNext item")); !errors.Is(err, errForEachProviderPartialFailure) {
+		t.Fatalf("For Each error = %v, want provider error", err)
+	}
+	if enumerator.closeCalls != 1 {
+		t.Fatalf("partial enumerator Close calls = %d, want 1 immediate rollback", enumerator.closeCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close: %v", err)
+	}
+	if enumerator.closeCalls != 1 {
+		t.Fatalf("partial enumerator Close calls after Context.Close = %d, want no redundant retry", enumerator.closeCalls)
+	}
+}
+
+func TestForEachProviderRetainsFailedPartialEnumeratorRollback(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	enumerator := &partialForEachEnumerator{failFirst: true}
+	provider := &partialForEachProvider{enumerator: enumerator, err: errForEachProviderPartialFailure}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(provider)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("For Each item In items\nNext item")); !errors.Is(err, errForEachProviderPartialFailure) {
+		t.Fatalf("For Each error = %v, want provider error", err)
+	}
+	if enumerator.closeCalls != 1 {
+		t.Fatalf("partial enumerator Close calls = %d, want 1 failed rollback", enumerator.closeCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if enumerator.closeCalls != 2 {
+		t.Fatalf("partial enumerator Close calls after Context.Close = %d, want 2", enumerator.closeCalls)
+	}
+}
