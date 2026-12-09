@@ -3958,3 +3958,46 @@ func TestProjectExecutionCoordinatorSnapshotsOnlyTheSelectedLineage(t *testing.T
 	coordinator.leave(firstRoot)
 	coordinator.leave(secondRoot)
 }
+
+
+func TestHostProjectProcedureBridgePreservesErrorFrameLineage(t *testing.T) {
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var captured []runtime.ErrorFrame
+
+	if err := target.RegisterBuiltinFunction("CaptureFramesAndFail", func([]runtime.Variant) (runtime.Variant, error) {
+		captured = target.projectExecution.snapshotFor(target.activeProjectFrame)
+		return runtime.Variant{}, errors.New("injected host-bridge target failure")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Fail", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Fail = CaptureFramesAndFail()"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterBuiltinFunction("InvokeReferenced", func([]runtime.Variant) (runtime.Variant, error) {
+		return caller.InvokeReferencedPublicProcedurePath([]string{"Lib"}, "Api", "Fail", nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterModule(&ast.Module{Name: "Client", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"}, "Run = InvokeReferenced()"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := caller.Evaluate(parseExpressionForContext("Run()")); err == nil {
+		t.Fatal("expected referenced public procedure failure")
+	}
+	if len(captured) != 2 {
+		t.Fatalf("captured %d frames, want caller and target lineage: %+v", len(captured), captured)
+	}
+	if captured[0].Module != "Client" || captured[0].Procedure != "Run" ||
+		captured[1].Module != "Api" || captured[1].Procedure != "Fail" {
+		t.Fatalf("captured host bridge lineage = %+v, want Client.Run -> Api.Fail", captured)
+	}
+}
