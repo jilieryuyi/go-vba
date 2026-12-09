@@ -200,6 +200,37 @@ func (r *publicHostArgumentDescriptorIdentityAdapter) HostArgumentTransactionIde
 	return r.identity.HostArgumentTransactionIdentity()
 }
 
+type publicHostCallbackError struct {
+	message string
+	cause error
+}
+
+func (e *publicHostCallbackError) Error() string {
+	if e == nil {
+		return "<nil>"
+	}
+	return e.message
+}
+
+func (e *publicHostCallbackError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
+}
+
+func safePublicHostErrorMessage(err error) (message string) {
+	if isNilInterface(err) {
+		return "<nil>"
+	}
+	defer func() {
+		if recover() != nil {
+			message = "Host callback error formatter panicked"
+		}
+	}()
+	return err.Error()
+}
+
 func safePublicHostPanicMessage(value any) (message string) {
 	defer func() {
 		if recover() != nil {
@@ -219,7 +250,10 @@ func (r *publicHostArgumentTransactionReferenceAdapter) snapshotDescriptor() (ru
 		}()
 		coordinator, domain, location, err := r.reference.HostArgumentTransactionDescriptor()
 		if err != nil {
-			r.descriptorErr = err
+			r.descriptorErr = &publicHostCallbackError{
+				message: safePublicHostErrorMessage(err),
+				cause: err,
+			}
 			return
 		}
 		if isNilInterface(coordinator) {
