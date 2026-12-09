@@ -4065,3 +4065,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Source commits: `e7c6f24dafa970c76d234ecb2aa82f42a72cfe69`, `580d05bf92fa21e8c16727d6653c56cb74bf5487`; test commit: `ea9d5a6986c0b25deaf689ba9f1601367457d016`.
 - Actions runs `48283645600`, `48283694160`, and `48283824266` failed in both Go 1.23 Test and Windows native Automation, but GitHub returned `steps=null` and `logs_url=null`. A local `git clone`/test attempt could not resolve github.com. No local formatting, compile, or test execution is claimed.
 - Next: audit Host lease acquire/release callbacks and array metadata panic diagnostics; then inspect the ordinary non-transactional write/compensation state machine for outcome classification and ensure no callback wrapper weakens retry ownership.
+
+
+## 2026-12-09 — WithEvents re-entrant disposal / CI retry
+
+- Latest `main` commit: `fd43d9fb996018a29782bbe7f554393c276a8ed2`. The newest test integration is `TestWithEventsUnsubscribeReentrantDisposeIsDeferredUntilCommitCompletes` in `internal/interpreter/with_events_test.go`; it performs an actual VBA WithEvents field replacement and re-enters `ReleaseObject` from the old source's unsubscribe callback.
+- Verified the intended behavior asserted by the test: re-entrant disposal sees `ErrClassInstanceDisposalInProgress` during the commit, and explicit disposal retry succeeds after the commit window closes.
+- Actions run `48303863260` failed both Go 1.23 jobs. The job API returned no steps and no log URLs; cause remains unknown. Retried failed jobs; run was queued when checked. No local Go test execution is claimed.
+- Next implementation: join Class Host ByRef invocation lease lifetime, Host argument lease ownership, writeback/cleanup handoff, and `EvaluationContext.Close` retry in one deterministic integration test. Keep lifecycle API serialization constraints explicit.
