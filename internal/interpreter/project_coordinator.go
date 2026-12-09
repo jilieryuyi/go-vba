@@ -8,10 +8,16 @@ import (
 
 // ProjectExecutionCoordinator shares call-depth accounting and error frames
 // across EvaluationContexts that participate in one VBA project-reference graph.
+type projectExecutionFrame struct {
+	frame runtime.ErrorFrame
+}
+
+// ProjectExecutionCoordinator shares call-depth accounting and error frames
+// across EvaluationContexts that participate in one VBA project-reference graph.
 type ProjectExecutionCoordinator struct {
 	mu         sync.Mutex
 	depthValue int
-	frames     []runtime.ErrorFrame
+	frames     []*projectExecutionFrame
 	frozen     bool
 }
 
@@ -39,9 +45,9 @@ func (s *ProjectExecutionCoordinator) depth() int {
 	return s.depthValue
 }
 
-func (s *ProjectExecutionCoordinator) enter(frame runtime.ErrorFrame) error {
+func (s *ProjectExecutionCoordinator) enter(frame runtime.ErrorFrame) (*projectExecutionFrame, error) {
 	if s == nil {
-		return ErrUnknownProcedure
+		return nil, ErrUnknownProcedure
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -49,27 +55,32 @@ func (s *ProjectExecutionCoordinator) enter(frame runtime.ErrorFrame) error {
 	// that never obtains a frame must not prevent the host from finishing
 	// project-reference configuration.
 	if s.depthValue >= maxProcedureCallDepth {
-		return ErrProcedureDepth
+		return nil, ErrProcedureDepth
 	}
 	// The first admitted procedure frame seals the graph for the lifetime
 	// of every execution and error frame.
 	s.frozen = true
 	s.depthValue++
-	s.frames = append(s.frames, frame)
-	return nil
+	entry := &projectExecutionFrame{frame: frame}
+	s.frames = append(s.frames, entry)
+	return entry, nil
 }
 
-func (s *ProjectExecutionCoordinator) leave() {
-	if s == nil {
+func (s *ProjectExecutionCoordinator) leave(entry *projectExecutionFrame) {
+	if s == nil || entry == nil {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.depthValue > 0 {
-		s.depthValue--
-	}
-	if len(s.frames) > 0 {
+	for index, active := range s.frames {
+		if active != entry {
+			continue
+		}
+		copy(s.frames[index:], s.frames[index+1:])
+		s.frames[len(s.frames)-1] = nil
 		s.frames = s.frames[:len(s.frames)-1]
+		s.depthValue--
+		return
 	}
 }
 
@@ -80,7 +91,9 @@ func (s *ProjectExecutionCoordinator) snapshot() []runtime.ErrorFrame {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	frames := make([]runtime.ErrorFrame, len(s.frames))
-	copy(frames, s.frames)
+	for index, entry := range s.frames {
+		frames[index] = entry.frame
+	}
 	return frames
 }
 
