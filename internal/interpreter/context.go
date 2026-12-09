@@ -260,6 +260,11 @@ type trackedVariantCleanup struct {
 	token *CleanupDependencyToken
 }
 
+type trackedCleanupObligation struct {
+	cleanup func() error
+	token   *CleanupDependencyToken
+}
+
 type EvaluationContext struct {
 	// Proxy revisions are shared by reconstructed l-values that identify the same Host storage.
 	proxyRevisionMu sync.Mutex
@@ -275,7 +280,7 @@ type EvaluationContext struct {
 	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
 	cloneCleanupTokens       map[*runtime.PendingObjectReferenceCleanup]*CleanupDependencyToken
 	pendingLValueCleanup     []trackedVariantCleanup
-	pendingHostLeaseCleanup  []func() error
+	pendingHostLeaseCleanup  []trackedCleanupObligation
 	pendingEnumeratorCleanup []func() error
 	pendingTransactionCleanup []func() error
 	transactionCleanupErrors []error
