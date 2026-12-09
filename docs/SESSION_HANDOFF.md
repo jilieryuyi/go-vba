@@ -1,3 +1,13 @@
+## P10 Clone rollback handle deduplication (2026-12-09)
+
+- Fixed `retainPendingCloneCleanup` so repeated ownership handoffs of the same `PendingObjectReferenceCleanup` handle do not append duplicate queue entries.
+- The map now records a nil-valued deduplication marker if dependency-token registration fails; the cleanup handle remains queued and duplicate handoffs remain suppressed. This preserves cleanup ownership without pretending dependency registration succeeded.
+- Added a regression test that hands the same failed rollback handle to one EvaluationContext twice, verifies exactly one queue entry and dependency token, then verifies one successful retry drains it.
+- Commits: `7faec383` (deduplicate queue handoffs), `a0b5579f` (regression test).
+- CI verification pending.
+
+---
+
 ## P10 Host resource cleanup diagnostic parity (2026-12-09)
 
 - Extended failed-cleanup history to Host ByRef leases and Host enumerators, matching the existing rejected-Transaction diagnostic contract.
