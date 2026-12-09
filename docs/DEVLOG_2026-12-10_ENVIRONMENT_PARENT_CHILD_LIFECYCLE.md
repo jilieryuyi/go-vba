@@ -243,3 +243,11 @@ Public Host ByRef procedure invocation now holds an EvaluationContext operation 
 - Commits: `f8712167d47855adb2e9154e20dbf39b83f9cbc1` (implementation), `60a2f0826ff1d455025a30ad5a696ee11120542e` (tests).
 - Enumerator audit: the current interpreter keeps the exact enumerator across Resume and transfers failed `EnumeratorCloser.Close` obligations to Context cleanup. Remaining audit target is the ownership boundary for normal/early loop termination and context cleanup retries.
 - CI must be checked for an actionable runner log; source commits alone do not establish test success.
+
+
+### Strict teardown admission refinement
+
+- The general operation-admission helper intentionally permits internal cleanup re-entry while `teardownDepth` is nonzero. Reusing it for external notifications would accidentally allow a late event callback to enter during teardown.
+- Added `beginExternalOperation`, which rejects whenever `closingState` or `closedState` is set regardless of teardown depth, and switched both event registration and callback entry to this stricter lease.
+- Added a regression test proving an external event callback cannot inherit internal teardown re-entry privileges.
+- Commits: `0374de181d26711b779777fbf463874f373ee004`, `a3df2d4a4856b3d00933ad85850a5cc97812b66d`, `6c0ceccc6d5565fa6a28858ac4be2c3e559a40ce`.
