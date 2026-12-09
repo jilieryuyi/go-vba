@@ -1,3 +1,10 @@
+## 2026-12-10 — Owner-token drain notification
+
+- Added `ObjectReferenceOwnerToken.Done()`, a stable notification channel that closes only after admission is closed and every registered owner-aware lease has been successfully released.
+- The drain signal is completed under the token mutex, so `CloseAdmission` racing with the final Lease release cannot lose the notification. A failed Release leaves the signal open and remains retryable.
+- Added tests for multiple outstanding leases, partial draining, and failed-release retry before notification.
+- This provides the synchronization primitive needed by a future Environment/Class teardown integration; it does not yet wire the token into Environment storage or Class lifetime. No local Go test execution is claimed.
+
 ## 2026-12-10 — Deterministic owner-admission rollback race
 
 - Added a channel-synchronized regression that pauses `RetainObjectReferenceFor` after admission begins, closes the owner token, then allows the callback to return its acquired lease.
