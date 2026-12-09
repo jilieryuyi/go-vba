@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -8,11 +9,17 @@ import (
 type inFlightRetainOwner struct {
 	entered chan struct{}
 	resume  chan struct{}
+	closes  int
 }
 
-type inFlightRetainLease struct{}
+type inFlightRetainLease struct {
+	owner *inFlightRetainOwner
+}
 
-func (inFlightRetainLease) Close() error { return nil }
+func (lease inFlightRetainLease) Close() error {
+	lease.owner.closes++
+	return nil
+}
 
 func (*inFlightRetainOwner) VBATypeName() string { return "InFlightRetainOwner" }
 func (*inFlightRetainOwner) ImplementsVBAType(name string) bool {
@@ -21,7 +28,7 @@ func (*inFlightRetainOwner) ImplementsVBAType(name string) bool {
 func (owner *inFlightRetainOwner) RetainObjectReferenceFor(*ObjectReferenceOwnerToken) (ObjectReferenceLease, error) {
 	close(owner.entered)
 	<-owner.resume
-	return inFlightRetainLease{}, nil
+	return inFlightRetainLease{owner: owner}, nil
 }
 
 func TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose(t *testing.T) {
@@ -59,31 +66,22 @@ func TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose(t *testing.T) {
 	var cloned Variant
 	select {
 	case got := <-result:
-		if got.err != nil {
-			t.Fatalf("CloneOwnedObjectReferencesFor: %v", got.err)
+		if !errors.Is(got.err, ErrObjectReferenceOwnerClosed) {
+			t.Fatalf("CloneOwnedObjectReferencesFor error = %v, want ErrObjectReferenceOwnerClosed", got.err)
 		}
 		cloned = got.value
 	case <-time.After(2 * time.Second):
 		t.Fatal("in-flight retain did not complete")
 	}
-	if closed, active := token.Status(); !closed || active != 1 {
-		t.Fatalf("owner token status after in-flight retain = (closed %v, active %d), want (true, 1)", closed, active)
-	}
-	select {
-	case <-done:
-		t.Fatal("owner Done closed before the acquired lease was released")
-	default:
-	}
-
-	if err := CloseOwnedObjectReferences(cloned); err != nil {
-		t.Fatalf("CloseOwnedObjectReferences: %v", err)
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("owner token status after rejected in-flight retain = (closed %v, active %d), want (true, 0)", closed, active)
 	}
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
-		t.Fatal("owner Done did not close after the lease was released")
+		t.Fatal("owner Done did not close after the rejected lease was rolled back")
 	}
-	if closed, active := token.Status(); !closed || active != 0 {
-		t.Fatalf("owner token status after release = (closed %v, active %d), want (true, 0)", closed, active)
+	if owner.closes != 1 {
+		t.Fatalf("late acquired lease Close calls = %d, want 1", owner.closes)
 	}
 }
