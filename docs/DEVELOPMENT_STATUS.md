@@ -19733,3 +19733,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Asserts `ErrObjectTypeMismatch`, one Lease acquire/release, one shared snapshot, zero CAS/legacy writes, unchanged Host version, and preservation of the original object instance and array metadata.
 - Commits: `cfbd3ebb` (initial regression); `74b24634` (corrected dual-alias invocation); documentation addendum follows.
 - Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Nested ByRef forwarding of Host typed object-array elements
+
+- Added `internal/interpreter/class_host_typed_object_array_element_forwarding_test.go` with `TestClassHostTypedObjectArrayElementByRefForwardingCommitsOnce`.
+- Two ByRef aliases of one Host `Customer()` array enter a Class procedure; an element is forwarded to a nested typed ByRef procedure and replaced there.
+- Asserts one Lease acquire/release, one shared snapshot/CAS, zero legacy writes, preserved non-zero lower bound, metadata and project-qualified object identity, and consistent replacement through both aliases.
+- Complements the adjacent wrong-class rejection regression with the successful nested-forwarding path.
+- Commits: `e64c3b89` (regression); addendum follows.
+- Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
