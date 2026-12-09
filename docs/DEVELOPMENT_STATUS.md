@@ -1,3 +1,10 @@
+## 2026-12-10 — Scope Close retains failed late registrations
+
+- Added `TestAutomationResourceScopeRetainsLateRegistrationCleanupFailure` for a resource registered while another resource's cleanup callback is actively running.
+- The late resource is cleaned immediately because the scope is already closing. When that Release fails, `Own` returns the failure and the scope retains the resource outside the original close snapshot.
+- The test verifies the original Close pass does not discard the late obligation, status reports one owned/pending resource, and a subsequent Close retries it successfully.
+- Validation: regression committed; no local Go execution is claimed. The preceding Actions run reported failures, but GitHub's job-log endpoint returned an unavailable log blob, so the underlying failure remains undiagnosed.
+
 ## 2026-12-10 — Commit preserves late partial Clone cleanup obligations
 
 - Extended the in-flight partial-Clone regression matrix with `TestAutomationOwnedReferenceCommitRetainsInflightPartialCloneCleanup`.
