@@ -7,6 +7,49 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+
+type inFlightObjectCleanupProbe struct {
+	onClose func()
+}
+
+func (o *inFlightObjectCleanupProbe) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &inFlightObjectCleanupProbe{onClose: o.onClose}, nil
+}
+
+func (o *inFlightObjectCleanupProbe) Close() error {
+	if o.onClose != nil {
+		o.onClose()
+	}
+	return nil
+}
+
+func TestEnvironmentCleanupDiagnosticsCountInFlightVariableObjectRelease(t *testing.T) {
+	environment := NewEnvironment()
+	cell := &variable{
+		name: "probe",
+		ownerEnvironment: environment,
+		pendingObjectCleanup: []runtime.Variant{
+			runtime.ObjectValue(&inFlightObjectCleanupProbe{
+				onClose: func() {
+					_, _, _, _, pending := environment.cloneCleanupStatus()
+					if pending != 1 {
+						t.Errorf("pending object cleanup during Release = %d, want 1", pending)
+					}
+				},
+			}),
+		},
+	}
+	environment.values = map[string]*variable{"probe": cell}
+	environment.order = []*variable{cell}
+
+	if err := environment.Close(); err != nil {
+		t.Fatalf("close Environment: %v", err)
+	}
+	if _, _, _, _, pending := environment.cloneCleanupStatus(); pending != 0 {
+		t.Fatalf("pending object cleanup after Close = %d, want 0", pending)
+	}
+}
+
 func TestEnvironmentParentWaitsForLiveChildAndReleasesOwnership(t *testing.T) {
 	parent := NewEnvironment()
 	child, err := NewChildEnvironmentChecked(parent)
