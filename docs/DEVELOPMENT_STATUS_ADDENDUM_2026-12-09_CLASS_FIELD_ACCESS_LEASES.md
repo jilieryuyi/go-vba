@@ -15,7 +15,7 @@ The following field-access paths now acquire an invocation lease for the complet
 - Indexed array reads through `readArrayField`.
 - Indexed array writes through `writeArrayField`.
 
-These paths use the termination-aware lease entry point. This preserves the existing Class_Terminate exception while rejecting ordinary external field access after disposal admission has started. The Fields pointer is snapshotted under the Static/Fields registry mutex for direct scalar access. Array cell operations remain protected by the invocation lease, which prevents disposal from closing the Fields Environment until the operation exits.
+These paths use the ordinary invocation lease entry point. They therefore reject host member access once disposal admission has started, even if the caller context currently points at the instance during Class_Terminate. The termination callback itself continues to access instance fields through its bound VBA execution Environment; it does not need a host-accessor exception. The Fields pointer is snapshotted under the Static/Fields registry mutex for direct scalar access. Array cell operations retain their already-acquired outer lease when resolving the cell, avoiding a second lifecycle check that could spuriously reject an operation while a concurrent disposal attempt backs out after observing that lease.
 
 Property Get/Let/Set procedure calls continue to use their existing procedure invocation and Host ByRef transaction leases; this change does not add a second ownership model to procedure execution.
 
@@ -25,7 +25,7 @@ A field operation and disposal now have a single admission ordering:
 
 1. If the field operation acquires its invocation lease first, disposal observes an active invocation and returns the existing retryable in-progress error.
 2. If disposal marks the instance as disposing first, the field operation is rejected with `ErrObjectDisposed`.
-3. Class_Terminate can still access its own fields through the termination permit.
+3. Class_Terminate can still access its own fields through the active bound-procedure execution frame; external host accessors do not inherit that privilege.
 
 ## Validation status
 
