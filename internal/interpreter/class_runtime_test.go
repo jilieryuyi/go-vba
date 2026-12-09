@@ -4054,3 +4054,47 @@ func TestPropertySetterBindingRejectsDisposalAdmission(t *testing.T) {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+func TestClassMemberBindingRejectsDisposalAdmission(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ClassMemberBindingDisposalAdmission",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ClassMemberBindingDisposalAdmission"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object = %T, want *classInstance", object)
+	}
+
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+
+	if _, err := instance.invokeCall("Missing", nil, nil); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("invokeCall during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.assignPropertyWithArguments("Missing", nil, runtime.Empty(), nil, ast.LetAssignment, nil); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("assignPropertyWithArguments during disposal = %v, want ErrObjectDisposed", err)
+	}
+
+	instance.referenceMu.Lock()
+	instance.disposing = false
+	instance.referenceMu.Unlock()
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release class instance: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
