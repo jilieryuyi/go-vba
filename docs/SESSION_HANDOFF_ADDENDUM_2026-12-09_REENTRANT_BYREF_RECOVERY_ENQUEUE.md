@@ -91,3 +91,11 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Workflow lookup for the test commit: run 48247903505 (completed/failure).
 - Validation remains pending until Go 1.23 test output and runner logs are available. Prior Actions runs exposed failed jobs with null steps/log URLs and no artifacts; do not infer the failure stage.
 - Next: test same-object reentrant ReleaseObject from Class_Terminate and nested parent/child termination ordering; then obtain actionable CI logs before making production changes.
+
+
+## CI diagnostics update — Class_Terminate construction guard
+
+- Test commit `ea76cdacaed8842d57038b50a4a48f796c553e4a` produced workflow run `48247903505`; both Linux Test and Windows Native Automation jobs concluded failure.
+- Both jobs again returned `steps: null` and `logs_url: null`; fetching job logs returned GitHub BlobNotFound (2026-12-09T06:57:56Z). The run has no downloadable artifacts.
+- A rerun request was accepted. Its result has not yet been checked.
+- The current blocker is observability, not an identified source failure. Obtain runner logs or a usable artifact before interpreting these statuses.
