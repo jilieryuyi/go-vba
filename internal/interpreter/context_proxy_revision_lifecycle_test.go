@@ -297,3 +297,26 @@ func TestLazyAsNewCellRejectsCallbacksAfterContextClose(t *testing.T) {
 	}
 }
 
+
+func TestStagedAliasSnapshotRejectsPublicationAfterContextClose(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	cell := context.attachProxyRevision(&variable{name: "alias", value: runtime.Long(1)})
+	beforeRevision := cell.revisionCounter().Load()
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close context: %v", err)
+	}
+	if err := cell.publishStagedAliasSnapshot(runtime.Long(2), true); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale staged alias publication = %v, want ErrEvaluationContextClosed", err)
+	}
+	value, err := cell.currentValue()
+	if !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale alias read = %v, want ErrEvaluationContextClosed", err)
+	}
+	_ = value
+	if got := cell.revisionCounter().Load(); got != beforeRevision {
+		t.Fatalf("stale publication advanced revision to %d, want %d", got, beforeRevision)
+	}
+	if got := cell.value.LongValue(); got != 1 {
+		t.Fatalf("stale publication changed stored snapshot to %d, want 1", got)
+	}
+}
