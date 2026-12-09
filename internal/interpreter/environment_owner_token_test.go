@@ -131,3 +131,66 @@ func TestExternalInterfaceViewForwardsEnvironmentOwnerToken(t *testing.T) {
 		t.Fatalf("Host lease release calls = %d, want 1", state.closes)
 	}
 }
+
+func TestPersistentLValueSnapshotUsesEnvironmentOwnerToken(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentOwnerLeaseState{}
+	ctx := &EvaluationContext{Variables: env}
+	_, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&environmentOwnerLeaseObject{state: state}),
+	})
+	if err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
+	}
+	token := env.objectReferenceOwnerToken()
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner status after l-value snapshot = (%v, %d), want (false, 1)", closed, active)
+	}
+	if state.retains != 1 {
+		t.Fatalf("owner retain calls = %d, want 1", state.retains)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close: %v", err)
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("owner status after Environment Close = (%v, %d), want (true, 0)", closed, active)
+	}
+	if state.closes != 1 {
+		t.Fatalf("owner release calls = %d, want 1", state.closes)
+	}
+}
+
+func TestPersistentLValueOwnerLeaseReleaseFailureRemainsRetryable(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentOwnerLeaseState{fail: true}
+	ctx := &EvaluationContext{Variables: env}
+	_, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&environmentOwnerLeaseObject{state: state}),
+	})
+	if err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
+	}
+	token := env.objectReferenceOwnerToken()
+	if err := env.Close(); !errors.Is(err, errEnvironmentOwnerLeaseRelease) {
+		t.Fatalf("first Environment Close = %v, want injected release failure", err)
+	}
+	if closed, active := token.Status(); !closed || active != 1 {
+		t.Fatalf("owner status after failed Close = (%v, %d), want (true, 1)", closed, active)
+	}
+	select {
+	case <-token.Done():
+		t.Fatal("owner token drained after failed l-value snapshot release")
+	default:
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close retry: %v", err)
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("owner token did not drain after l-value snapshot retry")
+	}
+	if state.retains != 1 || state.closes != 2 {
+		t.Fatalf("retain/release calls = %d/%d, want 1/2", state.retains, state.closes)
+	}
+}
