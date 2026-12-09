@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -116,5 +117,53 @@ func TestClassInstanceDisposeRetriesSuccessiveReentrantStaticScopes(t *testing.T
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
+
+
+func TestClassInstanceProcedureStaticEnvironmentPublishesOneConcurrentScope(t *testing.T) {
+	fields := NewEnvironment()
+	instance := &classInstance{fields: fields}
+	const callers = 64
+	environments := make([]*Environment, callers)
+	errorsByCaller := make([]error, callers)
+	start := make(chan struct{})
+	var wait sync.WaitGroup
+	wait.Add(callers)
+	for i := 0; i < callers; i++ {
+		go func(index int) {
+			defer wait.Done()
+			<-start
+			environments[index], errorsByCaller[index] = instance.procedureStaticEnvironment("worker")
+		}(i)
+	}
+	close(start)
+	wait.Wait()
+
+	for i, err := range errorsByCaller {
+		if err != nil {
+			t.Fatalf("concurrent Static lookup %d: %v", i, err)
+		}
+		if environments[i] == nil {
+			t.Fatalf("concurrent Static lookup %d returned nil Environment", i)
+		}
+		if environments[i] != environments[0] {
+			t.Fatalf("concurrent lookup %d received a different Static Environment", i)
+		}
+	}
+	instance.staticLocalsMu.Lock()
+	registrySize := len(instance.staticLocals)
+	instance.staticLocalsMu.Unlock()
+	if registrySize != 1 {
+		t.Fatalf("published Static registry entries = %d, want exactly 1", registrySize)
+	}
+	fields.childrenMu.RLock()
+	childCount := len(fields.children)
+	fields.childrenMu.RUnlock()
+	if childCount != 1 {
+		t.Fatalf("field Environment child ownership edges = %d, want exactly 1", childCount)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("dispose instance: %v", err)
 	}
 }
