@@ -65,3 +65,19 @@ Commit:
 - `9b0a999290a373b4535650561950e67fdb5729ea` — exercise alias publication through the assignment lifecycle.
 
 The push-run query has not yet returned a workflow run for this commit. The test remains committed but not executed in this environment.
+
+
+## Three-frame ByRef forwarding regression
+
+Extended `TestHostProcedureTransactionPreservesForwardedScalarAliasesAcrossFrames` with a third VBA procedure frame:
+
+`RelayAliases -> ForwardAliases -> IncrementAliases`.
+
+Both parameters continue to refer to the same Host storage location throughout the nested calls. The existing assertions still require the final Host value to be 12, exactly one Host version publication, one transaction Begin/Commit/Close, no rollback, and one canonical transaction location.
+
+This extends coverage beyond a single forwarding boundary without changing runtime behavior.
+
+Commit:
+- `86fa1be7f7af00ebb488e31a80391dff27e1de7d` — add three-frame Host ByRef alias forwarding coverage.
+
+The GitHub Actions query has not returned a workflow run for this commit; execution remains unverified.
