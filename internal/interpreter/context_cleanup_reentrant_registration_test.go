@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
