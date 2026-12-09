@@ -2090,7 +2090,7 @@ func TestEvaluationContextCloneCleanupRequeuesEnumeratorAndTransaction(t *testin
 			if !errors.As(cloneErr, &pending) || pending == nil {
 				t.Fatalf("clone error = %v, want retryable rollback cleanup", cloneErr)
 			}
-			ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, pending)
+			ctx.retainPendingCloneCleanup(pending)
 
 			if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
 				t.Fatalf("first Close error = %v, want newly registered %s cleanup pending", err, tc.name)
