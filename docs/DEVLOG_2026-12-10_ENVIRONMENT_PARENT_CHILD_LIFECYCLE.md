@@ -233,3 +233,13 @@ Public Host ByRef procedure invocation now holds an EvaluationContext operation 
 - Added table-driven regression coverage for every public entry point when Context closing admission is already sealed.
 - Commits: `8313620f6733f5a77e50831692dd923822299cc8`, `9526d10a4cf5156c5766be194e5bbfda2c5cb394`, `3fefa21552a73a168dbe6b2316e8ed791ea54398`.
 - GitHub Actions has not yet supplied an actionable test log; do not treat the regression suite as verified until a runner executes the jobs.
+
+
+## 2026-12-10 — External Event callback admission
+
+- `EvaluationContext.SubscribeEvent` previously registered an external callback that captured the Context but did not re-enter the Context operation-admission protocol when the event source invoked it. A retained callback could therefore execute user code after `Close` had completed.
+- Subscription registration now holds an operation lease across the external `SubscribeEvent` call. Each callback independently acquires an operation lease before cloning arguments or invoking the handler. A callback arriving after teardown admission is sealed returns `ErrEvaluationContextClosed`; an in-flight callback makes concurrent `Close` return `ErrEvaluationContextCloseReentrant` instead of tearing down beneath it.
+- Added regression tests for post-Close callback rejection and concurrent Close while a callback is blocked.
+- Commits: `f8712167d47855adb2e9154e20dbf39b83f9cbc1` (implementation), `60a2f0826ff1d455025a30ad5a696ee11120542e` (tests).
+- Enumerator audit: the current interpreter keeps the exact enumerator across Resume and transfers failed `EnumeratorCloser.Close` obligations to Context cleanup. Remaining audit target is the ownership boundary for normal/early loop termination and context cleanup retries.
+- CI must be checked for an actionable runner log; source commits alone do not establish test success.
