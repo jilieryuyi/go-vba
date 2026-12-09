@@ -53,10 +53,22 @@ func (owner *ObjectReferenceOwnerToken) Done() <-chan struct{} {
 		close(done)
 		return done
 	}
-	return owner.done
+	owner.mu.Lock()
+	owner.ensureDoneLocked()
+	owner.closeDoneIfDrainedLocked()
+	done := owner.done
+	owner.mu.Unlock()
+	return done
+}
+
+func (owner *ObjectReferenceOwnerToken) ensureDoneLocked() {
+	if owner.done == nil {
+		owner.done = make(chan struct{})
+	}
 }
 
 func (owner *ObjectReferenceOwnerToken) closeDoneIfDrainedLocked() {
+	owner.ensureDoneLocked()
 	if owner.closed && owner.active == 0 && !owner.doneClosed {
 		close(owner.done)
 		owner.doneClosed = true
