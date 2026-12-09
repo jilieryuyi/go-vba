@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+type stagePartialClonePanicProvider struct {
+	partial Object
+	cause error
+}
+
+func (provider *stagePartialClonePanicProvider) CloneAutomationObjectReference() (Object, error) {
+	return provider.partial, provider.cause
+}
+
+func (provider *stagePartialClonePanicProvider) Close() error { return nil }
+
 type stagePartialClonePanicObject struct {
 	calls int
 	panicOnce bool
@@ -25,12 +36,7 @@ func (object *stagePartialClonePanicObject) Close() error {
 func TestAutomationOwnedReferenceStageRetainsPartialCloneCleanupPanic(t *testing.T) {
 	providerErr := errors.New("Stage provider failed after partial allocation")
 	partial := &stagePartialClonePanicObject{panicOnce: true}
-	source := &partialAutomationCloneRetryObject{
-		name: "StagePanicSource",
-		state: &partialAutomationCloneRetryState{calls: make(map[string]int)},
-		returnClone: partial,
-		returnErr: providerErr,
-	}
+	source := &stagePartialClonePanicProvider{partial: partial, cause: providerErr}
 	cell, err := NewAutomationOwnedReferenceCell("stage/partial-clone/panic", AutomationValue{
 		VARTYPE: AutomationVTI4,
 		Value: int32(7),
