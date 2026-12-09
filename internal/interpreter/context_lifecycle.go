@@ -185,7 +185,7 @@ func (c *EvaluationContext) retainPendingEnumeratorCleanup(release func() error)
 	if c == nil || release == nil {
 		return
 	}
-	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, c.trackCleanupObligation(cleanupOwnerEnumerator, release))
+	c.pendingEnumeratorCleanup = append(c.pendingEnumeratorCleanup, c.trackCleanupObligationEntry(cleanupOwnerEnumerator, release))
 }
 
 // RetainHostArgumentTransactionCleanup transfers a retryable rejected-Begin
@@ -626,12 +626,18 @@ func (c *EvaluationContext) Close() error {
 	// independent of ByRef leases and is retried before dependent transactions.
 	pendingEnumerators := c.pendingEnumeratorCleanup
 	c.pendingEnumeratorCleanup = nil
-	remainingEnumerators, cleanupErr := drainContextCleanupBatch(pendingEnumerators, func(release func() error) error {
-		if release == nil {
+	remainingEnumerators, cleanupErr := drainContextCleanupBatch(pendingEnumerators, func(entry trackedCleanupObligation) error {
+		if entry.cleanup == nil {
+			if entry.token != nil {
+				entry.token.Complete()
+			}
 			return nil
 		}
-		if err := retryContextCleanup(release); err != nil {
+		if err := retryContextCleanup(entry.cleanup); err != nil {
 			return fmt.Errorf("retry Host For Each enumerator cleanup: %w", err)
+		}
+		if entry.token != nil {
+			entry.token.Complete()
 		}
 		return nil
 	})
