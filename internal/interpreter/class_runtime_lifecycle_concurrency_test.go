@@ -345,3 +345,54 @@ func TestReferencedClassLookupSynchronizesWithRegistration(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestCrossProjectClassRegistrationBusyErrorIsRetryable(t *testing.T) {
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := target.RegisterClassModule(&ast.Module{
+		Name: "IRegistryBusyContract",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatalf("register target contract: %v", err)
+	}
+
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.RegisterProjectReference("Library", target); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
+	implementation := &ast.Module{
+		Name: "RegistryBusyImplementation",
+		Kind: ast.ClassModule,
+		Implements: []string{"Library.IRegistryBusyContract"},
+	}
+
+	// Hold the target lock to force the non-blocking cross-project acquisition
+	// to report contention. The failed attempt must not publish the class.
+	target.classRegistrationMu.Lock()
+	err := caller.RegisterClassModule(implementation)
+	target.classRegistrationMu.Unlock()
+	if !errors.Is(err, ErrClassRegistryBusy) {
+		t.Fatalf("busy registration error = %v, want ErrClassRegistryBusy", err)
+	}
+	if !errors.Is(err, ErrInvalidInterfaceImplementation) {
+		t.Fatalf("busy registration error = %v, want ErrInvalidInterfaceImplementation compatibility", err)
+	}
+	if caller.classes[normalizeIdentifier(implementation.Name)] != nil {
+		t.Fatal("busy registration published an implementation class")
+	}
+
+	// The same immutable module can be retried after the target transaction
+	// releases its registry lock.
+	if err := caller.RegisterClassModule(implementation); err != nil {
+		t.Fatalf("retry class registration after contention: %v", err)
+	}
+	if caller.classes[normalizeIdentifier(implementation.Name)] == nil {
+		t.Fatal("successful retry did not publish implementation class")
+	}
+	if err := caller.Close(); err != nil {
+		t.Fatalf("close caller context: %v", err)
+	}
+	if err := target.Close(); err != nil {
+		t.Fatalf("close target context: %v", err)
+	}
+}
