@@ -4660,3 +4660,59 @@ func TestHostByRefWritePanicReleasesClassInvocationLease(t *testing.T) {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+func TestClassTerminateErrorIsOneShotAndCleanupRemainsIdempotent(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "TerminateErrorOnce",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("Err.Raise 5, \"TerminateErrorOnce\", \"intentional termination failure\""),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New TerminateErrorOnce"))
+	if err != nil {
+		t.Fatalf("construct class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object = %T, want *classInstance", object)
+	}
+
+	firstErr := ctx.ReleaseObject(value)
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first ReleaseObject error = %v, want ErrClassTerminateFailed", firstErr)
+	}
+	if !instance.terminationDone {
+		t.Fatal("Class_Terminate failure was not recorded as a one-shot invocation")
+	}
+	if !instance.disposed {
+		t.Fatal("instance resources were not cleaned after Class_Terminate returned an error")
+	}
+	if instance.fields != nil {
+		t.Fatal("instance fields remain attached after successful cleanup")
+	}
+
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("second ReleaseObject repeated the one-shot termination error: %v", err)
+	}
+	if !instance.disposed || !instance.terminationDone {
+		t.Fatalf("instance lifecycle state changed after repeated release: disposed=%t terminationDone=%t",
+			instance.disposed, instance.terminationDone)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
