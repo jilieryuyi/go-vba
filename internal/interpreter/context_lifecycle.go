@@ -1261,7 +1261,12 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	var environmentSlots []environmentSlot
 	if c.Variables != nil {
 		environmentSlots = append(environmentSlots, environmentSlot{
-			scope: "root-variables", name: "root", env: c.Variables,
+			scope: "context-variables", name: "current", env: c.Variables,
+		})
+	}
+	if c.rootVariables != nil {
+		environmentSlots = append(environmentSlots, environmentSlot{
+			scope: "root-variables", name: "project", env: c.rootVariables,
 		})
 	}
 	moduleNames := make([]string, 0, len(c.modules))
