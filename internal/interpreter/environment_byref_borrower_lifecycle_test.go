@@ -132,3 +132,34 @@ func TestByRefBorrowerRetainsOwnerDependencyAcrossFailedClose(t *testing.T) {
 		t.Fatal("owner did not complete after borrower released its dependency")
 	}
 }
+
+
+func TestDirectVariableCellAccessRequiresOwnerLifecycleLease(t *testing.T) {
+	owner := NewEnvironment()
+	if err := owner.Declare("value", runtime.String("before"), false); err != nil {
+		t.Fatalf("declare owner value: %v", err)
+	}
+	cell, err := owner.findVariable("value")
+	if err != nil {
+		t.Fatalf("find owner cell: %v", err)
+	}
+
+	owner.dispatchMu.Lock()
+	if _, err := cell.currentValue(); !errors.Is(err, ErrEnvironmentClosing) {
+		t.Errorf("direct currentValue during owner teardown admission = %v, want ErrEnvironmentClosing", err)
+	}
+	if err := cell.assignValue(runtime.String("during"), ast.LetAssignment); !errors.Is(err, ErrEnvironmentClosing) {
+		t.Errorf("direct assignValue during owner teardown admission = %v, want ErrEnvironmentClosing", err)
+	}
+	owner.dispatchMu.Unlock()
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close owner: %v", err)
+	}
+	if _, err := cell.currentValue(); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Errorf("direct currentValue after owner Close = %v, want ErrEnvironmentClosed", err)
+	}
+	if err := cell.assignValue(runtime.String("after"), ast.LetAssignment); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Errorf("direct assignValue after owner Close = %v, want ErrEnvironmentClosed", err)
+	}
+}
