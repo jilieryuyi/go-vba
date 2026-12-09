@@ -84,7 +84,6 @@ func TestCloneOwnedObjectReferencesPreservesRetainPanicAndRollbackCleanup(t *tes
 	}
 }
 
-
 func TestCloneOwnedObjectReferencesRollsBackAfterRetainPanicNil(t *testing.T) {
 	lease := &retainPanicRollbackLease{}
 	source := Array([]Variant{
@@ -129,7 +128,6 @@ func TestCloneOwnedObjectReferencesRollsBackAfterRetainPanicNil(t *testing.T) {
 		t.Fatalf("Release calls after retry = %d, want 2", lease.calls)
 	}
 }
-
 
 func TestCloneOwnedObjectReferencesPreservesNilPanicDuringRollback(t *testing.T) {
 	lease := &retainPanicRollbackLease{panicNil: true}
