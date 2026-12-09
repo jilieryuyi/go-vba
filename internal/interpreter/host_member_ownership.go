@@ -171,7 +171,6 @@ func (c *EvaluationContext) cloneEnvironmentOwnedObjectReferences(value runtime.
 
 func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Variant) ([]runtime.Variant, error) {
 	owner := c.Variables
-	ownerLeaseHeld := false
 	if owner != nil {
 		// Keep the Environment alive from the first owner-aware AddRef through
 		// publication of the matching cleanup records. Close uses TryLock, so a
@@ -188,7 +187,6 @@ func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Varian
 			owner.dispatchMu.RUnlock()
 			owner = nil
 		} else {
-			ownerLeaseHeld = true
 			defer owner.dispatchMu.RUnlock()
 		}
 	}
