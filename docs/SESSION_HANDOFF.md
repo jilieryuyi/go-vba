@@ -1,3 +1,12 @@
+## 2026-12-10 — Environment read/assignment lifetime leases
+
+- Added a non-blocking `dispatchMu.TryRLock` lease to `Get` and `Assign`. The lease spans proxy/Host callbacks, preventing scope teardown from releasing owned values while a read or write is in flight. Reentrant Close remains non-blocking and returns `ErrEnvironmentClosing`.
+- Reworked `GetOwned` to retain the lease through the independent object-reference clone. Previously it called `Get`, released the read lease, and only then cloned; Close could release the source references in that gap.
+- Added `TestEnvironmentGetAndAssignHoldLifecycleReadLease`, which blocks inside a proxy read, verifies Close is rejected while the read lease is active, then verifies normal teardown and expired-scope errors.
+- Code commits: `a51f832cd84b866179b92a065e718188968263a9` (Get/Assign lease), `bb87f558ec67b66789b77f54b085efa420987b8d` (GetOwned snapshot lease). Test commit: `0d51f2498d939275b1cfdc94d0a01bb05f8c375d`.
+- No workflow run has yet been returned for the newest commits. The previous CI run failed on both platforms and the available API returned no logs/artifacts; do not mark these changes verified.
+- Next: apply the same lifetime discipline to public metadata/declaration APIs where they race with Close, then validate with the full Go 1.23 and race suites.
+
 ## CI follow-up — Environment API guard test commit
 
 - GitHub Actions run `48371624608` for test commit `8d2d6a8745734d67dfeaa13d9d6d5fdcdc202d32` completed with failure in both Go 1.23 jobs.
