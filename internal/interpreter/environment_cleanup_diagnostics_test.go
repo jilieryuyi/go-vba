@@ -61,3 +61,58 @@ func TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanupDiagnosticsMarksForeignRegistryEnvironmentToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	foreignContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	environment := NewEnvironment()
+
+	token, err := foreignContext.ensureEnvironmentCleanupToken(environment, cleanupOwnerEnvironment)
+	if err != nil {
+		t.Fatalf("register foreign Environment token: %v", err)
+	}
+	ctx.staticLocals[nil] = environment
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.Environments) != 1 {
+		t.Fatalf("Environment diagnostics count = %d, want 1: %+v", len(diagnostics.Environments), diagnostics.Environments)
+	}
+	item := diagnostics.Environments[0]
+	if !item.HasToken || item.TokenID != token.ID() {
+		t.Fatalf("foreign token identity not reported: %+v", item)
+	}
+	if item.RegistryMatch || item.TokenPending {
+		t.Fatalf("foreign Registry token was accepted as local pending dependency: %+v", item)
+	}
+}
+
+func TestCleanupDiagnosticsMarksAttachedCompletedEnvironmentToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	environment := NewEnvironment()
+	token, err := ctx.ensureEnvironmentCleanupToken(environment, cleanupOwnerEnvironment)
+	if err != nil {
+		t.Fatalf("register Environment token: %v", err)
+	}
+	if !token.Complete() {
+		t.Fatal("complete Environment token")
+	}
+	ctx.staticLocals[nil] = environment
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.Environments) != 1 {
+		t.Fatalf("Environment diagnostics count = %d, want 1: %+v", len(diagnostics.Environments), diagnostics.Environments)
+	}
+	item := diagnostics.Environments[0]
+	if !item.HasToken || !item.RegistryMatch {
+		t.Fatalf("completed but still attached token identity = %+v", item)
+	}
+	if item.TokenPending {
+		t.Fatalf("completed token reported pending: %+v", item)
+	}
+	if item.TokenOwner != "" {
+		t.Fatalf("completed token retained owner %q: %+v", item.TokenOwner, item)
+	}
+	if len(diagnostics.PendingDependencies) != 0 {
+		t.Fatalf("pending dependencies = %d, want 0", len(diagnostics.PendingDependencies))
+	}
+}
