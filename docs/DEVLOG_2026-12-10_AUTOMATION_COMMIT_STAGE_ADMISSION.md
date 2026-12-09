@@ -37,3 +37,15 @@ go test ./...
 go test -race ./...
 go vet ./...
 ```
+
+## Follow-up: StageBatch admission gap
+
+A follow-up audit found that `StageBatch` clones candidates directly rather than delegating to `Stage`, so the original in-flight counter did not cover batch cloning. A concurrent Commit could therefore publish before the batch was installed.
+
+The batch path now acquires the same `activeOperations` and `activeStages` admission counters before cloning and releases them on every return path. This preserves the same retryable Commit behavior as single-value Stage.
+
+Added `TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch`, which blocks a batch candidate clone, verifies Commit is rejected while the transaction remains active, then releases the clone and verifies a subsequent Commit succeeds.
+
+Commits:
+- `f6d782963f46b68d90a59c8530b0ac6cfb6c0180` — track in-flight batch stages.
+- `dc11ab9b88966ae990676e9143a794cd6cebc079` — cover Commit racing StageBatch.
