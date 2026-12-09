@@ -1,3 +1,15 @@
+## 2026-12-09 — Class-member Host ByRef lease parity
+
+- [x] Acquire per-location Host ByRef leases for Class Member calls.
+- [x] Hold leases across array metadata/value snapshots, execution, write-back, and rollback.
+- [x] Negotiate lease and versioned-array wrappers independently across aliases.
+- [x] Reject mismatched or missing transaction-domain identities before Host callbacks.
+- [x] Retain failed lease releases for EvaluationContext retry.
+- [x] Add mismatched transaction-domain regression test.
+- [ ] Execute focused and full Go 1.23 test suites; container cannot reach github.com to clone source.
+- [ ] Add matching transaction-domain test proving lease is held through versioned CAS and released afterward.
+- [ ] Consolidate duplicated class/procedure transaction orchestration into shared invocation helper.
+
 ## 2026-12-09 — Versioned Host class ByRef array write-back
 
 - [x] Negotiate versioned array capability among class-member ByRef aliases.
