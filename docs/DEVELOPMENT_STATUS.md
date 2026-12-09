@@ -19931,3 +19931,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Push run 48321064243 for commit 4e2e0822 concluded failure in both Go 1.23 Linux and Windows jobs. Job IDs 148363398613 and 148363398004 returned steps=null and logs_url=null; the artifact list is empty and log blobs are unavailable.
 - Failed-job rerun request accepted. There is still no test/compiler output, so the new regression remains unverified.
+
+
+## 2026-12-09 — partial Class construction followed by Host adapter panic
+
+- Added `TestFailedClassConstructionRetainsChildAfterLaterHostFactoryPanic` to `internal/interpreter/class_lifecycle_test.go`, commit `e2dc97e1531a3bc6e7e601dc27bd4de6f21715b9`.
+- Parent `Class_Initialize` first constructs and stores a real typed Child instance, then calls a registered Host object factory that panics. Child `Class_Terminate` increments a counter and raises, forcing constructor rollback to retain the Parent as owner of the outstanding child cleanup.
+- Assertions cover both `ErrClassInitializeFailed` and `ErrClassTerminateFailed`, preservation of the Host panic diagnostic, exactly one Host factory call, exactly one child termination call, retention of only the Parent in the instance registry, successful Context.Close retry, and no replay of Child `Class_Terminate`.
+- No production code changed. Not run locally; CI verification is required.
