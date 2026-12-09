@@ -588,6 +588,7 @@ type classInstance struct {
 	referenceMu          sync.Mutex
 	references           int64
 	referenceDisposing   bool
+	cleanupToken         *CleanupDependencyToken
 }
 
 func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
@@ -1566,6 +1567,9 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		listeners:            make(map[string]map[uint64]EventHandler),
 		withEventsUnsubs:     make(map[string][]func()),
 		withEventsGeneration: make(map[string]uint64),
+	}
+	if err := c.registerClassInstanceCleanup(instance); err != nil {
+		return runtime.Variant{}, fmt.Errorf("register Class instance cleanup dependency: %w", err)
 	}
 	c.registerClassInstance(instance)
 	previousVariables, previousOptions := c.Variables, c.Options
