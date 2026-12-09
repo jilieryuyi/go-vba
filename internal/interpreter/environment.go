@@ -656,13 +656,36 @@ func normalizeIdentifier(name string) string {
 }
 
 func (e *Environment) Declare(name string, initial runtime.Variant, constant bool) error {
-	if e != nil && e.parentErr != nil {
+	if e == nil {
+		return ErrInvalidAssignment
+	}
+	if e.parentErr != nil {
 		return e.parentErr
+	}
+	if !e.dispatchMu.TryRLock() {
+		return ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return ErrEnvironmentClosed
 	}
 	return e.declare(name, initial, constant, 0, false)
 }
 
 func (e *Environment) DeclareTyped(name string, initial runtime.Variant, kind runtime.Kind, constant bool) error {
+	if e == nil {
+		return ErrInvalidAssignment
+	}
+	if e.parentErr != nil {
+		return e.parentErr
+	}
+	if !e.dispatchMu.TryRLock() {
+		return ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return ErrEnvironmentClosed
+	}
 	return e.declare(name, initial, constant, kind, true)
 }
 
@@ -670,8 +693,18 @@ func (e *Environment) DeclareTyped(name string, initial runtime.Variant, kind ru
 // declaration. The stable identity prevents same-named UDTs from unrelated
 // modules from being treated as assignment-compatible.
 func (e *Environment) DeclareUserDefinedType(name string, initial runtime.Variant, typeName, identity string, constant bool) error {
-	if e != nil && e.parentErr != nil {
+	if e == nil {
+		return ErrInvalidAssignment
+	}
+	if e.parentErr != nil {
 		return e.parentErr
+	}
+	if !e.dispatchMu.TryRLock() {
+		return ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return ErrEnvironmentClosed
 	}
 	if strings.TrimSpace(typeName) == "" || strings.TrimSpace(identity) == "" {
 		return ErrUDTTypeMismatch
@@ -687,7 +720,7 @@ func (e *Environment) DeclareUserDefinedType(name string, initial runtime.Varian
 	if err != nil || actualIdentity != identity {
 		return fmt.Errorf("%w: variable %s requires UDT declaration %s, got %s", ErrUDTTypeMismatch, name, identity, actualIdentity)
 	}
-	if err := e.Declare(name, initial, constant); err != nil {
+	if err := e.declare(name, initial, constant, 0, false); err != nil {
 		return err
 	}
 	cell, err := e.findVariable(name)
@@ -703,7 +736,20 @@ func (e *Environment) DeclareUserDefinedType(name string, initial runtime.Varian
 // distinct from its current runtime subtype and is required by VBA operations
 // whose representation depends on the declared type (for example Put #).
 func (e *Environment) DeclareVariant(name string, initial runtime.Variant, constant bool) error {
-	if err := e.Declare(name, initial, constant); err != nil {
+	if e == nil {
+		return ErrInvalidAssignment
+	}
+	if e.parentErr != nil {
+		return e.parentErr
+	}
+	if !e.dispatchMu.TryRLock() {
+		return ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return ErrEnvironmentClosed
+	}
+	if err := e.declare(name, initial, constant, 0, false); err != nil {
 		return err
 	}
 	cell, err := e.findVariable(name)
@@ -723,6 +769,13 @@ func (e *Environment) DeclareFixedLengthString(name string, length int) error {
 	if e == nil || length < 1 || length > 1<<20 {
 		return ErrInvalidAssignment
 	}
+	if !e.dispatchMu.TryRLock() {
+		return ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return ErrEnvironmentClosed
+	}
 	cell, err := e.findVariable(name)
 	if err != nil {
 		return err
@@ -739,6 +792,19 @@ func (e *Environment) DeclareFixedLengthString(name string, length int) error {
 // IsDeclaredVariant reports the declared type of the nearest variable cell.
 // It deliberately does not infer declaration metadata from the current value.
 func (e *Environment) IsDeclaredVariant(name string) (bool, error) {
+	if e == nil {
+		return false, ErrUnknownVariable
+	}
+	if e.parentErr != nil {
+		return false, e.parentErr
+	}
+	if !e.dispatchMu.TryRLock() {
+		return false, ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return false, ErrEnvironmentClosed
+	}
 	cell, err := e.findVariable(name)
 	if err != nil {
 		return false, err
