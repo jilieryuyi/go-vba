@@ -241,14 +241,21 @@ func TestExternalInterfaceCloneLeaseRestoresRetryabilityAfterNilPanic(t *testing
 		t.Fatalf("retain external clone: %v", err)
 	}
 
+	didPanic := false
 	func() {
+		completed := false
 		defer func() {
-			if recovered := recover(); recovered == nil {
-				t.Fatal("first Close did not propagate panic(nil)")
+			if !completed {
+				didPanic = true
+				_ = recover()
 			}
 		}()
 		_ = lease.Close()
+		completed = true
 	}()
+	if !didPanic {
+		t.Fatal("first Close did not propagate panic(nil)")
+	}
 	if state.closes != 1 {
 		t.Fatalf("Host Close attempts after panic(nil) = %d, want 1", state.closes)
 	}
