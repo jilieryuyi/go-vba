@@ -91,3 +91,25 @@ Commits:
 - `6e8a7c5fcac5c06d682aa927c0b6b8f2744b0af4` — publish state at Close entry.
 - `9cd0bb5634356040c1330508538f0f5cb8047337` — callback admission reads atomic state.
 - `27ceb78ade771413e02872fba92569d7f1db240e` — regression assertion.
+
+
+## Complete the atomic closing-state read path
+
+A follow-up audit found that the atomic publication introduced for WithEvents admission needed to be used consistently by the other cross-component admission paths as well. Replaced remaining reads of the plain `EvaluationContext.closing` flag in:
+
+- context open/reset admission (`ensureOpen` and module Static reset);
+- Class construction and object-reference retention;
+- Class invocation admission and teardown callback dispatch;
+- WithEvents binding and commit admission.
+
+The legacy `closing` field remains as owner-thread lifecycle bookkeeping; concurrent admission decisions now consult `closingState`. The atomic state is cleared only after successful full teardown. Regression coverage also checks that a fully closed context does not retain the closing signal.
+
+Commits:
+
+- `9551ed32` — module Static reset admission.
+- `50e5aafa` — ensureOpen and completed teardown state.
+- `fe50b474` — Class lifecycle admission.
+- `281286a7` — WithEvents binding admission.
+- `f3c2f97d` — assert atomic closing signal clears after successful teardown.
+
+Validation remains pending until GitHub Actions assigns runners; a workflow result with no runner and no steps is not a test execution.
