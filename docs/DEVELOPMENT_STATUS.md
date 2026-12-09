@@ -1,3 +1,11 @@
+## 2026-12-09 — Clone cleanup deduplication across owners
+
+- Added pointer-identity deduplication for pending clone rollback handles in Environment and variable cleanup queues, matching EvaluationContext behavior.
+- Successfully retried handles are removed from the deduplication set; failed handles remain eligible for retry.
+- Added regression tests for duplicate handoff to both owner types.
+- Commits: `02d28794`, `20826c04`.
+- CI verification pending.
+
 ## 2026-12-09 — Clone rollback cleanup handoff deduplication
 
 - Prevented duplicate queue entries when the same pending clone rollback handle is transferred repeatedly to an EvaluationContext.
