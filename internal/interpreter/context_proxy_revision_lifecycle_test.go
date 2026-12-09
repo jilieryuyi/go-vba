@@ -308,15 +308,13 @@ func TestStagedAliasSnapshotRejectsPublicationAfterContextClose(t *testing.T) {
 	if err := cell.publishStagedAliasSnapshot(runtime.Long(2), true); !errors.Is(err, ErrEvaluationContextClosed) {
 		t.Fatalf("stale staged alias publication = %v, want ErrEvaluationContextClosed", err)
 	}
-	value, err := cell.currentValue()
-	if !errors.Is(err, ErrEvaluationContextClosed) {
+	if _, err := cell.currentValue(); !errors.Is(err, ErrEvaluationContextClosed) {
 		t.Fatalf("stale alias read = %v, want ErrEvaluationContextClosed", err)
 	}
-	_ = value
 	if got := cell.revisionCounter().Load(); got != beforeRevision {
 		t.Fatalf("stale publication advanced revision to %d, want %d", got, beforeRevision)
 	}
-	if got := cell.value.LongValue(); got != 1 {
-		t.Fatalf("stale publication changed stored snapshot to %d, want 1", got)
+	if got, err := cell.value.Int64(); err != nil || got != 1 {
+		t.Fatalf("stale publication changed stored snapshot to %d (err %v), want 1", got, err)
 	}
 }
