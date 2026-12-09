@@ -20205,3 +20205,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The regression clones a nested Variant Array containing two independently owned objects and verifies both owners receive the exact same receiving Environment token, the token tracks both leases, and closing the cloned tree releases both leases exactly once.
 - Test commit: `762f9249fdceb9054f777acd03e182834f8610fd`. No local Go execution is claimed; inspect the associated GitHub Actions run and obtain actionable logs before marking it verified.
 - This is a focused ownership-propagation regression, not a claim that cross-Context lifecycle behavior or VBA compatibility is complete.
+
+## 2026-12-10 — nested Variant rollback after owner admission closes
+
+- Added `TestNestedCloneRollsBackEarlierLeasesWhenOwnerAdmissionCloses` to `internal/runtime/object_reference_owner_test.go`.
+- The test acquires an outer object lease, blocks while retaining a second object nested in an Array, closes the receiving owner's admission, and resumes the retain callback.
+- It verifies the in-flight lease is rejected and released, the earlier acquired lease is also rolled back, the clone reports `ErrObjectReferenceOwnerClosed`, and the token reaches closed/zero-active state.
+- Test commit: `bf55bec18fdaae32cb4c877b8b3ae99230be6633`. No local Go execution is claimed; CI diagnostics are required before marking it verified.
