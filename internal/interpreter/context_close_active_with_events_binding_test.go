@@ -67,6 +67,10 @@ func TestContextCloseRetainsClassWhileWithEventsBindingPreparationIsActive(t *te
 		releaseBinding()
 		t.Fatalf("WithEvents lifecycle pins during preparation = %d, want 1", pins)
 	}
+	if err := instance.beginInvocation(); !errors.Is(err, ErrObjectDisposed) {
+		releaseBinding()
+		t.Fatalf("new external invocation after Context.Close began = %v, want ErrObjectDisposed", err)
+	}
 	if _, err := instance.beginWithEventsBinding("another-source"); !errors.Is(err, ErrObjectDisposed) {
 		releaseBinding()
 		t.Fatalf("new WithEvents binding after Context.Close began = %v, want ErrObjectDisposed", err)
