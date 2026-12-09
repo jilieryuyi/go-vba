@@ -19096,3 +19096,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Correction commit: 0ef15ff9610c4761b65c8c25f281d79dd5806129.
 
 - Follow-up fixture cleanup commit: 159a7edce2fdd5b6ecf8f2f3417d4f2f22ba6fd6.
+
+
+## 2026-12-09 continuation — final Reference Lease versus active Host ByRef recovery
+
+- Added `TestFinalReferenceLeaseRemainsRetryableWhileByRefRecoveryIsActive` to cover the integration boundary between the final object-reference release and an in-flight Host ByRef compensation callback.
+- Verifies the lease decrement is committed once, disposal is rejected while recovery is active, the lease remains retryable, and disposal succeeds after recovery drains.
+- Test commit: 76d85395c1574cb17df3fe9b36521e745061af3e; follow-up compile-surface correction: 8a78b68d1629ea6aeb9b671342311e358dcb35c0.
+- Devlog commit: 4cd4b32331ceeed77f46778bd78824f0b293f82e.
+- Validation: source committed but not executed; GitHub Actions runner availability remains the outstanding verification dependency.
