@@ -172,7 +172,17 @@ func (v *variable) revisionCounter() *atomic.Uint64 {
 // one. This makes out-of-band Host mutations visible to Automation snapshots;
 // the Host provider is responsible for advancing its revision on every write.
 func (v *variable) currentDispatchRevision() (uint64, error) {
-	if v == nil { return 0, ErrUnknownVariable }
+	if v == nil {
+		return 0, ErrUnknownVariable
+	}
+	// A Host-owned revision provider is an external callback just like proxy
+	// reads and writes. Keep Context teardown from racing a direct revision
+	// query, including callers that do not go through currentDispatchSnapshot.
+	releaseContext, err := v.acquireContextOperationLease()
+	if err != nil {
+		return 0, err
+	}
+	defer releaseContext()
 	if v.proxyContext != nil {
 		if err := v.proxyContext.ensureOpen(); err != nil {
 			return 0, err
