@@ -184,7 +184,9 @@ func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.
 	subEnvironment := NewEnvironment()
 	getEnvironment := NewEnvironment()
 	letToken, err := ctx.ensureEnvironmentCleanupToken(letEnvironment, cleanupOwnerEnvironment)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	nilToken, err := ctx.ensureEnvironmentCleanupToken(nilEnvironment, cleanupOwnerEnvironment)
 	if err != nil { t.Fatal(err) }
 	subToken, err := ctx.ensureEnvironmentCleanupToken(subEnvironment, cleanupOwnerEnvironment)
