@@ -1,3 +1,12 @@
+## 2026-12-10 — Runtime owner-aware clone foundation (O2.1/O2.2)
+
+- Added owner token and lease accounting in `internal/runtime/object_reference_owner.go`.
+- Added opt-in `ObjectReferenceOwnerWithToken` and `CloneOwnedObjectReferencesFor`; legacy clone API remains source-compatible.
+- Propagated owner token through recursive Variant Array/UDT clone transactions and retained rollback semantics when owner admission closes during acquisition.
+- Added focused owner token tests, including retry after release failure.
+- Not yet integrated with interpreter `classInstance`, `classInterfaceView`, or Environment storage. Do not describe this as complete cross-project Class lifetime support.
+- Latest Actions run `48413681923` failed on Windows native Automation and Go 1.23 jobs, with no steps/log URLs available from the job API. No local test execution was available; validation remains pending.
+
 ## 2026-12-10 — Owner-aware Variant clone call graph
 
 - Traced the generic runtime ownership path: `ObjectReferenceOwner.RetainObjectReference` → `CloneOwnedObjectReferences` recursive transaction → Variant object lease metadata → `CloseOwnedObjectReferences` retryable release.
