@@ -26,3 +26,7 @@ The implementation and regression test are committed. No local Go execution was 
 ## Concurrency boundary
 
 The mutex protects the Static registry itself. Invocation/disposal exclusion remains governed by the existing Class Instance invocation and disposal lifecycle. No Office kernel behavior or host adapter contract was changed.
+
+## CI observation
+
+The regression-test commit `fd8bca1e6069b355fb5233277dee8541b64d6645` produced Go workflow run `48251749485` (run 18605). Both Go 1.23 jobs reported failure. The Jobs API returned `steps: null` and no log URLs, so the failure cause is not established. The test is not marked as passed; a local Go/race run or actionable CI logs are still required.
