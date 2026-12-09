@@ -40,6 +40,15 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 		})
 	})
 	if err != nil {
+		if unsubscribe != nil {
+			cleanupErr := invokeContextCleanup(unsubscribe, func(remove func()) error {
+				remove()
+				return nil
+			})
+			if cleanupErr != nil {
+				err = errors.Join(err, fmt.Errorf("cleanup subscription returned with error: %w", cleanupErr))
+			}
+		}
 		return nil, err
 	}
 	if unsubscribe == nil {
