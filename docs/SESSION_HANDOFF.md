@@ -1,3 +1,11 @@
+## 2026-12-10 — Declaration and metadata lifecycle leases
+
+- Added non-blocking lifecycle read leases to `Declare`, `DeclareTyped`, `DeclareUserDefinedType`, `DeclareVariant`, `DeclareFixedLengthString`, and `IsDeclaredVariant`.
+- UDT and Variant declaration metadata is now committed while the same lease protects the cell; this closes the prior gap between inserting a variable and setting its declaration metadata.
+- Added `TestEnvironmentDeclarationAndMetadataAPIsRespectLifecycleLease`: each API is checked while the exclusive lifecycle lock is held and after Close.
+- Code commit: `89936d21fb0c308718e94ec3e9de577bc4e72ec9`. Test commit: `5d369839a9f6a44456eaf20dc0ce341bd8f12389`.
+- Validation remains pending; the preceding commits had no workflow run returned by the repository workflow query.
+
 ## 2026-12-10 — Environment read/assignment lifetime leases
 
 - Added a non-blocking `dispatchMu.TryRLock` lease to `Get` and `Assign`. The lease spans proxy/Host callbacks, preventing scope teardown from releasing owned values while a read or write is in flight. Reentrant Close remains non-blocking and returns `ErrEnvironmentClosing`.
