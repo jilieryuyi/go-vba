@@ -751,7 +751,7 @@ func TestEvaluationContextReportsCleanupTokenRegistrationDegradation(t *testing.
 
 	snapshot := ctx.CleanupRegistrationErrors()
 	snapshot[0] = errors.New("caller mutation")
-	if errors.Is(ctx.CleanupRegistrationErrors()[0], errors.New("caller mutation")) {
+	if !errors.Is(ctx.CleanupRegistrationErrors()[0], ErrCleanupDependencyIDExhausted) {
 		t.Fatal("mutating diagnostic snapshot changed context history")
 	}
 }
