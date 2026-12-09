@@ -187,3 +187,80 @@ func TestStagedAliasPublicationDoesNotRaceVariableAccess(t *testing.T) {
 		t.Fatalf("published revision = %d, err=%v; want 1", revision, err)
 	}
 }
+
+
+func TestByRefBorrowerRejectsCrossEnvironmentDependencyCycle(t *testing.T) {
+	first := NewEnvironment()
+	second := NewEnvironment()
+	if err := first.Declare("firstValue", runtime.String("first"), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.Declare("secondValue", runtime.String("second"), false); err != nil {
+		t.Fatal(err)
+	}
+	firstCell, err := first.findVariable("firstValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondCell, err := second.findVariable("secondValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// second -> first is a valid borrow edge.
+	if err := second.BindReference("firstAlias", firstCell); err != nil {
+		t.Fatalf("bind first dependency edge: %v", err)
+	}
+	// Adding first -> second would make both scopes depend on each other;
+	// neither Close could release its borrowed-owner registration.
+	if err := first.BindReference("secondAlias", secondCell); !errors.Is(err, ErrEnvironmentBorrowCycle) {
+		t.Fatalf("cycle-forming BindReference = %v, want ErrEnvironmentBorrowCycle", err)
+	}
+	if _, err := first.Get("secondAlias"); !errors.Is(err, ErrUnknownVariable) {
+		t.Fatalf("rejected alias lookup = %v, want ErrUnknownVariable", err)
+	}
+
+	if err := second.Close(); err != nil {
+		t.Fatalf("close borrower before owner: %v", err)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatalf("close owner after borrower: %v", err)
+	}
+}
+
+func TestByRefBorrowerRejectsTransitiveCrossEnvironmentDependencyCycle(t *testing.T) {
+	first := NewEnvironment()
+	second := NewEnvironment()
+	third := NewEnvironment()
+	for _, item := range []struct {
+		env *Environment
+		name string
+	}{{first, "firstValue"}, {second, "secondValue"}, {third, "thirdValue"}} {
+		if err := item.env.Declare(item.name, runtime.String(item.name), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	firstCell, _ := first.findVariable("firstValue")
+	secondCell, _ := second.findVariable("secondValue")
+	thirdCell, _ := third.findVariable("thirdValue")
+	if err := second.BindReference("firstAlias", firstCell); err != nil {
+		t.Fatal(err)
+	}
+	if err := third.BindReference("secondAlias", secondCell); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.BindReference("thirdAlias", thirdCell); !errors.Is(err, ErrEnvironmentBorrowCycle) {
+		t.Fatalf("transitive cycle-forming BindReference = %v, want ErrEnvironmentBorrowCycle", err)
+	}
+
+	if err := third.Close(); err != nil {
+		t.Fatalf("close third borrower: %v", err)
+	}
+	if err := second.Close(); err != nil {
+		t.Fatalf("close second borrower: %v", err)
+	}
+	if err := first.Close(); err != nil {
+		t.Fatalf("close first owner: %v", err)
+	}
+}
