@@ -1,3 +1,14 @@
+## P10 scalar alias-group compensation regression (2026-12-09)
+
+- Added `TestHostProcedureWriteFailureCompensatesDistinctAliasGroupsOnce` in `internal/interpreter/host_procedure_transaction_test.go`.
+- The call has three ByRef inputs: two distinct wrappers share one stable identity/backing scalar cell; the third targets a separate location. VBA mutates the alias group and the second location. The second location's first Write fails.
+- Assertions cover reverse compensation order (`first commit -> second failed write -> second compensation -> first compensation`), one Read/Write path per canonical storage location, zero I/O through the duplicate alias wrapper, restoration of both original values, and no reported rollback errors after successful compensation.
+- Commit: `e6c647ee`.
+- CI status: pending lookup; previous workflow logs have repeatedly been unavailable (BlobNotFound), so no pass is claimed.
+- Next: add the companion case where canonical alias-group compensation itself fails, asserting one rollback attempt and a single rollback error attributed to the canonical input index. Then inspect whether legacy Write failure semantics can be strengthened without breaking adapters that may partially mutate before returning an error.
+
+---
+
 ## P10 legacy ByRef alias publication coverage (2026-12-09)
 - Corrected commit `046fb00e` did trigger run `48199972528` (#18041); Linux and Windows both failed, and both log fetches again returned `BlobNotFound`. The failure remains undiagnosed; no test pass is claimed.
 - Source review caught and corrected a malformed import separator in the new test fixture; correction commit: `046fb00e`. The earlier failed run `48199851729` included the malformed-import revision, so it is not a valid signal about the test behavior. CI for the corrected commit has not yet returned a run.
