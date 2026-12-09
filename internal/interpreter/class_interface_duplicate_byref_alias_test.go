@@ -121,10 +121,12 @@ type failingHostArgumentReference struct {
 	value runtime.Variant
 	writeErrByCall map[int]error
 	writeErr error
+	reads int
 	writes int
 }
 
 func (r *failingHostArgumentReference) Read() (runtime.Variant, error) {
+	r.reads++
 	return r.value.Clone(), nil
 }
 
@@ -635,5 +637,64 @@ func TestHostClassAliasedByRefRetainsLaterWrapperLeaseAfterReleaseFailure(t *tes
 	}
 	if got := instance.PendingHostByRefCompensations(); got != 0 {
 		t.Fatalf("pending recovery tasks after final retry = %d, want 0", got)
+	}
+}
+
+
+func TestHostClassAliasedByRefReadsSharedSnapshotOnlyOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostAliasedSingleSnapshot",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "UpdateAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "writer", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "observer", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("writer = writer + 1\nobserver = observer + 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostAliasedSingleSnapshot"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class object = %T, want *classInstance", object)
+	}
+	reference := &failingHostArgumentReference{
+		identity: "single-snapshot-location",
+		value: runtime.Long(5),
+	}
+	_, updated, err := instance.InvokeMemberWithNamedArguments("UpdateAliases", []HostCallArgument{
+		{Name: "writer", Value: runtime.Long(5), Reference: reference},
+		{Name: "observer", Value: runtime.Long(5), Reference: reference},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased ByRef procedure: %v", err)
+	}
+	if reference.reads != 1 {
+		t.Fatalf("Host reads = %d, want exactly one shared transaction snapshot", reference.reads)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("Host writes = %d, want one commit for shared storage", reference.writes)
+	}
+	if got, _ := reference.value.Int64(); got != 16 {
+		t.Fatalf("Host value = %d, want 16 after both aliases update shared value", got)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated argument count = %d, want 2", len(updated))
 	}
 }
