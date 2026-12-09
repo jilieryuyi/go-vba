@@ -179,6 +179,16 @@ func (c *EvaluationContext) retainPendingFrameCleanup(frame *Environment) error 
 	return nil
 }
 
+// requireCleanupTokenReady prevents a queue callback from releasing a
+// prerequisite resource while dependent obligations are still pending.
+func requireCleanupTokenReady(token *CleanupDependencyToken, resource string) error {
+	if token == nil || token.CanComplete() {
+		return nil
+	}
+	return fmt.Errorf("%w: %s token %d still has dependent cleanup obligations",
+		ErrCleanupDependencyBlocked, resource, token.ID())
+}
+
 func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, owner string) error {
 	if environment == nil {
 		return nil
@@ -194,6 +204,9 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		if errors.Is(err, ErrCleanupDependencyIDExhausted) {
 			return environment.Close()
 		}
+		return err
+	}
+	if err := requireCleanupTokenReady(token, "Environment"); err != nil {
 		return err
 	}
 	currentOwner := token.Owner()
@@ -244,6 +257,9 @@ func (c *EvaluationContext) trackCleanupObligationEntry(owner string, cleanup fu
 func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() error) func() error {
 	entry := c.trackCleanupObligationEntry(owner, cleanup)
 	return func() error {
+		if err := requireCleanupTokenReady(entry.token, "tracked cleanup"); err != nil {
+			return err
+		}
 		if entry.cleanup == nil {
 			if entry.token != nil {
 				entry.token.Complete()
@@ -869,6 +885,9 @@ func (c *EvaluationContext) Close() error {
 	pendingTransactions := c.pendingTransactionCleanup
 	c.pendingTransactionCleanup = nil
 	remainingTransactions, cleanupErr := drainContextCleanupBatch(pendingTransactions, func(entry trackedCleanupObligation) error {
+		if err := requireCleanupTokenReady(entry.token, "Host transaction"); err != nil {
+			return err
+		}
 		if entry.cleanup == nil {
 			if entry.token != nil {
 				entry.token.Complete()
@@ -952,6 +971,9 @@ func (c *EvaluationContext) Close() error {
 	pendingCloneCleanup := c.pendingCloneCleanup
 	c.pendingCloneCleanup = nil
 	remainingClones, cleanupErr := drainContextCleanupBatch(pendingCloneCleanup, func(entry trackedCloneCleanup) error {
+		if err := requireCleanupTokenReady(entry.token, "Clone rollback"); err != nil {
+			return err
+		}
 		if entry.cleanup == nil {
 			if entry.token != nil {
 				entry.token.Complete()
@@ -982,6 +1004,9 @@ func (c *EvaluationContext) Close() error {
 	pendingVariants := c.pendingVariantCleanup
 	c.pendingVariantCleanup = nil
 	remainingVariants, cleanupErr := drainContextCleanupBatch(pendingVariants, func(entry trackedVariantCleanup) error {
+		if err := requireCleanupTokenReady(entry.token, "Variant"); err != nil {
+			return err
+		}
 		if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
 			if entry.token != nil { entry.token.RecordFailure(err) }
 			return fmt.Errorf("retry temporary Host value cleanup: %w", err)
@@ -1025,6 +1050,9 @@ func (c *EvaluationContext) Close() error {
 	pendingLValues := c.pendingLValueCleanup
 	c.pendingLValueCleanup = nil
 	remainingLValues, cleanupErr := drainContextCleanupBatch(pendingLValues, func(entry trackedVariantCleanup) error {
+		if err := requireCleanupTokenReady(entry.token, "persistent l-value"); err != nil {
+			return err
+		}
 		if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
 			if entry.token != nil { entry.token.RecordFailure(err) }
 			return fmt.Errorf("retry persistent l-value cleanup: %w", err)
