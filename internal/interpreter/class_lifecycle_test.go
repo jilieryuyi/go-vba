@@ -2036,8 +2036,8 @@ func TestFailedThreeLevelConstructionRetainsGraphUntilGrandchildByRefRecovery(t 
 	}}); err != nil { t.Fatalf("register Child: %v", err) }
 	if err := ctx.RegisterClassModule(&ast.Module{Name:"ThreeLevelParent", Kind:ast.ClassModule, Declarations:[]ast.Declaration{
 		&ast.VariableDeclaration{Variables:[]*ast.VariableDeclarator{{Name:"child", Type:&ast.TypeReference{Name:"ThreeLevelChild", IsObject:true}}}},
-		&ast.ProcedureDeclaration{Kind:ast.SubProcedure, Name:"Class_Initialize", Body:parseStatementsForContext("Set child = New ThreeLevelChild: Set adapterObject = New ThreeLevelHostPanicProbe")},
 		&ast.VariableDeclaration{Variables:[]*ast.VariableDeclarator{{Name:"adapterObject", Type:&ast.TypeReference{Name:"Object", IsObject:true}}}},
+		&ast.ProcedureDeclaration{Kind:ast.SubProcedure, Name:"Class_Initialize", Body:parseStatementsForContext("Set child = New ThreeLevelChild: Set adapterObject = New ThreeLevelHostPanicProbe")},
 	}}); err != nil { t.Fatalf("register Parent: %v", err) }
 	_, constructErr := ctx.Evaluate(parseExpressionForContext("New ThreeLevelParent"))
 	if !errors.Is(constructErr, ErrClassInitializeFailed) { t.Fatalf("construction error = %v, want ErrClassInitializeFailed", constructErr) }
