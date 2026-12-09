@@ -7365,5 +7365,7 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Verify the checked child-scope constructor rejects a closed parent without returning a partial child.
 - [x] Verify the legacy constructor preserves its non-error-returning signature while returning a rejected scope that cannot be used or closed as a live child.
 - [x] Verify parent teardown remains pending while a child scope is active and succeeds after the child closes.
-- [ ] Add deterministic concurrent child-registration versus parent-close coverage.
+- [x] Add concurrent child-registration versus parent-close stress coverage (250 independent lifecycle races).
 - [ ] Run focused Environment tests, full Go 1.23 Linux/Windows suites, race, and vet with actionable CI logs.
+
+- [ ] Add lock-order/deadlock regression coverage for reentrant child teardown callbacks.
