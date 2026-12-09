@@ -433,3 +433,87 @@ func TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases(t 
 		t.Fatalf("earlier lease final Release calls = %d, want 2", lease.calls)
 	}
 }
+
+
+type partialAutomationCloneObject struct {
+	clone *partialAutomationCloneResult
+}
+
+func (o *partialAutomationCloneObject) CloneAutomationObjectReference() (Object, error) {
+	return o.clone, errors.New("injected partial Automation clone error")
+}
+
+type partialAutomationCloneResult struct {
+	closeCalls  int
+	failFirst   bool
+	panicFirst  bool
+}
+
+func (o *partialAutomationCloneResult) Close() error {
+	o.closeCalls++
+	if o.closeCalls == 1 && o.panicFirst {
+		panic("injected partial Automation clone Close panic")
+	}
+	if o.closeCalls == 1 && o.failFirst {
+		return errors.New("injected partial Automation clone Close failure")
+	}
+	return nil
+}
+
+func TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose(t *testing.T) {
+	clone := &partialAutomationCloneResult{failFirst: true}
+	value := ObjectValue(&partialAutomationCloneObject{clone: clone})
+
+	_, cloneErr := CloneOwnedObjectReferences(value)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want partial Automation clone error")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want pending cleanup from partial clone", cloneErr)
+	}
+	if count, retrying, complete := pending.Status(); count != 1 || retrying || complete {
+		t.Fatalf("partial clone Status = (%d,%t,%t), want (1,false,false)", count, retrying, complete)
+	}
+	if clone.closeCalls != 1 {
+		t.Fatalf("partial clone Close calls = %d, want 1 failed rollback attempt", clone.closeCalls)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("partial clone cleanup Retry: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("completed Status = (%d,%t,%t), want (0,false,true)", count, retrying, complete)
+	}
+	if clone.closeCalls != 2 {
+		t.Fatalf("partial clone Close calls after Retry = %d, want 2", clone.closeCalls)
+	}
+}
+
+func TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable(t *testing.T) {
+	clone := &partialAutomationCloneResult{panicFirst: true}
+	value := ObjectValue(&partialAutomationCloneObject{clone: clone})
+
+	_, cloneErr := CloneOwnedObjectReferences(value)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want partial Automation clone error")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want pending cleanup after Close panic", cloneErr)
+	}
+	if count, retrying, complete := pending.Status(); count != 1 || retrying || complete {
+		t.Fatalf("panic cleanup Status = (%d,%t,%t), want (1,false,false)", count, retrying, complete)
+	}
+	if clone.closeCalls != 1 {
+		t.Fatalf("partial clone Close calls = %d, want 1 panicking rollback attempt", clone.closeCalls)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("partial clone cleanup Retry after panic: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("completed Status = (%d,%t,%t), want (0,false,true)", count, retrying, complete)
+	}
+	if clone.closeCalls != 2 {
+		t.Fatalf("partial clone Close calls after Retry = %d, want 2", clone.closeCalls)
+	}
+}
