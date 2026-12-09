@@ -282,7 +282,7 @@ type EvaluationContext struct {
 	pendingLValueCleanup     []trackedVariantCleanup
 	pendingHostLeaseCleanup  []trackedCleanupObligation
 	pendingEnumeratorCleanup []func() error
-	pendingTransactionCleanup []func() error
+	pendingTransactionCleanup []trackedCleanupObligation
 	transactionCleanupErrors []error
 	hostLeaseCleanupErrors []error
 	hostEnumeratorCleanupErrors []error
