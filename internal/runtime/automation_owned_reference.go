@@ -857,6 +857,21 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 		return nil
 	}
 
+	tx.mu.Lock()
+	if tx.closed {
+		tx.mu.Unlock()
+		return fmt.Errorf("owned Automation transaction is closed")
+	}
+	tx.activeOperations++
+	tx.activeStages++
+	tx.mu.Unlock()
+	defer func() {
+		tx.mu.Lock()
+		tx.activeOperations--
+		tx.activeStages--
+		tx.mu.Unlock()
+	}()
+
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(values))
 	for cell := range values {
 		if cell == nil { return fmt.Errorf("owned Automation transaction batch: nil cell") }
