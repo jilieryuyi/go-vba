@@ -1,3 +1,10 @@
+## 2026-12-10 — Atomic l-value snapshot acquisition under Environment lease
+
+- Closed the clone-to-registration race for persistent ByRef/property l-value snapshots. `retainLValueVariantSnapshots` now holds the receiving Environment's dispatch read lease across owner-aware AddRef callbacks and publication of the paired cleanup-dependency records.
+- Split Environment snapshot attachment into a helper that requires the caller's dispatch lease, while preserving the existing public/internal wrapper for callers that acquire the lease themselves.
+- A Host callback that re-enters `Environment.Close` during AddRef now receives `ErrEnvironmentClosing`; teardown cannot complete between lease acquisition and cleanup-record publication. The regression verifies the snapshot is attached and then released exactly once by the subsequent Close.
+- This prevents a late rollback-cleanup obligation from being attached after `closeComplete` was already published. Local Go tests were not run; CI is still required.
+
 ## 2026-12-10 — Reentrant Environment close during l-value clone
 
 - Added an interpreter-level regression in which a Host object's owner-aware Retain callback re-enters `Environment.Close` while a persistent l-value snapshot is being cloned.
