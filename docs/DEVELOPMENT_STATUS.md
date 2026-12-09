@@ -19513,3 +19513,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - CI follow-up for this change: Run `48296791162` reports both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. The job API again returned `steps: null` and `logs_url: null`, so the failure stage and cause cannot be established. This is not evidence that the new regression test or runtime code passed or failed at compile/test time.
+
+## 2026-12-09 — WithEvents subscription publication and rollback boundary
+
+- Added a subscribe-time publication-gate regression: an adapter that raises its callback synchronously inside `SubscribeEvent` must not enter the candidate binding before its generation is published; callbacks are admitted only after commit. Test commit: `af571c3ec12aee6c1b500802839e4fa30b790693`.
+- Recorded the gate and its current scope in `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_WITH_EVENTS_SUBSCRIPTION_CONTRACT.md` (commit `7a38685eb3f98f56144e8c20edb9b3b518b9b1c9`).
+- The preceding rollback work covers late cleanup publication after a detach snapshot (`c3e1805e`), concurrent rollback while detach is in flight (`39b29b7d`), and rejection of callbacks before binding publication (`af571c3e`).
+- Latest push workflow for `7a38685e`: run `48299994044` completed with failure in both Go 1.23 jobs. GitHub returned `steps=null` and `logs_url=null`; downloading either job log returned `BlobNotFound`. The failure cause is unknown and must not be attributed to the code change.
+- Validation: no local Go execution is available in this turn. Do not claim the focused tests, full suite, race suite, or vet passed.
+- Next implementation: replace the lock-held adapter subscription call with an explicit per-field in-progress transition. The transition must reserve a candidate generation under interpreter locks, release locks before invoking adapter code, reject or safely defer callbacks until publication, and reconcile concurrent rebind/disposal before committing or rolling back. Preserve the established lock order and ensure every partial subscription remains owned until cleanup succeeds.
+- Architecture remains unchanged: GoVBA implements the VBA runtime; Office behavior remains behind Host Adapter and integrates with the user's existing Go Office kernel later.
