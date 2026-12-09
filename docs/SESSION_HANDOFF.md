@@ -1,3 +1,14 @@
+## P10 Shared-identity ByRef compensation retry (2026-12-09)
+
+- Added `TestHostClassInvocationAliasedCommitFailureCreatesOneRetryableCompensation` to `class_interface_duplicate_byref_alias_test.go`.
+- Two ByRef parameters share one adapter identity. The single shared Host commit fails, the single compensation attempt also fails, and the instance must retain exactly one recovery task (attributed to the first argument).
+- The retry must perform exactly one further restore write, restore the original value, and drain the queue.
+- Added the missing `errors` import required by the file's error-chain assertions.
+- Commits: `61b6c19c714dad94440178af9e38f8f77900eb66`, `cd746b37aefe3f9882492bfec1e9fc1973e5e0e9`.
+- Workflow `48237443432` reports Linux and Windows jobs failed. Step summaries are empty and log download returns 404, so the failure cause is unknown. No local Go test run is available; validation remains unverified.
+
+---
+
 ## P10 Explicit Host ByRef alias contract tests (2026-12-09)
 
 - Added `countedHostByRefIdentityReference` and two invocation-level regressions in `class_interface_duplicate_byref_alias_test.go`.
