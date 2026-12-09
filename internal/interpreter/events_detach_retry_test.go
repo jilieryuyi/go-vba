@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -192,4 +193,55 @@ func instanceRollback(instance *classInstance, cleanup func()) error {
 
 func containsErrorText(err error, text string) bool {
 	return err != nil && strings.Contains(err.Error(), text)
+}
+
+func TestConcurrentRollbackAfterDetachSnapshotDoesNotStrandCleanup(t *testing.T) {
+	entered := make(chan struct{})
+	releaseDetach := make(chan struct{})
+	rollbackDone := make(chan error, 1)
+	detachDone := make(chan error, 1)
+	var once sync.Once
+	lateCalls := 0
+	instance := &classInstance{
+		listeners: make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs: map[string][]func(){
+			"source": {
+				func() {
+					once.Do(func() { close(entered) })
+					<-releaseDetach
+				},
+			},
+		},
+		withEventsGeneration: make(map[string]uint64),
+	}
+
+	go func() { detachDone <- instance.detachWithEvents() }()
+	<-entered
+	go func() {
+		rollbackDone <- instance.rollbackWithEventsSubscriptions("source", []func(){
+			func() {
+				lateCalls++
+				if lateCalls == 1 {
+					panic(errors.New("transient concurrent cleanup failure"))
+				}
+			},
+		})
+	}()
+
+	rollbackErr := <-rollbackDone
+	if rollbackErr == nil || !strings.Contains(rollbackErr.Error(), "transient concurrent cleanup failure") {
+		close(releaseDetach)
+		<-detachDone
+		t.Fatalf("concurrent rollback error = %v, want transient cleanup failure", rollbackErr)
+	}
+	close(releaseDetach)
+	if err := <-detachDone; err != nil {
+		t.Fatalf("outer detach: %v", err)
+	}
+	if lateCalls != 2 {
+		t.Fatalf("late cleanup attempts = %d, want 2", lateCalls)
+	}
+	if len(instance.withEventsUnsubs) != 0 {
+		t.Fatalf("cleanup obligations stranded after concurrent detach = %v", instance.withEventsUnsubs)
+	}
 }
