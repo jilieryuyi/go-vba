@@ -1911,6 +1911,15 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 		t.Fatalf("clone error = %v, want retryable PendingObjectReferenceCleanup", cloneErr)
 	}
 	ctx.retainPendingCloneCleanup(pending)
+	cloneEntry := ctx.pendingCloneCleanup[0]
+	if cloneEntry.token == nil || cloneEntry.token.Owner() != cleanupOwnerCloneRollback {
+		t.Fatalf("retained clone entry token = %#v, want Clone Rollback owner", cloneEntry.token)
+	}
+	cloneTokenID := cloneEntry.token.ID()
+	ctx.retainPendingCloneCleanup(pending)
+	if len(ctx.pendingCloneCleanup) != 1 {
+		t.Fatalf("duplicate clone handoff queued %d entries, want 1", len(ctx.pendingCloneCleanup))
+	}
 
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
 		t.Fatalf("first Close error = %v, want newly registered Host cleanup pending", err)
@@ -1920,6 +1929,9 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 	}
 	if releaseAttempts != 1 || len(ctx.pendingCloneCleanup) != 1 || len(ctx.pendingHostLeaseCleanup) != 1 {
 		t.Fatalf("first pass: release attempts=%d ClonePending=%d HostPending=%d", releaseAttempts, len(ctx.pendingCloneCleanup), len(ctx.pendingHostLeaseCleanup))
+	}
+	if got := ctx.pendingCloneCleanup[0].token; got == nil || got.ID() != cloneTokenID || got.Owner() != cleanupOwnerCloneRollback {
+		t.Fatalf("failed clone retry token = %#v, want original token ID %d and owner %q", got, cloneTokenID, cleanupOwnerCloneRollback)
 	}
 	if root.closed || ctx.closed {
 		t.Fatal("project environment or context closed while Clone rollback and Host cleanup remained pending")
@@ -1939,6 +1951,12 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 	}
 	if releaseAttempts != 2 || len(ctx.pendingCloneCleanup) != 0 || !root.closed || !ctx.closed {
 		t.Fatalf("final state: release attempts=%d ClonePending=%d root.closed=%v context.closed=%v", releaseAttempts, len(ctx.pendingCloneCleanup), root.closed, ctx.closed)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback); got != 0 {
+		t.Fatalf("successful clone rollback retry left %d pending tokens, want 0", got)
+	}
+	if len(ctx.cloneCleanupRetained) != 0 {
+		t.Fatalf("successful clone rollback retry retained %d deduplication markers, want 0", len(ctx.cloneCleanupRetained))
 	}
 }
 
