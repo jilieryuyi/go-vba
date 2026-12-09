@@ -75,3 +75,21 @@ Commit:
 - `61fadbd45bb9c0186b597a8dd586845ae87eda27` — cover overlapping StageBatch admission.
 
 Validation remains pending; no local Go test or race-detector result is claimed.
+
+
+## Rollback while multiple StageBatch clones are in flight
+
+Added `TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches`:
+
+- Starts two independent StageBatch operations and blocks both candidate clones.
+- Calls Rollback while both operations are admitted but have not published candidates.
+- Verifies the transaction outcome becomes RolledBack while cleanup remains incomplete (the in-flight operations are still outstanding).
+- Releases both clones and verifies each StageBatch rejects its candidate because the transaction is terminal.
+- Retries cleanup and verifies the lifecycle reaches (RolledBack, true).
+
+This documents and tests the intended distinction between transaction outcome and cleanup completion: Rollback may establish the terminal outcome immediately, but lifecycle cleanup cannot be reported complete until all admitted Stage operations have finished and their rejected candidates have been disposed.
+
+Commit:
+- `bd6136a558cc656e91b45eeed39c3cbc5613eb8f` — cover Rollback during concurrent StageBatch.
+
+Validation remains pending; this change has not been run locally or confirmed by CI.
