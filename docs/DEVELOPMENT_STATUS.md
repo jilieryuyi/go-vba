@@ -18953,3 +18953,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestClassInitializePanicAndRollbackReleasePanicAreBothPreserved` to cover a panic in `Class_Initialize` followed by a panic from the first Host object `Close` during constructor rollback.
 - The test checks both panic details survive in the returned error, failed construction remains registered for retry, `Class_Terminate` is not run, and `EvaluationContext.Close` completes the retained cleanup.
 - Test commit: `f042fc3e`. CI status pending; test execution not yet verified.
+
+
+## 2026-12-09 — Multiple constructor rollback cleanup failures
+
+- Added `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` covering four independent Host references retained by two class fields and two method Static environments.
+- All four Release callbacks fail once during constructor rollback. The test checks cleanup continues across all resources, retains the incomplete instance, and retries only failed references during `EvaluationContext.Close` before releasing caller references.
+- It also asserts deterministic cleanup order and exactly two attempts per named resource.
+- Test commit: `adb11297`. Actions run `48226975343` failed without exposing job steps/logs; execution remains unverified.
