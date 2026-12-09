@@ -426,7 +426,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				if err != nil {
 					o.byRefRecoveryMu.Lock()
 					item.status = HostByRefCompensationFailed
-					item.lastError = err.Error()
+					item.lastError = safeHostByRefErrorMessage(err)
 					item.failureKind = HostByRefCompensationFailureAcquireError
 					o.byRefRecoveryMu.Unlock()
 					failures = append(failures, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
@@ -437,7 +437,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			if err := item.reference.Write(item.original.Clone()); err != nil {
 				o.byRefRecoveryMu.Lock()
 				item.status = HostByRefCompensationFailed
-				item.lastError = err.Error()
+				item.lastError = safeHostByRefErrorMessage(err)
 				item.failureKind = HostByRefCompensationFailureWriteError
 				o.byRefRecoveryMu.Unlock()
 				failures = append(failures, fmt.Errorf("retry restore ByRef argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
@@ -452,7 +452,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			if err := releaseHostByRefRecoveryLease(release); err != nil {
 				o.byRefRecoveryMu.Lock()
 				item.status = HostByRefCompensationFailed
-				item.lastError = err.Error()
+				item.lastError = safeHostByRefErrorMessage(err)
 				item.failureKind = HostByRefCompensationFailureReleaseError
 				o.byRefRecoveryMu.Unlock()
 				failures = append(failures, fmt.Errorf("release ByRef recovery lease for argument %d: %w", item.argumentIndex, preserveHostByRefCallbackError(err)))
