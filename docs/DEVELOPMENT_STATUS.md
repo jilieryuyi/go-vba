@@ -18832,3 +18832,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Plan update: `3d01f17f`.
 - This locks down the storage-owner rule: ByRef aliases borrow the target cell and do not acquire teardown ownership merely by being present in a child scope.
 - Test execution is not verified; recent Actions runs still fail before exposing job steps or logs.
+
+
+## 2026-12-09 — Multi-level ByRef alias ownership
+
+- Added `TestNestedEnvironmentByRefAliasChainReleasesOnlyAtOriginalOwner`.
+- The regression forwards one variable cell through root → middle → leaf Environment scopes, closes leaf then middle, and asserts neither alias scope releases the object.
+- The root remains readable and releases the Automation reference exactly once when the original owner closes.
+- Test commit: `857e55c4`.
+- Plan update: `37058e15`.
+- CI for the test commit completed with failure; the available Actions result does not expose a usable test log, so test execution remains unverified.
