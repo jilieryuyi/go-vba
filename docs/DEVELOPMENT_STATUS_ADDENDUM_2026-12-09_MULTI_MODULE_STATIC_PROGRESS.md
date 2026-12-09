@@ -87,3 +87,5 @@ Date: 2026-12-09
 - Added a regression test that injects both a queue-only obligation and an orphan token, checks exact counts/order, and verifies snapshot isolation.
 - Commits: `943cffdf5d1c45ce85cc4cb27861d0ffb9c6960b`, `6bf60e3702e0b38b541c0ad3dfabe32ad535cc41`.
 - Note: queue/token equality is an audit signal, not a cleanup gate. Registration failures intentionally leave queue entries as the fallback ownership record and are surfaced alongside this mismatch.
+
+- CI check after these commits: Actions run `48273224215` completed with both Go 1.23 jobs marked failed. The Jobs API returned empty step lists; downloading either job log returned Azure `BlobNotFound`. This is insufficient evidence to attribute the failure to source code or to claim the tests passed.
