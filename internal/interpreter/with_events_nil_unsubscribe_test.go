@@ -377,3 +377,36 @@ func TestWithEventsCleansAutomationCallbackReturnedWithError(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+func TestPublicSubscribeEventReportsPartialCleanupPanic(t *testing.T) {
+	panicCause := errors.New("partial unsubscribe panic")
+	source := &errorWithLiveUnsubscribeSource{}
+	// Override the source behavior with a callback that panics during rollback.
+	panicking := &partialCleanupPanicEventSource{cause: panicCause}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_, err := ctx.SubscribeEvent(runtime.ObjectValue(panicking), "Changed", func([]runtime.Variant) error {
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "partial unsubscribe panic") {
+		t.Fatalf("SubscribeEvent error = %v, want cleanup panic to be preserved", err)
+	}
+	if panicking.removed != 1 {
+		t.Fatalf("partial cleanup calls = %d, want 1", panicking.removed)
+	}
+	_ = source
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+type partialCleanupPanicEventSource struct {
+	cause error
+	removed int
+}
+
+func (s *partialCleanupPanicEventSource) SubscribeEvent(string, func([]runtime.Variant) error) (func(), error) {
+	return func() {
+		s.removed++
+		panic(s.cause)
+	}, errors.New("subscribe failed after registering")
+}
