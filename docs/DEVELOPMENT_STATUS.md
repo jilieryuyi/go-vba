@@ -1,3 +1,10 @@
+## 2026-12-09 — Class-member lease positive path and panic cleanup
+
+- Added positive integration coverage for distinct lease/versioned wrappers sharing one storage identity and one transaction domain. The test asserts one acquire/release, one CAS, no legacy array Read/Write, and the resized array contents/metadata.
+- Lease acquisition panics now retain the cleanup retry closure in EvaluationContext, matching the Host Procedure invocation boundary.
+- Commits: `949240d2`, `665db4c0`, `1bfa8383`, `690e2ed0`.
+- Tests have not run locally: Go 1.23.2 is installed but github.com DNS/network access prevents cloning the repository.
+
 ## 2026-12-09 — Class-member Host ByRef lease parity
 
 - Added per-location Host argument lease acquisition/release to class-member calls, aligning the read/execute/write-back lifecycle with ordinary Host Procedure invocation.
