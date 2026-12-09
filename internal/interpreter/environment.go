@@ -567,13 +567,14 @@ func NewChildEnvironment(parent *Environment) *Environment {
 	}
 	// Preserve the legacy constructor contract while making the failed scope
 	// observably expired to every declaration and Close operation.
-	return &Environment{
+	rejected := &Environment{
 		dispatchOrder: nextEnvironmentDispatchOrder.Add(1),
 		values:        make(map[string]*variable),
 		parentErr:     err,
 		closed:        true,
-		closeComplete: atomic.Bool{},
 	}
+	rejected.closeComplete.Store(true)
+	return rejected
 }
 
 // NewChildEnvironmentChecked creates and registers a child scope atomically
