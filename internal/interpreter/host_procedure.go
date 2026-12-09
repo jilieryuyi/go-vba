@@ -872,12 +872,18 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		if err != nil {
 			return runtime.Variant{}, updated, err
 		}
+		cell.proxyContext = c
 		stage.cells = append(stage.cells, cell)
 		cell.readValue = func() (runtime.Variant, error) { return stage.value.Clone(), nil }
 		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
 			stage.value = value.Clone()
 			for _, alias := range stage.cells {
-				alias.value = stage.value.Clone()
+				// The assigning cell has already advanced its revision in
+				// assignValue. Other cells that represent the same Host
+				// location must advance theirs when the staged snapshot changes.
+				if err := alias.publishStagedAliasSnapshot(stage.value, alias != cell); err != nil {
+					return err
+				}
 			}
 			return nil
 		}
