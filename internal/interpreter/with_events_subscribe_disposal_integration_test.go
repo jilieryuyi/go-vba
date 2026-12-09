@@ -136,3 +136,121 @@ func TestWithEventsBindingReservationPinsInstanceDuringHostSubscribe(t *testing.
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestWithEventsBindingsOnSeparateFieldsProceedIndependentlyAndShareDisposalPin(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ParallelSubscribeReservationSink",
+			Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{
+					{Name: "first", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+					{Name: "second", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+				},
+			},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "first_Changed", Body: parseStatementsForContext("")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "second_Changed", Body: parseStatementsForContext("")},
+		},
+	}); err != nil {
+		t.Fatalf("register sink class: %v", err)
+	}
+
+	sink, err := ctx.Evaluate(parseExpressionForContext("New ParallelSubscribeReservationSink"))
+	if err != nil {
+		t.Fatalf("construct sink: %v", err)
+	}
+	object, err := sink.Object()
+	if err != nil {
+		t.Fatalf("get sink object: %v", err)
+	}
+	instance := object.(*classInstance)
+	firstField := instance.fields.values[normalizeIdentifier("first")]
+	secondField := instance.fields.values[normalizeIdentifier("second")]
+	if firstField == nil || secondField == nil {
+		t.Fatal("WithEvents fields were not initialized")
+	}
+
+	blockedSource := &blockingWithEventsSubscribeSource{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	fastSource := &blockingWithEventsSubscribeSource{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	close(fastSource.release)
+
+	firstDone := make(chan error, 1)
+	go func() {
+		firstDone <- instance.bindWithEvents("first", firstField, runtime.ObjectValue(blockedSource), ast.SetAssignment)
+	}()
+	select {
+	case <-blockedSource.entered:
+	case <-time.After(5 * time.Second):
+		close(blockedSource.release)
+		t.Fatal("first Host SubscribeEvent was not entered")
+	}
+
+	// A reservation is per field, not per instance: the second field must be
+	// able to finish its Host subscription while the first adapter call blocks.
+	secondDone := make(chan error, 1)
+	go func() {
+		secondDone <- instance.bindWithEvents("second", secondField, runtime.ObjectValue(fastSource), ast.SetAssignment)
+	}()
+	select {
+	case bindErr := <-secondDone:
+		if bindErr != nil {
+			close(blockedSource.release)
+			t.Fatalf("second field binding while first Subscribe was blocked: %v", bindErr)
+		}
+	case <-time.After(5 * time.Second):
+		close(blockedSource.release)
+		t.Fatal("second field binding was serialized behind the first field")
+	}
+	select {
+	case <-fastSource.entered:
+	case <-time.After(5 * time.Second):
+		close(blockedSource.release)
+		t.Fatal("second Host SubscribeEvent was not entered")
+	}
+
+	disposeErr := ctx.ReleaseObject(sink)
+	if !errors.Is(disposeErr, ErrClassInstanceDisposalInProgress) {
+		close(blockedSource.release)
+		t.Fatalf("ReleaseObject while first field remains in Subscribe = %v, want ErrClassInstanceDisposalInProgress", disposeErr)
+	}
+
+	close(blockedSource.release)
+	select {
+	case bindErr := <-firstDone:
+		if bindErr != nil {
+			t.Fatalf("first field binding after Subscribe resumed: %v", bindErr)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first field binding did not finish after Subscribe resumed")
+	}
+
+	if subscriptions, unsubscriptions := blockedSource.counts(); subscriptions != 1 || unsubscriptions != 0 {
+		t.Fatalf("first source counts before disposal = %d/%d, want 1/0", subscriptions, unsubscriptions)
+	}
+	if subscriptions, unsubscriptions := fastSource.counts(); subscriptions != 1 || unsubscriptions != 0 {
+		t.Fatalf("second source counts before disposal = %d/%d, want 1/0", subscriptions, unsubscriptions)
+	}
+
+	if err := ctx.ReleaseObject(sink); err != nil {
+		t.Fatalf("retry ReleaseObject after both bindings completed: %v", err)
+	}
+	if subscriptions, unsubscriptions := blockedSource.counts(); subscriptions != 1 || unsubscriptions != 1 {
+		t.Fatalf("first source counts after disposal = %d/%d, want 1/1", subscriptions, unsubscriptions)
+	}
+	if subscriptions, unsubscriptions := fastSource.counts(); subscriptions != 1 || unsubscriptions != 1 {
+		t.Fatalf("second source counts after disposal = %d/%d, want 1/1", subscriptions, unsubscriptions)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
