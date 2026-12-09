@@ -667,7 +667,9 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					return runtime.Variant{}, updated, fmt.Errorf("read ByVal argument %s: %w", parameter.Name, err)
 				}
 			}
-			projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Value: value})
+			// Host Read callbacks may return mutable Variant payloads backed by adapter-owned storage.
+			// ByVal transfers a value snapshot into the VBA frame, never the adapter's backing data.
+			projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Value: value.Clone()})
 			continue
 		}
 		if input.Reference == nil {
