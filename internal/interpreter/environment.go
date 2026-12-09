@@ -251,10 +251,37 @@ func (v *variable) currentDispatchSnapshot() (runtime.Variant, uint64, error) {
 	return value, revision, nil
 }
 
+// acquireOwnerLease makes direct cell access obey the lifetime of the
+// Environment that owns the storage. Most callers already hold an Environment
+// lease; the nested read lease is intentional because internal ByRef paths can
+// retain a cell pointer and call currentValue/assignValue directly.
+func (v *variable) acquireOwnerLease() (func(), error) {
+	if v == nil {
+		return nil, ErrUnknownVariable
+	}
+	owner := v.ownerEnvironment
+	if owner == nil {
+		return func() {}, nil
+	}
+	if !owner.dispatchMu.TryRLock() {
+		return nil, ErrEnvironmentClosing
+	}
+	if owner.closed || owner.closing {
+		owner.dispatchMu.RUnlock()
+		return nil, ErrEnvironmentClosed
+	}
+	return owner.dispatchMu.RUnlock, nil
+}
+
 func (v *variable) currentValue() (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
+	releaseOwner, err := v.acquireOwnerLease()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer releaseOwner()
 	if !v.accessMu.TryRLock() {
 		return runtime.Variant{}, ErrVariableBusy
 	}
@@ -376,6 +403,11 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	if v == nil {
 		return ErrUnknownVariable
 	}
+	releaseOwner, err := v.acquireOwnerLease()
+	if err != nil {
+		return err
+	}
+	defer releaseOwner()
 	if !v.accessMu.TryLock() {
 		return ErrVariableBusy
 	}
