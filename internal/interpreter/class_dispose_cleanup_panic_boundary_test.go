@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -90,19 +91,23 @@ func TestReleaseObjectContainsCleanupPanicAndAllowsRetry(t *testing.T) {
 }
 
 
-type directDisposeErrorPanicObject struct {
+type directDisposeErrorPanicState struct {
 	cause error
 	attempts int
 }
 
+type directDisposeErrorPanicObject struct {
+	state *directDisposeErrorPanicState
+}
+
 func (o *directDisposeErrorPanicObject) CloneAutomationObjectReference() (runtime.Object, error) {
-	return &directDisposeErrorPanicObject{cause: o.cause}, nil
+	return &directDisposeErrorPanicObject{state: o.state}, nil
 }
 
 func (o *directDisposeErrorPanicObject) Close() error {
-	o.attempts++
-	if o.attempts == 1 {
-		panic(o.cause)
+	o.state.attempts++
+	if o.state.attempts == 1 {
+		panic(o.state.cause)
 	}
 	return nil
 }
@@ -110,7 +115,8 @@ func (o *directDisposeErrorPanicObject) Close() error {
 func TestReleaseObjectCleanupPanicPreservesErrorCauseAndRetry(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	cause := errors.New("underlying object cleanup panic")
-	object := &directDisposeErrorPanicObject{cause: cause}
+	state := &directDisposeErrorPanicState{cause: cause}
+	object := &directDisposeErrorPanicObject{state: state}
 	fields := NewChildEnvironment(ctx.projectEnvironment())
 	if err := fields.Declare("resource", runtime.ObjectValue(object), false); err != nil {
 		t.Fatalf("declare resource: %v", err)
@@ -138,8 +144,8 @@ func TestReleaseObjectCleanupPanicPreservesErrorCauseAndRetry(t *testing.T) {
 	if !errors.As(firstErr, &panicErr) {
 		t.Fatalf("first ReleaseObject error = %T, want InterpreterCallbackPanicError", firstErr)
 	}
-	if object.attempts != 1 {
-		t.Fatalf("cleanup attempts after panic = %d, want 1", object.attempts)
+	if state.attempts != 1 {
+		t.Fatalf("cleanup attempts after panic = %d, want 1", state.attempts)
 	}
 	if instance.isDisposed() {
 		t.Fatal("instance marked disposed after cleanup panic")
@@ -148,8 +154,8 @@ func TestReleaseObjectCleanupPanicPreservesErrorCauseAndRetry(t *testing.T) {
 	if err := ctx.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
 		t.Fatalf("ReleaseObject retry: %v", err)
 	}
-	if object.attempts != 2 {
-		t.Fatalf("cleanup attempts after retry = %d, want 2", object.attempts)
+	if state.attempts != 2 {
+		t.Fatalf("cleanup attempts after retry = %d, want 2", state.attempts)
 	}
 	if !instance.isDisposed() {
 		t.Fatal("instance not disposed after successful cleanup retry")
@@ -169,17 +175,21 @@ func (directDisposePanickingErrorPayload) Error() string {
 	panic("panic payload Error method panicked")
 }
 
-type directDisposeFormatterPanicObject struct {
+type directDisposeFormatterPanicState struct {
 	attempts int
 }
 
+type directDisposeFormatterPanicObject struct {
+	state *directDisposeFormatterPanicState
+}
+
 func (o *directDisposeFormatterPanicObject) CloneAutomationObjectReference() (runtime.Object, error) {
-	return &directDisposeFormatterPanicObject{attempts: o.attempts}, nil
+	return &directDisposeFormatterPanicObject{state: o.state}, nil
 }
 
 func (o *directDisposeFormatterPanicObject) Close() error {
-	o.attempts++
-	if o.attempts == 1 {
+	o.state.attempts++
+	if o.state.attempts == 1 {
 		panic(directDisposePanickingErrorPayload{})
 	}
 	return nil
@@ -187,7 +197,7 @@ func (o *directDisposeFormatterPanicObject) Close() error {
 
 func TestReleaseObjectCleanupPanicWithHostileFormatterRemainsRetryable(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	object := &directDisposeFormatterPanicObject{}
+	object := &directDisposeFormatterPanicObject{state: &directDisposeFormatterPanicState{}}
 	fields := NewChildEnvironment(ctx.projectEnvironment())
 	if err := fields.Declare("resource", runtime.ObjectValue(object), false); err != nil {
 		t.Fatalf("declare resource: %v", err)
