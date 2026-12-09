@@ -3643,3 +3643,7 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `86ce02a75eea947d51bca8ee0ea6a06ecbe0e9c8`.
 - No runtime code changed. Local Go execution is unavailable in this session; CI verification is required.
 - Token registration audit: tracking helpers currently retain queue ownership if registry registration fails, but several helper APIs do not expose that registration error to callers. This is a queue-ownership fallback, not proof that diagnostic dependency tracking remains complete. Next: add an explicit registry-exhaustion regression at the helper boundary and decide how to expose degraded-tracking diagnostics without making resource ownership dependent on diagnostic token allocation.
+
+
+- Follow-up token-allocation boundary test: `TestVariantQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted` forces the registry into sticky ID exhaustion, confirms `trackVariantCleanup` retains a queue-owned entry without a token, verifies that the untracked queue entry still blocks the dependent Procedure Frame phase, and confirms Close releases it safely. Test commit: `e9ebef4ed5d79b9789748b7bd68d59659d8e84ea`.
+- This confirms the queue fallback for the Variant owner specifically; it does not yet establish equivalent behavior for every cleanup owner or provide a public degraded-tracking diagnostic.
