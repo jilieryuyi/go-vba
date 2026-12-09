@@ -33,3 +33,7 @@ A second test, `TestEnvironmentAttachToParentRejectsReparentingAndExpiredParents
 - Attaching to a fully closed parent returns `ErrEnvironmentParentClosed` without mutating the detached frame, which remains independently closable.
 
 These checks cover both successful attachment and the two important rejected-attachment paths.
+
+## CI observation for follow-up test commit
+
+The follow-up test commit `f96a9dad8d67a4619565b19a56388f3959de63a0` produced workflow run `48251196097` (Go, run 18595). Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` reported failure. The Jobs API exposed neither step details nor log URLs, so the cause is not diagnosable from the available run metadata. The implementation and tests remain unverified until actionable CI logs or a local Go 1.23 run are available.
