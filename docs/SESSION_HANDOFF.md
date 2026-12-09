@@ -1,3 +1,12 @@
+## 2026-12-10 — Environment-owned Class interface view integration
+
+- Added `TestEnvironmentStoredClassInterfaceViewOwnsConcreteInstance` to `internal/interpreter/class_interface_identity_projection_test.go`.
+- The regression crosses the actual Environment storage boundary: construct a VBA Class, project it to a typed interface view, store that view in a fresh Environment, release the construction reference, and assert the concrete Class remains alive until Environment.Close releases its owner-scoped lease.
+- The test also checks the Environment owner token transitions from one active lease to closed/drained after successful cleanup.
+- Commit: `5cefcb8`.
+- This is integration coverage for the existing owner-aware clone path; no production implementation changed in this batch. Tests have not been executed locally and CI has not yet been inspected for this commit.
+- Next: cover interface-valued Property Get / method return handoff into a different Environment, then add failure-path assertions proving a failed Environment publication rolls back the acquired Class lease without replacing the previous value. Keep cross-project post-owner-Context-Close policy unchanged until its dedicated ownership anchor design is implemented.
+
 ## 2026-12-10 — Interface projection owner-token identity coverage
 
 - Extended `environment_owner_token_test.go`: the external interface projection test now records and asserts the exact receiving `*runtime.ObjectReferenceOwnerToken` pointer forwarded to the wrapped Host object.
