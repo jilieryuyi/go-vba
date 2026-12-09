@@ -411,8 +411,11 @@ func (c *EvaluationContext) sharedProxyRevision(identity any) *atomic.Uint64 {
 	}
 	c.proxyRevisionMu.Lock()
 	defer c.proxyRevisionMu.Unlock()
+	// A nil registry is the terminal sentinel installed by successful
+	// Close. Do not lazily recreate it: a caller may have passed ensureOpen
+	// just before Close began and then acquired this mutex after teardown.
 	if c.proxyRevisions == nil {
-		c.proxyRevisions = make(map[any]*atomic.Uint64)
+		return nil
 	}
 	if revision := c.proxyRevisions[identity]; revision != nil {
 		return revision
