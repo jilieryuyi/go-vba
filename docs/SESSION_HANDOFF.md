@@ -4921,3 +4921,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Next: inspect CI. If these diagnostic assertions hold, test reentrant Release callbacks that append fresh cleanup while an older batch is detached, including FIFO retry order and no loss of newly appended work.
 
 - Diagnostic accounting correction: before Close the owner token must report **two** outstanding leases (the retained failed old-value lease plus the currently stored replacement lease), not one. The regression now asserts 2 before teardown and 0 afterward. Corrected test commit: `f2bb9558`; status correction: `415c838e`.
+
+## 2026-12-10 — reentrant variable cleanup registration
+
+- Added a focused regression with a synthetic Host object-reference lease whose Release callback appends a fresh owned Variant to the same variable's pending cleanup queue.
+- The first detached batch must finish without consuming or overwriting that new obligation. Diagnostics must show one queued item and zero in-flight items; the owner token must show one outstanding lease.
+- A second retry must release the fresh obligation exactly once and return the queue/in-flight/outstanding counts to zero.
+- Test commit: `543e9bda`; status commit: `50313784`.
+- Next: extend this to mixed batches where an older obligation fails while a callback registers newer work; assert failed older entries remain ahead of new entries in retry storage and that reverse-release order remains deterministic.
