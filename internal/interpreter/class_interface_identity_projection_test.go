@@ -286,6 +286,7 @@ func TestInterfaceObjectReturnsCanBeOwnedByAnotherEnvironment(t *testing.T) {
 		Declarations: []ast.Declaration{
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child", ReturnType: childType},
 			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Fetch", ReturnType: childType},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child", Parameters: []*ast.Parameter{{Name: "value", Type: childType, Passing: ast.ByVal}}},
 		},
 	}
 	holderClass := &ast.Module{
