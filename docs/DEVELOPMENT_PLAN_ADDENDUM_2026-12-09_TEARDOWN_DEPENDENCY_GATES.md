@@ -180,5 +180,6 @@ Date: 2026-12-09
 - [x] 父级 `Environment.Close()` 在发布关闭状态前检查所有直接子边；任何子 Environment 尚未成功完成清理时，父级拒绝关闭并返回 `ErrEnvironmentCleanupPending`。
 - [x] 子 Environment 只有在全部变量、Clone rollback 与 LValue 清理均成功后才发布 `closeComplete`，并从父级边集合中解除登记。
 - [x] 增加直接调用 Environment API 的回归测试，覆盖子级首次 Release 失败、父级多次拒绝、子级重试成功及父级最终关闭。
-- [ ] 增加多层与 sibling 分支测试、并发创建/关闭测试及 race 验证。
+- [x] 增加多层孙子节点与 sibling 独立分支测试，验证未完成分支阻止祖先而不阻止独立 sibling 完成。
+- [ ] 增加并发创建/关闭测试及 race 验证。
 - [ ] 在依赖边覆盖充分后，逐步移除 Context.Close 中重复的手工祖先阻断逻辑。
