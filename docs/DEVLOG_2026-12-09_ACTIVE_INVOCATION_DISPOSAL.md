@@ -19,3 +19,8 @@ This is a non-blocking disposal barrier: disposal does not wait for an in-flight
 ## Validation
 
 The source, tests, and docs are committed. They have not been executed in this environment. GitHub Actions continues to fail before runner allocation (`runner_id=0`, no steps), so no passing `go test ./...` or `go test -race ./...` result is claimed.
+
+
+## Follow-up review — narrow Class_Terminate admission
+
+A review found that allowing any invocation whenever the instance-wide `terminating` flag was set could admit an unrelated external call during the Class_Terminate window. The bypass is now an explicit per-call permit passed only by the disposal path into `invokeBoundWithTerminationPermit`. Ordinary invocations remain rejected while disposal is active, even while `Class_Terminate` is running. The regression test now asserts both sides of this boundary.
