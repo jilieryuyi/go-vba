@@ -7466,3 +7466,13 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [ ] Run focused cleanup dependency tests and `go test -race`.
 - [ ] Obtain actionable Go 1.23 Linux/Windows results for `gofmt`, `go test ./...`, and `go vet ./...`.
 - [ ] Audit other cleanup/error formatting panic boundaries for deferred handlers that fail to call `recover()`.
+
+
+## 2026-12-09 — Host lease diagnostic panic containment
+
+- [x] Snapshot Host lease release errors through a panic-safe formatter before retaining them in cleanup diagnostics.
+- [x] Preserve the original Host error for `errors.Is` / `errors.As` through an explicit unwrap chain.
+- [x] Make acquisition/release panic error rendering safe when panic values implement a panicking `String()`.
+- [x] Add regressions for returned errors with panicking `Error()`, panic values with panicking `String()`, and sentinel discoverability.
+- [ ] Run focused Host lease tests and `go test -race`.
+- [ ] Obtain readable Go 1.23 Linux/Windows results for `gofmt`, `go test ./...`, and `go vet ./...`.
