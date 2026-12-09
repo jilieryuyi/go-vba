@@ -11,7 +11,8 @@ Date: 2026-12-09
 - [ ] Run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 - [ ] Verify Linux and Windows Actions with actual job steps and logs.
 - [x] Add a failure-path regression where the callback enqueues a new task and then returns an error; verify both tasks retain their independent states.
-- [ ] Add a panic-path regression where the callback enqueues a new task and then panics; verify panic propagation, cleanup, and queue retention.
+- [x] Add a panic-path regression where the callback enqueues a new task and then panics; verify panic propagation and queue retention.
+- [ ] Define and test post-panic recovery state normalization so the interrupted task can be safely retried without remaining stuck InProgress.
 
 ## Acceptance criteria
 
