@@ -366,6 +366,9 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 					return callbackErr
 				})
 			}
+			if err == nil && unsubscribe == nil {
+				err = errors.New("event source returned a nil unsubscribe function")
+			}
 			if err != nil {
 				return rollbackAndReturn(fmt.Errorf("WithEvents %s.%s: %w", fieldName, eventName, err), nextUnsubs)
 			}
