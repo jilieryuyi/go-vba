@@ -1,3 +1,12 @@
+## 2026-12-10 — Cross-project Class object ownership boundary
+
+- Recorded the unresolved distinction between Context-internal Variant/Environment ownership and externally retained Class references.
+- The existing interface/Host wrapper leases preserve ownership at projection boundaries, but do not make a Class instance independently executable after its declaring EvaluationContext closes.
+- Added a staged handoff covering ownership-edge inventory, explicit external-owner contract, linearizable teardown/release transitions, retryable cleanup, and cross-project/race regression coverage.
+- No speculative change was made to generic Class reference counting or Context.Close disposal policy.
+- Latest observed push workflow for `9c75911` (`48411857828`) reports both Go 1.23 jobs failed with `steps=null` and `logs_url=null`; no source-level test failure can be diagnosed from that run. No local Go test result is claimed.
+- Next implementation gate: inventory the concrete retain/release call sites and select/document the post-owner-Close policy before introducing a separate external ownership token.
+
 ## 2026-12-10 — External Automation clone concurrent-close coverage
 
 - Added `TestExternalInterfaceCloneLeaseSerializesConcurrentClose`: the first Close blocks inside Host cleanup while a second goroutine attempts to close the same lease; the second call must not complete until the first finishes, and the Host clone's Close callback must execute exactly once.
