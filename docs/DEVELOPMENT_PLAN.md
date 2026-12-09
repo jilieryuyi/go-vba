@@ -1,3 +1,11 @@
+## 2026-12-10 — Variable-cell concurrency
+
+- [x] Add per-cell non-blocking read/write serialization.
+- [x] Add read-versus-write callback regression tests.
+- [ ] Register cross-Environment ByRef aliases as lifetime dependencies of the owning Environment.
+- [ ] Audit all direct cell metadata and cleanup-queue accesses for lock coverage.
+- [ ] Run Go 1.23 tests, race detector, and vet once CI runner dispatch is available.
+
 ## Follow-up correction — serialize declaration mutations
 
 The declaration APIs mutate shared `values`/`order` maps or declaration metadata. A shared read lease would protect them from Close but would still permit two concurrent declarations to mutate the same map. The five mutating declaration APIs therefore use an exclusive non-blocking dispatch lease (`TryLock`), matching `BindReference`; `IsDeclaredVariant` remains a read lease. This serializes declaration mutations against each other and against Get/Assign/Close, while preserving the non-blocking reentrancy behavior.
