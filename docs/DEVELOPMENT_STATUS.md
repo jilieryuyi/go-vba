@@ -19487,3 +19487,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestConcurrentTemporaryArgumentCleanupQueueRetentionIsDeduplicated`, which concurrently retains shared temporary-cell identities and checks uniqueness.
 - Runtime fix commit: `c853fefd866fa75ea557fafa2c1e74837515db54`; queue merge hardening: `2851557a282206112dc62d72d25c5239457eca87`; regression test: `045cb17467cd27df8d8d896059b5eb951ad256e0`.
 - No local Go test or race-detector run was available. CI status is pending inspection; do not treat this change as verified until the workflow logs or a local run confirm it.
+
+
+- CI follow-up for the temporary-argument queue regression: Run `48295788480` completed with both Go 1.23 jobs marked failed (Windows Native Automation and Test). Job metadata again contained no steps or log URLs, and the combined commit status contained no status entries. The failure cannot be attributed to compilation or the new test without runner logs; local tests and `-race` remain unexecuted.
