@@ -75,6 +75,16 @@ The first Close must retain the instance in the context registry, leave the cont
 
 Validation is pending; this regression has not yet been executed with Go, race detection, vet, or CI. The test is intended to establish the combined lifecycle contract before changing production synchronization.
 
+## Cross-instance Class_Terminate release with WithEvents retry
+
+Added `TestEvaluationContextCloseRetriesCrossInstanceWithEventsCleanupWithoutReplayingTerminate` in commit `f450cb76`.
+
+The test creates a target instance followed by an owner instance. During context teardown, the owner's one-shot `Class_Terminate` explicitly releases the target. The target's own `Class_Terminate` runs once, but its first WithEvents unsubscribe fails. The context's already-captured teardown snapshot subsequently reaches the target and retries the retained unsubscribe obligation in the same Close pass.
+
+Assertions cover the nested error chain, one invocation of each termination callback and the owner's cross-instance release, exactly two unsubscribe attempts (one failure plus one successful snapshot retry), complete instance unregistration, and a later Close that finishes the context without replaying any callback.
+
+This documents the existing retry behavior rather than changing production code. Go tests, race detection, vet, and CI remain unverified for this commit.
+
 ## Architecture
 
 GoVBA remains a standalone VBA language runtime/interpreter. Office object-model integration remains behind Host Adapters and will later connect to the user's existing Go Office kernel.
