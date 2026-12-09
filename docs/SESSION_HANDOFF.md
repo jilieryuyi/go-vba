@@ -1,3 +1,10 @@
+## 2026-12-10 — Latest main CI and local validation availability
+
+- Checked the newest push workflow `48434490856` for main commit `d9a3624`. Both Linux Test and Windows native Automation jobs failed in 2–3 seconds with `runner_id: 0`, empty runner names, and `steps: []`. This repeats the pre-runner failure pattern across subsequent documentation-only commits.
+- Inspected `.github/workflows/ci.yml`: the Linux job is configured to run gofmt, `go test -count=1 -coverprofile=coverage.out ./...`, `go test -race -count=1 ./...`, and `go vet ./...`; the Windows job runs gofmt, tests, and vet. Both upload diagnostics even on failure. Since no steps ran, this configuration did not execute and no diagnostic artifacts can be expected.
+- The current tool runtime has no checkout of `go-vba`; therefore local Go 1.23 tests cannot honestly be reported. Do not add a code-only change or claim verification based on these failed runner-start attempts.
+- Resume runtime development only after either (a) Actions allocates real runners and job steps execute, or (b) a complete repository checkout with Go 1.23 is available for local validation. Then inspect formatting/tests before extending composite Assign rollback coverage.
+
 ## 2026-12-10 — CI runner retry result
 
 - Rerun attempt 2 for workflow `48434123284` also completed as failure. Both jobs again have `runner_id: 0`, no runner name, and `steps: []`; no repository workflow command was executed.
