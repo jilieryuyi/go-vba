@@ -384,3 +384,42 @@ func TestCloneOwnedObjectReferencesForPropagatesOneOwnerAcrossNestedVariantTree(
 		t.Fatalf("token status after nested release = (closed %v, active %d), want (false, 0)", closed, active)
 	}
 }
+
+func TestNestedCloneRollsBackEarlierLeasesWhenOwnerAdmissionCloses(t *testing.T) {
+	firstState := &ownerTokenTestState{}
+	firstOwner := &ownerTokenTestOwner{state: firstState}
+	secondOwner := &blockingOwnerTokenTestOwner{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	token := NewObjectReferenceOwnerToken()
+	value := Array([]Variant{
+		ObjectValue(firstOwner),
+		Array([]Variant{ObjectValue(secondOwner)}),
+	})
+
+	result := make(chan error, 1)
+	go func() {
+		_, err := CloneOwnedObjectReferencesFor(value, token)
+		result <- err
+	}()
+
+	<-secondOwner.entered
+	if pending := token.CloseAdmission(); pending != 2 {
+		t.Fatalf("CloseAdmission during second nested retain = %d, want 2 (one acquired lease and one in-flight reservation)", pending)
+	}
+	close(secondOwner.resume)
+
+	if err := <-result; !errors.Is(err, ErrObjectReferenceOwnerClosed) {
+		t.Fatalf("nested clone error = %v, want ErrObjectReferenceOwnerClosed", err)
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("token status after nested rollback = (closed %v, active %d), want (true, 0)", closed, active)
+	}
+	if firstState.closes != 1 {
+		t.Fatalf("earlier nested lease close calls = %d, want 1", firstState.closes)
+	}
+	if secondOwner.closes != 1 {
+		t.Fatalf("rejected in-flight lease close calls = %d, want 1", secondOwner.closes)
+	}
+}
