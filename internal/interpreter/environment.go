@@ -717,6 +717,9 @@ func (e *Environment) DeclareVariant(name string, initial runtime.Variant, const
 // DeclareFixedLengthString marks a String variable as fixed-width. Assignment
 // converts to String, truncates by UTF-16 code units, and pads with spaces.
 func (e *Environment) DeclareFixedLengthString(name string, length int) error {
+	if e != nil && e.parentErr != nil {
+		return e.parentErr
+	}
 	if e == nil || length < 1 || length > 1<<20 {
 		return ErrInvalidAssignment
 	}
@@ -805,6 +808,9 @@ func (e *Environment) findVariable(name string) (*variable, error) {
 	if e == nil {
 		return nil, ErrUnknownVariable
 	}
+	if e.parentErr != nil {
+		return nil, e.parentErr
+	}
 	if item, ok := e.values[normalizeIdentifier(name)]; ok {
 		return item, nil
 	}
@@ -815,6 +821,9 @@ func (e *Environment) findVariable(name string) (*variable, error) {
 }
 
 func (e *Environment) BindReference(name string, target *variable) error {
+	if e != nil && e.parentErr != nil {
+		return e.parentErr
+	}
 	if e == nil || target == nil || normalizeIdentifier(name) == "" {
 		return ErrInvalidAssignment
 	}
@@ -861,6 +870,9 @@ func (e *Environment) localCell(name string) (*variable, error) {
 	if e == nil {
 		return nil, ErrUnknownVariable
 	}
+	if e.parentErr != nil {
+		return nil, e.parentErr
+	}
 	if e.closed || e.closing {
 		return nil, ErrEnvironmentClosed
 	}
@@ -873,6 +885,7 @@ func (e *Environment) localCell(name string) (*variable, error) {
 
 func (e *Environment) Get(name string) (runtime.Variant, error) {
 	if e == nil { return runtime.Variant{}, ErrUnknownVariable }
+	if e.parentErr != nil { return runtime.Variant{}, e.parentErr }
 	if e.closed { return runtime.Variant{}, ErrEnvironmentClosed }
 	item, ok := e.values[normalizeIdentifier(name)]
 	if !ok {
@@ -886,6 +899,7 @@ func (e *Environment) Get(name string) (runtime.Variant, error) {
 
 func (e *Environment) Assign(name string, value runtime.Variant, kind ast.AssignmentKind) error {
 	if e == nil { return ErrUnknownVariable }
+	if e.parentErr != nil { return e.parentErr }
 	if e.closed { return ErrEnvironmentClosed }
 	item, ok := e.values[normalizeIdentifier(name)]
 	if !ok {
