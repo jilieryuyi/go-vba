@@ -1,3 +1,14 @@
+## P10 Host argument preflight regressions (2026-12-09)
+
+- Added `internal/interpreter/host_procedure_byval_preflight_test.go`.
+- ByVal reference rejection is asserted to occur before adapter identity, lease, or Read callbacks; returned ByVal value snapshot is checked unchanged.
+- Typed-nil ByRef reference rejection is covered before optional capability negotiation.
+- Commits: test `78872227`; status addendum `4fca5c4d`.
+- Tests are committed but not executed in a Go runner; do not claim they pass.
+- Next: add ParamArray reference rejection coverage once the exact AST ParamArray representation is confirmed from the parser/semantic declarations; then exercise multi-argument preflight with a ByVal reference following a valid ByRef argument to ensure no earlier ByRef identity callback fires before the full signature is rejected.
+
+---
+
 ## P10 Host ByVal argument boundary — value-only staging (2026-12-09)
 
 - Latest code commits: `3aa18ce8` passes Host ByVal arguments as values; `cccfe647` removes the fallback that read `ArgumentReference` during ByVal/ParamArray staging; `bc1e76d` aligns regression fixtures with the value-only contract; `bfbe3846` records the handoff.
