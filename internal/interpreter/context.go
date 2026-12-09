@@ -1545,7 +1545,7 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 	if _, exists := environment.values[key]; exists {
 		return fmt.Errorf("%w: %s", ErrDuplicateVariable, declaration.Name)
 	}
-	cell := &variable{
+	cell := c.attachProxyRevision(&variable{
 		name:                   declaration.Name,
 		value:                  runtime.Nothing(),
 		declaredObjectType:     declaration.Type.Name,
@@ -1573,7 +1573,7 @@ func (c *EvaluationContext) declareAsNew(environment *Environment, declaration *
 			return fmt.Errorf("%w: Set requires an object reference or Nothing", ErrInvalidAssignment)
 		}
 		return cell.replaceOwnedValue(value)
-	}
+	})
 	environment.values[key] = cell
 	environment.order = append(environment.order, cell)
 	return nil
