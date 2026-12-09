@@ -19724,3 +19724,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Asserts one Lease acquire/release, one snapshot/CAS, zero legacy writes, preservation of the external Host version and exact external object instances, and continued validation of the declared object/project identity metadata.
 - Commit: `1e2e6b6b` (regression test); documentation addendum follows.
 - Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Class Host typed object-array element ByRef validation
+
+- Added `internal/interpreter/class_host_typed_object_array_element_byref_test.go` with `TestClassHostTypedObjectArrayElementByRefRejectsWrongClassWithoutCommit`.
+- The Host-owned `Customer()` array enters a Class procedure through two aliases; an element is forwarded through a nested ByRef call that attempts to assign an incompatible `WrongCustomer`.
+- Asserts `ErrObjectTypeMismatch`, one Lease acquire/release, one shared snapshot, zero CAS/legacy writes, unchanged Host version, and preservation of the original object instance and array metadata.
+- Commits: `cfbd3ebb` (initial regression); `74b24634` (corrected dual-alias invocation); documentation addendum follows.
+- Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
