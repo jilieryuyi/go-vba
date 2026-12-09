@@ -7873,3 +7873,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add regression coverage for typed-nil class instances.
 - [ ] Audit every public HostObject dispatch entry for Context operation admission and teardown behavior.
 - [ ] Validate focused/full tests, race detector, vet, and Windows Automation on runners that emit actionable logs.
+
+
+## 2026-12-10 — Typed interface HostObject admission
+- [x] Acquire the concrete ClassInstance invocation lease across every public HostObject method exposed by classInterfaceView.
+- [x] Preserve argument snapshots and return shapes when admission is rejected during Context teardown.
+- [x] Add table-driven regression coverage for all typed-interface HostObject entry points after Context close admission is sealed.
+- [ ] Validate focused/full tests, race detector, vet, and Windows Automation with actionable runner logs.
