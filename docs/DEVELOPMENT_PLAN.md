@@ -7441,3 +7441,19 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Reject ByRef alias binding when the target cell's declaring Environment has expired, and reject mutation of a closing/closed alias Environment.
 - [x] Verify ByRef binding fails promptly when the destination scope has an active dispatch lease or the target owner is in exclusive teardown.
 - [x] Close class-instance procedure Static child Environments before the parent field Environment; make Static teardown ordering deterministic and cover single-pass disposal.
+
+
+## 2026-12-09 — P11 Host ByRef alias publication and recovery conformance
+
+The current implementation has staged alias snapshots, identity-based grouping, Host recovery leases, retained compensation, and a public retry capability. These pieces are individually covered, but the remaining acceptance gap is end-to-end conformance through a real class Host invocation when multiple VBA ByRef parameters address the same Host storage.
+
+- [ ] Add an invocation-level regression that passes two ByRef parameters backed by distinct wrappers with one shared storage identity.
+- [ ] Assert exactly one Host snapshot/read and one forward publication for the shared location; the second parameter must observe the first parameter's staged write before commit.
+- [ ] Inject a later publication failure and a failed compensation; assert exactly one recovery obligation is retained for the shared storage identity, not one per alias.
+- [ ] Retry compensation through the public `HostByRefRecoveryManager` capability and assert the original Host value is restored exactly once and the recovery queue drains.
+- [ ] Assert both the primary publication error and compensation error remain discoverable with `errors.Is` / `errors.As`.
+- [ ] Assert all alias cells retain consistent values and revisions after success, failure, and retry; no stale staged snapshot may be published after its EvaluationContext closes.
+- [ ] Run the focused interpreter regression under `go test -race`, then run `gofmt`, `go test ./...`, and `go vet ./...` on Go 1.23 Linux and Windows runners with readable job steps.
+
+Validation boundary: recent Actions failures have exposed no runner steps or actionable logs. Until a runner executes these checks successfully, this workstream remains implemented-but-unverified; no atomicity or race-safety claim is made for arbitrary Host adapters.
+
