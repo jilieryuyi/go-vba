@@ -16,6 +16,7 @@ type classHostPartialAcquireLeaseReference struct {
 	identity       string
 	value          runtime.Variant
 	context        *EvaluationContext
+	closeErr       error
 	onAcquire      func()
 	acquireErr     error
 	releaseErr     error
