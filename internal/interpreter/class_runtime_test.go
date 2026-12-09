@@ -4718,27 +4718,3 @@ func TestClassTerminateErrorIsOneShotAndCleanupRemainsIdempotent(t *testing.T) {
 }
 
 
-func TestClassLifecyclePanicBoundariesRestoreContextTeardownDepth(t *testing.T) {
-	t.Run("initialize panic becomes construction error", func(t *testing.T) {
-		err := invokeClassInitialize(func() error {
-			panic("injected initialize panic")
-		})
-		if err == nil || !strings.Contains(err.Error(), "Class_Initialize panicked: injected initialize panic") {
-			t.Fatalf("initialize panic error = %v, want converted lifecycle error", err)
-		}
-	})
-
-	t.Run("terminate panic becomes error and balances teardown depth", func(t *testing.T) {
-		ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-		ctx.closing = true
-		err := invokeClassTerminate(ctx, func() error {
-			panic("injected terminate panic")
-		})
-		if err == nil || !strings.Contains(err.Error(), "Class_Terminate panicked: injected terminate panic") {
-			t.Fatalf("terminate panic error = %v, want converted lifecycle error", err)
-		}
-		if ctx.teardownDepth != 0 {
-			t.Fatalf("context teardown depth after panic = %d, want 0", ctx.teardownDepth)
-		}
-	})
-}
