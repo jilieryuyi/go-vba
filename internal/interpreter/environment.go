@@ -557,32 +557,49 @@ func NewEnvironment() *Environment {
 }
 
 // NewChildEnvironment creates an isolated local scope that resolves names
-// through parent scopes without declaring new names in them.
-// NewChildEnvironment creates an isolated local scope. If parent teardown has
-// already started, the returned child is expired and declarations report
-// ErrEnvironmentParentClosed; the constructor remains non-error-returning for
-// compatibility with existing frame creation paths.
+// through parent scopes without declaring new names in them. It preserves the
+// historical non-error-returning API; callers that need to handle a parent
+// teardown race explicitly should use NewChildEnvironmentChecked.
 func NewChildEnvironment(parent *Environment) *Environment {
-	child := &Environment{dispatchOrder: nextEnvironmentDispatchOrder.Add(1), values: make(map[string]*variable), parent: parent}
-	if parent != nil {
-		parent.dispatchMu.RLock()
-		if parent.closed || parent.closing {
-			child.parent = nil
-			child.parentErr = ErrEnvironmentParentClosed
-			child.closed = true
-			child.closeComplete.Store(true)
-			parent.dispatchMu.RUnlock()
-			return child
-		}
-		parent.childrenMu.Lock()
-		if parent.children == nil {
-			parent.children = make(map[*Environment]struct{})
-		}
-		parent.children[child] = struct{}{}
-		parent.childrenMu.Unlock()
-		parent.dispatchMu.RUnlock()
+	child, err := NewChildEnvironmentChecked(parent)
+	if err == nil {
+		return child
 	}
-	return child
+	// Preserve the legacy constructor contract while making the failed scope
+	// observably expired to every declaration and Close operation.
+	return &Environment{
+		dispatchOrder: nextEnvironmentDispatchOrder.Add(1),
+		values:        make(map[string]*variable),
+		parentErr:     err,
+		closed:        true,
+		closeComplete: atomic.Bool{},
+	}
+}
+
+// NewChildEnvironmentChecked creates and registers a child scope atomically
+// with respect to parent teardown. Unlike NewChildEnvironment, it reports a
+// closed/closing parent directly and returns no partially initialized scope.
+func NewChildEnvironmentChecked(parent *Environment) (*Environment, error) {
+	child := &Environment{
+		dispatchOrder: nextEnvironmentDispatchOrder.Add(1),
+		values:        make(map[string]*variable),
+		parent:        parent,
+	}
+	if parent == nil {
+		return child, nil
+	}
+	parent.dispatchMu.RLock()
+	defer parent.dispatchMu.RUnlock()
+	if parent.closed || parent.closing {
+		return nil, ErrEnvironmentParentClosed
+	}
+	parent.childrenMu.Lock()
+	if parent.children == nil {
+		parent.children = make(map[*Environment]struct{})
+	}
+	parent.children[child] = struct{}{}
+	parent.childrenMu.Unlock()
+	return child, nil
 }
 
 func normalizeIdentifier(name string) string {
