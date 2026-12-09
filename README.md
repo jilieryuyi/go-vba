@@ -416,3 +416,6 @@ Every implementation task should have an ID from the development plan. A change 
 ## Active ownership workstream
 
 - [Cross-project Class object ownership handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-10_CROSS_PROJECT_CLASS_OWNERSHIP.md) | Separate Context-internal ownership from externally retained Class references; define Context.Close policy before changing disposal semantics.
+
+
+- [Class ownership edge inventory](docs/CLASS_OWNERSHIP_EDGE_INVENTORY_2026-12-10.md) | Concrete source-level ownership edges and the owner-aware lease boundary for cross-project Class lifetime.
