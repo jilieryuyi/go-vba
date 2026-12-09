@@ -75,3 +75,13 @@ For each implementation batch:
 ## Scope guard
 
 Do not add Office document parsing/rendering functionality to GoVBA. The project implements the VBA language runtime and a host adapter boundary; the user's existing Go Office kernel remains the future host integration target.
+
+
+## Latest continuation — 2026-12-09
+
+Two additional regression areas are now committed:
+
+- `TestEvaluationContextCloseRetainsEnvironmentFailureAndHostLeaseIndependently` covers an Environment-owned object's Close callback registering a Host lease and then either returning an error or panicking. The Host lease itself fails once. The expected three-pass sequence retains both obligations independently and avoids replaying the Environment callback while the Host lease phase is blocked.
+- `TestCleanupDependencyRegistryConcurrentRegistrationPreservesUniqueIDsAndOwnerCounts` exercises 256 concurrent registrations across four owners, verifies unique non-zero IDs and exact owner counts, then concurrently completes every token and checks that both the total ledger and owner index drain.
+
+The next implementation batch should move beyond more queue-specific regressions: inventory every owner constant and its phase boundary, then add a registry-level immutable diagnostic snapshot that includes token IDs and owner identity (not just aggregated counts). Use that snapshot to assert that failed obligations retain the same token identity across owner transfer and retries. Do not add a graph scheduler or remove conservative barriers until the token-to-queue mapping is explicit and covered.
