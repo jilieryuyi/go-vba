@@ -41,3 +41,12 @@ Additional regression coverage:
 - `TestClassDefinitionIdentityLookupSynchronizesWithRegistration`: identity lookups run concurrently with registration and verify the final registry contents.
 
 The test cases are committed but remain unverified until Actions can allocate a runner. The remaining audit must inspect all direct registry reads and writes, especially semantic/project bootstrap and class-instance construction paths, and must not add a registry lock around lifecycle callbacks.
+
+
+## Identity-aware rollback journal
+
+Batch rollback no longer stores only module pointers and reconstructs their owner identities during cleanup. It records an explicit pair of the exact module pointer and project identity for each successful publication. Rollback proceeds in reverse publication order and removes each name/identity index only if it still points to that exact definition (module pointer and owner identity both match).
+
+The late-failure rollback regression now begins with a pre-existing unrelated class. It verifies that the failed batch removes its own earlier publication while preserving the pre-existing class and both indexes, then verifies that the contract can be registered successfully afterward. This protects against future rollback code accidentally deleting unrelated entries.
+
+Validation remains pending because recent Actions runs fail before runner allocation; no test pass is claimed.
