@@ -4127,3 +4127,27 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Go is installed in the current container (`go1.23.2 linux/amd64`), but `git clone https://github.com/jilieryuyi/go-vba.git` failed with DNS resolution error for github.com. Thus the working tree could not be populated and no local Go tests or gofmt were run.
 - GitHub Actions runs (including `48307131547`) complete/fail within seconds with empty steps and no artifacts; diagnostics are not actionable. Do not infer a compile failure or a test failure from these runs.
 - Current source work: split Class Host Lease/Versioned Array capability positive and negative integration tests in `internal/interpreter/class_host_array_cross_capability_alias_test.go`; latest test commit `a1f556f`.
+
+
+## 2026-12-10 — Context.Close concurrent admission stress
+
+- Expanded `internal/interpreter/context_close_concurrent_admission_test.go`:
+  `TestConcurrentContextCloseHasSingleTeardownOwner` now holds the teardown
+  owner inside a Host transaction-cleanup callback while 32 independent
+  goroutines attempt `Close`.
+- Assertions cover one teardown owner, rejection of every contender with
+  `ErrEvaluationContextCloseReentrant`, closing/not-closed publication during
+  cleanup, exactly-once callback execution, completed-state publication, and
+  idempotent Close after completion.
+- Commits: `3bde66f165a9a25c25d9fc97eb2c43af6c1f8e32` (test),
+  `9c28679d49fb9ab6f705cc17d1810f002d7890a3` (devlog),
+  `121b1aafd13e919b926353703d1ac7ea69c0dcba` (README index).
+- No local Go test execution is claimed. The preceding push run for
+  `0d346a25` failed both Linux and Windows jobs with `steps=null` and
+  `logs_url=null`; no actionable source-level diagnostic was available.
+  The new test commit had no workflow run visible at handoff time.
+- Next: run the focused regression with `-race -count=50`, then inspect the
+  Close admission boundary for cleanup producers that could pass a
+  `closeActive` check before a queue is detached. Preserve the documented
+  serialized-lifecycle contract; add a deterministic handoff test before
+  changing synchronization or lock ordering.
