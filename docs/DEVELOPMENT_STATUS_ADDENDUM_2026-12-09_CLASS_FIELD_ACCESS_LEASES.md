@@ -126,3 +126,30 @@ Validation remains pending. The previous Actions rerun was queued, and no
 successful Go or Race test result has been observed. Continue to require
 `gofmt`, `go test ./...`, and `go test -race ./...` before marking this
 batch verified.
+
+
+## Follow-up — Property Let/Set binding admission
+
+The host-facing Property Let/Set preparation path had a lifecycle gap:
+`invokePropertySetter` bound supplied arguments before delegating to
+`invokeBound`. Binding can read caller-owned ByRef references and evaluate
+Optional index defaults, so protecting only the eventual procedure body did
+not cover the complete host call transaction.
+
+`invokePropertySetter` now acquires an outer invocation lease before signature
+validation and argument preparation, and retains it through `invokeBound`
+and its temporary argument-cell cleanup. The procedure body still takes its
+own nested execution lease. This mirrors the outer transaction lease already
+used by named Host procedure dispatch.
+
+A regression test,
+`TestPropertySetterBindingRejectsDisposalAdmission`, verifies that disposal
+winning admission is rejected before setter argument preparation begins.
+
+Commits:
+
+- `634f32cdc76dc9c16187540c19039c9f25e69656` — protect Property Let/Set binding.
+- `c3cba2c8d5b4595866608cca70b74401a135ffc7` — add disposal-admission regression test.
+
+Validation is pending. No local Go toolchain is available here; require
+`gofmt`, `go test ./...`, and `go test -race ./...` on a functioning runner.
