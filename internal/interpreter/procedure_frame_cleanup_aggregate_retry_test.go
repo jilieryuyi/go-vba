@@ -244,3 +244,43 @@ func TestProcedureFrameCleanupDeduplicatesReentrantHandoffDuringClose(t *testing
 			len(ctx.pendingFrameCleanup), len(ctx.frameCleanupRetained))
 	}
 }
+
+func TestVariantCleanupFallsBackAndRetriesWhenTokenRegistryIsExhausted(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	ctx.cleanupDependencies.exhausted = true
+
+	state := &activationAggregateCleanupState{}
+	value := runtime.ObjectValue(&activationAggregateCleanupObject{state: state})
+	entry := ctx.trackVariantCleanup(value)
+	if entry.token != nil {
+		t.Fatal("variant cleanup unexpectedly received a token from an exhausted registry")
+	}
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, entry)
+
+	if err := ctx.Close(); !errors.Is(err, errActivationReleaseTransient) {
+		t.Fatalf("first Close error = %v, want transient Variant release failure", err)
+	}
+	if got := len(ctx.pendingVariantCleanup); got != 1 {
+		t.Fatalf("pending Variant cleanup after failed Close = %d, want 1", got)
+	}
+	if ctx.closed {
+		t.Fatal("context closed while tokenless Variant cleanup remained pending")
+	}
+	if state.attempts != 1 || state.successes != 0 {
+		t.Fatalf("first Variant cleanup attempts/successes = %d/%d, want 1/0", state.attempts, state.successes)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry tokenless Variant cleanup: %v", err)
+	}
+	if got := len(ctx.pendingVariantCleanup); got != 0 {
+		t.Fatalf("pending Variant cleanup after retry = %d, want 0", got)
+	}
+	if !ctx.closed {
+		t.Fatal("context did not close after Variant cleanup succeeded")
+	}
+	if state.attempts != 2 || state.successes != 1 {
+		t.Fatalf("final Variant cleanup attempts/successes = %d/%d, want 2/1", state.attempts, state.successes)
+	}
+}
