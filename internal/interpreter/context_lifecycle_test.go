@@ -185,6 +185,39 @@ func TestEnvironmentParentWaitsForChildCleanupCompletion(t *testing.T) {
 	}
 }
 
+func TestEnvironmentDependencyEdgesCoverNestedAndSiblingScopes(t *testing.T) {
+	root := NewEnvironment()
+	firstChild := NewChildEnvironment(root)
+	secondChild := NewChildEnvironment(root)
+	grandchild := NewChildEnvironment(firstChild)
+
+	if err := firstChild.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first child Close before grandchild = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if err := root.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("root Close with descendants pending = %v, want ErrEnvironmentCleanupPending", err)
+	}
+
+	if err := secondChild.Close(); err != nil {
+		t.Fatalf("independent sibling Close: %v", err)
+	}
+	if secondChild.closeComplete.Load() == false {
+		t.Fatal("independent sibling did not complete")
+	}
+	if err := grandchild.Close(); err != nil {
+		t.Fatalf("grandchild Close: %v", err)
+	}
+	if err := firstChild.Close(); err != nil {
+		t.Fatalf("first child Close after grandchild: %v", err)
+	}
+	if err := root.Close(); err != nil {
+		t.Fatalf("root Close after all descendants: %v", err)
+	}
+	if !root.closeComplete.Load() {
+		t.Fatal("root did not publish completed teardown")
+	}
+}
+
 func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	state := &environmentOwnedObjectState{failNext: 1}
 	root := NewEnvironment()
