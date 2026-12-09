@@ -272,3 +272,104 @@ func TestExternalInterfaceCloneLeaseRestoresRetryabilityAfterNilPanic(t *testing
 		t.Fatalf("Host Close attempts after completion = %d, want 2", state.closes)
 	}
 }
+
+
+type externalInterfaceTokenLeaseState struct {
+	closes int
+}
+
+type externalInterfaceTokenLease struct {
+	state *externalInterfaceTokenLeaseState
+}
+
+func (lease *externalInterfaceTokenLease) Close() error {
+	lease.state.closes++
+	return nil
+}
+
+type tokenAwareExternalInterfaceHost struct {
+	state       *externalInterfaceTokenLeaseState
+	received    *runtime.ObjectReferenceOwnerToken
+	tokenCalls  int
+	legacyCalls int
+}
+
+func (*tokenAwareExternalInterfaceHost) VBATypeName() string { return "TokenAwareExternalInterfaceHost" }
+func (*tokenAwareExternalInterfaceHost) ImplementsVBAType(name string) bool {
+	return name == "ITokenAwareExternalInterfaceHost"
+}
+func (host *tokenAwareExternalInterfaceHost) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	host.legacyCalls++
+	return &externalInterfaceTokenLease{state: host.state}, nil
+}
+func (host *tokenAwareExternalInterfaceHost) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	host.tokenCalls++
+	host.received = owner
+	return &externalInterfaceTokenLease{state: host.state}, nil
+}
+
+type legacyExternalInterfaceOwnerHost struct {
+	state *externalInterfaceTokenLeaseState
+}
+
+func (*legacyExternalInterfaceOwnerHost) VBATypeName() string { return "LegacyExternalInterfaceOwnerHost" }
+func (*legacyExternalInterfaceOwnerHost) ImplementsVBAType(name string) bool {
+	return name == "ILegacyExternalInterfaceOwnerHost"
+}
+func (host *legacyExternalInterfaceOwnerHost) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &externalInterfaceTokenLease{state: host.state}, nil
+}
+
+func TestExternalInterfaceViewForwardsOwnerTokenAndTracksLease(t *testing.T) {
+	state := &externalInterfaceTokenLeaseState{}
+	host := &tokenAwareExternalInterfaceHost{state: state}
+	view := &externalInterfaceView{instance: host, interfaceName: "ITokenAwareExternalInterfaceHost"}
+	token := runtime.NewObjectReferenceOwnerToken()
+
+	cloned, err := runtime.CloneOwnedObjectReferencesFor(runtime.ObjectValue(view), token)
+	if err != nil {
+		t.Fatalf("CloneOwnedObjectReferencesFor projected interface: %v", err)
+	}
+	if host.tokenCalls != 1 || host.legacyCalls != 0 {
+		t.Fatalf("Host retain calls = token %d, legacy %d; want 1/0", host.tokenCalls, host.legacyCalls)
+	}
+	if host.received != token {
+		t.Fatal("projected interface did not forward the receiving owner token")
+	}
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner token status after retain = (closed %v, active %d), want (false, 1)", closed, active)
+	}
+	if err := runtime.CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("CloseOwnedObjectReferences: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("owner token status after release = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host lease Close calls = %d, want 1", state.closes)
+	}
+}
+
+func TestExternalInterfaceViewLegacyOwnerLeaseIsTrackedByReceivingToken(t *testing.T) {
+	state := &externalInterfaceTokenLeaseState{}
+	host := &legacyExternalInterfaceOwnerHost{state: state}
+	view := &externalInterfaceView{instance: host, interfaceName: "ILegacyExternalInterfaceOwnerHost"}
+	token := runtime.NewObjectReferenceOwnerToken()
+
+	cloned, err := runtime.CloneOwnedObjectReferencesFor(runtime.ObjectValue(view), token)
+	if err != nil {
+		t.Fatalf("CloneOwnedObjectReferencesFor legacy projected interface: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner token status after legacy retain = (closed %v, active %d), want (false, 1)", closed, active)
+	}
+	if err := runtime.CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("CloseOwnedObjectReferences legacy lease: %v", err)
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("owner token status after legacy release = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+	if state.closes != 1 {
+		t.Fatalf("legacy Host lease Close calls = %d, want 1", state.closes)
+	}
+}
