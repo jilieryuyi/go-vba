@@ -1,3 +1,11 @@
+## 2026-12-10 — Cross-project invocation admission
+
+- `InvokePublicProcedure` now obtains an external operation lease before entering the public project-call bridge.
+- `invokePublicProcedureWithParent` holds an internal operation lease for the complete target-side procedure lookup, argument binding, activation, execution, and result handoff. This closes the gap between a successful `ensureOpen` check and a concurrent `EvaluationContext.Close`.
+- `InvokeReferencedPublicProcedurePath` now holds an external lease on the caller and the referenced target for the complete cross-project handoff.
+- Added `TestReferencedPublicProcedureHoldsBothContextOperationLeases`: a blocked ByRef read proves neither caller nor target can tear down while the referenced call is in flight; both close successfully after the call exits.
+- Validation remains unconfirmed: the latest Actions run (`48393212862`) reports failure for both jobs but provides no steps/logs. No local Go test execution is available in this session; do not treat the CI status as a code-level test result.
+
 ## 2026-12-10 — VariableReference acquisition lifecycle lease
 
 - `ReferenceVariable` and `ReferenceModuleVariable` now acquire an external EvaluationContext operation lease before traversing context-owned variable/module storage. This prevents `Close` from sealing and tearing down the context while a public reference-acquisition call is in flight.
