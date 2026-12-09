@@ -360,3 +360,17 @@ func TestClassDisposalContinuesAcrossEnvironmentErrorAndPanic(t *testing.T) {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+type lifecycleStringPanicNilPayload struct{}
+
+func (lifecycleStringPanicNilPayload) String() string {
+	panic(nil)
+}
+
+func TestSafeLifecyclePanicMessageContainsStringPanicNil(t *testing.T) {
+	message := safeLifecyclePanicMessage(lifecycleStringPanicNilPayload{})
+	if message != "panic value formatting panicked" {
+		t.Fatalf("safeLifecyclePanicMessage = %q, want fallback diagnostic", message)
+	}
+}
