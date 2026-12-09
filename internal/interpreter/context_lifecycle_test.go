@@ -218,6 +218,58 @@ func TestEnvironmentDependencyEdgesCoverNestedAndSiblingScopes(t *testing.T) {
 	}
 }
 
+func TestEnvironmentChildCreationRacesWithParentClose(t *testing.T) {
+	for i := 0; i < 64; i++ {
+		parent := NewEnvironment()
+		start := make(chan struct{})
+		var child *Environment
+		var closeErr error
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			child = NewChildEnvironment(parent)
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			closeErr = parent.Close()
+		}()
+		close(start)
+		wg.Wait()
+
+		if child == nil {
+			t.Fatal("concurrent child creation returned nil")
+		}
+		if child.parentErr != nil {
+			if !errors.Is(child.parentErr, ErrEnvironmentParentClosed) {
+				t.Fatalf("child parent error = %v, want ErrEnvironmentParentClosed", child.parentErr)
+			}
+			if closeErr != nil {
+				t.Fatalf("parent Close with rejected child = %v, want nil", closeErr)
+			}
+			if err := child.Declare("x", runtime.Empty(), false); !errors.Is(err, ErrEnvironmentParentClosed) {
+				t.Fatalf("Declare on child of closed parent = %v, want ErrEnvironmentParentClosed", err)
+			}
+			continue
+		}
+
+		if child.parent != parent {
+			t.Fatal("accepted child lost its parent link")
+		}
+		if !errors.Is(closeErr, ErrEnvironmentCleanupPending) {
+			t.Fatalf("parent Close after child registration = %v, want ErrEnvironmentCleanupPending", closeErr)
+		}
+		if err := child.Close(); err != nil {
+			t.Fatalf("close registered child: %v", err)
+		}
+		if err := parent.Close(); err != nil {
+			t.Fatalf("retry parent Close: %v", err)
+		}
+	}
+}
+
 func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	state := &environmentOwnedObjectState{failNext: 1}
 	root := NewEnvironment()
