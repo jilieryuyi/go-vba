@@ -31,6 +31,14 @@ Date: 2026-12-09
 - A subsequent batch restores the second Host location exactly once and drains the queue.
 - Commit: `c05a4a3780f35f298e862e473b1d787963095f48`.
 
+## Delivered — context-wide cross-instance enqueue ordering
+
+- Added `TestContextByRefRecoveryCrossInstanceEnqueueFollowsInstanceSnapshotOrder` in `internal/interpreter/context_byref_recovery_cross_instance_enqueue_test.go`.
+- The first registered instance's Host callback enqueues work for the second, not-yet-visited instance; that new task is observed and completed in the same context pass.
+- The second instance's callback then enqueues work for the first, already-visited instance; that task remains queued until the next context pass.
+- The test verifies restored values, per-instance pending counts, aggregate stats, and that the next pass drains the earlier instance's deferred obligation.
+- Commits: `8173ea54b47094a42faf3e6d2600ebd24f39c70a` (test), `b8bb308545e3b35857a03635f14115ea8cbaa15c` (one-shot callback correction).
+
 ## Verification
 
 - No workflow run was returned immediately after the push-triggered lookup for the latest test commit. The previous run `48240884082` failed both jobs before any step was reported; job logs returned 404 (`BlobNotFound`).
