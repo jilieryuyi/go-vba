@@ -2364,11 +2364,12 @@ func (c *EvaluationContext) ResetModuleStaticLocals(moduleName string) error {
 			continue
 		}
 		if previousErr, visited := seen[environment]; visited {
-			if previousErr != nil {
-				cleanupErr = errors.Join(cleanupErr, fmt.Errorf("reset Static locals %s.%s: %w", moduleState.module.Name, key, previousErr))
-				continue
+			if previousErr == nil {
+				c.removeStaticEnvironmentAliases(environment)
 			}
-			c.removeStaticEnvironmentAliases(environment)
+			// A failed shared Environment has already contributed its error
+			// on the first visit. Keep its aliases for retry without duplicating
+			// the same cleanup failure for each additional alias.
 			continue
 		}
 		err := c.closeTrackedEnvironment(environment)
@@ -2435,12 +2436,13 @@ func (c *EvaluationContext) ResetAllModuleStaticLocals() error {
 				delete(moduleState.staticLocals, key)
 				continue
 			}
-			if _, visited := seen[environment]; visited {
-				// The first alias already reported the Environment's cleanup
-				// failure. Additional aliases are ownership references, not
-				// independent cleanup attempts; retain them without duplicating
-				// the same error in the returned diagnostic.
-				c.removeStaticEnvironmentAliases(environment)
+			if previousErr, visited := seen[environment]; visited {
+				if previousErr == nil {
+					c.removeStaticEnvironmentAliases(environment)
+				}
+				// A failed shared Environment has already contributed its error
+				// on the first visit. Keep its aliases for retry without duplicating
+				// the same cleanup failure for each additional alias.
 				continue
 			}
 			err := c.closeTrackedEnvironment(environment)
