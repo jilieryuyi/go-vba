@@ -109,3 +109,7 @@ Date: 2026-12-09
 - Added tests for event order and owner transitions, rejected-transfer reason, repeated completion, snapshot isolation, bounded retention, and Context diagnostics integration.
 - Commits: `6d059b5f862b8de4a958c9b5f474ae79d920d9dd`, `671116f5d81e7e3a2a259450b5a7ca9dc5f0bb27`, `8c769801bc981fbd2a20b2c7f8156c9f97987b27`, `ec289271c3644bf5fff0955bc53023556105a968`, `865e85877fdb8dcd0e8f6e3f1d3cd8d0a8e80446`.
 - Event history is intentionally bounded and records dependency-ledger transitions, not arbitrary callback retry internals. Retry attempt/error instrumentation belongs at the cleanup callback execution boundary, where the actual callback result is known.
+
+- Atomicity follow-up: added `SnapshotWithEvents()` so pending Token ownership and lifecycle events are copied under the same registry lock; `CleanupDiagnostics` now uses this single snapshot rather than two separately locked reads.
+- Added a concurrent transfer/snapshot regression test asserting the latest event destination always agrees with the token owner in the same snapshot.
+- Commits: `1a05f45670d348ba6cce91de7588ddc9703b23ec`, `2fd6652d99cd7c020788ac9592e47b82e0e17113`, `4abc483a54ff606ab5e0bfe49873eb76e04bfc1d`.
