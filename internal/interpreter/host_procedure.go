@@ -372,11 +372,10 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		return runtime.Variant{}, updated, operationErr
 	}
 	defer releaseOperation()
-	if c.hostArgumentInvocationActive {
+	if !c.hostArgumentInvocationActive.CompareAndSwap(false, true) {
 		return runtime.Variant{}, updated, ErrHostArgumentInvocationReentrant
 	}
-	c.hostArgumentInvocationActive = true
-	defer func() { c.hostArgumentInvocationActive = false }()
+	defer c.hostArgumentInvocationActive.Store(false)
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return runtime.Variant{}, updated, fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
