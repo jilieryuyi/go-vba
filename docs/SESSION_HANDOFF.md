@@ -1,3 +1,12 @@
+## 2026-12-09 — Class Member panic/error cleanup parity
+
+- Class Member's deferred Lease cleanup now calls `recover()` before release. If the VBA/adapter operation panicked and release also fails, it re-panics with `HostArgumentInvocationPanicError`, preserving the original panic payload in `Value` and exposing `HostArgumentLeaseReleaseError` as `CleanupError`. If release succeeds, the original panic is re-thrown unchanged.
+- Added `TestHostClassInvocationPreservesPanicWhenLeaseReleaseAlsoFails`: a Host ByRef read panics after lease acquisition; one release attempt fails; the wrapper exposes both the original panic and cleanup error; `Context.Close` retries successfully.
+- Added `TestHostClassInvocationJoinsVBAErrorWithLeaseReleaseFailure`: `Err.Raise` and a release failure are both discoverable, with `WritesCommitted=false`.
+- Commits: `80acb03b` (runtime parity), `3851b979` (panic regression), `64c78f88` (event sink fix), `a9a56399` (VBA error regression).
+- CI workflow `48291832907` failed in both Go 1.23 jobs, but job records expose no steps or log URLs. No local tests have been run; do not claim compilation or test success.
+- Next: test and harden panic raised by the Lease release callback itself. Current deferred code assumes `releaseLeases()` returns an error; a panic from a release callback could interrupt cleanup retention and mask an already-active panic. Inspect the shared release loop and add panic-safe aggregation before further consolidation.
+
 ## CI follow-up — Class Member Lease release error propagation
 
 - Test commit `fa9e4aec` triggered workflow `48291181099`; both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` concluded failure.
