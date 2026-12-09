@@ -19035,3 +19035,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The first ResetAllModuleStaticLocals call must report ErrModuleStaticCleanupPending, preserve the newly registered scope, and avoid releasing it in the same pass. A second call must close it exactly once and empty both module registries.
 - Test commit: c5332837.
 - Validation: the regression is committed but has not been executed; CI runner allocation remains the blocker.
+
+
+## 2026-12-09 continuation — Class_Terminate to Module Static cleanup handoff
+
+- Added TestContextCloseDrainsStaticScopesRegisteredByClassTerminateAndRetainsReentrantWork.
+- The test exercises the full teardown phase boundary: Class_Terminate registers a module Static Environment; the subsequent Static cleanup invokes a Host Release callback that registers another Static Environment.
+- The first Context.Close must report ErrModuleStaticCleanupPending, preserve the callback-enqueued Static scope and its module parent, and avoid replaying Class_Terminate. The second Close must release the late scope exactly once and finish the context teardown.
+- Test commits: 646e9bff (initial test), 038742eb (fixture correction).
+- Validation: committed regression has not been executed; recent Actions failures occur before runner allocation.
