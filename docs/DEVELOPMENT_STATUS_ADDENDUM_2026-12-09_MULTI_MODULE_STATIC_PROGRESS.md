@@ -100,3 +100,12 @@ Date: 2026-12-09
 - Commits: `bcfe9035b6a23eb2070aae8059e22a1e4554ba43`, `aad6108c450b73119ab2fe08a193f6fda93c9cbf`.
 
 - CI follow-up for commit `f45320edb310`: run `48273576518` again reports both jobs failed, but the Jobs API exposes no steps and the run has no uploaded diagnostic artifacts. This remains an execution/diagnostic gap; source tests and race checks have not been independently verified in this session.
+
+## Follow-up — bounded cleanup dependency lifecycle history
+
+- Added `CleanupDependencyEvent` records for successful registration, successful owner transfer, successful completion, rejected stale/invalid-owner transfers, and repeated/invalid completion attempts.
+- Events carry a monotonic per-registry sequence, stable Token ID, action, source/destination owner, and rejection reason.
+- Registry retains only the latest 256 events. `Events()` returns a detached snapshot; `CleanupDiagnostics.DependencyEvents` exposes that history to callers.
+- Added tests for event order and owner transitions, rejected-transfer reason, repeated completion, snapshot isolation, bounded retention, and Context diagnostics integration.
+- Commits: `6d059b5f862b8de4a958c9b5f474ae79d920d9dd`, `671116f5d81e7e3a2a259450b5a7ca9dc5f0bb27`, `8c769801bc981fbd2a20b2c7f8156c9f97987b27`, `ec289271c3644bf5fff0955bc53023556105a968`, `865e85877fdb8dcd0e8f6e3f1d3cd8d0a8e80446`.
+- Event history is intentionally bounded and records dependency-ledger transitions, not arbitrary callback retry internals. Retry attempt/error instrumentation belongs at the cleanup callback execution boundary, where the actual callback result is known.
