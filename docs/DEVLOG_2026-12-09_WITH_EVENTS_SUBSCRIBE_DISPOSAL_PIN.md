@@ -27,11 +27,22 @@ This specifically checks that the per-field binding reservation increments the i
 - GitHub returned no push workflow run for commit `6ede3807718c8b5979899760b52f73adb6523050` at the time of inspection. This is not a test pass.
 - Run focused test, `gofmt`, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows Automation when a usable Go 1.23 runner is available.
 
+## Additional regression coverage
+
+Added `TestWithEventsBindingsOnSeparateFieldsProceedIndependentlyAndShareDisposalPin` in commit `5c135c44`.
+
+The test starts the first field's Host Subscribe and holds it open, then binds a second field against an immediately returning source. It requires the second field to complete independently, while `ReleaseObject` still returns `ErrClassInstanceDisposalInProgress` because the first field retains the instance-wide pin. After the first Subscribe resumes, disposal is retried and both sources must report exactly one subscribe and one unsubscribe.
+
+This exercises two distinct invariants together:
+
+- Binding reservations are scoped to individual WithEvents fields; unrelated fields must not serialize behind a blocked adapter call.
+- The disposal pin is scoped to the class instance; one still-running field transaction protects all field storage, even after another field has committed.
+
 ## Next implementation target
 
-Add the concurrent counterpart: hold Host Subscribe open, request disposal from a separate goroutine, and verify the caller receives the retryable disposal-in-progress error without blocking behind adapter code. Then release Subscribe and retry disposal. Include a second WithEvents field to prove the reservation is per-field while the instance lifetime pin is shared.
+Expand the lifecycle matrix around `Context.Close`, concurrent/reentrant disposal requests, and partial unsubscribe failure across multiple fields. Verify that failed cleanup obligations remain owned and retryable, successful unsubscriptions are not repeated, and a second field's cleanup is not lost when the first field's adapter callback re-enters teardown.
 
-Do not change production locking unless this test reveals a concrete failure. Adapter Subscribe/Unsubscribe callbacks must remain outside `withEventsMu` and `eventMu`.
+Do not change production locking unless a regression demonstrates a concrete failure. Adapter Subscribe/Unsubscribe callbacks must remain outside `withEventsMu` and `eventMu`.
 
 ## Architecture
 
