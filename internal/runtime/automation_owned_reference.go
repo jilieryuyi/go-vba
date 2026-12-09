@@ -473,6 +473,7 @@ type AutomationOwnedReferenceTransaction struct {
 	pendingCloneOrder map[*AutomationCloneError]uint64
 	nextPendingOrder uint64
 	closed bool
+	activeStages int
 	state AutomationOwnedReferenceTransactionState
 }
 
@@ -646,6 +647,18 @@ func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferen
 // copy only after the replacement copy has been created successfully.
 func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedReferenceCell, value AutomationValue) error {
 	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
+	tx.mu.Lock()
+	if tx.closed {
+		tx.mu.Unlock()
+		return fmt.Errorf("owned Automation transaction is closed")
+	}
+	tx.activeStages++
+	tx.mu.Unlock()
+	defer func() {
+		tx.mu.Lock()
+		tx.activeStages--
+		tx.mu.Unlock()
+	}()
 	next, err := NewAutomationOwnedValue(value)
 	if err != nil {
 		// A failed Clone can still carry a live rollback scope when a
@@ -1203,6 +1216,7 @@ func (tx *AutomationOwnedReferenceTransaction) LifecycleStatus() (state Automati
 		state = AutomationOwnedReferenceTransactionActive
 	}
 	cleanupComplete = state != AutomationOwnedReferenceTransactionActive &&
+		tx.activeStages == 0 &&
 		len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
 	tx.mu.Unlock()
 	return state, cleanupComplete
@@ -1335,7 +1349,7 @@ func (tx *AutomationOwnedReferenceTransaction) RetryCleanupStatus() (complete bo
 	for _, cloneErr := range failedCloneCleanup {
 		tx.enqueueCloneCleanupLocked(cloneErr)
 	}
-	complete = len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
+	complete = tx.activeStages == 0 && len(tx.pending) == 0 && len(tx.pendingCloneCleanup) == 0
 	tx.mu.Unlock()
 	return complete, result
 }
