@@ -264,3 +264,19 @@ Commits:
 - `5db7ae1e6d4c727679326abaa0986bb67e7ee403` — verify dependency retention and removal across retry.
 
 Validation: changes are committed; local Go tests and GitHub Actions still require execution/confirmation.
+
+
+## 2026-12-10 — Class Instance to project Environment dependencies
+
+Each Context-owned Class Instance now receives a stable `context:class-instance` cleanup token at construction. When its field Environment is rooted in an Environment managed by the same EvaluationContext, the instance token is registered as a dependent of that project Environment token.
+
+This makes the existing teardown invariant explicit in the shared dependency graph: Class_Terminate, WithEvents detachment, temporary argument cleanup, ByRef compensation, Static cleanup, and field cleanup must finish before the project root can be released. The instance token remains pending while disposal is blocked or retryable and is completed only when the instance is successfully unregistered after disposal.
+
+Extended `TestEvaluationContextCloseDuringClassDisposalRetainsInstanceForRetry` to assert that a blocked Class disposal exposes the Class Instance -> project Environment edge and that the edge disappears after successful disposal.
+
+Commits:
+- `e675f86f509d630789ded8db223bad5701e120ce` — attach stable cleanup token to each Class Instance.
+- `f626fea461b2f14193d2e7365b40f766075bd787` — link Class Instance cleanup to its managed project Environment.
+- `45ea994ecb6210ed0ca3ebde2ba4b8381d718d93` — test dependency retention during blocked disposal and removal after completion.
+
+Validation: committed changes are present on main; local Go tests and GitHub Actions execution remain unconfirmed.
