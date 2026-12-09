@@ -1094,3 +1094,110 @@ func TestExplicitlyReleasedChildRemainsSafeWhenParentAndContextClose(t *testing.
 		t.Fatalf("trace after Context.Close = %q, %v; want CP", got, err)
 	}
 }
+
+
+func TestFailedExplicitChildReleaseDoesNotRepeatTerminateDuringParentClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("failedMixedReleaseOrder", runtime.StringValue("")); err != nil {
+		t.Fatalf("declare lifecycle trace: %v", err)
+	}
+	traceCell := ctx.Variables.values[normalizeIdentifier("failedMixedReleaseOrder")]
+	if traceCell == nil {
+		t.Fatal("lifecycle trace cell was not declared")
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "FailedMixedReleaseChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("failedMixedReleaseOrder = failedMixedReleaseOrder & \"C\"\nmissingMixedReleaseTarget = 1"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "FailedMixedReleaseParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "FailedMixedReleaseChild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New FailedMixedReleaseChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`failedMixedReleaseOrder = failedMixedReleaseOrder & "P"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New FailedMixedReleaseParent"))
+	if err != nil {
+		t.Fatalf("construct parent and child: %v", err)
+	}
+	parentObject, err := parentValue.Object()
+	if err != nil {
+		t.Fatalf("read parent object: %v", err)
+	}
+	parent, ok := parentObject.(*classInstance)
+	if !ok {
+		t.Fatalf("parent object type = %T, want *classInstance", parentObject)
+	}
+	childCell, err := parent.fields.findVariable("child")
+	if err != nil {
+		t.Fatalf("find child field: %v", err)
+	}
+	childObject, err := childCell.value.Object()
+	if err != nil {
+		t.Fatalf("read child object: %v", err)
+	}
+	child, ok := childObject.(*classInstance)
+	if !ok {
+		t.Fatalf("child object type = %T, want *classInstance", childObject)
+	}
+
+	firstErr := ctx.ReleaseObject(childCell.value)
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("explicit child release error = %v, want ErrClassTerminateFailed", firstErr)
+	}
+	if !child.terminationDone || !child.disposed {
+		t.Fatalf("child after failed callback: terminationDone=%v disposed=%v, want both true after owned resources are released", child.terminationDone, child.disposed)
+	}
+	if parent.disposed || parent.terminationDone {
+		t.Fatal("explicit child release unexpectedly disposed or terminated its parent")
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered instances after failed child release = %d, want parent only", got)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "C" {
+		t.Fatalf("trace after failed child release = %q, %v; want C", got, err)
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("release parent after failed explicit child release: %v", err)
+	}
+	if !parent.disposed {
+		t.Fatal("parent did not finish disposal")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after parent release = %d, want 0", got)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "CP" {
+		t.Fatalf("trace after parent release = %q, %v; want CP with no repeated child callback", got, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close after mixed failed release: %v", err)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "CP" {
+		t.Fatalf("trace after Context.Close = %q, %v; want CP", got, err)
+	}
+}
