@@ -4284,3 +4284,16 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - `3e260483b4cbdbb9daa0686e86866189fbb60a62` adds a reentrant callback regression proving in-flight work remains visible and successful teardown clears the retained handle.
 - The API is diagnostic only; it does not change cleanup ownership or Retry scheduling.
 - Local Go tests were not run. Next: extend the same observability to Environment- and Variable-owned retry queues, then inspect whether their deduplication sets preserve all active handles through reentrant Close.
+
+
+
+## 2026-12-10 — Environment-owned clone cleanup diagnostics
+
+- Added `Environment.cloneCleanupStatus()`, which aggregates Runtime pending clone rollback handles retained by the Environment and its owned Variable cells.
+- The snapshot reads the retained-handle sets rather than retry queues, so detached in-flight batches remain visible during reentrant Host Release callbacks.
+- Handles are deduplicated across Environment and Variable owners; owned variable cells are deduplicated before counting, including cells present in the Environment value map but absent from declaration order.
+- `CleanupEnvironmentDiagnostic` now reports handle count, pending reference count, retrying/completed handle counts, and pending object-cleanup Variant count for each discovered Environment slot.
+- Commits: `51c0978b89b94bdbf817baa796fd871d3f5e1aab`, `ed9eec48cb7a907f293f74eeb30bf737d5d16ea0`, `c2063bd5f7c624c8af07aaff8920ab60d6fd00bd`.
+- This change is diagnostic only; it does not alter cleanup ownership, retry order, or Close semantics.
+- Go tests, race tests, and gofmt have not been run in this environment. The latest push commit did not yet expose a workflow run.
+- Next: add deterministic Environment/Variable reentrant retry coverage that asserts the diagnostic remains stable while a detached batch is in a Host callback, then run focused lifecycle tests and the full suite on a functioning Go 1.23 Linux/Windows runner.
