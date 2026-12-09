@@ -187,6 +187,26 @@ func (c *EvaluationContext) HostTransactionCleanupErrors() []error {
 	return append([]error(nil), c.transactionCleanupErrors...)
 }
 
+// HostLeaseCleanupErrors returns a defensive snapshot of failed Host ByRef lease cleanup batches.
+// History is retained after a later retry succeeds and the context closes.
+// Callers must serialize this read with EvaluationContext lifecycle operations.
+func (c *EvaluationContext) HostLeaseCleanupErrors() []error {
+	if c == nil || len(c.hostLeaseCleanupErrors) == 0 {
+		return nil
+	}
+	return append([]error(nil), c.hostLeaseCleanupErrors...)
+}
+
+// HostEnumeratorCleanupErrors returns a defensive snapshot of failed Host enumerator cleanup batches.
+// History is retained after a later retry succeeds and the context closes.
+// Callers must serialize this read with EvaluationContext lifecycle operations.
+func (c *EvaluationContext) HostEnumeratorCleanupErrors() []error {
+	if c == nil || len(c.hostEnumeratorCleanupErrors) == 0 {
+		return nil
+	}
+	return append([]error(nil), c.hostEnumeratorCleanupErrors...)
+}
+
 func retryContextCleanup(release func() error) (err error) {
 	completed := false
 	defer func() {
@@ -403,6 +423,9 @@ func (c *EvaluationContext) Close() error {
 		return nil
 	})
 	c.pendingHostLeaseCleanup = prependContextCleanupRetries(remainingHostLeases, c.pendingHostLeaseCleanup)
+	if cleanupErr != nil {
+		c.hostLeaseCleanupErrors = append(c.hostLeaseCleanupErrors, cleanupErr)
+	}
 	result = errors.Join(result, cleanupErr)
 
 	// Host enumerators may own cursors or adapter resources. Their cleanup is
@@ -419,6 +442,9 @@ func (c *EvaluationContext) Close() error {
 		return nil
 	})
 	c.pendingEnumeratorCleanup = prependContextCleanupRetries(remainingEnumerators, c.pendingEnumeratorCleanup)
+	if cleanupErr != nil {
+		c.hostEnumeratorCleanupErrors = append(c.hostEnumeratorCleanupErrors, cleanupErr)
+	}
 	result = errors.Join(result, cleanupErr)
 
 	// Rejected idempotent Begin handles own adapter-side resources even though
