@@ -7476,3 +7476,11 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [x] Add regressions for returned errors with panicking `Error()`, panic values with panicking `String()`, and sentinel discoverability.
 - [ ] Run focused Host lease tests and `go test -race`.
 - [ ] Obtain readable Go 1.23 Linux/Windows results for `gofmt`, `go test ./...`, and `go vet ./...`.
+
+
+## 2026-12-09 — Host transaction descriptor panic diagnostics
+
+- [x] Ensure recovered Host descriptor panic values are formatted behind a panic-safe boundary.
+- [x] Preserve ordinary panic text while replacing panicking Stringer diagnostics with a stable fallback.
+- [x] Add root-package regression tests for both formatting cases.
+- [ ] Run focused descriptor adapter tests, `go test -race`, and full Go 1.23 Linux/Windows checks.
