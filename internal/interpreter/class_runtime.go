@@ -2418,12 +2418,12 @@ type HostCallArgument struct {
 // Optional parameters may be omitted by name; ByRef updates are returned in the
 // corresponding original argument entries.
 func (o *classInstance) InvokeMemberWithNamedArguments(name string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	updated := cloneHostCallArguments(supplied)
 	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
 	if err := o.beginInvocation(); err != nil {
 		return runtime.Variant{}, updated, err
 	}
 	defer o.endInvocation()
-	updated := cloneHostCallArguments(supplied)
 	if err := o.ensureAlive(); err != nil {
 		return runtime.Variant{}, updated, err
 	}
