@@ -1,3 +1,11 @@
+## 2026-12-10 — Project error-frame lineage isolation
+
+- Replaced implicit coordinator-wide error snapshots at execution fault sites with `snapshotFor(activeFrame)`, which follows immutable parent tokens and returns only the current invocation's root-to-leaf ancestry.
+- `EvaluationContext` now keeps its active project frame locally. Same-context nested calls inherit it, and source-level plus host-facing referenced-project calls pass it explicitly to the target project.
+- Coordinator admission rejects a parent token that is no longer active. The global `snapshot()` remains available only for coordinator-wide diagnostics/cleanup assertions; it is no longer used to build a VBA error's call stack.
+- Added regression coverage for interleaved unrelated roots, nested source-level calls, and host-facing referenced public procedure calls.
+- Tests have not been executed locally. GitHub Actions currently reports failures, and job-log downloads return BlobNotFound; no test pass is claimed.
+
 ## 2026-12-10 — Exact project execution frame release
 
 - Replaced coordinator frame values with per-invocation `projectExecutionFrame` tokens. `enter` returns the token and `leave` removes only that exact active entry; out-of-order concurrent completion no longer truncates another invocation's frame or decrements its depth.
