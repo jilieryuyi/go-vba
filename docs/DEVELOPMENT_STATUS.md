@@ -1,3 +1,9 @@
+## 2026-12-09 — ByRef alias staging key type correction
+
+- Corrected `stagedByIdentity` to use `hostArgumentStorageIdentity` as its map key type. The previous `string` key type did not match the structured identity value used by alias grouping and was a compile-time defect.
+- Commit: `f18de9156f905fc00536c1f223bea1040a9f9e6c`.
+- CI remains failing/unverified; the available GitHub job response contains no diagnostic steps or logs. No local Go test execution was possible.
+
 ## 2026-12-09 — Partial ByRef recovery batch panic
 
 - Added a three-task batch regression for panic during the middle Host restore callback.
