@@ -1302,7 +1302,11 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 			})
 			return
 		}
-		if registeredOwner != expectedOwner {
+		// Environment-backed queue entries retain their original queue slot
+		// while a failed Close transfers the token to the shared retry owner.
+		// That transfer is a valid lifecycle state, not a queue/owner mismatch.
+		validRetryOwner := queue == "procedure-frame" && registeredOwner == cleanupOwnerEnvironmentRetry
+		if registeredOwner != expectedOwner && !validRetryOwner {
 			result.QueueTokenMismatches = append(result.QueueTokenMismatches, CleanupQueueTokenMismatch{
 				Queue: queue, EntryIndex: index, TokenID: id, ExpectedOwner: expectedOwner,
 				RegisteredOwner: registeredOwner, Reason: "token owner does not match queue owner",
