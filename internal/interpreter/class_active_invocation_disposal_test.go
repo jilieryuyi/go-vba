@@ -57,8 +57,11 @@ func TestClassTerminateCanEnterInvocationDuringDisposal(t *testing.T) {
 		terminating: true,
 	}
 	ctx.currentObject = runtime.ObjectValue(instance)
-	if err := instance.beginInvocation(); err != nil {
-		t.Fatalf("Class_Terminate internal invocation should be allowed during disposal: %v", err)
+	if err := instance.beginInvocation(); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("ordinary invocation during disposal = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.beginInvocation(true); err != nil {
+		t.Fatalf("explicit Class_Terminate invocation permit should be allowed: %v", err)
 	}
 	instance.endInvocation()
 }
