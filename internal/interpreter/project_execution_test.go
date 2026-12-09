@@ -3496,6 +3496,11 @@ func TestNewReferencedClassInterfaceRejectsUnimplementedOrHiddenContract(t *test
 	if err := owner.RegisterClassModule(&ast.Module{
 		Name: "Plain", Kind: ast.ClassModule,
 		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+		// A failed interface request must be rejected before this constructor
+		// can execute user code and raise an unrelated runtime error.
+		Declarations: []ast.Declaration{
+			procedure("Class_Initialize", ast.SubProcedure, nil, nil, "Err.Raise 5, \"Plain.Initialize\", \"must not run\""),
+		},
 	}); err != nil {
 		t.Fatal(err)
 	}
