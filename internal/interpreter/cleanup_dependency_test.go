@@ -1119,3 +1119,27 @@ func TestEvaluationContextCleanupDiagnosticsExposesDependencyRegistryInvariantFa
 		t.Fatalf("pending dependency snapshot = %#v, want intact token ledger", diagnostics.PendingDependencies)
 	}
 }
+
+
+func TestCleanupDependencyRegistryValidateRequiresConsistentExhaustionWatermark(t *testing.T) {
+	tests := []struct {
+		name      string
+		nextID    uint64
+		exhausted bool
+	}{
+		{name: "flag set before maximum ID", nextID: 1, exhausted: true},
+		{name: "maximum ID without sticky flag", nextID: ^uint64(0), exhausted: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			registry := NewCleanupDependencyRegistry()
+			registry.mu.Lock()
+			registry.nextID = tt.nextID
+			registry.exhausted = tt.exhausted
+			registry.mu.Unlock()
+			if err := registry.Validate(); !errors.Is(err, ErrCleanupDependencyInvariant) {
+				t.Fatalf("Validate error = %v, want ErrCleanupDependencyInvariant", err)
+			}
+		})
+	}
+}
