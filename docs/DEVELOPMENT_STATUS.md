@@ -19770,3 +19770,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Existing transaction assertions remain: one Lease acquire/release, one snapshot, one CAS, and zero legacy writes.
 - Commits: `613a6cc9` (regression test); `f1ec43bd` (design addendum).
 - Validation pending. No local Go build/test/race/vet or Windows Automation result is claimed.
+
+
+### Follow-up assertion tightening
+
+- Commit `a9977069` adds explicit assertions that the invocation error exposes the injected Release failure and that the one-shot failure has been consumed by context teardown.
+- No push-triggered Actions run was returned for the latest commits; validation remains unverified.
