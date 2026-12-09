@@ -1,3 +1,11 @@
+## 2026-12-09 — Context Close with active Class invocation
+
+- Added `internal/interpreter/context_close_active_class_invocation_test.go`, test `TestEvaluationContextCloseRetainsClassWhileInvocationLeaseIsActive`.
+- It constructs a real class instance, holds an invocation lease, calls `ctx.Close()`, checks `ErrClassInstanceCleanupPending` plus `ErrClassInstanceInvocationsInProgress`, and confirms the context remains closing/not-closed, the instance remains registered/not-disposed, and `ensureOpen` rejects new work. Releasing the invocation lease allows a subsequent Close to complete.
+- Commit: `3745f507`.
+- CI run `48293040805`: both Go 1.23 jobs failed; job records expose no steps/log URLs and log download returns BlobNotFound. Root cause unknown; no local test run is claimed.
+- Next: test the complete Host ByRef invocation lifecycle against context teardown, especially outer class invocation lease + Host argument leases + writeback/cleanup handoff. Keep the existing contract that EvaluationContext lifecycle APIs require serialized access; do not pretend arbitrary concurrent Context.Close and evaluation are race-safe.
+
 ## 2026-12-09 — Multiple Class Member Lease release failures
 
 - Added `TestHostClassInvocationAggregatesMultipleLeaseReleaseFailures` in `internal/interpreter/class_runtime_test.go`.
