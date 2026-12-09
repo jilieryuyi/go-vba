@@ -44,3 +44,12 @@ Date: 2026-12-09
 - This is an internal refactor: public API behavior remains unchanged; module reset checks only its selected module, while reset-all checks every module.
 - Implementation commits: `f96814146d16ab6d66b5b0bf4211f1e07553ba26` and `a0f34d9ff9f84b57d8103b85231dc08897a767da`.
 - CI for the previous coordinator commit failed with jobs exposing no steps/logs through the available GitHub Actions endpoints. The latest commit's CI run is queued at the time of this update; test, race, vet, and Windows results are not yet verified.
+
+## Follow-up — Cleanup Dependency registry integrity validation
+
+- Added `CleanupDependencyRegistry.Validate()` and the `ErrCleanupDependencyInvariant` sentinel.
+- Validation checks that every pending token has a valid stable ID, points back to the registry, is incomplete, has a non-empty owner, and is not newer than the registry's ID watermark.
+- It reconstructs owner counts from the token ledger and verifies the owner index has neither missing, stale, zero, nor mismatched entries. It also verifies the sticky ID-exhaustion state.
+- Added tests for registration → ownership transfer → completion, nil registry handling, and deliberate owner-index drift.
+- Commits: `c8f055af7076ba1801c9320dd42e9e9039ebe765`, `48e1a4fdb166cf1deab12fbea1bccc9da552215d`, `0649d14ce2ac25eca5524bfc9d55371af8b0cc23`.
+- Validation is not yet confirmed by CI. Recent Actions runs fail immediately and GitHub returns empty job steps; downloading the job logs also returns BlobNotFound, so no Go test, race, vet, or Windows result can be asserted.
