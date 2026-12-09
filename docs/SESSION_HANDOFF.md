@@ -4828,3 +4828,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `4df3b323`, `d58e5c07`, `e5b4edea`; devlog: `f4f1b039`.
 - No local Go test/race/vet/gofmt result is claimed.
 - Follow-up: add an integration regression for a previous WithEvents source hold whose owned-reference close panics(nil); continue Context.Close dependency audit and search remaining interpreter callback recover boundaries.
+
+
+## 2026-12-10 — Host member argument panic(nil) cleanup
+
+- Continued scanning beyond events.go and found Host member argument preparation still used `recover() != nil` around temporary owned Variants.
+- Replaced the guard with `argumentEvaluationCompleted`. Every ordinary early-return path marks completion before its existing explicit cleanup; a real panic, including panic(nil), closes all already-evaluated argument Variants and re-panics. Ownership transfer to `invokeHostMemberCall` remains unchanged.
+- Commit: `d098ddb5`; devlog: `3b456a50`.
+- Follow-up: add an integration regression with a later argument expression panicking after an earlier argument acquired an owned object reference.
+- No local Go test/race/vet/gofmt result is claimed. Latest Actions run `48428174396` was queued when checked; preceding jobs failed and their log downloads returned 404 (missing log blob), so no source-level diagnosis is available.
