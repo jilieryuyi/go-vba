@@ -89,3 +89,24 @@ func TestClassInstanceRetainAndAliveChecksSynchronizeTerminationTransitions(t *t
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestHostByRefRecoveryTaskIDsNeverWrapOrReuse(t *testing.T) {
+	instance := &classInstance{nextByRefRecoveryID: ^uint64(0) - 1}
+
+	if got := instance.nextHostByRefRecoveryIDLocked(); got != ^uint64(0) {
+		t.Fatalf("last available recovery task ID = %d, want %d", got, ^uint64(0))
+	}
+	if got := instance.nextHostByRefRecoveryIDLocked(); got != 0 {
+		t.Fatalf("recovery task ID after exhaustion = %d, want reserved zero sentinel", got)
+	}
+	if !instance.byRefRecoveryIDExhausted {
+		t.Fatal("recovery task ID exhaustion was not made sticky")
+	}
+	if got := instance.nextHostByRefRecoveryIDLocked(); got != 0 {
+		t.Fatalf("repeated exhausted allocation = %d, want zero sentinel", got)
+	}
+	if instance.nextByRefRecoveryID != ^uint64(0) {
+		t.Fatalf("recovery task ID counter wrapped or changed after exhaustion: %d", instance.nextByRefRecoveryID)
+	}
+}
