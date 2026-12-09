@@ -10,6 +10,7 @@ var (
 	ErrCleanupDependencyCompleted = errors.New("cleanup dependency is already completed")
 	ErrCleanupDependencyUnknown   = errors.New("cleanup dependency is not registered")
 	ErrCleanupDependencyOwner     = errors.New("cleanup dependency owner is required")
+	ErrCleanupDependencyOwnerMismatch = errors.New("cleanup dependency owner does not match expected owner")
 	ErrCleanupDependencyIDExhausted = errors.New("cleanup dependency identifier space exhausted")
 )
 
@@ -106,6 +107,32 @@ func (t *CleanupDependencyToken) Transfer(newOwner string) error {
 	}
 	if r.pending[t.id] != t {
 		return ErrCleanupDependencyUnknown
+	}
+	t.owner = newOwner
+	return nil
+}
+
+// TransferFrom atomically transfers a token only when its current owner matches
+// expectedOwner. It prevents a stale cleanup callback from overwriting a newer
+// ownership handoff. The comparison and update share the registry lock.
+func (t *CleanupDependencyToken) TransferFrom(expectedOwner, newOwner string) error {
+	if t == nil || t.registry == nil {
+		return ErrCleanupDependencyUnknown
+	}
+	if expectedOwner == "" || newOwner == "" {
+		return ErrCleanupDependencyOwner
+	}
+	r := t.registry
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if t.completed {
+		return ErrCleanupDependencyCompleted
+	}
+	if r.pending[t.id] != t {
+		return ErrCleanupDependencyUnknown
+	}
+	if t.owner != expectedOwner {
+		return fmt.Errorf("%w: expected %q, current %q", ErrCleanupDependencyOwnerMismatch, expectedOwner, t.owner)
 	}
 	t.owner = newOwner
 	return nil
