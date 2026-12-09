@@ -126,3 +126,48 @@ func TestCloneRollbackFailureBlocksVariantAndProcedureFrameQueues(t *testing.T) 
 			ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 }
+
+
+func TestCloneRollbackQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = &CleanupDependencyRegistry{
+		nextID:         ^uint64(0),
+		exhausted:      true,
+		pending:        make(map[uint64]*CleanupDependencyToken),
+		pendingByOwner: make(map[string]int),
+	}
+	state := &crossQueueCloneState{}
+	_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&crossQueueCloneOwner{state: state}))
+	if cloneErr == nil {
+		t.Fatal("clone error = nil, want partial retain failure")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) {
+		t.Fatalf("clone error = %T (%v), want PendingObjectReferenceCleanup", cloneErr, cloneErr)
+	}
+	ctx.retainPendingCloneCleanup(pending)
+	if len(ctx.pendingCloneCleanup) != 1 || ctx.pendingCloneCleanup[0].token != nil {
+		t.Fatalf("Clone Rollback fallback entry = %+v, want one queue entry without token", ctx.pendingCloneCleanup)
+	}
+	if blockers := ctx.cleanupPhaseBlockers(cleanupPhaseVariant); len(blockers) == 0 {
+		t.Fatal("queue-only Clone Rollback did not block Variant phase")
+	}
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, errCrossQueueCloneRollback) {
+		t.Fatalf("first Close error = %v, want injected Clone Rollback failure", firstErr)
+	}
+	if len(ctx.pendingCloneCleanup) != 1 {
+		t.Fatalf("failed Clone Rollback queue length = %d, want 1", len(ctx.pendingCloneCleanup))
+	}
+	if ctx.closed {
+		t.Fatal("context closed while queue-only Clone Rollback remained")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry queue-only Clone Rollback: %v", err)
+	}
+	if len(ctx.pendingCloneCleanup) != 0 || !ctx.closed {
+		t.Fatalf("final state: Clone Rollback queue=%d closed=%v, want 0/true",
+			len(ctx.pendingCloneCleanup), ctx.closed)
+	}
+}
