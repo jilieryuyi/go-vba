@@ -4290,11 +4290,13 @@ func TestReleaseObjectDefersDisposalUntilActiveInvocationLeaves(t *testing.T) {
 
 
 type blockingHostArgumentReference struct {
-	entered chan struct{}
-	resume  chan struct{}
-	value   runtime.Variant
-	reads   int
-	writes  int
+	entered     chan struct{}
+	resume      chan struct{}
+	writeEntered chan struct{}
+	writeResume  chan struct{}
+	value       runtime.Variant
+	reads       int
+	writes      int
 }
 
 func (r *blockingHostArgumentReference) Read() (runtime.Variant, error) {
@@ -4308,6 +4310,10 @@ func (r *blockingHostArgumentReference) Read() (runtime.Variant, error) {
 
 func (r *blockingHostArgumentReference) Write(value runtime.Variant) error {
 	r.writes++
+	if r.writeEntered != nil && r.writes == 1 {
+		close(r.writeEntered)
+		<-r.writeResume
+	}
 	r.value = value.Clone()
 	return nil
 }
@@ -4472,6 +4478,119 @@ func TestPropertySetterByRefBindingKeepsInstanceAliveDuringConcurrentRelease(t *
 			}
 			if err := instance.context.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
 				t.Fatalf("ReleaseObject after %s exits: %v", test.name, err)
+			}
+			if !instance.disposed {
+				t.Fatalf("instance was not disposed after %s completed", test.name)
+			}
+			if err := instance.context.Close(); err != nil {
+				t.Fatalf("close evaluation context after %s: %v", test.name, err)
+			}
+		})
+	}
+}
+
+
+func TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease(t *testing.T) {
+	tests := []struct {
+		name string
+		run  func(*classInstance, *blockingHostArgumentReference) error
+	}{
+		{
+			name: "Property Get",
+			run: func(instance *classInstance, reference *blockingHostArgumentReference) error {
+				_, _, err := instance.ReadMemberWithNamedArguments("Item", []runtime.NamedArgument{
+					{Name: "first", Value: runtime.Long(-1), Reference: reference},
+					{Name: "second", Value: runtime.Long(-2), Reference: reference},
+				})
+				return err
+			},
+		},
+		{
+			name: "Property Let",
+			run: func(instance *classInstance, reference *blockingHostArgumentReference) error {
+				_, err := instance.AssignPropertyWithNamedArguments("Item", []HostCallArgument{
+					{Name: "value", Value: runtime.Long(99)},
+					{Name: "first", Value: runtime.Long(-1), Reference: reference},
+					{Name: "second", Value: runtime.Long(-2), Reference: reference},
+				}, ast.LetAssignment)
+				return err
+			},
+		},
+		{
+			name: "Property Set",
+			run: func(instance *classInstance, reference *blockingHostArgumentReference) error {
+				_, err := instance.AssignPropertyWithNamedArguments("ObjectItem", []HostCallArgument{
+					{Name: "value", Value: runtime.ObjectValue(&struct{}{})},
+					{Name: "first", Value: runtime.Long(-1), Reference: reference},
+					{Name: "second", Value: runtime.Long(-2), Reference: reference},
+				}, ast.SetAssignment)
+				return err
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			instance := newHostByRefAliasPropertyInstance(t)
+			reference := &blockingHostArgumentReference{
+				writeEntered: make(chan struct{}),
+				writeResume:  make(chan struct{}),
+				value:        runtime.Long(10),
+			}
+			operationDone := make(chan error, 1)
+			go func() {
+				operationDone <- test.run(instance, reference)
+			}()
+
+			select {
+			case <-reference.writeEntered:
+			case <-time.After(3 * time.Second):
+				t.Fatalf("%s did not reach ByRef write-back", test.name)
+			}
+
+			releaseDone := make(chan error, 1)
+			go func() {
+				releaseDone <- instance.context.ReleaseObject(runtime.ObjectValue(instance))
+			}()
+			select {
+			case err := <-releaseDone:
+				if !errors.Is(err, ErrClassInstanceInvocationsInProgress) {
+					t.Fatalf("ReleaseObject during %s write-back = %v, want ErrClassInstanceInvocationsInProgress", test.name, err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatalf("ReleaseObject did not reject disposal during %s write-back", test.name)
+			}
+
+			instance.referenceMu.Lock()
+			active := instance.activeInvocations
+			disposed := instance.disposed
+			fields := instance.fields
+			instance.referenceMu.Unlock()
+			if active == 0 || disposed || fields == nil {
+				t.Fatalf("instance state during %s write-back: active=%d disposed=%t fields-nil=%t; want active>0 and live fields",
+					test.name, active, disposed, fields == nil)
+			}
+
+			close(reference.writeResume)
+			select {
+			case err := <-operationDone:
+				if err != nil {
+					t.Fatalf("%s after ByRef write-back resumes: %v", test.name, err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatalf("%s did not finish after ByRef write-back resumed", test.name)
+			}
+			if reference.writes != 1 {
+				t.Fatalf("%s ByRef write count = %d, want 1", test.name, reference.writes)
+			}
+
+			instance.referenceMu.Lock()
+			active = instance.activeInvocations
+			instance.referenceMu.Unlock()
+			if active != 0 {
+				t.Fatalf("active invocation count after %s = %d, want 0", test.name, active)
+			}
+			if err := instance.context.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
+				t.Fatalf("ReleaseObject after %s write-back: %v", test.name, err)
 			}
 			if !instance.disposed {
 				t.Fatalf("instance was not disposed after %s completed", test.name)
