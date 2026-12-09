@@ -58,10 +58,16 @@ func TestFinalReferenceLeaseRetriesAfterActiveHostByRefRecovery(t *testing.T) {
 		t.Fatalf("read class object: %v", err)
 	}
 	instance := object.(*classInstance)
-	lease, err := instance.RetainObjectReference()
+	firstLeaseRef, err := instance.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain first object lease: %v", err)
+	}
+	finalLeaseRef, err := instance.RetainObjectReference()
 	if err != nil {
 		t.Fatalf("retain final object lease: %v", err)
 	}
+	firstLease := firstLeaseRef.(*classInstanceReferenceLease)
+	finalLease := finalLeaseRef.(*classInstanceReferenceLease)
 
 	reference := &blockingLeaseByRefRecoveryReference{
 		entered: make(chan struct{}),
@@ -89,7 +95,23 @@ func TestFinalReferenceLeaseRetriesAfterActiveHostByRefRecovery(t *testing.T) {
 		t.Fatal("Host ByRef recovery callback did not start")
 	}
 
-	closeErr := lease.Close()
+	if err := firstLease.Close(); err != nil {
+		t.Fatalf("release non-final lease during active recovery: %v", err)
+	}
+	instance.referenceMu.Lock()
+	referencesAfterFirst := instance.references
+	referenceDisposingAfterFirst := instance.referenceDisposing
+	instance.referenceMu.Unlock()
+	if referencesAfterFirst != 1 || referenceDisposingAfterFirst {
+		t.Fatalf("instance after non-final lease release: references=%d referenceDisposing=%v, want 1/false",
+			referencesAfterFirst, referenceDisposingAfterFirst)
+	}
+	if !firstLease.closed || firstLease.closing || !firstLease.decremented {
+		t.Fatalf("non-final lease state: closed=%v closing=%v decremented=%v, want true/false/true",
+			firstLease.closed, firstLease.closing, firstLease.decremented)
+	}
+
+	closeErr := finalLease.Close()
 	if !errors.Is(closeErr, ErrClassInstanceByRefRecoveryInProgress) {
 		t.Fatalf("final lease Close during active recovery = %v, want ErrClassInstanceByRefRecoveryInProgress", closeErr)
 	}
@@ -99,12 +121,12 @@ func TestFinalReferenceLeaseRetriesAfterActiveHostByRefRecovery(t *testing.T) {
 	disposed := instance.disposed
 	instance.referenceMu.Unlock()
 	if references != 0 || !referenceDisposing || disposed {
-		t.Fatalf("instance after blocked lease release: references=%d referenceDisposing=%v disposed=%v, want 0/true/false",
+		t.Fatalf("instance after blocked final lease release: references=%d referenceDisposing=%v disposed=%v, want 0/true/false",
 			references, referenceDisposing, disposed)
 	}
-	if lease.closed || lease.closing || !lease.decremented {
-		t.Fatalf("lease after blocked release: closed=%v closing=%v decremented=%v, want false/false/true",
-			lease.closed, lease.closing, lease.decremented)
+	if finalLease.closed || finalLease.closing || !finalLease.decremented {
+		t.Fatalf("final lease after blocked release: closed=%v closing=%v decremented=%v, want false/false/true",
+			finalLease.closed, finalLease.closing, finalLease.decremented)
 	}
 	if terminateCalls != 0 {
 		t.Fatalf("Class_Terminate calls while recovery active = %d, want 0", terminateCalls)
@@ -129,17 +151,20 @@ func TestFinalReferenceLeaseRetriesAfterActiveHostByRefRecovery(t *testing.T) {
 		t.Fatalf("restored Host value = %d, want 11", got)
 	}
 
-	if err := lease.Close(); err != nil {
+	if err := finalLease.Close(); err != nil {
 		t.Fatalf("retry final lease Close after Host recovery: %v", err)
 	}
-	if !lease.closed || lease.closing || !instance.isDisposed() {
+	if !finalLease.closed || finalLease.closing || !instance.isDisposed() {
 		t.Fatalf("final lifecycle: lease closed=%v closing=%v disposed=%v, want true/false/true",
-			lease.closed, lease.closing, instance.isDisposed())
+			finalLease.closed, finalLease.closing, instance.isDisposed())
 	}
 	if terminateCalls != 1 {
 		t.Fatalf("Class_Terminate calls after final disposal = %d, want 1", terminateCalls)
 	}
-	if err := lease.Close(); err != nil {
+	if err := firstLease.Close(); err != nil {
+		t.Fatalf("idempotent non-final lease Close: %v", err)
+	}
+	if err := finalLease.Close(); err != nil {
 		t.Fatalf("idempotent final lease Close: %v", err)
 	}
 	if terminateCalls != 1 {
