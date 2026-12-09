@@ -2407,14 +2407,22 @@ func TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails(t
 	}
 	if got, err := ctx.Variables.Get("terminationAttempts"); err != nil {
 		t.Fatalf("read termination attempts after retry: %v", err)
-	} else if count, _ := got.Int64(); count != 3 {
-		t.Fatalf("termination attempts after receiver cleanup = %d, want 3 (old retry + replacement final release)", count)
+	} else if count, _ := got.Int64(); count != 1 {
+		t.Fatalf("termination attempts after receiver cleanup = %d, want 1 (Class_Terminate is one-shot)", count)
 	}
-	if !secondInstance.disposed {
-		t.Fatal("receiver Close did not dispose the replacement after releasing its final reference")
+	if secondInstance.disposed {
+		t.Fatal("receiver Close disposed the replacement while the source still owns it")
 	}
 	if err := ctx.Execute(parseStatementsForContext("Set second = Nothing")); err != nil {
 		t.Fatalf("release source's second reference: %v", err)
+	}
+	if !secondInstance.disposed {
+		t.Fatal("final source release did not dispose the replacement")
+	}
+	if got, err := ctx.Variables.Get("terminationAttempts"); err != nil {
+		t.Fatalf("read final termination attempts: %v", err)
+	} else if count, _ := got.Int64(); count != 2 {
+		t.Fatalf("final termination attempts = %d, want 2 (one per instance)", count)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close Context: %v", err)
