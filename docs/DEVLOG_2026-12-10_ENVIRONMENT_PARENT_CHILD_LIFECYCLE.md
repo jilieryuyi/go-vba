@@ -207,3 +207,11 @@ The declaration APIs mutate shared `values`/`order` maps or declaration metadata
 
 ## Follow-up — Host procedure operation admission
 Public Host ByRef procedure invocation now holds an EvaluationContext operation lease across argument identity/capability negotiation, transactional staging, VBA execution, write-back, and lease cleanup. Context.Close seals admission before reading mutable invocation state; a rejected preflight restores admission only when teardown had not previously started. Commits: `994325b6f0e1ba07eee2b092295eecea218056b1`, `92fc276d9d2c9051b20b1bf35777647843f60416`, `0e3cd6f98876d17d2f7a3ec55c05056f6937bdf5`.
+
+
+## 2026-12-10 — Close admission rollback regression coverage
+
+- Added `context_close_admission_rollback_test.go` with two state-transition regressions: a rejected first Close must reopen operation admission, while a rejected retry Close must preserve the already-sealed state.
+- The tests also complete teardown after the preflight condition clears, verifying that both state paths remain retryable.
+- Test commit: `9742511d07329ea41c99762bcf30430a14d6c433`.
+- GitHub Actions run #19690 failed before creating any job steps (both Go 1.23 Linux and Windows jobs report empty step lists); this is an infrastructure/startup failure signal, not evidence that the new tests passed or failed. Local Go execution is not available through this GitHub-only workflow.
