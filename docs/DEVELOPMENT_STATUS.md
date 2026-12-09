@@ -19881,3 +19881,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Original code run 48318842285: both Test (Go 1.23) and Windows native Automation (Go 1.23) concluded failure. Both jobs returned null step metadata; downloading either job log returned BlobNotFound.
 - GitHub accepted a failed-job rerun. The same run is currently queued; no rerun result is available yet.
 - Documentation-only run 48318960090 also concluded failure with null steps/log URLs; it does not validate the documentation or source test.
+
+
+### Rerun result — active Class Host ByRef close regression
+
+- The rerun of 48318842285 has completed and again concluded failure for both Windows native Automation and Go 1.23 Test. The latest job IDs are 148356133913 and 148356134393; both have null step metadata, and both log downloads return BlobNotFound.
+- No source-level failure can be identified from this run. The regression remains unverified; do not infer either compile failure or test failure from the job conclusion alone.
