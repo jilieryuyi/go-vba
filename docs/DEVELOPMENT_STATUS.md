@@ -18842,3 +18842,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `857e55c4`.
 - Plan update: `37058e15`.
 - CI for the test commit completed with failure; the available Actions result does not expose a usable test log, so test execution remains unverified.
+
+
+## 2026-12-09 — Reject expired ByRef storage bindings
+
+- Hardened `Environment.BindReference` with a non-blocking lifecycle lease on the destination scope.
+- The binding now rejects a destination scope that is closing/closed and rejects a target cell whose declaring Environment has expired. A borrowed alias cannot resurrect or extend dead storage.
+- Added regressions for binding from an already closed owner and binding into an already closed alias scope.
+- Implementation commit: `16793719`.
+- Test commit: `feb1a875`.
+- Plan update: `0b345f76`.
+- The new checks use TryLock/TryRLock to preserve the existing non-blocking teardown/reentrancy contract; runtime test execution remains subject to CI verification.
