@@ -2817,7 +2817,19 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 			return runtime.Variant{}, updated, fmt.Errorf("%w: Host ByRef lease and versioned array wrappers do not share a declared transaction identity", ErrUnsupportedArgument)
 		}
 	}
-	releaseLeases, leaseErr := acquireHostArgumentLeases(leaseRequests)
+	var releaseLeases func() error
+	var leaseErr error
+	func() {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				if panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError); ok && panicErr.Cleanup != nil {
+					o.context.retainPendingHostLeaseCleanup(panicErr.Cleanup)
+				}
+				panic(recovered)
+			}
+		}()
+		releaseLeases, leaseErr = acquireHostArgumentLeases(leaseRequests)
+	}()
 	if leaseErr != nil {
 		if releaseLeases != nil {
 			o.context.retainPendingHostLeaseCleanup(releaseLeases)
