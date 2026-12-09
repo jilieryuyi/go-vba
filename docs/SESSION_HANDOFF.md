@@ -3688,3 +3688,15 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `87677b72824bd316e2571e49dc3be912f31b2b7a`.
 - Runtime behavior is unchanged; this batch expands regression coverage around the centralized teardown dependency model. Local Go execution is unavailable and the latest Actions jobs still fail before runner initialization, so compilation and test results remain unverified.
 - Next: audit every cleanup registration helper for consistent visibility of token-allocation degradation. Queue fallback must remain authoritative for resource ownership; diagnostic reporting must distinguish a missing token from a missing cleanup obligation.
+
+
+## P17 — Explicit cleanup-token registration degradation (2026-12-09)
+
+- Added `EvaluationContext.CleanupRegistrationErrors()` as a detached, append-only diagnostic snapshot. Failures to allocate diagnostic tokens are now visible instead of being silently discarded.
+- Instrumented Environment, procedure-frame, Host lease, Enumerator, Transaction, Variant, LValue, and Clone Rollback registration paths.
+- Preserved the core ownership invariant: failed token registration does not discard queue-backed cleanup work. Token metadata is diagnostic; the retained cleanup entry remains the authoritative fallback owner.
+- Added regression coverage for exhausted registries across queue-backed owners and Environment token attachment. The tests assert `ErrCleanupDependencyIDExhausted` remains discoverable with `errors.Is`, while queue entries survive without tokens.
+- Implementation commits: `4d1f0ca2c14bd39c404701b82b8275dec7cb7c7e`, `ef41a999a3d9e9cde97984274bae5bd98aee645d`.
+- Test commits: `200275763f914cb92e1961e3050882c06a9c5e84`, `bbc011f20023190dc1fed9ec3d2e09de46ac66ae`.
+- Validation remains pending: GitHub Actions has repeatedly failed before runner initialization (no steps/logs), so no compile or test pass is claimed.
+- Next: make teardown diagnostics include registration-degradation history without treating diagnostic-token loss as proof that the underlying cleanup queue is empty; then add retry/close tests that exercise this distinction end to end.
