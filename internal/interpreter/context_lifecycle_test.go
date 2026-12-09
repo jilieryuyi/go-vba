@@ -1910,7 +1910,7 @@ func TestEvaluationContextCloneRollbackDefersNewHostCleanup(t *testing.T) {
 	if !errors.As(cloneErr, &pending) || pending == nil {
 		t.Fatalf("clone error = %v, want retryable PendingObjectReferenceCleanup", cloneErr)
 	}
-	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, pending)
+	ctx.retainPendingCloneCleanup(pending)
 
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
 		t.Fatalf("first Close error = %v, want newly registered Host cleanup pending", err)
@@ -2137,7 +2137,7 @@ func TestEvaluationContextCleanupPhasePredicatesFollowDependencyOrder(t *testing
 	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error { return nil }))
 	assert("Transaction", true, true, true, true)
 	ctx.pendingTransactionCleanup = nil
-	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, nil)
+	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, trackedCloneCleanup{})
 	assert("Clone", false, true, true, true)
 	ctx.pendingCloneCleanup = nil
 	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, runtime.Empty())
