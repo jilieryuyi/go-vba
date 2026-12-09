@@ -203,3 +203,7 @@ The declaration APIs mutate shared `values`/`order` maps or declaration metadata
 - Important scope: this lease protects operations routed through `variable` proxy-cell entry points. Direct Host adapter calls elsewhere must still be audited for an equivalent lease or a stronger enclosing execution/instance admission.
 - CI validation remains unavailable; the test commit has not been reported as passing.
 
+
+
+## Follow-up — Host procedure operation admission
+Public Host ByRef procedure invocation now holds an EvaluationContext operation lease across argument identity/capability negotiation, transactional staging, VBA execution, write-back, and lease cleanup. Context.Close seals admission before reading mutable invocation state; a rejected preflight restores admission only when teardown had not previously started. Commits: `994325b6f0e1ba07eee2b092295eecea218056b1`, `92fc276d9d2c9051b20b1bf35777647843f60416`, `0e3cd6f98876d17d2f7a3ec55c05056f6937bdf5`.
