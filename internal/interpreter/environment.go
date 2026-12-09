@@ -63,6 +63,8 @@ type Environment struct {
 	contextCleanupRegistry *CleanupDependencyRegistry
 	pendingCloneCleanup    []*runtime.PendingObjectReferenceCleanup
 	pendingCloneCleanupSet map[*runtime.PendingObjectReferenceCleanup]struct{}
+	objectReferenceOwnerMu sync.Mutex
+	objectReferenceOwner   *runtime.ObjectReferenceOwnerToken
 }
 
 type assignmentCommittedError struct {
@@ -479,7 +481,7 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 // one. Failed releases remain attached to the cell so Environment.Close can
 // retry them without losing the replacement.
 func (v *variable) replaceOwnedValue(value runtime.Variant) error {
-	next, err := cloneOwnedObjectReferencesSafely(value)
+	next, err := cloneEnvironmentOwnedObjectReferences(v.ownerEnvironment, value)
 	if err != nil {
 		v.retainPendingCloneCleanup(err)
 		return fmt.Errorf("retain object references for variable %s: %w", v.name, err)
@@ -927,7 +929,7 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 		}
 		value = converted
 	}
-	ownedValue, err := cloneOwnedObjectReferencesSafely(value)
+	ownedValue, err := cloneEnvironmentOwnedObjectReferences(e, value)
 	if err != nil {
 		e.retainPendingCloneCleanup(err)
 		return fmt.Errorf("retain initial object references for variable %s: %w", name, err)
@@ -944,6 +946,29 @@ func (e *Environment) declare(name string, initial runtime.Variant, constant boo
 	e.values[key] = cell
 	e.order = append(e.order, cell)
 	return nil
+}
+
+
+// objectReferenceOwnerToken is the receiving-owner identity for object
+// references stored in this Environment. It is created lazily so rejected or
+// value-only scopes do not allocate lifecycle state unnecessarily.
+func (e *Environment) objectReferenceOwnerToken() *runtime.ObjectReferenceOwnerToken {
+	if e == nil {
+		return nil
+	}
+	e.objectReferenceOwnerMu.Lock()
+	defer e.objectReferenceOwnerMu.Unlock()
+	if e.objectReferenceOwner == nil {
+		e.objectReferenceOwner = runtime.NewObjectReferenceOwnerToken()
+	}
+	return e.objectReferenceOwner
+}
+
+func cloneEnvironmentOwnedObjectReferences(owner *Environment, value runtime.Variant) (runtime.Variant, error) {
+	if owner == nil {
+		return runtime.CloneOwnedObjectReferences(value)
+	}
+	return runtime.CloneOwnedObjectReferencesFor(value, owner.objectReferenceOwnerToken())
 }
 
 // retainPendingCloneCleanup transfers a failed clone transaction's retry handle
@@ -1241,6 +1266,10 @@ func (e *Environment) Close() error {
 	e.closed = true
 	e.closing = true
 	e.dispatchMu.Unlock()
+	// Close admission before invoking any Release callback. Existing owner
+	// leases remain retryable and are drained by the cleanup work below.
+	ownerToken := e.objectReferenceOwnerToken()
+	ownerToken.CloseAdmission()
 	defer func() {
 		e.dispatchMu.Lock()
 		e.closing = false
@@ -1368,6 +1397,9 @@ func (e *Environment) Close() error {
 	// this Environment released or detach its parent dependencies prematurely.
 	if pendingLValueCount > 0 || len(e.pendingCloneCleanup) > 0 {
 		result = errors.Join(result, ErrEnvironmentCleanupPending)
+	}
+	if _, active := ownerToken.Status(); active > 0 {
+		result = errors.Join(result, fmt.Errorf("%w: %d owner-aware object references remain", ErrEnvironmentCleanupPending, active))
 	}
 	if result == nil {
 		e.closeComplete.Store(true)
