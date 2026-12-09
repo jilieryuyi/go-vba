@@ -4001,3 +4001,25 @@ func TestHostProjectProcedureBridgePreservesErrorFrameLineage(t *testing.T) {
 		t.Fatalf("captured host bridge lineage = %+v, want Client.Run -> Api.Fail", captured)
 	}
 }
+
+
+func TestProjectExecutionCoordinatorRejectsStaleParentAndSnapshotTokens(t *testing.T) {
+	coordinator := NewProjectExecutionCoordinator()
+	parent, err := coordinator.enter(runtime.ErrorFrame{Module: "Caller", Procedure: "Run"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := coordinator.enter(runtime.ErrorFrame{Module: "Library", Procedure: "Call"}, parent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	coordinator.leave(parent)
+
+	if frames := coordinator.snapshotFor(child); len(frames) != 0 {
+		t.Fatalf("snapshot with an inactive ancestor = %+v, want no misleading stack", frames)
+	}
+	if _, err := coordinator.enter(runtime.ErrorFrame{Module: "Other", Procedure: "Call"}, parent); !errors.Is(err, ErrUnknownProcedure) {
+		t.Fatalf("entry with stale parent error = %v, want ErrUnknownProcedure", err)
+	}
+	coordinator.leave(child)
+}
