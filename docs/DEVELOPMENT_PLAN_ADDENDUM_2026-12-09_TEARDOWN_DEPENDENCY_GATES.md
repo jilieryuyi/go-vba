@@ -170,4 +170,5 @@ Date: 2026-12-09
 - [x] 增加失败转移、重试成功、Token 清零和依赖屏障测试。
 - [x] 在嵌套 Static → Module → Project 的真实 Context.Close 路径验证失败后转入 retry Owner、父级保留及成功后 Token 清零。
 - [x] 增加 procedure-frame 专属 Owner 的失败转移与重试成功测试，确保专属初始 Owner 不影响统一 Retry Owner。
-- [ ] 将该所有权模型扩展到 module Environment 的独立失败路径，并增加并发重入覆盖。
+- [x] 在独立 module Environment Release 失败测试中验证 Owner 转入 Retry、Project Root 保留、重试后 Token 清零。
+- [ ] 为 Environment 父子关系引入可查询的显式依赖边，逐步替代手工祖先屏障，并增加并发重入覆盖。
