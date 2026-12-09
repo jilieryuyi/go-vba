@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -118,5 +119,63 @@ func TestNestedEnvironmentTeardownRequiresLeafToRootOrder(t *testing.T) {
 	}
 	if err := root.Close(); err != nil {
 		t.Fatalf("root Close after descendants: %v", err)
+	}
+}
+
+
+func TestSiblingEnvironmentCloseAttemptsKeepParentAliveUntilAllChildrenFinish(t *testing.T) {
+	parent := NewEnvironment()
+	first, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create first child: %v", err)
+	}
+	second, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create second child: %v", err)
+	}
+
+	entered := make(chan struct{}, 2)
+	release := make(chan struct{})
+	for name, child := range map[string]*Environment{"first": first, "second": second} {
+		object := &environmentCloseReentrantObject{state: &environmentCloseReentrantState{}}
+		object.onClose = func() {
+			entered <- struct{}{}
+			<-release
+		}
+		if err := child.Declare(name, runtime.ObjectValue(object), false); err != nil {
+			t.Fatalf("declare %s child resource: %v", name, err)
+		}
+	}
+
+	closeResults := make(chan error, 2)
+	go func() { closeResults <- first.Close() }()
+	go func() { closeResults <- second.Close() }()
+
+	for i := 0; i < 2; i++ {
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			close(release)
+			t.Fatal("timed out waiting for sibling cleanup callbacks")
+		}
+	}
+	if err := parent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		close(release)
+		t.Fatalf("parent Close while sibling callbacks are active = %v, want ErrEnvironmentCleanupPending", err)
+	}
+
+	close(release)
+	for i := 0; i < 2; i++ {
+		select {
+		case err := <-closeResults:
+			if err != nil {
+				t.Fatalf("sibling Close %d: %v", i, err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("timed out waiting for sibling Close")
+		}
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("parent Close after both siblings finish: %v", err)
 	}
 }
