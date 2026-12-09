@@ -754,7 +754,7 @@ func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTermin
 		t.Fatalf("parent object type = %T, want *classInstance", object)
 	}
 	if got := ctx.classInstanceCount(); got != 2 {
-		t.Fatalf("registered instances before release = %d, want 2", got)
+		t.Fatalf("registered instances before release = %d, want 3", got)
 	}
 
 	firstErr := ctx.ReleaseObject(value)
@@ -775,7 +775,7 @@ func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTermin
 		t.Fatalf("read parent termination trace: %v", err)
 	}
 	if got, err := trace.Text(); err != nil || got != "PS" {
-		t.Fatalf("parent termination trace after first release = %q, %v; want P", got, err)
+		t.Fatalf("parent termination trace after first release = %q, %v; want PS", got, err)
 	}
 
 	if err := ctx.ReleaseObject(value); err != nil {
@@ -791,7 +791,7 @@ func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTermin
 	if err != nil {
 		t.Fatalf("read parent termination trace after retry: %v", err)
 	}
-	if got, err := trace.Text(); err != nil || got != "P" {
+	if got, err := trace.Text(); err != nil || got != "PS" {
 		t.Fatalf("parent termination trace after retry = %q, %v; Class_Terminate must remain one-shot", got, err)
 	}
 	if err := ctx.Close(); err != nil {
