@@ -120,3 +120,12 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - CI run `48248409550` (Go 1.23 Test and Windows native Automation) completed with failure for both jobs, but job metadata again contained `steps:null` and `logs_url:null`; log retrieval returned 404 `BlobNotFound` and the run had no artifacts. This does not identify a source/test failure. No local Go test execution was performed; the new test is unverified pending usable CI output.
 - Earlier run `48248211788` also remained failed with no step/log metadata after the rerun request.
 - Next: inspect Environment/field cleanup retry invariants for multi-child batches (one child failing while later siblings still release), then add a multi-level nested graph test. Avoid treating the current direct state-injection reentrancy test as end-to-end callback coverage.
+
+
+## 2026-12-09 continuation — multi-child cleanup batch
+
+- Extended `TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTerminate` (initial test commit `dc2640733425f74635eecc70c8b5c8efcc5fe085`; sibling coverage `62e24d9b685933b01b620dc7a34b1df787c9a109`; expectation correction `0b6438d8ddeb70a8c109b6ac625692f2e736baeb`; registration-count correction `6e908555bbde162c58e368dfbf2467b833cb65a7`).
+- The parent now owns both a failing child and a healthy sibling. The test asserts all three instances are registered before release, the parent's termination runs once, the healthy sibling still terminates despite the other child's failure (`PS` trace), only the parent remains registered after the failed cleanup pass, and a second release finishes cleanup without repeating either successful callback.
+- This specifically exercises Environment.Close's batch behavior: it continues releasing later owned cells after one child reference cleanup returns an error, while retaining the failed obligation for retry.
+- Latest workflow lookup for `6e908555...` returned no run yet. The immediately preceding run `48248409550` failed on both jobs with missing step metadata/log URLs; log retrieval returned `BlobNotFound`, and no artifacts were published. No local Go tests have been run, so the expanded test remains unverified.
+- Next: add a three-level ownership graph and exercise Context.Close (not only explicit ReleaseObject), including deterministic cleanup order and retry when a descendant fails.
