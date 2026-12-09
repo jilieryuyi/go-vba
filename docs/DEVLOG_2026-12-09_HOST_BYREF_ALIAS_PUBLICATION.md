@@ -100,3 +100,18 @@ The procedure first changes its local ByVal snapshot, then uses that local value
 - the adapter observes two reads (one ByVal snapshot and one ByRef staging snapshot) and exactly one write.
 
 This is a regression test for the existing Host invocation binding path; no Office-kernel behavior is introduced.
+
+
+## Host ByVal mutable-payload isolation
+
+A code review of the Host invocation binder found that the ByVal branch called `ArgumentReference.Read()` and passed the returned Variant directly into the procedure frame. Unlike the ParamArray branch, it did not clone the result at the Host boundary. An adapter returning an Array Variant backed by shared mutable storage could therefore expose its own storage to callee mutation.
+
+Fixed the ByVal binding path in `host_procedure.go` to clone the Variant before constructing `ProjectProcedureArgument`.
+
+Added `TestHostProcedureByValArrayClonesHostReadSnapshot`, which supplies an adapter-owned array through a ByVal parameter and mutates the callee's array element. The test requires the adapter's original element to remain unchanged and verifies one Host read with no Host write.
+
+Commits:
+- `c6acd19723945de7f8456442e9d8caabe384f8ea` — add mutable Host ByVal payload regression.
+- `022bf133f0e594b9dd8ec39efaf60e0b3b4d4a63` — clone Host ByVal payload at the binding boundary.
+
+This is a runtime ownership fix, not only additional coverage.
