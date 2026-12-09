@@ -88,7 +88,7 @@ func (owner *ObjectReferenceOwnerToken) Status() (closed bool, outstanding int) 
 	owner.mu.Lock()
 	closed, outstanding = owner.closed, owner.active+owner.acquiring
 	owner.mu.Unlock()
-	return closed, active
+	return closed, outstanding
 }
 
 // ObjectReferenceOwnerWithToken is an optional extension. Existing object
