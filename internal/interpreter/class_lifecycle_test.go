@@ -674,7 +674,7 @@ func TestNestedClassInstancesTerminateParentBeforeOwnedChild(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read termination order: %v", err)
 	}
-	if got, err := order.StringValue(); err != nil || got != "PC" {
+	if got, err := order.Text(); err != nil || got != "PC" {
 		t.Fatalf("termination order = %q, %v; want PC", got, err)
 	}
 	if got := ctx.classInstanceCount(); got != 0 {
