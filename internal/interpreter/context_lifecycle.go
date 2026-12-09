@@ -109,6 +109,46 @@ const (
 // trackCleanupObligation binds a retry callback to one stable dependency token.
 // The token is completed only after the callback succeeds; failures retain both
 // the callback and its original obligation for the next Close pass.
+// contextManagesEnvironment reports whether Close owns teardown of the
+// supplied scope. Parent edges are only registered for scopes that this
+// context will actually close; external lexical parents remain untouched.
+func (c *EvaluationContext) contextManagesEnvironment(target *Environment) bool {
+	if c == nil || target == nil { return false }
+	if target == c.rootVariables || target == c.Variables || target == c.currentStaticLocals {
+		return true
+	}
+	for _, frame := range c.pendingFrameCleanup {
+		if frame == target { return true }
+	}
+	for _, staticEnvironment := range c.staticLocals {
+		if staticEnvironment == target { return true }
+	}
+	for _, module := range c.modules {
+		if module == nil { continue }
+		if module.variables == target { return true }
+		for _, staticEnvironment := range module.staticLocals {
+			if staticEnvironment == target { return true }
+		}
+	}
+	return false
+}
+
+// linkEnvironmentCleanupToManagedParent mirrors the Environment's existing
+// child-before-parent lifetime rule in the context dependency registry.
+func (c *EvaluationContext) linkEnvironmentCleanupToManagedParent(environment *Environment, token *CleanupDependencyToken) error {
+	if c == nil || environment == nil || token == nil || environment.parent == nil {
+		return nil
+	}
+	parent := environment.parent
+	if !c.contextManagesEnvironment(parent) { return nil }
+	parentToken, err := c.ensureEnvironmentCleanupToken(parent, cleanupOwnerEnvironment)
+	if err != nil { return fmt.Errorf("register parent Environment cleanup dependency: %w", err) }
+	if err := c.cleanupDependencies.AddCleanupDependency(token, parentToken); err != nil {
+		return fmt.Errorf("link child Environment to parent cleanup: %w", err)
+	}
+	return nil
+}
+
 func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) error {
 	return c.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
 }
@@ -204,6 +244,10 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		if errors.Is(err, ErrCleanupDependencyIDExhausted) {
 			return environment.Close()
 		}
+		return err
+	}
+	if err := c.linkEnvironmentCleanupToManagedParent(environment, token); err != nil {
+		c.recordCleanupRegistrationError(err)
 		return err
 	}
 	if err := requireCleanupTokenReady(token, "Environment"); err != nil {
