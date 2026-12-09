@@ -12,13 +12,14 @@ import (
 type classHostOwnedCustomerState struct {
 	clones         int
 	releases       int
-	releaseFailures int
+	releaseFailures map[string]int
 }
 
 var errClassHostOwnedCustomerRelease = errors.New("injected Customer Release failure")
 
 type classHostOwnedCustomer struct {
 	state    *classHostOwnedCustomerState
+	id       string
 	closed   bool
 }
 
@@ -26,14 +27,14 @@ func (o *classHostOwnedCustomer) VBATypeName() string     { return "Customer" }
 func (o *classHostOwnedCustomer) VBATypeIdentity() string { return "project.crm.customer" }
 func (o *classHostOwnedCustomer) CloneAutomationObjectReference() (runtime.Object, error) {
 	o.state.clones++
-	return &classHostOwnedCustomer{state: o.state}, nil
+	return &classHostOwnedCustomer{state: o.state, id: o.id}, nil
 }
 func (o *classHostOwnedCustomer) Close() error {
 	if o.closed {
 		return nil
 	}
-	if o.state.releaseFailures > 0 {
-		o.state.releaseFailures--
+	if o.state.releaseFailures[o.id] > 0 {
+		o.state.releaseFailures[o.id]--
 		return errClassHostOwnedCustomerRelease
 	}
 	o.closed = true
@@ -66,8 +67,8 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 		t.Fatalf("register Customer class: %v", err)
 	}
 
-	state := &classHostOwnedCustomerState{releaseFailures: 1}
-	initialObject := &classHostOwnedCustomer{state: state}
+	state := &classHostOwnedCustomerState{releaseFailures: map[string]int{"replacement": 1}}
+	initialObject := &classHostOwnedCustomer{state: state, id: "initial"}
 	initial, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Nothing())
 	if err != nil { t.Fatal(err) }
 	if err := initial.SetArrayAt([]int64{-1}, runtime.ObjectValue(initialObject)); err != nil { t.Fatal(err) }
@@ -102,7 +103,7 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 		},
 		Body: parseStatementsForContext("Set first(-1) = replacement"),
 	}
-	replacement := &classHostOwnedCustomer{state: state}
+	replacement := &classHostOwnedCustomer{state: state, id: "replacement"}
 	instance := &classInstance{
 		context: ctx,
 		class: &classDefinition{
@@ -134,8 +135,8 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 	if state.clones == 0 {
 		t.Fatal("test did not acquire any owned object references")
 	}
-	if state.releaseFailures != 0 {
-		t.Fatalf("context teardown did not retry the failed staged-reference Release; remaining injected failures=%d", state.releaseFailures)
+	if state.releaseFailures["replacement"] != 0 {
+		t.Fatalf("context teardown did not retry the failed staged replacement Release; remaining injected failures=%d", state.releaseFailures["replacement"])
 	}
 	if state.releases != state.clones {
 		t.Fatalf("owned object references leaked after CAS conflict: AddRef=%d Release=%d", state.clones, state.releases)
