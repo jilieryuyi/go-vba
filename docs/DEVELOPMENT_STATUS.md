@@ -18984,3 +18984,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Fixed a real success-reporting bug: `finishDisposeUnderGuard` previously could leave a newly registered Static scope pending while returning nil. It now returns `ErrClassInstanceCleanupPending` whenever the instance still owns cleanup obligations after a pass.
 - Commits: `e312e458` (test), `7d9cfd17` (runtime fix).
 - Local tests and CI remain unverified.
+
+
+## 2026-12-09 — Reference Lease retry for reentrant cleanup
+
+- Updated the reentrant Static registration regression to exercise `runtime.ObjectReferenceLease.Close()` end to end.
+- The lease must remain open after `ErrClassInstanceCleanupPending`, keep the decrement committed once, and successfully retry the pending Static scope on its next Close.
+- Commit: `871de832`. CI and local test execution are unverified.
