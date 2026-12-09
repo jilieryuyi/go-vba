@@ -582,3 +582,31 @@ func TestEvaluationContextPendingCleanupDetectsEveryRegistryOwner(t *testing.T) 
 		})
 	}
 }
+
+
+func TestEnvironmentCleanupPhaseReportsUntransferredEnvironmentToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerEnvironment)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blockers := ctx.cleanupPhaseBlockers(cleanupPhaseEnvironment)
+	found := false
+	for _, blocker := range blockers {
+		if blocker.Owner == cleanupOwnerEnvironment && blocker.Pending == 1 {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("environment phase blockers = %#v, want the outstanding Environment token", blockers)
+	}
+	if !token.Complete() {
+		t.Fatal("failed to complete Environment token")
+	}
+	for _, blocker := range ctx.cleanupPhaseBlockers(cleanupPhaseEnvironment) {
+		if blocker.Owner == cleanupOwnerEnvironment {
+			t.Fatalf("completed Environment token still blocks teardown: %#v", blocker)
+		}
+	}
+}
