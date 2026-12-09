@@ -418,3 +418,48 @@ func TestPublishStagedAliasGroupAdvancesEachRevisionExactlyOnce(t *testing.T) {
 		}
 	}
 }
+
+
+func TestContextCloseRejectsActiveExternalDispatchRevisionCallback(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	proxy := &variable{
+		name:         "external-revision",
+		proxyContext: context,
+		externalDispatchRevision: func() (uint64, error) {
+			close(entered)
+			<-release
+			return 11, nil
+		},
+	}
+
+	revisionDone := make(chan error, 1)
+	go func() {
+		revision, err := proxy.currentDispatchRevision()
+		if err == nil && revision != 11 {
+			revisionDone <- errors.New("external revision callback returned an unexpected value")
+			return
+		}
+		revisionDone <- err
+	}()
+	<-entered
+
+	if err := context.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("Close during external revision callback = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	if context.closingState.Load() {
+		t.Fatal("Context sealed itself while external revision callback was active")
+	}
+
+	close(release)
+	if err := <-revisionDone; err != nil {
+		t.Fatalf("external revision callback: %v", err)
+	}
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close after revision callback completed: %v", err)
+	}
+	if !context.closedState.Load() {
+		t.Fatal("Context did not finish Close after revision callback released its lease")
+	}
+}
