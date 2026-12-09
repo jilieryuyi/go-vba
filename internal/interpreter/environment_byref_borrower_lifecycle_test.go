@@ -69,3 +69,66 @@ func TestRejectedByRefBindingDoesNotRegisterBorrower(t *testing.T) {
 		t.Fatalf("close borrower: %v", err)
 	}
 }
+
+
+func TestByRefBorrowerRetainsOwnerDependencyAcrossFailedClose(t *testing.T) {
+	owner := NewEnvironment()
+	if err := owner.Declare("first", runtime.String("one"), false); err != nil {
+		t.Fatalf("declare first owner value: %v", err)
+	}
+	if err := owner.Declare("second", runtime.String("two"), false); err != nil {
+		t.Fatalf("declare second owner value: %v", err)
+	}
+	first, err := owner.findVariable("first")
+	if err != nil {
+		t.Fatalf("find first owner cell: %v", err)
+	}
+	second, err := owner.findVariable("second")
+	if err != nil {
+		t.Fatalf("find second owner cell: %v", err)
+	}
+
+	borrower := NewEnvironment()
+	if err := borrower.BindReference("firstAlias", first); err != nil {
+		t.Fatalf("bind first alias: %v", err)
+	}
+	if err := borrower.BindReference("secondAlias", second); err != nil {
+		t.Fatalf("bind second alias: %v", err)
+	}
+	if got := len(owner.borrowers); got != 1 {
+		t.Fatalf("owner borrower registrations = %d, want one Environment-level dependency", got)
+	}
+	if got := len(borrower.borrowedOwners); got != 1 {
+		t.Fatalf("borrower owner dependencies = %d, want one owner registration", got)
+	}
+
+	state := &parentChildReleaseState{failures: 1}
+	if err := borrower.Declare("cleanupProbe", runtime.ObjectValue(&parentChildReleaseObject{state: state}), false); err != nil {
+		t.Fatalf("declare borrower cleanup probe: %v", err)
+	}
+	if err := borrower.Close(); err == nil {
+		t.Fatal("first borrower Close should fail and remain retryable")
+	}
+	if borrower.closeComplete.Load() {
+		t.Fatal("borrower marked complete after failed cleanup")
+	}
+	if err := owner.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("owner Close while borrower cleanup is pending = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if got := len(owner.borrowers); got != 1 {
+		t.Fatalf("owner borrower registrations after failed Close = %d, want 1", got)
+	}
+
+	if err := borrower.Close(); err != nil {
+		t.Fatalf("retry borrower Close: %v", err)
+	}
+	if got := len(owner.borrowers); got != 0 {
+		t.Fatalf("owner borrower registrations after successful retry = %d, want 0", got)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("owner Close after borrower retry: %v", err)
+	}
+	if !owner.closeComplete.Load() {
+		t.Fatal("owner did not complete after borrower released its dependency")
+	}
+}
