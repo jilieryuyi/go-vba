@@ -270,11 +270,20 @@ func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testi
 		return nil
 	})
 
+	initialTokens := ctx.cleanupDependencies.PendingTokens()
+	if len(initialTokens) != 1 || initialTokens[0].Owner != cleanupOwnerHostLease {
+		t.Fatalf("registered Host lease token snapshot=%#v, want one Host lease token", initialTokens)
+	}
+	stableTokenID := initialTokens[0].ID
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 1 {
 		t.Fatalf("registered Host lease tokens=%d, want 1", got)
 	}
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) || !errors.Is(err, failure) {
 		t.Fatalf("first Close error=%v, want Host cleanup pending and injected failure", err)
+	}
+	afterFailure := ctx.cleanupDependencies.PendingTokens()
+	if len(afterFailure) != 1 || afterFailure[0].ID != stableTokenID || afterFailure[0].Owner != cleanupOwnerHostLease {
+		t.Fatalf("failed release changed token identity or owner: before=%#v after=%#v", initialTokens, afterFailure)
 	}
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerHostLease); got != 1 {
 		t.Fatalf("failed release must retain its token, pending=%d", got)
