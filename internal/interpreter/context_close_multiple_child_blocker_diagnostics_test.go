@@ -218,3 +218,54 @@ func TestEnvironmentAttachToParentKeepsLexicalAndTeardownGraphsConsistent(t *tes
 		t.Fatalf("close Static parent after activation frame: %v", err)
 	}
 }
+
+
+func TestEnvironmentAttachToParentRejectsReparentingAndExpiredParents(t *testing.T) {
+	firstParent := NewEnvironment()
+	secondParent := NewEnvironment()
+	frame := NewEnvironment()
+
+	if err := frame.attachToParent(firstParent); err != nil {
+		t.Fatalf("initial attach: %v", err)
+	}
+	if err := frame.attachToParent(secondParent); err == nil {
+		t.Fatal("reattaching an owned activation frame should fail")
+	}
+	if frame.parent != firstParent {
+		t.Fatal("failed reparenting changed the lexical parent")
+	}
+	if _, ok := firstParent.children[frame]; !ok {
+		t.Fatal("failed reparenting removed the original ownership edge")
+	}
+	if _, ok := secondParent.children[frame]; ok {
+		t.Fatal("failed reparenting registered a second ownership edge")
+	}
+
+	if err := firstParent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("close original parent while frame is active = %v, want pending", err)
+	}
+	if err := frame.Close(); err != nil {
+		t.Fatalf("close activation frame: %v", err)
+	}
+	if err := firstParent.Close(); err != nil {
+		t.Fatalf("close original parent after frame: %v", err)
+	}
+	if err := secondParent.Close(); err != nil {
+		t.Fatalf("close unused second parent: %v", err)
+	}
+
+	expiredParent := NewEnvironment()
+	if err := expiredParent.Close(); err != nil {
+		t.Fatalf("close parent before attach: %v", err)
+	}
+	detached := NewEnvironment()
+	if err := detached.attachToParent(expiredParent); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("attach to expired parent = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if detached.parent != nil {
+		t.Fatal("failed attach to expired parent changed the detached frame")
+	}
+	if err := detached.Close(); err != nil {
+		t.Fatalf("close frame after rejected attach: %v", err)
+	}
+}
