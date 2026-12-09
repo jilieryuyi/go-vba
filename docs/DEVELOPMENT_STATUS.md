@@ -19792,3 +19792,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Regression: `automation_owned_reference_begin_closed_cell_retry_test.go` verifies the initial Release error remains visible, the immediate retry is attempted, and the closed cell's pending queue is empty afterward.
 - Commits: `b8de4a10` (runtime fix), `699b1aa3` / `e81df124` (regression and assertion correction).
 - Validation remains pending; no Go test, race, vet, or Windows Automation pass is claimed.
+
+
+### CI follow-up
+
+- Commit `0e32129e` corrects the new regression's error assertion: the first Release failure must remain observable even though the immediate retry succeeds.
+- GitHub Actions run `48313971814` was created for this commit, but both Linux and Windows jobs terminated before reporting any steps. No compiler/test output was available from the run, so this is an infrastructure/runner-level failure signal rather than evidence of a test assertion failure.
+- Local Go validation is not available in this execution environment; rerun the workflow when runners are available.
