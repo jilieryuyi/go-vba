@@ -174,6 +174,10 @@ func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environme
 	}
 	environment.cleanupTokenMu.Lock()
 	defer environment.cleanupTokenMu.Unlock()
+	if environment.ownerContext != nil && environment.ownerContext != c {
+		return nil, fmt.Errorf("Environment is already associated with another EvaluationContext: %w", ErrCleanupDependencyOwnerMismatch)
+	}
+	environment.ownerContext = c
 	token := environment.contextCleanupToken
 	if token != nil && environment.contextCleanupRegistry != c.cleanupDependencies {
 		err := fmt.Errorf("Environment cleanup token belongs to another context registry: %w", ErrCleanupDependencyOwnerMismatch)
