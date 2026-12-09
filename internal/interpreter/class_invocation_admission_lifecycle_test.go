@@ -206,6 +206,9 @@ func TestContextCloseRetainsClassAndDependentEnvironmentsUntilInvocationDrains(t
 	if !ctx.closed || ctx.classInstanceCount() != 0 {
 		t.Fatalf("context final state: closed=%v registered classes=%d, want true/0", ctx.closed, ctx.classInstanceCount())
 	}
+	if ctx.closingState.Load() {
+		t.Fatal("completed context retained its atomic closing state")
+	}
 	if terminateCalls != 1 {
 		t.Fatalf("Class_Terminate calls after context Close retry = %d, want exactly 1", terminateCalls)
 	}
