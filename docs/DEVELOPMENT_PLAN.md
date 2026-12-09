@@ -7658,9 +7658,9 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 
 ## 2026-12-09 — Class Host invocation and context teardown integration
 
-- [ ] Add a deterministic integration regression in which a Class Host ByRef invocation owns an active invocation lease and Host argument lease while teardown is requested from a controlled callback.
-- [ ] Assert `EvaluationContext.Close` reports the existing cleanup-pending/invocation-in-progress causes without disposing the active instance or dropping the outstanding Host cleanup obligation.
-- [ ] Complete the invocation's staged writeback and cleanup handoff, then retry Close and assert all leases, class instances, and retained cleanup entries are drained exactly once.
+- [x] Add a deterministic integration regression in which a Class Host ByRef invocation owns an active invocation lease and Host argument lease while teardown is requested from a controlled Host Read callback.
+- [x] Assert `EvaluationContext.Close` reports `ErrClassInstanceCleanupPending` and `ErrClassInstanceInvocationsInProgress`, leaves the context retryable, and does not dispose the active instance.
+- [x] Complete the invocation's staged writeback while the context is closing; inject one Host lease release failure, retain the retry obligation, then retry Close and assert the lease, class instance, and cleanup queue drain exactly once.
 - [ ] Run the focused test, `go test ./...`, `go test -race ./...`, `go vet ./...`, and formatting on Go 1.23 Linux and Windows; require readable job steps/logs before marking validation complete.
 
-Validation note: latest WithEvents regression is present in `main`, but its associated Actions run failed without diagnostic job metadata. A retry was queued; this task remains open until a usable result is available.
+Implementation: `internal/interpreter/class_host_close_integration_test.go`, commit `fef10304` (test source and assertion correction commits `b60e92f`, `b6bfdfc`). GitHub Actions run `48304812725` failed both Go 1.23 jobs; GitHub returned `steps=null` and `logs_url=null`. No local Go toolchain execution is claimed. Keep validation open until actionable results are available.
