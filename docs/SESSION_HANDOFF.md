@@ -1,3 +1,12 @@
+## 2026-12-09 — Class-member Host ByRef lease/transaction-domain parity
+
+- Class-member Host ByRef invocation now acquires the same per-location `ArgumentReferenceLease` capability used by ordinary Host Procedure calls, covering metadata snapshot, value snapshot, VBA execution, write-back/rollback, and cleanup.
+- Lease and versioned-array providers are negotiated independently across wrappers sharing a ByRef identity. If both capabilities are present, the interpreter requires both wrappers to expose the same non-empty `HostArgumentTransactionIdentity` before invoking metadata/read/write callbacks.
+- Lease release failures are transferred to the EvaluationContext pending-cleanup queue for retry.
+- Added `TestHostClassByRefArrayRejectsMismatchedLeaseTransactionDomain`: a versioned array and lease wrapper with the same storage identity but different transaction domains are rejected before acquiring the lease or reading/writing either wrapper.
+- Commits: `361fb840`, `cae8bd82`.
+- Local Go 1.23.2 is available in the working container; repository test execution has not yet been performed.
+
 ## 2026-12-09 — Class array CAS conflict regression
 
 - Added `TestHostClassByRefArrayCASConflictDoesNotBlindWrite`.
