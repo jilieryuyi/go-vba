@@ -4911,3 +4911,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - `receiver.Close()` retries disposal of the old value, must not replay its one-shot `Class_Terminate`, and releases only the receiver's lease on the replacement. The source's final release then disposes the replacement.
 - Code commits: `f6e8c493`, assertion correction `c4b2e0dd`; status commit `7a0782c6`.
 - Next: inspect this regression's CI and add a focused assertion for cleanup diagnostics / pending obligation counts if the public diagnostic API supports it. If the test exposes a mismatch, fix production cleanup accounting rather than weakening the contract.
+
+## 2026-12-10 — pending cleanup counters and idempotent Close
+
+- Extended `TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails` with direct same-package diagnostics checks.
+- Before receiver teardown, the variable cell must hold one queued old-value cleanup and zero in-flight cleanup batches; its owner token must remain open with one outstanding replacement lease.
+- After `receiver.Close()`, the old cleanup queue and in-flight count must be zero, `hasPendingCleanupObligations()` false, and the owner token closed with zero outstanding leases. A repeated Close must remain idempotent and must not recreate cleanup obligations.
+- Test commit: `f5c2653c`; status commit: `25c12617`.
+- Next: inspect CI. If these diagnostic assertions hold, test reentrant Release callbacks that append fresh cleanup while an older batch is detached, including FIFO retry order and no loss of newly appended work.
