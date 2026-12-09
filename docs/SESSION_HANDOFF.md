@@ -1,3 +1,13 @@
+## P13 Cleanup panic boundary audit (2026-12-09)
+
+- Audited `runtime.CloseOwnedObjectReferences` and existing runtime regression tests (`array_object_cleanup_panic_retry_test.go`, `udt_object_cleanup_panic_retry_test.go`, `mixed_nested_object_cleanup_panic_retry_test.go`).
+- The runtime-level API intentionally propagates a Release panic and preserves the composite value for a full retry; existing tests explicitly require siblings not to be released after the panic. Do not silently change this public contract to per-leaf panic swallowing.
+- Interpreter-owned teardown has a separate safe callback boundary and continues aggregating independent variable/Static cleanup failures. The new GoVBA constructor regression exercises that boundary with three returned errors plus one panic.
+- No runtime behavior change made in this audit; this avoids breaking the established runtime contract. The mixed-failure test remains the regression gate for interpreter-level aggregation.
+- CI for the latest documentation commit was not available at audit time; tests remain unexecuted in this session.
+
+---
+
 ## P12 Mixed cleanup errors, typed causes, and Release panic (2026-12-09)
 
 - Extended `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` to combine ordinary errors from three Host references with a one-shot panic from the fourth (Static B).
