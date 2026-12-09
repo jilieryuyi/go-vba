@@ -2362,15 +2362,17 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 				return reference.Write(updated.Clone())
 			}
 		}
-		if length, fixed, err := fixedStringLength(parameter.Type); err != nil {
-			return procedureArgument{}, err
-		} else if fixed {
-			normalized, normalizeErr := normalizeFixedLengthString(value, length)
-			if normalizeErr != nil {
-				return procedureArgument{}, normalizeErr
+		if arrayMetadata == nil {
+			if length, fixed, err := fixedStringLength(parameter.Type); err != nil {
+				return procedureArgument{}, err
+			} else if fixed {
+				normalized, normalizeErr := normalizeFixedLengthString(value, length)
+				if normalizeErr != nil {
+					return procedureArgument{}, normalizeErr
+				}
+				cell.value = normalized
+				cell.fixedStringLength = length
 			}
-			cell.value = normalized
-			cell.fixedStringLength = length
 		}
 		if arrayMetadata != nil {
 			if value.Kind() != runtime.ArrayKind {
@@ -2383,30 +2385,27 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 			cell.arrayFixed = arrayMetadata.Fixed
 			cell.arrayElementDefault = arrayMetadata.ElementDefault.Clone()
 		}
-		if objectType := o.context.declaredObjectType(parameter.Type); objectType != "" {
-			cell.declaredObjectType = objectType
-			cell.declaredObjectIdentity = o.context.declaredObjectIdentity(parameter.Type)
-		}
-		if arrayMetadata != nil && parameter.Type != nil && !isVariantParameter(parameter) {
-			if enumType, enumIdentity := o.context.declaredEnumType(parameter.Type); enumType != "" {
-				cell.declaredEnumType = enumType
-				cell.declaredEnumIdentity = enumIdentity
-			}
-			if udtType := o.context.declaredUDTType(parameter.Type); udtType != "" {
-				cell.arrayElementDefault = arrayMetadata.ElementDefault.Clone()
-				_ = udtType
+		if arrayMetadata != nil {
+			if objectType := o.context.declaredObjectType(parameter.Type); objectType != "" {
+				cell.arrayElementObjectType = objectType
+				cell.arrayElementObjectIdentity = o.context.declaredObjectIdentity(parameter.Type)
 			}
 			if length, fixed, lengthErr := fixedStringLength(parameter.Type); lengthErr != nil {
 				return procedureArgument{}, lengthErr
 			} else if fixed {
 				cell.arrayElementFixedStringLength = length
 			}
-		}
-		if udtType := o.context.declaredUDTType(parameter.Type); udtType != "" {
-			cell.declaredUDTType = udtType
-			cell.declaredUDTIdentity = o.context.userTypeIdentity(udtType)
-			if identity, err := value.UserDefinedTypeIdentity(); err == nil && identity == "" {
-				cell.allowIdentitylessUDT = o.context.acceptsIdentitylessHostUDT(udtType, cell.declaredUDTIdentity)
+		} else {
+			if objectType := o.context.declaredObjectType(parameter.Type); objectType != "" {
+				cell.declaredObjectType = objectType
+				cell.declaredObjectIdentity = o.context.declaredObjectIdentity(parameter.Type)
+			}
+			if udtType := o.context.declaredUDTType(parameter.Type); udtType != "" {
+				cell.declaredUDTType = udtType
+				cell.declaredUDTIdentity = o.context.userTypeIdentity(udtType)
+				if identity, err := value.UserDefinedTypeIdentity(); err == nil && identity == "" {
+					cell.allowIdentitylessUDT = o.context.acceptsIdentitylessHostUDT(udtType, cell.declaredUDTIdentity)
+				}
 			}
 		}
 		return procedureArgument{value: cell.value.Clone(), cell: cell}, nil
