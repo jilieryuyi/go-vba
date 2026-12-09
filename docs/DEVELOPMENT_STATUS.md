@@ -1,3 +1,9 @@
+## 2026-12-10 — Owner-aware Variant clone call graph
+
+- Traced the generic runtime ownership path: `ObjectReferenceOwner.RetainObjectReference` → `CloneOwnedObjectReferences` recursive transaction → Variant object lease metadata → `CloseOwnedObjectReferences` retryable release.
+- Confirmed the existing API carries no receiving owner identity. Added a backward-compatible owner-aware clone design and migration plan in `docs/OWNER_AWARE_VARIANT_CLONE_DESIGN_2026-12-10.md`.
+- No runtime behavior changed; no test pass claimed. Next implementation: owner token primitive plus focused runtime clone/rollback tests, then one Environment storage integration.
+
 ## 2026-12-10 — Cross-project Class ownership O1 inventory
 
 - Completed source-level inventory of Context registry ownership, generic Variant clone leases, interface projection forwarding, referenced Class construction, cross-project invocation, and Context.Close disposal.
