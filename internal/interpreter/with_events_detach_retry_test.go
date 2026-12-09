@@ -156,3 +156,46 @@ func TestDetachWithEventsRetriesOnlyFailedSubscriptionsAcrossFields(t *testing.T
 			alphaGeneration, betaGeneration)
 	}
 }
+
+func TestDetachWithEventsDrainsCleanupPublishedByReentrantCallback(t *testing.T) {
+	instance := &classInstance{
+		withEventsUnsubs: map[string][]func(){},
+		withEventsGeneration: map[string]uint64{"source": 1},
+	}
+	firstCalls := 0
+	publishedCalls := 0
+	instance.withEventsUnsubs["source"] = []func(){
+		func() {
+			firstCalls++
+			instance.withEventsMu.Lock()
+			instance.eventMu.Lock()
+			instance.withEventsUnsubs["late"] = append(instance.withEventsUnsubs["late"], func() {
+				publishedCalls++
+			})
+			instance.eventMu.Unlock()
+			instance.withEventsMu.Unlock()
+			if err := instance.detachWithEvents(); err != nil {
+				t.Errorf("reentrant detach after publishing cleanup: %v", err)
+			}
+		},
+	}
+
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("outer detach: %v", err)
+	}
+	if firstCalls != 1 || publishedCalls != 1 {
+		t.Fatalf("cleanup calls: initial=%d reentrant-published=%d, want 1/1", firstCalls, publishedCalls)
+	}
+	instance.withEventsMu.Lock()
+	pending := 0
+	for _, callbacks := range instance.withEventsUnsubs {
+		pending += len(callbacks)
+	}
+	active := instance.withEventsDetachActive
+	retry := instance.withEventsDetachRetry
+	instance.withEventsMu.Unlock()
+	if pending != 0 || active || retry {
+		t.Fatalf("after draining reentrant cleanup: pending=%d active=%v retry=%v, want 0/false/false",
+			pending, active, retry)
+	}
+}
