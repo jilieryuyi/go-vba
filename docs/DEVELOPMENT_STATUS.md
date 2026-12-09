@@ -1,3 +1,10 @@
+## 2026-12-09 — Aliased ByRef recovery-lease release retry
+
+- Added an invocation-level regression where the first wrapper owns Host Read/Write and a later wrapper with the same explicit identity supplies the recovery lease.
+- Injected a one-shot lease release failure after successful restoration. The test requires the task to remain retryable and the subsequent retry to release the lease without repeating the Host restore write.
+- Commit: `901cb93a`.
+- No Actions run was returned; local Go tests have not run. Validation remains unverified.
+
 ## CI clarification — ByRef alias recovery-lease regression
 
 - The final regression commit `e8bbbaa5` did trigger workflow `48238132080`; both Linux Go 1.23 and Windows Native Automation jobs failed.
