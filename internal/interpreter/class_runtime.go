@@ -3990,6 +3990,25 @@ func (o *classInstance) finishDispose() error {
 	return o.finishDisposeUnderGuard()
 }
 
+// closeClassEnvironment contains a panic from one owned Environment so a
+// hostile object release cannot prevent sibling environments from being
+// visited. The failed Environment remains attached to the instance and can
+// be retried by a later disposal attempt.
+func closeClassEnvironment(environment *Environment, description string) (err error) {
+	if environment == nil {
+		return nil
+	}
+	completed := false
+	defer func() {
+		if !completed {
+			err = errors.Join(err, interpreterCallbackPanic(description, recover()))
+		}
+	}()
+	err = environment.Close()
+	completed = true
+	return err
+}
+
 func (o *classInstance) finishDisposeUnderGuard() error {
 	if o == nil {
 		return nil
@@ -4043,8 +4062,8 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 			o.staticLocalsMu.Unlock()
 			continue
 		}
-		if err := environment.Close(); err != nil {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release Static locals of %s: %w", o.class.module.Name, err))
+		if err := closeClassEnvironment(environment, fmt.Sprintf("release Static locals of %s", o.class.module.Name)); err != nil {
+			cleanupErr = errors.Join(cleanupErr, err)
 			continue
 		}
 		o.staticLocalsMu.Lock()
@@ -4057,8 +4076,8 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	fields := o.fields
 	o.staticLocalsMu.Unlock()
 	if fields != nil {
-		if err := fields.Close(); err != nil {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release fields of %s: %w", o.class.module.Name, err))
+		if err := closeClassEnvironment(fields, fmt.Sprintf("release fields of %s", o.class.module.Name)); err != nil {
+			cleanupErr = errors.Join(cleanupErr, err)
 		} else {
 			o.staticLocalsMu.Lock()
 			if o.fields == fields {
