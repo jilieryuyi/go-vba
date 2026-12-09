@@ -3907,7 +3907,7 @@ func (o *classInstance) beginWithEventsCallback(key string, generation uint64) b
 	// Context teardown invalidates new event work immediately, even when an
 	// unrelated active Class invocation temporarily prevents disposal from
 	// reaching detachWithEvents. Existing callback leases may drain normally.
-	if o.eventClosed || (o.context != nil && o.context.closing) || o.withEventsGeneration[key] != generation {
+	if o.eventClosed || (o.context != nil && o.context.closingState.Load()) || o.withEventsGeneration[key] != generation {
 		return false
 	}
 	o.activeEventCallbacks++
