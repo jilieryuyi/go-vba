@@ -114,7 +114,6 @@ func (t *CleanupDependencyToken) Transfer(newOwner string) error {
 		return ErrCleanupDependencyUnknown
 	}
 	r.moveOwnerLocked(t.owner, newOwner)
-	r.moveOwnerLocked(t.owner, newOwner)
 	t.owner = newOwner
 	return nil
 }
@@ -141,6 +140,7 @@ func (t *CleanupDependencyToken) TransferFrom(expectedOwner, newOwner string) er
 	if t.owner != expectedOwner {
 		return fmt.Errorf("%w: expected %q, current %q", ErrCleanupDependencyOwnerMismatch, expectedOwner, t.owner)
 	}
+	r.moveOwnerLocked(t.owner, newOwner)
 	t.owner = newOwner
 	return nil
 }
