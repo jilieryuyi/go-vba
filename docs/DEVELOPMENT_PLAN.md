@@ -1,3 +1,12 @@
+## 2026-12-09 — Lease integration follow-up
+
+- [x] Add positive test for matching lease/versioned transaction identities across separate wrappers.
+- [x] Assert exactly one lease acquisition/release and one CAS for aliased storage.
+- [x] Assert legacy array Read/Write are bypassed and resized data/metadata are published.
+- [x] Retain cleanup retry handles when lease acquisition panics.
+- [ ] Run focused and full test suites once source checkout/CI logs are available.
+- [ ] Refactor Host Procedure and Class Member transaction orchestration into shared helpers.
+
 ## 2026-12-09 — Class-member Host ByRef lease parity
 
 - [x] Acquire per-location Host ByRef leases for Class Member calls.
