@@ -1,3 +1,10 @@
+## 2026-12-10 — External Automation clone concurrent-close coverage
+
+- Added `TestExternalInterfaceCloneLeaseSerializesConcurrentClose`: the first Close blocks inside Host cleanup while a second goroutine attempts to close the same lease; the second call must not complete until the first finishes, and the Host clone's Close callback must execute exactly once.
+- This exercises the mutex-protected `externalInterfaceCloneLease.Close` path added in the previous iteration, complementing retry-after-failure and idempotency coverage.
+- Reconfirmed from `EvaluationContext.Close` and `classInstance.RetainObjectReference` that Context teardown currently explicitly disposes registered instances; generic `references` is not a safe external-reference count because the same field is used by ordinary owned Variant clones. No speculative ownership-anchor change was made.
+- No local Go test result is claimed.
+
 ## 2026-12-10 — External Automation clone lease retry safety
 
 - `externalInterfaceCloneLease.Close` is now serialized with a mutex. Concurrent callers cannot race the lease's closed state or issue duplicate Host `Close` calls.
