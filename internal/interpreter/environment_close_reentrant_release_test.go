@@ -322,3 +322,63 @@ func TestBindReferenceRejectsClosedAliasEnvironment(t *testing.T) {
 		t.Fatalf("close owner scope: %v", err)
 	}
 }
+
+
+// BindReference uses a non-blocking destination lifecycle lease. It must
+// reject a bind while another operation holds a read lease, rather than
+// racing the scope's variable table or waiting through a reentrant callback.
+func TestBindReferenceRejectsDestinationWithActiveDispatchLease(t *testing.T) {
+	owner := NewEnvironment()
+	if err := owner.Declare("value", runtime.Long(11), false); err != nil {
+		t.Fatalf("declare owner value: %v", err)
+	}
+	target, err := owner.findVariable("value")
+	if err != nil {
+		t.Fatalf("find owner cell: %v", err)
+	}
+	destination := NewEnvironment()
+	destination.dispatchMu.RLock()
+	err = destination.BindReference("alias", target)
+	destination.dispatchMu.RUnlock()
+	if !errors.Is(err, ErrEnvironmentClosing) {
+		t.Fatalf("BindReference error = %v, want ErrEnvironmentClosing", err)
+	}
+	if _, err := destination.Get("alias"); !errors.Is(err, ErrUnknownVariable) {
+		t.Fatalf("alias lookup error = %v, want ErrUnknownVariable", err)
+	}
+	if err := destination.Close(); err != nil {
+		t.Fatalf("close destination: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close owner: %v", err)
+	}
+}
+
+// A target owner that is in its exclusive teardown phase cannot be safely
+// borrowed. TryRLock must fail promptly rather than blocking behind Close.
+func TestBindReferenceRejectsTargetOwnerDuringExclusiveTeardown(t *testing.T) {
+	owner := NewEnvironment()
+	if err := owner.Declare("value", runtime.Long(13), false); err != nil {
+		t.Fatalf("declare owner value: %v", err)
+	}
+	target, err := owner.findVariable("value")
+	if err != nil {
+		t.Fatalf("find owner cell: %v", err)
+	}
+	destination := NewEnvironment()
+	owner.dispatchMu.Lock()
+	err = destination.BindReference("alias", target)
+	owner.dispatchMu.Unlock()
+	if !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("BindReference error = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if _, err := destination.Get("alias"); !errors.Is(err, ErrUnknownVariable) {
+		t.Fatalf("alias lookup error = %v, want ErrUnknownVariable", err)
+	}
+	if err := destination.Close(); err != nil {
+		t.Fatalf("close destination: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close owner: %v", err)
+	}
+}
