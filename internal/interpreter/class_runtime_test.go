@@ -4084,6 +4084,9 @@ func TestClassMemberBindingRejectsDisposalAdmission(t *testing.T) {
 	if _, err := instance.invokeCall("Missing", nil, nil); !errors.Is(err, ErrObjectDisposed) {
 		t.Fatalf("invokeCall during disposal = %v, want ErrObjectDisposed", err)
 	}
+	if _, err := instance.invoke(nil, nil); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("host positional invoke during disposal = %v, want ErrObjectDisposed", err)
+	}
 	if err := instance.assignPropertyWithArguments("Missing", nil, runtime.Empty(), nil, ast.LetAssignment, nil); !errors.Is(err, ErrObjectDisposed) {
 		t.Fatalf("assignPropertyWithArguments during disposal = %v, want ErrObjectDisposed", err)
 	}
