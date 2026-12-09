@@ -3778,6 +3778,34 @@ func (o *classInstance) retainPendingArgumentCell(cell *variable) {
 	o.pendingArgumentCells = append(o.pendingArgumentCells, cell)
 }
 
+// retryTemporaryArgumentCellSafely isolates each temporary argument's
+// release callbacks. A panic must not escape after its queue batch has been
+// detached, otherwise the current cell and every later sibling would be lost.
+func retryTemporaryArgumentCellSafely(cell *variable) (err error) {
+	if cell == nil {
+		return nil
+	}
+	completed := false
+	defer func() {
+		if !completed {
+			err = errors.Join(err, interpreterCallbackPanic("temporary argument cleanup panicked", recover()))
+		}
+	}()
+	if cell.ownsObjectReferences {
+		if closeErr := runtime.CloseOwnedObjectReferences(cell.value); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("release owned object references: %w", closeErr))
+		} else {
+			cell.value = runtime.Empty()
+			cell.ownsObjectReferences = false
+		}
+	}
+	if cleanupErr := cell.retryObjectCleanup(); cleanupErr != nil {
+		err = errors.Join(err, fmt.Errorf("retry object cleanup: %w", cleanupErr))
+	}
+	completed = true
+	return err
+}
+
 func (o *classInstance) cleanupTemporaryArgumentCells(arguments []procedureArgument) error {
 	if o == nil {
 		return nil
@@ -3793,17 +3821,9 @@ func (o *classInstance) cleanupTemporaryArgumentCells(arguments []procedureArgum
 			continue
 		}
 		seen[cell] = struct{}{}
-		var cellErr error
-		if cell.ownsObjectReferences {
-			if err := runtime.CloseOwnedObjectReferences(cell.value); err != nil {
-				cellErr = errors.Join(cellErr, fmt.Errorf("release temporary argument %s: %w", cell.name, err))
-			} else {
-				cell.value = runtime.Empty()
-				cell.ownsObjectReferences = false
-			}
-		}
-		if err := cell.retryObjectCleanup(); err != nil {
-			cellErr = errors.Join(cellErr, fmt.Errorf("retry temporary argument %s cleanup: %w", cell.name, err))
+		cellErr := retryTemporaryArgumentCellSafely(cell)
+		if cellErr != nil {
+			cellErr = fmt.Errorf("temporary argument %s cleanup: %w", cell.name, cellErr)
 		}
 		if cellErr != nil {
 			result = errors.Join(result, cellErr)
@@ -3835,18 +3855,7 @@ func (o *classInstance) retryTemporaryArgumentCleanup() error {
 		if cell == nil {
 			continue
 		}
-		var cellErr error
-		if cell.ownsObjectReferences {
-			if err := runtime.CloseOwnedObjectReferences(cell.value); err != nil {
-				cellErr = errors.Join(cellErr, err)
-			} else {
-				cell.value = runtime.Empty()
-				cell.ownsObjectReferences = false
-			}
-		}
-		if err := cell.retryObjectCleanup(); err != nil {
-			cellErr = errors.Join(cellErr, err)
-		}
+		cellErr := retryTemporaryArgumentCellSafely(cell)
 		if cellErr != nil {
 			remaining = append(remaining, cell)
 			result = errors.Join(result, fmt.Errorf("retry temporary argument %s cleanup: %w", cell.name, cellErr))
