@@ -421,3 +421,5 @@ Every implementation task should have an ID from the development plan. A change 
 - [Class ownership edge inventory](docs/CLASS_OWNERSHIP_EDGE_INVENTORY_2026-12-10.md) | Concrete source-level ownership edges and the owner-aware lease boundary for cross-project Class lifetime.
 
 - [Owner-aware Variant clone design](docs/OWNER_AWARE_VARIANT_CLONE_DESIGN_2026-12-10.md) | Runtime clone call graph and backward-compatible owner-token propagation design.
+
+- [Owner-aware Variant clone implementation](docs/OWNER_AWARE_VARIANT_CLONE_IMPLEMENTATION_2026-12-10.md) | Runtime owner-token primitive, opt-in clone API, and retryable lease tests.
