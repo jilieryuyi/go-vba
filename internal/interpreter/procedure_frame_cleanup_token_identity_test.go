@@ -74,6 +74,9 @@ func TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry(t *testing.T) {
 		t.Fatalf("pending token snapshot after failure = %#v, want original token under retry owner", snapshot)
 	}
 	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.QueueMismatches) != 0 {
+		t.Fatalf("valid procedure-frame retry ownership changed aggregate queue accounting: %+v", diagnostics.QueueMismatches)
+	}
 	if len(diagnostics.QueueTokenMismatches) != 0 {
 		t.Fatalf("valid procedure-frame retry ownership was diagnosed as a queue mismatch: %+v", diagnostics.QueueTokenMismatches)
 	}
