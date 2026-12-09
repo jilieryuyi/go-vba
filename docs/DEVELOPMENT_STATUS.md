@@ -19808,3 +19808,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - It verifies both errors remain discoverable with `errors.Is`, the failed snapshot Release is retried immediately, and the already-closed cell has no stranded pending owner.
 - Test commit: `e38b5b4d`; follow-up isolates the snapshot Release fault from source-cell Close: `38160849`.
 - CI run `48314383205` again terminated both Linux and Windows jobs before any steps were reported. This does not provide compile/test results; validation remains unconfirmed.
+
+
+## 2026-12-09 — StageBatch mixed cleanup order
+
+- Production fix in `AutomationOwnedReferenceTransaction.StageBatch`: when a candidate Clone fails and leaves an `AutomationCloneError.Cleanup` scope, previously cloned candidates are now transferred into the transaction pending queue and drained through `RetryCleanupStatus`.
+- This makes partial-clone rollback and prior candidate-owner release share the same acquisition sequence. The partial clone is newer and is retried before earlier successful candidates are released.
+- Regression: `automation_owned_reference_stage_batch_mixed_failure_order_test.go` verifies the provider Clone error and transient partial-clone Release error remain observable, cleanup order is partial-clone initial attempt → partial-clone retry → earlier candidate release, and both pending queues drain.
+- Commits: `8cedfba5` (runtime fix), `9326fc39` (regression), `22e1b718` (assertion refinement).
+- GitHub Actions run `48315057362` again terminated Linux and Windows jobs before any steps were reported. No Go compiler/test output is available; validation is still unconfirmed.
