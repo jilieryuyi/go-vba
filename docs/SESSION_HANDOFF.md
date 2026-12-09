@@ -1,3 +1,10 @@
+## 2026-12-09 — Lease release callback panic coverage
+
+- Reviewed `internal/interpreter/host_argument_lease.go`: `callHostLeaseRelease` catches callback panics and returns `hostLeaseCallbackError`; when the panic payload is an error, it remains discoverable through `errors.Is`. The common release loop continues through all leases, retains failed callbacks, and retries only outstanding obligations.
+- Added `TestHostClassInvocationRetainsPanicFromLeaseReleaseCallback` using a callback that panics on the first release attempt and succeeds on retry. It checks the panic payload in the returned error chain, `WritesCommitted=true`, committed ByRef value, pending cleanup, and successful `Context.Close`.
+- Commit: `1f2908f2`. No workflow run is currently associated with this commit; the preceding run `48291832907` failed both Go 1.23 jobs with no steps/log URLs. Local tests remain unexecuted.
+- Next: compare Host Procedure and Class Member cleanup defers and add any missing parity tests before extracting a shared cleanup coordinator.
+
 ## 2026-12-09 — Class Member panic/error cleanup parity
 
 - Class Member's deferred Lease cleanup now calls `recover()` before release. If the VBA/adapter operation panicked and release also fails, it re-panics with `HostArgumentInvocationPanicError`, preserving the original panic payload in `Value` and exposing `HostArgumentLeaseReleaseError` as `CleanupError`. If release succeeds, the original panic is re-thrown unchanged.
