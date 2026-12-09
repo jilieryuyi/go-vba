@@ -4005,6 +4005,9 @@ func closeClassEnvironment(environment *Environment, description string) (err er
 		}
 	}()
 	err = environment.Close()
+	if err != nil {
+		err = fmt.Errorf("%s: %w", description, err)
+	}
 	completed = true
 	return err
 }
