@@ -6,10 +6,13 @@ import (
 	"sync"
 )
 
+var errContextEventUnsubscribeInProgress = errors.New("event subscription unsubscription is already in progress")
+
 type contextEventSubscription struct {
 	mu          sync.Mutex
 	unsubscribe func()
 	closed      bool
+	closing     bool
 }
 
 func (s *contextEventSubscription) close() error {
@@ -17,22 +20,37 @@ func (s *contextEventSubscription) close() error {
 		return nil
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.closed {
+		s.mu.Unlock()
 		return nil
+	}
+	if s.closing {
+		s.mu.Unlock()
+		return errContextEventUnsubscribeInProgress
 	}
 	if s.unsubscribe == nil {
 		s.closed = true
+		s.mu.Unlock()
 		return nil
 	}
-	if err := invokeContextCleanup(s.unsubscribe, func(remove func()) error {
-		remove()
+	remove := s.unsubscribe
+	s.closing = true
+	s.mu.Unlock()
+
+	// Never hold the subscription mutex while calling an external adapter:
+	// the adapter may synchronously re-enter the returned unsubscribe closure.
+	err := invokeContextCleanup(remove, func(callback func()) error {
+		callback()
 		return nil
-	}); err != nil {
-		return err
+	})
+
+	s.mu.Lock()
+	s.closing = false
+	if err == nil {
+		s.closed = true
 	}
-	s.closed = true
-	return nil
+	s.mu.Unlock()
+	return err
 }
 
 func (c *EvaluationContext) retainEventSubscription(unsubscribe func()) (func(), error) {
