@@ -1005,6 +1005,13 @@ func (c *EvaluationContext) Close() error {
 		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseClassTermination))
 	}
 
+	// A Class instance declared by this Context may still be referenced by a
+	// different Context's Environment. Do not run Class_Terminate or dismantle
+	// its fields until every such receiving owner has released its lease.
+	// The foreign lease remains retryable, so a later Close resumes here.
+	if owners, references := c.foreignClassOwnerCounts(); references > 0 {
+		return errors.Join(result, &ForeignClassOwnerReferencesError{Owners: owners, References: references})
+	}
 	// Snapshot the registry before invoking user code. Class_Terminate may
 	// explicitly release another instance, which mutates the live registry;
 	// iterating the snapshot prevents skipped entries or index invalidation.
