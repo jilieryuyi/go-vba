@@ -1,3 +1,11 @@
+## 2026-12-10 — Referenced Class and Interface construction lease
+
+- `NewReferencedClassInstance` now acquires operation leases on both the caller and the declaring project before resolving and reading the target Class definition. The target lease spans instance registration, field initialization, and `Class_Initialize`.
+- `NewReferencedClassInterface` now keeps both contexts leased across construction, declaring-project interface-contract lookup, implementation validation, and interface-view projection. Previously the class factory returned before the contract lookup, leaving a teardown race in that gap.
+- Extracted `newReferencedClassInstanceInTarget` so the public Class factory and Interface factory share the same definition validation without dropping the target lease between construction and projection.
+- Added `TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts`, which blocks `Class_Initialize` and verifies Close cannot tear down either Context until construction and projection finish.
+- Latest Actions run `48393829137` still reports both jobs failed with empty step lists. The job log download returned an expired/missing artifact, so there is no actionable test output. No local Go test, race, or vet result is claimed.
+
 ## 2026-12-10 — Cross-project invocation admission
 
 - `InvokePublicProcedure` now obtains an external operation lease before entering the public project-call bridge.
