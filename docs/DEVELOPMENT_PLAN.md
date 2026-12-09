@@ -1,3 +1,12 @@
+## 2026-12-10 — Environment operation lifetime leases
+
+- [x] Hold a read lease across `Get` and `Assign`, including proxy/Host callbacks.
+- [x] Keep `GetOwned`'s independent COM-reference clone inside the source scope lease.
+- [x] Add a deterministic blocked-proxy-read versus Close regression.
+- [ ] Audit declaration and metadata APIs for map/cell access racing with Close.
+- [ ] Run focused Environment lifecycle tests, full Go 1.23 tests, `go test -race ./...`, and `go vet ./...`.
+- [ ] Restore actionable CI diagnostics and confirm Linux and Windows jobs.
+
 ## 2026-12-10 — Rejected child public API consistency
 
 - [x] Preserve `ErrEnvironmentParentClosed` across BindReference, Get, Assign, localCell, and findVariable on rejected legacy child scopes.
