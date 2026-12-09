@@ -264,3 +264,50 @@ func TestByRefBorrowerRejectsTransitiveCrossEnvironmentDependencyCycle(t *testin
 		t.Fatalf("close first owner: %v", err)
 	}
 }
+
+
+func TestConcurrentByRefBindingsCannotCreateEnvironmentDependencyCycle(t *testing.T) {
+	first := NewEnvironment()
+	second := NewEnvironment()
+	if err := first.Declare("firstValue", runtime.String("first"), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.Declare("secondValue", runtime.String("second"), false); err != nil {
+		t.Fatal(err)
+	}
+	firstCell, _ := first.findVariable("firstValue")
+	secondCell, _ := second.findVariable("secondValue")
+
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	go func() {
+		<-start
+		results <- first.BindReference("secondAlias", secondCell)
+	}()
+	go func() {
+		<-start
+		results <- second.BindReference("firstAlias", firstCell)
+	}()
+	close(start)
+	firstErr, secondErr := <-results, <-results
+	if !((firstErr == nil && errors.Is(secondErr, ErrEnvironmentBorrowCycle)) ||
+		(secondErr == nil && errors.Is(firstErr, ErrEnvironmentBorrowCycle))) {
+		t.Fatalf("concurrent BindReference results = (%v, %v), want exactly one success and one cycle rejection", firstErr, secondErr)
+	}
+
+	if firstErr == nil {
+		if err := first.Close(); err != nil {
+			t.Fatalf("close first borrower: %v", err)
+		}
+		if err := second.Close(); err != nil {
+			t.Fatalf("close second owner: %v", err)
+		}
+	} else {
+		if err := second.Close(); err != nil {
+			t.Fatalf("close second borrower: %v", err)
+		}
+		if err := first.Close(); err != nil {
+			t.Fatalf("close first owner: %v", err)
+		}
+	}
+}
