@@ -1477,3 +1477,180 @@ func TestThreeLevelGraphRetriesFailedGrandchildReleaseBeforeAncestorRelease(t *t
 		t.Fatalf("trace after Context.Close = %q, %v; want GCP", got, err)
 	}
 }
+
+
+type flakyLifecycleRecoveryReference struct {
+	value      runtime.Variant
+	failWrites int
+	writes     int
+}
+
+func (r *flakyLifecycleRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *flakyLifecycleRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	if r.failWrites > 0 {
+		r.failWrites--
+		return errors.New("injected Host ByRef compensation write failure")
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func TestThreeLevelGraphRetainsGrandchildUntilIndependentRecoveryCleanupSucceeds(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("independentCleanupOrder", runtime.StringValue("")); err != nil {
+		t.Fatalf("declare lifecycle trace: %v", err)
+	}
+	traceCell := ctx.Variables.values[normalizeIdentifier("independentCleanupOrder")]
+	if traceCell == nil {
+		t.Fatal("lifecycle trace cell was not declared")
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "IndependentCleanupGrandchild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Body: parseStatementsForContext("independentCleanupOrder = independentCleanupOrder & \"G\"\nmissingIndependentCleanupTarget = 1")},
+		},
+	}); err != nil {
+		t.Fatalf("register grandchild: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "IndependentCleanupChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "grandchild", Type: &ast.TypeReference{Name: "IndependentCleanupGrandchild"},
+			}}},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set grandchild = New IndependentCleanupGrandchild")},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Body: parseStatementsForContext(`independentCleanupOrder = independentCleanupOrder & "C"`)},
+		},
+	}); err != nil {
+		t.Fatalf("register child: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "IndependentCleanupParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "IndependentCleanupChild"},
+			}}},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New IndependentCleanupChild")},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Body: parseStatementsForContext(`independentCleanupOrder = independentCleanupOrder & "P"`)},
+		},
+	}); err != nil {
+		t.Fatalf("register parent: %v", err)
+	}
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New IndependentCleanupParent"))
+	if err != nil {
+		t.Fatalf("construct graph: %v", err)
+	}
+	parentObject, err := parentValue.Object()
+	if err != nil {
+		t.Fatalf("read parent: %v", err)
+	}
+	parent := parentObject.(*classInstance)
+	childCell, err := parent.fields.findVariable("child")
+	if err != nil {
+		t.Fatalf("find child: %v", err)
+	}
+	childObject, err := childCell.value.Object()
+	if err != nil {
+		t.Fatalf("read child: %v", err)
+	}
+	child := childObject.(*classInstance)
+	grandchildCell, err := child.fields.findVariable("grandchild")
+	if err != nil {
+		t.Fatalf("find grandchild: %v", err)
+	}
+	grandchildObject, err := grandchildCell.value.Object()
+	if err != nil {
+		t.Fatalf("read grandchild: %v", err)
+	}
+	grandchild := grandchildObject.(*classInstance)
+
+	hostRef := &flakyLifecycleRecoveryReference{value: runtime.Long(99), failWrites: 1}
+	enqueueConstructionRecovery(grandchild, hostRef, 17)
+
+	firstErr := ctx.ReleaseObject(grandchildCell.value)
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first release error = %v, want Class_Terminate failure", firstErr)
+	}
+	if !errors.Is(firstErr, ErrClassInstanceByRefRecoveryPending) {
+		t.Fatalf("first release error = %v, want retained ByRef recovery obligation", firstErr)
+	}
+	if grandchild.disposed {
+		t.Fatal("grandchild marked disposed while ByRef recovery remained pending")
+	}
+	if !grandchild.terminationDone {
+		t.Fatal("failed Class_Terminate was not recorded as one-shot")
+	}
+	if got := ctx.classInstanceCount(); got != 3 {
+		t.Fatalf("registered graph after blocked leaf release = %d, want 3", got)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "G" {
+		t.Fatalf("trace after blocked leaf release = %q, %v; want G", got, err)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err == nil {
+		t.Fatal("first Host ByRef recovery unexpectedly succeeded despite injected failure")
+	}
+	if got := grandchild.PendingHostByRefCompensations(); got != 1 {
+		t.Fatalf("pending recovery after injected failure = %d, want 1", got)
+	}
+	if got := ctx.classInstanceCount(); got != 3 {
+		t.Fatalf("registered graph after failed recovery = %d, want 3", got)
+	}
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry Host ByRef recovery: %v", err)
+	}
+	if got := grandchild.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending recovery after successful retry = %d, want 0", got)
+	}
+	if got, err := hostRef.value.Int64(); err != nil || got != 17 {
+		t.Fatalf("Host reference after compensation = %d, %v; want 17", got, err)
+	}
+	if hostRef.writes != 2 {
+		t.Fatalf("Host compensation write attempts = %d, want 2", hostRef.writes)
+	}
+
+	if err := ctx.ReleaseObject(grandchildCell.value); err != nil {
+		t.Fatalf("retry grandchild disposal after recovery: %v", err)
+	}
+	if !grandchild.disposed {
+		t.Fatal("grandchild not disposed after recovery obligation completed")
+	}
+	if got := ctx.classInstanceCount(); got != 2 {
+		t.Fatalf("registered instances after grandchild disposal = %d, want child and parent", got)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "G" {
+		t.Fatalf("grandchild callback replayed after recovery retry: %q, %v; want G", got, err)
+	}
+
+	if err := ctx.ReleaseObject(childCell.value); err != nil {
+		t.Fatalf("release child: %v", err)
+	}
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("release parent: %v", err)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after ancestor releases = %d, want 0", got)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "GCP" {
+		t.Fatalf("final lifecycle trace = %q, %v; want GCP", got, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close after independent cleanup retries: %v", err)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "GCP" {
+		t.Fatalf("trace after Context.Close = %q, %v; want GCP", got, err)
+	}
+}
