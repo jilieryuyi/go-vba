@@ -96,3 +96,63 @@ func TestDetachWithEventsCoalescesReentrantDetachRequest(t *testing.T) {
 			active, retry, retained)
 	}
 }
+
+func TestDetachWithEventsRetriesOnlyFailedSubscriptionsAcrossFields(t *testing.T) {
+	instance := &classInstance{
+		withEventsUnsubs: map[string][]func(){},
+		withEventsGeneration: map[string]uint64{"alpha": 4, "beta": 9},
+	}
+	failedCalls := 0
+	successCalls := 0
+	instance.withEventsUnsubs["alpha"] = []func(){
+		func() {
+			failedCalls++
+			if failedCalls == 1 {
+				panic("temporary alpha unsubscribe failure")
+			}
+		},
+	}
+	instance.withEventsUnsubs["beta"] = []func(){
+		func() { successCalls++ },
+	}
+
+	firstErr := instance.detachWithEvents()
+	if firstErr == nil {
+		t.Fatal("first detach error = nil, want alpha cleanup failure")
+	}
+	instance.withEventsMu.Lock()
+	alphaRetained := len(instance.withEventsUnsubs["alpha"])
+	betaRetained := len(instance.withEventsUnsubs["beta"])
+	instance.withEventsMu.Unlock()
+	if alphaRetained != 1 || betaRetained != 0 {
+		t.Fatalf("retained subscriptions after partial failure: alpha=%d beta=%d, want 1/0",
+			alphaRetained, betaRetained)
+	}
+	if failedCalls != 1 || successCalls != 1 {
+		t.Fatalf("first pass calls: alpha=%d beta=%d, want 1/1", failedCalls, successCalls)
+	}
+
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("retry detach after partial failure: %v", err)
+	}
+	if failedCalls != 2 || successCalls != 1 {
+		t.Fatalf("calls after retry: alpha=%d beta=%d, want 2/1 (successful cleanup must not repeat)",
+			failedCalls, successCalls)
+	}
+	instance.withEventsMu.Lock()
+	alphaRetained = len(instance.withEventsUnsubs["alpha"])
+	betaRetained = len(instance.withEventsUnsubs["beta"])
+	instance.withEventsMu.Unlock()
+	if alphaRetained != 0 || betaRetained != 0 {
+		t.Fatalf("retained subscriptions after retry: alpha=%d beta=%d, want 0/0",
+			alphaRetained, betaRetained)
+	}
+	instance.eventMu.RLock()
+	alphaGeneration := instance.withEventsGeneration["alpha"]
+	betaGeneration := instance.withEventsGeneration["beta"]
+	instance.eventMu.RUnlock()
+	if alphaGeneration != 5 || betaGeneration != 10 {
+		t.Fatalf("generations after retry: alpha=%d beta=%d, want 5/10",
+			alphaGeneration, betaGeneration)
+	}
+}
