@@ -1473,3 +1473,36 @@ func TestWithEventsCommitCannotBeginAfterDisposalStarts(t *testing.T) {
 		t.Fatalf("active commit count after rejected begin = %d, want 0", got)
 	}
 }
+
+
+func TestWithEventsPublishesGenerationWhenAssignmentCommittedWithCleanupError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "CommittedWithEventsAssignment"}},
+		withEventsGeneration: make(map[string]uint64),
+		withEventsUnsubs: make(map[string][]func()),
+		listeners: make(map[string]map[uint64]EventHandler),
+	}
+	cleanupFailure := errors.New("old object release failed after replacement")
+	storage := &variable{
+		name: "source",
+		writeValue: func(runtime.Variant, ast.AssignmentKind) error {
+			return markAssignmentCommitted(cleanupFailure)
+		},
+	}
+
+	err := instance.bindWithEvents("source", storage, runtime.Empty(), ast.SetAssignment)
+	if !errors.Is(err, cleanupFailure) {
+		t.Fatalf("binding error = %v, want committed cleanup failure", err)
+	}
+	if got := instance.withEventsGeneration["source"]; got != 1 {
+		t.Fatalf("published generation = %d, want 1 after committed assignment", got)
+	}
+	if got := instance.withEventsCommits; got != 0 {
+		t.Fatalf("active commit count = %d, want 0", got)
+	}
+	if instance.withEventsBinding["source"] {
+		t.Fatal("field reservation remained held after committed assignment")
+	}
+}
