@@ -19146,3 +19146,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Ordinary invocation attempts remain rejected while disposal is active, including during the Class_Terminate callback window.
 - Regression test updated to assert both rejection of ordinary calls and acceptance of the explicit termination permit.
 - Commits: `161dd4d31924e7ef7a779f8f752f1fe497d2aa79` (implementation), `6ba42f82dde7404bf360939dafd08870e3e08e6a` (test), `05f743b547e19634606ebb3800b90e2a882c3335` (devlog).
+
+- Follow-up refinement: the Class_Terminate bypass now uses a dedicated `beginTerminationInvocation` entry point and a private explicit permit path; ordinary `beginInvocation` has no bypass parameter. Commits: `e6e056e144a126878f58625a0619a282ed797ba7` and `4a85205765cd99bd44043bbb6e7064bd1bb10a33`; documentation: `bda0fe82f3ff2dcd39417f600a0c64d342c74fcd`.
