@@ -145,10 +145,34 @@ func (c *EvaluationContext) invokeHostMemberSetter(
 // resolved owns these snapshots; closing a callee activation that merely
 // borrows the l-value must not release them. Failed releases remain registered
 // with that owner environment for a later Close retry.
+func (c *EvaluationContext) cloneEnvironmentOwnedObjectReferences(value runtime.Variant) (clone runtime.Variant, err error) {
+	owner := c.Variables
+	if owner == nil {
+		return c.cloneOwnedObjectReferences(value)
+	}
+	completed := false
+	defer func() {
+		if !completed {
+			panicErr := interpreterCallbackPanic("COM object AddRef callback panicked", recover())
+			err = fmt.Errorf("COM object AddRef panicked: %w", panicErr)
+		}
+	}()
+	clone, err = cloneEnvironmentOwnedObjectReferences(owner, value)
+	completed = true
+	if err != nil {
+		var pending *runtime.PendingObjectReferenceCleanup
+		if errors.As(err, &pending) {
+			owner.retainPendingCloneCleanup(err)
+		}
+		return runtime.Variant{}, err
+	}
+	return clone, nil
+}
+
 func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Variant) ([]runtime.Variant, error) {
 	owned := make([]runtime.Variant, 0, len(values))
 	for i, value := range values {
-		clone, err := c.cloneOwnedObjectReferences(value)
+		clone, err := c.cloneEnvironmentOwnedObjectReferences(value)
 		if err != nil {
 			return nil, errors.Join(
 				fmt.Errorf("retain l-value argument %d: %w", i+1, err),
