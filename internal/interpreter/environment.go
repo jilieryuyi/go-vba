@@ -122,6 +122,9 @@ type variable struct {
 	temporary                      bool
 	ownsObjectReferences            bool
 	pendingObjectCleanup            []runtime.Variant
+	// pendingObjectCleanupInFlight keeps detached Release batches visible to diagnostics.
+	// It is a count (rather than a slice) so nested/reentrant retries compose safely.
+	pendingObjectCleanupInFlight     int
 	pendingCloneCleanup             []*runtime.PendingObjectReferenceCleanup
 	pendingCloneCleanupSet          map[*runtime.PendingObjectReferenceCleanup]struct{}
 }
@@ -404,7 +407,7 @@ func (v *variable) replaceOwnedValue(value runtime.Variant) error {
 // hasPendingCleanupObligations reports cleanup work appended by reentrant
 // Host callbacks after a retry batch was detached.
 func (v *variable) hasPendingCleanupObligations() bool {
-	return v != nil && (len(v.pendingCloneCleanup) > 0 || len(v.pendingObjectCleanup) > 0)
+	return v != nil && (len(v.pendingCloneCleanup) > 0 || len(v.pendingObjectCleanup) > 0 || v.pendingObjectCleanupInFlight > 0)
 }
 
 func (v *variable) retainPendingCloneCleanup(err error) {
@@ -469,6 +472,14 @@ func (v *variable) retryObjectCleanup() error {
 	// this variable and append another pending object obligation.
 	objectBatch := v.pendingObjectCleanup
 	v.pendingObjectCleanup = nil
+	v.pendingObjectCleanupInFlight += len(objectBatch)
+	defer func() {
+		v.pendingObjectCleanupInFlight -= len(objectBatch)
+		if v.pendingObjectCleanupInFlight < 0 {
+			// Keep diagnostics fail-safe if an internal caller violates retry ownership.
+			v.pendingObjectCleanupInFlight = 0
+		}
+	}()
 	if len(objectBatch) == 0 {
 		return result
 	}
@@ -930,7 +941,7 @@ func (e *Environment) cloneCleanupStatus() (handles, pendingReferences, retrying
 				seen[cleanup] = struct{}{}
 			}
 		}
-		pendingObjectValues += len(cell.pendingObjectCleanup)
+		pendingObjectValues += len(cell.pendingObjectCleanup) + cell.pendingObjectCleanupInFlight
 	}
 	for cleanup := range seen {
 		pending, retrying, complete := cleanup.Status()
