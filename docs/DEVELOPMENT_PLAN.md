@@ -1,3 +1,11 @@
+## 2026-12-09 — Cross-layer clone cleanup ownership validation
+
+- [x] Verify Environment-owned pending clone handles remain in the Environment queue across Context.Close retries.
+- [x] Verify Context tracks the Environment lifetime separately and does not duplicate the Environment-owned handle in its own clone queue.
+- [x] Verify parent scopes remain alive until the child Environment's clone cleanup succeeds.
+- [ ] Extend the same integration coverage to variable-owned clone cleanup created by assignment failure and to reentrant cleanup callbacks.
+- [ ] Diagnose CI failures when downloadable logs are available.
+
 ## 2026-12-09 — Nil-token cleanup marker
 
 - [x] Remove Context clone-cleanup dedup markers after successful retry even when no dependency token was registered.
