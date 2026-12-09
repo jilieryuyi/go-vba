@@ -166,3 +166,47 @@ func TestVariantAndFrameCallbacksRegisterLaterCleanupPhases(t *testing.T) {
 			ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 }
+
+
+func TestVariantCallbackSamePhaseRegistrationIsRetainedForNextClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var nested *phaseReentrantCloseObject
+	outer := &phaseReentrantCloseObject{}
+	outer.onClose = func() error {
+		nested = &phaseReentrantCloseObject{}
+		entry := ctx.trackVariantCleanup(runtime.ObjectValue(nested))
+		ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, entry)
+		return nil
+	}
+	entry := ctx.trackVariantCleanup(runtime.ObjectValue(outer))
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, entry)
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, ErrHostCleanupPending) {
+		t.Fatalf("first Close error = %v, want retryable cleanup-pending error", firstErr)
+	}
+	if outer.attempts != 1 || !outer.closed {
+		t.Fatalf("outer Variant attempts=%d closed=%v, want 1/true", outer.attempts, outer.closed)
+	}
+	if nested == nil || nested.attempts != 0 || nested.closed {
+		t.Fatalf("same-phase Variant ran in detached batch unexpectedly: %+v", nested)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 || ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant) != 1 {
+		t.Fatalf("new Variant obligation was not retained: queue=%d tokens=%d",
+			len(ctx.pendingVariantCleanup), ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant))
+	}
+	if ctx.closed {
+		t.Fatal("context closed while same-phase cleanup remained queued")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should drain retained same-phase Variant: %v", err)
+	}
+	if nested.attempts != 1 || !nested.closed {
+		t.Fatalf("nested Variant attempts=%d closed=%v, want 1/true", nested.attempts, nested.closed)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final state: pending tokens=%d closed=%v, want 0/true",
+			ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+}
