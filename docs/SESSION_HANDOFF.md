@@ -1,3 +1,15 @@
+## P10 Constructor rollback panic aggregation (2026-12-09)
+
+- Added `internal/interpreter/class_initialize_cleanup_panic_aggregate_test.go` with `TestClassInitializePanicAndRollbackReleasePanicAreBothPreserved`.
+- The test makes `Class_Initialize` panic after retaining a Host object, then makes the first rollback `Close` panic as well.
+- It requires the returned error to preserve both panic payloads and constructor-cleanup context, the partially constructed instance to remain registered/retryable, and `Class_Terminate` not to run for an instance whose initialization never completed.
+- `EvaluationContext.Close` must retry the retained release, close the caller's independent reference, and empty the class-instance registry.
+- Test commit: `f042fc3e`.
+- GitHub Actions result is pending; no local Go execution was available in this workflow.
+- Next: validate retry ordering when more than one owned field/Static reference fails during constructor rollback, and ensure the first error plus all cleanup errors remain discoverable with `errors.Is`/`errors.As`.
+
+---
+
 ## P10 Repeated lazy As New initialization failures (2026-12-09)
 
 - Extended `internal/interpreter/class_as_new_lazy_retry_test.go` with `TestClassAsNewLazyInitializationCanRecoverAfterMultipleFailures`.
