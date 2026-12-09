@@ -10,10 +10,11 @@ import (
 
 type lifecycleForEachCollection struct {
 	enumerator *lifecycleForEachEnumerator
+	err        error
 }
 
 func (c *lifecycleForEachCollection) VBAForEach() (runtime.Enumerator, error) {
-	return c.enumerator, nil
+	return c.enumerator, c.err
 }
 
 type lifecycleForEachEnumerator struct {
@@ -21,6 +22,7 @@ type lifecycleForEachEnumerator struct {
 	index        int
 	closeCalls   int
 	closeFailures int
+	closePanics  int
 	closeErr     error
 }
 
@@ -35,6 +37,10 @@ func (e *lifecycleForEachEnumerator) Next() (runtime.Variant, bool, error) {
 
 func (e *lifecycleForEachEnumerator) Close() error {
 	e.closeCalls++
+	if e.closePanics > 0 {
+		e.closePanics--
+		panic("transient enumerator close panic")
+	}
 	if e.closeFailures > 0 {
 		e.closeFailures--
 		return e.closeErr
@@ -214,5 +220,34 @@ func TestForEachResumeNextRetainsFailedTerminalCloseForContextTeardown(t *testin
 	}
 	if enumerator.closeCalls != 2 {
 		t.Fatalf("total Close calls = %d, want 2", enumerator.closeCalls)
+	}
+}
+
+
+func TestForEachProviderPartialAcquisitionClosePanicTransfersCleanupToContext(t *testing.T) {
+	providerErr := errors.New("provider failed after allocating enumerator")
+	enumerator := &lifecycleForEachEnumerator{
+		values:      []runtime.Variant{runtime.Long(23)},
+		closePanics: 1,
+	}
+	collection := &lifecycleForEachCollection{enumerator: enumerator, err: providerErr}
+	ctx := newLifecycleForEachContext(t, collection)
+
+	err := ctx.Execute(parseStatementsForContext("For Each item In items\nNext item"))
+	if !errors.Is(err, providerErr) {
+		t.Fatalf("Execute error = %v, want provider error %v", err, providerErr)
+	}
+	if enumerator.closeCalls != 1 {
+		t.Fatalf("initial rollback Close calls = %d, want 1", enumerator.closeCalls)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close should retry panic-interrupted partial acquisition cleanup: %v", err)
+	}
+	if enumerator.closeCalls != 2 {
+		t.Fatalf("total Close calls = %d, want 2", enumerator.closeCalls)
+	}
+	if got := len(ctx.HostEnumeratorCleanupErrors()); got != 0 {
+		t.Fatalf("cleanup error history after successful retry = %d, want 0", got)
 	}
 }
