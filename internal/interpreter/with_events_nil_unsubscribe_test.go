@@ -220,3 +220,16 @@ func TestWithEventsNilUnsubscribeRollsBackEarlierEventSubscriptions(t *testing.T
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+func TestPublicSubscribeEventRejectsNilUnsubscribe(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	_, err := ctx.SubscribeEvent(runtime.ObjectValue(nilUnsubscribeEventSource{}), "Changed", func([]runtime.Variant) error {
+		return nil
+	})
+	if err == nil || !strings.Contains(err.Error(), "nil unsubscribe function") {
+		t.Fatalf("SubscribeEvent error = %v, want nil-unsubscribe contract error", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
