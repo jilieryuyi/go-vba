@@ -4055,3 +4055,51 @@ func TestAcquireHostArgumentLeasesDoesNotRetainSuccessfulErrorCleanup(t *testing
 		t.Fatalf("events = %#v, want %#v", events, want)
 	}
 }
+
+
+type panickingHostLeaseDiagnosticError struct{ sentinel error }
+
+func (e panickingHostLeaseDiagnosticError) Error() string {
+	panic("injected Host error formatter panic")
+}
+func (e panickingHostLeaseDiagnosticError) Unwrap() error { return e.sentinel }
+
+type panickingHostLeasePanicValue struct{}
+
+func (panickingHostLeasePanicValue) String() string {
+	panic("injected Host panic value formatter panic")
+}
+
+func TestHostLeaseCallbackContainsPanickingErrorFormatters(t *testing.T) {
+	sentinel := errors.New("underlying Host lease failure")
+	hostErr := panickingHostLeaseDiagnosticError{sentinel: sentinel}
+
+	got := callHostLeaseRelease(func() error { return hostErr })
+	if got == nil || !errors.Is(got, sentinel) {
+		t.Fatalf("release error = %v, want safe wrapper preserving errors.Is", got)
+	}
+	if message := got.Error(); !strings.Contains(message, "Host callback error formatter panicked") {
+		t.Fatalf("release diagnostic = %q, want formatter-panic fallback", message)
+	}
+
+	acquireErr := &HostArgumentLeaseAcquireError{Key: "host:lease", Cause: hostErr}
+	if message := acquireErr.Error(); !strings.Contains(message, "Host callback error formatter panicked") {
+		t.Fatalf("acquire diagnostic = %q, want formatter-panic fallback", message)
+	}
+}
+
+func TestHostLeaseCallbackContainsPanickingPanicValueFormatter(t *testing.T) {
+	got := callHostLeaseRelease(func() error {
+		panic(panickingHostLeasePanicValue{})
+	})
+	if got == nil || !strings.Contains(got.Error(), "Host callback panic value formatter panicked") {
+		t.Fatalf("release panic diagnostic = %v, want safe panic-value fallback", got)
+	}
+
+	panicErr := &HostArgumentLeaseAcquirePanicError{
+		Key: "host:lease", Value: panickingHostLeasePanicValue{},
+	}
+	if message := panicErr.Error(); !strings.Contains(message, "Host callback panic value formatter panicked") {
+		t.Fatalf("acquire panic diagnostic = %q, want safe panic-value fallback", message)
+	}
+}
