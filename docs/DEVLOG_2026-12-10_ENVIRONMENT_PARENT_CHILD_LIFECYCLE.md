@@ -111,3 +111,12 @@ The implementation now checks the stored admission error at the common variable 
 
 Regression coverage asserts that the rejected scope consistently returns `ErrEnvironmentParentClosed` and cannot bind, read, write, or mutate declaration metadata. The test has been committed but has not yet been executed in a Go test environment; CI did not report a run for the latest commit.
 
+
+## Environment read and owned-snapshot leases
+
+Environment reads and writes can invoke proxy callbacks, including Host adapters. A plain closed-flag check does not prevent Close from beginning teardown after the check but before the callback finishes. `Get` and `Assign` now acquire a non-blocking lifecycle read lease and retain it through the operation. This uses TryRLock so reentrant Close does not deadlock; it receives `ErrEnvironmentClosing` while an operation is active.
+
+`GetOwned` now performs its source read and reference clone under one lease. This closes a lifetime gap in the previous implementation, where the borrowed value was returned from `Get` before its COM references were independently retained.
+
+A regression test exercises a blocked proxy read and verifies that Close cannot pass the active read lease. The code and test are committed, but no CI run has yet been observed for the newest commits. Validation remains pending.
+
