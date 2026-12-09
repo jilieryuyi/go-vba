@@ -3565,3 +3565,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `d588164eb4d49b81203ea909f2fde9dcac1fa563`.
 - This is regression coverage only; no runtime behavior changed. Local Go execution is unavailable in this session. CI has recently returned failed jobs without usable step summaries, so this test remains unverified until a runner provides actionable output.
 - Next: extend the queue-to-token audit to remaining cleanup owners and verify that each retry queue preserves the same token identity across detached-batch reentrancy, not only Environment-backed frame cleanup.
+
+
+## P10 — Temporary Variant and persistent LValue token identity (2026-12-09)
+
+- Added `internal/interpreter/tracked_variant_cleanup_token_identity_test.go`.
+- Covers both `cleanupOwnerVariant` and `cleanupOwnerLValue` using a Host object whose first Release fails and second succeeds.
+- Requires the queue entry to retain the same token pointer, ID, and owner after the failed Close; the next Close must complete the release, drain the matching owner count, and close the context.
+- Commit: `7204343c93179f47d88d4c3f1ee36747f61e33b1`.
+- Regression tests only; no runtime behavior changed. CI and local Go execution remain to be verified.
+- Next: inspect detached-batch retry paths for these two queues and add reentrant handoff cases that prove the old token remains attached to the failed entry while newly registered work gets a distinct token and deterministic retry order.
