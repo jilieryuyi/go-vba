@@ -58,7 +58,7 @@ func (r *retryablePanicNilCleanupReference) AcquireArgumentLease() (func() error
 	r.held++
 	return func() error {
 		r.attempts++
-		if r.attempts == 1 {
+		if r.attempts <= 2 {
 			return errors.New("temporary release failure after acquire panic")
 		}
 		r.held--
