@@ -126,3 +126,49 @@ func TestExternalFieldAccessCannotBorrowClassTerminateInvocationPermit(t *testin
 		t.Fatalf("release field-access probe: %v", err)
 	}
 }
+
+
+func TestArrayFieldCellDoesNotRecheckAdmissionInsideExistingLease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ArrayCellLeaseAdmission",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Items", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+			}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ArrayCellLeaseAdmission"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	if err := instance.beginInvocation(); err != nil {
+		t.Fatalf("acquire operation lease: %v", err)
+	}
+
+	// Disposal may briefly set disposing before it observes this active lease
+	// and backs out. Once admitted, the array operation must not perform a
+	// second lifecycle check that rejects it during that transient window.
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+	cell, cellErr := instance.arrayFieldCell("Items")
+	instance.referenceMu.Lock()
+	instance.disposing = false
+	instance.referenceMu.Unlock()
+	instance.endInvocation()
+	if cellErr != nil || cell == nil {
+		t.Fatalf("arrayFieldCell inside admitted lease = %v, %v; want a valid cell", cell, cellErr)
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release array cell probe: %v", err)
+	}
+}
