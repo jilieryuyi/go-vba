@@ -53,3 +53,12 @@ cleanup tests and race suite before treating the regression as verified.
 Added `TestEnvironmentCloseRetainsVariableCloneCleanupAfterReleasePanic` to exercise the full Environment teardown path. A pending clone rollback first fails during transaction construction, then panics when Environment.Close retries it through the owning Variable, then succeeds on the next Environment.Close. The test asserts that the same handle and deduplication marker survive the panic, the Environment is not marked close-complete, and the successful retry removes the marker. The expected Host callback count is exactly three: initial failure, panic, successful retry.
 
 Test commit: `9cf869ab43a9e74616ebebf6d402f455ea7886c6`. No local Go test or race-test result is claimed; the push workflow lookup had not returned a run at the time of inspection. Run gofmt, the focused test repeatedly, the interpreter race suite, and `go test ./...` on Go 1.23.
+
+
+## Multi-reference retry interrupted by Host panic
+
+Added `TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress` in `internal/runtime/pending_object_reference_cleanup_panic_test.go`. The test creates a single rollback handle containing four independently leased object references. The initial rollback fails for all four; on retry, the most recently acquired lease releases successfully, the next lease panics, and two earlier leases have not yet been visited. It then verifies the handle exits retrying state, a subsequent retry completes, the already released leaf does not invoke Host Close a second time, and all remaining leases are released exactly once successfully.
+
+The test deliberately validates the current implementation's batch restoration semantics: the handle's pending count remains four after panic because the detached batch is restored wholesale, while per-leaf close state prevents duplicate Host Release calls for the leaf that completed before the panic. A future optimization may prune completed leaves from the handle, but must preserve acquisition order and panic recovery semantics.
+
+Test commit: `9341dfda35e6d83ce6c8d80c2b4c4287fb7009fe`; formatting follow-up: `ef1bbd5fd891add4acc740da555b60649884fabf`. No local Go test, race test, or passing CI run is claimed; workflow lookup had not returned a run at inspection time.
