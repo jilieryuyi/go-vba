@@ -33,3 +33,16 @@ Date: 2026-12-09
 ## Architecture
 
 GoVBA remains a VBA language runtime. Office document behavior stays behind the host adapter and will later integrate with the user's existing Go Office kernel.
+
+## Late rollback ownership handoff
+
+A race existed when a rollback callback failed after `detachWithEvents` had already taken its cleanup snapshot. The rollback path could append that callback after the snapshot, leaving a cleanup obligation queued after the disposal pass had finished.
+
+- `rollbackWithEventsSubscriptions` now serializes failed-callback publication with the detach snapshot using `withEventsMu` followed by `eventMu`, matching detach's lock order.
+- If disposal has already started, the rollback path immediately invokes a new detach pass after releasing both locks. Adapter callbacks are never invoked while either lock is held.
+- Added `TestRollbackFailureAfterDetachSnapshotIsImmediatelyRetried`, which exercises reentrant rollback from a detach callback and verifies that the late failed cleanup is retried and no callback remains queued.
+- Implementation: `c3e1805e6d4d2c57801cdd5c512282f21a6d4c7e`
+- Regression test: `9f59424b443d69a8c209d4914457ec0eb0c615e1`
+- Test fixture correction: `f5386fa52fcc02dce162dc3019459bb5da6e8668`
+
+Validation remains pending: no local Go test execution is available in this turn. Existing CI runs have reported failures without exposing job steps or logs, so their cause remains unknown.
