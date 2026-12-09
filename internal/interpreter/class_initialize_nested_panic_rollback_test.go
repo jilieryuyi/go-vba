@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -51,7 +52,7 @@ func TestPanickingClassInitializeRetainsNestedInstanceForContextTeardown(t *test
 	if !errors.Is(constructionErr, ErrClassInitializeFailed) {
 		t.Fatalf("construction error = %v, want ErrClassInitializeFailed", constructionErr)
 	}
-	if constructionErr == nil || !containsErrorText(constructionErr, "outer initializer panic") {
+	if constructionErr == nil || !strings.Contains(constructionErr.Error(), "outer initializer panic") {
 		t.Fatalf("construction error = %v, want panic detail", constructionErr)
 	}
 	instances := ctx.snapshotClassInstances()
