@@ -78,10 +78,10 @@ func TestEvaluationContextCloseRetainsEarlierPhaseObligationsEnqueuedByRootClean
 		{
 			name: "rejected transaction",
 			enqueue: func(ctx *EvaluationContext, calls *int) {
-				ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+				ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error {
 					(*calls)++
 					return nil
-				})
+				}))
 			},
 			pending: func(ctx *EvaluationContext) int { return len(ctx.pendingTransactionCleanup) },
 		},
