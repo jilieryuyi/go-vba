@@ -4,29 +4,25 @@ Date: 2026-12-09
 
 ## Change
 
-Added `TestWithEventsBindingReservationSurvivesRollbackCallbacks`.
+Added two complementary regressions:
 
-The test exercises the per-field reservation contract at the rollback boundary:
+- `TestWithEventsBindingReservationSurvivesRollbackCallbacks` verifies that the same field remains reserved during rollback callbacks, unrelated fields remain independently bindable, and the reservation is released after rollback.
+- `TestWithEventsRollbackCallbackCannotReenterSameFieldBinding` exercises a real class-module WithEvents assignment with two event subscriptions. The second subscription fails, the first subscription is rolled back, and its adapter-owned unsubscribe callback attempts to re-enter a bind for the same field. The reentrant bind must fail fast while the original reservation remains held.
 
-- A binding owns the reservation for its field while rollback callbacks execute.
-- A reentrant attempt to reserve the same field is rejected instead of publishing a competing candidate generation.
-- A different WithEvents field can still reserve independently; rollback isolation is per field, not a global bind lock.
-- Once rollback completes and the original reservation is released, the same field can be reserved again.
-
-This closes one deterministic test gap in the WithEvents callback/reentrancy audit without changing the existing lock protocol.
+These tests preserve the per-field transaction boundary without changing the production lock protocol.
 
 ## Validation
 
-- Test committed, but no local Go test execution is claimed.
-- Latest observed GitHub Actions run before this test commit (`48337662699`, head `dec238db`) failed for both Linux and Windows jobs. The jobs endpoint returned `steps: null` and `logs_url: null`; this does not identify a source-level test failure.
-- The new push should create a fresh CI run. Inspect job steps/logs before diagnosing the failure.
+- Both regression tests are committed; no local Go test execution is claimed.
+- GitHub Actions jobs continue to report failure before runner assignment: `runner_id=0`, empty `steps`, and no job logs. This is infrastructure-level evidence only and does not establish a source-level test failure.
+- Inspect the newest run and retry when GitHub provides a usable runner. Do not report the test suite, race detector, vet, or Windows Automation as passing until their actual output is available.
 
 ## Next
 
-- Add an integration-level regression in which an adapter's unsubscribe callback re-enters a same-field bind while a real multi-event candidate is rolling back.
-- Add a barrier-controlled concurrent bind-versus-dispose case that verifies the reservation pin prevents field storage from being released while adapter Subscribe is in flight.
+- Add a barrier-controlled concurrent bind-versus-dispose case verifying that the reservation pin prevents field storage from being released while adapter Subscribe is in flight.
+- Continue auditing multi-field binding interactions and event-generation publication during Context.Close.
 - Keep adapter callbacks outside `withEventsMu` and `eventMu`; do not weaken the generation publication gate.
-- After useful CI logs become available, run focused WithEvents tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows native Automation tests.
+- Once CI is executable, run focused WithEvents tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and Windows native Automation tests.
 
 ## Architecture
 
