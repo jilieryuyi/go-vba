@@ -723,7 +723,6 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 	cell := &variable{
 		name: name,
 		referenceIdentity: identity,
-		sharedDispatchRevision: context.sharedProxyRevision(identity),
 		readValue: func() (runtime.Variant, error) {
 			return reader.ReadMember(name)
 		},
@@ -772,7 +771,7 @@ func hostMemberCell(context *EvaluationContext, object runtime.Object, name stri
 			return value.Clone(), revision, nil
 		}
 	}
-	return cell, nil
+	return context.attachProxyRevision(cell), nil
 }
 
 // classIndexedPropertyCell creates a live LValue for a class Property Get
@@ -988,7 +987,7 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 		copied[i] = runtime.NamedArgument{Name: argument.Name, Value: argument.Value.Clone()}
 		identityArguments[i] = semantic.ExternalArgument{Name: argument.Name, Value: argument.Value}
 	}
-	return &variable{
+	return context.attachProxyRevision(&variable{
 		name: name,
 		referenceIdentity: externalPropertyReferenceIdentity(instance, nil, name, identityArguments),
 		readValue: func() (runtime.Variant, error) {
@@ -1004,7 +1003,7 @@ func classIndexedPropertyCell(context *EvaluationContext, instance *classInstanc
 			_, err := instance.AssignPropertyWithNamedArguments(name, supplied, kind)
 			return err
 		},
-	}, true, nil
+	}), true, nil
 }
 
 func indexedMemberCell(context *EvaluationContext, object runtime.Object, name string, indices []runtime.Variant) (*variable, error) {
