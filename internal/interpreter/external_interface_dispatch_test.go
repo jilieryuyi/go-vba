@@ -271,3 +271,60 @@ func TestExternalInterfacePropertySetRejectsScalarBeforeHostDispatch(t *testing.
 		t.Fatalf("invalid Property Set reached host dispatch: %#v", host.requests)
 	}
 }
+
+
+type externalInterfaceLeaseFixture struct {
+	retains int
+	releases int
+}
+
+type externalInterfaceLeaseFixtureLease struct {
+	owner *externalInterfaceLeaseFixture
+	closed bool
+}
+
+func (*externalInterfaceLeaseFixture) VBATypeName() string { return "LeaseHost" }
+func (*externalInterfaceLeaseFixture) ImplementsVBAType(name string) bool {
+	return strings.EqualFold(name, "ILeaseHost")
+}
+func (h *externalInterfaceLeaseFixture) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	h.retains++
+	return &externalInterfaceLeaseFixtureLease{owner: h}, nil
+}
+func (l *externalInterfaceLeaseFixtureLease) Close() error {
+	if l == nil || l.closed {
+		return nil
+	}
+	l.closed = true
+	l.owner.releases++
+	return nil
+}
+
+func TestExternalInterfaceViewRetainsUnderlyingHostObjectReference(t *testing.T) {
+	host := &externalInterfaceLeaseFixture{}
+	view := &externalInterfaceView{instance: host, interfaceName: "ILeaseHost"}
+	owned, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(view))
+	if err != nil {
+		t.Fatalf("clone projected Host interface ownership: %v", err)
+	}
+	if host.retains != 1 || host.releases != 0 {
+		t.Fatalf("Host lease counts after clone = retain:%d release:%d, want 1/0", host.retains, host.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("release projected Host interface ownership: %v", err)
+	}
+	if host.retains != 1 || host.releases != 1 {
+		t.Fatalf("Host lease counts after release = retain:%d release:%d, want 1/1", host.retains, host.releases)
+	}
+}
+
+func TestExternalInterfaceViewKeepsBorrowedHostCompatibility(t *testing.T) {
+	view := &externalInterfaceView{instance: &externalInterfaceDispatchHost{}, interfaceName: "IWidget"}
+	owned, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(view))
+	if err != nil {
+		t.Fatalf("clone borrowed Host interface ownership: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(owned); err != nil {
+		t.Fatalf("release borrowed Host interface ownership: %v", err)
+	}
+}
