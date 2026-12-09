@@ -1,3 +1,13 @@
+## P10 legacy ByRef alias publication coverage (2026-12-09)
+
+- Added `TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce` to cover the non-transactional Host ByRef path, complementing existing coordinator-transaction alias coverage.
+- Two distinct adapter wrappers share one backing storage cell and expose the same stable Host identity. The test asserts one canonical Read, zero alias-wrapper Reads, one canonical Write, zero alias-wrapper Writes, shared final value 12, and identical returned VBA argument snapshots.
+- Commits: initial test `b9b5a57d`; corrected shared-cell fixture `ca9b799c`; final pointer-backed fixture `fca3515f`.
+- CI lookup for `fca3515f` returned no push workflow runs at observation time. No Go runner is available in this workflow, so compilation and test execution remain unverified.
+- Next: add failure-path coverage proving a failed write to a later distinct location compensates each earlier canonical alias group exactly once, and that rollback errors are attributed to canonical storage locations rather than duplicate wrappers.
+
+---
+
 ## P10 complete-signature Host argument preflight (2026-12-09)
 
 - Added `TestHostProcedurePreflightsAllArgumentsBeforeSamplingAnyByRefIdentity` in `internal/interpreter/host_procedure_byval_preflight_test.go`.
