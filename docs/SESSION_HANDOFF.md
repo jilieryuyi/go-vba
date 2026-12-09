@@ -4229,3 +4229,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `d986879125429f5f56a5a52c7f560a34f88b3c61` (tests); follow-up devlog commit recorded separately.
 - No local Go test execution is claimed. Check Actions output for the test commit; prior workflows did not expose step/log details.
 - Next: audit cleanup token ownership for child Environment l-value and clone rollback queues; add exact token identity assertions across a failed child Close retry. Then run the focused Environment tests with `go test -race -count=50 ./internal/interpreter -run 'Environment(Parent|Grandparent|RejectsChild)'` when a usable runner is available.
+
+
+## 2026-12-10 — Child Environment l-value token identity
+
+- Added `TestEnvironmentChildLValueCleanupKeepsTokenIdentityAcrossRetry` to `internal/interpreter/environment_parent_lifecycle_regression_test.go`.
+- The test captures the original child l-value cleanup token, injects a one-shot Release failure, and verifies pointer/ID/owner stability, registry invariants, parent blocking, and completion of the same token after retry.
+- Test commit: `a13be183c2c13c7a2450ae2a8bd03a1aaa991336`; devlog commit recorded separately.
+- This is test-only; no production behavior changed. No local test execution is claimed.
+- Next: add equivalent token identity coverage for Environment pending clone rollback handoffs, then inspect any callback path that can transfer or re-register a clone cleanup obligation during child Close.
