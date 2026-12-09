@@ -1,4 +1,5 @@
 ## P10 definite Coordinator Commit failure lifecycle (2026-12-09)
+- CI run `48201404895` (#18055) completed with Linux and Windows jobs failing. Both job-log retrievals returned `BlobNotFound`; the failure cause remains unknown and must not be attributed to this test.
 
 - Added `TestHostArgumentTransactionDefinitiveCommitFailureClosesWithoutRollback` to `internal/interpreter/host_procedure_transaction_commit_state_test.go`.
 - The regression exercises the complete `commit -> finish` path when the Coordinator returns a definite Commit error (not `ErrHostArgumentCommitOutcomeUnknown`).
