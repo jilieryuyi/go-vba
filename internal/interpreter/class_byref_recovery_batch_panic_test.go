@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -144,6 +145,86 @@ func TestByRefRecoveryResetsActiveGuardWhenPanicPayloadStringerPanics(t *testing
 
 	if err := instance.RetryHostByRefCompensation(); err != nil {
 		t.Fatalf("retry after panic-payload formatting failure: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 17 {
+		t.Fatalf("Host value after successful retry = %d, want 17", got)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending tasks after successful retry = %d, want 0", got)
+	}
+}
+
+
+type panickingByRefErrorFormatter struct {
+	cause error
+}
+
+func (e panickingByRefErrorFormatter) Error() string {
+	panic("injected error formatter panic")
+}
+
+func (e panickingByRefErrorFormatter) Unwrap() error {
+	return e.cause
+}
+
+type errorFormatterRecoveryReference struct {
+	value runtime.Variant
+	writes int
+	failure error
+}
+
+func (r *errorFormatterRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *errorFormatterRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	if r.writes == 1 {
+		return r.failure
+	}
+	r.value = value.Clone()
+	return nil
+}
+
+func TestByRefRecoveryContainsPanickingCallbackErrorFormatter(t *testing.T) {
+	cause := errors.New("underlying Host write failure")
+	reference := &errorFormatterRecoveryReference{
+		value: runtime.Long(99),
+		failure: panickingByRefErrorFormatter{cause: cause},
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "PanickingCallbackErrorFormatter"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1, argumentIndex: 0, reference: reference,
+			original: runtime.Long(17), status: HostByRefCompensationPending,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	firstErr := instance.RetryHostByRefCompensation()
+	if firstErr == nil {
+		t.Fatal("first retry succeeded despite injected Host write error")
+	}
+	if message := firstErr.Error(); !strings.Contains(message, "error formatter panicked") {
+		t.Fatalf("safe error message = %q, want formatter-panic diagnostic", message)
+	}
+	if !errors.Is(firstErr, cause) {
+		t.Fatal("safe callback error wrapper did not preserve errors.Is cause")
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].Status != HostByRefCompensationFailed ||
+		!strings.Contains(tasks[0].LastError, "error formatter panicked") {
+		t.Fatalf("retained task after callback error formatter panic = %+v", tasks)
+	}
+
+	instance.byRefRecoveryMu.Lock()
+	active := instance.byRefRecoveryActive
+	instance.byRefRecoveryMu.Unlock()
+	if active {
+		t.Fatal("recovery-active guard remained set after callback error formatter panic")
+	}
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry after callback error formatter panic: %v", err)
 	}
 	if got, _ := reference.value.Int64(); got != 17 {
 		t.Fatalf("Host value after successful retry = %d, want 17", got)
