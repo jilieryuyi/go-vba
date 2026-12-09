@@ -1,3 +1,12 @@
+## 2026-12-09 — Class Member Lease release error propagation
+
+- `classInstance.invokeNamedProcedure` now has named return values; the deferred Lease release joins a `HostArgumentLeaseReleaseError` into the invocation result instead of silently retaining the retry closure.
+- `hostWritesCommitted` becomes true only after the entire staged-write loop completes, matching Host Procedure semantics. A release failure after successful ByRef publication therefore reports `WritesCommitted=true`; an invocation error or failed write path does not falsely claim a completed commit.
+- Added `TestHostClassInvocationSurfacesLeaseReleaseFailure` in `class_runtime_test.go`: confirms ByRef value 11 remains committed, the error supports `errors.As` and `errors.Is`, pending cleanup is retained, and `Context.Close` retries release successfully.
+- Commits: `d33d82ee` (error propagation), `d1d958bc` (commit-state tracking), `fa9e4aec` (regression), `cf62f8e8` (named result assignment correction).
+- CI for this latest batch has not yet appeared in the commit-run lookup; previous runs remain non-diagnostic (failed jobs with no steps/log URLs). No local Go tests were executed. Do not claim compilation/test success.
+- Next: add coverage for Lease release failure combined with VBA error/panic and ensure `errors.Join` preserves both failure chains; then validate exact cleanup ownership when Context.Close races with an active invocation.
+
 ## 2026-12-09 — Shared Host lease acquisition ownership
 
 - Added `acquireHostArgumentLeasesForContext` in `internal/interpreter/host_argument_lease.go`. It centralizes retention of retryable cleanup returned alongside acquisition errors and transfer of cleanup closures from `HostArgumentLeaseAcquirePanicError` into the owning EvaluationContext.
