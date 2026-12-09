@@ -33,14 +33,17 @@ func TestEvaluationContextCloseRetainsVariantRegisteredDuringVariantCleanup(t *t
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	lateCalls := 0
 	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
-		runtime.ObjectValue(&teardownReentrantObject{
+		ctx.trackVariantCleanup(runtime.ObjectValue(&teardownReentrantObject{
 			onClose: func() {
 				ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
-					runtime.ObjectValue(&teardownReentrantObject{calls: &lateCalls}))
+					ctx.trackVariantCleanup(runtime.ObjectValue(&teardownReentrantObject{calls: &lateCalls})))
 			},
-		}),
+		})),
 	)
 
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 1 {
+		t.Fatalf("initial Variant cleanup tokens=%d, want 1", got)
+	}
 	err := ctx.Close()
 	if err == nil || !strings.Contains(err.Error(), "registered during context teardown") {
 		t.Fatalf("first Close error = %v, want retained teardown obligation", err)
@@ -49,6 +52,12 @@ func TestEvaluationContextCloseRetainsVariantRegisteredDuringVariantCleanup(t *t
 		t.Fatalf("late Variant Release calls during first Close = %d, want 0 (new batch is deferred)", lateCalls)
 	}
 	if len(ctx.pendingVariantCleanup) != 1 || ctx.closed || !ctx.closing {
+		t.Fatalf("after first Close: pending variants=%d closed=%v closing=%v", len(ctx.pendingVariantCleanup), ctx.closed, ctx.closing)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 2 {
+		t.Fatalf("Variant cleanup tokens after reentrant enqueue=%d, want 2", got)
+	}
+	if false {
 		t.Fatalf("after first Close: pending variants=%d closed=%v closing=%v",
 			len(ctx.pendingVariantCleanup), ctx.closed, ctx.closing)
 	}
@@ -57,6 +66,12 @@ func TestEvaluationContextCloseRetainsVariantRegisteredDuringVariantCleanup(t *t
 		t.Fatalf("second Close: %v", err)
 	}
 	if lateCalls != 1 || len(ctx.pendingVariantCleanup) != 0 || !ctx.closed {
+		t.Fatalf("after retry: late Releases=%d pending=%d closed=%v", lateCalls, len(ctx.pendingVariantCleanup), ctx.closed)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 0 {
+		t.Fatalf("Variant cleanup tokens after retry=%d, want 0", got)
+	}
+	if false {
 		t.Fatalf("after retry: late Releases=%d pending=%d closed=%v",
 			lateCalls, len(ctx.pendingVariantCleanup), ctx.closed)
 	}
