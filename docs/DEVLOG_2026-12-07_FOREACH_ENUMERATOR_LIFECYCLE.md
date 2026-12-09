@@ -111,3 +111,16 @@ Extended the For Each lifecycle regression suite around the Context-owned cleanu
 - An Enumerator.Close panic is captured by the standard cleanup panic boundary, remains pending, and is retried by the next Context.Close.
 
 Commits: `d475e18a9b559e991a1577ea6465708527fad466`, `3509b86c3bd1943ee60869fbff7f1ec0b18cfb70`.
+
+
+## 2026-12-10 — Terminal enumerator release regression coverage
+
+Added focused interpreter tests for the two terminal loop paths that own a Host enumerator release:
+
+- Exhausting a Host-backed For Each loop calls `EnumeratorCloser.Close` exactly once; a later `EvaluationContext.Close` must not repeat it.
+- `Exit For` also closes the active enumerator exactly once, and subsequent context teardown must not issue a duplicate release.
+- A transient failure from the terminal `Close` remains visible from `Execute`; the failed callback is transferred to the Context-owned enumerator queue and a later `EvaluationContext.Close` retries it exactly once.
+
+Commit: `e1304399b2ffcb2cb8468dae0354680c21ba0105`.
+
+The latest recorded Actions run for the preceding commit completed with both jobs marked failed but exposed zero steps and no job log URL. The new test commit therefore still requires an actual runner execution; no local or CI pass is claimed.
