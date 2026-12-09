@@ -935,3 +935,38 @@ func TestEvaluationContextCloseDoesNotRepeatSuccessfulMixedQueueEntries(t *testi
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) { t.Fatalf("second Close error=%v", err) }
 	if first != 1 || second != 2 { t.Fatalf("successful callback repeated: first=%d second=%d", first, second) }
 }
+
+
+func TestEvaluationContextCloseRetriesTrackedExternalQueuesAsOneDependencyMatrix(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	attempts := map[string]int{"host": 0, "enumerator": 0, "transaction": 0}
+	makeCleanup := func(key string) func() error {
+		return func() error {
+			attempts[key]++
+			if attempts[key] == 1 { return fmt.Errorf("%s first attempt failed", key) }
+			return nil
+		}
+	}
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, makeCleanup("host")))
+	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, makeCleanup("enumerator")))
+	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, makeCleanup("transaction")))
+	ctx.cleanupDependencies.exhausted = true
+
+	firstErr := ctx.Close()
+	for _, key := range []string{"host", "enumerator", "transaction"} {
+		if attempts[key] != 1 { t.Fatalf("first pass %s attempts=%d, want 1", key, attempts[key]) }
+	}
+	if !errors.Is(firstErr, ErrHostCleanupPending) { t.Fatalf("first Close error=%v, want pending sentinel", firstErr) }
+	for _, owner := range []string{cleanupOwnerHostLease, cleanupOwnerEnumerator, cleanupOwnerTransaction} {
+		if got := ctx.cleanupDependencies.PendingFor(owner); got != 1 { t.Fatalf("owner %q pending=%d, want 1", owner, got) }
+	}
+	if !ctx.cleanupPhaseBlocked(cleanupPhaseClassTermination) { t.Fatal("class termination advanced while external prerequisites remained") }
+
+	if err := ctx.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+	if !ctx.closed { t.Fatal("context did not close after all external prerequisites succeeded") }
+	for _, key := range []string{"host", "enumerator", "transaction"} {
+		if attempts[key] != 2 { t.Fatalf("final %s attempts=%d, want 2", key, attempts[key]) }
+	}
+	if ctx.cleanupDependencies.Pending() != 0 { t.Fatalf("pending dependency tokens=%d, want 0", ctx.cleanupDependencies.Pending()) }
+}
