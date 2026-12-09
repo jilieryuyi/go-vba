@@ -18946,3 +18946,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Parent teardown must dispose the recovered child and invoke its `Class_Terminate` exactly once.
 - Test commit: `007b6639`.
 - The source is committed to `main`; test execution has not been verified.
+
+
+## 2026-12-09 — Constructor rollback panic aggregation
+
+- Added `TestClassInitializePanicAndRollbackReleasePanicAreBothPreserved` to cover a panic in `Class_Initialize` followed by a panic from the first Host object `Close` during constructor rollback.
+- The test checks both panic details survive in the returned error, failed construction remains registered for retry, `Class_Terminate` is not run, and `EvaluationContext.Close` completes the retained cleanup.
+- Test commit: `f042fc3e`. CI status pending; test execution not yet verified.
