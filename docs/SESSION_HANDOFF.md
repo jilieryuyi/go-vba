@@ -4181,3 +4181,31 @@ Review the remaining teardown phases for dependency gates. In particular, failed
   `closeActive` versus persistent `closingState` distinction, then run both
   Close admission regressions under `go test -race` and repeated execution.
   Keep lifecycle APIs' documented serialized-access contract.
+
+
+## 2026-12-10 — Reject Host ByRef compensation retry after teardown admission
+
+- Follow-up audit found `RetryHostByRefCompensations` checked
+  `closedState` and `closeActive` but not persistent `closingState`.
+  Between failed Close attempts it could still run against a context sealed
+  for teardown retry.
+- Added a `closingState` guard after the active-Close check. Active teardown
+  reentrancy still returns `ErrEvaluationContextCloseReentrant`; the
+  post-failure retry interval returns `ErrEvaluationContextClosed`.
+- Added
+  `internal/interpreter/context_close_compensation_admission_test.go`,
+  `TestContextRejectsHostByRefCompensationRetryBetweenCloseAttempts`.
+- Commits: `7ce1857d85c26e6543a2d2040308d679b36f4ffa` (fix),
+  `b7934b98973479e6f71aeac20c6a7c4a4c6f5e29` (test),
+  `197a24401fab6e93b765a87a42d9626bc12c5122` (devlog),
+  `f448ad5c0872b33dfe3740173b4c0f28e71e0396` (README index).
+- Audit of `context_lifecycle.go` found the transaction-cleanup retention
+  and compensation-retry entry points are the two methods explicitly gating
+  on `closeActive`; both now also honor persistent `closingState`. Internal
+  retain helpers remain available to teardown callbacks and must not be
+  blanket-disabled during teardown.
+- No local Go tests are claimed. The earlier CI runs have failed with
+  `steps=null` and `logs_url=null`, which is not actionable source evidence.
+- Next: inspect exported interpreter APIs outside `context_lifecycle.go` for
+  equivalent post-failure teardown admission gaps, then run all admission
+  regressions with `go test -race` and repeated execution.
