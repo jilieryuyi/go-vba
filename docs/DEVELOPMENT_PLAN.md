@@ -7499,3 +7499,12 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [x] Classify Commit panic as an unknown publication outcome.
 - [x] Add lifecycle regression tests for hostile errors and panic formatters.
 - [ ] Run focused tests, full Go 1.23 tests, race tests, and Windows native Automation.
+
+## 2026-12-09 — transaction Begin and data callback isolation
+
+- [x] Apply panic-safe error wrapping to Begin and BeginOperation.
+- [x] Apply panic-safe error wrapping to scalar Read and Stage.
+- [x] Apply panic-safe error wrapping to array ReadArray and StageArray.
+- [x] Preserve partial transaction handles returned alongside Begin errors.
+- [x] Add hostile error and panic regression coverage for transaction data callbacks.
+- [ ] Obtain actionable CI logs and run focused, race, full Go 1.23, and Windows Automation tests.
