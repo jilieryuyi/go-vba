@@ -4760,8 +4760,16 @@ func TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics(t *testing
 	if len(ctx.pendingHostLeaseCleanup) != 1 {
 		t.Fatalf("pending context lease cleanups = %d, want 1", len(ctx.pendingHostLeaseCleanup))
 	}
-	if len(events) != 2 || events[0] != "acquire:a-class-first" || events[1] != "acquire:z-class-second" {
-		t.Fatalf("class Host lease acquisition events = %#v, want both acquisitions in stable order", events)
+	wantEvents := []string{
+		"acquire:a-class-first",
+		"acquire:z-class-second",
+		"release:a-class-first",
+	}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("class Host lease events before Context.Close = %#v, want %#v", events, wantEvents)
+	}
+	if got, _ := first.value.Int64(); got != 10 {
+		t.Fatalf("class procedure ran after lease acquisition aborted: first Host value = %d, want 10", got)
 	}
 
 	if err := ctx.Close(); err != nil {
@@ -4772,6 +4780,10 @@ func TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics(t *testing
 	}
 	if len(ctx.pendingHostLeaseCleanup) != 0 {
 		t.Fatalf("pending context lease cleanups after retry = %d, want 0", len(ctx.pendingHostLeaseCleanup))
+	}
+	wantEvents = append(wantEvents, "release:a-class-first")
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("class Host lease events after Context.Close = %#v, want %#v", events, wantEvents)
 	}
 }
 
