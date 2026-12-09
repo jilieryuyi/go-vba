@@ -19290,3 +19290,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `host_argument_transaction_data_path_test.go` covering Begin panic/error formatting, partial handle preservation, and hostile errors/panics across scalar and array transaction data callbacks.
 - Source commit: `834d4106b289c6a30639f4bc0d1719a212f88f8d`; test commit: `fee00d27b7b381991a489e492c5463e23878aecd`.
 - GitHub Actions runs `48281800177` and `48281961808` both failed in Go 1.23 Test and Windows native Automation; job steps/log URLs were unavailable (steps/logs null). No test pass is claimed.
+
+## 2026-12-09 continuation — recovery and status lookup callback hardening
+
+- Fixed the recovery callback boundary in `host_argument_transaction_request.go`: both read-only `LookupHostArgumentTransaction` and mutating `ResolveHostArgumentTransaction` now snapshot hostile returned error text, preserve original causes, and safely format panic values. Panic errors retain `ErrInvalidHostArgumentTransaction` classification.
+- Fixed `HostArgumentTransactionRegistryStatusLookup.LookupHostArgumentTransaction` so registry `Get` panics and hostile returned errors are converted to stable errors; it no longer formats recovered values with unsafe `%v`.
+- Added regression cases for hostile Stringer panic values and hostile Error() implementations across Lookup, Resolve, and registry Get.
+- Source commits: `d65894b82ad50aecbff80ad37313d4fded4e4eac`, `48301df9b9c3fe4573fabd2f0ac229073ed3d6ab`; test commits: `043e269acad8aff3ae3f4d602349aca3be25ffa0`, `bd299baa813bd5a33ae19e0ef68813e1aff52cc8`.
+- CI runs `48282648415`, `48282684776`, and `48282757431` failed in both Go 1.23 Test and Windows native Automation. Jobs expose no steps/log URLs and no diagnostics artifacts were uploaded. Root cause remains unknown; no tests are claimed as passing.
