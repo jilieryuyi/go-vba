@@ -185,3 +185,12 @@ Date: 2026-12-09
 - [x] 父级已关闭或正在关闭时拒绝新子级挂接，返回带有 `ErrEnvironmentParentClosed` 的失效子环境；该子环境不保留过期父指针。
 - [ ] 在可运行 Go 工具链的 CI Runner 上执行 `go test -race ./internal/interpreter`；当前 Actions Runner 未启动，尚无 race 验证结果。
 - [ ] 在依赖边覆盖充分后，逐步移除 Context.Close 中重复的手工祖先阻断逻辑。
+
+
+## P10-27：显式报告子 Environment 创建失败
+
+- [x] 新增 `NewChildEnvironmentChecked`，在父级生命周期读锁保护下原子检查并登记子节点；父级已关闭或正在关闭时返回 `ErrEnvironmentParentClosed`，不创建半初始化子节点。
+- [x] 保留既有 `NewChildEnvironment` 非 error-returning 签名以兼容调用方；父级失效时返回 detached、expired Environment，所有声明入口统一传播父级失效错误。
+- [x] 覆盖 Checked API、legacy API、普通/Typed/UDT 声明及关闭后的父级场景。
+- [ ] 逐步将内部可传播 error 的创建路径迁移到 Checked API；保留必须兼容旧签名的外部调用入口。
+- [ ] 在可运行 Go 工具链的 Runner 上执行 `go test -race ./internal/interpreter`。
