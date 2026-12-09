@@ -64,6 +64,9 @@ func TestEvaluationContextCloseRetriesRejectedTransactionCleanupBeforeReentrantW
 		t.Fatalf("final Close state: pending=%d closed=%v closing=%v",
 			len(ctx.pendingTransactionCleanup), ctx.closed, ctx.closing)
 	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerTransaction); got != 0 {
+		t.Fatalf("successful retries left %d transaction cleanup token(s) pending, want 0", got)
+	}
 }
 
 
