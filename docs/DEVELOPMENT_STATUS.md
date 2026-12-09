@@ -1,3 +1,11 @@
+## 2026-12-09 — Clone rollback cleanup handoff deduplication
+
+- Prevented duplicate queue entries when the same pending clone rollback handle is transferred repeatedly to an EvaluationContext.
+- Preserved queue ownership and deduplication even if dependency-token registration fails, using a nil-valued map marker.
+- Added regression coverage for duplicate handoff and exactly-once retry.
+- Commits: `7faec383`, `a0b5579f`.
+- CI verification pending.
+
 ## 2026-12-09 — Host Lease and Enumerator cleanup diagnostics
 
 - Added retained failure history for Host ByRef lease and Host enumerator cleanup batches.
