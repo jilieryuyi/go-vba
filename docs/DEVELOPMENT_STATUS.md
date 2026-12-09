@@ -18961,3 +18961,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - All four Release callbacks fail once during constructor rollback. The test checks cleanup continues across all resources, retains the incomplete instance, and retries only failed references during `EvaluationContext.Close` before releasing caller references.
 - It also asserts deterministic cleanup order and exactly two attempts per named resource.
 - Test commit: `adb11297`. Actions run `48226975343` failed without exposing job steps/logs; execution remains unverified.
+
+
+## 2026-12-09 — Distinct cleanup causes in constructor rollback
+
+- Strengthened the multi-resource constructor rollback regression test to use four distinct sentinel errors and assert `errors.Is` independently for every Release failure, in addition to `ErrClassInitializeFailed`.
+- This makes the error-chain contract explicit rather than merely checking a shared generic cleanup sentinel.
+- Commit: `12903338`. CI workflow lookup had not yet returned a run; execution remains unverified.
