@@ -159,9 +159,6 @@ func TestContextCloseDrainsStaticScopesRegisteredByClassTerminateAndRetainsReent
 
 	initialState := &environmentCloseReentrantState{}
 	initial := NewChildEnvironment(moduleVariables)
-	if err := initial.Declare("resource", runtime.ObjectValue(&environmentCloseReentrantObject{state: initialState}), false); err != nil {
-		t.Fatalf("declare initial Static resource: %v", err)
-	}
 	lateState := &environmentCloseReentrantState{}
 	late := NewChildEnvironment(moduleVariables)
 	if err := late.Declare("resource", runtime.ObjectValue(&environmentCloseReentrantObject{state: lateState}), false); err != nil {
