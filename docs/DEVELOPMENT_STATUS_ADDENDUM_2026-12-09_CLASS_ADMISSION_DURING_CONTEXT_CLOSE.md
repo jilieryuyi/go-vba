@@ -38,8 +38,9 @@ leaving a gap for fresh external work to enter.
 The changes were committed to `main` and the touched files were fetched back
 from GitHub. No local Go test, race, vet, or gofmt execution is claimed here.
 Actions runs triggered by the runtime, WithEvents, and regression-test commits
-were `48336010283`, `48336024983`, and `48336032581`. Both jobs in each run
-failed before runner allocation (`runner_id: 0`, zero steps). No Go test, race,
-vet, or formatting step executed. This is an infrastructure failure, not a
+include `48336010283`, `48336024983`, `48336032581`, and the latest regression
+run `48336513840`. Both jobs in each inspected run failed before runner
+allocation (`runner_id: 0`, zero steps). No Go test, race, vet, or formatting
+step executed. This is an infrastructure failure, not a
 code-level test failure and not evidence that the changes pass. The test file
 and both production files were fetched back from GitHub for content verification.
