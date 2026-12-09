@@ -19896,3 +19896,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test checks that the child termination callback ran once during constructor rollback, that only the parent remains registered after the failed construction, and that a later Context.Close drains the retained parent obligation.
 - Commits: `2fde3852` (regression), `3574d8f9` (assertion cleanup).
 - Validation: no local Go execution. CI must provide actionable Go 1.23 output; prior Actions runs repeatedly exposed failed jobs without steps or downloadable logs. Do not mark this regression passing until it runs.
+
+
+### CI — failed constructor cleanup regression
+
+- Push run 48319676977 for commit 3574d8f9 completed with both Go 1.23 Test and Windows native Automation jobs marked failure. Latest job IDs 148358456793 and 148358457475 exposed steps=null; both log downloads returned BlobNotFound.
+- GitHub accepted a failed-job rerun request. The run's rerun status must be checked before the next implementation batch. There is no source-level diagnostic, and the new regression remains unverified.
