@@ -291,6 +291,8 @@ type EvaluationContext struct {
 	classRegistrationMu       sync.Mutex
 	classInstancesMu         sync.Mutex
 	classInstances           []*classInstance
+	foreignClassOwnersMu     sync.Mutex
+	foreignClassOwners       map[*runtime.ObjectReferenceOwnerToken]int
 	pendingFrameCleanup      []*Environment
 	frameCleanupRetained     map[*Environment]struct{}
 	pendingVariantCleanup    []trackedVariantCleanup
