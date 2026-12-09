@@ -28,7 +28,9 @@ func NewObjectReferenceOwnerToken() *ObjectReferenceOwnerToken {
 
 // CloseAdmission prevents new owner-aware references from being acquired.
 // Existing references remain valid and must be released before the owner can
-// finish teardown. The returned count is the number of outstanding leases.
+// finish teardown. Retains that began before admission closed are allowed to
+// finish their callback, but their returned leases are rejected and rolled
+// back. The returned count includes active leases and in-flight acquisitions.
 func (owner *ObjectReferenceOwnerToken) CloseAdmission() int {
 	if owner == nil {
 		return 0
@@ -41,10 +43,11 @@ func (owner *ObjectReferenceOwnerToken) CloseAdmission() int {
 	return active
 }
 
-// Done returns a channel closed after admission has been closed and every
-// successfully registered owner-aware lease has been released. It is safe to
-// observe before or after CloseAdmission. A failed lease release does not
-// complete the channel; callers may retry the release and observe completion.
+// Done returns a channel closed after admission has been closed, all in-flight
+// retain callbacks have completed, and every registered owner-aware lease has
+// been released. It is safe to observe before or after CloseAdmission. A failed
+// lease release does not complete the channel; callers may retry the release
+// and observe completion.
 //
 // Done is a notification primitive, not a substitute for checking Status:
 // callers that need diagnostics should inspect both after the channel closes.
