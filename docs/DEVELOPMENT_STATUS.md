@@ -19523,3 +19523,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Validation: no local Go execution is available in this turn. Do not claim the focused tests, full suite, race suite, or vet passed.
 - Next implementation: replace the lock-held adapter subscription call with an explicit per-field in-progress transition. The transition must reserve a candidate generation under interpreter locks, release locks before invoking adapter code, reject or safely defer callbacks until publication, and reconcile concurrent rebind/disposal before committing or rolling back. Preserve the established lock order and ensure every partial subscription remains owned until cleanup succeeds.
 - Architecture remains unchanged: GoVBA implements the VBA runtime; Office behavior remains behind Host Adapter and integrates with the user's existing Go Office kernel later.
+
+## 2026-12-09 — Coalesce concurrent WithEvents detach requests
+
+- Added per-instance `withEventsDetachActive` and `withEventsDetachRetry` state. A concurrent or re-entrant detach request is coalesced rather than taking an empty snapshot while the active pass is still invoking adapter-owned unsubscribe callbacks.
+- Failed unsubscribe callbacks are republished while holding the established lock order (`withEventsMu` then `eventMu`). If another detach request arrived during callback execution, the active pass takes another snapshot and retries the retained obligations before relinquishing ownership.
+- Added `TestConcurrentDetachRetriesCleanupPublishedByActivePass`: the first unsubscribe attempt blocks and fails; a concurrent detach request arrives; the active pass must retry and clear the retained callback.
+- Commits: `ae303f6a` (state), `108206f6` (detach protocol), `41337fd0` (regression test).
+- CI run `48300491093` failed both Go 1.23 jobs, but GitHub again returned no step metadata and the log download returned `BlobNotFound`. This does not establish whether the failure is related to this change. No local Go test execution is claimed.
+- Next: obtain usable CI diagnostics and run the focused concurrent-detach test, full tests, race tests, and vet. Then continue the larger subscribe-outside-lock transaction protocol; this change addresses detach ownership/retry only and does not yet remove the adapter Subscribe call from the WithEvents serialization critical section.
