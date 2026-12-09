@@ -1,3 +1,4 @@
+- [x] Verify Host procedure invocation admission is released after a Host callback panic, allowing a later invocation to proceed.
 - [x] Make Host procedure invocation admission atomic so concurrent calls cannot race on a plain boolean guard.
 - [x] Guard direct external dispatch-revision callbacks with an EvaluationContext operation lease and reject concurrent Close.
 ## 2026-12-10 — Context proxy operation admission
