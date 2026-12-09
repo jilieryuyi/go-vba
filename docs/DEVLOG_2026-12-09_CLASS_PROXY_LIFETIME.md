@@ -28,6 +28,7 @@ The ByRef test confirms that the caller reference is read once during binding, b
 
 - 25c1ab7f44ed06106efd683ca2c6cb7294494a8b — bind class member and ByRef proxies to Context lifetime.
 - 02eb8b5f0dc66d8d1edc381a7ade52307dadc938 — test stale class member and Host ByRef callback rejection.
+- 5717ec3a17d5d3097a5136ec86518f744928b100 — make the ByRef regression fixture explicitly declare Long.
 - 44894e6e357bdb440916ef339631c5efa6dd37c4 — normalize lifecycle comment formatting.
 
 ## Verification
@@ -37,3 +38,7 @@ The regression tests are committed but have not been executed locally. Recent Gi
 ## Next
 
 Continue auditing all remaining class-runtime callback wrappers and ByRef snapshot/alias paths. Keep Context.Close and Environment.Close boundaries distinct: Context.Close invalidates Context-owned external callbacks, while Environment.Close invalidates references to the exact storage owner being torn down.
+
+## Latest workflow observation
+
+The workflow triggered by the ByRef fixture update is run 48194682316. Both jobs again completed with `runner_id=0`, zero steps, and failure conclusions. The job did not reach a runner; the code remains unverified by CI.
