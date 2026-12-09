@@ -1,3 +1,9 @@
+## 2026-12-10 — Zero-value Owner Token safety
+
+- Hardened `ObjectReferenceOwnerToken.Done()` for the exported type's zero value. The completion channel is now initialized lazily under the token mutex, and drain completion is safe whether callers use the constructor or a zero-value token.
+- Added a regression test that obtains the notification channel before acquiring a lease, closes admission, verifies the channel remains open while the lease is active, and confirms it closes after release.
+- This is an API robustness fix; it does not change Environment or Class ownership semantics. Local Go tests were not run in this environment.
+
 ## 2026-12-10 — Environment-owned object-reference token integration
 
 - Extended owner-token forwarding through both internal class interface views and external Host interface projections, preventing static interface wrapping from dropping the receiving Environment identity.
