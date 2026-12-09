@@ -639,18 +639,9 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 	for inputIndex, input := range supplied {
 		parameterIndex := positions[inputIndex]
 		if parameterIndex < 0 {
-			value := input.Value.Clone()
-			if input.Reference != nil {
-				var err error
-				value, err = input.Reference.Read()
-				if err != nil {
-					return runtime.Variant{}, updated, fmt.Errorf("read ParamArray element: %w", err)
-				}
-			}
-			// ParamArray is always a value collection, never a ByRef channel.
-			// Snapshot Host-provided reads so mutable Variant payloads cannot
-			// retain adapter-owned storage beyond the read boundary.
-			projectArguments = append(projectArguments, ProjectProcedureArgument{Value: value.Clone()})
+			// ParamArray elements are value inputs. Host references are rejected
+			// during argument preflight, so no adapter Read callback belongs here.
+			projectArguments = append(projectArguments, ProjectProcedureArgument{Value: input.Value.Clone()})
 			continue
 		}
 		parameter := parameters[parameterIndex]
@@ -659,17 +650,9 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			continue
 		}
 		if parameter.Passing != ast.ByRef {
-			value := input.Value.Clone()
-			if input.Reference != nil {
-				var err error
-				value, err = input.Reference.Read()
-				if err != nil {
-					return runtime.Variant{}, updated, fmt.Errorf("read ByVal argument %s: %w", parameter.Name, err)
-				}
-			}
-			// Host Read callbacks may return mutable Variant payloads backed by adapter-owned storage.
-			// ByVal transfers a value snapshot into the VBA frame, never the adapter's backing data.
-			projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Value: value.Clone()})
+			// Host ByVal is represented by Value, never Reference. Preflight
+			// rejects reference-bearing ByVal inputs before this staging loop.
+			projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Value: input.Value.Clone()})
 			continue
 		}
 		if input.Reference == nil {
