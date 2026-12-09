@@ -103,25 +103,40 @@ func (c *EvaluationContext) registerClassModulesWithIdentities(modules []*ast.Mo
 		}
 	}
 
-	registered := make([]*ast.Module, 0, len(ordered))
+	type registrationRecord struct {
+		module   *ast.Module
+		identity string
+	}
+	registered := make([]registrationRecord, 0, len(ordered))
 	previousIdentity := c.projectIdentity
+	rollback := func() {
+		for index := len(registered) - 1; index >= 0; index-- {
+			record := registered[index]
+			nameKey := normalizeIdentifier(record.module.Name)
+			identityKey := classDefinitionIdentityKey(record.identity, record.module.Name)
+			// Remove only the exact definitions published by this transaction.
+			// Pointer checks make rollback safe if future registration paths
+			// evolve to permit replacement or additional publication hooks.
+			if current := c.classes[nameKey]; current != nil &&
+				current.module == record.module && current.projectIdentity == record.identity {
+				delete(c.classes, nameKey)
+			}
+			if current := c.classesByIdentity[identityKey]; current != nil &&
+				current.module == record.module && current.projectIdentity == record.identity {
+				delete(c.classesByIdentity, identityKey)
+			}
+		}
+	}
 	for _, module := range ordered {
 		identity := identities[module]
 		if identity == "" {
 			identity = previousIdentity
 		}
 		if err := c.registerClassModuleWithIdentity(module, identity); err != nil {
-			for _, registeredModule := range registered {
-				delete(c.classes, normalizeIdentifier(registeredModule.Name))
-				registeredIdentity := identities[registeredModule]
-				if registeredIdentity == "" {
-					registeredIdentity = previousIdentity
-				}
-				delete(c.classesByIdentity, classDefinitionIdentityKey(registeredIdentity, registeredModule.Name))
-			}
+			rollback()
 			return err
 		}
-		registered = append(registered, module)
+		registered = append(registered, registrationRecord{module: module, identity: identity})
 	}
 	return nil
 }
