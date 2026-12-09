@@ -215,3 +215,11 @@ Public Host ByRef procedure invocation now holds an EvaluationContext operation 
 - The tests also complete teardown after the preflight condition clears, verifying that both state paths remain retryable.
 - Test commit: `9742511d07329ea41c99762bcf30430a14d6c433`.
 - GitHub Actions run #19690 failed before creating any job steps (both Go 1.23 Linux and Windows jobs report empty step lists); this is an infrastructure/startup failure signal, not evidence that the new tests passed or failed. Local Go execution is not available through this GitHub-only workflow.
+
+
+## 2026-12-10 — HostObject adapter boundary hardening
+
+- `HostObjectFromVariant` now rejects typed-nil HostObject implementations. A Go interface containing a nil concrete pointer is itself non-nil; previously it passed the interface nil check and could escape into dispatch, where method calls could panic on a nil receiver.
+- Added `isNilHostAdapter` using the same nil-capable-kind handling already used for Host ByRef lease providers, and regression coverage using a typed-nil `*classInstance` wrapped in `runtime.ObjectValue`.
+- Commits: `1cd486a3c351b1a62f6f8100d9e92675943e36b4` (fix), `640301ee006635450156db7cc54321121cb147e7` (tests).
+- CI continues to fail before job steps are created; no test result is available from GitHub Actions yet.
