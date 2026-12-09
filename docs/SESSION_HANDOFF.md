@@ -1,3 +1,13 @@
+## 2026-12-10 — Composite Environment retain rollback integration
+
+- Added `TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries` in `internal/interpreter/environment_pending_clone_cleanup_test.go`, commit `6f43668`.
+- The test stores two object references in an Array. The first Retain succeeds; the second returns a non-nil lease together with an error, and its rollback Release fails once.
+- Assertions cover both acquired leases being rolled back in reverse order (`second`, then `first`), no variable publication after failed Declare, retention of exactly one pending rollback handle, and retry releasing only the failed second lease during Environment.Close.
+- Final expected release sequence is `second, first, second`; the first lease is not released twice, and Environment cleanup completes with no pending clone handles.
+- Existing runtime-level transaction tests already cover lower-level partial retain behavior; this adds the missing Environment ownership/cleanup integration boundary.
+- Tests have not been executed locally; CI has not yet been confirmed. Treat this as added regression coverage, not a verified pass.
+- Next: add the corresponding failed composite replacement case (old value remains readable and its lease remains active), then test successful replacement where releasing the old value fails after the new value has committed.
+
 ## 2026-12-10 — Environment clone-failure publication invariants
 
 - Strengthened `environment_pending_clone_cleanup_test.go` in commit `7911da1`.
