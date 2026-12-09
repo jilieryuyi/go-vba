@@ -116,3 +116,10 @@ Date: 2026-12-09
 
 - Registration failure coverage: exhausted token-ID allocation now emits a `registration-rejected` lifecycle event (with requested owner and reason); the sticky-exhaustion test verifies every rejected registration is retained in history.
 - Commits: `dc3038b01447438b9e77c1fd71c53a5c399ac5aa`, `205f1579339eada65df89ab4d36688a6887a19cc`.
+
+## Follow-up — correlate callback retry failures with dependency tokens
+
+- Added `CleanupDependencyToken.RecordFailure(error)`. A failure is recorded only while the token is still pending in its registry; the event carries the stable Token ID, current owner, and error text.
+- Wired failure recording into the generic tracked cleanup wrapper and the Host lease, Enumerator, Transaction, Clone Rollback, Variant, and persistent LValue retry boundaries. Successful retry continues to complete the same token, so the event stream shows failure(s) followed by completion without changing identity.
+- Extended the Host lease close/retry regression test to assert the failure event and the later completion event against the same Token ID.
+- Commits: `4ffe1688b43a01b824b06e5adf683b3f4f7745fc`, `879d1aec2ad693325b69e3bb3263504f465f69eb`, `1fe9cc4000eaba669a172b91cba824883da61931`.
