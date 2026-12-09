@@ -1523,6 +1523,12 @@ func TestDisposeDefersClassTerminateWhileWithEventsCommitIsActive(t *testing.T) 
 	if instance.terminationDone {
 		t.Fatal("Class_Terminate was marked done while commit was still active")
 	}
+	instance.referenceMu.Lock()
+	stillDisposing := instance.disposing
+	instance.referenceMu.Unlock()
+	if stillDisposing {
+		t.Fatal("disposal admission flag remained set after deferring teardown")
+	}
 	instance.withEventsMu.Lock()
 	instance.withEventsCommits = 0
 	instance.withEventsMu.Unlock()
