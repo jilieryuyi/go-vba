@@ -1,3 +1,11 @@
+## 2026-12-09 — Partial-Begin transaction Close retry sequence
+
+- Extended the partial-Begin panic regression to exercise two subsequent context cleanup attempts: a normal Close error followed by successful Close.
+- Verified the failed retry retains the transaction cleanup obligation and leaves the context open; the successful retry drains it and closes the context.
+- Verified cleanup retries do not repeat Begin or Rollback, and the original Begin/Close-panic causes remain discoverable from the invocation error.
+- Test commit: `c90e8297`.
+- CI verification is pending. Recent Actions failures have repeatedly exposed no usable job logs; no test pass is claimed.
+
 ## 2026-12-09 continuation — Context-owned LValue snapshot tokens
 
 - Context fallback LValue snapshots now use tracked cleanup entries and stable `context:lvalue-snapshot` tokens. The exact Variant graph is retained with its token across failed retries.
