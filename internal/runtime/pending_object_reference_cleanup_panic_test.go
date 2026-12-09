@@ -169,3 +169,58 @@ func TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress(
 		}
 	}
 }
+
+
+func TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress(t *testing.T) {
+	leases := []*multiPanicRetryCleanupLease{{}, {panicOnCall: 2}, {}, {}}
+	first := Array([]Variant{
+		ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[0]}),
+		ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[1]}),
+	})
+	second := Array([]Variant{
+		ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[2]}),
+		ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[3], failRetain: true}),
+	})
+	outer := Array([]Variant{first, second})
+
+	_, cloneErr := CloneOwnedObjectReferences(outer)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want nested partial retain failure")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %T (%v), want pending cleanup", cloneErr, cloneErr)
+	}
+	if count, retrying, complete := pending.Status(); count != 4 || retrying || complete {
+		t.Fatalf("initial Status = (%d,%t,%t), want (4,false,false)", count, retrying, complete)
+	}
+
+	panicked := false
+	func() {
+		defer func() {
+			if recover() != nil {
+				panicked = true
+			}
+		}()
+		_ = pending.Retry()
+	}()
+	if !panicked {
+		t.Fatal("nested Retry did not propagate injected Release panic")
+	}
+	if count, retrying, complete := pending.Status(); count != 4 || retrying || complete {
+		t.Fatalf("post-panic Status = (%d,%t,%t), want (4,false,false)", count, retrying, complete)
+	}
+
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("nested Retry after panic: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("final Status = (%d,%t,%t), want (0,false,true)", count, retrying, complete)
+	}
+	wantCalls := []int{2, 3, 2, 2}
+	for i, want := range wantCalls {
+		if leases[i].calls != want {
+			t.Errorf("nested lease %d Close calls = %d, want %d", i, leases[i].calls, want)
+		}
+	}
+}
