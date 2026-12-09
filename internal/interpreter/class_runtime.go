@@ -3683,7 +3683,7 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 		// callers must retain the instance and retry disposal.
 		cleanupErr = errors.Join(cleanupErr, ErrClassInstanceCleanupPending)
 	}
-	return cleanupErr
+	return preserveClassLifecycleError(cleanupErr)
 }
 
 // invokeDuringContextTeardown brackets a lifecycle callback with the context's
@@ -3703,6 +3703,30 @@ func invokeDuringContextTeardown(context *EvaluationContext, invoke func() error
 
 // safeLifecyclePanicMessage prevents a hostile panic payload's String method
 // from panicking again while the lifecycle boundary is converting it to an error.
+type classLifecycleError struct {
+	message string
+	cause error
+}
+
+func (e *classLifecycleError) Error() string {
+	if e == nil { return "class lifecycle failed" }
+	return e.message
+}
+
+func (e *classLifecycleError) Unwrap() error {
+	if e == nil { return nil }
+	return e.cause
+}
+
+// preserveClassLifecycleError freezes diagnostics from user/Host cleanup
+// errors before they enter a lifecycle aggregate. The original cause remains
+// available to errors.Is and errors.As, but its Error method is never invoked
+// again by callers formatting the returned lifecycle error.
+func preserveClassLifecycleError(err error) error {
+	if err == nil { return nil }
+	return &classLifecycleError{message: safeHostByRefErrorMessage(err), cause: err}
+}
+
 func safeLifecyclePanicMessage(value any) (message string) {
 	completed := false
 	defer func() {
@@ -3808,7 +3832,7 @@ func (o *classInstance) dispose() error {
 	}
 	cleanupErr := o.finishDisposeUnderGuard()
 	if terminationErr != nil {
-		terminationErr = fmt.Errorf("%w: Class_Terminate %s: %w", ErrClassTerminateFailed, o.class.module.Name, terminationErr)
+		terminationErr = fmt.Errorf("%w: Class_Terminate %s: %w", ErrClassTerminateFailed, o.class.module.Name, preserveClassLifecycleError(terminationErr))
 	}
 	return errors.Join(terminationErr, cleanupErr)
 }
