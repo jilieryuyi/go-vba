@@ -108,7 +108,6 @@ func TestConcurrentClassInstanceDisposeCallsReleaseStaticResourcesOnce(t *testin
 		withEventsUnsubs: make(map[string][]func()),
 		listeners: make(map[string]map[uint64]EventHandler),
 	}
-	value := runtime.ObjectValue(instance)
 
 	state := &classStaticConcurrentReleaseState{}
 	staticScope, err := NewChildEnvironmentChecked(instance.fields)
@@ -138,7 +137,7 @@ func TestConcurrentClassInstanceDisposeCallsReleaseStaticResourcesOnce(t *testin
 
 	for err := range results {
 		if err != nil && !errors.Is(err, ErrClassInstanceDisposalInProgress) {
-			t.Errorf("concurrent ReleaseObject returned unexpected error: %v", err)
+			t.Errorf("concurrent instance dispose returned unexpected error: %v", err)
 		}
 	}
 
