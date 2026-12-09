@@ -113,3 +113,6 @@ Date: 2026-12-09
 - Atomicity follow-up: added `SnapshotWithEvents()` so pending Token ownership and lifecycle events are copied under the same registry lock; `CleanupDiagnostics` now uses this single snapshot rather than two separately locked reads.
 - Added a concurrent transfer/snapshot regression test asserting the latest event destination always agrees with the token owner in the same snapshot.
 - Commits: `1a05f45670d348ba6cce91de7588ddc9703b23ec`, `2fd6652d99cd7c020788ac9592e47b82e0e17113`, `4abc483a54ff606ab5e0bfe49873eb76e04bfc1d`.
+
+- Registration failure coverage: exhausted token-ID allocation now emits a `registration-rejected` lifecycle event (with requested owner and reason); the sticky-exhaustion test verifies every rejected registration is retained in history.
+- Commits: `dc3038b01447438b9e77c1fd71c53a5c399ac5aa`, `205f1579339eada65df89ab4d36688a6887a19cc`.
