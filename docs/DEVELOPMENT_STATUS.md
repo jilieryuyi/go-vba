@@ -1,3 +1,9 @@
+## 2026-12-10 — Permit retry-obligation transfer after a completed failed Close pass
+
+- Fixed `AutomationResource.TransferTo` and `AutomationResourceScope.TransferResourcesTo`: a source Scope that has completed a Close pass may still own failed cleanup obligations, so `closed` alone must not block transferring those pending resources. An actively `closing` source remains protected, and a closed/closing target remains ineligible.
+- Corrected the target-Close race test to assert the linearized outcome: if transfer wins, the already-racing target Close may immediately consume and complete the transferred retry; if target Close wins, transfer is rejected without ownership mutation.
+- Added panic-recovery multi-hop transfer coverage (closed source → intermediate scope → target) and a dependency-connected group transfer test where a dependent cleanup fails, the group moves intact, and target cleanup resumes in dependency order.
+- Validation: changes committed and repository files verified. CI is checked against the latest source/test commits; no local Go execution is claimed.
 ## 2026-12-10 — Failed cleanup transfer versus target Close
 
 - Added `TestAutomationResourceFailedCleanupTransferRacingTargetCloseHasSingleOwner`, a 256-iteration race between transferring a resource whose first cleanup failed and closing the destination Scope.
