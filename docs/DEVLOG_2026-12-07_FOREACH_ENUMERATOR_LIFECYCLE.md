@@ -186,3 +186,24 @@ Commits:
 - `f13e81253c6a97043ed59c23b48a75a2175c2175` — shared-resource and cycle tests.
 
 Important limitation: this establishes an enforceable registry contract, but existing context queue callbacks are not yet automatically wired to declare every real-world resource edge. That integration is the next implementation step. No Go test pass is claimed; Actions results need verification.
+
+
+## 2026-12-10 — Wire Enumerator/Host Lease edges into Context teardown
+
+Connected the token dependency graph to the actual retry queues.
+
+- When an Enumerator cleanup obligation is retained, it is linked to every already-pending Host ByRef Lease token.
+- When a Host ByRef Lease is retained later (the common invocation-defer handoff order), it is linked to every still-pending Enumerator token. This closes the ordering gap where the Enumerator was queued before its backing lease became a Context-owned retry obligation.
+- Context teardown now checks token readiness before invoking Enumerator and Host Lease cleanup callbacks. A prerequisite callback is retained and retried rather than being invoked while a dependent remains pending.
+- Multiple Enumerators can therefore share one Lease; a failed close of any one of them keeps that Lease alive. The reverse handoff order and shared lease case are covered by Context.Close integration tests.
+
+Regression tests:
+- `TestContextCloseEnforcesEnumeratorDependenciesWhenLeaseIsRetainedFirst`
+- `TestContextCloseLinksEnumeratorsToLeaseRetainedAfterEnumerator`
+
+Commits:
+- `68dcfe5cbb05309d9d1a115a1d44d78a70c7f0ef` — wire both retention orders into dependency registration.
+- `26cb351119cc9f23fde4897aefc6d02f8053db2c` — test real Context.Close ordering and shared leases.
+- `a902490ff9167647996b132e081277d00912138c` — preserve any tracked queue entry whose token still has dependents.
+
+Validation: GitHub Actions has not yet provided a run for these commits. The new Go tests have been committed but are not claimed as executed or passing.
