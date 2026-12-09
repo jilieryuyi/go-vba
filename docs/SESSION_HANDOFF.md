@@ -1,3 +1,12 @@
+## Host class ByRef array identity snapshot follow-up (2026-12-09)
+
+- Class-member invocation now samples each Host ByRef identity through the guarded callback helper once and passes that invocation snapshot into array metadata preflight. This removes a second call to `ArgumentReferenceIdentity` during metadata collection and makes panic handling consistent with standard Host procedure invocation.
+- The class-array integration fixture now counts both identity callbacks and asserts one ByRef identity sample and one array-storage identity sample.
+- Commits: `b30e8c7a`, `2221f78f`.
+- CI validation pending.
+
+---
+
 ## Host class ByRef array ReDim follow-up (2026-12-09)
 
 - Fixed a declaration-state gap found during the ReDim audit: the class-member array cell now receives the declared rank from the parameter dimensions during binding. Without this, `ReDim Preserve` could bypass the rank constraint because `arrayRank` remained zero.
