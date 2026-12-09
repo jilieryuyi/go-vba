@@ -19054,3 +19054,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The second Context.Close retries the failed Class cleanup, then proceeds to Static and module-parent teardown. Both Class_Terminate callbacks must remain exactly-once across the retry.
 - Test commit: 55527e7f.
 - Validation: the test is committed but has not been executed; recent GitHub Actions jobs continue to fail before runner allocation.
+
+
+## 2026-12-09 continuation — aggregate independent Class_Terminate failures
+
+- Added TestEvaluationContextCloseAggregatesMultipleClassTerminatePanicsBeforeStaticTeardown.
+- The fixture creates two independently panicking Class_Terminate callbacks and one successful Class instance. Context.Close must continue the snapshot after each panic, preserve both panic causes through errors.Join, dispose the successful instance, and retain the two failed instances.
+- Module Static and its parent Environment must remain open until the failed Class instances are retried successfully. Retry must not replay any Class_Terminate callback.
+- Test commit: 26bef140.
+- Validation: test source is committed but not executed; CI runner allocation remains unavailable.
