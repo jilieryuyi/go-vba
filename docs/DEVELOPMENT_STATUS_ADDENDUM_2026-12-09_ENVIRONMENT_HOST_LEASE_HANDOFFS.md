@@ -86,3 +86,17 @@ Added `TestCleanupDependencyPendingTokensPreservesIdentityAcrossTransfer`, which
 - Completed tokens disappear from subsequent snapshots.
 
 This is a diagnostic foundation only; teardown scheduling remains governed by the existing conservative phase barriers.
+
+
+## Follow-up — bind Host Lease queue entries to their tokens
+
+The Host Lease queue has been migrated from a bare callback slice to `[]trackedCleanupObligation`. Each entry now carries both:
+
+- The retry callback.
+- The exact `CleanupDependencyToken` registered for that callback.
+
+The drain completes the attached token only after that entry's callback succeeds. On failure, the complete entry (callback plus same token pointer) remains in the retry queue. Newly registered entries remain separate from the detached active batch and retain their existing FIFO retry ordering.
+
+The generic callback wrapper remains in place for Enumerator and Transaction queues; those owner families are not yet migrated. This is an incremental migration, not a claim that every cleanup queue is now token-bound.
+
+Extended `TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry` to assert that the token ID and owner are unchanged after a failed release and before the successful retry.
