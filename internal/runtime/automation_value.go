@@ -260,6 +260,14 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 	out.Value = value.Value
 	if (value.VARTYPE == AutomationVTUnknown || value.VARTYPE == AutomationVTDispatch) && value.Value != nil {
 		if owned, ok := value.Value.(AutomationOwnedObjectReference); ok {
+			// An interface containing a typed nil pointer is not itself nil.
+			// Calling CloneAutomationObjectReference on it can panic inside
+			// provider code, so reject this malformed owned reference before
+			// crossing the external Automation boundary.
+			ownedValue := reflect.ValueOf(owned)
+			if ownedValue.Kind() == reflect.Ptr && ownedValue.IsNil() {
+				return AutomationValue{}, fmt.Errorf("clone COM object reference: nil owned reference %T", owned)
+			}
 			if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
 				if existing, found := clonedAliases[key]; found {
 					out.Value = existing
