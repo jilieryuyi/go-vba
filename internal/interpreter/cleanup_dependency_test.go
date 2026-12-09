@@ -1634,3 +1634,36 @@ func TestCleanupDependencySupportsMultiplePrerequisitesAndRejectsCycles(t *testi
 	if !leaseA.Complete() || !leaseB.Complete() { t.Fatal("leases did not complete after enumerator") }
 	if err := registry.Validate(); err != nil { t.Fatalf("registry invariant after cycle rejection and drain: %v", err) }
 }
+
+
+func TestCleanupDependencyEdgeSnapshotIsStableSortedAndTracksOwnerTransfer(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	lease, err := registry.Register("host:lease")
+	if err != nil { t.Fatal(err) }
+	enumB, err := registry.Register("host:enumerator:b")
+	if err != nil { t.Fatal(err) }
+	enumA, err := registry.Register("host:enumerator:a")
+	if err != nil { t.Fatal(err) }
+	if err := registry.AddCleanupDependency(enumB, lease); err != nil { t.Fatal(err) }
+	if err := registry.AddCleanupDependency(enumA, lease); err != nil { t.Fatal(err) }
+
+	edges := registry.DependencyEdges()
+	if len(edges) != 2 { t.Fatalf("edge count=%d, want 2", len(edges)) }
+	if edges[0].DependentID != enumB.ID() || edges[1].DependentID != enumA.ID() {
+		t.Fatalf("edges are not ordered by dependent ID: %+v", edges)
+	}
+	if edges[0].PrerequisiteID != lease.ID() || edges[0].PrerequisiteOwner != "host:lease" {
+		t.Fatalf("unexpected lease edge: %+v", edges[0])
+	}
+	if err := enumA.Transfer("context:enumerator-retry"); err != nil { t.Fatal(err) }
+	updated := registry.DependencyEdges()
+	if len(updated) != 2 || updated[1].DependentOwner != "context:enumerator-retry" {
+		t.Fatalf("edge snapshot did not reflect transferred owner: %+v", updated)
+	}
+	// The snapshot is detached from registry state.
+	updated[0].DependentOwner = "mutated"
+	if got := registry.DependencyEdges()[0].DependentOwner; got == "mutated" {
+		t.Fatal("mutating returned edge snapshot changed registry state")
+	}
+	if err := registry.Validate(); err != nil { t.Fatal(err) }
+}
