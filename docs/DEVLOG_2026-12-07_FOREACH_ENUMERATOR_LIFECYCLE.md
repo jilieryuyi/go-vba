@@ -226,3 +226,24 @@ Commits:
 - `a1881956b5cb88e24ecc709168dabbfe7ecfcf94` — test Context diagnostics across retry and completion.
 
 Validation: Actions status and local Go execution still require confirmation; no test pass is claimed in this log entry.
+
+
+## 2026-12-10 — Readiness guard across retained cleanup queues
+
+The dependency registry can reject completion of a prerequisite token while dependents remain pending. To prevent a queue callback from releasing the underlying resource before that rejection is discovered, added a shared `requireCleanupTokenReady` guard and applied it before cleanup callbacks for:
+
+- tracked callback obligations, including Host transaction cleanup;
+- Clone rollback retry handles;
+- temporary Variant object-reference cleanup;
+- persistent l-value snapshot cleanup;
+- tracked Environment closure, including procedure frames and Environment retry ownership.
+
+Enumerator and Host ByRef Lease queues retain their existing explicit checks and resource-specific diagnostics. Untracked legacy callbacks preserve their previous behavior.
+
+Added `TestRequireCleanupTokenReadyBlocksPrerequisiteBeforeCallback` to cover blocked prerequisites, ready dependents, nil/untracked tokens, and readiness after dependent completion.
+
+Commits:
+- `04e63aaacc06a6831d438a79069e5a406fbbc8ed` — apply the shared readiness guard before remaining cleanup callbacks.
+- `f8bafecc5eb58a28d3eabf4c37ee50b352f5a77a` — test readiness transitions and legacy nil-token behavior.
+
+Validation: the changes are committed, but no local Go test execution or successful Actions run is available yet.
