@@ -1,4 +1,5 @@
 ## P10 legacy ByRef alias publication coverage (2026-12-09)
+- Corrected commit `046fb00e` did trigger run `48199972528` (#18041); Linux and Windows both failed, and both log fetches again returned `BlobNotFound`. The failure remains undiagnosed; no test pass is claimed.
 - Source review caught and corrected a malformed import separator in the new test fixture; correction commit: `046fb00e`. The earlier failed run `48199851729` included the malformed-import revision, so it is not a valid signal about the test behavior. CI for the corrected commit has not yet returned a run.
 
 - Added `TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce` to cover the non-transactional Host ByRef path, complementing existing coordinator-transaction alias coverage.
