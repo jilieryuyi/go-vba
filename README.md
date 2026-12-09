@@ -382,6 +382,7 @@ Every implementation task should have an ID from the development plan. A change 
 
 
 ## Latest development addenda
+- [Class Static concurrency regression coverage](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_STATIC_CONCURRENCY_COVERAGE.md) | Same-key and distinct-key concurrent creation, expired-owner rejection, and CI runner diagnosis
 - [Class Instance Static registry synchronization](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_STATIC_REGISTRY_SYNCHRONIZATION.md) | Serialize concurrent Static scope publication and disposal registry access
 - [Checked Procedure Static Environment creation](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CHECKED_PROCEDURE_STATIC_CREATION.md) | Reject expired owners before publishing persistent Static scopes
 - [Activation frame Static-parent ownership fix](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_ACTIVATION_STATIC_PARENT_OWNERSHIP.md) | Align lexical lookup parent with Environment teardown ownership graph\n
