@@ -1223,8 +1223,10 @@ func (tx *objectReferenceTransaction) track(value Variant) Variant {
 }
 
 func closeOwnedObjectReferencesForRollback(value Variant) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			if cause, ok := recovered.(error); ok {
 				err = fmt.Errorf("COM object Release panicked during clone rollback: %w", cause)
 			} else {
@@ -1232,7 +1234,9 @@ func closeOwnedObjectReferencesForRollback(value Variant) (err error) {
 			}
 		}
 	}()
-	return CloseOwnedObjectReferences(value)
+	err = CloseOwnedObjectReferences(value)
+	completed = true
+	return err
 }
 
 // PendingObjectReferenceCleanup preserves references whose release failed
