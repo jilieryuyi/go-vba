@@ -170,3 +170,72 @@ func TestBatchByRefRecoveryPreservesReentrantEnqueueWhenHostCallbackFails(t *tes
 		t.Fatalf("pending tasks after retry = %d, want 0", pending)
 	}
 }
+
+
+type panickingReentrantEnqueueByRefRecoveryReference struct {
+	instance *classInstance
+	value    runtime.Variant
+	later    *recordingByRefRecoveryReference
+	writes   int
+}
+
+func (r *panickingReentrantEnqueueByRefRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *panickingReentrantEnqueueByRefRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.instance.byRefRecoveryMu.Lock()
+	id := r.instance.nextHostByRefRecoveryIDLocked()
+	r.instance.pendingByRefRecovery = append(r.instance.pendingByRefRecovery, &hostByRefRecovery{
+		id: id, argumentIndex: 1, reference: r.later,
+		original: runtime.Long(20), status: HostByRefCompensationPending,
+	})
+	r.instance.byRefRecoveryMu.Unlock()
+	panic("simulated Host callback panic after enqueue")
+}
+
+func TestBatchByRefRecoveryPreservesReentrantEnqueueWhenHostCallbackPanics(t *testing.T) {
+	later := &recordingByRefRecoveryReference{value: runtime.Long(80)}
+	first := &panickingReentrantEnqueueByRefRecoveryReference{
+		value: runtime.Long(90), later: later,
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "ReentrantRecoveryEnqueuePanic"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1, argumentIndex: 0, reference: first,
+			original: runtime.Long(10), status: HostByRefCompensationPending,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+	first.instance = instance
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_ = instance.RetryHostByRefCompensation()
+	}()
+	if recovered != "simulated Host callback panic after enqueue" {
+		t.Fatalf("recovered panic = %v, want original Host callback panic", recovered)
+	}
+	if first.writes != 1 {
+		t.Fatalf("original callback writes = %d, want exactly one attempt", first.writes)
+	}
+	if later.writes != 0 {
+		t.Fatalf("newly enqueued callback writes = %d, want 0 during interrupted batch", later.writes)
+	}
+
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 2 {
+		t.Fatalf("queue after callback panic = %+v, want original and reentrant obligations retained", tasks)
+	}
+	if tasks[0].ID != 1 || tasks[0].Status == HostByRefCompensationCompleted {
+		t.Fatalf("original task after panic = %+v, want task 1 retained and not completed", tasks[0])
+	}
+	if tasks[1].ID != 2 || tasks[1].Status != HostByRefCompensationPending {
+		t.Fatalf("reentrant task after panic = %+v, want task 2 Pending", tasks[1])
+	}
+	if got, _ := later.value.Int64(); got != 80 {
+		t.Fatalf("new Host value after interrupted batch = %d, want unchanged 80", got)
+	}
+}
