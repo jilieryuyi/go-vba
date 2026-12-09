@@ -7736,3 +7736,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Assert adapter panic is converted to ErrClassInitializeFailed and its diagnostic is preserved.
 - [x] Assert failed construction rolls back the registered class instance without invoking the factory more than once.
 - [ ] Verify focused and full Go 1.23 tests, race detector, vet, and Windows Automation on a runner with accessible logs.
+
+
+## 2026-12-09 — nested child ownership during later Host factory panic
+
+- [x] Construct and assign a real typed Child before the Parent invokes a failing Host object factory.
+- [x] Make Child Class_Terminate fail once and verify constructor rollback retains Parent ownership.
+- [x] Assert initialization and termination errors plus original Host panic diagnostic remain discoverable.
+- [x] Assert Context.Close retries cleanup without replaying Child Class_Terminate.
+- [ ] Verify focused/full Go 1.23 tests, race detector, vet, and Windows Automation with usable logs.
