@@ -5031,3 +5031,56 @@ func TestHostClassInvocationRetainsPanicFromLeaseReleaseCallback(t *testing.T) {
 		t.Fatalf("after retry: held=%d attempts=%d, want 0 and 2", reference.held, reference.releaseAttempts)
 	}
 }
+
+
+func TestHostClassInvocationAggregatesMultipleLeaseReleaseFailures(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	ctx := instance.context
+	events := []string{}
+	first := &retryableHostLeaseReference{
+		identity: "a-class-multiple-release",
+		value: runtime.Long(10),
+		events: &events,
+	}
+	second := &retryableHostLeaseReference{
+		identity: "z-class-multiple-release",
+		value: runtime.Long(20),
+		events: &events,
+	}
+	_, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: first},
+		{Name: "second", Value: runtime.Empty(), Reference: second},
+	})
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &releaseErr) || !errors.Is(err, errTransientHostLeaseRelease) {
+		t.Fatalf("class invocation error = %v, want aggregated transient Lease release failures", err)
+	}
+	if !releaseErr.WritesCommitted {
+		t.Fatal("multiple release failures after successful write-back did not report committed writes")
+	}
+	for label, reference := range map[string]*retryableHostLeaseReference{"first": first, "second": second} {
+		if reference.held != 1 || reference.releaseAttempts != 1 {
+			t.Fatalf("%s after invocation: held=%d attempts=%d, want 1 and 1", label, reference.held, reference.releaseAttempts)
+		}
+	}
+	if got, _ := first.value.Int64(); got != 11 {
+		t.Fatalf("first Host value = %d, want 11", got)
+	}
+	if got, _ := second.value.Int64(); got != 21 {
+		t.Fatalf("second Host value = %d, want 21", got)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending cleanup tasks = %d, want one aggregated retry task", len(ctx.pendingHostLeaseCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	for label, reference := range map[string]*retryableHostLeaseReference{"first": first, "second": second} {
+		if reference.held != 0 || reference.releaseAttempts != 2 {
+			t.Fatalf("%s after retry: held=%d attempts=%d, want 0 and 2", label, reference.held, reference.releaseAttempts)
+		}
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 0 {
+		t.Fatalf("pending cleanup tasks after retry = %d, want 0", len(ctx.pendingHostLeaseCleanup))
+	}
+}
