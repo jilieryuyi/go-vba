@@ -179,25 +179,41 @@ func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.
 	sub := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.SubProcedure}
 	get := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyGetProcedure}
 	let := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyLetProcedure}
-	ctx.staticLocals[let] = NewEnvironment()
-	ctx.staticLocals[nil] = NewEnvironment()
-	ctx.staticLocals[sub] = NewEnvironment()
-	ctx.staticLocals[get] = NewEnvironment()
 
-	var previous []CleanupEnvironmentDiagnostic
+	// Register in an order deliberately different from ProcedureKind order.
+	letEnvironment := NewEnvironment()
+	nilEnvironment := NewEnvironment()
+	subEnvironment := NewEnvironment()
+	getEnvironment := NewEnvironment()
+	letToken, err := ctx.ensureEnvironmentCleanupToken(letEnvironment, cleanupOwnerEnvironment)
+	if err != nil { t.Fatal(err) }
+	nilToken, err := ctx.ensureEnvironmentCleanupToken(nilEnvironment, cleanupOwnerEnvironment)
+	if err != nil { t.Fatal(err) }
+	subToken, err := ctx.ensureEnvironmentCleanupToken(subEnvironment, cleanupOwnerEnvironment)
+	if err != nil { t.Fatal(err) }
+	getToken, err := ctx.ensureEnvironmentCleanupToken(getEnvironment, cleanupOwnerEnvironment)
+	if err != nil { t.Fatal(err) }
+
+	ctx.staticLocals[let] = letEnvironment
+	ctx.staticLocals[nil] = nilEnvironment
+	ctx.staticLocals[sub] = subEnvironment
+	ctx.staticLocals[get] = getEnvironment
+
+	wantIDs := []uint64{subToken.ID(), getToken.ID(), letToken.ID(), nilToken.ID()}
 	for attempt := 0; attempt < 20; attempt++ {
-		var current []CleanupEnvironmentDiagnostic
+		var gotIDs []uint64
 		for _, item := range ctx.CleanupDiagnostics().Environments {
 			if item.Scope == "context-static" {
-				current = append(current, item)
+				gotIDs = append(gotIDs, item.TokenID)
 			}
 		}
-		if attempt > 0 && !reflect.DeepEqual(current, previous) {
-			t.Fatalf("context Static diagnostics changed order between snapshots:\nfirst=%+v\nnext=%+v", previous, current)
+		if len(gotIDs) != len(wantIDs) {
+			t.Fatalf("context Static token order = %v, want %v", gotIDs, wantIDs)
 		}
-		previous = current
-	}
-	if len(previous) != 4 || previous[3].Name != "<procedure>" {
-		t.Fatalf("context Static diagnostics = %+v, want three Value slots followed by nil procedure", previous)
+		for i := range wantIDs {
+			if gotIDs[i] != wantIDs[i] {
+				t.Fatalf("context Static token order = %v, want ProcedureKind order %v", gotIDs, wantIDs)
+			}
+		}
 	}
 }
