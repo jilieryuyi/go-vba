@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -1287,5 +1288,69 @@ func TestEvaluationContextCleanupDiagnosticsIdentifiesTrackedQueueTokens(t *test
 	second := ctx.CleanupDiagnostics()
 	if second.QueueTokenIDs["host-lease"][0] == 0 {
 		t.Fatal("mutating a returned token ID slice affected later diagnostics")
+	}
+}
+
+
+func TestCleanupDependencyRegistryRecordsLifecycleEvents(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	token, err := registry.Register("owner:initial")
+	if err != nil { t.Fatal(err) }
+	if err := token.TransferFrom("owner:stale", "owner:wrong"); !errors.Is(err, ErrCleanupDependencyOwnerMismatch) {
+		t.Fatalf("stale transfer error=%v, want owner mismatch", err)
+	}
+	if err := token.Transfer("owner:host"); err != nil { t.Fatal(err) }
+	if !token.Complete() { t.Fatal("token completion failed") }
+	if token.Complete() { t.Fatal("duplicate completion unexpectedly succeeded") }
+
+	events := registry.Events()
+	wantActions := []string{"registered", "transfer-rejected", "transferred", "completed", "completion-rejected"}
+	if len(events) != len(wantActions) {
+		t.Fatalf("events=%#v, want %d lifecycle events", events, len(wantActions))
+	}
+	for i, action := range wantActions {
+		if events[i].Sequence != uint64(i+1) || events[i].TokenID != token.ID() || events[i].Action != action {
+			t.Fatalf("events[%d]=%#v, want sequence=%d token=%d action=%q", i, events[i], i+1, token.ID(), action)
+		}
+	}
+	if events[0].ToOwner != "owner:initial" || events[2].FromOwner != "owner:initial" || events[2].ToOwner != "owner:host" || events[3].FromOwner != "owner:host" {
+		t.Fatalf("owner transition history incomplete: %#v", events)
+	}
+	if !strings.Contains(events[1].Error, ErrCleanupDependencyOwnerMismatch.Error()) {
+		t.Fatalf("rejected transfer event error=%q, want owner mismatch", events[1].Error)
+	}
+
+	events[0].Action = "corrupted"
+	if registry.Events()[0].Action != "registered" {
+		t.Fatal("mutating returned event snapshot changed registry history")
+	}
+}
+
+func TestCleanupDependencyRegistryBoundsLifecycleEventHistory(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	for i := 0; i < cleanupDependencyEventLimit+20; i++ {
+		token, err := registry.Register("owner:bounded")
+		if err != nil { t.Fatal(err) }
+		if !token.Complete() { t.Fatalf("complete token %d", i) }
+	}
+	events := registry.Events()
+	if len(events) != cleanupDependencyEventLimit {
+		t.Fatalf("retained %d events, want bounded limit %d", len(events), cleanupDependencyEventLimit)
+	}
+	if events[0].Sequence != 41 || events[len(events)-1].Sequence != uint64(cleanupDependencyEventLimit+40) {
+		t.Fatalf("unexpected retained event sequence window: first=%d last=%d", events[0].Sequence, events[len(events)-1].Sequence)
+	}
+}
+
+func TestEvaluationContextCleanupDiagnosticsIncludesLifecycleEvents(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.retainPendingHostLeaseCleanup(func() error { return nil })
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.DependencyEvents) != 1 || diagnostics.DependencyEvents[0].Action != "registered" {
+		t.Fatalf("DependencyEvents=%#v, want registration event", diagnostics.DependencyEvents)
+	}
+	diagnostics.DependencyEvents[0].Action = "changed"
+	if next := ctx.CleanupDiagnostics(); next.DependencyEvents[0].Action != "registered" {
+		t.Fatal("mutating diagnostics event snapshot affected registry history")
 	}
 }
