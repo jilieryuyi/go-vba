@@ -1,3 +1,11 @@
+## 2026-12-09 — Context Close with active Class invocation
+
+- [x] Add deterministic coverage proving Context.Close retains an instance while an invocation lease is active.
+- [x] Verify teardown is retryable and dependent context state is not finalized prematurely.
+- [x] Verify new context admission is rejected after teardown begins.
+- [ ] Resolve unavailable CI diagnostics; obtain a runnable local Go environment or restore usable Actions logs.
+- [ ] Next: extend the lifecycle test to cover an invocation that owns a Host ByRef Lease and verify Class disposal cannot begin until the outer Host transaction has completed all writeback and cleanup handoff.
+
 ## 2026-12-09 — Multiple Class Member Lease release failures
 
 - [x] Verify Class Member release aggregation when more than one Host location fails to release.
