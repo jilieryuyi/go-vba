@@ -1,3 +1,12 @@
+## 2026-12-09 — Partial ByRef recovery lease release panic
+
+- Added a regression for a cleanup callback returned with an acquisition error, followed by a panic during cleanup.
+- Verified the recovery task retains the cleanup-only lease, records a release failure, and does not publish the original-value restore while the partial lease remains unreleased.
+- Verified a subsequent retry releases the partial lease, obtains a fresh usable lease, restores the original value, releases the usable lease, and drains the task exactly once.
+- Expected acquire/write/release callback counts are 2/1/3.
+- Commit: `15b9dd874eafc062a98e9d29e4a0f6d31c323ce1`.
+- CI/local Go test execution is not verified; no passing-test claim is made.
+
 ## 2026-12-09 — As New repeated-read identity
 
 - Added a regression proving that repeated reads of the same lazy `As New` class field return the same live child instance rather than constructing a new instance on each access.
