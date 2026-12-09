@@ -5317,3 +5317,51 @@ func TestParentDisposalRetriesIndependentGrandchildFailuresAcrossBranches(t *tes
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestHostClassInvocationPreservesPanicNilWhenLeaseReleaseAlsoFails(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	ctx := instance.context
+	first := &panicOnReadRetryableClassLeaseReference{
+		identity: "a-class-panic-nil-read",
+		value: runtime.Long(10),
+		panicValue: nil,
+	}
+	events := []string{}
+	second := &leaseAwareHostReference{
+		identity: "z-class-panic-nil-read",
+		value: runtime.Long(20),
+		events: &events,
+	}
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _, _ = instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+			{Name: "first", Value: runtime.Empty(), Reference: first},
+			{Name: "second", Value: runtime.Empty(), Reference: second},
+		})
+	}()
+	panicErr, ok := recovered.(*HostArgumentInvocationPanicError)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v), want *HostArgumentInvocationPanicError", recovered, recovered)
+	}
+	var releaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(panicErr, &releaseErr) || !errors.Is(panicErr, errTransientHostLeaseRelease) {
+		t.Fatalf("panic cleanup chain = %v, want HostArgumentLeaseReleaseError wrapping transient release failure", panicErr)
+	}
+	if releaseErr.WritesCommitted {
+		t.Fatal("read panic before invocation/write-back reported committed Host writes")
+	}
+	if first.held != 1 || first.releaseAttempts != 1 {
+		t.Fatalf("after panic: held=%d release attempts=%d, want 1 and 1", first.held, first.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if first.held != 0 || first.releaseAttempts != 2 {
+		t.Fatalf("after retry: held=%d release attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
+	}
+}
