@@ -188,3 +188,12 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Once the Host callback resumes, the test asserts one acquisition, one write, one release, zero held leases, and successful second Close.
 - This is an additional regression test; no production code changed. No local Go execution was performed, and commit-specific Actions lookup returned no run. Do not report this test as passing until Go 1.23 CI produces usable job logs.
 - Next: cover the complementary point where ByRef writes have committed but the Host lease-release callback is blocked. Assert Close cannot overtake release/cleanup handoff, and that retryable cleanup ownership is retained if release fails.
+
+
+## CI update — active Class Host ByRef close regression
+
+- Code commit: 5d9f6e8ab9710cf9d53fdcf1611e3113490b6412; push run 48318842285.
+- Both Go 1.23 Linux and Windows native Automation jobs concluded failure. The jobs exposed steps=null; log downloads returned BlobNotFound, so there is no compiler/test diagnostic and no basis to attribute the failure to this test.
+- A failed-job rerun was accepted; the same run is currently queued. Check it before the next source change.
+- Docs commit run 48318960090 also failed without step metadata or logs.
+- Plan progress after adding the regression: 2274 / 3619 checked tasks = 62.84%. This is the checkbox-based registered-task delivery ratio only.
