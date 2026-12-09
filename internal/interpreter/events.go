@@ -237,16 +237,30 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	}
 	key := normalizeIdentifier(fieldName)
 	o.withEventsMu.Lock()
-	defer o.withEventsMu.Unlock()
+	locked := true
+	unlock := func() {
+		if locked {
+			locked = false
+			o.withEventsMu.Unlock()
+		}
+	}
+	rollbackAndReturn := func(cause error, subscriptions []func()) error {
+		// Adapter-owned unsubscribe callbacks may re-enter disposal or binding.
+		// Never invoke them while holding the serialization mutex.
+		unlock()
+		return errors.Join(cause, o.rollbackWithEventsSubscriptions(key, subscriptions))
+	}
 	// A setter can pass its outer ensureAlive check and then wait behind
 	// another WithEvents rebind. Revalidate after acquiring the serialization
 	// lock so a queued rebind cannot start after disposal has begun.
 	if err := o.ensureAlive(); err != nil {
+		unlock()
 		return err
 	}
 	o.eventMu.RLock()
 	if o.eventClosed {
 		o.eventMu.RUnlock()
+		unlock()
 		return ErrObjectDisposed
 	}
 	nextGeneration := o.withEventsGeneration[key] + 1
@@ -255,11 +269,13 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	if value.Kind() == runtime.ObjectKind {
 		object, err := value.Object()
 		if err != nil {
+			unlock()
 			return err
 		}
 		automationSource, hasAutomationEvents := object.(runtime.AutomationEventSource)
 		source, hasLegacyEvents := object.(runtime.EventSource)
 		if !hasAutomationEvents && !hasLegacyEvents {
+			unlock()
 			return fmt.Errorf("%w: WithEvents source %s does not expose events", ErrUnsupportedMember, fieldName)
 		}
 		prefix := key + "_"
@@ -279,7 +295,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 			eventName := procedureName[len(prefix):]
 			handler := procedure
 			if err := o.validateExternalWithEventsHandler(fieldName, eventName, handler); err != nil {
-				return errors.Join(err, o.rollbackWithEventsSubscriptions(key, nextUnsubs))
+				return rollbackAndReturn(err, nextUnsubs)
 			}
 			generation := nextGeneration
 			var unsubscribe func()
@@ -351,8 +367,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 				})
 			}
 			if err != nil {
-				return errors.Join(fmt.Errorf("WithEvents %s.%s: %w", fieldName, eventName, err),
-					o.rollbackWithEventsSubscriptions(key, nextUnsubs))
+				return rollbackAndReturn(fmt.Errorf("WithEvents %s.%s: %w", fieldName, eventName, err), nextUnsubs)
 			}
 			nextUnsubs = append(nextUnsubs, unsubscribe)
 		}
@@ -368,8 +383,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		var retainErr error
 		previousSourceHold, retainErr = runtime.CloneOwnedObjectReferences(storage.value)
 		if retainErr != nil {
-			return errors.Join(fmt.Errorf("retain previous WithEvents source %s during replacement: %w", fieldName, retainErr),
-				o.rollbackWithEventsSubscriptions(key, nextUnsubs))
+			return rollbackAndReturn(fmt.Errorf("retain previous WithEvents source %s during replacement: %w", fieldName, retainErr), nextUnsubs)
 		}
 	}
 	releasePreviousSourceHold := func() error {
@@ -392,17 +406,23 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		return closeErr
 	}
 	if err := storage.assignValue(value, ast.SetAssignment); err != nil {
+		unlock()
 		return errors.Join(err, releasePreviousSourceHold(), o.rollbackWithEventsSubscriptions(key, nextUnsubs))
 	}
 	o.eventMu.Lock()
 	if o.eventClosed {
 		o.eventMu.Unlock()
+		unlock()
 		return errors.Join(ErrObjectDisposed, releasePreviousSourceHold(), o.rollbackWithEventsSubscriptions(key, nextUnsubs))
 	}
 	oldUnsubs := o.withEventsUnsubs[key]
 	o.withEventsGeneration[key] = nextGeneration
 	o.withEventsUnsubs[key] = nextUnsubs
 	o.eventMu.Unlock()
+	// The new binding and generation are now published atomically. Release the
+	// serialization lock before calling adapter-owned cleanup for the old source:
+	// an unsubscribe callback may synchronously re-enter this instance.
+	unlock()
 	unsubscribeErr := o.rollbackWithEventsSubscriptions(key, oldUnsubs)
 	// Only now can the old source reach its final release and run
 	// Class_Terminate. Its callbacks have already been rejected by generation.
