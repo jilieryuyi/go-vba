@@ -491,6 +491,9 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 		externalSourceInterfaces: make(map[string][]string),
 		random:              rand.New(rand.NewSource(1)),
 	}
+	variables.cleanupTokenMu.Lock()
+	variables.ownerContext = context
+	variables.cleanupTokenMu.Unlock()
 	_ = context.registerBuiltInObjectFactories()
 	_ = context.registerBuiltInFunctions()
 	_ = context.registerBuiltInFileFunctions()
@@ -3039,6 +3042,9 @@ func (c *EvaluationContext) invokeProcedureDeclarationWithParent(procedure *ast.
 	// then; attachToParent atomically installs both the lookup pointer and the
 	// parent's teardown ownership edge.
 	frame := NewEnvironment()
+	frame.cleanupTokenMu.Lock()
+	frame.ownerContext = c
+	frame.cleanupTokenMu.Unlock()
 	// Every activation owns its local cells and ByVal snapshots. ByRef aliases
 	// remain borrowed because Environment.Close only releases cells whose
 	// ownerEnvironment is this frame. A returned object is cloned into a
