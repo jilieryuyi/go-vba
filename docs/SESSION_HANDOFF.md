@@ -3774,3 +3774,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: callback tests `31aed2407a6206a9f2de5723e469a0301570a230`; Close guard `84d5861218aa6cf568c2341304028daeb1be9b70`; AST test import `602018a5082b4800fd0b0b0615916936e67b3480`.
 - Validation: source and test changes are committed; no local test execution is claimed. Check Actions for a runner result before treating tests as passed.
 - Next: inspect `ResetAllModuleStaticLocals` when a Release callback registers a new Static environment or queues a cleanup dependency; verify the new entry remains registered and that a retry converges without repeating already successful releases.
+
+
+## P25 — Static Reset callback handoff and convergence (2026-12-09)
+
+- Added `TestStaticResetRetainsEnvironmentsRegisteredByReleaseCallbacks`, exercising both `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals`. A Release callback registers a new Static Environment after the pass snapshots its keys; the first pass reports `ErrModuleStaticCleanupPending`, retains the new environment, and the retry closes it without releasing the already completed object again.
+- Added `TestStaticResetHandsOffWhenReleaseRegistersContextCleanup`. A Static-owned object's Release callback registers a Host Lease cleanup obligation. Reset stops before releasing later Static environments and returns both `ErrHostCleanupPending` and `ErrModuleStaticCleanupPending`; subsequent Context Close drains the handed-off lease and remaining Static environment.
+- These tests cover the two distinct callback effects: new work in the same Static registry is retryable by another reset pass; new context-level cleanup ownership must be handed to Close before dependent Static teardown continues.
+- Commits: retry/convergence test `4b2119a598024a5802b9fc9d7b4d5d29e963d401`; context-cleanup handoff test `6f766e4a11770ee06f347cb58a1e5d7d5b1d482e`.
+- Validation: no local test run; Actions lookup pending. Source behavior unchanged in this batch; it adds regression coverage for existing snapshot and handoff semantics.
+- Next: run the targeted tests and race suite through CI where available; audit whether module Static aliases in `EvaluationContext.staticLocals` are consistently removed when callbacks register replacement environments, and whether `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` share identical error semantics.
