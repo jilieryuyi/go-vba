@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -63,5 +64,57 @@ func TestClassInstanceRegistrySupportsConcurrentRegisterSnapshotAndUnregister(t 
 	}
 	if got := len(ctx.snapshotClassInstances()); got != 0 {
 		t.Fatalf("final registry snapshot contains %d instances, want 0", got)
+	}
+}
+
+func TestClassInstanceRegistrySnapshotsDuringConcurrentMutation(t *testing.T) {
+	const count = 128
+	ctx := &EvaluationContext{}
+	instances := make([]*classInstance, count)
+	for i := range instances {
+		instances[i] = &classInstance{}
+	}
+
+	var running atomic.Bool
+	running.Store(true)
+	start := make(chan struct{})
+	var workers sync.WaitGroup
+	for _, instance := range instances {
+		workers.Add(1)
+		go func(instance *classInstance) {
+			defer workers.Done()
+			<-start
+			ctx.registerClassInstance(instance)
+			ctx.unregisterClassInstance(instance)
+		}(instance)
+	}
+
+	readerDone := make(chan struct{})
+	go func() {
+		defer close(readerDone)
+		for running.Load() {
+			snapshot := ctx.snapshotClassInstances()
+			seen := make(map[*classInstance]struct{}, len(snapshot))
+			for _, instance := range snapshot {
+				if instance == nil {
+					t.Error("concurrent snapshot contains a nil instance")
+					return
+				}
+				if _, exists := seen[instance]; exists {
+					t.Error("concurrent snapshot contains a duplicate instance")
+					return
+				}
+				seen[instance] = struct{}{}
+			}
+			_ = ctx.classInstanceCount()
+		}
+	}()
+
+	close(start)
+	workers.Wait()
+	running.Store(false)
+	<-readerDone
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registry count after concurrent mutations = %d, want 0", got)
 	}
 }
