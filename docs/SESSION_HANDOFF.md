@@ -1,3 +1,9 @@
+## 2026-12-10 — CI runner retry result
+
+- Rerun attempt 2 for workflow `48434123284` also completed as failure. Both jobs again have `runner_id: 0`, no runner name, and `steps: []`; no repository workflow command was executed.
+- This confirms the current CI blocker is upstream of checkout/build/test execution. Do not modify runtime code in response to these runner-allocation failures.
+- The next useful validation requires a successful GitHub-hosted runner allocation or a local checkout with Go 1.23. Retry only after the runner service recovers; when it does, verify that steps are populated before treating the result as code feedback.
+
 ## 2026-12-10 — CI failure classified as runner provisioning failure
 
 - Inspected the raw Actions jobs endpoint for both failed attempts: `48433820757` (rerun attempt 2) and `48434123284` (attempt 1).
