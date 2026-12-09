@@ -245,3 +245,35 @@ func TestContextCloseLinksEnumeratorsToLeaseRetainedAfterEnumerator(t *testing.T
 		t.Fatalf("cleanup attempts enumerator=%d lease=%d, want 2/1", enumerator.attempts, lease.attempts)
 	}
 }
+
+
+func TestContextCleanupDiagnosticsExposeLiveEnumeratorLeaseEdges(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	lease := &dependencyOrderedCleanup{failures: 1}
+	enumerator := &dependencyOrderedCleanup{failures: 1}
+	ctx.retainPendingHostLeaseCleanup(lease.close)
+	ctx.retainPendingEnumeratorCleanup(enumerator.close)
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.DependencyEdges) != 1 {
+		t.Fatalf("dependency edge count=%d, want 1; diagnostics=%+v", len(diagnostics.DependencyEdges), diagnostics)
+	}
+	edge := diagnostics.DependencyEdges[0]
+	if edge.DependentOwner != cleanupOwnerEnumerator || edge.PrerequisiteOwner != cleanupOwnerHostLease {
+		t.Fatalf("unexpected dependency edge owners: %+v", edge)
+	}
+	if edge.DependentID == 0 || edge.PrerequisiteID == 0 || edge.DependentID == edge.PrerequisiteID {
+		t.Fatalf("invalid dependency edge token IDs: %+v", edge)
+	}
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Close should retain injected cleanup failures")
+	}
+	after := ctx.CleanupDiagnostics()
+	if len(after.DependencyEdges) != 1 {
+		t.Fatalf("edge should remain while dependent cleanup is pending: %+v", after.DependencyEdges)
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("retry Close: %v", err) }
+	if got := ctx.CleanupDiagnostics().DependencyEdges; len(got) != 0 {
+		t.Fatalf("completed cleanup left stale dependency edges: %+v", got)
+	}
+}
