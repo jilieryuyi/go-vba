@@ -124,7 +124,7 @@ func readPublicHostArrayMetadata(reference HostArrayArgumentReference) (metadata
 func (r *publicHostArrayArgumentAdapter) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
 	metadata, err := readPublicHostArrayMetadata(r.array)
 	if err != nil {
-		return runtime.ArrayArgumentMetadata{}, err
+		return runtime.ArrayArgumentMetadata{}, wrapPublicHostCallbackError("ArrayMetadata", err)
 	}
 	converted := metadata.toRuntime()
 	if err := converted.Validate(); err != nil {
@@ -181,7 +181,7 @@ type publicHostVersionedArrayAdapter struct {
 func (r *publicHostVersionedArrayAdapter) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
 	value, metadata, version, err := readPublicVersionedHostArraySnapshot(r.versioned)
 	if err != nil {
-		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, wrapPublicHostCallbackError("ReadArrayWithMetadataAndVersion", err)
 	}
 	if version == "" {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, runtime.ErrHostArrayVersionTokenInvalid
@@ -195,7 +195,7 @@ func (r *publicHostVersionedArrayAdapter) ReadArrayWithMetadataAndVersion() (run
 func (r *publicHostVersionedArrayAdapter) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
 	newVersion, err := r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
 	if err != nil {
-		return newVersion, err
+		return newVersion, wrapPublicHostCallbackError("CompareAndWriteArray", err)
 	}
 	if newVersion == "" {
 		return "", runtime.ErrHostArrayVersionTokenInvalid
@@ -210,7 +210,7 @@ type publicHostVersionedArrayIdentityAdapter struct {
 func (r *publicHostVersionedArrayIdentityAdapter) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
 	value, metadata, version, err := readPublicVersionedHostArraySnapshot(r.versioned)
 	if err != nil {
-		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, err
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, wrapPublicHostCallbackError("ReadArrayWithMetadataAndVersion", err)
 	}
 	if version == "" {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, version, runtime.ErrHostArrayVersionTokenInvalid
@@ -224,7 +224,7 @@ func (r *publicHostVersionedArrayIdentityAdapter) ReadArrayWithMetadataAndVersio
 func (r *publicHostVersionedArrayIdentityAdapter) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
 	newVersion, err := r.versioned.CompareAndWriteArray(expected, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(metadata.Clone()))
 	if err != nil {
-		return newVersion, err
+		return newVersion, wrapPublicHostCallbackError("CompareAndWriteArray", err)
 	}
 	if newVersion == "" {
 		return "", runtime.ErrHostArrayVersionTokenInvalid
