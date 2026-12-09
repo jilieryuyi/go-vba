@@ -95,10 +95,16 @@ func TestEvaluationContextCloseRetriesAllSiblingBlockersAcrossPartialProgress(t 
 		if !errors.Is(err, ErrEnvironmentCleanupPending) {
 			t.Fatalf("Close pass %d error = %v, want ErrEnvironmentCleanupPending", pass, err)
 		}
+		lastLabelIndex := -1
 		for i, entry := range children {
 			label := "module " + entry.name + " variables"
-			if !strings.Contains(err.Error(), label) {
+			labelIndex := strings.Index(err.Error(), label)
+			if labelIndex < 0 {
 				t.Errorf("Close pass %d error %q omits blocker %q", pass, err, label)
+			} else if labelIndex <= lastLabelIndex {
+				t.Errorf("Close pass %d blocker diagnostics are not in stable module order: %q", pass, err)
+			} else {
+				lastLabelIndex = labelIndex
 			}
 			if entry.state.attempts != wantAttempts[i] {
 				t.Errorf("Close pass %d %s attempts = %d, want %d", pass, entry.name, entry.state.attempts, wantAttempts[i])
