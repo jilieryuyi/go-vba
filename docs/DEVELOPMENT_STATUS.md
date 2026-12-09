@@ -19551,3 +19551,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `4b8fe950`.
 - Validation is pending; no local Go execution was available. This change has not yet been verified by focused tests, race tests, or CI.
 - Next: add a deterministic barrier-based regression for the two commit/disposal orderings, then inspect whether field assignment can invoke any re-entrant host callback while the commit gate is held. If it can, replace the mutex-held write with a dedicated commit-state protocol rather than weakening the disposal guarantee.
+
+## 2026-12-09 — Re-entrant-safe WithEvents commit pin
+
+- Removed the instance-wide WithEvents mutex from around `storage.assignValue`. The assignment can release an owned object reference, which can synchronously invoke the previous source's `Class_Terminate`; holding the mutex across that release could deadlock if lifecycle code re-entered disposal.
+- Added `withEventsCommits` and begin/end commit pin operations. A commit pin is acquired under the established lock order, then the potentially re-entrant assignment runs without `withEventsMu`. Publication reacquires the lock and atomically replaces the generation/subscription set before dropping the pin.
+- `finishDisposeUnderGuard` now refuses to tear down field storage while a commit pin exists, returning `ErrClassInstanceDisposalInProgress` so disposal can be retried after the assignment finishes.
+- Added tests for disposal observing an in-flight commit and for rejecting a new commit after disposal has started.
+- Commits: `413e2be2` (commit pin and disposal guard), `79e58cd0` (assignment outside global lock), `8a218990` (regression tests).
+- Validation: tests have not been executed locally. CI status for this batch is pending.
+- Follow-up: verify the assignment-error path's committed-write semantics and add a full integration test where releasing the previous WithEvents source synchronously calls back into the owner during `Class_Terminate`.
