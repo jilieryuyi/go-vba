@@ -1051,3 +1051,49 @@ func TestEvaluationContextRejectsCloseWhileModuleStaticResetIsActive(t *testing.
 	}
 	if ctx.closed { t.Fatal("rejected Close marked context closed") }
 }
+
+
+func TestCleanupDependencyRegistryValidateTracksTransfersAndCompletion(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	first, err := registry.Register("owner:a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := registry.Register("owner:b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("Validate after registration: %v", err)
+	}
+	if err := first.TransferFrom("owner:a", "owner:b"); err != nil {
+		t.Fatalf("transfer first token: %v", err)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("Validate after transfer: %v", err)
+	}
+	if !second.Complete() || !first.Complete() {
+		t.Fatal("failed to complete registered tokens")
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("Validate after completion: %v", err)
+	}
+	if err := (*CleanupDependencyRegistry)(nil).Validate(); err != nil {
+		t.Fatalf("Validate on nil registry: %v", err)
+	}
+}
+
+func TestCleanupDependencyRegistryValidateDetectsOwnerIndexDrift(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	if _, err := registry.Register("owner:actual"); err != nil {
+		t.Fatal(err)
+	}
+	registry.mu.Lock()
+	delete(registry.pendingByOwner, "owner:actual")
+	registry.pendingByOwner["owner:stale"] = 1
+	registry.mu.Unlock()
+
+	if err := registry.Validate(); !errors.Is(err, ErrCleanupDependencyInvariant) {
+		t.Fatalf("Validate error = %v, want ErrCleanupDependencyInvariant", err)
+	}
+}
