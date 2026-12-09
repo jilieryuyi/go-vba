@@ -2383,6 +2383,7 @@ func (o *classInstance) hostMemberArgumentWithArrayMetadata(parameter *ast.Param
 			}
 			cell.arrayDeclared = true
 			cell.arrayFixed = arrayMetadata.Fixed
+			cell.arrayRank = len(parameter.Dimensions)
 			cell.arrayElementDefault = arrayMetadata.ElementDefault.Clone()
 		}
 		if arrayMetadata != nil {
