@@ -1,3 +1,14 @@
+## P10 Repeated lazy As New initialization failures (2026-12-09)
+
+- Extended `internal/interpreter/class_as_new_lazy_retry_test.go` with `TestClassAsNewLazyInitializationCanRecoverAfterMultipleFailures`.
+- The first two `Class_Initialize` attempts return distinct sentinel errors. Each failed read must preserve its original error, leave only the parent registered, and avoid `Class_Terminate`.
+- The third read must succeed, retain exactly one child, and parent teardown must terminate that child exactly once.
+- Test commit: `007b6639`.
+- Source was committed to `main`; execution remains unverified until Actions exposes usable job logs or a local Go 1.23 run is available.
+- Next: exercise constructor panic recovery and cleanup failure aggregation without masking the original initialization failure.
+
+---
+
 ## P10 Lazy As New initialization failure and retry (2026-12-09)
 
 - Added `TestClassAsNewLazyInitializationFailureCanBeRetried` in `internal/interpreter/class_as_new_lazy_retry_test.go`.
