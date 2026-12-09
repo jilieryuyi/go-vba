@@ -19474,3 +19474,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - It asserts the nested release returns `ErrClassInstanceDisposalInProgress`, the remaining terminator statements still execute, the outer disposal completes, and the instance is unregistered.
 - Test commit: `0bfee6f9660279d53c9081a0878de9a6e1d6bcc6`.
 - No local test execution is available in this session; no workflow run or combined status is currently reported for the test commit. This is regression coverage, not a claimed runtime behavior change.
+
+
+- CI follow-up for the self-release regression: Run `48295256246` completed with both Windows Native Automation Go 1.23 and Linux Go 1.23 jobs marked failed. GitHub returned null step metadata and the job-log endpoints returned `BlobNotFound`; therefore the failure stage and any relation to this test cannot be established. No local test execution was performed.
