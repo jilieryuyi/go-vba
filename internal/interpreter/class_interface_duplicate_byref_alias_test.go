@@ -708,6 +708,8 @@ type classHostArrayArgumentReference struct {
 	metadata runtime.ArrayArgumentMetadata
 	reads int
 	writes int
+	identityReads int
+	storageIdentityReads int
 }
 
 func (r *classHostArrayArgumentReference) Read() (runtime.Variant, error) {
