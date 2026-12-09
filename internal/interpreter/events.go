@@ -602,7 +602,16 @@ func (o *classInstance) detachWithEvents() error {
 		o.withEventsMu.Unlock()
 
 		failed := make(map[string][]func())
-		for key, subscriptions := range subscriptionsByField {
+		// Map iteration would make adapter teardown order nondeterministic.
+		// Stable field ordering keeps host-visible release behavior and
+		// aggregated diagnostics reproducible across runs.
+		fieldKeys := make([]string, 0, len(subscriptionsByField))
+		for key := range subscriptionsByField {
+			fieldKeys = append(fieldKeys, key)
+		}
+		sort.Strings(fieldKeys)
+		for _, key := range fieldKeys {
+			subscriptions := subscriptionsByField[key]
 			for _, unsubscribe := range subscriptions {
 				if unsubscribe == nil {
 					continue
