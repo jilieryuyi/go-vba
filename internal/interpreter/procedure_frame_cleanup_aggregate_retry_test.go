@@ -284,3 +284,45 @@ func TestVariantCleanupFallsBackAndRetriesWhenTokenRegistryIsExhausted(t *testin
 		t.Fatalf("final Variant cleanup attempts/successes = %d/%d, want 2/1", state.attempts, state.successes)
 	}
 }
+
+func TestLValueCleanupBlocksEnvironmentReleaseWithoutToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	ctx.cleanupDependencies.exhausted = true
+
+	root := NewEnvironment()
+	ctx.Variables = root
+	state := &activationAggregateCleanupState{}
+	entry := ctx.trackLValueCleanup(runtime.ObjectValue(&activationAggregateCleanupObject{state: state}))
+	if entry.token != nil {
+		t.Fatal("LValue cleanup unexpectedly received a token from an exhausted registry")
+	}
+	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, entry)
+
+	if err := ctx.Close(); !errors.Is(err, errActivationReleaseTransient) {
+		t.Fatalf("first Close error = %v, want transient LValue release failure", err)
+	}
+	if root.closed {
+		t.Fatal("root Environment was released while tokenless LValue cleanup remained pending")
+	}
+	if len(ctx.pendingLValueCleanup) != 1 || ctx.closed {
+		t.Fatalf("failed LValue cleanup state: pending=%d contextClosed=%v, want 1/false",
+			len(ctx.pendingLValueCleanup), ctx.closed)
+	}
+	if state.attempts != 1 || state.successes != 0 {
+		t.Fatalf("first LValue cleanup attempts/successes = %d/%d, want 1/0", state.attempts, state.successes)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry LValue before Environment release: %v", err)
+	}
+	if !root.closed || !ctx.closed {
+		t.Fatalf("final teardown state: rootClosed=%v contextClosed=%v, want true/true", root.closed, ctx.closed)
+	}
+	if len(ctx.pendingLValueCleanup) != 0 {
+		t.Fatalf("pending LValue cleanup after retry = %d, want 0", len(ctx.pendingLValueCleanup))
+	}
+	if state.attempts != 2 || state.successes != 1 {
+		t.Fatalf("final LValue cleanup attempts/successes = %d/%d, want 2/1", state.attempts, state.successes)
+	}
+}
