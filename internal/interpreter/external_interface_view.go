@@ -3,8 +3,8 @@ package interpreter
 import (
 	"fmt"
 	"reflect"
-	"sync"
 	"strings"
+	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/typelib"
