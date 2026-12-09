@@ -26,3 +26,18 @@ Changes and tests are committed to `main`. GitHub Actions has not yet provided e
 ## Next work
 
 Audit all other writes and reads of `classes` / `classesByIdentity` to determine whether class registry access outside registration requires the same synchronization boundary. Then apply operation leases to other public registration entry points that publish context-owned state, without holding locks across Host callbacks.
+
+
+## Project identity isolation and registry lookup synchronization
+
+A follow-up audit found that `RegisterClassModuleWithIdentity` temporarily overwrote the shared `EvaluationContext.projectIdentity` field before calling the normal registration path. Concurrent identity-qualified registrations could observe or restore each other's temporary values. This is now replaced by an explicit identity parameter passed to the internal registration routine; the context's default project identity is never mutated for a scoped registration.
+
+Batch registration also passes each module's owner identity directly rather than temporarily changing the context field.
+
+The class registry mutex now protects identity/name-index lookups in `ClassDefinitionByIdentity`, `NewClassInstanceByIdentity`, and the legacy name-based constructor lookup. Class construction obtains a Context operation lease after resolving its definition, keeping teardown from racing the constructor and its lifecycle callbacks without holding the registry mutex across callbacks.
+
+Additional regression coverage:
+- `TestConcurrentClassRegistrationWithIdentityDoesNotMutateContextIdentity`: concurrent registration under distinct project identities preserves each class's owner and leaves the Context's default identity unchanged.
+- `TestClassDefinitionIdentityLookupSynchronizesWithRegistration`: identity lookups run concurrently with registration and verify the final registry contents.
+
+The test cases are committed but remain unverified until Actions can allocate a runner. The remaining audit must inspect all direct registry reads and writes, especially semantic/project bootstrap and class-instance construction paths, and must not add a registry lock around lifecycle callbacks.
