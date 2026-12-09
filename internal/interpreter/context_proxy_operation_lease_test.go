@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -81,7 +80,6 @@ func TestContextProxyOperationLeaseAllowsReentrantReads(t *testing.T) {
 		t.Fatalf("Close after reentrant reads: %v", err)
 	}
 }
-
 
 func TestContextCloseRejectsActiveOwnerlessProxyWrite(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
