@@ -206,3 +206,74 @@ func TestHostProcedureTransactionPreservesForwardedScalarAliasesAcrossFrames(t *
 		t.Fatalf("transaction locations = %#v, want one canonical alias location", coordinator.lastLocations)
 	}
 }
+
+
+// Distinct adapter wrappers may still represent the same Host storage
+// location. Alias publication must be based on the stable location identity,
+// not Go pointer identity of the wrapper objects.
+func TestHostProcedureTransactionPreservesAliasesAcrossDistinctWrappers(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostDistinctWrapperAliases",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "IncrementAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("first = first + 1\nsecond = first + second"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	coordinator := &atomicHostTransactionCoordinator{
+		values: map[string]runtime.Variant{"cell-A1": runtime.Long(5)},
+		versions: map[string]uint64{"cell-A1": 7},
+	}
+	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:cell-A1"}
+	firstReference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: location,
+	}
+	secondReference := &atomicHostTransactionReference{
+		coordinator: coordinator,
+		domain: "workbook-1",
+		location: location,
+	}
+	if firstReference == secondReference {
+		t.Fatal("test setup must use distinct wrapper objects")
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostDistinctWrapperAliases",
+		"IncrementAliases",
+		[]HostCallArgument{
+			{Value: runtime.Empty(), Reference: firstReference},
+			{Value: runtime.Empty(), Reference: secondReference},
+		},
+	)
+	if err != nil {
+		t.Fatalf("invoke distinct-wrapper aliases: %v", err)
+	}
+	if got, _ := coordinator.values["cell-A1"].Int64(); got != 12 {
+		t.Fatalf("Host value = %d, want 12 after aliased writes", got)
+	}
+	if got := coordinator.versions["cell-A1"]; got != 8 {
+		t.Fatalf("Host version = %d, want exactly one publication (8)", got)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 ||
+		coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if len(coordinator.lastLocations) != 1 || coordinator.lastLocations[0] != "cell-A1" {
+		t.Fatalf("transaction locations = %#v, want one canonical aliased location", coordinator.lastLocations)
+	}
+}
