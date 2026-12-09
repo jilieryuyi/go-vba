@@ -37,7 +37,7 @@ func (h *panicWhileBlockedCloneHost) Close() error {
 	return nil
 }
 
-func TestExternalInterfaceCloneLeaseWaiterCanRetryAfterClosePanic(t *testing.T) {
+func TestExternalInterfaceCloneLeaseConcurrentCloseReturnsRetryableError(t *testing.T) {
 	state := &panicWhileBlockedCloneState{
 		entered:    make(chan struct{}),
 		resume:     make(chan struct{}),
@@ -63,12 +63,8 @@ func TestExternalInterfaceCloneLeaseWaiterCanRetryAfterClosePanic(t *testing.T) 
 		t.Fatal("first Close did not enter Host callback")
 	}
 
-	secondDone := make(chan error, 1)
-	go func() { secondDone <- lease.Close() }()
-	select {
-	case err := <-secondDone:
-		t.Fatalf("waiting Close returned before first callback exited: %v", err)
-	case <-time.After(25 * time.Millisecond):
+	if err := lease.Close(); err != runtime.ErrObjectReferenceReleaseInProgress {
+		t.Fatalf("concurrent Close error = %v, want ErrObjectReferenceReleaseInProgress", err)
 	}
 	close(state.resume)
 
@@ -80,13 +76,9 @@ func TestExternalInterfaceCloneLeaseWaiterCanRetryAfterClosePanic(t *testing.T) 
 	case <-time.After(2 * time.Second):
 		t.Fatal("first Close did not unwind")
 	}
-	select {
-	case err := <-secondDone:
-		if err != nil {
-			t.Fatalf("waiting Close retry: %v", err)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("waiting Close did not acquire lease after panic")
+
+	if err := lease.Close(); err != nil {
+		t.Fatalf("retry Close after panic: %v", err)
 	}
 	if state.closes != 2 {
 		t.Fatalf("Host Close calls = %d, want 2 (panic then successful retry)", state.closes)
@@ -96,5 +88,64 @@ func TestExternalInterfaceCloneLeaseWaiterCanRetryAfterClosePanic(t *testing.T) 
 	}
 	if state.closes != 2 {
 		t.Fatalf("Host Close calls after idempotent Close = %d, want 2", state.closes)
+	}
+}
+
+type reentrantCloneCloseState struct {
+	lease  runtime.ObjectReferenceLease
+	closes int
+	nested error
+}
+
+type reentrantCloneCloseHost struct {
+	state *reentrantCloneCloseState
+}
+
+func (*reentrantCloneCloseHost) VBATypeName() string { return "ReentrantCloneCloseHost" }
+func (*reentrantCloneCloseHost) ImplementsVBAType(name string) bool {
+	return name == "IReentrantCloneCloseHost"
+}
+func (h *reentrantCloneCloseHost) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &reentrantCloneCloseHost{state: h.state}, nil
+}
+func (h *reentrantCloneCloseHost) Close() error {
+	h.state.closes++
+	h.state.nested = h.state.lease.Close()
+	return nil
+}
+
+func TestExternalInterfaceCloneLeaseReentrantCloseDoesNotDeadlock(t *testing.T) {
+	state := &reentrantCloneCloseState{}
+	view := &externalInterfaceView{
+		instance:      &reentrantCloneCloseHost{state: state},
+		interfaceName: "IReentrantCloneCloseHost",
+	}
+	lease, err := view.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain external clone: %v", err)
+	}
+	state.lease = lease
+
+	done := make(chan error, 1)
+	go func() { done <- lease.Close() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("outer Close: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("reentrant Host Close deadlocked on the same clone lease")
+	}
+	if state.nested != runtime.ErrObjectReferenceReleaseInProgress {
+		t.Fatalf("reentrant Close error = %v, want ErrObjectReferenceReleaseInProgress", state.nested)
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host Close calls = %d, want exactly 1", state.closes)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", state.closes)
 	}
 }
