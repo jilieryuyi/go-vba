@@ -1,3 +1,14 @@
+## P10 Lazy As New initialization failure and retry (2026-12-09)
+
+- Added `TestClassAsNewLazyInitializationFailureCanBeRetried` in `internal/interpreter/class_as_new_lazy_retry_test.go`.
+- First lazy field access injects a `Class_Initialize` error. The test requires the failed child to be absent from the class-instance registry, no `Class_Terminate` callback, and no poisoned lazy field state.
+- Second access must construct a distinct live child; releasing the parent must dispose it and invoke `Class_Terminate` exactly once.
+- Commit: `d85c44c3`.
+- Read-back verification succeeded. Actions run `48226148102` has two failed jobs with no step records or logs; no test pass or source failure is inferred.
+- Next: inspect whether the lazy field's failure path preserves the original constructor error while all partially acquired expression/object references are unwound, then add a regression for repeated failure followed by success if the ownership path supports it.
+
+---
+
 ## P10 Environment and Variable clone ownership integration (2026-12-09)
 
 - Added Context-level retry integration coverage for both Environment-owned pending clone handles (failed `Declare`) and variable-owned pending clone handles (failed assignment clone).
