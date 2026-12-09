@@ -1994,9 +1994,10 @@ func TestHostProcedurePreservesCommittedHostValuesWhenCloseFails(t *testing.T) {
 	}
 	if err := evaluation.RegisterModule(module); err != nil { t.Fatal(err) }
 	closeErr := errors.New("transaction close failed after commit")
+	retryErr := errors.New("transaction close retry still busy")
 	coordinator := &atomicHostTransactionCoordinator{
 		values: map[string]runtime.Variant{"cell-A1": runtime.Long(40)},
-		closeErrs: []error{closeErr},
+		closeErrs: []error{closeErr, retryErr},
 	}
 	reference := &atomicHostTransactionReference{
 		coordinator: coordinator,
@@ -2030,19 +2031,30 @@ func TestHostProcedurePreservesCommittedHostValuesWhenCloseFails(t *testing.T) {
 	// The failed Close is transferred to EvaluationContext. A later successful
 	// retry must release the same handle without changing the already committed
 	// publication outcome or attempting Commit/Rollback again.
-	if err := evaluation.Close(); err != nil {
-		t.Fatalf("EvaluationContext.Close should retry the retained transaction handle: %v", err)
+	if err := evaluation.Close(); !errors.Is(err, retryErr) {
+		t.Fatalf("first EvaluationContext.Close retry = %v, want retained cleanup failure", err)
 	}
-	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 2 {
-		t.Fatalf("lifecycle after Close retry = %d/%d/%d/%d, want 1/1/0/2",
-			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	if evaluation.closed || len(evaluation.pendingTransactionCleanup) != 1 {
+		t.Fatalf("failed cleanup retry state: closed=%v pending transactions=%d, want false/1", evaluation.closed, len(evaluation.pendingTransactionCleanup))
+	}
+	if coordinator.closeCalls != 2 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 {
+		t.Fatalf("lifecycle after failed cleanup retry = Close/Commit/Rollback %d/%d/%d, want 2/1/0", coordinator.closeCalls, coordinator.commitCalls, coordinator.rollbackCalls)
+	}
+
+	if err := evaluation.Close(); err != nil {
+		t.Fatalf("second EvaluationContext.Close retry should release retained handle: %v", err)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 3 {
+		t.Fatalf("lifecycle after successful retry = %d/%d/%d/%d, want 1/1/0/3", coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 	if got, _ := coordinator.values["cell-A1"].Int64(); got != 41 {
 		t.Fatalf("Host value after cleanup retry = %d, want committed value 41", got)
 	}
 	if !evaluation.closed || len(evaluation.pendingTransactionCleanup) != 0 {
-		t.Fatalf("context cleanup state: closed=%v pending transactions=%d, want true/0",
-			evaluation.closed, len(evaluation.pendingTransactionCleanup))
+		t.Fatalf("context cleanup state: closed=%v pending transactions=%d, want true/0", evaluation.closed, len(evaluation.pendingTransactionCleanup))
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateCommitted || transactionErr.Outcome.CloseSucceeded || !errors.Is(transactionErr.Outcome.CloseError, closeErr) {
+		t.Fatalf("original invocation outcome changed after cleanup retries: %#v", transactionErr.Outcome)
 	}
 }
 
