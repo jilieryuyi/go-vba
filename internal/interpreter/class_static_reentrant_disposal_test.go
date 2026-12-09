@@ -155,3 +155,64 @@ func TestConcurrentClassInstanceDisposeCallsReleaseStaticResourcesOnce(t *testin
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+func TestConcurrentFirstTouchStaticAdmissionAndDisposalIsLinearized(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "FirstTouchDisposalProbe"}},
+		fields: NewEnvironment(),
+		staticLocals: make(map[string]*Environment),
+		withEventsGeneration: make(map[string]uint64),
+		withEventsUnsubs: make(map[string][]func()),
+		listeners: make(map[string]map[uint64]EventHandler),
+	}
+
+	const rounds = 64
+	for round := 0; round < rounds; round++ {
+		start := make(chan struct{})
+		staticResult := make(chan error, 1)
+		disposeResult := make(chan error, 1)
+		go func() {
+			<-start
+			_, err := instance.procedureStaticEnvironment("worker")
+			staticResult <- err
+		}()
+		go func() {
+			<-start
+			disposeResult <- instance.dispose()
+		}()
+		close(start)
+
+		staticErr := <-staticResult
+		if staticErr != nil && !errors.Is(staticErr, ErrObjectDisposed) {
+			t.Fatalf("round %d: first-touch Static admission error = %v, want nil or ErrObjectDisposed", round, staticErr)
+		}
+		if err := <-disposeResult; err != nil {
+			t.Fatalf("round %d: disposal error = %v, want nil", round, err)
+		}
+		if !instance.isDisposed() {
+			t.Fatalf("round %d: instance was not disposed after concurrent first-touch admission", round)
+		}
+		if instance.fields != nil || instance.staticLocals != nil {
+			t.Fatalf("round %d: disposal retained fields=%v Static scopes=%d", round, instance.fields != nil, len(instance.staticLocals))
+		}
+		// Each round starts from a fresh instance so the test exercises the
+		// first-publication boundary rather than an existing Static lookup.
+		if round+1 < rounds {
+			instance = &classInstance{
+				context: ctx,
+				class: &classDefinition{module: &ast.Module{Name: "FirstTouchDisposalProbe"}},
+				fields: NewEnvironment(),
+				staticLocals: make(map[string]*Environment),
+				withEventsGeneration: make(map[string]uint64),
+				withEventsUnsubs: make(map[string][]func()),
+				listeners: make(map[string]map[uint64]EventHandler),
+			}
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
+
