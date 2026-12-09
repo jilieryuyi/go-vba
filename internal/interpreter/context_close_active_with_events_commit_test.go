@@ -38,7 +38,12 @@ func TestContextCloseRetainsClassWhileWithEventsCommitIsActive(t *testing.T) {
 	}
 	instance := object.(*classInstance)
 
+	releaseBinding, err := instance.beginWithEventsBinding("source")
+	if err != nil {
+		t.Fatalf("begin WithEvents binding reservation: %v", err)
+	}
 	if err := instance.beginWithEventsCommit(); err != nil {
+		releaseBinding()
 		t.Fatalf("begin WithEvents commit pin: %v", err)
 	}
 	closeErr := ctx.Close()
@@ -78,10 +83,17 @@ func TestContextCloseRetainsClassWhileWithEventsCommitIsActive(t *testing.T) {
 	}
 	if err := instance.beginWithEventsCommit(); !errors.Is(err, ErrObjectDisposed) {
 		instance.endWithEventsCommit()
+		releaseBinding()
 		t.Fatalf("new WithEvents commit after Close began = %v, want ErrObjectDisposed", err)
+	}
+	if _, err := instance.beginWithEventsBinding("another-source"); !errors.Is(err, ErrObjectDisposed) {
+		instance.endWithEventsCommit()
+		releaseBinding()
+		t.Fatalf("new WithEvents binding after Close began = %v, want ErrObjectDisposed", err)
 	}
 
 	instance.endWithEventsCommit()
+	releaseBinding()
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry Context.Close after WithEvents commit: %v", err)
 	}
