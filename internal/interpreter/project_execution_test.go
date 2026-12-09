@@ -3857,3 +3857,32 @@ func TestInvokeReferencedPublicProcedurePathRejectsEmptyPath(t *testing.T) {
 		t.Fatalf("empty path error = %v, want ErrUnknownProcedure", err)
 	}
 }
+
+
+func TestProcedureStaticEnvironmentFailureReleasesCoordinatorReservation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{Name: "ClosedStaticParent", Kind: ast.StandardModule}
+	closedParent := NewEnvironment()
+	if err := closedParent.Close(); err != nil {
+		t.Fatalf("close Static parent: %v", err)
+	}
+	moduleState := &moduleRuntime{
+		module: module,
+		variables: closedParent,
+		staticLocals: make(map[string]*Environment),
+	}
+	procedureDecl := procedure("StaticFailure", ast.SubProcedure, nil, nil, "")
+	_, err := ctx.invokeProcedureDeclaration(procedureDecl, moduleState, nil)
+	if !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("procedure invocation error = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if got := ctx.projectExecution.depth(); got != 0 {
+		t.Fatalf("coordinator depth after pre-activation failure = %d, want 0", got)
+	}
+	if ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("context call state after failed admission: depth=%d frames=%d, want 0/0", ctx.callDepth, len(ctx.callStack))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context after failed invocation: %v", err)
+	}
+}
