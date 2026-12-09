@@ -3385,6 +3385,12 @@ func (o *classInstance) dispose() error {
 		return ErrClassInstanceDisposalInProgress
 	}
 	o.disposing = true
+	if o.activeInvocations != 0 {
+		active := o.activeInvocations
+		o.disposing = false
+		o.referenceMu.Unlock()
+		return fmt.Errorf("%w: %d invocation(s) still executing", ErrClassInstanceInvocationsInProgress, active)
+	}
 	o.referenceMu.Unlock()
 	defer func() {
 		o.endHostByRefRecoveryShutdown()
