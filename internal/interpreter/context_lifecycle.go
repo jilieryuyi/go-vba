@@ -185,6 +185,9 @@ func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() 
 			return nil
 		}
 		if err := entry.cleanup(); err != nil {
+			if entry.token != nil {
+				entry.token.RecordFailure(err)
+			}
 			return err
 		}
 		if entry.token != nil {
@@ -691,6 +694,7 @@ func (c *EvaluationContext) Close() error {
 			return nil
 		}
 		if err := retryContextCleanup(entry.cleanup); err != nil {
+			if entry.token != nil { entry.token.RecordFailure(err) }
 			return fmt.Errorf("retry Host ByRef lease cleanup: %w", err)
 		}
 		if entry.token != nil {
@@ -716,6 +720,7 @@ func (c *EvaluationContext) Close() error {
 			return nil
 		}
 		if err := retryContextCleanup(entry.cleanup); err != nil {
+			if entry.token != nil { entry.token.RecordFailure(err) }
 			return fmt.Errorf("retry Host For Each enumerator cleanup: %w", err)
 		}
 		if entry.token != nil {
@@ -742,6 +747,7 @@ func (c *EvaluationContext) Close() error {
 			return nil
 		}
 		if err := retryContextCleanup(entry.cleanup); err != nil {
+			if entry.token != nil { entry.token.RecordFailure(err) }
 			return fmt.Errorf("retry rejected Host transaction cleanup: %w", err)
 		}
 		if entry.token != nil {
@@ -824,6 +830,7 @@ func (c *EvaluationContext) Close() error {
 			return nil
 		}
 		if err := entry.cleanup.Retry(); err != nil {
+			if entry.token != nil { entry.token.RecordFailure(err) }
 			return fmt.Errorf("retry failed clone transaction cleanup: %w", err)
 		}
 		if entry.token != nil {
@@ -847,6 +854,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingVariantCleanup = nil
 	remainingVariants, cleanupErr := drainContextCleanupBatch(pendingVariants, func(entry trackedVariantCleanup) error {
 		if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
+			if entry.token != nil { entry.token.RecordFailure(err) }
 			return fmt.Errorf("retry temporary Host value cleanup: %w", err)
 		}
 		if entry.token != nil {
@@ -889,6 +897,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingLValueCleanup = nil
 	remainingLValues, cleanupErr := drainContextCleanupBatch(pendingLValues, func(entry trackedVariantCleanup) error {
 		if err := closeOwnedObjectReferencesSafely(entry.value); err != nil {
+			if entry.token != nil { entry.token.RecordFailure(err) }
 			return fmt.Errorf("retry persistent l-value cleanup: %w", err)
 		}
 		if entry.token != nil {
