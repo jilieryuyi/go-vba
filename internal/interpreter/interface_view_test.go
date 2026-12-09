@@ -1360,9 +1360,10 @@ func TestClassInterfaceViewRetainsConcreteInstanceForOwnedVariantClones(t *testi
 	if gotReferences != 1 {
 		t.Fatalf("instance references after cloning interface view = %d, want 1", gotReferences)
 	}
-	result, err := instance.InvokeMember("Read", nil)
+	view := viewObject.(*classInterfaceView)
+	result, err := view.InvokeMember("Read", nil)
 	if err != nil {
-		t.Fatalf("invoke concrete instance while interface reference is owned: %v", err)
+		t.Fatalf("invoke interface member while its reference is owned: %v", err)
 	}
 	if got, _ := result.Int64(); got != 23 {
 		t.Fatalf("Read() = %d, want 23", got)
@@ -1374,8 +1375,9 @@ func TestClassInterfaceViewRetainsConcreteInstanceForOwnedVariantClones(t *testi
 	gotReferences = instance.references
 	disposing := instance.referenceDisposing
 	instance.referenceMu.Unlock()
-	if gotReferences != 0 || disposing {
-		t.Fatalf("instance state after interface view release: references=%d referenceDisposing=%v, want 0/false", gotReferences, disposing)
+	if gotReferences != 0 || !disposing || !instance.isDisposed() {
+		t.Fatalf("instance state after interface view release: references=%d referenceDisposing=%v disposed=%v, want 0/true/true",
+			gotReferences, disposing, instance.isDisposed())
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close EvaluationContext: %v", err)
