@@ -1,3 +1,11 @@
+## 2026-12-10 — Ownerless proxy write admission regression
+
+- Added a deterministic blocked ownerless proxy-write regression alongside the existing blocked-read and nested reentrant-read cases.
+- The test proves EvaluationContext.Close rejects teardown while a writeValue Host callback is active, leaves the Context admission state open, and succeeds after the callback releases its operation lease.
+- This complements the existing currentValue coverage and directly exercises the assignValue lease boundary.
+- Commits: `4c13541f` (test), `8aa20ef7` (import), `192204fe` (formatting).
+- Validation is not claimed: the repository has not been built locally, and GitHub Actions runner startup/log availability remains unresolved.
+
 ## 2026-12-10 — EvaluationContext proxy operation leases
 
 - Added a Context operation admission counter protected by `operationMu`. Proxy operations are counted, not serialized, so nested/reentrant Host callbacks remain allowed.
