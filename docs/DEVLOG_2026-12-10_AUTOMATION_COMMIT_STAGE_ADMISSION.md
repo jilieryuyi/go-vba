@@ -49,3 +49,12 @@ Added `TestAutomationOwnedReferenceCommitRejectsInFlightStageBatch`, which block
 Commits:
 - `f6d782963f46b68d90a59c8530b0ac6cfb6c0180` — track in-flight batch stages.
 - `dc11ab9b88966ae990676e9143a794cd6cebc079` — cover Commit racing StageBatch.
+
+## StageBatch failure atomicity regression
+
+Reviewed the batch implementation's prepare/publish boundary. Candidates are cloned into a private map first; existing `tx.staged` entries are replaced only after every candidate clone and validation succeeds under `tx.mu`. Added a regression test that first stages two values, then makes the second candidate clone fail in a replacement batch. The test verifies the first candidate did not partially overwrite the old staged value, both original staged values remain readable, and a later Commit publishes those original values.
+
+Commit:
+- `873900880752f92a97308f8004d1ba2dc7aa4a87` — verify StageBatch failure atomicity.
+
+No local Go test execution is claimed. Run the focused StageBatch tests repeatedly and under the race detector, then run the full suite.
