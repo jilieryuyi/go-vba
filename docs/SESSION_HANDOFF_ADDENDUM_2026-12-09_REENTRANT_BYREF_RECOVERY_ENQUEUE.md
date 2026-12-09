@@ -211,3 +211,9 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Scenario: a real parent Class has a typed child field; parent `Class_Initialize` creates the child then raises. The child's `Class_Terminate` also raises. The regression expects constructor rollback to expose both lifecycle errors, retain the parent because its field Environment still owns cleanup work, and allow a later Context.Close to complete.
 - No production code changed. Test not executed locally; require usable Go 1.23 CI logs before treating it as passing.
 - Next: inspect and test constructor rollback when a child owns a pending Host ByRef compensation (rather than only a failing one-shot termination callback). Verify the parent retains the nested child recovery obligation through failed construction and Context-level retry, then Close completes without repeating Class_Initialize or Class_Terminate.
+
+
+## CI update — failed constructor cleanup regression
+
+- Push run 48319676977 for commit 3574d8f9 marked both Go 1.23 Test and Windows native Automation failed. Job IDs 148358456793 and 148358457475 returned steps=null; both log downloads returned BlobNotFound.
+- A failed-job rerun request was accepted. Check run 48319676977 before making further production changes. No source-level diagnosis is available; the new regression remains unverified.
