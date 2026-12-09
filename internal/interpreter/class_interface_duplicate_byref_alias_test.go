@@ -531,3 +531,109 @@ func TestHostClassAliasedByRefNegotiatesRecoveryLeaseAcrossWrappers(t *testing.T
 		t.Fatalf("pending recovery tasks after retry = %d, want 0", got)
 	}
 }
+
+
+// A recovery lease supplied by a later alias wrapper remains part of the
+// shared-location recovery task until its release callback succeeds. A failed
+// release must not cause the Host value to be restored a second time.
+type retryableAliasRecoveryLeaseCapability struct {
+	aliasRecoveryLeaseCapability
+	releaseFailures map[int]error
+}
+
+func (r *retryableAliasRecoveryLeaseCapability) AcquireArgumentRecoveryLease() (func() error, error) {
+	r.acquires++
+	return func() error {
+		r.releases++
+		return r.releaseFailures[r.releases]
+	}, nil
+}
+
+func TestHostClassAliasedByRefRetainsLaterWrapperLeaseAfterReleaseFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostAliasedRecoveryLeaseRelease",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "UpdateAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "writer", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "observer", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("writer = writer + 1\nobserver = observer + 10"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostAliasedRecoveryLeaseRelease"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("class object = %T, want *classInstance", object)
+	}
+
+	commitErr := errors.New("shared Host location rejected commit")
+	compensationErr := errors.New("shared Host location rejected compensation")
+	releaseErr := errors.New("shared Host recovery lease release failed")
+	first := &failingHostArgumentReference{
+		identity: "shared-location-release",
+		value: runtime.Long(5),
+		writeErrByCall: map[int]error{1: commitErr, 2: compensationErr},
+	}
+	leaseProvider := &retryableAliasRecoveryLeaseCapability{
+		aliasRecoveryLeaseCapability: aliasRecoveryLeaseCapability{identity: "shared-location-release"},
+		releaseFailures: map[int]error{1: releaseErr},
+	}
+	_, _, err = instance.InvokeMemberWithNamedArguments("UpdateAliases", []HostCallArgument{
+		{Name: "writer", Value: runtime.Long(5), Reference: first},
+		{Name: "observer", Value: runtime.Long(5), Reference: leaseProvider},
+	})
+	if err == nil || !errors.Is(err, commitErr) || !errors.Is(err, compensationErr) {
+		t.Fatalf("initial writeback error = %v, want commit and compensation causes", err)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 1 {
+		t.Fatalf("pending recovery tasks = %d, want 1", got)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err == nil || !errors.Is(err, releaseErr) {
+		t.Fatalf("first recovery retry error = %v, want lease release failure", err)
+	}
+	if got, _ := first.value.Int64(); got != 5 {
+		t.Fatalf("Host value after restore = %d, want original value 5", got)
+	}
+	if first.writes != 3 {
+		t.Fatalf("Host writes after release failure = %d, want commit, compensation, and one restore", first.writes)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 1 {
+		t.Fatalf("pending recovery tasks after release failure = %d, want retained task", got)
+	}
+	if leaseProvider.acquires != 1 || leaseProvider.releases != 1 {
+		t.Fatalf("lease acquire/release counts after first retry = %d/%d, want 1/1",
+			leaseProvider.acquires, leaseProvider.releases)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry retained lease release: %v", err)
+	}
+	if first.writes != 3 {
+		t.Fatalf("Host writes after lease release retry = %d, want no duplicate restore", first.writes)
+	}
+	if leaseProvider.acquires != 1 || leaseProvider.releases != 2 {
+		t.Fatalf("lease acquire/release counts after final retry = %d/%d, want 1/2",
+			leaseProvider.acquires, leaseProvider.releases)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending recovery tasks after final retry = %d, want 0", got)
+	}
+}
