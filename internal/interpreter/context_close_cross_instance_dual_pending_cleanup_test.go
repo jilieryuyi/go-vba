@@ -52,6 +52,9 @@ func (o *crossInstanceDualPendingObject) Close() error {
 			// resource itself remains un-released and must be retried separately.
 			return o.state.targetFailure
 		}
+		if o.state.targetResourceCloseCalls == 2 {
+			return o.state.targetFailure
+		}
 	case "late-owner-cleanup":
 		o.state.lateCleanupCloseCalls++
 	}
@@ -150,8 +153,8 @@ func TestEvaluationContextCloseRetainsBothCrossInstanceCleanupObligationsAfterCa
 		t.Fatalf("late owner cleanup calls=%d, want 1", state.lateCleanupCloseCalls)
 	}
 	if state.ownerTriggerCalls != 1 || state.targetReleaseCalls != 1 ||
-		state.targetResourceCloseCalls != 2 || state.ownerTerminateCalls != 1 || state.targetTerminateCalls != 1 {
-		t.Fatalf("completed cleanup replayed: trigger=%d nestedRelease=%d targetResource=%d ownerTerminate=%d targetTerminate=%d",
+		state.targetResourceCloseCalls != 3 || state.ownerTerminateCalls != 1 || state.targetTerminateCalls != 1 {
+		t.Fatalf("completed cleanup replayed: trigger=%d nestedRelease=%d targetResource=%d ownerTerminate=%d targetTerminate=%d (want resource=3)",
 			state.ownerTriggerCalls, state.targetReleaseCalls, state.targetResourceCloseCalls, state.ownerTerminateCalls, state.targetTerminateCalls)
 	}
 	if got := ctx.classInstanceCount(); got != 0 {
