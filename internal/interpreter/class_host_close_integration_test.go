@@ -67,11 +67,11 @@ func TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry(t *testing.T) {
 	if !errors.Is(invokeErr, errCloseDuringHostByRefLeaseRelease) {
 		t.Fatalf("invocation error chain = %v, want the retained Host lease release failure", invokeErr)
 	}
-	if !errors.Is(reference.closeErr, ErrResetDuringExecution) {
-		t.Fatalf("Close from Host Read callback = %v, want ErrResetDuringExecution", reference.closeErr)
+	if !errors.Is(reference.closeErr, ErrClassInstanceCleanupPending) || !errors.Is(reference.closeErr, ErrClassInstanceInvocationsInProgress) {
+		t.Fatalf("Close from Host Read callback = %v, want class cleanup pending and active invocation errors", reference.closeErr)
 	}
-	if ctx.closed || ctx.closing {
-		t.Fatalf("context state after rejected re-entrant Close: closed=%t closing=%t, want false/false", ctx.closed, ctx.closing)
+	if ctx.closed || !ctx.closing {
+		t.Fatalf("context state after deferred Close: closed=%t closing=%t, want false/true", ctx.closed, ctx.closing)
 	}
 	if instance.isDisposed() {
 		t.Fatal("class instance was disposed while its Host invocation was active")
