@@ -3875,3 +3875,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Source commits: `d65894b82ad50aecbff80ad37313d4fded4e4eac`, `48301df9b9c3fe4573fabd2f0ac229073ed3d6ab`; test commits: `043e269acad8aff3ae3f4d602349aca3be25ffa0`, `bd299baa813bd5a33ae19e0ef68813e1aff52cc8`.
 - Workflow configuration uses standard Go 1.23 setup, gofmt, tests, race, vet, and diagnostic artifact upload. Recent runs `48282648415`, `48282684776`, `48282757431` report both jobs failed but expose `steps=null`, `logs_url=null`; artifact queries return no artifacts. This is insufficient to diagnose source versus runner failure. No local Go execution was performed and no test pass is claimed.
 - Next: audit direct public Host reference callbacks (Read/Write, scalar and array versioned operations, identity and lease capabilities) and ensure safe error handling does not weaken failure-atomic write contracts; then inspect recovery state transitions and cleanup ownership.
+
+## P35 — public Host reference callback error snapshots (2026-12-09)
+
+- Added a shared stable-error wrapper for public Host reference callbacks. Applied to scalar Read/Write, scalar versioned ReadWithVersion/CompareAndWrite, array metadata, and versioned array read/compare-and-write.
+- Host error text is snapshotted safely so a hostile Error() implementation cannot cause a secondary panic during later error reporting. Original errors remain available through Unwrap, including concurrency/version conflict sentinels.
+- Deliberately left panic propagation unchanged for potentially mutating Write/CompareAndWrite callbacks. The interpreter has an established adapter-panic compensation path; changing a panic into an ordinary returned error at this boundary could erase the distinction between a definite failure and a mutation whose outcome is uncertain.
+- Added `host_argument_reference_callback_error_test.go` for hostile error formatter coverage across six public callback families.
+- Source commits: `e7c6f24dafa970c76d234ecb2aa82f42a72cfe69`, `580d05bf92fa21e8c16727d6653c56cb74bf5487`; test commit: `ea9d5a6986c0b25deaf689ba9f1601367457d016`.
+- Actions runs `48283645600`, `48283694160`, and `48283824266` failed in both Go 1.23 Test and Windows native Automation, but GitHub returned `steps=null` and `logs_url=null`. A local `git clone`/test attempt could not resolve github.com. No local formatting, compile, or test execution is claimed.
+- Next: audit Host lease acquire/release callbacks and array metadata panic diagnostics; then inspect the ordinary non-transactional write/compensation state machine for outcome classification and ensure no callback wrapper weakens retry ownership.
