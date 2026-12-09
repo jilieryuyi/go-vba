@@ -1,3 +1,10 @@
+## 2026-12-09 — Host class array ReDim rank enforcement
+
+- Host class ByRef array cells now initialize `arrayRank` from the parameter declaration, so ReDim validates the declared rank rather than treating zero as unconstrained.
+- Extended the class-array integration regression to reject a rank-2 ReDim against a rank-1 parameter before any Host write, then perform a valid `ReDim Preserve` and verify updated Host bounds and element write-back.
+- Commits: `406a4e23`, `5a7c4dec`, `f9c30fa9`.
+- CI run `48286088058` failed in both jobs; GitHub did not expose step output or logs. Test result remains unverified.
+
 ## 2026-12-09 — Host class ByRef array metadata
 
 - Class-member Host ByRef calls now preflight array declaration metadata, validate the single Host array snapshot, and initialize the staged ByRef cell with array-specific metadata rather than scalar type metadata.
