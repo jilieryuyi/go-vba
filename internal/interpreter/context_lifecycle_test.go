@@ -1804,3 +1804,39 @@ func TestEvaluationContextTransfersFailedEnvironmentCleanupToRetryOwner(t *testi
 			state.releases, len(ctx.environmentCleanupTokens), ctx.cleanupDependencies.Pending())
 	}
 }
+
+func TestEvaluationContextTransfersProcedureFrameCleanupToRetryOwner(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	state := &lvalueCleanupRetryState{failNext: 1}
+	frame := NewEnvironment()
+	if err := frame.retainLValueSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}),
+	}, ctx.cleanupDependencies); err != nil {
+		t.Fatalf("retain procedure-frame l-value snapshot: %v", err)
+	}
+
+	if err := ctx.closeTrackedEnvironmentAs(frame, cleanupOwnerProcedureFrame); err == nil {
+		t.Fatal("first procedure-frame close should retain failed snapshot")
+	}
+	token := ctx.environmentCleanupTokens[frame]
+	if token == nil {
+		t.Fatal("failed procedure-frame cleanup token was not retained")
+	}
+	if token.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("procedure-frame retry owner=%q, want %q", token.Owner(), cleanupOwnerEnvironmentRetry)
+	}
+	if ctx.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame) != 0 ||
+		ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) != 1 {
+		t.Fatalf("unexpected procedure-frame dependency owners: %#v", ctx.cleanupDependencies.PendingOwners())
+	}
+
+	if err := ctx.closeTrackedEnvironmentAs(frame, cleanupOwnerProcedureFrame); err != nil {
+		t.Fatalf("retry procedure-frame close: %v", err)
+	}
+	if state.releases != 1 || ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("procedure-frame retry result: releases=%d pending=%d", state.releases, ctx.cleanupDependencies.Pending())
+	}
+	if _, retained := ctx.environmentCleanupTokens[frame]; retained {
+		t.Fatal("successfully closed procedure frame retained its lifecycle token")
+	}
+}
