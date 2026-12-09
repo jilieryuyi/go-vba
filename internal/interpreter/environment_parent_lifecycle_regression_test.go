@@ -373,3 +373,66 @@ func TestEnvironmentParentCloseWaitsWhileChildReleaseIsInFlight(t *testing.T) {
 		t.Fatal("parent/child hierarchy did not complete after Release")
 	}
 }
+
+
+func TestEnvironmentChildCreationRacingParentClose(t *testing.T) {
+	for iteration := 0; iteration < 100; iteration++ {
+		parent := NewEnvironment()
+		start := make(chan struct{})
+		type creationResult struct {
+			child *Environment
+			err   error
+		}
+		created := make(chan creationResult, 1)
+		closed := make(chan error, 1)
+
+		go func() {
+			<-start
+			child, err := NewChildEnvironmentChecked(parent)
+			created <- creationResult{child: child, err: err}
+		}()
+		go func() {
+			<-start
+			closed <- parent.Close()
+		}()
+		close(start)
+
+		creation := <-created
+		closeErr := <-closed
+		if creation.err == nil {
+			if creation.child == nil || creation.child.parent != parent {
+				t.Fatalf("iteration %d: successful child creation returned an invalid child", iteration)
+			}
+			if closeErr == nil {
+				t.Fatalf("iteration %d: parent Close succeeded despite a registered live child", iteration)
+			}
+			if !errors.Is(closeErr, ErrEnvironmentCleanupPending) && !errors.Is(closeErr, ErrEnvironmentClosing) {
+				t.Fatalf("iteration %d: parent Close with registered child = %v, want cleanup pending or closing", iteration, closeErr)
+			}
+			if parent.closeComplete.Load() {
+				t.Fatalf("iteration %d: parent completed while successfully created child remained live", iteration)
+			}
+			if err := creation.child.Close(); err != nil {
+				t.Fatalf("iteration %d: close created child: %v", iteration, err)
+			}
+			if err := parent.Close(); err != nil {
+				t.Fatalf("iteration %d: retry parent Close: %v", iteration, err)
+			}
+		} else {
+			if creation.child != nil || !errors.Is(creation.err, ErrEnvironmentParentClosed) {
+				t.Fatalf("iteration %d: failed child creation = (%v, %v), want (nil, ErrEnvironmentParentClosed)", iteration, creation.child, creation.err)
+			}
+			if closeErr != nil && !errors.Is(closeErr, ErrEnvironmentClosing) {
+				t.Fatalf("iteration %d: parent Close after rejected child creation = %v, want nil or ErrEnvironmentClosing", iteration, closeErr)
+			}
+			if errors.Is(closeErr, ErrEnvironmentClosing) {
+				if err := parent.Close(); err != nil {
+					t.Fatalf("iteration %d: retry parent Close after transient lifecycle lock: %v", iteration, err)
+				}
+			}
+			if !parent.closeComplete.Load() {
+				t.Fatalf("iteration %d: parent did not complete after child creation was rejected", iteration)
+			}
+		}
+	}
+}
