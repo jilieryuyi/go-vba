@@ -1,3 +1,11 @@
+## 2026-12-10 — Environment-owned object-reference token integration
+
+- Added a lazily created owner token to each Environment and routed its storage acquisition paths (Declare and ordinary owned assignment/replacement) through CloneOwnedObjectReferencesFor.
+- Environment.Close closes owner admission before invoking cleanup callbacks, then refuses to mark the scope complete while any owner-aware lease remains active. Failed releases keep both the Variant cleanup and token lease retryable across subsequent Close calls.
+- classInstance now implements RetainObjectReferenceFor, so Class instances stored in Environment-owned variables participate in the receiving Environment's lease accounting. GetOwned intentionally remains a caller-owned clone and does not borrow the Environment's storage token.
+- Added focused Environment tests for successful drain and failed-release retry. This is the first concrete Environment-to-Class reference edge; interface views and all external Host object implementations still need explicit owner-aware adoption.
+- No local Go test execution is claimed. CI status is checked separately after the implementation commits.
+
 ## 2026-12-10 — Owner-token drain notification
 
 - Added `ObjectReferenceOwnerToken.Done()`, a stable notification channel that closes only after admission is closed and every registered owner-aware lease has been successfully released.
