@@ -4586,3 +4586,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Devlog update: `262634a79ef547aa98388825eaa8c41ad7efb196`.
 - No local tests or CI pass is claimed. The workflow lookup for the initial diagnostic-test commit returned no run.
 - Next: inspect whether the shared-handle scenario is valid under all production handoff paths (not merely manually seeded test state); if valid, retain the regression, otherwise test the actual owner-transfer path and avoid introducing dual ownership.
+
+
+### Follow-up — Variable clone cleanup survives Host Release panic
+
+- Added `TestEnvironmentCloseRetainsVariableCloneCleanupAfterReleasePanic` to verify Environment.Close converts a Host cleanup panic into a retryable error, retains the exact same PendingObjectReferenceCleanup handle and deduplication marker on its owning Variable, does not mark Environment close-complete, and succeeds on a later Close retry.
+- Host callback count is asserted as three: initial rollback failure, panic on first teardown retry, successful second teardown retry.
+- Test commit: `9cf869ab43a9e74616ebebf6d402f455ea7886c6`.
+- Devlog commit: `39efeefd262a53e678c5fc9080d0311eb292b5d6`.
+- No local test or CI pass is claimed; the push workflow lookup had not yet returned a run.
+- Next: validate exact handle retention and dependency-token accounting when a cleanup panic occurs after one item in a multi-reference handle has already been released. The retry must skip completed references and must not double-release them.
