@@ -193,3 +193,11 @@ The two peer-StageBatch barrier tests in `automation_owned_reference_stage_batch
 The same idempotent test guard is now used by the blocking-Release interleaving test as well. All three tests in this file share `registerStageBatchGateRelease`, so normal-path unblocking and `t.Cleanup` cannot race into a double close.
 
 - `01d4fde326140f1c1fdd9e70852c4ecc8743fee7` — use the common idempotent barrier guard in all three interleaving tests.
+
+
+## Cleanup metadata drain invariants
+
+Extended the in-flight Rollback and partial-clone-panic regressions to assert that a completed cleanup leaves no transaction bookkeeping behind: `pending`, `pendingCloneCleanup`, `pendingOrder`, `pendingCloneOrder`, and `inFlightCloneCleanup` must all be empty after rejected in-flight candidates and retained partial-clone scopes have been drained. This checks not only resource release, but also that acquisition-sequence identities do not remain attached to a terminal transaction.
+
+- `5c0f0dbe11d3a575835c6b69879a2dafb8afe4f3` — assert all owner/clone cleanup tracking is cleared after concurrent Rollback drains rejected StageBatch candidates.
+- `c23f931e8159b2d0a098499f05b503c11b006637` — assert the same bookkeeping invariant after retrying a retained partial-clone cleanup panic.
