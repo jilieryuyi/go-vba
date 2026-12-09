@@ -57,3 +57,16 @@ Test added in `internal/interpreter/context_close_environment_handoff_test.go`:
 `TestEvaluationContextCloseRetainsEnvironmentFailureAndHostLeaseIndependently`.
 
 This remains pending execution by Go CI; source inspection is not a substitute for compilation or test execution.
+
+
+## Follow-up — concurrent dependency registration
+
+Added `TestCleanupDependencyRegistryConcurrentRegistrationPreservesUniqueIDsAndOwnerCounts` to `internal/interpreter/cleanup_dependency_test.go`.
+
+The test launches 256 concurrent registrations across four owners and checks:
+
+- Every successful registration receives a non-zero, unique token ID.
+- The registry total and per-owner counts match the completed registration set.
+- Concurrent completion of all returned tokens drains both the total ledger and owner index.
+
+This complements the existing concurrent completion and transfer tests by exercising the registry's creation path under contention. The test is committed but has not been run locally; CI execution is still required.
