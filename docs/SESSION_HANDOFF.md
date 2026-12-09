@@ -4640,3 +4640,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added `TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases`: `CloneAutomationObjectReference` panics after an earlier explicit lease was acquired; the earlier lease must remain retryable.
 - Commit: `7dade8223a7d1291190e695ae0a6e598c21d2de8`; devlog: `bc0d1893588b31fb844f447bcc8abcc1a7db3098`.
 - No local test result is claimed. Next: inspect Automation clone callback returning both a non-nil clone and an error, including cleanup failure/panic during rollback, and validate CI diagnostics when available.
+
+
+### Follow-up — partial Automation clone result cleanup
+
+- Added `TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose`: a legacy Automation clone callback returns both a non-nil clone and an error; its first Close fails and must remain retryable.
+- Added `TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable`: the partial clone's rollback Close panics; rollback must retain the clone in `PendingObjectReferenceCleanup`, and a later Retry succeeds.
+- Commit: `3082283e1cf2d3a539d5121404a14358ed940783`; devlog: `37b26b205458c1f68b7e140dfdb04fe673fe5623`.
+- No local test result is claimed. Next: examine mixed lease/legacy Automation clone transactions, especially several partial acquisitions with a mix of ordinary errors and panics, and inspect CI logs/results.
