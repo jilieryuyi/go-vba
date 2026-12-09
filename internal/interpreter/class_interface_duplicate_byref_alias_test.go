@@ -827,6 +827,7 @@ type classVersionedHostArrayReference struct {
 	*classHostArrayArgumentReference
 	version string
 	casWrites int
+	failCAS bool
 }
 
 func (r *classVersionedHostArrayReference) ReadArrayWithMetadataAndVersion() (runtime.Variant, runtime.ArrayArgumentMetadata, string, error) {
@@ -834,7 +835,7 @@ func (r *classVersionedHostArrayReference) ReadArrayWithMetadataAndVersion() (ru
 }
 
 func (r *classVersionedHostArrayReference) CompareAndWriteArray(expected string, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) (string, error) {
-	if expected != r.version {
+	if r.failCAS || expected != r.version {
 		return r.version, runtime.ErrHostArrayVersionConflict
 	}
 	r.value = value.Clone()
@@ -899,5 +900,58 @@ func TestHostClassByRefArrayUsesVersionedAtomicWriteback(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if n, _ := got.Int64(); n != 9 {
 		t.Fatalf("committed element = %v, want 9", got)
+	}
+}
+
+
+func TestHostClassByRefArrayCASConflictDoesNotBlindWrite(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ConflictingHostClassArray", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.SubProcedure, Name: "Resize",
+				Parameters: []*ast.Parameter{{
+					Name: "values", Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef, IsArray: true,
+					Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}},
+				}},
+				Body: parseStatementsForContext("ReDim Preserve values(0 To 2)\nvalues(0) = values(0) + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New ConflictingHostClassArray"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance := object.(*classInstance)
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(17)); err != nil { t.Fatal(err) }
+	base := &classHostArrayArgumentReference{
+		identity: "conflicting-class-array", value: array,
+		metadata: runtime.ArrayArgumentMetadata{ElementDefault: runtime.Long(0), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}}},
+	}
+	reference := &classVersionedHostArrayReference{classHostArrayArgumentReference: base, version: "v1", failCAS: true}
+	_, _, err = instance.InvokeMemberWithNamedArguments("Resize", []HostCallArgument{{
+		Name: "values", Value: array.Clone(), Reference: reference,
+	}})
+	if !errors.Is(err, runtime.ErrHostArrayVersionConflict) {
+		t.Fatalf("invoke error = %v, want version conflict", err)
+	}
+	if reference.casWrites != 0 || reference.reads != 0 || reference.writes != 0 {
+		t.Fatalf("CAS/legacy callback counts = %d/%d/%d, want 0/0/0", reference.casWrites, reference.reads, reference.writes)
+	}
+	if reference.version != "v1" {
+		t.Fatalf("version = %q, want unchanged v1", reference.version)
+	}
+	if len(reference.metadata.Bounds) != 1 || reference.metadata.Bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("conflicted metadata bounds = %#v, want original bounds", reference.metadata.Bounds)
+	}
+	got, err := reference.value.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if n, _ := got.Int64(); n != 17 {
+		t.Fatalf("conflicted Host element = %v, want unchanged 17", got)
 	}
 }
