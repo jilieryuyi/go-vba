@@ -19026,3 +19026,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - A Static resource's Release callback registers another Static Environment under the module parent. The first Close must return ErrModuleStaticCleanupPending and retain the module parent; it must not mark the context closed or invalidate the newly registered scope.
 - A second Close must release the late scope exactly once and then close the module parent and context.
 - Test commit: c691b89d. Execution remains unverified because GitHub Actions runner allocation is failing before any job steps.
+
+
+## 2026-12-09 continuation — cross-module reentrant Static registration
+
+- Added TestResetAllModuleStaticLocalsRetainsCrossModuleReentrantRegistration.
+- The test relies on deterministic module ordering: module A has already had its key snapshot processed when a Host Release callback in module Z registers a new Static Environment in A.
+- The first ResetAllModuleStaticLocals call must report ErrModuleStaticCleanupPending, preserve the newly registered scope, and avoid releasing it in the same pass. A second call must close it exactly once and empty both module registries.
+- Test commit: c5332837.
+- Validation: the regression is committed but has not been executed; CI runner allocation remains the blocker.
