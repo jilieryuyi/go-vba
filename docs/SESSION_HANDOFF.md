@@ -3729,4 +3729,7 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `bb27d408f28105df76d6d83423ffd2db549c2809`.
 - Runtime behavior unchanged. The batch covers mixed queue ownership, registry exhaustion after initial token allocation, blocker accounting, and no-repeat semantics for successful callbacks.
 - Validation has not run locally; no CI result has yet been returned for these commits.
-- Next: extend the matrix across Host Lease, Enumerator, and Transaction queues, then audit whether teardown diagnostics can report registration degradation alongside active queue blockers without misrepresenting ownership counts.
+
+- Extended the external-resource matrix with `TestEvaluationContextCloseRetriesTrackedExternalQueuesAsOneDependencyMatrix`: Host Lease, Enumerator, and rejected Transaction cleanup each have a live token, each fail once, and each must remain independently pending through the first Close. The second Close must discharge all three exactly once and leave the registry empty.
+- Matrix test commit: `c8358e856d7c947964a278bd83918af861aff9cf`.
+- Next: audit whether teardown diagnostics can report registration degradation alongside active queue blockers without misrepresenting ownership counts; then add race-oriented registry transfer/complete stress coverage.
