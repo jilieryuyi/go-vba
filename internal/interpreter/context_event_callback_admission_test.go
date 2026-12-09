@@ -281,3 +281,50 @@ func TestContextEventSubscriptionsAreIsolatedAcrossContexts(t *testing.T) {
 		t.Fatalf("listener count after second Close = %d, want 0", got)
 	}
 }
+
+type partiallyRegisteringEventSource struct {
+	mu sync.Mutex
+	handler func([]runtime.Variant) error
+	unsubscribeCalls int
+}
+
+func (*partiallyRegisteringEventSource) VBATypeName() string { return "PartiallyRegisteringEventSource" }
+
+func (s *partiallyRegisteringEventSource) SubscribeEvent(_ string, handler func([]runtime.Variant) error) (func(), error) {
+	s.mu.Lock()
+	s.handler = handler
+	s.mu.Unlock()
+	return func() {
+		s.mu.Lock()
+		s.unsubscribeCalls++
+		if s.unsubscribeCalls == 1 {
+			s.mu.Unlock()
+			panic("transient rollback failure")
+		}
+		s.handler = nil
+		s.mu.Unlock()
+	}, errors.New("subscription partially registered")
+}
+
+func TestContextRetainsFailedSubscriptionRollbackForCloseRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &partiallyRegisteringEventSource{}
+	if _, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		return nil
+	}); err == nil {
+		t.Fatal("SubscribeEvent succeeded, want partial-registration error")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close retrying retained rollback: %v", err)
+	}
+	source.mu.Lock()
+	calls := source.unsubscribeCalls
+	handler := source.handler
+	source.mu.Unlock()
+	if calls != 2 {
+		t.Fatalf("unsubscribe calls = %d, want 2", calls)
+	}
+	if handler != nil {
+		t.Fatal("partially registered callback remained attached after Close")
+	}
+}
