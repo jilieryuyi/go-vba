@@ -4257,3 +4257,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `f3fec1cad87dd08ba567ad177898cf749750b4ee`; lifecycle devlog update committed separately.
 - Test-only change; no production implementation changed. Local Go tests were not run.
 - Next: inspect runtime PendingObjectReferenceCleanup retry semantics and add a runtime-level regression for retry-after-success/idempotence and callback reentrancy, then use that evidence to decide whether an implementation change is required.
+
+
+## 2026-12-10 — Runtime PendingObjectReferenceCleanup concurrent Retry
+
+- Added `internal/runtime/pending_object_reference_cleanup_concurrency_test.go` with `TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce`.
+- Uses a channel-blocked Release callback to deterministically assert that a concurrent Retry is rejected with `ErrObjectReferenceReleaseInProgress`, no second Release runs concurrently, and retry after successful completion is idempotent.
+- Test commit: `a73c1643654261d94b1eee500a324b52831b4715`; lifecycle devlog update committed separately.
+- Test-only; no Runtime implementation changed. Local Go tests were not run.
+- Next: inspect retry-handle observability and panic restoration ordering, then connect Runtime pending handles to interpreter ownership tests without duplicating existing coverage.
