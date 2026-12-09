@@ -4023,3 +4023,48 @@ func TestProjectExecutionCoordinatorRejectsStaleParentAndSnapshotTokens(t *testi
 	}
 	coordinator.leave(child)
 }
+
+
+func TestVariableReferenceAcquisitionRejectsClosingContext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("localValue", runtime.Long(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "moduleValue", Type: &ast.TypeReference{Name: "Long"}}}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context before stale reference lookup: %v", err)
+	}
+	if _, err := ctx.ReferenceVariable("localValue"); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("ReferenceVariable after Close = %v, want ErrEvaluationContextClosed", err)
+	}
+	if _, err := ctx.ReferenceModuleVariable("Api", "moduleValue"); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("ReferenceModuleVariable after Close = %v, want ErrEvaluationContextClosed", err)
+	}
+}
+
+func TestVariableReferenceAcquisitionHoldsExternalOperationLease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("localValue", runtime.Long(1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "moduleValue", Type: &ast.TypeReference{Name: "Long"}}}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	localRelease, err := ctx.ReferenceVariable("localValue")
+	if err != nil || localRelease == nil {
+		t.Fatalf("ReferenceVariable = %v, %v", localRelease, err)
+	}
+	moduleReference, err := ctx.ReferenceModuleVariable("Api", "moduleValue")
+	if err != nil || moduleReference == nil {
+		t.Fatalf("ReferenceModuleVariable = %v, %v", moduleReference, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after completed reference acquisition: %v", err)
+	}
+}
