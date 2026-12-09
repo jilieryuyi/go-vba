@@ -1927,3 +1927,82 @@ func TestClassInitializeContainsHostObjectFactoryPanicAndRollsBackInstance(t *te
 		t.Fatalf("Context.Close after adapter panic rollback: %v", err)
 	}
 }
+
+
+func TestFailedClassConstructionRetainsChildAfterLaterHostFactoryPanic(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("partialConstructionTerminationCount", runtime.Long(0)); err != nil {
+		t.Fatalf("declare termination counter: %v", err)
+	}
+	factoryCalls := 0
+	if err := ctx.RegisterObjectFactory("PartialConstructionHostProbe", func() (runtime.Object, error) {
+		factoryCalls++
+		panic("late Host adapter panic")
+	}); err != nil {
+		t.Fatalf("register Host adapter factory: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "PartialConstructionChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("partialConstructionTerminationCount = partialConstructionTerminationCount + 1: Err.Raise 5, \"PartialConstructionChild\", \"one-shot child cleanup failure\""),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "PartialConstructionParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "child", Type: &ast.TypeReference{Name: "PartialConstructionChild", IsObject: true}},
+				{Name: "adapterObject", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New PartialConstructionChild: Set adapterObject = New PartialConstructionHostProbe"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	_, constructErr := ctx.Evaluate(parseExpressionForContext("New PartialConstructionParent"))
+	if !errors.Is(constructErr, ErrClassInitializeFailed) {
+		t.Fatalf("construction error = %v, want ErrClassInitializeFailed", constructErr)
+	}
+	if !errors.Is(constructErr, ErrClassTerminateFailed) {
+		t.Fatalf("construction cleanup chain = %v, want retained child ErrClassTerminateFailed", constructErr)
+	}
+	if !strings.Contains(constructErr.Error(), "late Host adapter panic") {
+		t.Fatalf("construction error = %v, want original Host panic diagnostic", constructErr)
+	}
+	if factoryCalls != 1 {
+		t.Fatalf("Host factory calls = %d, want exactly one", factoryCalls)
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered instances after partial rollback = %d, want retained parent only", got)
+	}
+	count, err := ctx.Evaluate(parseExpressionForContext("partialConstructionTerminationCount"))
+	if err != nil {
+		t.Fatalf("read child termination count: %v", err)
+	}
+	if got, _ := count.Int64(); got != 1 {
+		t.Fatalf("child Class_Terminate calls after rollback = %d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry retained child cleanup: %v", err)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after cleanup retry = %d, want 0", got)
+	}
+	if got, err := count.Int64(); err != nil || got != 1 {
+		t.Fatalf("child Class_Terminate replayed during retry: %v, %v; want 1", got, err)
+	}
+}
