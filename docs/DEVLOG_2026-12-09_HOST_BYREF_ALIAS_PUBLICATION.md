@@ -115,3 +115,11 @@ Commits:
 - `022bf133f0e594b9dd8ec39efaf60e0b3b4d4a63` — clone Host ByVal payload at the binding boundary.
 
 This is a runtime ownership fix, not only additional coverage.
+
+
+### ByVal Object slot semantics
+
+Extended the Host ByVal boundary regressions with `TestHostProcedureByValObjectCopiesSlotAndPreservesObjectIdentity`. The procedure replaces its ByVal Object parameter with `Nothing`; the Host-owned variable slot must remain unchanged, while the object value observed by the callee starts with the same underlying object identity. The test also asserts exactly one Host read and no Host write.
+
+Commit:
+- `4d2b630af6fbbf0f23ae18c2892d4e95e00bc543` — cover Host ByVal Object slot-copy semantics.
