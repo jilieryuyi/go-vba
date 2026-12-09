@@ -104,3 +104,79 @@ func TestAutomationOwnedReferenceRollbackUsesStageAdmissionOrderNotCloneCompleti
 	if err := cellA.Close(); err != nil { t.Fatal(err) }
 	if err := cellB.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceRollbackUsesStageBatchAdmissionOrderNotCloneCompletionOrder(t *testing.T) {
+	cellA, err := NewAutomationOwnedReferenceCell("stage-batch-admission-order/a", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	cellB, err := NewAutomationOwnedReferenceCell("stage-batch-admission-order/b", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(2),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil { t.Fatal(err) }
+
+	var eventsMu sync.Mutex
+	var events []string
+	startedA, startedB := make(chan struct{}), make(chan struct{})
+	releaseA, releaseB := make(chan struct{}), make(chan struct{})
+	var releaseAOnce, releaseBOnce sync.Once
+	unblockA := func() { releaseAOnce.Do(func() { close(releaseA) }) }
+	unblockB := func() { releaseBOnce.Do(func() { close(releaseB) }) }
+	t.Cleanup(func() { unblockA(); unblockB() })
+
+	batchA := make(chan error, 1)
+	go func() {
+		batchA <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cellA: {VARTYPE: AutomationVTUnknown, Value: &stageAdmissionOrderObject{
+				label: "A", started: startedA, release: releaseA, events: &events, mu: &eventsMu,
+			}},
+		})
+	}()
+	select {
+	case <-startedA:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first StageBatch did not enter provider Clone")
+	}
+
+	batchB := make(chan error, 1)
+	go func() {
+		batchB <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cellB: {VARTYPE: AutomationVTUnknown, Value: &stageAdmissionOrderObject{
+				label: "B", started: startedB, release: releaseB, events: &events, mu: &eventsMu,
+			}},
+		})
+	}()
+	select {
+	case <-startedB:
+	case <-time.After(2 * time.Second):
+		t.Fatal("second StageBatch did not enter provider Clone")
+	}
+
+	unblockB()
+	select {
+	case err := <-batchB:
+		if err != nil { t.Fatalf("second StageBatch: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("second StageBatch did not finish after Clone release")
+	}
+	unblockA()
+	select {
+	case err := <-batchA:
+		if err != nil { t.Fatalf("first StageBatch: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("first StageBatch did not finish after Clone release")
+	}
+
+	if err := tx.Rollback(); err != nil { t.Fatalf("Rollback: %v", err) }
+	eventsMu.Lock()
+	got := append([]string(nil), events...)
+	eventsMu.Unlock()
+	if !reflect.DeepEqual(got, []string{"B", "A"}) {
+		t.Fatalf("StageBatch candidate release order = %v, want [B A] despite reverse Clone completion", got)
+	}
+	if err := cellA.Close(); err != nil { t.Fatal(err) }
+	if err := cellB.Close(); err != nil { t.Fatal(err) }
+}
