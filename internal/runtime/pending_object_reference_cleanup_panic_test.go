@@ -52,11 +52,17 @@ func TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanic(t *testing.T)
 	if !panicked {
 		t.Fatal("Retry did not propagate injected Release panic")
 	}
+	if count, retrying, complete := pending.Status(); count != 1 || retrying || complete {
+		t.Fatalf("Status after panic = (%d, %t, %t), want (1, false, false)", count, retrying, complete)
+	}
 	if err := pending.Retry(); err != nil {
 		t.Fatalf("Retry after panic: %v", err)
 	}
 	if lease.calls != 3 {
 		t.Fatalf("Release calls = %d, want 3 (initial failure, panic, successful retry)", lease.calls)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("completed Status = (%d, %t, %t), want (0, false, true)", count, retrying, complete)
 	}
 	if err := pending.Retry(); err != nil {
 		t.Fatalf("idempotent Retry: %v", err)
