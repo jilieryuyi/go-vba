@@ -19457,3 +19457,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test injects a panic from a builtin called inside a Class procedure, verifies the original panic payload propagates, verifies the shared EvaluationContext frame is restored, and verifies the invocation lease count returns to zero so the instance can still be explicitly released and the context closed.
 - Test commit: `cb4396ada772bd4fb9fae415c776732f8a3db418`; follow-up compile-safety adjustment: `162e42a2e83a582c44adeed0a50eccbd20d8f6f9`.
 - No local test execution is available in this session. The latest workflow run `48294284135` also failed both jobs with null step/log metadata; this does not establish a source-level failure. New coverage remains unverified pending runner diagnostics.
+
+
+## 2026-12-09 — Class_Terminate panic cleanup regression
+
+- Added `TestClassTerminatePanicIsReportedOnceAndDoesNotSkipCleanup` in `internal/interpreter/class_terminate_panic_cleanup_test.go`.
+- The regression forces a panic from a builtin called by `Class_Terminate`, then checks that `ReleaseObject` reports `ErrClassTerminateFailed` with the panic diagnostic, instance-owned resources are nevertheless disposed and unregistered, a subsequent release is idempotent, and the one-shot termination callback is not replayed.
+- Test commit: `9228f7d8e521acd5ee8795247d7863183e4cdd99`.
+- No local test execution is available in this session. The commit has not yet appeared in the push-workflow lookup at the time of this update; the test remains unverified.
