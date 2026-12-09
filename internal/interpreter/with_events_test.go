@@ -1421,3 +1421,23 @@ func TestConcurrentDetachRetriesCleanupPublishedByActivePass(t *testing.T) {
 		t.Fatalf("retained cleanup callbacks after retry = %d, want 0", got)
 	}
 }
+
+
+func TestWithEventsBindingReservationRejectsConcurrentAndReentrantSameField(t *testing.T) {
+	instance := &classInstance{}
+	release, err := instance.beginWithEventsBinding("source")
+	if err != nil { t.Fatalf("reserve first binding: %v", err) }
+	if _, err := instance.beginWithEventsBinding("source"); err == nil || !strings.Contains(err.Error(), "already in progress") {
+		t.Fatalf("second same-field binding error = %v, want in-progress rejection", err)
+	}
+	// Different fields are independent and must not be serialized behind an
+	// adapter call for this field.
+	releaseOther, err := instance.beginWithEventsBinding("other")
+	if err != nil { t.Fatalf("reserve independent field: %v", err) }
+	releaseOther()
+	release()
+	release() // release is idempotent
+	releaseAgain, err := instance.beginWithEventsBinding("source")
+	if err != nil { t.Fatalf("reserve field after completion: %v", err) }
+	releaseAgain()
+}
