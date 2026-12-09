@@ -146,3 +146,77 @@ func TestWithEventsRejectsNilAutomationUnsubscribe(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+type partialNilUnsubscribeEventSource struct {
+	removed int
+}
+
+func (s *partialNilUnsubscribeEventSource) SubscribeEvent(name string, _ func([]runtime.Variant) error) (func(), error) {
+	if normalizeIdentifier(name) == "changed" {
+		return func() { s.removed++ }, nil
+	}
+	return nil, nil
+}
+
+func TestWithEventsNilUnsubscribeRollsBackEarlierEventSubscriptions(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	sinkClass := &ast.Module{
+		Name: "PartialNilUnsubscribeSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{Name: "source", Type: &ast.TypeReference{Name: "Object", IsObject: true}}},
+			},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Changed", Body: parseStatementsForContext("")},
+			&ast.ProcedureDeclaration{Access: ast.PrivateAccess, Kind: ast.SubProcedure, Name: "source_Renamed", Body: parseStatementsForContext("")},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Attach",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Object", IsObject: true}, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set source = item"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(sinkClass); err != nil {
+		t.Fatal(err)
+	}
+	sink, err := ctx.Evaluate(parseExpressionForContext("New PartialNilUnsubscribeSink"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sourceObject := &partialNilUnsubscribeEventSource{}
+	source := runtime.ObjectValue(sourceObject)
+	if err := ctx.DeclareVariable("partialSource", source); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("sink", sink); err != nil {
+		t.Fatal(err)
+	}
+	err = ctx.Execute(parseStatementsForContext("sink.Attach(partialSource)"))
+	if err == nil || !strings.Contains(err.Error(), "nil unsubscribe function") {
+		t.Fatalf("binding error = %v, want nil-unsubscribe contract error", err)
+	}
+	if sourceObject.removed != 1 {
+		t.Fatalf("earlier successful subscription cleanup calls = %d, want 1", sourceObject.removed)
+	}
+	object, err := sink.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+	if got := len(instance.withEventsUnsubs); got != 0 {
+		t.Fatalf("retained subscription fields = %d, want 0", got)
+	}
+	instance.eventMu.RLock()
+	generation := instance.withEventsGeneration["source"]
+	instance.eventMu.RUnlock()
+	if generation != 0 {
+		t.Fatalf("generation after rejected partial binding = %d, want 0", generation)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
