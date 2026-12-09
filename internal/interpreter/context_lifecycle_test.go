@@ -168,11 +168,14 @@ func TestEnvironmentParentWaitsForChildCleanupCompletion(t *testing.T) {
 	if err := child.Close(); err != nil {
 		t.Fatalf("child Close retry: %v", err)
 	}
-	if child.parent != parent || child.closeComplete.Load() {
-		// Successful child closure removes the edge and records completion.
-		if child.closeComplete.Load() {
-			t.Fatal("completed child unexpectedly retained its parent pointer")
-		}
+	if !child.closeComplete.Load() {
+		t.Fatal("successful child Close did not publish completion")
+	}
+	parent.childrenMu.Lock()
+	remainingChildren := len(parent.children)
+	parent.childrenMu.Unlock()
+	if remainingChildren != 0 {
+		t.Fatalf("parent retained %d completed child edges, want 0", remainingChildren)
 	}
 	if err := parent.Close(); err != nil {
 		t.Fatalf("parent Close after child completion: %v", err)
