@@ -20233,3 +20233,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test creates one VBA Class instance in a source Context and retains the same object independently in two separate Environments.
 - It checks three independent references, closes the receiving Environments in both possible orders, verifies each close decrements exactly one reference without premature disposal, and confirms the source's final `Set source = Nothing` triggers exactly one `Class_Terminate`.
 - Commit: `aadd3418`. No local Go execution is claimed; CI results must be inspected before marking the regression verified.
+
+## 2026-12-10 — object-variable replacement across Environment ownership
+
+- Added `TestEnvironmentObjectAssignmentReleasesPreviousClassAndRetainsReplacement` in `internal/interpreter/class_lifecycle_test.go`.
+- The source Context owns two distinct VBA Class instances. A receiving Environment first retains instance A, then performs `Set held = second` through `Environment.Assign(..., ast.SetAssignment)`.
+- Assertions cover retain-before-release accounting: A returns to its source-only reference, B gains the receiver reference, the receiver reads back B's exact object identity, and receiver Close releases B's lease without disposing either source-owned instance.
+- Releasing both source variables disposes both instances and runs `Class_Terminate` exactly twice.
+- Commit: `f7383b47`. CI/local test results have not yet been verified.
