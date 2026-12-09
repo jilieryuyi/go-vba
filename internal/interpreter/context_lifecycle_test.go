@@ -1734,7 +1734,7 @@ func TestEvaluationContextEnumeratorAndTransactionCleanupRequeueHostPhase(t *tes
 		{
 			name: "enumerator",
 			register: func(ctx *EvaluationContext, cleanup func() error) {
-				ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, cleanup)
+				ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, cleanup))
 			},
 		},
 		{
@@ -2131,7 +2131,7 @@ func TestEvaluationContextCleanupPhasePredicatesFollowDependencyOrder(t *testing
 	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, func() error { return nil })
 	assert("Host", true, true, true, true)
 	ctx.pendingHostLeaseCleanup = nil
-	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, func() error { return nil })
+	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerEnumerator, func() error { return nil }))
 	assert("Enumerator", true, true, true, true)
 	ctx.pendingEnumeratorCleanup = nil
 	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error { return nil }))
