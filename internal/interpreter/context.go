@@ -292,7 +292,6 @@ type EvaluationContext struct {
 	hostLeaseCleanupErrors []error
 	hostEnumeratorCleanupErrors []error
 	cleanupDependencies *CleanupDependencyRegistry
-	environmentCleanupTokens map[*Environment]*CleanupDependencyToken
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
@@ -445,7 +444,6 @@ func NewEvaluationContext(options semantic.ModuleOptions) *EvaluationContext {
 	context := &EvaluationContext{
 		proxyRevisions: make(map[any]*atomic.Uint64),
 		cleanupDependencies: NewCleanupDependencyRegistry(),
-		environmentCleanupTokens: make(map[*Environment]*CleanupDependencyToken),
 		Options:             options,
 		Variables:           variables,
 		rootVariables:       variables,
