@@ -663,6 +663,9 @@ func (c *EvaluationContext) Close() error {
 	if c.closeActive {
 		return ErrEvaluationContextCloseReentrant
 	}
+	if c.moduleStaticResetActive {
+		return ErrModuleStaticResetInProgress
+	}
 	if c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return ErrResetDuringExecution
 	}
