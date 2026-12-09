@@ -153,3 +153,37 @@ Commits:
 
 Validation is pending. No local Go toolchain is available here; require
 `gofmt`, `go test ./...`, and `go test -race ./...` on a functioning runner.
+
+
+## Follow-up — source-level setter and member-call transactions
+
+The source-level indexed Property Let/Set path and ordinary class member-call
+path also prepared arguments before the procedure body's lease was acquired.
+In particular, indexed assignment evaluates AST argument expressions and binds
+ByRef storage before entering the setter. A receiver could otherwise begin
+disposal between member resolution and that preparation work.
+
+The following entry points now acquire an outer invocation lease:
+
+- `assignPropertyWithArguments`: covers AST index evaluation, ByRef binding,
+  and the eventual setter/array write.
+- `invokeCall`: covers source-level argument evaluation, Optional binding,
+  and dispatch before the nested `invokeBound` execution lease.
+- `invokePropertyGetDefault`: keeps the owning object alive across the
+  zero-argument Property Get and delegated default-member invocation.
+
+The nested leases are intentional: each lower-level operation remains safe
+when called independently, while the outer lease makes the full higher-level
+transaction indivisible with respect to disposal admission.
+
+Regression test:
+`TestClassMemberBindingRejectsDisposalAdmission` verifies that source member
+binding entry points reject a receiver when disposal has already won admission.
+
+Commits:
+
+- `54607ba16ae0424a3ec94b510d70e5298cfd1247` — lease member binding and default dispatch.
+- `bdd8cfe825518606ebb37140046146ab6b7bba4e` — add disposal-admission regression test.
+
+Validation remains pending; run `gofmt`, `go test ./...`, and
+`go test -race ./...` on a functioning Go runner.
