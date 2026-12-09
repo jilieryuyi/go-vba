@@ -344,7 +344,14 @@ func TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches(t *testing.T) 
 
 	// The first detached batch's callback registers fresh work into the live
 	// queue. The old batch must not overwrite or absorb that new obligation.
-	firstObject := firstValue.Object().(*activationAggregateCleanupObject)
+	objectOf := func(value runtime.Variant) runtime.Object {
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("read cleanup object: %v", err)
+		}
+		return object
+	}
+	firstObject := objectOf(firstValue).(*activationAggregateCleanupObject)
 	firstObject.onClose = func() {
 		ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, ctx.trackLValueCleanup(secondValue))
 	}
@@ -352,8 +359,8 @@ func TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches(t *testing.T) 
 	if err := ctx.Close(); !errors.Is(err, errActivationReleaseTransient) {
 		t.Fatalf("first Close error = %v, want transient first LValue failure", err)
 	}
-	if len(ctx.pendingLValueCleanup) != 2 || ctx.pendingLValueCleanup[0].value.Object() != firstValue.Object() ||
-		ctx.pendingLValueCleanup[1].value.Object() != secondValue.Object() {
+	if len(ctx.pendingLValueCleanup) != 2 || objectOf(ctx.pendingLValueCleanup[0].value) != objectOf(firstValue) ||
+		objectOf(ctx.pendingLValueCleanup[1].value) != objectOf(secondValue) {
 		t.Fatalf("first Close did not preserve retry plus reentrant work: %#v", ctx.pendingLValueCleanup)
 	}
 	if root.closed || ctx.closed {
@@ -368,7 +375,7 @@ func TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches(t *testing.T) 
 	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
 		t.Fatalf("second Close error = %v, want pending reentrant cleanup", err)
 	}
-	if len(ctx.pendingLValueCleanup) != 1 || ctx.pendingLValueCleanup[0].value.Object() != secondValue.Object() {
+	if len(ctx.pendingLValueCleanup) != 1 || objectOf(ctx.pendingLValueCleanup[0].value) != objectOf(secondValue) {
 		t.Fatalf("second Close lost reentrant item: %#v", ctx.pendingLValueCleanup)
 	}
 	if root.closed || ctx.closed {
