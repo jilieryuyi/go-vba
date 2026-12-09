@@ -19465,3 +19465,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The regression forces a panic from a builtin called by `Class_Terminate`, then checks that `ReleaseObject` reports `ErrClassTerminateFailed` with the panic diagnostic, instance-owned resources are nevertheless disposed and unregistered, a subsequent release is idempotent, and the one-shot termination callback is not replayed.
 - Test commit: `9228f7d8e521acd5ee8795247d7863183e4cdd99`.
 - No local test execution is available in this session. The commit has not yet appeared in the push-workflow lookup at the time of this update; the test remains unverified.
+
+
+## 2026-12-09 — Reentrant self-release during Class_Terminate
+
+- Added `TestClassTerminateReentrantReleaseOfSameInstanceIsRejectedWithoutDeadlock` in `internal/interpreter/class_terminate_reentrant_self_release_test.go`.
+- The test exercises the same-instance reentrancy case (distinct from releasing another instance and from concurrent release): while the outer `ReleaseObject` owns the disposal guard, `Class_Terminate` calls back into the host and attempts to release itself again.
+- It asserts the nested release returns `ErrClassInstanceDisposalInProgress`, the remaining terminator statements still execute, the outer disposal completes, and the instance is unregistered.
+- Test commit: `0bfee6f9660279d53c9081a0878de9a6e1d6bcc6`.
+- No local test execution is available in this session; no workflow run or combined status is currently reported for the test commit. This is regression coverage, not a claimed runtime behavior change.
