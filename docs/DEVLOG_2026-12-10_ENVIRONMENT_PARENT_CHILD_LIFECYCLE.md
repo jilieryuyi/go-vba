@@ -73,3 +73,16 @@ Commit `a73c1643654261d94b1eee500a324b52831b4715` adds `internal/runtime/pending
 The test creates a pending rollback handle after an injected initial Release failure, then blocks the next Release callback while a Retry is active. A concurrent Retry must return `ErrObjectReferenceReleaseInProgress` without invoking another Release. Once the active retry succeeds, a later Retry remains idempotent and does not invoke Release again. The test synchronizes with channels and protects its call counter, avoiding timing-based sleeps.
 
 This is test-only coverage; the Runtime implementation was not changed. Local Go tests were not run.
+
+
+## PendingObjectReferenceCleanup status observability
+
+Runtime production change `8c703c8f47180438f6eaf06d4adb8d923234b662` adds `PendingObjectReferenceCleanup.Status()`, returning tracked pending count, retry-in-progress state, and completion state. The handle now tracks the detached in-flight batch separately, so status and `Error()` do not incorrectly report an empty queue while Host Release callbacks are still executing. Panic recovery restores the batch and clears in-flight state; normal completion records only failed values.
+
+Regression assertions were added in commits `30ff6eb757e36bbe1db1fafa8efb8ee83f7d9fa4` and `62eb2b852cfa2decbb7a1dc338415616435ea563`:
+- in-flight cleanup remains counted and is reported as retrying;
+- panic restores a retryable pending state;
+- successful retry reports complete;
+- repeated Retry remains idempotent.
+
+Local Go tests were not run.
