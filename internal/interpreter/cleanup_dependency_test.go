@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
@@ -759,7 +760,7 @@ func TestEnvironmentCleanupTokenRegistrationFailureIsDiagnosed(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
 	ctx.cleanupDependencies.exhausted = true
-	env := NewEnvironment(nil)
+	env := NewEnvironment()
 
 	_, err := ctx.ensureEnvironmentCleanupToken(env, cleanupOwnerEnvironment)
 	if !errors.Is(err, ErrCleanupDependencyIDExhausted) {
