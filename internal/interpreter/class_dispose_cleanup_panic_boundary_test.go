@@ -242,14 +242,14 @@ func TestReleaseObjectCleanupPanicWithHostileFormatterRemainsRetryable(t *testin
 }
 
 type classDisposalMixedFailureState struct {
-	attempts map[string]int
+	attempts  map[string]int
 	errorOnce map[string]error
 	panicOnce map[string]bool
 }
 
 type classDisposalMixedFailureObject struct {
 	state *classDisposalMixedFailureState
-	name string
+	name  string
 }
 
 func (o *classDisposalMixedFailureObject) CloneAutomationObjectReference() (runtime.Object, error) {
@@ -276,7 +276,7 @@ func TestClassDisposalContinuesAcrossEnvironmentErrorAndPanic(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	staticCause := errors.New("Static environment release failed")
 	state := &classDisposalMixedFailureState{
-		attempts: make(map[string]int),
+		attempts:  make(map[string]int),
 		errorOnce: map[string]error{"zStatic": staticCause},
 		panicOnce: map[string]bool{"field": true},
 	}
@@ -285,7 +285,7 @@ func TestClassDisposalContinuesAcrossEnvironmentErrorAndPanic(t *testing.T) {
 		environment := NewEnvironment()
 		if err := environment.Declare("resource", runtime.ObjectValue(&classDisposalMixedFailureObject{
 			state: state,
-			name: name,
+			name:  name,
 		}), false); err != nil {
 			t.Fatalf("declare %s resource: %v", name, err)
 		}
@@ -314,6 +314,12 @@ func TestClassDisposalContinuesAcrossEnvironmentErrorAndPanic(t *testing.T) {
 	}
 	if !errors.Is(firstErr, staticCause) {
 		t.Fatalf("first disposal error = %v, want earlier Static cleanup cause", firstErr)
+	}
+	if !strings.Contains(firstErr.Error(), "release Static locals of MixedEnvironmentDisposalProbe") {
+		t.Fatalf("first disposal error lost Static environment context: %v", firstErr)
+	}
+	if !strings.Contains(firstErr.Error(), "release fields of MixedEnvironmentDisposalProbe") {
+		t.Fatalf("first disposal error lost field environment context: %v", firstErr)
 	}
 	var panicErr *InterpreterCallbackPanicError
 	if !errors.As(firstErr, &panicErr) {
