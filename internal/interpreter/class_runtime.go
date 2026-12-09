@@ -2966,168 +2966,197 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	}()
 
 	result, updated, err, invocationPanicValue, invocationPanicked = invokeHostMemberBodySafely(func() (runtime.Variant, []HostCallArgument, error) {
-	arrayIdentities := make(map[int]string, len(arrayRequests))
-	for _, request := range arrayRequests {
-		for parameterIndex, inputIndex := range positions {
-			if inputIndex != request.inputIndex || parameterIndex >= len(referenceKeyByParameter) { continue }
-			key := referenceKeyByParameter[parameterIndex]
-			if key.kind == hostArgumentStorageByAdapter {
-				arrayIdentities[inputIndex] = key.identity
-			} else {
-				// A sampled empty identity is meaningful: this wrapper uses
-				// positional isolation and must not be probed a second time.
-				arrayIdentities[inputIndex] = ""
-			}
-			break
-		}
-	}
-	arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests, arrayIdentities)
-	if metadataErr != nil { return runtime.Variant{}, updated, metadataErr }
-	arrayMetadataByParameter := make(map[int]runtime.ArrayArgumentMetadata, len(arrayMetadataByInput))
-	for parameterIndex, inputIndex := range positions {
-		if metadata, ok := arrayMetadataByInput[inputIndex]; ok {
-			arrayMetadataByParameter[parameterIndex] = metadata.Clone()
-		}
-	}
-
-	// Snapshot each distinct caller-owned ByRef location once before normal
-	// parameter binding. Legacy references remain independent by argument slot.
-	referenceSnapshots := make([]runtime.Variant, len(parameters))
-	hasReferenceSnapshot := make([]bool, len(parameters))
-	referenceSnapshotByIdentity := make(map[hostArgumentStorageIdentity]runtime.Variant)
-	type classArrayVersionSnapshot struct {
-		reference runtime.VersionedArrayArgumentReference
-		version string
-		metadata runtime.ArrayArgumentMetadata
-	}
-	arrayVersionSnapshots := make(map[hostArgumentStorageIdentity]classArrayVersionSnapshot)
-	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
-		parameter := parameters[parameterIndex]
-		reference := supplied[inputIndex].Reference
-		// An explicit Missing sentinel on an Optional argument represents an
-		// omitted argument, not a caller-owned storage location.
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
-		key := referenceKeyByParameter[parameterIndex]
-		current, exists := referenceSnapshotByIdentity[key]
-		if !exists {
-			var readErr error
-			if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
-				var candidate runtime.VersionedArrayArgumentReference
-				for aliasParameterIndex, aliasInputIndex := range positions {
-					if aliasParameterIndex >= len(referenceKeyByParameter) || referenceKeyByParameter[aliasParameterIndex] != key || aliasInputIndex < 0 || aliasInputIndex >= len(supplied) { continue }
-					if versioned, ok := supplied[aliasInputIndex].Reference.(runtime.VersionedArrayArgumentReference); ok && versioned != nil {
-						candidate = versioned
-						break
-					}
+		arrayIdentities := make(map[int]string, len(arrayRequests))
+		for _, request := range arrayRequests {
+			for parameterIndex, inputIndex := range positions {
+				if inputIndex != request.inputIndex || parameterIndex >= len(referenceKeyByParameter) { continue }
+				key := referenceKeyByParameter[parameterIndex]
+				if key.kind == hostArgumentStorageByAdapter {
+					arrayIdentities[inputIndex] = key.identity
+				} else {
+					// A sampled empty identity is meaningful: this wrapper uses
+					// positional isolation and must not be probed a second time.
+					arrayIdentities[inputIndex] = ""
 				}
-				if candidate != nil {
-					var version string
-					var snapshotMetadata runtime.ArrayArgumentMetadata
-					current, snapshotMetadata, version, readErr = candidate.ReadArrayWithMetadataAndVersion()
-					if readErr == nil && version == "" {
-						readErr = runtime.ErrHostArrayVersionTokenInvalid
-					}
-					if readErr == nil {
-						snapshotMetadata = snapshotMetadata.Clone()
-						if !equalHostArrayMetadata(metadata, snapshotMetadata) {
-							readErr = fmt.Errorf("%w: versioned Host array metadata changed after preflight", ErrUnsupportedArgument)
-						} else if metadataErr := o.context.validateHostArrayArgumentMetadata(parameter, snapshotMetadata); metadataErr != nil {
-							readErr = metadataErr
-						} else if snapshotErr := validateHostArrayReadSnapshot(parameter, current, snapshotMetadata); snapshotErr != nil {
-							readErr = snapshotErr
+				break
+			}
+		}
+		arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests, arrayIdentities)
+		if metadataErr != nil { return runtime.Variant{}, updated, metadataErr }
+		arrayMetadataByParameter := make(map[int]runtime.ArrayArgumentMetadata, len(arrayMetadataByInput))
+		for parameterIndex, inputIndex := range positions {
+			if metadata, ok := arrayMetadataByInput[inputIndex]; ok {
+				arrayMetadataByParameter[parameterIndex] = metadata.Clone()
+			}
+		}
+
+		// Snapshot each distinct caller-owned ByRef location once before normal
+		// parameter binding. Legacy references remain independent by argument slot.
+		referenceSnapshots := make([]runtime.Variant, len(parameters))
+		hasReferenceSnapshot := make([]bool, len(parameters))
+		referenceSnapshotByIdentity := make(map[hostArgumentStorageIdentity]runtime.Variant)
+		type classArrayVersionSnapshot struct {
+			reference runtime.VersionedArrayArgumentReference
+			version string
+			metadata runtime.ArrayArgumentMetadata
+		}
+		arrayVersionSnapshots := make(map[hostArgumentStorageIdentity]classArrayVersionSnapshot)
+		for parameterIndex, inputIndex := range positions {
+			if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
+			parameter := parameters[parameterIndex]
+			reference := supplied[inputIndex].Reference
+			// An explicit Missing sentinel on an Optional argument represents an
+			// omitted argument, not a caller-owned storage location.
+			if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
+			key := referenceKeyByParameter[parameterIndex]
+			current, exists := referenceSnapshotByIdentity[key]
+			if !exists {
+				var readErr error
+				if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
+					var candidate runtime.VersionedArrayArgumentReference
+					for aliasParameterIndex, aliasInputIndex := range positions {
+						if aliasParameterIndex >= len(referenceKeyByParameter) || referenceKeyByParameter[aliasParameterIndex] != key || aliasInputIndex < 0 || aliasInputIndex >= len(supplied) { continue }
+						if versioned, ok := supplied[aliasInputIndex].Reference.(runtime.VersionedArrayArgumentReference); ok && versioned != nil {
+							candidate = versioned
+							break
 						}
 					}
-					if readErr == nil {
-						arrayVersionSnapshots[key] = classArrayVersionSnapshot{reference:candidate, version:version, metadata:snapshotMetadata.Clone()}
+					if candidate != nil {
+						var version string
+						var snapshotMetadata runtime.ArrayArgumentMetadata
+						current, snapshotMetadata, version, readErr = candidate.ReadArrayWithMetadataAndVersion()
+						if readErr == nil && version == "" {
+							readErr = runtime.ErrHostArrayVersionTokenInvalid
+						}
+						if readErr == nil {
+							snapshotMetadata = snapshotMetadata.Clone()
+							if !equalHostArrayMetadata(metadata, snapshotMetadata) {
+								readErr = fmt.Errorf("%w: versioned Host array metadata changed after preflight", ErrUnsupportedArgument)
+							} else if metadataErr := o.context.validateHostArrayArgumentMetadata(parameter, snapshotMetadata); metadataErr != nil {
+								readErr = metadataErr
+							} else if snapshotErr := validateHostArrayReadSnapshot(parameter, current, snapshotMetadata); snapshotErr != nil {
+								readErr = snapshotErr
+							}
+						}
+						if readErr == nil {
+							arrayVersionSnapshots[key] = classArrayVersionSnapshot{reference:candidate, version:version, metadata:snapshotMetadata.Clone()}
+						}
+					} else {
+						current, readErr = reference.Read()
 					}
 				} else {
 					current, readErr = reference.Read()
 				}
-			} else {
-				current, readErr = reference.Read()
+				if readErr != nil { return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr) }
+				referenceSnapshotByIdentity[key] = current.Clone()
 			}
-			if readErr != nil { return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr) }
-			referenceSnapshotByIdentity[key] = current.Clone()
-		}
-		if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
-			if snapshotErr := validateHostArrayReadSnapshot(parameter, current, metadata); snapshotErr != nil {
-				return runtime.Variant{}, updated, snapshotErr
-			}
-			if arraySnapshot, versioned := arrayVersionSnapshots[key]; versioned && arraySnapshot.reference != nil {
-				// The versioned read is the authoritative value/metadata pair;
-				// ensure this parameter declaration also accepts that snapshot.
-				if metadataErr := o.context.validateHostArrayArgumentMetadata(parameter, arraySnapshot.metadata); metadataErr != nil {
-					return runtime.Variant{}, updated, metadataErr
+			if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
+				if snapshotErr := validateHostArrayReadSnapshot(parameter, current, metadata); snapshotErr != nil {
+					return runtime.Variant{}, updated, snapshotErr
+				}
+				if arraySnapshot, versioned := arrayVersionSnapshots[key]; versioned && arraySnapshot.reference != nil {
+					// The versioned read is the authoritative value/metadata pair;
+					// ensure this parameter declaration also accepts that snapshot.
+					if metadataErr := o.context.validateHostArrayArgumentMetadata(parameter, arraySnapshot.metadata); metadataErr != nil {
+						return runtime.Variant{}, updated, metadataErr
+					}
 				}
 			}
+			referenceSnapshots[parameterIndex] = current.Clone()
+			hasReferenceSnapshot[parameterIndex] = true
+			values[parameterIndex] = current.Clone()
 		}
-		referenceSnapshots[parameterIndex] = current.Clone()
-		hasReferenceSnapshot[parameterIndex] = true
-		values[parameterIndex] = current.Clone()
-	}
-	values = append(values, extras...)
-	bound, _, err := o.bindHostMemberArguments(procedure, values)
-	if err != nil {
-		return runtime.Variant{}, updated, err
-	}
-	// Stage each distinct caller-owned location once. Parameters carrying the
-	// same explicit identity receive separate typed cells backed by one shared
-	// staged value, so writes through one alias are immediately visible to the
-	// others while each parameter retains its own declaration constraints.
-	type stagedReferenceGroup struct {
-		inputIndex    int
-		reference     runtime.ArgumentReference
-		original      runtime.Variant
-		value         runtime.Variant
-		cells         []*variable
-		recoveryLease runtime.ArgumentReferenceRecoveryLease
-		arrayVersioned runtime.VersionedArrayArgumentReference
-		arrayVersion string
-		arrayMetadata runtime.ArrayArgumentMetadata
-		originalArrayMetadata runtime.ArrayArgumentMetadata
-	}
-	stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
-	stagedWrites := make([]*stagedReferenceGroup, 0)
-	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
-			continue
+		values = append(values, extras...)
+		bound, _, err := o.bindHostMemberArguments(procedure, values)
+		if err != nil {
+			return runtime.Variant{}, updated, err
 		}
-		parameter := parameters[parameterIndex]
-		reference := supplied[inputIndex].Reference
-		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || !hasReferenceSnapshot[parameterIndex] {
-			continue
+		// Stage each distinct caller-owned location once. Parameters carrying the
+		// same explicit identity receive separate typed cells backed by one shared
+		// staged value, so writes through one alias are immediately visible to the
+		// others while each parameter retains its own declaration constraints.
+		type stagedReferenceGroup struct {
+			inputIndex    int
+			reference     runtime.ArgumentReference
+			original      runtime.Variant
+			value         runtime.Variant
+			cells         []*variable
+			recoveryLease runtime.ArgumentReferenceRecoveryLease
+			arrayVersioned runtime.VersionedArrayArgumentReference
+			arrayVersion string
+			arrayMetadata runtime.ArrayArgumentMetadata
+			originalArrayMetadata runtime.ArrayArgumentMetadata
 		}
-		key := referenceKeyByParameter[parameterIndex]
-		group := stagedByIdentity[key]
-		if group == nil {
-			group = &stagedReferenceGroup{
-				inputIndex: inputIndex,
-				reference:  reference,
-				original:   referenceSnapshots[parameterIndex].Clone(),
-				value:      referenceSnapshots[parameterIndex].Clone(),
+		stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
+		stagedWrites := make([]*stagedReferenceGroup, 0)
+		for parameterIndex, inputIndex := range positions {
+			if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
+				continue
 			}
-			if arraySnapshot, ok := arrayVersionSnapshots[key]; ok {
-				group.arrayVersioned = arraySnapshot.reference
-				group.arrayVersion = arraySnapshot.version
-				group.arrayMetadata = arraySnapshot.metadata.Clone()
-				group.originalArrayMetadata = arraySnapshot.metadata.Clone()
-				group.reference = arraySnapshot.reference
-			} else if metadata, ok := arrayMetadataByParameter[parameterIndex]; ok {
-				group.arrayMetadata = metadata.Clone()
-				group.originalArrayMetadata = metadata.Clone()
+			parameter := parameters[parameterIndex]
+			reference := supplied[inputIndex].Reference
+			if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || !hasReferenceSnapshot[parameterIndex] {
+				continue
 			}
-			stagedByIdentity[key] = group
-			stagedWrites = append(stagedWrites, group)
-		}
-		snapshot := referenceSnapshots[parameterIndex].Clone()
-		if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
-			boundArgument, bindErr := o.hostMemberArgumentWithArrayMetadata(parameter, snapshot, reference, &snapshot, &metadata)
-			if bindErr != nil { return runtime.Variant{}, updated, bindErr }
+			key := referenceKeyByParameter[parameterIndex]
+			group := stagedByIdentity[key]
+			if group == nil {
+				group = &stagedReferenceGroup{
+					inputIndex: inputIndex,
+					reference:  reference,
+					original:   referenceSnapshots[parameterIndex].Clone(),
+					value:      referenceSnapshots[parameterIndex].Clone(),
+				}
+				if arraySnapshot, ok := arrayVersionSnapshots[key]; ok {
+					group.arrayVersioned = arraySnapshot.reference
+					group.arrayVersion = arraySnapshot.version
+					group.arrayMetadata = arraySnapshot.metadata.Clone()
+					group.originalArrayMetadata = arraySnapshot.metadata.Clone()
+					group.reference = arraySnapshot.reference
+				} else if metadata, ok := arrayMetadataByParameter[parameterIndex]; ok {
+					group.arrayMetadata = metadata.Clone()
+					group.originalArrayMetadata = metadata.Clone()
+				}
+				stagedByIdentity[key] = group
+				stagedWrites = append(stagedWrites, group)
+			}
+			snapshot := referenceSnapshots[parameterIndex].Clone()
+			if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
+				boundArgument, bindErr := o.hostMemberArgumentWithArrayMetadata(parameter, snapshot, reference, &snapshot, &metadata)
+				if bindErr != nil { return runtime.Variant{}, updated, bindErr }
+				cell := boundArgument.cell
+				group.cells = append(group.cells, cell)
+				if group.recoveryLease == nil {
+					if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil { group.recoveryLease = lease }
+				}
+				cell.publishStagedAliasSnapshot(group.value, false)
+				cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
+				cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
+					group.value = value.Clone()
+					for _, aliasCell := range group.cells {
+						if aliasCell == cell {
+							continue // assignValue already owns this cell's access lock.
+						}
+						if err := aliasCell.publishStagedAliasSnapshot(group.value, true); err != nil {
+							return err
+						}
+					}
+					return nil
+				}
+				bound[parameterIndex] = boundArgument
+				continue
+			}
+			boundArgument, bindErr := o.hostMemberArgumentWithReferenceSnapshot(parameter, snapshot, reference, &snapshot)
+			if bindErr != nil {
+				return runtime.Variant{}, updated, bindErr
+			}
 			cell := boundArgument.cell
 			group.cells = append(group.cells, cell)
+			// Lease capability may be exposed by any wrapper for this shared identity.
 			if group.recoveryLease == nil {
-				if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil { group.recoveryLease = lease }
+				if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil {
+					group.recoveryLease = lease
+				}
 			}
 			cell.publishStagedAliasSnapshot(group.value, false)
 			cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
@@ -3137,6 +3166,8 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					if aliasCell == cell {
 						continue // assignValue already owns this cell's access lock.
 					}
+					// Other aliases need their own revision advanced as their
+					// observable staged snapshot changes.
 					if err := aliasCell.publishStagedAliasSnapshot(group.value, true); err != nil {
 						return err
 					}
@@ -3144,178 +3175,147 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				return nil
 			}
 			bound[parameterIndex] = boundArgument
-			continue
 		}
-		boundArgument, bindErr := o.hostMemberArgumentWithReferenceSnapshot(parameter, snapshot, reference, &snapshot)
-		if bindErr != nil {
-			return runtime.Variant{}, updated, bindErr
+		result, err = o.invokeBound(procedure, bound)
+		if err != nil {
+			return result, updated, err
 		}
-		cell := boundArgument.cell
-		group.cells = append(group.cells, cell)
-		// Lease capability may be exposed by any wrapper for this shared identity.
-		if group.recoveryLease == nil {
-			if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil {
-				group.recoveryLease = lease
-			}
-		}
-		cell.publishStagedAliasSnapshot(group.value, false)
-		cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
-		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
-			group.value = value.Clone()
-			for _, aliasCell := range group.cells {
-				if aliasCell == cell {
-					continue // assignValue already owns this cell's access lock.
-				}
-				// Other aliases need their own revision advanced as their
-				// observable staged snapshot changes.
-				if err := aliasCell.publishStagedAliasSnapshot(group.value, true); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-		bound[parameterIndex] = boundArgument
-	}
-	result, err = o.invokeBound(procedure, bound)
-	if err != nil {
-		return result, updated, err
-	}
-	// Commit once per distinct host location. If a write fails, restore
-	// previously committed locations on a best-effort basis.
-	for i, group := range stagedWrites {
-		var writeErr error
-		if group.arrayVersioned != nil {
-			metadata := group.arrayMetadata.Clone()
-			bounds, boundsErr := group.value.ArrayBounds()
-			if boundsErr != nil {
-				writeErr = boundsErr
-			} else {
-				metadata.Bounds = append([]runtime.ArrayBound(nil), bounds...)
-				if metadataErr := metadata.Validate(); metadataErr != nil {
-					writeErr = metadataErr
-				} else {
-					var nextVersion string
-					writeErr = callHostAdapterWrite("CompareAndWriteArray", func() error {
-						var err error
-						nextVersion, err = group.arrayVersioned.CompareAndWriteArray(group.arrayVersion, group.value.Clone(), metadata.Clone())
-						return err
-					})
-					if writeErr == nil && nextVersion == "" {
-						writeErr = runtime.ErrHostArrayVersionTokenInvalid
-					}
-					if writeErr == nil {
-						group.arrayVersion = nextVersion
-						group.arrayMetadata = metadata.Clone()
-					}
-				}
-			}
-		} else {
-			writeErr = group.reference.Write(group.value.Clone())
-		}
-		if writeErr != nil {
-			rollbackErrors := make([]error, 0)
-			pending := make([]*hostByRefRecovery, 0)
-			lastRollback := i
+		// Commit once per distinct host location. If a write fails, restore
+		// previously committed locations on a best-effort basis.
+		for i, group := range stagedWrites {
+			var writeErr error
 			if group.arrayVersioned != nil {
-				// CompareAndWriteArray is failure-atomic. A failed CAS must
-				// never be followed by a blind Write or a CAS using a stale
-				// token against the conflicting location.
-				lastRollback--
-				var adapterPanic *HostArgumentAdapterPanicError
-				if errors.Is(writeErr, runtime.ErrHostArrayVersionTokenInvalid) || errors.As(writeErr, &adapterPanic) {
-					rollbackErrors = append(rollbackErrors, fmt.Errorf("cannot safely compensate versioned array argument %d after an unknown commit outcome: %w", group.inputIndex+1, writeErr))
-				}
-			}
-			for j := lastRollback; j >= 0; j-- {
-				target := stagedWrites[j]
-				var restoreErr error
-				if target.arrayVersioned != nil {
-					var nextVersion string
-					restoreErr = callHostAdapterWrite("CompareAndWriteArray rollback", func() error {
-						var err error
-						nextVersion, err = target.arrayVersioned.CompareAndWriteArray(target.arrayVersion, target.original.Clone(), target.originalArrayMetadata.Clone())
-						return err
-					})
-					if restoreErr == nil && nextVersion == "" { restoreErr = runtime.ErrHostArrayVersionTokenInvalid }
-					if restoreErr == nil { target.arrayVersion = nextVersion }
+				metadata := group.arrayMetadata.Clone()
+				bounds, boundsErr := group.value.ArrayBounds()
+				if boundsErr != nil {
+					writeErr = boundsErr
 				} else {
-					restoreErr = target.reference.Write(target.original.Clone())
+					metadata.Bounds = append([]runtime.ArrayBound(nil), bounds...)
+					if metadataErr := metadata.Validate(); metadataErr != nil {
+						writeErr = metadataErr
+					} else {
+						var nextVersion string
+						writeErr = callHostAdapterWrite("CompareAndWriteArray", func() error {
+							var err error
+							nextVersion, err = group.arrayVersioned.CompareAndWriteArray(group.arrayVersion, group.value.Clone(), metadata.Clone())
+							return err
+						})
+						if writeErr == nil && nextVersion == "" {
+							writeErr = runtime.ErrHostArrayVersionTokenInvalid
+						}
+						if writeErr == nil {
+							group.arrayVersion = nextVersion
+							group.arrayMetadata = metadata.Clone()
+						}
+					}
 				}
-				if restoreErr != nil {
-					rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", target.inputIndex+1, restoreErr))
+			} else {
+				writeErr = group.reference.Write(group.value.Clone())
+			}
+			if writeErr != nil {
+				rollbackErrors := make([]error, 0)
+				pending := make([]*hostByRefRecovery, 0)
+				lastRollback := i
+				if group.arrayVersioned != nil {
+					// CompareAndWriteArray is failure-atomic. A failed CAS must
+					// never be followed by a blind Write or a CAS using a stale
+					// token against the conflicting location.
+					lastRollback--
+					var adapterPanic *HostArgumentAdapterPanicError
+					if errors.Is(writeErr, runtime.ErrHostArrayVersionTokenInvalid) || errors.As(writeErr, &adapterPanic) {
+						rollbackErrors = append(rollbackErrors, fmt.Errorf("cannot safely compensate versioned array argument %d after an unknown commit outcome: %w", group.inputIndex+1, writeErr))
+					}
+				}
+				for j := lastRollback; j >= 0; j-- {
+					target := stagedWrites[j]
+					var restoreErr error
 					if target.arrayVersioned != nil {
-						// The generic recovery queue only stores scalar values
-						// and cannot safely restore array declaration metadata.
-						continue
+						var nextVersion string
+						restoreErr = callHostAdapterWrite("CompareAndWriteArray rollback", func() error {
+							var err error
+							nextVersion, err = target.arrayVersioned.CompareAndWriteArray(target.arrayVersion, target.original.Clone(), target.originalArrayMetadata.Clone())
+							return err
+						})
+						if restoreErr == nil && nextVersion == "" { restoreErr = runtime.ErrHostArrayVersionTokenInvalid }
+						if restoreErr == nil { target.arrayVersion = nextVersion }
+					} else {
+						restoreErr = target.reference.Write(target.original.Clone())
 					}
-					item := &hostByRefRecovery{
-						argumentIndex: target.inputIndex+1,
-						reference: target.reference,
-						original: target.original.Clone(),
-						lastError: restoreErr.Error(),
-						attempts: 1,
-						failureKind: HostByRefCompensationFailureWriteError,
-					}
-					if target.recoveryLease != nil {
-						item.recoveryLease = target.recoveryLease
-						release, leaseErr := acquireHostByRefRecoveryLease(target.recoveryLease)
-						if leaseErr == nil && release == nil { leaseErr = errors.New("adapter returned nil recovery lease release function") }
-						// An adapter may return both a cleanup callback and an error
-						// when acquisition partially succeeds. Retain the callback so
-						// the recovery task can finish under that lease and release it.
-						if release != nil {
-							item.recoveryLeaseRelease = release
-							item.recoveryLeaseAcquired = leaseErr == nil
+					if restoreErr != nil {
+						rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", target.inputIndex+1, restoreErr))
+						if target.arrayVersioned != nil {
+							// The generic recovery queue only stores scalar values
+							// and cannot safely restore array declaration metadata.
+							continue
 						}
-						if leaseErr != nil {
-							item.failureKind = HostByRefCompensationFailureAcquireError
-							item.lastError = leaseErr.Error()
-							rollbackErrors = append(rollbackErrors, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", target.inputIndex+1, leaseErr))
+						item := &hostByRefRecovery{
+							argumentIndex: target.inputIndex+1,
+							reference: target.reference,
+							original: target.original.Clone(),
+							lastError: restoreErr.Error(),
+							attempts: 1,
+							failureKind: HostByRefCompensationFailureWriteError,
+						}
+						if target.recoveryLease != nil {
+							item.recoveryLease = target.recoveryLease
+							release, leaseErr := acquireHostByRefRecoveryLease(target.recoveryLease)
+							if leaseErr == nil && release == nil { leaseErr = errors.New("adapter returned nil recovery lease release function") }
+							// An adapter may return both a cleanup callback and an error
+							// when acquisition partially succeeds. Retain the callback so
+							// the recovery task can finish under that lease and release it.
+							if release != nil {
+								item.recoveryLeaseRelease = release
+								item.recoveryLeaseAcquired = leaseErr == nil
+							}
+							if leaseErr != nil {
+								item.failureKind = HostByRefCompensationFailureAcquireError
+								item.lastError = leaseErr.Error()
+								rollbackErrors = append(rollbackErrors, fmt.Errorf("acquire ByRef recovery lease for argument %d: %w", target.inputIndex+1, leaseErr))
+							}
+						}
+						pending = append(pending, item)
+					}
+				}
+				if len(pending) > 0 {
+					o.byRefRecoveryMu.Lock()
+					for _, item := range pending {
+						if item == nil { continue }
+						item.id = o.nextHostByRefRecoveryIDLocked()
+						item.status = HostByRefCompensationPending
+						if item.id == 0 {
+							// Preserve the recovery callback even when diagnostic task IDs
+							// are exhausted. Bulk retry remains available; ID zero is not
+							// accepted by RetryHostByRefCompensationTask.
+							rollbackErrors = append(rollbackErrors, ErrHostByRefCompensationIDExhausted)
 						}
 					}
-					pending = append(pending, item)
-				}
-			}
-			if len(pending) > 0 {
-				o.byRefRecoveryMu.Lock()
-				for _, item := range pending {
-					if item == nil { continue }
-					item.id = o.nextHostByRefRecoveryIDLocked()
-					item.status = HostByRefCompensationPending
-					if item.id == 0 {
-						// Preserve the recovery callback even when diagnostic task IDs
-						// are exhausted. Bulk retry remains available; ID zero is not
-						// accepted by RetryHostByRefCompensationTask.
-						rollbackErrors = append(rollbackErrors, ErrHostByRefCompensationIDExhausted)
+					o.pendingByRefRecovery = append(o.pendingByRefRecovery, pending...)
+					pendingCount := len(o.pendingByRefRecovery)
+					o.byRefRecoveryMu.Unlock()
+					return result, updated, &HostByRefWritebackError{
+						ArgumentIndex: group.inputIndex+1,
+						CommitError: writeErr,
+						CompensationErrors: rollbackErrors,
+						PendingCompensations: pendingCount,
 					}
 				}
-				o.pendingByRefRecovery = append(o.pendingByRefRecovery, pending...)
-				pendingCount := len(o.pendingByRefRecovery)
-				o.byRefRecoveryMu.Unlock()
-				return result, updated, &HostByRefWritebackError{
-					ArgumentIndex: group.inputIndex+1,
-					CommitError: writeErr,
-					CompensationErrors: rollbackErrors,
-					PendingCompensations: pendingCount,
-				}
+				return result, updated, fmt.Errorf("write ByRef argument %d: %w", group.inputIndex+1, writeErr)
 			}
-			return result, updated, fmt.Errorf("write ByRef argument %d: %w", group.inputIndex+1, writeErr)
 		}
-	}
-	hostWritesCommitted = true
-	// Publish the final parameter snapshots to the adapter in the original
-	// argument order. Aliased parameters intentionally expose the same value.
-	for parameterIndex, inputIndex := range positions {
-		if inputIndex < 0 || parameterIndex >= len(bound) {
-			continue
+		hostWritesCommitted = true
+		// Publish the final parameter snapshots to the adapter in the original
+		// argument order. Aliased parameters intentionally expose the same value.
+		for parameterIndex, inputIndex := range positions {
+			if inputIndex < 0 || parameterIndex >= len(bound) {
+				continue
+			}
+			if bound[parameterIndex].cell != nil {
+				updated[inputIndex].Value = bound[parameterIndex].cell.value.Clone()
+			} else {
+				updated[inputIndex].Value = bound[parameterIndex].value.Clone()
+			}
 		}
-		if bound[parameterIndex].cell != nil {
-			updated[inputIndex].Value = bound[parameterIndex].cell.value.Clone()
-		} else {
-			updated[inputIndex].Value = bound[parameterIndex].value.Clone()
-		}
-	}
-	return result, updated, nil
+		return result, updated, nil
 	})
 	return result, updated, err
 }
