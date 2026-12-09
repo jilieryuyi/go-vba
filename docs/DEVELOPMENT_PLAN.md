@@ -7728,3 +7728,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Cover Class_Initialize panic containment when the panic payload String method panics.
 - [x] Cover Class_Terminate panic containment under the same hostile payload.
 - [ ] Run focused lifecycle tests, full Go 1.23 suite, race detector, vet, and Windows Automation with downloadable logs.
+
+
+## 2026-12-09 — Host adapter panic in constructor
+
+- [x] Exercise a registered Host object factory from a real VBA Class_Initialize body.
+- [x] Assert adapter panic is converted to ErrClassInitializeFailed and its diagnostic is preserved.
+- [x] Assert failed construction rolls back the registered class instance without invoking the factory more than once.
+- [ ] Verify focused and full Go 1.23 tests, race detector, vet, and Windows Automation on a runner with accessible logs.
