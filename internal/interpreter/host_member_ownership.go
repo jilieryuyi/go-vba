@@ -170,9 +170,29 @@ func (c *EvaluationContext) cloneEnvironmentOwnedObjectReferences(value runtime.
 }
 
 func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Variant) ([]runtime.Variant, error) {
+	owner := c.Variables
+	if owner != nil {
+		// Keep the Environment alive from the first owner-aware AddRef through
+		// publication of the matching cleanup records. Close uses TryLock, so a
+		// Host callback that re-enters Close is rejected instead of completing
+		// teardown in the clone/registration gap.
+		owner.dispatchMu.RLock()
+		if owner.closed || owner.closing {
+			owner.dispatchMu.RUnlock()
+			return nil, ErrEnvironmentClosing
+		}
+		defer owner.dispatchMu.RUnlock()
+	}
+
 	owned := make([]runtime.Variant, 0, len(values))
 	for i, value := range values {
-		clone, err := c.cloneEnvironmentOwnedObjectReferences(value)
+		var clone runtime.Variant
+		var err error
+		if owner != nil {
+			clone, err = c.cloneEnvironmentOwnedObjectReferences(value)
+		} else {
+			clone, err = c.cloneOwnedObjectReferences(value)
+		}
 		if err != nil {
 			return nil, errors.Join(
 				fmt.Errorf("retain l-value argument %d: %w", i+1, err),
@@ -181,11 +201,11 @@ func (c *EvaluationContext) retainLValueVariantSnapshots(values []runtime.Varian
 		}
 		owned = append(owned, clone)
 	}
-	if c.Variables != nil && !c.Variables.closed && !c.Variables.closing {
+	if owner != nil {
 		if c.cleanupDependencies == nil {
 			c.cleanupDependencies = NewCleanupDependencyRegistry()
 		}
-		if err := c.Variables.retainLValueSnapshots(owned, c.cleanupDependencies); err != nil {
+		if err := owner.retainLValueSnapshotsUnderDispatchLease(owned, c.cleanupDependencies); err != nil {
 			return nil, errors.Join(
 				fmt.Errorf("register persistent l-value snapshots with Environment: %w", err),
 				c.closeTemporaryVariants(owned),
