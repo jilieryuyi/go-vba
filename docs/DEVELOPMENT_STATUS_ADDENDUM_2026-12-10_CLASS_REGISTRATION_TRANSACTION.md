@@ -68,3 +68,12 @@ This change protects the registry map access; it does not hold the registry mute
 
 
 Cross-project Implements resolution uses a non-blocking target-registry acquisition. The caller already owns its own context's registration lock; waiting on a second context could deadlock when two projects register cross-referencing classes concurrently. If the target registry is busy, registration now returns a retryable validation error instead of waiting or reading an unprotected map. Ordinary referenced-class lookups, which do not already own another context's registration lock, continue to use a short blocking lock around the map read.
+
+
+## Referenced interface validation before constructor execution
+
+`NewReferencedClassInterface` now resolves and validates that the requested interface is registered and publicly exposed before constructing the implementation object. Previously, an invalid or hidden interface request could run the implementation's `Class_Initialize` and only then fail interface validation. The order is now: acquire target operation lease, read/validate the interface definition under the registry mutex, construct the class, verify implementation compatibility, then create the interface view. The registry mutex is released before construction and user code.
+
+The regression `TestNewReferencedClassInterfaceRejectsUnimplementedOrHiddenContract` now gives the implementation a `Class_Initialize` procedure that raises an error. The expected access-denied result proves the invalid interface request is rejected before constructor code runs. The concurrent referenced-class lookup test also disposes its final successful instance explicitly.
+
+Validation is still pending; the recent Actions jobs have failed before runner allocation (`runner_id=0`, zero steps), so no Go test result is available.
