@@ -230,3 +230,89 @@ func TestContextCloseDrainsStaticScopesRegisteredByClassTerminateAndRetainsReent
 		t.Fatalf("final teardown state: module parent=%v context=%v, want true/true", moduleVariables.closed, ctx.closed)
 	}
 }
+
+
+func TestContextCloseRetainsClassWhenTerminateEnqueuesByRefRecovery(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var instance *classInstance
+	reference := &disposeRecoveryProbeReference{value: runtime.Long(99)}
+	var terminateCalls int
+	if err := ctx.RegisterBuiltinFunction("EnqueueContextCloseByRefRecovery", func([]runtime.Variant) (runtime.Variant, error) {
+		terminateCalls++
+		instance.byRefRecoveryMu.Lock()
+		id := instance.nextHostByRefRecoveryIDLocked()
+		instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, &hostByRefRecovery{
+			id: id, argumentIndex: 0, reference: reference,
+			original: runtime.Long(17), status: HostByRefCompensationPending,
+		})
+		instance.byRefRecoveryMu.Unlock()
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register recovery publisher: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ContextCloseTerminateRecovery",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+			Kind: ast.SubProcedure,
+			Name: "Class_Terminate",
+			Body: parseStatementsForContext("EnqueueContextCloseByRefRecovery()"),
+		}},
+	}); err != nil {
+		t.Fatalf("register class module: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New ContextCloseTerminateRecovery")); err != nil {
+		t.Fatalf("construct class: %v", err)
+	}
+	instances := ctx.snapshotClassInstances()
+	if len(instances) != 1 {
+		t.Fatalf("registered class instances before Close = %d, want 1", len(instances))
+	}
+	instance = instances[0]
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, ErrClassInstanceByRefRecoveryPending) ||
+		!errors.Is(firstErr, ErrClassInstanceCleanupPending) {
+		t.Fatalf("first Context.Close error = %v, want ByRef pending and instance cleanup pending", firstErr)
+	}
+	if ctx.closed || !ctx.closing {
+		t.Fatalf("after first Close: closed=%v closing=%v, want false/true", ctx.closed, ctx.closing)
+	}
+	if instance.disposed || ctx.classInstanceCount() != 1 {
+		t.Fatalf("instance ownership after first Close: disposed=%v registered=%d, want false/1", instance.disposed, ctx.classInstanceCount())
+	}
+	if instance.PendingHostByRefCompensations() != 1 || terminateCalls != 1 {
+		t.Fatalf("after first Close: recovery=%d terminate=%d, want 1/1",
+			instance.PendingHostByRefCompensations(), terminateCalls)
+	}
+	if ctx.Variables == nil || ctx.rootVariables == nil {
+		t.Fatal("Context.Close released dependent variable environments while ByRef recovery remained")
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("context-level ByRef recovery retry: %v", err)
+	}
+	if got, _ := reference.value.Int64(); got != 17 {
+		t.Fatalf("Host value after context-level recovery = %d, want 17", got)
+	}
+	stats := ctx.HostByRefRecoveryStats()
+	if stats.RegisteredInstances != 1 || stats.Queue.Total != 0 {
+		t.Fatalf("context recovery stats after retry = %+v, want one registered instance and empty queue", stats)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Context.Close after recovery: %v", err)
+	}
+	if !ctx.closed || ctx.closing {
+		t.Fatalf("final context state: closed=%v closing=%v, want true/false", ctx.closed, ctx.closing)
+	}
+	if ctx.classInstanceCount() != 0 || !instance.disposed {
+		t.Fatalf("final class state: registered=%d disposed=%v, want 0/true", ctx.classInstanceCount(), instance.disposed)
+	}
+	if terminateCalls != 1 {
+		t.Fatalf("Class_Terminate replayed across Close retry: %d calls, want exactly 1", terminateCalls)
+	}
+	if reference.attempts != 1 {
+		t.Fatalf("Host restore attempts = %d, want exactly 1", reference.attempts)
+	}
+}
