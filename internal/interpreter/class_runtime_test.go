@@ -3989,7 +3989,7 @@ func TestOptionalClassArgumentBindingRejectsDisposalAdmission(t *testing.T) {
 
 func TestEnvironmentLocalCellDoesNotResolveLexicalParent(t *testing.T) {
 	parent := NewEnvironment()
-	if err := parent.Declare("inherited", runtime.Int32(7), false); err != nil {
+	if err := parent.Declare("inherited", runtime.Long(7), false); err != nil {
 		t.Fatal(err)
 	}
 	child, err := NewChildEnvironmentChecked(parent)
