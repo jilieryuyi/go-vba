@@ -1097,3 +1097,25 @@ func TestCleanupDependencyRegistryValidateDetectsOwnerIndexDrift(t *testing.T) {
 		t.Fatalf("Validate error = %v, want ErrCleanupDependencyInvariant", err)
 	}
 }
+
+
+func TestEvaluationContextCleanupDiagnosticsExposesDependencyRegistryInvariantFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	registry := NewCleanupDependencyRegistry()
+	if _, err := registry.Register("owner:valid"); err != nil {
+		t.Fatal(err)
+	}
+	registry.mu.Lock()
+	delete(registry.pendingByOwner, "owner:valid")
+	registry.pendingByOwner["owner:stale"] = 1
+	registry.mu.Unlock()
+	ctx.cleanupDependencies = registry
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if !errors.Is(diagnostics.DependencyInvariantError, ErrCleanupDependencyInvariant) {
+		t.Fatalf("DependencyInvariantError = %v, want ErrCleanupDependencyInvariant", diagnostics.DependencyInvariantError)
+	}
+	if len(diagnostics.PendingDependencies) != 1 || diagnostics.PendingDependencies[0].Owner != "owner:valid" {
+		t.Fatalf("pending dependency snapshot = %#v, want intact token ledger", diagnostics.PendingDependencies)
+	}
+}
