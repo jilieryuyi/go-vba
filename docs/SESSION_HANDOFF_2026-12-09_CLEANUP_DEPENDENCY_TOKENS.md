@@ -99,3 +99,23 @@ Snapshots are detached and sorted by stable token ID. The focused regression pro
 New coverage also includes concurrent registration (256 registrations over four owners) and concurrent completion. These additions are committed but remain unverified by a Go runner.
 
 Next, build an explicit queue-to-token audit for every `pending*` cleanup slice and map-backed obligation. Where a queue currently stores only a callback or Environment pointer, decide whether its token should travel in the queue entry itself or be held in a parallel identity map. Migrate one owner family at a time, preserving existing retry order and phase barriers.
+
+
+### Queue-token identity audit — 2026-12-10
+
+The first queue-to-token audit is now exposed through `CleanupDiagnostics`:
+
+- `QueueTokenMismatches` reports missing tokens, tokens absent from the active context registry, owner/queue disagreement, and duplicate attachment across queue entries.
+- Queue identity validation compares registry identity as well as token ID. This matters because token IDs are only unique within one registry; two contexts can both legitimately issue token ID 1.
+- `TestCleanupDiagnosticsDetectsSwappedQueueTokenOwnership` keeps aggregate queue counts balanced while swapping Host Lease and Enumerator tokens, proving the identity audit catches a defect that count-only checks miss.
+- `TestCleanupDiagnosticsRejectsForeignRegistryTokenWithCollidingID` creates same-ID, same-owner tokens in separate registries and verifies that the foreign token is rejected.
+
+Validation note: the GitHub Actions run for commit `ea9719ff75c9a1d01e680ad3b16c9571cb99aac7` completed with failure for both Linux and Windows jobs, but GitHub returned no step summaries and no downloadable logs/artifacts. Treat that run as non-diagnostic; it does not establish whether the source or runner failed. Later commits have not yet produced a retrievable workflow result. Do not claim the new tests pass until a usable runner result is available.
+
+Next batch:
+
+1. Add negative tests for missing tokens and duplicate queue attachment.
+2. Audit Environment-owned retry tokens and Module Static cleanup ownership, which are not represented by the ordinary `pending*` queue mapping.
+3. Make the diagnostics report queue-to-token mismatches deterministically (stable queue order and entry order).
+4. Add a compact invariant assertion helper for tests so every teardown regression can verify no queue/token mismatch remains after convergence.
+5. Keep conservative teardown barriers until those owner families have positive, negative, reentrant, failure, and retry coverage.
