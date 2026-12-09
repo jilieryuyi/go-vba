@@ -1,3 +1,10 @@
+## 2026-12-10 — Deterministic owner-admission rollback race
+
+- Added a channel-synchronized regression that pauses `RetainObjectReferenceFor` after admission begins, closes the owner token, then allows the callback to return its acquired lease.
+- The clone must reject registration with `ErrObjectReferenceOwnerClosed`, release the late lease exactly once, and leave the closed token with zero active leases.
+- This test exercises the actual interleaving rather than relying on a callback that merely returns a lease after observing a closed token.
+- Validation remains pending: no local Go execution is available in this workflow; prior Actions jobs returned unavailable step/log metadata, so no passing test claim is made.
+
 ## 2026-12-10 — Owner-token admission rollback test / CI
 
 - Added regression coverage for the race where the object callback returns a lease after owner admission has closed; rejected registration must roll back the lease.
