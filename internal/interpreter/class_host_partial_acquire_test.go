@@ -15,7 +15,6 @@ var (
 type classHostPartialAcquireLeaseReference struct {
 	identity       string
 	value          runtime.Variant
-	context        *EvaluationContext
 	closeErr       error
 	onAcquire      func()
 	acquireErr     error
@@ -85,8 +84,6 @@ func TestClassHostPartialLeaseAcquisitionRollbackTransfersToContextClose(t *test
 	}
 	// Keep the re-entrant Close result on the reference whose acquisition
 	// callback initiates it, without changing the public Host reference API.
-	first.context = ctx
-	partial.context = ctx
 
 	_, _, invokeErr := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
 		{Name: "first", Value: runtime.Empty(), Reference: first},
