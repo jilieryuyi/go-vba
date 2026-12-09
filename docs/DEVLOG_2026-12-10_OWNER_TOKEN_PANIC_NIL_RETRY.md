@@ -28,3 +28,12 @@ No local Go test, race, vet, or gofmt execution is claimed. The regression is co
 ## Next
 
 Continue reviewing token-aware ownership forwarding through interface projections and legacy fallback behavior. In particular, make the distinction explicit between a Host-native token-aware lease and the compatibility clone/no-op path, without silently changing legacy ownership semantics.
+
+
+## Follow-up: projected interface ownership forwarding
+
+Added two interpreter regressions:
+- A token-aware Host behind an external interface projection receives the exact Environment/owner token, and the generic runtime wrapper accounts for and drains the returned lease.
+- A legacy Host that only implements `RetainObjectReference` still follows the compatibility path, while the receiving token tracks the returned lease at the runtime boundary.
+
+This confirms that token forwarding is an optional Host extension, while owner-token accounting remains the responsibility of the runtime's generic clone path. No legacy Host API change is required.
