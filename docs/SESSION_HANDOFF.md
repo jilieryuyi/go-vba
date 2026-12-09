@@ -1,3 +1,11 @@
+## 2026-12-10 — Atomic Host procedure invocation admission
+
+- Replaced EvaluationContext.hostArgumentInvocationActive's unsynchronized bool with atomic.Bool and use CompareAndSwap/Store at the Host procedure invocation boundary.
+- This preserves the existing single-active-invocation contract (including reentrant rejection) while removing a data race when independent goroutines enter the public Host procedure API concurrently.
+- Added TestHostProcedureInvocationAdmissionIsConcurrencySafe, which blocks the first call inside Host ByRef Read and verifies a concurrent second call is rejected before it can enter the same invocation pipeline.
+- Commits: `3823a7a4` (atomic field), `29364443` (CAS admission), `5023314a` (concurrency regression), `f0406b5d` (test assertion correction).
+- Tests and race detector have not been executed in this environment; verify CI before treating the change as validated.
+
 ## 2026-12-10 — External dispatch revision callback lifecycle
 
 - Fixed variable.currentDispatchRevision to acquire the owning EvaluationContext operation lease before invoking externalDispatchRevision. The previous implementation only checked ensureOpen, leaving a race with Close for direct revision reads outside currentDispatchSnapshot.
