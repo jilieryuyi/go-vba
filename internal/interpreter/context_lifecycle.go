@@ -83,7 +83,17 @@ func (c *EvaluationContext) retainPendingFrameCleanup(frame *Environment) error 
 	// Bind the obligation at the point ownership transfers to the context,
 	// not later when a Close pass happens to drain the frame queue. The queue
 	// itself remains the fallback ownership record if token registration fails.
+	if c.frameCleanupRetained == nil {
+		c.frameCleanupRetained = make(map[*Environment]struct{})
+	}
+	// Keep one ownership marker across detached Close batches. A callback may
+	// re-transfer the same activation while its previous queue entry is being
+	// drained; deduplication prevents duplicate Close attempts and token counts.
+	if _, retained := c.frameCleanupRetained[frame]; retained {
+		return nil
+	}
 	_, tokenErr := c.ensureEnvironmentCleanupToken(frame, cleanupOwnerProcedureFrame)
+	c.frameCleanupRetained[frame] = struct{}{}
 	c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
 	if tokenErr != nil {
 		return fmt.Errorf("register procedure activation cleanup dependency: %w", tokenErr)
@@ -827,6 +837,7 @@ func (c *EvaluationContext) Close() error {
 		if err := c.closeTrackedEnvironmentAs(frame, cleanupOwnerProcedureFrame); err != nil {
 			return fmt.Errorf("retry procedure activation cleanup: %w", err)
 		}
+		delete(c.frameCleanupRetained, frame)
 		return nil
 	})
 	c.pendingFrameCleanup = prependContextCleanupRetries(remainingFrames, c.pendingFrameCleanup)
@@ -1072,6 +1083,8 @@ func (c *EvaluationContext) Close() error {
 
 	c.clearClassInstances()
 	c.pendingFrameCleanup = nil
+	clear(c.frameCleanupRetained)
+	c.frameCleanupRetained = nil
 	c.pendingVariantCleanup = nil
 	c.pendingCloneCleanup = nil
 	c.pendingLValueCleanup = nil
