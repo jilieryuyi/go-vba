@@ -1,3 +1,10 @@
+## 2026-12-09 — Host class array rank and identity snapshots
+
+- Host class ByRef array binding now retains declared rank and reuses one panic-safe ByRef identity sample during array metadata preflight.
+- Regression covers rejection of rank-changing ReDim before Host write-back, valid ReDim Preserve, updated metadata bounds, and exactly one identity/storage-identity/read/write callback per successful invocation.
+- Commits: `406a4e23`, `5a7c4dec`, `f9c30fa9`, `b30e8c7a`, `2221f78f`, `f2742b18`, `e2aa2606`.
+- CI remains failing with no usable step summaries/logs; no local test execution has been performed.
+
 ## 2026-12-09 — Host class array ReDim rank enforcement
 
 - Host class ByRef array cells now initialize `arrayRank` from the parameter declaration, so ReDim validates the declared rank rather than treating zero as unconstrained.
