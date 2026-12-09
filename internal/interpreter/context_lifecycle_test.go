@@ -1285,7 +1285,7 @@ func TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks(t *t
 		})
 		return nil
 	})
-	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error {
 		order = append(order, "transaction-1")
 		// Public registration correctly rejects transfers during Close. This
 		// models an internal owner transferring a newly discovered obligation.
@@ -1294,7 +1294,7 @@ func TestEvaluationContextClosePreservesCleanupRegisteredByCleanupCallbacks(t *t
 			return nil
 		})
 		return nil
-	})
+	}))
 
 	if err := ctx.Close(); err == nil {
 		t.Fatal("first Close must remain retryable when callbacks register new obligations")
@@ -1740,7 +1740,7 @@ func TestEvaluationContextEnumeratorAndTransactionCleanupRequeueHostPhase(t *tes
 		{
 			name: "transaction",
 			register: func(ctx *EvaluationContext, cleanup func() error) {
-				ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, cleanup)
+				ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, cleanup))
 			},
 		},
 	}
@@ -2045,7 +2045,7 @@ func TestEvaluationContextCloneCleanupRequeuesEnumeratorAndTransaction(t *testin
 			ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, cleanup)
 		}},
 		{name: "transaction", register: func(ctx *EvaluationContext, cleanup func() error) {
-			ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, cleanup)
+			ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, cleanup))
 		}},
 	}
 	for _, tc := range cases {
@@ -2134,7 +2134,7 @@ func TestEvaluationContextCleanupPhasePredicatesFollowDependencyOrder(t *testing
 	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, func() error { return nil })
 	assert("Enumerator", true, true, true, true)
 	ctx.pendingEnumeratorCleanup = nil
-	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error { return nil })
+	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error { return nil }))
 	assert("Transaction", true, true, true, true)
 	ctx.pendingTransactionCleanup = nil
 	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, nil)
