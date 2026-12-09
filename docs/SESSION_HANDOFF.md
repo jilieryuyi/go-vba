@@ -3817,3 +3817,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Source commit: `2899ede336617bea300c6e587f3e31f9d53ec35b`.
 - CI: push workflow lookup returned no run for this commit. No local Go execution was performed; all test and race results remain unverified.
 - Next: obtain actionable Linux/Windows runner output, then search the cleanup subsystem for similar deferred panic guards that do not invoke `recover()`.
+
+
+## P29 — Host lease diagnostic panic containment (2026-12-09)
+
+- The cleanup/lease audit found diagnostic formatting was itself capable of panicking: a Host release callback could return an error with a panicking `Error()`, or panic with a value whose `String()` panics. The old `callHostLeaseRelease` recovery branch formatted these values directly.
+- Added `hostLeaseCallbackError`, `safeHostErrorMessage`, and `safeHostPanicMessage`. Release errors are snapshotted into a stable message and retain their original cause via `Unwrap`; panic values are rendered behind a recovery boundary.
+- Hardened both Host lease acquisition error types' `Error()` methods and added two regression tests for hostile formatters and `errors.Is` preservation.
+- Source commit: `c4d37b0fd05d6481f9563fc79fde390c6a5a0812`; test commit: `c7de563da1af3d8a780ef1ecd350532fe870e416`.
+- No local Go test execution was available. Treat tests as committed but unverified until CI provides actionable steps/logs.
+- Next: inspect all other Host callback error formatting boundaries (including transaction Begin/Close and recovery callbacks), then obtain actionable Linux/Windows and race-detector results.
