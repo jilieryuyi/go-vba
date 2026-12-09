@@ -110,3 +110,13 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Workflow lookup for follow-up test commit `928d6175c38eb4fb608a5c1ecf9839af65599bd2`: run 48248211788 (completed/failure).
 - No local Go execution was performed. These tests remain unverified until the runner returns usable steps/logs; previous GitHub job logs repeatedly returned BlobNotFound.
 - Next: replace the injected reentrancy fixture with a real Host callback path where feasible, then cover nested child cleanup failure and retry without repeating parent Class_Terminate.
+
+
+## 2026-12-09 continuation — nested child cleanup failure
+
+- Added `TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTerminate` in commit `dc2640733425f74635eecc70c8b5c8efcc5fe085`.
+- The test constructs a parent with an owned child. The child's one-shot `Class_Terminate` deliberately fails; parent release must report the nested termination error, retain the parent as a pending cleanup owner, and not unregister it while its field Environment still owns the child lease. A second parent release retries the already-terminated child cleanup, finishes parent disposal, and proves the parent's own `Class_Terminate` trace remains exactly `P`.
+- Development plan updated in commit `fd35cc63c5f619ac3303c2f86a76ccc36d9d44a9`.
+- CI run `48248409550` (Go 1.23 Test and Windows native Automation) completed with failure for both jobs, but job metadata again contained `steps:null` and `logs_url:null`; log retrieval returned 404 `BlobNotFound` and the run had no artifacts. This does not identify a source/test failure. No local Go test execution was performed; the new test is unverified pending usable CI output.
+- Earlier run `48248211788` also remained failed with no step/log metadata after the rerun request.
+- Next: inspect Environment/field cleanup retry invariants for multi-child batches (one child failing while later siblings still release), then add a multi-level nested graph test. Avoid treating the current direct state-injection reentrancy test as end-to-end callback coverage.
