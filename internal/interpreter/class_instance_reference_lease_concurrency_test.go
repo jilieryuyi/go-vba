@@ -104,3 +104,26 @@ func TestClassInstanceReferenceLeaseSerializesConcurrentClose(t *testing.T) {
 		t.Fatalf("owned object Close calls after idempotent Close = %d, want 1", got)
 	}
 }
+
+
+func TestClassInstanceRejectsAccessAfterFinalReferenceIsReleased(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "FinalReferenceAccessProbe"}},
+		referenceDisposing: true,
+	}
+	if err := instance.ensureAlive(); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("member access after final reference release = %v, want ErrObjectDisposed", err)
+	}
+
+	// Class_Terminate executes as an internal call and must retain access to
+	// the instance even though the final reference is already being disposed.
+	ctx.currentObject = runtime.ObjectValue(instance)
+	instance.referenceMu.Lock()
+	instance.terminating = true
+	instance.referenceMu.Unlock()
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("internal Class_Terminate access during final release: %v", err)
+	}
+}
