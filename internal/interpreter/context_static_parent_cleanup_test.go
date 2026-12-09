@@ -73,6 +73,17 @@ func TestEvaluationContextCloseRetainsStaticParentsUntilStaticRetrySucceeds(t *t
 	if ctx.modules["probe"].staticLocals["worker"] != staticEnvironment {
 		t.Fatal("failed Static Environment was not retained")
 	}
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.DependencyEdges) != 1 {
+		t.Fatalf("pending child should expose exactly one managed parent edge, got %+v", diagnostics.DependencyEdges)
+	}
+	edge := diagnostics.DependencyEdges[0]
+	if edge.DependentOwner != cleanupOwnerEnvironmentRetry || edge.PrerequisiteOwner != cleanupOwnerEnvironment {
+		t.Fatalf("unexpected child-parent cleanup edge: %+v", edge)
+	}
+	if edge.DependentID == edge.PrerequisiteID {
+		t.Fatalf("child and parent share cleanup token: %+v", edge)
+	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should finish Static and parent cleanup: %v", err)
@@ -82,6 +93,9 @@ func TestEvaluationContextCloseRetainsStaticParentsUntilStaticRetrySucceeds(t *t
 	}
 	if !ctx.closed {
 		t.Fatal("context did not close after all dependent environments were released")
+	}
+	if edges := ctx.CleanupDiagnostics().DependencyEdges; len(edges) != 0 {
+		t.Fatalf("completed parent-child teardown left dependency edges: %+v", edges)
 	}
 }
 
