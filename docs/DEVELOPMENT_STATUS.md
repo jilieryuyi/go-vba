@@ -19501,3 +19501,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - CI follow-up for the reentrant cleanup regression: Run `48296357666` reports both Go 1.23 jobs failed, but GitHub again returned no step metadata and no job log URLs. Combined commit status has no status entries. The cause remains undiagnosed; neither compilation nor test execution can be confirmed from this run.
+
+
+## 2026-12-09 — Reentrant WithEvents unsubscribe teardown
+
+- Fixed a lock-reentrancy hazard in `detachWithEvents`: it previously held `withEventsMu` while invoking adapter-owned unsubscribe callbacks. An unsubscribe callback that synchronously re-entered `detachWithEvents` could deadlock on the same non-reentrant mutex.
+- The detach state transition now remains serialized: it marks the event source closed, invalidates active generations, and snapshots/clears the pending unsubscribe batch under the locks. It then releases `withEventsMu` before invoking external callbacks. Failed callbacks are merged back under `eventMu`, preserving retry obligations; successful callbacks are not replayed.
+- Added `TestDetachWithEventsAllowsReentrantUnsubscribe`, which exercises nested detach from an unsubscribe callback and asserts completion, one-shot callback execution, and generation invalidation.
+- Runtime fix commit: `a40b6ca6d9b07295fc92bac12d9a310e0be17242`; regression test commit: `191df733487ce4811a7ae35c173e68d02d21c298`.
+- Verification remains pending. No local Go test or race-detector execution is available; inspect CI results before claiming the regression passes.
