@@ -273,6 +273,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	currentFailureKind := HostByRefCompensationFailurePanic
 	var currentItem *hostByRefRecovery
 	completed := make(map[*hostByRefRecovery]bool, len(pending))
+	attempted := make(map[*hostByRefRecovery]bool, len(pending))
 	failures := make([]error, 0)
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -298,7 +299,10 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 					item.status = HostByRefCompensationFailed
 					item.lastError = fmt.Sprintf("Host ByRef compensation callback panicked: %v", recovered)
 					item.failureKind = currentFailureKind
-				} else if selected := containsHostByRefRecovery(pending, item); selected {
+				} else if selected := containsHostByRefRecovery(pending, item); selected && !attempted[item] {
+					// Only entries not reached by this pass return to Pending.
+					// Earlier callbacks that returned errors already have a durable
+					// Failed state and must not be downgraded by a later panic.
 					item.status = HostByRefCompensationPending
 				}
 				retained = append(retained, item)
@@ -315,6 +319,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		if item == nil { continue }
 		currentItem = item
 		currentArgumentIndex = item.argumentIndex
+		attempted[item] = true
 		o.byRefRecoveryMu.Lock()
 		item.attempts++
 		o.byRefRecoveryMu.Unlock()
