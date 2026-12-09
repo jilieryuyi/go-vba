@@ -17,6 +17,17 @@ type classInterfaceView struct {
 	interfaceIdentity string
 }
 
+// RetainObjectReference makes a typed interface view participate in the same
+// object ownership protocol as its concrete Class instance. A Variant cloned
+// while stored in another scope must keep the underlying instance alive; the
+// view itself is only a static-type projection and never owns a second object.
+func (v *classInterfaceView) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	if v == nil || v.instance == nil {
+		return nil, ErrObjectDisposed
+	}
+	return v.instance.RetainObjectReference()
+}
+
 func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant, error) {
 	if value.Kind() != runtime.ObjectKind || expected == "" {
 		return value, nil
