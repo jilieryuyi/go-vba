@@ -234,15 +234,22 @@ func (o *classInstance) rollbackWithEventsSubscriptions(key string, subscription
 		}
 	}
 	if len(failed) > 0 {
-		// A failed rollback remains an owned cleanup obligation. The next
-		// bind or instance disposal can retry it; successful callbacks are
-		// deliberately not retained.
+		// Serialize ownership transfer with detachWithEvents' snapshot. If
+		// disposal already took its snapshot, immediately hand the newly
+		// retained obligations to a fresh detach pass instead of leaving them
+		// stranded after the final disposal attempt.
+		o.withEventsMu.Lock()
 		o.eventMu.Lock()
 		if o.withEventsUnsubs == nil {
 			o.withEventsUnsubs = make(map[string][]func())
 		}
 		o.withEventsUnsubs[key] = append(o.withEventsUnsubs[key], failed...)
+		disposalStarted := o.eventClosed
 		o.eventMu.Unlock()
+		o.withEventsMu.Unlock()
+		if disposalStarted {
+			result = errors.Join(result, o.detachWithEvents())
+		}
 	}
 	return result
 }
