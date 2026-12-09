@@ -45,3 +45,13 @@ The test registers a child Environment l-value snapshot in an explicit `CleanupD
 - Successful retry completes that same token, empties the child queue, and permits parent teardown.
 
 This is a test-only hardening change; no production code was modified. Local Go tests were not run, and CI must be checked for actionable diagnostics before claiming verification.
+
+
+
+## Child clone rollback and context-token retry identity
+
+Commit `f5d8d682e70266cceb118166c2a48aa55fe3726a` adds `TestChildEnvironmentCloneRollbackKeepsContextTokenAcrossRetry` to `internal/interpreter/environment_pending_clone_cleanup_test.go`.
+
+The regression creates a context-owned parent/child Environment chain and injects repeated partial-clone rollback Release failures. It verifies that the child Environment's context cleanup token is transferred to the retry owner once, remains the same token through the retry, and is completed/detached only after the child cleanup succeeds. The parent remains blocked while the child rollback obligation is outstanding. Registry invariants are checked before and after successful retry.
+
+This is test-only hardening; no production code changed. Local Go tests were not run. The GitHub Actions result must be reported separately from source-level verification.
