@@ -321,7 +321,7 @@ func (c *EvaluationContext) clearClassInstances() {
 		return
 	}
 	c.classInstancesMu.Lock()
-	c.clearClassInstances()
+	c.classInstances = nil
 	c.classInstancesMu.Unlock()
 }
 
