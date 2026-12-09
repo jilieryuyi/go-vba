@@ -4601,3 +4601,62 @@ func TestPropertyByRefWritebackKeepsInstanceAliveDuringConcurrentRelease(t *test
 		})
 	}
 }
+
+
+type panicWriteHostArgumentReference struct {
+	value runtime.Variant
+}
+
+func (r *panicWriteHostArgumentReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (*panicWriteHostArgumentReference) Write(runtime.Variant) error {
+	panic("injected Host ByRef write panic")
+}
+
+func (*panicWriteHostArgumentReference) ArgumentReferenceIdentity() string {
+	return "panic-write-reference"
+}
+
+func TestHostByRefWritePanicReleasesClassInvocationLease(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	reference := &panicWriteHostArgumentReference{value: runtime.Long(10)}
+
+	var recovered any
+	func() {
+		defer func() {
+			recovered = recover()
+		}()
+		_, _, _ = instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+			{Name: "first", Value: runtime.Long(10), Reference: reference},
+			{Name: "second", Value: runtime.Long(10), Reference: reference},
+		})
+	}()
+	if recovered == nil {
+		t.Fatal("Host ByRef write panic was not propagated")
+	}
+	if recovered != "injected Host ByRef write panic" {
+		t.Fatalf("recovered panic = %v, want injected Host ByRef write panic", recovered)
+	}
+
+	instance.referenceMu.Lock()
+	active := instance.activeInvocations
+	disposed := instance.disposed
+	instance.referenceMu.Unlock()
+	if active != 0 {
+		t.Fatalf("active invocation count after Host ByRef write panic = %d, want 0", active)
+	}
+	if disposed {
+		t.Fatal("instance was disposed before explicit release")
+	}
+	if err := instance.context.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
+		t.Fatalf("ReleaseObject after Host ByRef write panic: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("instance was not disposed after the invocation lease was released")
+	}
+	if err := instance.context.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
