@@ -19743,3 +19743,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Complements the adjacent wrong-class rejection regression with the successful nested-forwarding path.
 - Commits: `e64c3b89` (regression); addendum follows.
 - Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Strengthened nested Host object-array alias regression
+
+- Corrected the nested forwarding scenario in `class_host_typed_object_array_element_forwarding_test.go`: after the inner ByRef call replaces `first(-1)`, the outer procedure now writes `second(0) = first(-1)`.
+- This makes the existing assertions that both elements contain the replacement object correspond to actual VBA statements, and explicitly exercises the refreshed value through the second alias.
+- Commit: `c5e7edf8`.
+- Validation remains pending: no local Go build/test/race/vet or Windows Automation result is claimed.
