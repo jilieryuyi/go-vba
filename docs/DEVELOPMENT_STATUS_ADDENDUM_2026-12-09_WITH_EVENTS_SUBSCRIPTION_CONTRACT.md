@@ -14,6 +14,7 @@ Date: 2026-12-09
 - Runtime guard: `7dceec792d73e00b13abcbff89024a7ab3c9704f`
 - Legacy regression test: `9b8e3372590d38291fec39d70aa5e173543591b9`
 - Automation regression test: `3287cba3869d6f35e5f55d23a4b9010962ca721f`
+- Partial rollback regression test: `33d3fa7de0c27242649a94761641a7542b80882f`
 
 ## Validation
 
@@ -22,7 +23,7 @@ Date: 2026-12-09
 
 ## Next
 
-- Extend the regression to cover a multi-event source where an earlier subscription succeeds but a later event returns a nil unsubscribe callback, proving rollback cleans up the earlier subscription.
+- Multi-event rollback is now covered: an earlier event subscription succeeds, a later event returns a nil unsubscribe callback, and the earlier callback is invoked exactly once. The binding generation remains unpublished.
 - Audit multi-event partial subscription rollback when a later subscription fails or violates the unsubscribe contract.
 - Continue the subscribe-time reentrancy investigation separately. The current lock remains held while the adapter's Subscribe method executes; changing that safely requires an explicit in-progress transition protocol rather than a blind unlock.
 
