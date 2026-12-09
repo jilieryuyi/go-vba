@@ -124,3 +124,17 @@ Added focused interpreter tests for the two terminal loop paths that own a Host 
 Commit: `e1304399b2ffcb2cb8468dae0354680c21ba0105`.
 
 The latest recorded Actions run for the preceding commit completed with both jobs marked failed but exposed zero steps and no job log URL. The new test commit therefore still requires an actual runner execution; no local or CI pass is claimed.
+
+
+## 2026-12-10 — Terminal Close recovery through VBA error handling
+
+Added explicit interpreter regressions for terminal Host enumerator release failures under VBA error handling:
+
+- `Resume` retries only the failed enumerator `Close`. The completed loop body is not replayed, and a later context teardown does not issue another release after the retry succeeds.
+- `Resume Next` advances beyond the completed loop without retrying the failed release inline. The context retains the cleanup obligation and releases the enumerator during `EvaluationContext.Close`.
+
+These tests pin down the distinction between retrying a failed terminal operation and skipping it while preserving resource ownership. They complement the existing tests for transient `Next` failures, which keep the same enumerator alive during recovery.
+
+Commits: `68842a1a4ba14b9ce77588303bb02b6441de8f4c`, `b2ac6a4062b263fcb3c1eb24d64aed174c79b240`.
+
+Verification: the previous push run is reported as failed, but GitHub exposes no steps or downloadable job logs. No successful test run is claimed for this change; the new tests need execution on a functioning runner.
