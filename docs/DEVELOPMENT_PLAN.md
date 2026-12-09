@@ -7508,3 +7508,12 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [x] Preserve partial transaction handles returned alongside Begin errors.
 - [x] Add hostile error and panic regression coverage for transaction data callbacks.
 - [ ] Obtain actionable CI logs and run focused, race, full Go 1.23, and Windows Automation tests.
+
+## 2026-12-09 — recovery callback safety
+
+- [x] Harden read-only transaction status Lookup against hostile error formatters and panic Stringers.
+- [x] Harden transaction Resolve callback with stable error snapshots and cause preservation.
+- [x] Harden operation registry Get callback in the public read-only status adapter.
+- [x] Add regression tests for Lookup, Resolve, and registry Get hostile errors/panics.
+- [ ] Diagnose Actions failures (job metadata is missing steps/logs; artifact list is empty).
+- [ ] Execute gofmt, focused tests, full tests, race detector, vet, and Windows Automation in an environment with a real Go toolchain.
