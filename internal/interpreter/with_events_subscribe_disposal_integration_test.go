@@ -83,16 +83,19 @@ func TestWithEventsBindingReservationPinsInstanceDuringHostSubscribe(t *testing.
 		entered: make(chan struct{}),
 		release: make(chan struct{}),
 	}
-	if err := ctx.DeclareVariable("sink", sink); err != nil {
-		t.Fatalf("declare sink: %v", err)
+	object, err := sink.Object()
+	if err != nil {
+		t.Fatalf("get sink object: %v", err)
 	}
-	if err := ctx.DeclareVariable("source", runtime.ObjectValue(source)); err != nil {
-		t.Fatalf("declare source: %v", err)
+	instance := object.(*classInstance)
+	field := instance.fields.values[normalizeIdentifier("source")]
+	if field == nil {
+		t.Fatal("WithEvents source field was not initialized")
 	}
 
 	bindDone := make(chan error, 1)
 	go func() {
-		bindDone <- ctx.Execute(parseStatementsForContext("sink.Attach(source)"))
+		bindDone <- instance.bindWithEvents("source", field, runtime.ObjectValue(source), ast.SetAssignment)
 	}()
 
 	select {
