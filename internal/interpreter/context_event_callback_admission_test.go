@@ -1,0 +1,95 @@
+package interpreter
+
+import (
+	"errors"
+	"sync"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+type contextEventAdmissionSource struct {
+	mu      sync.Mutex
+	handler func([]runtime.Variant) error
+}
+
+func (*contextEventAdmissionSource) VBATypeName() string { return "ContextEventAdmissionSource" }
+
+func (s *contextEventAdmissionSource) SubscribeEvent(_ string, handler func([]runtime.Variant) error) (func(), error) {
+	s.mu.Lock()
+	s.handler = handler
+	s.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.mu.Lock()
+			s.handler = nil
+			s.mu.Unlock()
+		})
+	}, nil
+}
+
+func (s *contextEventAdmissionSource) fire(arguments []runtime.Variant) error {
+	s.mu.Lock()
+	handler := s.handler
+	s.mu.Unlock()
+	if handler == nil {
+		return nil
+	}
+	return handler(arguments)
+}
+
+func TestContextSubscribeEventRejectsCallbackAfterClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	called := false
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		called = true
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := source.fire([]runtime.Variant{runtime.Long(1)}); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("callback after Close = %v, want ErrEvaluationContextClosed", err)
+	}
+	if called {
+		t.Fatal("event handler ran after its EvaluationContext was closed")
+	}
+	unsubscribe()
+}
+
+func TestContextCloseRejectsWhileExternalEventCallbackIsActive(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		close(entered)
+		<-release
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	callbackDone := make(chan error, 1)
+	go func() {
+		callbackDone <- source.fire([]runtime.Variant{runtime.Long(2)})
+	}()
+	<-entered
+	if err := ctx.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("Close during callback = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	close(release)
+	if err := <-callbackDone; err != nil {
+		t.Fatalf("event callback: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after callback returned: %v", err)
+	}
+	unsubscribe()
+}
