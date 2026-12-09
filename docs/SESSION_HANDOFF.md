@@ -4596,3 +4596,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Devlog commit: `39efeefd262a53e678c5fc9080d0311eb292b5d6`.
 - No local test or CI pass is claimed; the push workflow lookup had not yet returned a run.
 - Next: validate exact handle retention and dependency-token accounting when a cleanup panic occurs after one item in a multi-reference handle has already been released. The retry must skip completed references and must not double-release them.
+
+
+### Follow-up — Runtime multi-reference cleanup retry interrupted by panic
+
+- Added `TestPendingObjectReferenceCleanupRetryPanicPreservesMultiReferenceProgress` in `internal/runtime/pending_object_reference_cleanup_panic_test.go`.
+- Scenario: one rollback handle owns four independently leased references; initial rollback fails for all; retry releases the newest reference, panics on the next, and leaves two earlier references untouched. The next retry must finish the handle and must not invoke Host Close again for the already released leaf.
+- Assertions cover pending/retrying/completed status and exact per-lease Close callback counts across initial rollback, interrupted retry, successful retry, and idempotent completed retry.
+- Test commit: `9341dfda35e6d83ce6c8d80c2b4c4287fb7009fe`; formatting follow-up: `ef1bbd5fd891add4acc740da555b60649884fabf`; devlog: `542d871c7c00a5b39ec3816ce58a0814495a61c7`.
+- No local Go tests or passing CI result is claimed; the latest workflow lookup had not returned a run.
+- Note: current handle restores the entire detached batch after panic, so Status includes a leaf whose Close already succeeded. Per-leaf close state prevents a second Host callback. Consider a later change to prune completed leaves only if it can prove nested Variant trees and acquisition ordering remain correct.
+- Next: add nested-array/UDT multi-leaf coverage and verify panic recovery when one Variant itself contains multiple owned leaves, not only separate array elements.
