@@ -2324,3 +2324,99 @@ func TestEnvironmentObjectAssignmentReleasesPreviousClassAndRetainsReplacement(t
 		t.Fatalf("close Context: %v", err)
 	}
 }
+
+func TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("terminationAttempts", runtime.Long(0)); err != nil {
+		t.Fatalf("declare termination attempts: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "RetryableReplacementLifetimeProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("terminationAttempts = terminationAttempts + 1: If terminationAttempts = 1 Then Err.Raise 5, \"RetryableReplacementLifetimeProbe\", \"first termination attempt fails\""),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim first As RetryableReplacementLifetimeProbe\nDim second As RetryableReplacementLifetimeProbe\nSet first = New RetryableReplacementLifetimeProbe\nSet second = New RetryableReplacementLifetimeProbe")); err != nil {
+		t.Fatalf("construct source instances: %v", err)
+	}
+	firstValue, err := ctx.Variables.Get("first")
+	if err != nil {
+		t.Fatalf("read first source: %v", err)
+	}
+	secondValue, err := ctx.Variables.Get("second")
+	if err != nil {
+		t.Fatalf("read second source: %v", err)
+	}
+	firstObject, _ := firstValue.Object()
+	secondObject, _ := secondValue.Object()
+	firstInstance, firstOK := firstObject.(*classInstance)
+	secondInstance, secondOK := secondObject.(*classInstance)
+	if !firstOK || !secondOK || firstInstance == secondInstance {
+		t.Fatalf("source instances = (%T, %T), want distinct class instances", firstObject, secondObject)
+	}
+	receiver := NewEnvironment()
+	if err := receiver.Declare("held", firstValue, false); err != nil {
+		t.Fatalf("declare receiver: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set first = Nothing")); err != nil {
+		t.Fatalf("release source's first reference: %v", err)
+	}
+	if firstInstance.references != 1 || firstInstance.disposed {
+		t.Fatalf("first instance after source release: refs=%d disposed=%v; want receiver-only live instance", firstInstance.references, firstInstance.disposed)
+	}
+
+	replaceErr := receiver.Assign("held", secondValue, ast.SetAssignment)
+	if replaceErr == nil {
+		t.Fatal("replacement unexpectedly succeeded despite injected old-instance Class_Terminate failure")
+	}
+	if !errors.Is(replaceErr, errAssignmentCommitted) {
+		t.Fatalf("replacement error = %v, want committed-assignment marker", replaceErr)
+	}
+	if !errors.Is(replaceErr, ErrClassTerminateFailed) {
+		t.Fatalf("replacement cleanup error = %v, want ErrClassTerminateFailed", replaceErr)
+	}
+	if got, want := secondInstance.references, 2; got != want {
+		t.Fatalf("replacement instance references = %d, want %d", got, want)
+	}
+	if !firstInstance.disposed {
+		t.Fatal("first instance should complete disposal even though its first Class_Terminate attempt failed")
+	}
+	current, err := receiver.Get("held")
+	if err != nil {
+		t.Fatalf("read committed replacement: %v", err)
+	}
+	currentObject, err := current.Object()
+	if err != nil || currentObject != secondObject {
+		t.Fatalf("current value identity = %p, err=%v; want replacement %p", currentObject, err, secondObject)
+	}
+	if got, err := ctx.Variables.Get("terminationAttempts"); err != nil {
+		t.Fatalf("read termination attempts: %v", err)
+	} else if count, _ := got.Int64(); count != 1 {
+		t.Fatalf("termination attempts after failed replacement cleanup = %d, want 1", count)
+	}
+
+	if err := receiver.Close(); err != nil {
+		t.Fatalf("receiver Close retrying old cleanup and releasing replacement: %v", err)
+	}
+	if got, err := ctx.Variables.Get("terminationAttempts"); err != nil {
+		t.Fatalf("read termination attempts after retry: %v", err)
+	} else if count, _ := got.Int64(); count != 3 {
+		t.Fatalf("termination attempts after receiver cleanup = %d, want 3 (old retry + replacement final release)", count)
+	}
+	if !secondInstance.disposed {
+		t.Fatal("receiver Close did not dispose the replacement after releasing its final reference")
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set second = Nothing")); err != nil {
+		t.Fatalf("release source's second reference: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close Context: %v", err)
+	}
+}
