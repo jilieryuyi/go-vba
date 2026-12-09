@@ -67,6 +67,15 @@ func TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches(t *testing
 	if state != AutomationOwnedReferenceTransactionRolledBack || cleanupComplete {
 		t.Fatalf("lifecycle immediately after Rollback = (%s, %v), want (rolled back, false)", state, cleanupComplete)
 	}
+	// Rollback has released the transaction snapshots. Capture that baseline
+	// so the two candidates produced by the still-running batches can be
+	// accounted for independently after their admission is rejected.
+	gateA.mu.Lock()
+	releasesABeforeCandidates := gateA.releases
+	gateA.mu.Unlock()
+	gateB.mu.Lock()
+	releasesBBeforeCandidates := gateB.releases
+	gateB.mu.Unlock()
 
 	close(releaseA)
 	close(releaseB)
@@ -79,6 +88,27 @@ func TestAutomationOwnedReferenceRollbackDuringConcurrentStageBatches(t *testing
 		case <-time.After(2 * time.Second):
 			t.Fatalf("%s StageBatch did not finish after Rollback", label)
 		}
+	}
+
+	gateA.mu.Lock()
+	releasesAAfterCandidates := gateA.releases
+	gateA.mu.Unlock()
+	gateB.mu.Lock()
+	releasesBAfterCandidates := gateB.releases
+	gateB.mu.Unlock()
+	if releasesAAfterCandidates != releasesABeforeCandidates+1 {
+		t.Fatalf("first candidate Release count = %d, want baseline %d plus one", releasesAAfterCandidates, releasesABeforeCandidates)
+	}
+	if releasesBAfterCandidates != releasesBBeforeCandidates+1 {
+		t.Fatalf("second candidate Release count = %d, want baseline %d plus one", releasesBAfterCandidates, releasesBBeforeCandidates)
+	}
+	tx.mu.Lock()
+	pendingOwners, pendingCloneCleanup := len(tx.pending), len(tx.pendingCloneCleanup)
+	stagedOwners, snapshots := len(tx.staged), len(tx.snapshots)
+	tx.mu.Unlock()
+	if pendingOwners != 0 || pendingCloneCleanup != 0 || stagedOwners != 0 || snapshots != 0 {
+		t.Fatalf("transaction residue after rejected batches: pending=%d cloneCleanup=%d staged=%d snapshots=%d",
+			pendingOwners, pendingCloneCleanup, stagedOwners, snapshots)
 	}
 
 	complete, err := tx.RetryCleanupStatus()
