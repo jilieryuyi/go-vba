@@ -1,3 +1,10 @@
+## 2026-12-09 — Explicit Host ByRef alias contract tests
+
+- Added invocation-level tests for adapter-supplied shared storage identity: one snapshot, one commit, cross-alias staged visibility, and consistent returned argument values.
+- Added preflight rejection test for incompatible declared types sharing one identity; Host callbacks must remain at zero.
+- Commit: `dd3f678a3c332cbfc6ca0ee9d5bfdf0ffdb72549`.
+- Validation: no Actions run was returned for the commit and local Go tests were not run. Status remains unverified.
+
 ## 2026-12-09 — ByRef alias staging key type correction
 
 - Corrected `stagedByIdentity` to use `hostArgumentStorageIdentity` as its map key type. The previous `string` key type did not match the structured identity value used by alias grouping and was a compile-time defect.
