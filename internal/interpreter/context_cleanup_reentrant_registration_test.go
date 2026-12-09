@@ -210,3 +210,56 @@ func TestVariantCallbackSamePhaseRegistrationIsRetainedForNextClose(t *testing.T
 			ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 }
+
+
+func TestVariantCallbackFailureRetainsOldAndNewCleanupObligations(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	injectedErr := errors.New("outer Variant cleanup failed after registering nested work")
+	var nested *phaseReentrantCloseObject
+	registered := false
+	outer := &phaseReentrantCloseObject{}
+	outer.onClose = func() error {
+		if !registered {
+			registered = true
+			nested = &phaseReentrantCloseObject{}
+			entry := ctx.trackVariantCleanup(runtime.ObjectValue(nested))
+			ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, entry)
+			return injectedErr
+		}
+		return nil
+	}
+	outerEntry := ctx.trackVariantCleanup(runtime.ObjectValue(outer))
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, outerEntry)
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, injectedErr) {
+		t.Fatalf("first Close error = %v, want injected outer cleanup failure", firstErr)
+	}
+	if outer.attempts != 1 || outer.closed {
+		t.Fatalf("outer after failed cleanup: attempts=%d closed=%v, want 1/false", outer.attempts, outer.closed)
+	}
+	if nested == nil || nested.attempts != 0 || nested.closed {
+		t.Fatalf("nested Variant should remain queued: %+v", nested)
+	}
+	if len(ctx.pendingVariantCleanup) != 2 || ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant) != 2 {
+		t.Fatalf("failed and newly registered obligations not both retained: queue=%d tokens=%d",
+			len(ctx.pendingVariantCleanup), ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant))
+	}
+	if ctx.closed {
+		t.Fatal("context closed while failed and newly registered Variant obligations remain")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry both retained obligations: %v", err)
+	}
+	if outer.attempts != 2 || !outer.closed {
+		t.Fatalf("outer retry: attempts=%d closed=%v, want 2/true", outer.attempts, outer.closed)
+	}
+	if nested.attempts != 1 || !nested.closed {
+		t.Fatalf("nested cleanup: attempts=%d closed=%v, want 1/true", nested.attempts, nested.closed)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final state: pending tokens=%d closed=%v, want 0/true",
+			ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+}
