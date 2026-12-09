@@ -2596,11 +2596,11 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	// staged value, so writes through one alias are immediately visible to the
 	// others while each parameter retains its own declaration constraints.
 	type stagedReferenceGroup struct {
-		inputIndex int
-		reference  runtime.ArgumentReference
-		original   runtime.Variant
-		value      runtime.Variant
-		cells      []*variable
+		inputIndex    int
+		reference     runtime.ArgumentReference
+		original      runtime.Variant
+		value         runtime.Variant
+		cells         []*variable
 		recoveryLease runtime.ArgumentReferenceRecoveryLease
 	}
 	stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
