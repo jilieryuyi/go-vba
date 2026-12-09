@@ -970,3 +970,34 @@ func TestEvaluationContextCloseRetriesTrackedExternalQueuesAsOneDependencyMatrix
 	}
 	if ctx.cleanupDependencies.Pending() != 0 { t.Fatalf("pending dependency tokens=%d, want 0", ctx.cleanupDependencies.Pending()) }
 }
+
+
+func TestEvaluationContextCleanupDiagnosticsSeparatesHistoryFromLiveOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	tracked := ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error { return errors.New("pending release") })
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, tracked)
+	ctx.cleanupDependencies.exhausted = true
+	ctx.retainPendingHostLeaseCleanup(func() error { return errors.New("tokenless pending release") })
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.RegistrationErrors) != 1 || !errors.Is(diagnostics.RegistrationErrors[0], ErrCleanupDependencyIDExhausted) {
+		t.Fatalf("registration history=%v, want one exhaustion diagnostic", diagnostics.RegistrationErrors)
+	}
+	if len(diagnostics.PendingDependencies) != 1 || diagnostics.PendingDependencies[0].Owner != cleanupOwnerHostLease {
+		t.Fatalf("live dependency snapshot=%#v, want one tracked Host Lease", diagnostics.PendingDependencies)
+	}
+	if diagnostics.QueueEntries["host-lease"] != 2 || len(diagnostics.QueueEntries) != 1 {
+		t.Fatalf("queue snapshot=%v, want two Host Lease entries only", diagnostics.QueueEntries)
+	}
+	// Token-backed queue entries appear in both views. The API documents this
+	// overlap rather than presenting a misleading additive outstanding count.
+	delete(diagnostics.QueueEntries, "host-lease")
+	diagnostics.PendingDependencies[0].Owner = "caller mutation"
+	diagnostics.RegistrationErrors[0] = errors.New("caller mutation")
+	next := ctx.CleanupDiagnostics()
+	if next.QueueEntries["host-lease"] != 2 || next.PendingDependencies[0].Owner != cleanupOwnerHostLease ||
+		!errors.Is(next.RegistrationErrors[0], ErrCleanupDependencyIDExhausted) {
+		t.Fatalf("diagnostic snapshot mutation leaked into context: %#v", next)
+	}
+}
