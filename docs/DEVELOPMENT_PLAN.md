@@ -7684,3 +7684,13 @@ Implementation: `internal/interpreter/class_host_partial_acquire_test.go`, commi
 - [ ] Run focused Class Host alias and partial-acquisition tests, full Go 1.23 tests, race, vet, formatting, and Windows Native Automation with actionable CI logs.
 
 Implementation: `internal/interpreter/class_host_alias_lease_negotiation_test.go`, commits `f8cd73c`, `4ae293b`, `85dc1c4`. Validation pending; no test pass is claimed.
+
+
+## 2026-12-09 — Class Host split Lease / Versioned Array alias capabilities
+
+- [x] Add a Class Host ByRef array integration fixture where the canonical first wrapper provides the invocation Lease and a later alias wrapper provides VersionedArrayArgumentReference.
+- [x] Require both wrappers to share stable ByRef identity, ArrayStorageIdentity, and the same non-empty Host transaction identity before combining the capabilities.
+- [x] Assert one Lease acquire/release, one versioned snapshot, one CAS publication, zero legacy writes, preserved alias semantics, and matching final array values/bounds for both returned arguments.
+- [ ] Run focused Class Host array/lease tests, full Go 1.23 tests, race, vet, formatting, and Windows Native Automation with readable CI diagnostics.
+
+Implementation: `internal/interpreter/class_host_array_cross_capability_alias_test.go`, commits `d51fc0c`, `42ee39f`. Validation pending. Actions run `48306610716` failed in approximately three seconds with no job steps or artifacts; this is not actionable evidence of a test failure.
