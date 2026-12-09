@@ -4941,3 +4941,111 @@ func TestHostProcedureMixedByValAndByRefSameReferenceKeepsValueSemantics(t *test
 		t.Fatalf("updated arguments = %d, want 2", len(updated))
 	}
 }
+
+
+type sharedLegacyAliasScalarReference struct {
+	identity string
+	value *runtime.Variant
+	name string
+	reads int
+	writes int
+	failWrites map[int]error
+	events *[]string
+}
+
+func (r *sharedLegacyAliasScalarReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *sharedLegacyAliasScalarReference) Write(value runtime.Variant) error {
+	r.writes++
+	if r.events != nil {
+		*r.events = append(*r.events, fmt.Sprintf("%s:%d", r.name, r.writes))
+	}
+	if err := r.failWrites[r.writes]; err != nil {
+		return err
+	}
+	*r.value = value.Clone()
+	return nil
+}
+
+func (r *sharedLegacyAliasScalarReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+// A later distinct location fails after the earlier canonical alias group has
+// been published. Compensation must visit each physical location once, in
+// reverse order, and must never write through a duplicate alias wrapper.
+func TestHostProcedureWriteFailureCompensatesDistinctAliasGroupsOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostDistinctAliasRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "alias", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 10: alias = alias + 20: second = second + 30"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := make([]string, 0, 4)
+	shared := runtime.Long(1)
+	first := &sharedLegacyAliasScalarReference{
+		identity: "shared-first-cell", value: &shared, name: "first",
+		events: &events, failWrites: map[int]error{},
+	}
+	alias := &sharedLegacyAliasScalarReference{
+		identity: "shared-first-cell", value: &shared, name: "alias",
+		events: &events, failWrites: map[int]error{},
+	}
+	secondValue := runtime.Long(2)
+	writeFailure := errors.New("second location write failed")
+	second := &sharedLegacyAliasScalarReference{
+		identity: "second-cell", value: &secondValue, name: "second",
+		events: &events, failWrites: map[int]error{1: writeFailure},
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostDistinctAliasRollback", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: alias},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected second distinct location write to fail")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error type = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 3 || !errors.Is(err, writeFailure) {
+		t.Fatalf("primary write failure = %#v, want argument 3 and original cause", writeErr)
+	}
+	if len(writeErr.RollbackErrors) != 0 {
+		t.Fatalf("rollback errors = %#v, want successful compensation", writeErr.RollbackErrors)
+	}
+	if writeErr.StorageMayBeInconsistent() {
+		t.Fatal("successful compensation must report consistent Host storage")
+	}
+	wantEvents := []string{"first:1", "second:1", "second:2", "first:2"}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("write/compensation order = %#v, want %#v", events, wantEvents)
+	}
+	if first.reads != 1 || alias.reads != 0 || second.reads != 1 {
+		t.Fatalf("Read calls first/alias/second = %d/%d/%d, want 1/0/1", first.reads, alias.reads, second.reads)
+	}
+	if first.writes != 2 || alias.writes != 0 || second.writes != 2 {
+		t.Fatalf("Write calls first/alias/second = %d/%d/%d, want 2/0/2", first.writes, alias.writes, second.writes)
+	}
+	if got, _ := shared.Int64(); got != 1 {
+		t.Fatalf("shared aliased storage = %d, want restored original 1", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("second storage = %d, want original 2", got)
+	}
+}
