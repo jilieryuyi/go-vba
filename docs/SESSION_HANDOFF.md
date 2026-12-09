@@ -3700,3 +3700,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commits: `200275763f914cb92e1961e3050882c06a9c5e84`, `bbc011f20023190dc1fed9ec3d2e09de46ac66ae`.
 - Validation remains pending: GitHub Actions has repeatedly failed before runner initialization (no steps/logs), so no compile or test pass is claimed.
 - Next: make teardown diagnostics include registration-degradation history without treating diagnostic-token loss as proof that the underlying cleanup queue is empty; then add retry/close tests that exercise this distinction end to end.
+
+
+## P18 — End-to-end Close retries with tokenless cleanup ownership (2026-12-09)
+
+- Added an end-to-end `EvaluationContext.Close` test with an exhausted CleanupDependencyRegistry. Host Lease, Enumerator, Transaction, Variant, and persistent LValue obligations are deliberately queued without tokens; the test checks that queue ownership remains authoritative.
+- The Host Lease release fails once and succeeds on the next Close. The first pass must remain retryable, preserve the failed callback, and expose a `queue:host-lease` phase blocker; the second pass must finish teardown and release the remaining Variant/LValue work.
+- Added a reentrant handoff test: a cleanup callback queues a fresh tokenless obligation while Close is draining a detached batch. The current pass must stop and leave the new entry for the next Close rather than losing or prematurely executing it.
+- Test commit: `1b269a483e3cf1aa938113b445967d62af9df8c6`.
+- No runtime behavior change in this batch; it strengthens regression coverage for the token-loss fallback and detached-batch ownership invariants.
+- Validation: tests have not been executed locally. Awaiting GitHub Actions; do not infer a pass from successful file commits.
+- Next: exercise repeated failures across several Close attempts and verify that each callback is attempted until success exactly once per pass, with dependency phases remaining blocked until the final prerequisite is discharged.
