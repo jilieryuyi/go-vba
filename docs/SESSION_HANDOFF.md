@@ -4729,3 +4729,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Inspected Environment.Close and EvaluationContext.Close lifecycle sections: owner admission is closed before cleanup, pending obligations are retained, and teardown rejects/reports in-flight work. No additional lock-held external callback defect was confirmed in those inspected sections.
 - No local Go test/race/vet/gofmt result is claimed; CI validation remains pending a functioning runner.
 - Next: trace token-aware ownership forwarding through external interface projections, distinguish native Host leases from legacy clone/no-op fallback, and test owner identity preservation across nested projections.
+
+
+## 2026-12-10 — projected interface owner-token forwarding tests
+
+- Added interpreter regressions for both ownership paths through `externalInterfaceView`: token-aware Hosts receive the exact owner token, while legacy Hosts retain through `RetainObjectReference` and are still accounted by the generic runtime owner-token wrapper.
+- The tests assert owner-token active counts before and after release and ensure the projected interface closes the Host lease exactly once.
+- Test commit: `66963143`; devlog update: `f70e54a9`.
+- Contract clarified: the optional Host token-aware method receives the owner identity as context; the generic clone path remains responsible for registering the returned lease with that token. Legacy Host implementations remain supported without implementing the token-aware extension.
+- Next: inspect nested interface projection/unwrapping and partial-retain error behavior; add tests where Host acquisition returns both a non-nil lease and an error, ensuring rollback remains attached to the receiving owner.
