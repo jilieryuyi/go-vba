@@ -4,6 +4,9 @@ Date: 2026-12-09
 
 ## Delivered
 
+- Added context-wide multi-instance recovery regression `TestContextByRefRecoveryAttemptsAllInstancesAndAggregatesFailures`: both registered instances are attempted even when each restore callback fails; both errors remain discoverable with `errors.Is`; queue statistics retain both failed obligations; a later context retry restores both values and drains both queues.
+- Multi-instance aggregation test commit: `cb0d5d449b4dd4869d158f2225da9dda60682095`.
+
 - Added Context.Close integration regression `TestContextCloseRetainsClassWhenTerminateEnqueuesByRefRecovery`: Class_Terminate publishes a retained Host ByRef restore; the first Close must keep the instance registered and dependent environments alive; `RetryHostByRefCompensations` restores the Host value; the second Close completes without replaying termination.
 - Context Close integration test commit: `c7e6b18478fc40d5a9ba556b7dcec863912fa629`.
 
