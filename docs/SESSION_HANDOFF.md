@@ -1,3 +1,12 @@
+## 2026-12-10 — Interface projection owner-token identity coverage
+
+- Extended `environment_owner_token_test.go`: the external interface projection test now records and asserts the exact receiving `*runtime.ObjectReferenceOwnerToken` pointer forwarded to the wrapped Host object.
+- Added `TestClassInterfaceProjectionForwardsExactOwnerToken` to `class_interface_identity_projection_test.go`. It constructs a class implementing an interface, projects it to `classInterfaceView`, clones the projected reference with a receiving token, closes admission, releases the projected lease, and checks the token drains to zero.
+- Follow-up test-construction correction uses the interpreter's supported `Evaluate(New ...)` path rather than a nonexistent convenience constructor.
+- Commits: `4cf1569`, `1149b1a`, `e670383`.
+- Tests have not been executed locally. Do not claim compilation or test success until CI job steps/logs are inspected.
+- Next: verify the new class projection regression under CI; then audit owner-token forwarding for interface-return values and nested class property returns, including failure/rollback paths. Keep Context.Close admission and Environment.Close retry semantics unchanged until those tests establish the required behavior.
+
 ## 2026-12-10 — Nested UDT owner-token propagation regression
 
 - Added `TestCloneOwnedObjectReferencesForPropagatesOwnerAcrossNestedUDTFields` in `internal/runtime/object_reference_owner_test.go`.
