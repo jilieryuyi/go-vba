@@ -148,6 +148,7 @@ type hostByRefRecovery struct {
 
 var errHostByRefRecoveryInProgress = errors.New("Host ByRef compensation retry already in progress")
 var ErrHostByRefCompensationTaskNotFound = errors.New("Host ByRef compensation task not found")
+var ErrHostByRefCompensationIDExhausted = errors.New("Host ByRef compensation task identifier space exhausted")
 
 var ErrClassInstanceByRefRecoveryPending = errors.New("VBA class instance has pending Host ByRef compensation")
 var ErrClassInstanceByRefRecoveryInProgress = errors.New("VBA class instance Host ByRef compensation is in progress")
@@ -226,8 +227,17 @@ func (o *classInstance) HostByRefCompensationTasks() []HostByRefCompensationTask
 }
 
 func (o *classInstance) nextHostByRefRecoveryIDLocked() uint64 {
+	// Zero is reserved as an exhausted-ID sentinel. Never wrap to one: a
+	// wrapped identifier could alias a still-pending recovery task and make
+	// task-specific retries ambiguous.
+	if o == nil || o.byRefRecoveryIDExhausted {
+		return 0
+	}
+	if o.nextByRefRecoveryID == ^uint64(0) {
+		o.byRefRecoveryIDExhausted = true
+		return 0
+	}
 	o.nextByRefRecoveryID++
-	if o.nextByRefRecoveryID == 0 { o.nextByRefRecoveryID++ }
 	return o.nextByRefRecoveryID
 }
 
@@ -473,6 +483,7 @@ type classInstance struct {
 	byRefRecoveryMu      sync.Mutex
 	pendingByRefRecovery []*hostByRefRecovery
 	nextByRefRecoveryID  uint64
+	byRefRecoveryIDExhausted bool
 	byRefRecoveryActive  bool
 	byRefRecoveryClosing bool
 	initialized          bool
@@ -2792,6 +2803,12 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 					if item == nil { continue }
 					item.id = o.nextHostByRefRecoveryIDLocked()
 					item.status = HostByRefCompensationPending
+					if item.id == 0 {
+						// Preserve the recovery callback even when diagnostic task IDs
+						// are exhausted. Bulk retry remains available; ID zero is not
+						// accepted by RetryHostByRefCompensationTask.
+						rollbackErrors = append(rollbackErrors, ErrHostByRefCompensationIDExhausted)
+					}
 				}
 				o.pendingByRefRecovery = append(o.pendingByRefRecovery, pending...)
 				pendingCount := len(o.pendingByRefRecovery)
