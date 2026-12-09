@@ -1,3 +1,11 @@
+## 2026-12-10 — Rejected child public API consistency
+
+- [x] Preserve `ErrEnvironmentParentClosed` across BindReference, Get, Assign, localCell, and findVariable on rejected legacy child scopes.
+- [x] Cover metadata and fixed-length declaration paths through the shared lookup guard.
+- [x] Add a regression test for the public API error contract.
+- [ ] Run focused Environment lifecycle tests, full Go 1.23 tests, and `go test -race`.
+- [ ] Continue auditing retained-cell operations and Host callback reentrancy.
+
 ## 2026-12-10 — Legacy child admission after failed parent Close
 
 - [x] Add regression coverage for checked child creation after a failed parent Close.
