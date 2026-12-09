@@ -4248,3 +4248,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `f5d8d682e70266cceb118166c2a48aa55fe3726a`; lifecycle devlog update committed separately.
 - Test-only change; no production implementation changed. No local test execution is claimed.
 - Next: audit variable-owned clone rollback cleanup handoff into Environment ownership, especially callback-triggered retries where the same pending handle may be observed by both owners.
+
+
+## 2026-12-10 — Reentrant Variable Clone Cleanup through Context Close
+
+- Added `TestEvaluationContextRetainsVariableCloneCleanupEnqueuedDuringRetry` in `internal/interpreter/environment_reentrant_clone_cleanup_test.go`.
+- Covers reentrant enqueue of a second clone rollback while a Variable-owned rollback is being retried during EvaluationContext.Close; asserts both handles survive, retry ordering, dedup marker retention/removal, child Environment token ownership, context retention, and final empty/valid registry.
+- Test commit: `f3fec1cad87dd08ba567ad177898cf749750b4ee`; lifecycle devlog update committed separately.
+- Test-only change; no production implementation changed. Local Go tests were not run.
+- Next: inspect runtime PendingObjectReferenceCleanup retry semantics and add a runtime-level regression for retry-after-success/idempotence and callback reentrancy, then use that evidence to decide whether an implementation change is required.
