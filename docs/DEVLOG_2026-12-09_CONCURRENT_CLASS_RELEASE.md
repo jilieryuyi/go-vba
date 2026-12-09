@@ -1,4 +1,4 @@
-# Class 实例并发 ReleaseObject
+# Class 实例并发销毁
 
 ## 场景
 
@@ -9,7 +9,7 @@
 新增 `TestConcurrentClassInstanceDisposeCallsReleaseStaticResourcesOnce`：
 
 1. 创建带有模块 Static 子环境和可计数 Host 资源的 Class 实例。
-2. 通过屏障同时启动 32 个 goroutine，对同一对象引用调用 `EvaluationContext.ReleaseObject`。
+2. 通过屏障同时启动 32 个 goroutine，对同一个 Class 实例直接调用 `dispose`，验证实例自身的并发销毁保护。
 3. 仅接受正常完成或明确的 `ErrClassInstanceDisposalInProgress`；其他错误均作为测试失败。
 4. 验证 Static Host 资源只关闭一次，实例最终进入 disposed 状态，字段与 Static 环境均已清理。
 5. 最后关闭 EvaluationContext，检查清理过程没有遗留错误。
@@ -26,3 +26,9 @@
 ## Concurrency contract correction
 
 The test invokes the class instance disposal guard directly from goroutines. It deliberately does not call EvaluationContext.ReleaseObject concurrently: EvaluationContext lifecycle APIs require serialized access, and the test must not imply otherwise.
+
+
+## 后续修正
+
+- Test fixture cleanup: removed an unused object-reference value and corrected the failure message to describe instance disposal.
+- Test commit: 159a7edce2fdd5b6ecf8f2f3417d4f2f22ba6fd6.
