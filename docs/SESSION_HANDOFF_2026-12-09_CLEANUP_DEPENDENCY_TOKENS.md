@@ -149,3 +149,10 @@ The previous retry-owner fix also exposed a second diagnostic inconsistency: `Qu
 The aggregate comparison now adds only retry-owner tokens actually attached to `pendingFrameCleanup` (same Context registry and same Environment token pointer). It deliberately does not count unrelated module/root Environment retry tokens, so a retry token elsewhere cannot mask a missing frame token. The frame retry regression test now asserts both aggregate and per-entry diagnostics remain clean after the first failed Close.
 
 Commit sequence: `7a1857c` (accounting fix), `30422e1` (regression assertion). Runtime tests and race/vet checks are still unverified; no Actions run is associated with the latest push at the time of this handoff.
+
+
+### Isolate frame retry accounting from unrelated Environment retries — 2026-12-10
+
+Added `TestCleanupDiagnosticsDoesNotUseUnrelatedEnvironmentRetryForFrameQueue`. It creates a pending frame queue entry with no token and a separate Environment whose token is legitimately transferred to `context:environment-retry`. The diagnostics must still report the frame queue aggregate mismatch and the missing frame token. This guards the narrow accounting rule introduced in `7a1857c`: only retry tokens attached to the exact retained frame queue may contribute to that queue's dependency count.
+
+Commit: `9fa4c71`. No Go test execution or CI result is available for this commit yet.
