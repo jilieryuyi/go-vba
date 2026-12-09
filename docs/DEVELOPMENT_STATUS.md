@@ -18792,3 +18792,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Plan update: `1bf02ee2`.
 - CI verification pending; the latest Actions runs available before this batch failed without job step summaries, so no test-pass claim is made.
 - Remaining: deterministic concurrent registration/Close stress coverage and actionable Linux/Windows CI diagnostics.
+
+
+## 2026-12-09 — Concurrent child Environment registration/teardown stress
+
+- Added a 250-iteration concurrent stress regression racing `NewChildEnvironmentChecked` against `Environment.Close`.
+- The test asserts the lifecycle is linearizable: either the child is registered and must be closed before the parent can finish, or construction receives `ErrEnvironmentParentClosed`; no successful orphan child is accepted.
+- It retries parent Close after the race to verify eventual teardown and catches leaked child registrations as cleanup-pending failures.
+- Test commit: `68418ff9`.
+- Plan update: `4e689b9f`.
+- CI remains unverified. The latest push workflow marks both jobs failed approximately two seconds after start, reports zero steps, and exposes no job logs/artifacts (GitHub log download returns BlobNotFound). This points to a runner/job initialization failure rather than a reported Go test failure, but the cause is not confirmed.
