@@ -1,3 +1,10 @@
+## 2026-12-10 — Cross-project Class ownership O1 inventory
+
+- Completed source-level inventory of Context registry ownership, generic Variant clone leases, interface projection forwarding, referenced Class construction, cross-project invocation, and Context.Close disposal.
+- Identified the key API gap: `RetainObjectReference` receives no consuming Context/owner identity, so its generic reference count cannot distinguish internal clones from cross-project external ownership.
+- Recorded the policy alternatives and required regression matrix in `docs/CLASS_OWNERSHIP_EDGE_INVENTORY_2026-12-10.md`.
+- Runtime behavior unchanged; no tests claimed. Next implementation prerequisite is tracing and extending the runtime clone boundary so owner identity is propagated end-to-end.
+
 ## 2026-12-10 — CI formatting gate follow-up
 
 - Reviewed the CI workflow: both Linux and Windows jobs begin with a repository-wide `gofmt -l .` gate before compiling or running tests.
