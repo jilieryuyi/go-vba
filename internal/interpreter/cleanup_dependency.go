@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 )
 
@@ -243,4 +244,35 @@ func (r *CleanupDependencyRegistry) PendingOwners() map[string]int {
 		}
 	}
 	return owners
+}
+
+
+// CleanupDependencyInfo is a detached diagnostic view of one outstanding
+// cleanup obligation. ID remains stable across ownership transfers.
+type CleanupDependencyInfo struct {
+	ID    uint64
+	Owner string
+}
+
+// PendingTokens returns a stable, detached snapshot of outstanding obligations.
+// Entries are ordered by token ID so diagnostics and tests are deterministic.
+// Mutating the returned slice or its entries never changes registry state.
+func (r *CleanupDependencyRegistry) PendingTokens() []CleanupDependencyInfo {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	result := make([]CleanupDependencyInfo, 0, len(r.pending))
+	for _, token := range r.pending {
+		if token == nil || token.completed || token.owner == "" {
+			continue
+		}
+		result = append(result, CleanupDependencyInfo{ID: token.id, Owner: token.owner})
+	}
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].ID < result[j].ID
+	})
+	return result
 }
