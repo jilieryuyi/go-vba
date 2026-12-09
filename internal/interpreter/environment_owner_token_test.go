@@ -210,35 +210,44 @@ func (o *environmentOwnerReentrantCloseObject) RetainObjectReferenceFor(owner *r
 	return &environmentOwnerLease{state: o.state}, nil
 }
 
-func TestLValueSnapshotCloneRollsBackWhenEnvironmentClosesDuringRetain(t *testing.T) {
+func TestLValueSnapshotCloneHoldsEnvironmentLeaseAcrossHostRetain(t *testing.T) {
 	env := NewEnvironment()
 	state := &environmentOwnerLeaseState{}
 	ctx := &EvaluationContext{Variables: env}
 	object := &environmentOwnerReentrantCloseObject{env: env, state: state}
 
 	_, err := ctx.retainLValueVariantSnapshots([]runtime.Variant{runtime.ObjectValue(object)})
-	if !errors.Is(err, runtime.ErrObjectReferenceOwnerClosed) {
-		t.Fatalf("retain l-value snapshot error = %v, want owner admission closed", err)
+	if err != nil {
+		t.Fatalf("retain l-value snapshot: %v", err)
 	}
-	if object.closeErr != nil {
-		t.Fatalf("reentrant Environment Close: %v", object.closeErr)
+	if !errors.Is(object.closeErr, ErrEnvironmentClosing) {
+		t.Fatalf("reentrant Environment Close = %v, want ErrEnvironmentClosing", object.closeErr)
 	}
-	if !env.closeComplete.Load() {
-		t.Fatal("Environment Close from the Host retain callback did not complete")
+	if env.closeComplete.Load() {
+		t.Fatal("Environment completed Close while a l-value snapshot was being acquired")
 	}
-	if state.retains != 1 || state.closes != 1 {
-		t.Fatalf("retain/rollback release calls = %d/%d, want 1/1", state.retains, state.closes)
+	if state.retains != 1 || state.closes != 0 {
+		t.Fatalf("retain/release calls before Environment Close = %d/%d, want 1/0", state.retains, state.closes)
 	}
 	token := env.objectReferenceOwnerToken()
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("owner status after snapshot acquisition = (%v, %d), want (false, 1)", closed, active)
+	}
+	if len(env.lvalueCleanup) != 1 {
+		t.Fatalf("attached l-value snapshots = %d, want 1", len(env.lvalueCleanup))
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close after snapshot publication: %v", err)
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host lease release calls = %d, want 1", state.closes)
+	}
 	if closed, active := token.Status(); !closed || active != 0 {
-		t.Fatalf("owner status after reentrant close rollback = (%v, %d), want (true, 0)", closed, active)
+		t.Fatalf("owner status after Environment Close = (%v, %d), want (true, 0)", closed, active)
 	}
 	select {
 	case <-token.Done():
 	default:
-		t.Fatal("owner token did not drain after reentrant clone rollback")
-	}
-	if len(env.lvalueCleanup) != 0 {
-		t.Fatalf("l-value snapshots attached after owner admission closed = %d, want 0", len(env.lvalueCleanup))
+		t.Fatal("owner token did not drain after Environment Close")
 	}
 }
