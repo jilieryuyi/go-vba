@@ -22,7 +22,7 @@ var ErrClassInstanceCleanupPending = errors.New("VBA class instance cleanup rema
 // ensureOpen prevents a context from being reused once teardown has started.
 // Close remains callable while closing so failed releases can be retried.
 func (c *EvaluationContext) ensureOpen() error {
-	if c == nil || c.closed || (c.closingState.Load() && c.teardownDepth == 0) {
+	if c == nil || c.closed || (c.closingState.Load() && c.teardownDepth.Load() == 0) {
 		return ErrEvaluationContextClosed
 	}
 	return nil
