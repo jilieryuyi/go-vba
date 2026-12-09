@@ -28,6 +28,14 @@ func (c *EvaluationContext) registerClassModulesWithIdentities(modules []*ast.Mo
 		return fmt.Errorf("%w: nil evaluation context", ErrUnsupportedStatement)
 	}
 
+	release, err := c.beginOperation()
+	if err != nil {
+		return err
+	}
+	defer release()
+	c.classRegistrationMu.Lock()
+	defer c.classRegistrationMu.Unlock()
+
 	batch := make(map[string]*ast.Module, len(modules))
 	for index, module := range modules {
 		if module == nil || module.Kind != ast.ClassModule || strings.TrimSpace(module.Name) == "" {
@@ -104,7 +112,7 @@ func (c *EvaluationContext) registerClassModulesWithIdentities(modules []*ast.Mo
 		} else {
 			c.projectIdentity = previousIdentity
 		}
-		if err := c.RegisterClassModule(module); err != nil {
+		if err := c.registerClassModule(module); err != nil {
 			for _, registeredModule := range registered {
 				delete(c.classes, normalizeIdentifier(registeredModule.Name))
 				identity := identities[registeredModule]
