@@ -53,10 +53,11 @@ func TestFinalReferenceLeaseRemainsRetryableWhileByRefRecoveryIsActive(t *testin
 		}},
 		nextByRefRecoveryID: 1,
 	}
-	lease, err := instance.RetainObjectReference()
+	leaseRef, err := instance.RetainObjectReference()
 	if err != nil {
 		t.Fatalf("retain class instance: %v", err)
 	}
+	lease := leaseRef.(*classInstanceReferenceLease)
 
 	retryDone := make(chan error, 1)
 	go func() {
