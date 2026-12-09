@@ -1551,7 +1551,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	if c == nil || definition == nil || definition.module == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: invalid Class definition", ErrUnsupportedStatement)
 	}
-	if c.closingState.Load() || c.closed {
+	if c.closingState.Load() || c.closedState.Load() {
 		return runtime.Variant{}, ErrEvaluationContextClosed
 	}
 	if err := c.ensureOpen(); err != nil {
@@ -1731,7 +1731,7 @@ func (o *classInstance) RetainObjectReference() (runtime.ObjectReferenceLease, e
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
 	teardownExecution := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth.Load() > 0
-	if o.disposed || o.disposing || o.referenceDisposing || o.context == nil || o.context.closed ||
+	if o.disposed || o.disposing || o.referenceDisposing || o.context == nil || o.context.closedState.Load() ||
 		((o.terminating || o.context.closingState.Load()) && !teardownExecution) {
 		return nil, ErrEvaluationContextClosed
 	}
