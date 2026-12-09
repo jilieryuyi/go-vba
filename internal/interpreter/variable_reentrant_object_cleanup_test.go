@@ -142,3 +142,52 @@ func TestContextLValueSnapshotCleanupRetainsDependencyTokenAcrossRetry(t *testin
 		t.Fatalf("LValue dependency tokens after retry=%d, want 0", got)
 	}
 }
+
+
+func TestVariableNestedObjectCleanupKeepsAllInFlightBatchesVisible(t *testing.T) {
+	environment := NewEnvironment()
+	v := &variable{name: "nested", ownerEnvironment: environment}
+	environment.values = map[string]*variable{"nested": v}
+	environment.order = []*variable{v}
+
+	var outerCalls, nestedCalls int
+	nested := ownedCleanupVariant(t, &reentrantVariableCleanupLease{close: func() error {
+		nestedCalls++
+		_, _, _, _, pending := environment.cloneCleanupStatus()
+		if pending != 2 {
+			t.Errorf("pending object cleanup inside nested Release = %d, want 2 (outer + nested)", pending)
+		}
+		if !v.hasPendingCleanupObligations() {
+			t.Error("variable reported no cleanup obligations while nested and outer batches were in flight")
+		}
+		return nil
+	}})
+	outer := ownedCleanupVariant(t, &reentrantVariableCleanupLease{close: func() error {
+		outerCalls++
+		if outerCalls == 1 {
+			v.pendingObjectCleanup = append(v.pendingObjectCleanup, nested)
+			if err := v.retryObjectCleanup(); err != nil {
+				return err
+			}
+			_, _, _, _, pending := environment.cloneCleanupStatus()
+			if pending != 1 {
+				t.Errorf("pending object cleanup after nested retry = %d, want outer batch only (1)", pending)
+			}
+		}
+		return nil
+	}})
+	v.pendingObjectCleanup = []runtime.Variant{outer}
+
+	if err := v.retryObjectCleanup(); err != nil {
+		t.Fatalf("retryObjectCleanup with nested retry: %v", err)
+	}
+	if outerCalls != 1 || nestedCalls != 1 {
+		t.Fatalf("Release calls: outer=%d nested=%d, want 1 and 1", outerCalls, nestedCalls)
+	}
+	if _, _, _, _, pending := environment.cloneCleanupStatus(); pending != 0 {
+		t.Fatalf("pending object cleanup after nested retry = %d, want 0", pending)
+	}
+	if v.hasPendingCleanupObligations() {
+		t.Fatal("variable retained cleanup obligations after both batches completed")
+	}
+}
