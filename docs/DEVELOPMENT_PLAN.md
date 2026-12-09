@@ -1,3 +1,10 @@
+## 2026-12-09 — Host class array ReDim rank enforcement
+
+- [x] Initialize the declared array rank on Host class ByRef cells.
+- [x] Test that mismatched-rank ReDim is rejected before Host write-back.
+- [x] Test successful ReDim Preserve and updated Host bounds.
+- [ ] Run focused and full Go test suites; obtain actionable CI logs.
+
 ## 2026-12-09 — Host class ByRef array metadata
 
 - [x] Require array-reference metadata for Host class ByRef array parameters.
