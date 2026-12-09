@@ -112,3 +112,37 @@ func TestContextCloseAggregatesActivationCleanupFailuresAndRetriesBoth(t *testin
 		t.Fatalf("panic cleanup final attempts/successes = %d/%d, want 2/1", panicState.attempts, panicState.successes)
 	}
 }
+
+func TestProcedureFrameCleanupFallsBackWhenTokenRegistryIsExhausted(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	ctx.cleanupDependencies.exhausted = true
+
+	state := &activationAggregateCleanupState{attempts: 1}
+	frame := NewEnvironment()
+	if err := frame.Declare("owned", runtime.ObjectValue(&activationAggregateCleanupObject{state: state}), false); err != nil {
+		t.Fatalf("declare owned object: %v", err)
+	}
+
+	if err := ctx.retainPendingFrameCleanup(frame); !errors.Is(err, ErrCleanupDependencyIDExhausted) {
+		t.Fatalf("handoff error = %v, want token ID exhaustion", err)
+	}
+	if len(ctx.pendingFrameCleanup) != 1 || ctx.pendingFrameCleanup[0] != frame {
+		t.Fatal("failed token registration did not retain the frame in the fallback queue")
+	}
+	if frame.contextCleanupToken != nil {
+		t.Fatal("frame unexpectedly received a token from an exhausted registry")
+	}
+
+	// The queue is the fallback ownership record. A later Close pass must still
+	// be able to release the frame even though no diagnostic token can be made.
+	if err := ctx.closeTrackedEnvironmentAs(frame, cleanupOwnerProcedureFrame); err != nil {
+		t.Fatalf("close frame without diagnostic token: %v", err)
+	}
+	if state.successes != 1 {
+		t.Fatalf("successful object releases = %d, want 1", state.successes)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup tokens = %d, want 0", ctx.cleanupDependencies.Pending())
+	}
+}
