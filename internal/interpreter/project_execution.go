@@ -79,6 +79,13 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
+	return c.invokePublicProcedureWithParent(moduleName, procedureName, supplied, c.activeProjectFrame)
+}
+
+func (c *EvaluationContext) invokePublicProcedureWithParent(moduleName, procedureName string, supplied []ProjectProcedureArgument, parentFrame *projectExecutionFrame) (runtime.Variant, error) {
+	if c == nil {
+		return runtime.Variant{}, ErrUnknownProcedure
+	}
 	if err := c.ensureOpen(); err != nil {
 		return runtime.Variant{}, err
 	}
@@ -236,7 +243,7 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 			arguments[i] = procedureArgument{value: input.Value.Clone()}
 		}
 	}
-	result, err := c.invokeProcedureDeclaration(procedure, moduleState, arguments)
+	result, err := c.invokeProcedureDeclarationWithParent(procedure, moduleState, arguments, parentFrame)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("invoke public VBA procedure %s.%s: %w", moduleName, procedureName, err)
 	}
@@ -446,7 +453,7 @@ func (c *EvaluationContext) InvokeReferencedPublicProcedurePath(aliases []string
 	if err := target.ensureOpen(); err != nil {
 		return runtime.Variant{}, err
 	}
-	result, err := target.InvokePublicProcedure(moduleName, procedureName, supplied)
+	result, err := target.invokePublicProcedureWithParent(moduleName, procedureName, supplied, c.activeProjectFrame)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("project reference %s: %w", strings.Join(aliases, "."), err)
 	}
