@@ -81,3 +81,13 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Push workflow for test commit `3fa3c7cb9a679de4786455bd4e1f6ff95165721b`: run `48247599512`; Linux Test and Windows Native Automation both concluded `failure`.
 - GitHub again returned `steps: null`, `logs_url: null`, and no downloadable diagnostic artifacts. A failed-jobs rerun request was accepted, but the rerun also concluded `failure` without job details. The docs-only follow-up run `48247638192` likewise reports both jobs failed with no logs.
 - Because the workflow definition runs gofmt, Go 1.23 tests, race detector (Linux), and vet, the available status alone cannot identify which stage failed. No claim is made that the new tests compile or pass. Next operator must obtain actual runner logs or restore workflow diagnostics before source-level CI failures can be triaged.
+
+
+## 2026-12-09 continuation — Class_Terminate cannot publish child during Close
+
+- Added `TestContextCloseRejectsClassConstructionFromClassTerminate` to `internal/interpreter/class_lifecycle_test.go` in commit `ea76cdacaed8842d57038b50a4a48f796c553e4a`.
+- The test registers a real parent class with a typed child field. Its `Class_Terminate` executes `Set child = New ClosingCallbackChild`. During Context.Close, the production constructor must reject this with `ErrEvaluationContextClosed`; the error remains discoverable through `ErrClassTerminateFailed`, the parent still completes resource disposal, no child enters the Context registry, and a second Close finishes the Context.
+- Plan updated in commit `5691ad433747fc8e6651bd40e115fc4d4f4e3781`.
+- Workflow lookup for the test commit: run 48247903505 (completed/failure).
+- Validation remains pending until Go 1.23 test output and runner logs are available. Prior Actions runs exposed failed jobs with null steps/log URLs and no artifacts; do not infer the failure stage.
+- Next: test same-object reentrant ReleaseObject from Class_Terminate and nested parent/child termination ordering; then obtain actionable CI logs before making production changes.
