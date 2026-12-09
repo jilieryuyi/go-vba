@@ -38,6 +38,7 @@ type Environment struct {
 	dispatchOrder       uint64
 	dispatchMu          sync.RWMutex
 	lvalueCleanupMu     sync.Mutex
+	cleanupTokenMu      sync.Mutex
 	values              map[string]*variable
 	order               []*variable
 	parent              *Environment
@@ -50,7 +51,7 @@ type Environment struct {
 	lvalueCleanup       []environmentLValueCleanup
 	cleanupDependencies *CleanupDependencyRegistry
 	// contextCleanupToken travels with this Environment across failed Close retries.
-	// EvaluationContext lifecycle access is serialized, so no additional lock is needed.
+	// cleanupTokenMu protects attachment when an Environment is presented to multiple contexts.
 	contextCleanupToken *CleanupDependencyToken
 	contextCleanupRegistry *CleanupDependencyRegistry
 	pendingCloneCleanup    []*runtime.PendingObjectReferenceCleanup
