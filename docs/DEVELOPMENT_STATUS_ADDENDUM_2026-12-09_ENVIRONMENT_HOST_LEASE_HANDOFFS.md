@@ -139,3 +139,8 @@ The Host `For Each` Enumerator cleanup queue has now migrated from bare callback
 Updated direct queue-seeding tests and late-phase enqueue fixtures to construct tracked entries. The combined Host Lease / Enumerator retry test now asserts that the Enumerator token ID survives a failed close and that the Enumerator owner has no pending token after successful retry.
 
 The three callback queues Host Lease, Enumerator, and Transaction now share one queue-entry representation. Clone Rollback, Environment, Variant, LValue, and Frame retain their specialized representations pending a separate audit.
+
+
+## CI status for Enumerator queue migration
+
+GitHub Actions run `48260719137` for commit `1ba74d8` ended with both Go 1.23 jobs failing before any workflow steps ran. Both jobs report runner ID `0` and empty step lists. This again provides no compiler or test diagnostics; the Enumerator migration remains unverified by an executing CI runner.
