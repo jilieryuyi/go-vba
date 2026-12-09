@@ -112,3 +112,37 @@ func TestAttachProxyRevisionDoesNotRecreateRegistryAfterClose(t *testing.T) {
 		t.Fatalf("closed context recreated proxy revision registry with %d entries", len(context.proxyRevisions))
 	}
 }
+
+func TestExternalProxyRejectsDispatchSnapshotAfterContextClose(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	snapshots := 0
+	proxy := context.attachProxyRevision(&variable{
+		name: "stale-dispatch-snapshot",
+		readDispatchSnapshot: func() (runtime.Variant, uint64, error) {
+			snapshots++
+			return runtime.Long(42), 7, nil
+		},
+	})
+
+	value, revision, err := proxy.currentDispatchSnapshot()
+	if err != nil {
+		t.Fatalf("dispatch snapshot before Close() error = %v", err)
+	}
+	if got, _ := value.Int64(); got != 42 || revision != 7 {
+		t.Fatalf("dispatch snapshot before Close() = (%v, %d), want (42, 7)", value, revision)
+	}
+	if snapshots != 1 {
+		t.Fatalf("snapshot callback calls before Close() = %d, want 1", snapshots)
+	}
+
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+	if _, _, err := proxy.currentDispatchSnapshot(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale dispatch snapshot error = %v, want ErrEvaluationContextClosed", err)
+	}
+	if snapshots != 1 {
+		t.Fatalf("stale dispatch snapshot invoked Host callback after Close(): %d calls", snapshots)
+	}
+}
+
