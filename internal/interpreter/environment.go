@@ -22,12 +22,16 @@ var (
 	ErrVariableBusy = errors.New("VBA variable is already being accessed")
 	ErrEnvironmentCleanupPending = errors.New("VBA environment cleanup obligations remain; teardown is retryable")
 	ErrEnvironmentParentClosed = errors.New("VBA parent environment is already closed")
+	ErrEnvironmentBorrowCycle = errors.New("VBA ByRef Environment dependency would create a lifecycle cycle")
 	ErrObjectTypeMismatch = errors.New("VBA object type mismatch")
 	ErrUDTTypeMismatch    = errors.New("VBA user-defined type mismatch")
 	errAssignmentCommitted = errors.New("VBA assignment committed before cleanup error")
 )
 
 var nextEnvironmentDispatchOrder atomic.Uint64
+
+// environmentBorrowGraphMu serializes cross-Environment ByRef dependency edges.
+var environmentBorrowGraphMu sync.Mutex
 
 type environmentLValueCleanup struct {
 	value    runtime.Variant
@@ -1014,6 +1018,10 @@ func (e *Environment) BindReference(name string, target *variable) error {
 	if e == nil || target == nil || normalizeIdentifier(name) == "" {
 		return ErrInvalidAssignment
 	}
+	// Serialize graph mutations so concurrent bindings cannot jointly create a cycle.
+	environmentBorrowGraphMu.Lock()
+	defer environmentBorrowGraphMu.Unlock()
+
 	// Binding changes the scope's name table and must be atomic with respect
 	// to Close. TryLock mirrors Close's non-blocking lifecycle contract: a
 	// reentrant Host callback must not wait on a dispatch lease it already
@@ -1031,9 +1039,15 @@ func (e *Environment) BindReference(name string, target *variable) error {
 		return fmt.Errorf("%w: %s", ErrDuplicateVariable, name)
 	}
 
+	// Reject an edge that would make the owner depend on this borrower. Such a
+	// cycle would prevent every Environment in the cycle from closing.
+	owner := target.ownerEnvironment
+	if owner != nil && owner != e && environmentBorrowPathExists(owner, e) {
+		return ErrEnvironmentBorrowCycle
+	}
+
 	// A ByRef alias borrows a cell, not its lifetime. Register the borrower
 	// under the owner's lifecycle read lease so Close cannot miss admission.
-	owner := target.ownerEnvironment
 	if owner != nil && owner != e {
 		if !owner.dispatchMu.TryRLock() {
 			return ErrEnvironmentParentClosed
@@ -1406,6 +1420,7 @@ func (e *Environment) Close() error {
 		// A successful borrower teardown releases every owner dependency.
 		// Keep registrations on failed Close so owners cannot free aliased cells
 		// while this Environment still has retryable cleanup obligations.
+		environmentBorrowGraphMu.Lock()
 		for owner := range e.borrowedOwners {
 			if owner == nil {
 				continue
@@ -1415,6 +1430,7 @@ func (e *Environment) Close() error {
 			owner.childrenMu.Unlock()
 		}
 		e.borrowedOwners = nil
+		environmentBorrowGraphMu.Unlock()
 		if e.parent != nil {
 			e.parent.childrenMu.Lock()
 			delete(e.parent.children, e)
@@ -1605,4 +1621,23 @@ func normalizeFixedLengthStringArray(value runtime.Variant, length int) (runtime
 		}
 	}
 	return result, nil
+}
+
+
+// environmentBorrowPathExists reports whether start already borrows from target.
+// The caller must hold environmentBorrowGraphMu; all graph mutations use it.
+func environmentBorrowPathExists(start, target *Environment) bool {
+	visited := make(map[*Environment]struct{})
+	var visit func(*Environment) bool
+	visit = func(current *Environment) bool {
+		if current == nil { return false }
+		if current == target { return true }
+		if _, ok := visited[current]; ok { return false }
+		visited[current] = struct{}{}
+		for owner := range current.borrowedOwners {
+			if visit(owner) { return true }
+		}
+		return false
+	}
+	return visit(start)
 }
