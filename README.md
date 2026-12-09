@@ -361,6 +361,7 @@ Every implementation task should have an ID from the development plan. A change 
 | [Context.Close retention admission fix](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_RETENTION_ADMISSION.md) | Reject late cleanup ownership transfers after a failed Close has sealed the context | — |
 | [Context.Close compensation admission fix](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_COMPENSATION_ADMISSION.md) | Reject Host ByRef compensation retries once teardown has started | — |
 | [Environment parent-child teardown regression](docs/DEVLOG_2026-12-10_ENVIRONMENT_PARENT_CHILD_LIFECYCLE.md) | Prevent parent teardown while child scopes remain live; reject children after parent close | — |
+| [Environment failed-close child admission](docs/DEVLOG_2026-12-10_ENVIRONMENT_PARENT_CHILD_LIFECYCLE.md) | Checked and legacy constructors reject child creation after successful or retryable parent teardown; rejected legacy scopes remain inert | — |
 | [Staging Store writer lease](host_argument_transaction_staging_writer_lease.go) | Per-directory cross-process mutation exclusion and verified stale-marker cleanup | — |
 | [Staging cross-store crash test](host_argument_transaction_staging_cross_store_crash_test.go) | Verifies payload persistence before CommitDecided without unsafe recovery publication | — |
 | [Staging persistence crash matrix](host_argument_transaction_staging_crash_boundaries_test.go) | Subprocess crash tests across temp-write, sync, publish, and directory-sync boundaries | — |
