@@ -165,6 +165,15 @@ func TestHostProcedureTransactionPreservesForwardedScalarAliasesAcrossFrames(t *
 				},
 				Body: parseStatementsForContext("IncrementAliases left, right"),
 			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "RelayAliases",
+				Parameters: []*ast.Parameter{
+					{Name: "source", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+					{Name: "target", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				},
+				Body: parseStatementsForContext("ForwardAliases source, target"),
+			},
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
@@ -182,7 +191,7 @@ func TestHostProcedureTransactionPreservesForwardedScalarAliasesAcrossFrames(t *
 	}
 	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
 		"HostForwardedTransactionalAliases",
-		"ForwardAliases",
+		"RelayAliases",
 		[]HostCallArgument{
 			{Value: runtime.Empty(), Reference: reference},
 			{Value: runtime.Empty(), Reference: reference},
