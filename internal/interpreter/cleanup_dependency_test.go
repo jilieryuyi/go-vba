@@ -52,6 +52,37 @@ func TestCleanupDependencyTokenRegistrationTransferAndCompletion(t *testing.T) {
 	}
 }
 
+func TestCleanupDependencyOwnerIndexTracksRepeatedAndSameOwnerTransfers(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	first, err := registry.Register("owner:a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := registry.Register("owner:a")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := first.Transfer("owner:a"); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Transfer("owner:b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.TransferFrom("owner:b", "owner:c"); err != nil {
+		t.Fatal(err)
+	}
+	if got := registry.PendingOwners(); len(got) != 2 || got["owner:a"] != 1 || got["owner:c"] != 1 {
+		t.Fatalf("owner index after handoffs = %#v, want a:1 c:1", got)
+	}
+	if !first.Complete() || !second.Complete() {
+		t.Fatal("failed to complete owner-index test tokens")
+	}
+	if got := registry.PendingOwners(); len(got) != 0 {
+		t.Fatalf("owner index retained completed obligations: %#v", got)
+	}
+}
+
 func TestCleanupDependencyTokenRejectsEmptyOwner(t *testing.T) {
 	registry := NewCleanupDependencyRegistry()
 	if _, err := registry.Register(""); !errors.Is(err, ErrCleanupDependencyOwner) {
@@ -148,6 +179,9 @@ func TestCleanupDependencyTokenConcurrentTransferAndCompleteRemainConsistent(t *
 	wg.Wait()
 	if registry.Pending() != 0 || token.Owner() != "" {
 		t.Fatalf("registry did not converge after concurrent handoff: pending=%d owner=%q", registry.Pending(), token.Owner())
+	}
+	if owners := registry.PendingOwners(); len(owners) != 0 {
+		t.Fatalf("owner index retained completed concurrent obligation: %#v", owners)
 	}
 }
 
