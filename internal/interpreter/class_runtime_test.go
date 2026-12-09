@@ -4087,6 +4087,9 @@ func TestClassMemberBindingRejectsDisposalAdmission(t *testing.T) {
 	if _, err := instance.invoke(nil, nil); !errors.Is(err, ErrObjectDisposed) {
 		t.Fatalf("host positional invoke during disposal = %v, want ErrObjectDisposed", err)
 	}
+	if _, err := instance.ReadMember("Missing"); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("ReadMember during disposal = %v, want ErrObjectDisposed", err)
+	}
 	if _, _, err := instance.ReadMemberWithNamedArguments("Missing", nil); !errors.Is(err, ErrObjectDisposed) {
 		t.Fatalf("ReadMemberWithNamedArguments during disposal = %v, want ErrObjectDisposed", err)
 	}
