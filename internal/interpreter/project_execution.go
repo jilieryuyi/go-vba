@@ -395,6 +395,16 @@ func (c *EvaluationContext) NewReferencedClassInterface(aliases []string, classN
 	}
 	defer releaseTarget()
 
+	// Validate the requested public interface before running the class
+	// constructor. A missing/private interface must not trigger Initialize or
+	// other user code as a side effect of a request that cannot succeed.
+	target.classRegistrationMu.Lock()
+	contract := target.classes[normalizeIdentifier(interfaceName)]
+	target.classRegistrationMu.Unlock()
+	if contract == nil || contract.module == nil || !referencedClassIsExposed(contract.module) {
+		return runtime.Variant{}, fmt.Errorf("%w: interface %s is not exposed by the declaring project", ErrMemberNotAccessible, interfaceName)
+	}
+
 	created, err := newReferencedClassInstanceInTarget(target, className)
 	if err != nil {
 		return runtime.Variant{}, err
@@ -406,12 +416,6 @@ func (c *EvaluationContext) NewReferencedClassInterface(aliases []string, classN
 	instance, ok := object.(*classInstance)
 	if !ok || instance == nil || instance.class == nil || instance.context != target {
 		return runtime.Variant{}, fmt.Errorf("%w: referenced class factory returned %T", ErrInvalidInterfaceImplementation, object)
-	}
-	target.classRegistrationMu.Lock()
-	contract := target.classes[normalizeIdentifier(interfaceName)]
-	target.classRegistrationMu.Unlock()
-	if contract == nil || contract.module == nil || !referencedClassIsExposed(contract.module) {
-		return runtime.Variant{}, fmt.Errorf("%w: interface %s is not exposed by the declaring project", ErrMemberNotAccessible, interfaceName)
 	}
 	if !instance.ImplementsVBAType(contract.module.Name) {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s does not implement %s", ErrInvalidInterfaceImplementation, className, interfaceName)
