@@ -184,7 +184,10 @@ func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() 
 			}
 			return nil
 		}
-		if err := entry.cleanup(); err != nil {
+		// Use the same panic boundary as the context's other retry callbacks.
+		// A panic is a failed cleanup attempt, not a reason to lose its token
+		// from the lifecycle history before the outer queue can retain it.
+		if err := retryContextCleanup(entry.cleanup); err != nil {
 			if entry.token != nil {
 				entry.token.RecordFailure(err)
 			}
