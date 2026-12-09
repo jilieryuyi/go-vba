@@ -1,3 +1,9 @@
+## CI clarification — ByRef alias recovery-lease regression
+
+- The final regression commit `e8bbbaa5` did trigger workflow `48238132080`; both Linux Go 1.23 and Windows Native Automation jobs failed.
+- GitHub exposed no job steps or actionable logs. Root cause is unknown; local tests were not run. Do not mark the change verified.
+- Formatting-only follow-up: `519ee6b6`.
+
 ## 2026-12-09 — Recovery-lease negotiation across ByRef alias wrappers
 
 - Fixed Class Host ByRef staged alias groups to discover the first recovery-lease-capable wrapper across all aliases, rather than checking only the first Read/Write wrapper.
