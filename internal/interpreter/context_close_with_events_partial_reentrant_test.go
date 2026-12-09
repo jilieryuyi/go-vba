@@ -43,6 +43,7 @@ func TestEvaluationContextCloseRetriesPartialWithEventsCleanupAfterReentrantTear
 
 	alphaCalls := 0
 	betaCalls := 0
+	alphaFailure := errors.New("temporary alpha unsubscribe failure")
 	var reentrantCloseErr, reentrantReleaseErr error
 	instance.withEventsMu.Lock()
 	instance.withEventsUnsubs = map[string][]func(){
@@ -50,7 +51,7 @@ func TestEvaluationContextCloseRetriesPartialWithEventsCleanupAfterReentrantTear
 			func() {
 				alphaCalls++
 				if alphaCalls == 1 {
-					panic(errors.New("temporary alpha unsubscribe failure"))
+					panic(alphaFailure)
 				}
 			},
 		},
@@ -71,13 +72,8 @@ func TestEvaluationContextCloseRetriesPartialWithEventsCleanupAfterReentrantTear
 	if !errors.Is(firstErr, ErrClassInstanceCleanupPending) {
 		t.Fatalf("first Context.Close error = %v, want ErrClassInstanceCleanupPending", firstErr)
 	}
-	if !errors.Is(firstErr, errors.New("temporary alpha unsubscribe failure")) {
-		// The original panic is retained as a lifecycle cause, but the test
-		// checks the stable cleanup-pending contract below rather than relying
-		// on allocating an identity-equivalent error value.
-		if alphaCalls != 1 {
-			t.Fatalf("alpha unsubscribe calls after first Close = %d, want 1", alphaCalls)
-		}
+	if !errors.Is(firstErr, alphaFailure) {
+		t.Fatalf("first Context.Close error = %v, want original alpha unsubscribe failure", firstErr)
 	}
 	if !errors.Is(reentrantCloseErr, ErrEvaluationContextCloseReentrant) {
 		t.Fatalf("reentrant Context.Close error = %v, want ErrEvaluationContextCloseReentrant", reentrantCloseErr)
