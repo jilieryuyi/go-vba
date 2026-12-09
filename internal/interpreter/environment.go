@@ -158,6 +158,18 @@ func (v *variable) currentDispatchRevision() (uint64, error) {
 }
 
 
+// publishStagedAliasGroup updates every parameter cell backed by one Host
+// ByRef staging location. The assigning cell has already advanced its revision
+// in assignValue; sibling aliases advance exactly once as their snapshots move.
+func publishStagedAliasGroup(cells []*variable, writer *variable, value runtime.Variant) error {
+	for _, cell := range cells {
+		if err := cell.publishStagedAliasSnapshot(value, cell != writer); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // publishStagedAliasSnapshot mirrors a host ByRef group's staged value into a
 // parameter cell. A cell whose assignValue initiated the write has already
 // advanced its revision; every other alias must advance its own revision when
