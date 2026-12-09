@@ -261,3 +261,11 @@ Public Host ByRef procedure invocation now holds an EvaluationContext operation 
 - Added regression coverage for automatic unsubscription, repeated Close idempotency, transient unsubscribe failure/retry, and partial registration rollback/retry.
 - Commits: `928766ac582f5e3e789d1762ec549aaf38a16fe2`, `4eb028bf18a55b4ae32eaa2ede92c9b03b85c0ba`, `0d2a2464a4fa86f963056baf93cd17ac31168f99`, `9d49b25d237b350655a8c5dbf2eec8bc05684de6`, `bd4a508a6e8b408a05c24ffcce722004530bcc00`, `3027287552c7ff5954668696477b5295e0614a9f`, `c7e15d0df4637d8ae514fffce7a9afd9d565e4cf`, `1e90f76369dc03f09ee5eda72159ecc3d37c7293`, `02d3f2b6c37c2176b6e46b7c05f63404a15054e4`.
 - CI status must be checked independently; source and regression-test commits are not evidence that the suite passed.
+
+
+## 2026-12-10 — Event subscription concurrency follow-up
+
+- Explicit unsubscribe now acquires a strict external-operation lease. This prevents Context.Close from dismantling dependent state while an adapter's unsubscribe callback is executing and potentially re-entering GoVBA.
+- The Context registry is per EvaluationContext and stores the exact unsubscriber returned by the source. A shared EventSource can therefore have independent subscriptions owned by multiple Contexts; closing one Context removes only its own listener.
+- Added tests for same-source/multiple-Context isolation, explicit repeated unsubscribe, and transfer/retry of a failed rollback after partial registration.
+- Commit additions: `48c34d33cff3bbf6d81077d7e2be7f16084244d3`, `28ddfa2dda5b8d3252b5a36464463b7c61c9bb37`, `5011925129dafce552bbd0d3faf0290c2287e53e`, `cd67129aa9315c9ebca032e0c044c999e97714c2`.
