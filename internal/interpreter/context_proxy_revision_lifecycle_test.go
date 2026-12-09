@@ -9,6 +9,28 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+
+type lifecycleGuardHostMember struct {
+	reads     int
+	writes    int
+	snapshots int
+}
+
+func (host *lifecycleGuardHostMember) ReadMember(string) (runtime.Variant, error) {
+	host.reads++
+	return runtime.Long(5), nil
+}
+
+func (host *lifecycleGuardHostMember) LetMember(string, runtime.Variant) error {
+	host.writes++
+	return nil
+}
+
+func (host *lifecycleGuardHostMember) HostMemberLocationSnapshot(string, []runtime.NamedArgument) (runtime.Variant, uint64, error) {
+	host.snapshots++
+	return runtime.Long(5), 3, nil
+}
+
 func TestEvaluationContextCloseReleasesProxyRevisionRegistry(t *testing.T) {
 	context := NewEvaluationContext(semantic.ModuleOptions{})
 	context.sharedProxyRevision("host-property-identity")
@@ -149,6 +171,45 @@ func TestExternalProxyRejectsDispatchSnapshotAfterContextClose(t *testing.T) {
 	}
 	if snapshots != 1 {
 		t.Fatalf("stale dispatch snapshot invoked Host callback after Close(): %d calls", snapshots)
+	}
+}
+
+
+func TestHostMemberCellRejectsCallbacksAfterContextClose(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	host := &lifecycleGuardHostMember{}
+	cell, err := hostMemberCell(context, host, "Value")
+	if err != nil {
+		t.Fatalf("create Host member cell: %v", err)
+	}
+
+	if _, err := cell.currentValue(); err != nil {
+		t.Fatalf("read Host member before Close: %v", err)
+	}
+	if err := cell.assignValue(runtime.Long(8), ast.LetAssignment); err != nil {
+		t.Fatalf("write Host member before Close: %v", err)
+	}
+	if _, _, err := cell.currentDispatchSnapshot(); err != nil {
+		t.Fatalf("read Host member snapshot before Close: %v", err)
+	}
+	if host.reads != 1 || host.writes != 1 || host.snapshots != 1 {
+		t.Fatalf("callbacks before Close: reads=%d writes=%d snapshots=%d", host.reads, host.writes, host.snapshots)
+	}
+
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close context: %v", err)
+	}
+	if _, err := cell.currentValue(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale Host member read = %v, want ErrEvaluationContextClosed", err)
+	}
+	if err := cell.assignValue(runtime.Long(9), ast.LetAssignment); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale Host member write = %v, want ErrEvaluationContextClosed", err)
+	}
+	if _, _, err := cell.currentDispatchSnapshot(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale Host member snapshot = %v, want ErrEvaluationContextClosed", err)
+	}
+	if host.reads != 1 || host.writes != 1 || host.snapshots != 1 {
+		t.Fatalf("stale Host member invoked callbacks after Close: reads=%d writes=%d snapshots=%d", host.reads, host.writes, host.snapshots)
 	}
 }
 
