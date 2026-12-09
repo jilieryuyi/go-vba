@@ -3370,14 +3370,18 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	if len(o.staticLocals) == 0 {
 		o.staticLocals = nil
 	}
+	pendingRecovery := o.PendingHostByRefCompensations()
 	disposed := o.fields == nil && len(o.staticLocals) == 0 &&
-		len(o.pendingArgumentCells) == 0 && !pendingUnsubscribers
+		len(o.pendingArgumentCells) == 0 && pendingRecovery == 0 && !pendingUnsubscribers
 	o.referenceMu.Lock()
 	o.disposed = disposed
 	o.referenceMu.Unlock()
 	if disposed && o.context != nil {
 		o.context.unregisterClassInstance(o)
 	} else {
+		if pendingRecovery != 0 {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("%w: %d task(s) remain", ErrClassInstanceByRefRecoveryPending, pendingRecovery))
+		}
 		// Cleanup callbacks may enqueue new Static scopes or other owned
 		// obligations after the current pass has snapshotted its work. Never
 		// report success while the instance still owns those obligations:
