@@ -1667,3 +1667,33 @@ func TestCleanupDependencyEdgeSnapshotIsStableSortedAndTracksOwnerTransfer(t *te
 	}
 	if err := registry.Validate(); err != nil { t.Fatal(err) }
 }
+
+
+func TestRequireCleanupTokenReadyBlocksPrerequisiteBeforeCallback(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	dependent, err := registry.Register("context:dependent-resource")
+	if err != nil { t.Fatal(err) }
+	prerequisite, err := registry.Register("context:prerequisite-resource")
+	if err != nil { t.Fatal(err) }
+	if err := registry.AddCleanupDependency(dependent, prerequisite); err != nil { t.Fatal(err) }
+
+	err = requireCleanupTokenReady(prerequisite, "test prerequisite")
+	if !errors.Is(err, ErrCleanupDependencyBlocked) {
+		t.Fatalf("readiness error=%v, want ErrCleanupDependencyBlocked", err)
+	}
+	if !prerequisite.CanComplete() {
+		t.Fatal("prerequisite unexpectedly became completable")
+	}
+	if err := requireCleanupTokenReady(dependent, "test dependent"); err != nil {
+		t.Fatalf("dependent should be ready: %v", err)
+	}
+	if err := requireCleanupTokenReady(nil, "untracked"); err != nil {
+		t.Fatalf("untracked cleanup should retain legacy behavior: %v", err)
+	}
+	if !dependent.Complete() { t.Fatal("dependent completion failed") }
+	if err := requireCleanupTokenReady(prerequisite, "test prerequisite"); err != nil {
+		t.Fatalf("prerequisite remained blocked after dependent completion: %v", err)
+	}
+	if !prerequisite.Complete() { t.Fatal("prerequisite completion failed") }
+	if err := registry.Validate(); err != nil { t.Fatal(err) }
+}
