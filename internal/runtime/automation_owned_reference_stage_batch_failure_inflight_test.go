@@ -244,15 +244,7 @@ func (object *stageBatchBlockingReleaseObject) Close() error {
 func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
-	// Always unblock the external Release callback, including when an
-	// assertion fails before the explicit release below.
-	defer func() {
-		select {
-		case <-release:
-		default:
-			close(release)
-		}
-	}()
+	unblock := registerStageBatchGateRelease(t, release)
 	blockingSource := &stageBatchBlockingReleaseSource{started: started, release: release}
 	cellA, err := NewAutomationOwnedReferenceCell("stage-batch/reentrant-cleanup/a", AutomationValue{
 		VARTYPE: AutomationVTI4, Value: int32(1),
