@@ -1,3 +1,11 @@
+## 2026-12-10 — Class Interface View object-reference ownership
+
+- `classInterfaceView` now implements `runtime.ObjectReferenceOwner` by delegating `RetainObjectReference` to its concrete `classInstance`. The interface wrapper is a static-type projection, not a separately owned VBA object.
+- This closes an ownership gap in `runtime.CloneOwnedObjectReferences`: storing/cloning an interface view now acquires a real lease on the underlying Class instance, and `CloseOwnedObjectReferences` releases that lease through the existing retryable disposal path.
+- Added `TestClassInterfaceViewRetainsConcreteInstanceForOwnedVariantClones` to assert that an owned clone increments the concrete instance reference count, interface dispatch remains valid while leased, and releasing the clone disposes the final reference exactly once.
+- This change does not yet change the policy that `EvaluationContext.Close` tears down instances owned by that Context; independent survival beyond owner-Context closure remains a separate ownership-policy design question.
+- CI runs for this branch have repeatedly reported failures with empty or missing job step/log payloads. No local Go test result is claimed.
+
 ## 2026-12-10 — Referenced Class and Interface construction lease
 
 - `NewReferencedClassInstance` now acquires operation leases on both the caller and the declaring project before resolving and reading the target Class definition. The target lease spans instance registration, field initialization, and `Class_Initialize`.
