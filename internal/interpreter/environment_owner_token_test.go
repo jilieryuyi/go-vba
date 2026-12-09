@@ -11,9 +11,10 @@ import (
 var errEnvironmentOwnerLeaseRelease = errors.New("injected Environment owner lease release failure")
 
 type environmentOwnerLeaseState struct {
-	retains int
-	closes  int
-	fail    bool
+	retains       int
+	closes        int
+	fail          bool
+	retainedOwner *runtime.ObjectReferenceOwnerToken
 }
 
 type environmentOwnerLeaseObject struct {
@@ -29,6 +30,7 @@ func (o *environmentOwnerLeaseObject) RetainObjectReferenceFor(owner *runtime.Ob
 		return nil, runtime.ErrObjectReferenceOwnerClosed
 	}
 	o.state.retains++
+	o.state.retainedOwner = owner
 	return &environmentOwnerLease{state: o.state}, nil
 }
 
@@ -116,6 +118,9 @@ func TestExternalInterfaceViewForwardsEnvironmentOwnerToken(t *testing.T) {
 	}
 	if state.retains != 1 {
 		t.Fatalf("Host owner-token retain calls = %d, want 1", state.retains)
+	}
+	if state.retainedOwner != token {
+		t.Fatalf("external interface projection forwarded owner %p, want exact receiving token %p", state.retainedOwner, token)
 	}
 	if pending := token.CloseAdmission(); pending != 1 {
 		t.Fatalf("CloseAdmission pending = %d, want 1", pending)
