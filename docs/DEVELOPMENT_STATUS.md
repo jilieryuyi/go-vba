@@ -1,3 +1,11 @@
+## 2026-12-09 — Shared-identity ByRef compensation retry
+
+- Added regression for one physical Host location aliased by two VBA ByRef parameters when both commit and compensation fail.
+- The test asserts exactly one retained recovery task and exactly one successful restore on retry; it also checks both error causes remain discoverable.
+- Added the missing standard-library `errors` import in the test file.
+- Commits: `61b6c19c714dad94440178af9e38f8f77900eb66`, `cd746b37aefe3f9882492bfec1e9fc1973e5e0e9`.
+- CI run `48237443432` failed on Linux and Windows. No steps were returned and log downloads returned 404; root cause is unknown. Tests are not marked verified.
+
 ## 2026-12-09 — Explicit Host ByRef alias contract tests
 
 - Added invocation-level tests for adapter-supplied shared storage identity: one snapshot, one commit, cross-alias staged visibility, and consistent returned argument values.
