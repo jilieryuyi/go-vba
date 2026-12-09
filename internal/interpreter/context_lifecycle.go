@@ -433,33 +433,71 @@ const (
 	cleanupPhaseEnvironment
 )
 
-func (c *EvaluationContext) cleanupPhaseBlocked(phase cleanupPhase) bool {
+// cleanupPhaseBlocker identifies one outstanding prerequisite that prevents
+// a teardown phase from running. Queue labels are intentionally distinct from
+// registry owners: legacy queued callbacks may not have a dependency token.
+type cleanupPhaseBlocker struct {
+	Owner   string
+	Pending int
+}
+
+// cleanupPhaseBlockers returns a stable, phase-local explanation of why a
+// teardown phase cannot run. Earlier-phase blockers are included transitively.
+func (c *EvaluationContext) cleanupPhaseBlockers(phase cleanupPhase) []cleanupPhaseBlocker {
 	if c == nil {
-		return false
+		return nil
+	}
+	var blockers []cleanupPhaseBlocker
+	add := func(owner string, pending int) {
+		if pending > 0 {
+			blockers = append(blockers, cleanupPhaseBlocker{Owner: owner, Pending: pending})
+		}
+	}
+	addExternal := func() {
+		if c.cleanupDependencies != nil {
+			for _, owner := range []string{cleanupOwnerHostLease, cleanupOwnerEnumerator, cleanupOwnerTransaction} {
+				add(owner, c.cleanupDependencies.PendingFor(owner))
+			}
+		}
+		add("queue:host-lease", len(c.pendingHostLeaseCleanup))
+		add("queue:enumerator", len(c.pendingEnumeratorCleanup))
+		add("queue:transaction", len(c.pendingTransactionCleanup))
+	}
+	addToken := func(owner string) {
+		if c.cleanupDependencies != nil {
+			add(owner, c.cleanupDependencies.PendingFor(owner))
+		}
 	}
 	switch phase {
 	case cleanupPhaseClassTermination, cleanupPhaseCloneRollback:
-		return c.hasPendingExternalCleanup()
+		addExternal()
 	case cleanupPhaseVariant:
-		return c.hasPendingExternalCleanup() || len(c.pendingCloneCleanup) > 0 ||
-			(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0)
+		addExternal()
+		add("queue:clone-rollback", len(c.pendingCloneCleanup))
+		addToken(cleanupOwnerCloneRollback)
 	case cleanupPhaseProcedureFrame:
-		return c.cleanupPhaseBlocked(cleanupPhaseVariant) || len(c.pendingVariantCleanup) > 0 ||
-			(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerVariant) > 0)
+		blockers = append(blockers, c.cleanupPhaseBlockers(cleanupPhaseVariant)...)
+		add("queue:variant", len(c.pendingVariantCleanup))
+		addToken(cleanupOwnerVariant)
 	case cleanupPhasePersistentLValue:
-		return c.cleanupPhaseBlocked(cleanupPhaseProcedureFrame) || len(c.pendingFrameCleanup) > 0 ||
-			(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame) > 0)
+		blockers = append(blockers, c.cleanupPhaseBlockers(cleanupPhaseProcedureFrame)...)
+		add("queue:procedure-frame", len(c.pendingFrameCleanup))
+		addToken(cleanupOwnerProcedureFrame)
 	case cleanupPhaseEnvironment:
-		return c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) ||
-			len(c.pendingLValueCleanup) > 0 ||
-			(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0 ||
-				c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) > 0 ||
-				c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) > 0))
+		blockers = append(blockers, c.cleanupPhaseBlockers(cleanupPhasePersistentLValue)...)
+		add("queue:persistent-lvalue", len(c.pendingLValueCleanup))
+		addToken(cleanupOwnerLValue)
+		addToken(cleanupOwnerEnvironmentLValue)
+		addToken(cleanupOwnerEnvironmentRetry)
 	default:
-		return true
+		add("phase:unknown", 1)
 	}
+	return blockers
 }
 
+func (c *EvaluationContext) cleanupPhaseBlocked(phase cleanupPhase) bool {
+	return len(c.cleanupPhaseBlockers(phase)) > 0
+}
 func (c *EvaluationContext) hasPendingCleanupBeforeClone() bool {
 	return c.cleanupPhaseBlocked(cleanupPhaseCloneRollback)
 }
