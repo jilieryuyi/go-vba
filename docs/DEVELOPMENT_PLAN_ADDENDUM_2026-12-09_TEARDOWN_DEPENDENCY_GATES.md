@@ -152,3 +152,11 @@ Date: 2026-12-09
 - [x] Count only live obligations and preserve exact owner keys.
 - [x] Add tests for grouped counts, caller mutation isolation, completed-token exclusion, and nil registries.
 - [ ] Integrate owner snapshots into structured teardown diagnostics after the existing Close error contract is reviewed.
+
+
+## P10-24：带 Owner 前置条件的原子 Token 转移
+
+- [x] 新增 `CleanupDependencyToken.TransferFrom(expectedOwner, newOwner)`，在 Registry 锁内校验旧 Owner 并完成转移。
+- [x] 增加 Owner 不匹配错误，拒绝过期回调覆盖新 Owner。
+- [x] 覆盖正常转移、旧 Owner 拒绝、重复过期转移、并发竞争仅一个成功者。
+- [ ] 将关键 Environment / Context 所有权交接点逐步迁移到条件转移 API，并验证完整 Close 重试链。
