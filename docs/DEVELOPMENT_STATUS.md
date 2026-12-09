@@ -1,3 +1,10 @@
+## 2026-12-10 — Rollback retains in-flight partial Clone cleanup
+
+- Added `TestAutomationOwnedReferenceRollbackRetainsInflightPartialCloneCleanup` for the failure path where Rollback terminalizes a transaction while StageBatch is blocked inside an external Clone provider. The provider then returns a non-nil owned partial clone together with an error.
+- The partial clone's first two Release attempts fail: the first during Clone rollback and the second during the transaction's immediate cleanup drain. The test verifies the clone cleanup scope remains pending, lifecycle stays `rolled_back` with `cleanupComplete=false`, and an explicit later `RetryCleanup` performs the third Release and reaches `cleanupComplete=true`.
+- This covers cleanup obligations created after Rollback's initial private-owner drain, not only successful candidates rejected after Rollback.
+- Validation: regression added; no local Go execution is claimed. CI diagnostics remain unavailable in recent runs (job steps and log URLs are null).
+
 ## 2026-12-10 — StageBatch ordering across Stage and StageBatch admission
 
 - Extended the deterministic admission-order matrix to cover mixed operation kinds, not only StageBatch competing with StageBatch.
