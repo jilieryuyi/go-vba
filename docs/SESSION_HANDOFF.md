@@ -1,3 +1,14 @@
+## P10 transaction cleanup diagnostics — repeated failed attempts (2026-12-09)
+
+- Extended regression coverage for one rejected-Begin cleanup callback that fails on two consecutive Close attempts and succeeds on the third.
+- The test verifies each failed Close pass appends a separate diagnostic entry in chronological order, while the successful third pass clears the live obligation without erasing history.
+- The diagnostics API remains error-only and batch-oriented: one entry represents the aggregate error from one failed transaction-cleanup drain pass, not one entry per individual callback.
+- Commit: `d88bec5c`.
+- Latest commit has no reported workflow runs or status checks; local execution is not available through the GitHub connector. No test pass is claimed.
+- Next: expose or document this distinction clearly for embedding hosts; then review whether the same diagnostic contract should cover Host leases and enumerators, rather than adding unbounded generic history prematurely.
+
+---
+
 ## P10 transaction cleanup diagnostic history — batch aggregation (2026-12-09)
 
 - Added `EvaluationContext.HostTransactionCleanupErrors()`, returning a defensive snapshot of failed rejected-transaction cleanup batches.
