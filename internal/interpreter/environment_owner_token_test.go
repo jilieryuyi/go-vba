@@ -102,3 +102,32 @@ func TestEnvironmentOwnerLeaseReleaseFailureRemainsRetryable(t *testing.T) {
 		t.Fatalf("retain/release calls = %d/%d, want 1/2", state.retains, state.closes)
 	}
 }
+
+func TestExternalInterfaceViewForwardsEnvironmentOwnerToken(t *testing.T) {
+	state := &environmentOwnerLeaseState{}
+	host := &environmentOwnerLeaseObject{state: state}
+	view := &externalInterfaceView{instance: host}
+	token := runtime.NewObjectReferenceOwnerToken()
+
+	cloned, err := runtime.CloneOwnedObjectReferencesFor(runtime.ObjectValue(view), token)
+	if err != nil {
+		t.Fatalf("clone external interface view: %v", err)
+	}
+	if state.retains != 1 {
+		t.Fatalf("Host owner-token retain calls = %d, want 1", state.retains)
+	}
+	if pending := token.CloseAdmission(); pending != 1 {
+		t.Fatalf("CloseAdmission pending = %d, want 1", pending)
+	}
+	if err := runtime.CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("close projected reference: %v", err)
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("owner token did not drain after projected reference release")
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host lease release calls = %d, want 1", state.closes)
+	}
+}
