@@ -130,3 +130,24 @@ Commits:
 - `3993fbd2`, `a6d19c4c`, `f4d68660` — teardown-depth regression test updates.
 
 - `d63c74f5` — initialize the atomic closing signal in teardown-depth unit tests.
+
+
+## Publish completed-context state atomically
+
+The lifecycle audit found that `EvaluationContext.closed` was still read by Class object-reference retention while Context.Close wrote it after teardown. The context is documented as single-threaded for its lifecycle APIs, but object-reference admission is protected by the Class instance lock and may be reached from Host/event goroutines. Reading the plain completion flag there was not safe.
+
+Added `closedState atomic.Bool` as the final-completion publication signal. Context teardown stores true only after all cleanup phases and registry release succeed. Class construction and object-reference retention consult the atomic state; lifecycle retry/open checks also use the atomic signal. The existing `closed` field remains as owner-thread bookkeeping.
+
+Regression coverage now asserts:
+- a fully completed Context publishes `closedState=true`;
+- a blocked/retryable Close does not mark the Context completed;
+- object-reference retention rejects a Context whose completion signal is already published.
+
+Commits:
+
+- `39646ac4` — add atomic completed-context state.
+- `3a0662f9` — use and publish atomic completion state in lifecycle paths.
+- `4907d463` — use atomic completion state in Class admission.
+- `87201469` — assert atomic completion in active-invocation teardown test.
+- `0a865000` — assert atomic completion after WithEvents binding teardown.
+- `8582f710` — reject object-reference retention after completed Context.
