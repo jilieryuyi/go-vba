@@ -83,6 +83,11 @@ func (c *EvaluationContext) InvokePublicProcedure(moduleName, procedureName stri
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
+	releaseOperation, err := c.beginExternalOperation()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer releaseOperation()
 	return c.invokePublicProcedureWithParent(moduleName, procedureName, supplied, c.activeProjectFrame)
 }
 
@@ -90,9 +95,14 @@ func (c *EvaluationContext) invokePublicProcedureWithParent(moduleName, procedur
 	if c == nil {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
-	if err := c.ensureOpen(); err != nil {
+	// Keep the target Context alive for the entire lookup, argument binding,
+	// activation, and return-value handoff. Internal re-entry remains legal
+	// during teardown because beginOperation honors teardownDepth.
+	releaseOperation, err := c.beginOperation()
+	if err != nil {
 		return runtime.Variant{}, err
 	}
+	defer releaseOperation()
 	moduleState := c.modules[normalizeIdentifier(moduleName)]
 	if moduleState == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: module %s", ErrUnknownProcedure, moduleName)
@@ -447,16 +457,22 @@ func (c *EvaluationContext) InvokeReferencedPublicProcedurePath(aliases []string
 	if c == nil || len(aliases) == 0 {
 		return runtime.Variant{}, ErrUnknownProcedure
 	}
-	if err := c.ensureOpen(); err != nil {
+	releaseCaller, err := c.beginExternalOperation()
+	if err != nil {
 		return runtime.Variant{}, err
 	}
+	defer releaseCaller()
 	target, err := c.resolveReferencedProjectPath(aliases)
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	if err := target.ensureOpen(); err != nil {
+	// Admission is acquired before reading target-owned module/procedure state.
+	// The callee's internal operation lease then covers execution itself.
+	releaseTarget, err := target.beginExternalOperation()
+	if err != nil {
 		return runtime.Variant{}, err
 	}
+	defer releaseTarget()
 	result, err := target.invokePublicProcedureWithParent(moduleName, procedureName, supplied, c.activeProjectFrame)
 	if err != nil {
 		return runtime.Variant{}, fmt.Errorf("project reference %s: %w", strings.Join(aliases, "."), err)
