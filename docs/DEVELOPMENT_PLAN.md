@@ -7368,4 +7368,6 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Add concurrent child-registration versus parent-close stress coverage (250 independent lifecycle races).
 - [ ] Run focused Environment tests, full Go 1.23 Linux/Windows suites, race, and vet with actionable CI logs.
 
-- [ ] Add lock-order/deadlock regression coverage for reentrant child teardown callbacks.
+- [x] Add lock-order/deadlock regression coverage for reentrant child teardown callbacks and leaf-to-root nested scopes.
+
+- [ ] Extend child lifecycle tests to concurrent close attempts on sibling scopes.
