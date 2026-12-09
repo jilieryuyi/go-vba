@@ -197,3 +197,74 @@ func TestClassInterfaceProjectionForwardsExactOwnerToken(t *testing.T) {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+// Environment storage must acquire an owner-scoped lease on the concrete
+// class even when the stored Variant contains only a typed interface view.
+func TestEnvironmentStoredClassInterfaceViewOwnsConcreteInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	contract := &ast.Module{Name: "IEnvironmentOwnedView", Kind: ast.ClassModule}
+	concrete := &ast.Module{
+		Name: "EnvironmentOwnedViewClass",
+		Kind: ast.ClassModule,
+		Implements: []string{"IEnvironmentOwnedView"},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{contract, concrete}); err != nil {
+		t.Fatalf("register interface storage fixtures: %v", err)
+	}
+	constructed, err := ctx.Evaluate(parseExpressionForContext("New EnvironmentOwnedViewClass"))
+	if err != nil {
+		t.Fatalf("construct class instance: %v", err)
+	}
+	object, err := constructed.Object()
+	if err != nil {
+		t.Fatalf("read constructed class: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object type = %T, want *classInstance", object)
+	}
+	projected, err := interfaceViewValue(constructed, "IEnvironmentOwnedView")
+	if err != nil {
+		t.Fatalf("project interface view: %v", err)
+	}
+
+	env := NewEnvironment()
+	if err := env.Declare("item", projected, false); err != nil {
+		t.Fatalf("store interface view in Environment: %v", err)
+	}
+	token := env.objectReferenceOwnerToken()
+	if closed, active := token.Status(); closed || active != 1 {
+		t.Fatalf("Environment owner status after interface storage = (%v, %d), want (false, 1)", closed, active)
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(constructed); err != nil {
+		t.Fatalf("release construction reference: %v", err)
+	}
+	if instance.isDisposed() {
+		t.Fatal("Environment's interface reference did not keep concrete Class alive")
+	}
+	stored, err := env.Get("item")
+	if err != nil {
+		t.Fatalf("read stored interface view: %v", err)
+	}
+	storedObject, err := stored.Object()
+	if err != nil {
+		t.Fatalf("read stored interface object: %v", err)
+	}
+	if _, ok := storedObject.(*classInterfaceView); !ok {
+		t.Fatalf("stored object type = %T, want *classInterfaceView", storedObject)
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("close Environment: %v", err)
+	}
+	if !instance.isDisposed() {
+		t.Fatal("concrete Class remained alive after Environment released its final interface reference")
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("Environment owner status after Close = (%v, %d), want (true, 0)", closed, active)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
