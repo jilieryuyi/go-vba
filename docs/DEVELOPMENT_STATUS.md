@@ -19671,3 +19671,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Attempting to clone `https://github.com/jilieryuyi/go-vba.git` into the container failed because the environment could not resolve `github.com`; repository source is therefore not present locally and no local gofmt/test/race/vet result was produced.
 - The latest Actions runs continue to fail within approximately 3–4 seconds and expose empty job-step lists/no artifacts. Treat the CI status as non-diagnostic; no source-level failure has been isolated.
 - New split-capability positive and negative tests remain committed but unverified. Do not describe them as passing.
+
+
+## 2026-12-09 — Host array storage identity preflight regression
+
+- Added `TestClassHostArraySplitCapabilitiesRejectMismatchedArrayStorageIdentityBeforeAccess`. Two wrappers claim the same ByRef identity and transaction domain but disagree on ArrayStorageIdentity; invocation must return `ErrUnsupportedArgument` before Lease acquisition, metadata/value reads, versioned snapshots/CAS, or legacy writes.
+- This complements the split-capability positive case and the mismatched transaction-domain rejection case, independently pinning both identity dimensions.
+- Commits: `e18cfcb0` (regression test), `c68b0a6c` (development addendum).
+- Validation: no workflow run was returned for the final commit. No local gofmt, compile, test, race, vet, or Windows Automation result is claimed.
