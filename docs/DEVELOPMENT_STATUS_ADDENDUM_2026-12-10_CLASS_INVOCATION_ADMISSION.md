@@ -77,3 +77,17 @@ Commits:
 
 - `027b1862fcf707d1f3d7694528cec07126da4b18` — reject new WithEvents callback admission during context teardown.
 - `7b8e06c789957222e3cb3ebb9bcf64eb2b54e44d` — regression assertion for the deferred-disposal window.
+
+
+## Race-safety correction: publish context closing atomically
+
+The new callback-admission guard initially read the plain `EvaluationContext.closing` field while `Close` wrote it. Since callback admission can occur on a host/event goroutine, that cross-goroutine read was not synchronized by the instance's `eventMu` and could race with context teardown.
+
+Added `closingState atomic.Bool` as the concurrency-safe publication signal. `Close` stores it immediately after entering the closing state; `beginWithEventsCallback` uses an atomic Load before admitting a callback. The existing `closing` field remains for the context's established single-owner lifecycle bookkeeping. The regression now asserts that the atomic state is published when a deferred Close returns.
+
+Commits:
+
+- `bae1b1b20dc00a1520f86fcadc500426e698881a` — atomic closing state field.
+- `6e8a7c5fcac5c06d682aa927c0b6b8f2744b0af4` — publish state at Close entry.
+- `9cd0bb5634356040c1330508538f0f5cb8047337` — callback admission reads atomic state.
+- `27ceb78ade771413e02872fba92569d7f1db240e` — regression assertion.
