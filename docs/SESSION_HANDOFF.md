@@ -1,4 +1,5 @@
 ## P10 legacy Host Write error after mutation (2026-12-09)
+- CI run `48200943653` (#18052) completed with both Linux and Windows jobs failing. Job records expose no log URL, so the cause is unknown. Do not attribute the failure to this regression or claim the tests passed.
 
 - Added `TestHostProcedureLegacyWriteErrorAfterMutationCompensatesCurrentAliasLocation` to `internal/interpreter/host_procedure_transaction_test.go`.
 - Extended the shared legacy scalar fixture to return an injected error after updating its backing Variant. This models adapters whose non-transactional `Write` can partially or fully mutate before reporting failure.
