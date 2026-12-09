@@ -884,9 +884,22 @@ func (e *Environment) localCell(name string) (*variable, error) {
 }
 
 func (e *Environment) Get(name string) (runtime.Variant, error) {
-	if e == nil { return runtime.Variant{}, ErrUnknownVariable }
-	if e.parentErr != nil { return runtime.Variant{}, e.parentErr }
-	if e.closed { return runtime.Variant{}, ErrEnvironmentClosed }
+	if e == nil {
+		return runtime.Variant{}, ErrUnknownVariable
+	}
+	if e.parentErr != nil {
+		return runtime.Variant{}, e.parentErr
+	}
+	// Keep the scope alive for the entire read, including any proxy/Host
+	// callback. TryRLock preserves the non-blocking reentrancy contract:
+	// a callback that re-enters Close receives ErrEnvironmentClosing.
+	if !e.dispatchMu.TryRLock() {
+		return runtime.Variant{}, ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return runtime.Variant{}, ErrEnvironmentClosed
+	}
 	item, ok := e.values[normalizeIdentifier(name)]
 	if !ok {
 		if e.parent != nil {
@@ -898,9 +911,21 @@ func (e *Environment) Get(name string) (runtime.Variant, error) {
 }
 
 func (e *Environment) Assign(name string, value runtime.Variant, kind ast.AssignmentKind) error {
-	if e == nil { return ErrUnknownVariable }
-	if e.parentErr != nil { return e.parentErr }
-	if e.closed { return ErrEnvironmentClosed }
+	if e == nil {
+		return ErrUnknownVariable
+	}
+	if e.parentErr != nil {
+		return e.parentErr
+	}
+	// Assignment can invoke proxy/Host callbacks and must not overlap scope
+	// teardown. A read lease is sufficient because Close requires exclusivity.
+	if !e.dispatchMu.TryRLock() {
+		return ErrEnvironmentClosing
+	}
+	defer e.dispatchMu.RUnlock()
+	if e.closed || e.closing {
+		return ErrEnvironmentClosed
+	}
 	item, ok := e.values[normalizeIdentifier(name)]
 	if !ok {
 		if e.parent != nil {
