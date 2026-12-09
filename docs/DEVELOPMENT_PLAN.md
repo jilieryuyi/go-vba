@@ -1,3 +1,12 @@
+## 2026-12-09 — Class Member panic/error cleanup parity
+
+- [x] Preserve both panic payload and Lease release failure when Class Member cleanup fails during panic unwinding.
+- [x] Preserve both VBA execution error and Lease release failure through `errors.Is/errors.As`.
+- [x] Verify retained Lease cleanup can be retried through EvaluationContext.Close.
+- [ ] Obtain actionable Go 1.23 CI logs or a working local test environment.
+- [ ] Next: cover Lease release callback panic (not only returned release error) and audit cleanup helper behavior when a release callback itself panics.
+- [ ] Then extract a shared invocation cleanup coordinator only after panic/release semantics are covered in both call paths.
+
 ## 2026-12-09 — Class Member Lease release error propagation
 
 - [x] Surface deferred Host Lease release failures from Class Member invocations.
