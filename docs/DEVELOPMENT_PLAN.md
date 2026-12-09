@@ -1,3 +1,11 @@
+## 2026-12-09 — Host class array rank and identity snapshots
+
+- [x] Carry declared rank into Host class ByRef array cells.
+- [x] Reject mismatched-rank ReDim before Host write-back.
+- [x] Reuse the panic-safe ByRef identity snapshot for array metadata preflight.
+- [x] Assert one identity/storage identity callback per invocation.
+- [ ] Obtain actionable CI diagnostics and run focused/full tests locally.
+
 ## 2026-12-09 — Host class array ReDim rank enforcement
 
 - [x] Initialize the declared array rank on Host class ByRef cells.
