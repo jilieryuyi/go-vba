@@ -100,3 +100,54 @@ func TestOwnerTokenCloseAdmissionIsIdempotent(t *testing.T) {
 		t.Fatalf("scalar clone should not acquire an object lease: %v", err)
 	}
 }
+
+
+type blockingOwnerTokenTestOwner struct {
+	entered chan struct{}
+	resume  chan struct{}
+	closes  int
+}
+
+func (owner *blockingOwnerTokenTestOwner) RetainObjectReferenceFor(*ObjectReferenceOwnerToken) (ObjectReferenceLease, error) {
+	close(owner.entered)
+	<-owner.resume
+	return &blockingOwnerTokenTestLease{owner: owner}, nil
+}
+
+type blockingOwnerTokenTestLease struct {
+	owner *blockingOwnerTokenTestOwner
+}
+
+func (lease *blockingOwnerTokenTestLease) Close() error {
+	lease.owner.closes++
+	return nil
+}
+
+func TestCloneOwnedObjectReferencesForRollsBackLeaseWhenAdmissionClosesDuringRetain(t *testing.T) {
+	owner := &blockingOwnerTokenTestOwner{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	token := NewObjectReferenceOwnerToken()
+	result := make(chan error, 1)
+	go func() {
+		_, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+		result <- err
+	}()
+
+	<-owner.entered
+	if pending := token.CloseAdmission(); pending != 0 {
+		t.Fatalf("CloseAdmission while retain callback is blocked = %d, want 0", pending)
+	}
+	close(owner.resume)
+
+	if err := <-result; !errors.Is(err, ErrObjectReferenceOwnerClosed) {
+		t.Fatalf("clone error = %v, want ErrObjectReferenceOwnerClosed", err)
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("token status after rollback = (closed %v, active %d), want (true, 0)", closed, active)
+	}
+	if owner.closes != 1 {
+		t.Fatalf("rejected lease close calls = %d, want 1", owner.closes)
+	}
+}
