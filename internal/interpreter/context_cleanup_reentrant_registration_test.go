@@ -428,3 +428,66 @@ func TestCleanupQueuesRetainOwnershipWhenDependencyTokenRegistrationIsExhausted(
 		})
 	}
 }
+
+
+// TestCloseCallbackCannotReenterStaticReset verifies that a cleanup callback
+// cannot begin module Static teardown while the outer Close owns the lifecycle.
+func TestCloseCallbackCannotReenterStaticReset(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var nestedErr error
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup,
+		ctx.trackCleanupObligationEntry(cleanupOwnerHostLease, func() error {
+			nestedErr = ctx.ResetAllModuleStaticLocals()
+			return nil
+		}),
+	)
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("outer Close should complete after rejected nested reset: %v", err)
+	}
+	if !errors.Is(nestedErr, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("nested Static reset error=%v, want Close-reentrant sentinel", nestedErr)
+	}
+	if !ctx.closed || ctx.moduleStaticResetActive {
+		t.Fatalf("lifecycle state after outer Close: closed=%v resetActive=%v", ctx.closed, ctx.moduleStaticResetActive)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup tokens=%d, want 0", ctx.cleanupDependencies.Pending())
+	}
+}
+
+// TestStaticEnvironmentReleaseCannotReenterClose verifies that an Environment
+// Release callback cannot close the context while Static reset owns teardown.
+func TestStaticEnvironmentReleaseCannotReenterClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var nestedErr error
+	object := &phaseReentrantCloseObject{}
+	object.onClose = func() error {
+		nestedErr = ctx.Close()
+		return nil
+	}
+	environment := NewEnvironment()
+	if err := environment.Declare("owned", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare Static-owned object: %v", err)
+	}
+	ctx.modules["reentrantstatic"] = &moduleRuntime{
+		module: &ast.Module{Name: "ReentrantStatic"},
+		staticLocals: map[string]*Environment{"worker": environment},
+	}
+
+	if err := ctx.ResetModuleStaticLocals("ReentrantStatic"); err != nil {
+		t.Fatalf("Static reset should complete after rejected nested Close: %v", err)
+	}
+	if !errors.Is(nestedErr, ErrModuleStaticResetInProgress) {
+		t.Fatalf("nested Close error=%v, want Static-reset-in-progress sentinel", nestedErr)
+	}
+	if !object.closed || object.attempts != 1 {
+		t.Fatalf("Static-owned object attempts=%d closed=%v, want 1/true", object.attempts, object.closed)
+	}
+	if ctx.closed || ctx.moduleStaticResetActive {
+		t.Fatalf("lifecycle state after Static reset: closed=%v resetActive=%v", ctx.closed, ctx.moduleStaticResetActive)
+	}
+	if _, exists := ctx.modules["reentrantstatic"].staticLocals["worker"]; exists {
+		t.Fatal("successfully reset Static environment remains registered")
+	}
+}
