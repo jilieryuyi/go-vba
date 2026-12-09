@@ -172,6 +172,37 @@ func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevi
 	}
 }
 
+// currentDispatchSnapshot reads a proxy value and its revision as one
+// lifecycle operation. Snapshot callbacks can reach Host storage directly,
+ // so they must enforce the owning EvaluationContext guard just like ordinary
+// variable reads do.
+func (v *variable) currentDispatchSnapshot() (runtime.Variant, uint64, error) {
+	if v == nil {
+		return runtime.Variant{}, 0, ErrUnknownVariable
+	}
+	if v.proxyContext != nil {
+		if err := v.proxyContext.ensureOpen(); err != nil {
+			return runtime.Variant{}, 0, err
+		}
+	}
+	if v.readDispatchSnapshot != nil {
+		value, revision, err := v.readDispatchSnapshot()
+		if err != nil {
+			return runtime.Variant{}, 0, err
+		}
+		return value.Clone(), revision, nil
+	}
+	value, err := v.currentValue()
+	if err != nil {
+		return runtime.Variant{}, 0, err
+	}
+	revision, err := v.currentDispatchRevision()
+	if err != nil {
+		return runtime.Variant{}, 0, err
+	}
+	return value, revision, nil
+}
+
 func (v *variable) currentValue() (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
