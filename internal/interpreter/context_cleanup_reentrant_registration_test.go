@@ -718,3 +718,58 @@ func TestResetModuleStaticLocalsRemovesSharedEnvironmentAliases(t *testing.T) {
 		t.Fatalf("shared object was released more than once: attempts=%d", object.attempts)
 	}
 }
+
+
+// TestSharedStaticEnvironmentFailureRetainsAliasesAcrossModules verifies that
+// a failed release keeps every alias registered, and retrying through another
+// module alias completes the one shared ownership unit exactly once.
+func TestSharedStaticEnvironmentFailureRetainsAliasesAcrossModules(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	moduleA := &moduleRuntime{module: &ast.Module{Name: "ModuleA"}, staticLocals: make(map[string]*Environment)}
+	moduleB := &moduleRuntime{module: &ast.Module{Name: "ModuleB"}, staticLocals: make(map[string]*Environment)}
+	ctx.modules["modulea"] = moduleA
+	ctx.modules["moduleb"] = moduleB
+
+	object := &phaseReentrantCloseObject{}
+	attempts := 0
+	object.onClose = func() error {
+		attempts++
+		if attempts == 1 {
+			return errors.New("injected Static release failure")
+		}
+		return nil
+	}
+	shared := NewEnvironment()
+	if err := shared.Declare("owned", runtime.ObjectValue(object), false); err != nil {
+		t.Fatal(err)
+	}
+	moduleA.staticLocals["worker-a"] = shared
+	moduleB.staticLocals["worker-b"] = shared
+
+	firstErr := ctx.ResetModuleStaticLocals("ModuleA")
+	if !errors.Is(firstErr, ErrModuleStaticCleanupPending) {
+		t.Fatalf("first reset error=%v, want Static-cleanup-pending", firstErr)
+	}
+	if object.attempts != 1 || object.closed {
+		t.Fatalf("failed release state: attempts=%d closed=%v, want 1/false", object.attempts, object.closed)
+	}
+	if moduleA.staticLocals["worker-a"] != shared || moduleB.staticLocals["worker-b"] != shared {
+		t.Fatal("failed shared Environment release did not retain every module alias")
+	}
+
+	if err := ctx.ResetModuleStaticLocals("ModuleB"); err != nil {
+		t.Fatalf("retry through ModuleB alias: %v", err)
+	}
+	if object.attempts != 2 || !object.closed {
+		t.Fatalf("retried release state: attempts=%d closed=%v, want 2/true", object.attempts, object.closed)
+	}
+	if len(moduleA.staticLocals) != 0 || len(moduleB.staticLocals) != 0 {
+		t.Fatalf("aliases remain after successful retry: ModuleA=%d ModuleB=%d", len(moduleA.staticLocals), len(moduleB.staticLocals))
+	}
+	if err := ctx.ResetAllModuleStaticLocals(); err != nil {
+		t.Fatalf("global reset after shared release: %v", err)
+	}
+	if object.attempts != 2 {
+		t.Fatalf("successful shared release was repeated: attempts=%d", object.attempts)
+	}
+}
