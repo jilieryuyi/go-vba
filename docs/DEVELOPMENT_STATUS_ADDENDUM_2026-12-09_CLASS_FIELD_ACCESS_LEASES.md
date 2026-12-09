@@ -187,3 +187,26 @@ Commits:
 
 Validation remains pending; run `gofmt`, `go test ./...`, and
 `go test -race ./...` on a functioning Go runner.
+
+
+## Follow-up — Host positional argument binding
+
+The host positional call helper `invoke` still prepared arguments before
+`invokeBound` acquired the procedure-body lease. Unlike
+`invokeNamedProcedure`, this path did not have an outer transaction lease.
+Optional default expressions and temporary ByRef cells therefore needed the
+same protection already applied to named Host calls.
+
+`invoke` now acquires an outer invocation lease before
+`bindHostMemberArguments` and retains it through nested procedure execution
+and temporary argument-cell cleanup.
+
+The existing disposal-admission regression test now also exercises this
+Host positional path.
+
+Commits:
+
+- `9f0e6fe963221e003b6dc0f7c16d73e3e1dbd621` — lease Host positional binding.
+- `dd6283fcdf23e99b2485eeb0cca2cbb8ffdb71d0` — extend admission regression coverage.
+
+Validation remains pending; no successful Go or Race workflow has been observed.
