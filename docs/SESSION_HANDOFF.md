@@ -4777,3 +4777,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Traced every current `cloneEnvironmentOwnedObjectReferences` call path in `internal/interpreter/environment.go`: public declaration APIs acquire the Environment dispatch write lock before cloning; variable replacement acquires the owning Environment read lease before cloning.
 - `Environment.Close` uses `dispatchMu.TryLock`, so it rejects teardown while those retain callbacks are in flight. Under these current call paths, no additional blocking wait on owner-token `Done` is required and would risk changing the established reentrant-close behavior.
 - The token reservation remains necessary as a defensive runtime-level contract for direct `CloneOwnedObjectReferencesFor` callers and for correct accounting of callback races outside the Environment wrapper.
+
+
+### Follow-up — Environment.Close observes in-flight owner-token work
+
+- Found that `ObjectReferenceOwnerToken.Status` reported only fully active leases, while `CloseAdmission` and `Done` also counted in-flight retain reservations. Because `Environment.Close` uses Status for its final cleanup-pending decision, a token-aware integration invoking a direct clone outside the Environment dispatch wrapper could otherwise let Environment report completion too early.
+- Changed Status to return total outstanding work (active leases + in-flight retain callbacks).
+- Added `TestEnvironmentCloseWaitsForOwnerTokenRetainInFlight`: direct clone blocks in Host Retain, Environment.Close must remain pending, late acquisition is rolled back after admission closes, and a subsequent Close completes after the token drains.
+- Commits: `d49772fc`, `f258aeed`, `9b04c9cc`, `0df5704c`, `78e4fc5f`; devlog: `7112f26f`.
+- No local test/race/vet/gofmt result is claimed; CI validation remains outstanding.
