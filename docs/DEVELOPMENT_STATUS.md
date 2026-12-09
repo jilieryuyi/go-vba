@@ -19655,3 +19655,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test exercises a class method that ReDims and mutates the same array through both aliases. It asserts one Lease acquisition/release, one versioned snapshot, one CAS, zero legacy writes, updated bounds, and final element value 42 through both returned argument values.
 - Commits: `d51fc0c` (integration test), `42ee39f` (stronger returned-alias assertions).
 - Validation pending. Actions run `48306610716` failed almost immediately (created 12:54:59Z, completed 12:55:02Z); both jobs expose no steps, logs are unavailable, and no diagnostic artifacts were uploaded. The run cannot establish whether source compilation/tests executed.
+
+
+## 2026-12-09 — Split capability transaction-domain rejection
+
+- Added `TestClassHostArraySplitCapabilitiesRejectDifferentTransactionDomainsBeforeAccess` alongside the positive split-capability integration test.
+- The wrappers intentionally share ByRef identity and ArrayStorageIdentity but report different non-empty Host transaction identities.
+- The regression asserts `ErrUnsupportedArgument` and verifies zero Lease acquisitions/releases, zero versioned snapshots/CAS calls, zero legacy reads, and zero writes. This protects the preflight boundary from accidentally combining capabilities that do not share one transaction domain.
+- Commit: `a1f556f`. Validation pending.
