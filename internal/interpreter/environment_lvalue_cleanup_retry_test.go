@@ -713,3 +713,60 @@ func TestEvaluationContextRetainsEnvironmentForCallbackEnqueuedVariableCleanup(t
 			ctx.closed, lateState.releases, len(cell.pendingObjectCleanup))
 	}
 }
+
+
+// A snapshot owned by a nested Static Environment must keep both its module
+// Environment and project root alive until the exact snapshot token is
+// discharged by a later Context.Close retry.
+func TestEvaluationContextRetainsNestedStaticAncestorsForLValueSnapshot(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	moduleVariables := NewChildEnvironment(root)
+	staticEnvironment := NewChildEnvironment(moduleVariables)
+	state := &lvalueCleanupRetryState{failNext: 1}
+	if err := staticEnvironment.retainLValueSnapshots([]runtime.Variant{
+		runtime.ObjectValue(&lvalueCleanupRetryObject{state: state}),
+	}, ctx.cleanupDependencies); err != nil {
+		t.Fatalf("retain Static l-value snapshot: %v", err)
+	}
+
+	module := &ast.Module{Name: "NestedLValueDependency"}
+	ctx.modules["nested-lvalue-dependency"] = &moduleRuntime{
+		module: module,
+		variables: moduleVariables,
+		staticLocals: map[string]*Environment{"worker": staticEnvironment},
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first Close should retain the failed Static l-value snapshot")
+	}
+	if state.releases != 0 {
+		t.Fatalf("snapshot successful releases after first Close=%d, want 0", state.releases)
+	}
+	if ctx.closed || ctx.rootVariables != root || root.closed {
+		t.Fatal("project root was closed while a nested Static l-value snapshot remained pending")
+	}
+	if ctx.modules["nested-lvalue-dependency"] == nil ||
+		ctx.modules["nested-lvalue-dependency"].variables != moduleVariables ||
+		moduleVariables.closed {
+		t.Fatal("module Environment was detached or closed while its Static child retained an l-value snapshot")
+	}
+	if ctx.modules["nested-lvalue-dependency"].staticLocals["worker"] != staticEnvironment ||
+		staticEnvironment.closed {
+		t.Fatal("Static Environment was detached or marked closed after its snapshot Release failed")
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue); got != 1 {
+		t.Fatalf("pending nested Environment l-value tokens=%d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should release nested snapshot and ancestors: %v", err)
+	}
+	if state.releases != 1 || !ctx.closed || ctx.rootVariables != nil {
+		t.Fatalf("final retry state: releases=%d closed=%v root=%p, want 1/true/nil",
+			state.releases, ctx.closed, ctx.rootVariables)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("cleanup dependencies after successful retry=%d, want 0", ctx.cleanupDependencies.Pending())
+	}
+}
