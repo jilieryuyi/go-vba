@@ -7713,3 +7713,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Assert Host lease release occurs exactly once after write-back resumes and a subsequent Context.Close completes teardown.
 - [ ] Run the focused regression, `go test ./...`, `go test -race ./...`, and `go vet ./...` on Go 1.23; inspect actionable Linux and Windows CI logs.
 - [ ] Add the corresponding blocked lease-release callback scenario, including committed-write reporting and cleanup handoff ordering.
+
+
+## 2026-12-09 — constructor rollback and nested object cleanup ownership
+
+- [x] Add a real parent/child Class construction case where parent Class_Initialize fails after creating a typed child field.
+- [x] Make the child's one-shot Class_Terminate fail during constructor rollback and assert both initialization and cleanup errors remain discoverable.
+- [x] Assert the parent remains registered as cleanup owner and a later Context.Close drains it.
+- [ ] Execute the focused lifecycle regression, full Go 1.23 test suite, race detector, vet, and Windows Automation with usable CI logs.
