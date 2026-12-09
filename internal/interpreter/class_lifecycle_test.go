@@ -1201,3 +1201,132 @@ func TestFailedExplicitChildReleaseDoesNotRepeatTerminateDuringParentClose(t *te
 		t.Fatalf("trace after Context.Close = %q, %v; want CP", got, err)
 	}
 }
+
+
+func TestThreeLevelGraphSupportsLeafToRootExplicitReleaseBeforeContextClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("leafToRootReleaseOrder", runtime.StringValue("")); err != nil {
+		t.Fatalf("declare lifecycle trace: %v", err)
+	}
+	traceCell := ctx.Variables.values[normalizeIdentifier("leafToRootReleaseOrder")]
+	if traceCell == nil {
+		t.Fatal("lifecycle trace cell was not declared")
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "LeafToRootGrandchild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Body: parseStatementsForContext(`leafToRootReleaseOrder = leafToRootReleaseOrder & "G"`)},
+		},
+	}); err != nil {
+		t.Fatalf("register grandchild: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "LeafToRootChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "grandchild", Type: &ast.TypeReference{Name: "LeafToRootGrandchild"},
+			}}},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set grandchild = New LeafToRootGrandchild")},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Body: parseStatementsForContext(`leafToRootReleaseOrder = leafToRootReleaseOrder & "C"`)},
+		},
+	}); err != nil {
+		t.Fatalf("register child: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "LeafToRootParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "LeafToRootChild"},
+			}}},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New LeafToRootChild")},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate",
+				Body: parseStatementsForContext(`leafToRootReleaseOrder = leafToRootReleaseOrder & "P"`)},
+		},
+	}); err != nil {
+		t.Fatalf("register parent: %v", err)
+	}
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New LeafToRootParent"))
+	if err != nil {
+		t.Fatalf("construct three-level graph: %v", err)
+	}
+	parentObject, err := parentValue.Object()
+	if err != nil {
+		t.Fatalf("read parent object: %v", err)
+	}
+	parent, ok := parentObject.(*classInstance)
+	if !ok {
+		t.Fatalf("parent type = %T, want *classInstance", parentObject)
+	}
+	childCell, err := parent.fields.findVariable("child")
+	if err != nil {
+		t.Fatalf("find child field: %v", err)
+	}
+	childObject, err := childCell.value.Object()
+	if err != nil {
+		t.Fatalf("read child object: %v", err)
+	}
+	child, ok := childObject.(*classInstance)
+	if !ok {
+		t.Fatalf("child type = %T, want *classInstance", childObject)
+	}
+	grandchildCell, err := child.fields.findVariable("grandchild")
+	if err != nil {
+		t.Fatalf("find grandchild field: %v", err)
+	}
+	grandchildObject, err := grandchildCell.value.Object()
+	if err != nil {
+		t.Fatalf("read grandchild object: %v", err)
+	}
+	grandchild, ok := grandchildObject.(*classInstance)
+	if !ok {
+		t.Fatalf("grandchild type = %T, want *classInstance", grandchildObject)
+	}
+	if got := ctx.classInstanceCount(); got != 3 {
+		t.Fatalf("registered graph size = %d, want 3", got)
+	}
+
+	if err := ctx.ReleaseObject(grandchildCell.value); err != nil {
+		t.Fatalf("release grandchild first: %v", err)
+	}
+	if !grandchild.disposed || child.disposed || parent.disposed {
+		t.Fatalf("states after leaf release: grandchild=%v child=%v parent=%v", grandchild.disposed, child.disposed, parent.disposed)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "G" {
+		t.Fatalf("trace after leaf release = %q, %v; want G", got, err)
+	}
+	if err := ctx.ReleaseObject(childCell.value); err != nil {
+		t.Fatalf("release child after grandchild: %v", err)
+	}
+	if !child.disposed || !grandchild.disposed || parent.disposed {
+		t.Fatalf("states after child release: grandchild=%v child=%v parent=%v", grandchild.disposed, child.disposed, parent.disposed)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "GC" {
+		t.Fatalf("trace after child release = %q, %v; want GC", got, err)
+	}
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("release parent last: %v", err)
+	}
+	if !parent.disposed {
+		t.Fatal("parent not disposed after root release")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after leaf-to-root release = %d, want 0", got)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "GCP" {
+		t.Fatalf("trace after leaf-to-root release = %q, %v; want GCP without callback replay", got, err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close after leaf-to-root explicit release: %v", err)
+	}
+	if got, err := traceCell.value.Text(); err != nil || got != "GCP" {
+		t.Fatalf("trace after Context.Close = %q, %v; want GCP", got, err)
+	}
+}
