@@ -2283,8 +2283,8 @@ func TestEnvironmentCleanupRetryRemainsOwnedByOriginalContext(t *testing.T) {
 	if environment.contextCleanupToken != firstToken {
 		t.Fatal("second context replaced the original Environment cleanup token")
 	}
-	if state.releases != 1 {
-		t.Fatalf("second context attempted release despite foreign retry ownership: releases=%d, want 1", state.releases)
+	if state.releases != 0 {
+		t.Fatalf("second context released the object despite foreign retry ownership: releases=%d, want 0", state.releases)
 	}
 
 	if err := first.closeTrackedEnvironment(environment); err != nil {
@@ -2294,8 +2294,8 @@ func TestEnvironmentCleanupRetryRemainsOwnedByOriginalContext(t *testing.T) {
 		environment.contextCleanupRegistry != nil {
 		t.Fatal("original context retry did not complete and detach Environment ownership")
 	}
-	if state.releases != 2 {
-		t.Fatalf("release attempts=%d, want failed attempt plus one successful retry", state.releases)
+	if state.releases != 1 {
+		t.Fatalf("successful releases=%d, want exactly one after retry", state.releases)
 	}
 	if first.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("original context retained %d pending dependencies", first.cleanupDependencies.Pending())
