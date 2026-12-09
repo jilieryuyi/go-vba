@@ -382,6 +382,7 @@ Every implementation task should have an ID from the development plan. A change 
 
 
 ## Latest development addenda
+- [Three-level Environment dependency regression](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_THREE_LEVEL_ENVIRONMENT_DEPENDENCY.md) | Parent-first Close, leaf retry, transitive ownership, and ordered ancestor teardown\n
 
 - [Multi-pass sibling Environment cleanup status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_MULTI_PASS_SIBLING_ENVIRONMENT_CLEANUP.md) | Three sibling module scopes, independent retry budgets, aggregate blocker diagnostics, and shared-root retention\n\n| [Reentrant Host ByRef recovery enqueue status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_REENTRANT_BYREF_RECOVERY_ENQUEUE.md) | Regression for Host callbacks that enqueue new recovery obligations during an active batch |
 
