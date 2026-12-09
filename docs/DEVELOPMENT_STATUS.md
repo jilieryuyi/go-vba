@@ -19532,3 +19532,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: `ae303f6a` (state), `108206f6` (detach protocol), `41337fd0` (regression test).
 - CI run `48300491093` failed both Go 1.23 jobs, but GitHub again returned no step metadata and the log download returned `BlobNotFound`. This does not establish whether the failure is related to this change. No local Go test execution is claimed.
 - Next: obtain usable CI diagnostics and run the focused concurrent-detach test, full tests, race tests, and vet. Then continue the larger subscribe-outside-lock transaction protocol; this change addresses detach ownership/retry only and does not yet remove the adapter Subscribe call from the WithEvents serialization critical section.
+
+## 2026-12-09 — Per-field WithEvents binding reservations
+
+- Replaced the instance-wide lock-held subscription transaction with a per-field reservation. The global `withEventsMu` is now held only while reserving/releasing the field transaction; external `SubscribeEvent` and `SubscribeAutomationEvent` calls execute without that mutex.
+- Same-field concurrent or re-entrant writes fail fast with an explicit in-progress error instead of blocking on adapter code. Different WithEvents fields can bind independently.
+- The reservation remains owned through failed-candidate rollback, including adapter cleanup, so a later candidate cannot publish the same generation while callbacks from the failed candidate are still live. Successful publication releases the reservation before old-source unsubscribe callbacks, after generation invalidation.
+- Added `TestWithEventsBindingReservationRejectsConcurrentAndReentrantSameField` for same-field rejection, independent-field progress, idempotent release, and reservation reuse.
+- Commits: `5528cd11` (instance state), `de6a11f3` (binding protocol), `c52db3ae` (regression test).
+- CI run `48300942972` failed both Go 1.23 jobs; the job API again returned no steps/log URLs and log retrieval has not exposed a compiler or test diagnostic. No local Go test execution is available in this turn, so compilation and test status remain unverified.
+- Remaining work: make the reservation an explicit transaction state with a published candidate token and disposal cancellation, then address storage assignment ordering around concurrent disposal. The current change removes the global lock from adapter Subscribe calls but deliberately rejects same-field re-entry rather than queueing it.
