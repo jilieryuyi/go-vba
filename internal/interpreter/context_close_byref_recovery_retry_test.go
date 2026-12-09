@@ -39,9 +39,14 @@ func TestContextCloseRetainsClassTerminateByRefRecoveryForContextRetry(t *testin
 	if err := ctx.RegisterBuiltinFunction("EnqueueCloseByRefRecovery", func([]runtime.Variant) (runtime.Variant, error) {
 		terminateCalls++
 		// Resolve the terminating instance through its active Class_Terminate receiver.
-		instance := ctx.currentClassInstance
-		if instance == nil {
-			return runtime.Empty(), errors.New("missing active Class_Terminate instance")
+		value := ctx.currentObject
+		object, err := value.Object()
+		if err != nil {
+			return runtime.Empty(), err
+		}
+		instance, ok := object.(*classInstance)
+		if !ok {
+			return runtime.Empty(), errors.New("active Class_Terminate receiver is not a class instance")
 		}
 		instance.byRefRecoveryMu.Lock()
 		id := instance.nextHostByRefRecoveryIDLocked()
