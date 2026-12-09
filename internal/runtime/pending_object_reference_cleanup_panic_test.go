@@ -224,3 +224,65 @@ func TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress(t *
 		}
 	}
 }
+
+
+func TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress(t *testing.T) {
+	leases := []*multiPanicRetryCleanupLease{{}, {panicOnCall: 2}, {}, {}, {}}
+	fields := map[string]Variant{
+		"A": ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[0]}),
+		"B": Array([]Variant{
+			ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[1]}),
+			ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[2]}),
+		}),
+		"C": ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[3]}),
+		"D": ObjectValue(&multiPanicRetryCleanupOwner{lease: leases[4], failRetain: true}),
+	}
+	value := UserDefinedValueWithIdentity("CleanupRecord", "test:CleanupRecord", fields)
+
+	_, cloneErr := CloneOwnedObjectReferences(value)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want UDT partial retain failure")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %T (%v), want pending cleanup", cloneErr, cloneErr)
+	}
+	if count, retrying, complete := pending.Status(); count != 5 || retrying || complete {
+		t.Fatalf("initial Status = (%d,%t,%t), want (5,false,false)", count, retrying, complete)
+	}
+
+	panicked := false
+	func() {
+		defer func() {
+			if recover() != nil {
+				panicked = true
+			}
+		}()
+		_ = pending.Retry()
+	}()
+	if !panicked {
+		t.Fatal("UDT Retry did not propagate injected field Release panic")
+	}
+	if count, retrying, complete := pending.Status(); count != 5 || retrying || complete {
+		t.Fatalf("post-panic Status = (%d,%t,%t), want (5,false,false)", count, retrying, complete)
+	}
+	wantAfterPanic := []int{1, 2, 2, 2, 2}
+	for i, want := range wantAfterPanic {
+		if leases[i].calls != want {
+			t.Errorf("UDT lease %d calls after panic = %d, want %d", i, leases[i].calls, want)
+		}
+	}
+
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("UDT Retry after panic: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("final Status = (%d,%t,%t), want (0,false,true)", count, retrying, complete)
+	}
+	wantFinal := []int{2, 3, 2, 2, 2}
+	for i, want := range wantFinal {
+		if leases[i].calls != want {
+			t.Errorf("UDT lease %d total Close calls = %d, want %d", i, leases[i].calls, want)
+		}
+	}
+}
