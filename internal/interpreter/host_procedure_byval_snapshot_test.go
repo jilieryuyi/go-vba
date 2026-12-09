@@ -180,3 +180,41 @@ func TestHostProcedureByValObjectRetainsAndReleasesFrameLease(t *testing.T) {
 		t.Fatalf("Host reads/writes = %d/%d, want 1/0", reference.reads, reference.writes)
 	}
 }
+
+
+// Object references nested inside a Host-provided Variant array need the same
+// activation ownership as a scalar Object parameter. This catches shallow
+// cleanup that would otherwise release only top-level object values.
+func TestHostProcedureByValVariantArrayOwnsNestedObjectLease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostByValVariantArrayLease",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Accept", ast.SubProcedure, []*ast.Parameter{{
+				Name: "items",
+				Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+				Passing: ast.ByVal,
+			}}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := &hostByValObjectLeaseState{}
+	object := &hostByValOwnedObject{state: state}
+	array := runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})
+	reference := &hostByValArraySnapshotReference{value: array}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostByValVariantArrayLease", "Accept", []HostCallArgument{{
+		Value: runtime.Empty(), Reference: reference,
+	}})
+	if err != nil {
+		t.Fatalf("invoke ByVal Variant-array procedure: %v", err)
+	}
+	if state.retains != 1 || state.releases != 1 {
+		t.Fatalf("nested object reference retains/releases = %d/%d, want 1/1", state.retains, state.releases)
+	}
+	if reference.reads != 1 || reference.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/0", reference.reads, reference.writes)
+	}
+}
