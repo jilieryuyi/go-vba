@@ -281,7 +281,7 @@ type EvaluationContext struct {
 	cloneCleanupTokens       map[*runtime.PendingObjectReferenceCleanup]*CleanupDependencyToken
 	pendingLValueCleanup     []trackedVariantCleanup
 	pendingHostLeaseCleanup  []trackedCleanupObligation
-	pendingEnumeratorCleanup []func() error
+	pendingEnumeratorCleanup []trackedCleanupObligation
 	pendingTransactionCleanup []trackedCleanupObligation
 	transactionCleanupErrors []error
 	hostLeaseCleanupErrors []error
