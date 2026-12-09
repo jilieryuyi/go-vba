@@ -73,8 +73,8 @@ func (owned *AutomationOwnedValue) beginSnapshot() (AutomationValue, error) {
 	}
 	owned.mu.Lock()
 	defer owned.mu.Unlock()
-	if owned.closed || owned.closing {
-		return AutomationValue{}, fmt.Errorf("Automation owned value is closed")
+	if owned.closed || owned.closing || owned.closeRequested {
+		return AutomationValue{}, fmt.Errorf("Automation owned value is closed or closing")
 	}
 	owned.activeSnapshots++
 	return owned.value, nil
