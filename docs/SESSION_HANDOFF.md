@@ -1,3 +1,9 @@
+## CI follow-up — Class Member Lease release error propagation
+
+- Test commit `fa9e4aec` triggered workflow `48291181099`; both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` concluded failure.
+- Job records again expose `steps=null` and `logs_url=null`; querying job steps returns empty arrays. There is no actionable compiler/test output, so this does not identify whether the failure is source-related or runner/infrastructure-related.
+- Local Go tests remain unexecuted. Treat the new Class Member release-error regression and named-return refactor as unverified until a usable runner or local Go environment is available.
+
 ## 2026-12-09 — Class Member Lease release error propagation
 
 - `classInstance.invokeNamedProcedure` now has named return values; the deferred Lease release joins a `HostArgumentLeaseReleaseError` into the invocation result instead of silently retaining the retry closure.
