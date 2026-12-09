@@ -1811,11 +1811,9 @@ func (o *classInstance) ReadMember(name string) (runtime.Variant, error) {
 		return runtime.Variant{}, err
 	}
 	defer o.endInvocation()
-	o.staticLocalsMu.Lock()
-	fields := o.fields
-	o.staticLocalsMu.Unlock()
-	if fields == nil {
-		return runtime.Variant{}, ErrObjectDisposed
+	fields, err := o.fieldsEnvironment()
+	if err != nil {
+		return runtime.Variant{}, err
 	}
 	return fields.Get(name)
 }
@@ -1859,11 +1857,9 @@ func (o *classInstance) LetMember(name string, value runtime.Variant) error {
 		return err
 	}
 	defer o.endInvocation()
-	o.staticLocalsMu.Lock()
-	fields := o.fields
-	o.staticLocalsMu.Unlock()
-	if fields == nil {
-		return ErrObjectDisposed
+	fields, err := o.fieldsEnvironment()
+	if err != nil {
+		return err
 	}
 	return fields.Assign(name, value, ast.LetAssignment)
 }
@@ -1907,11 +1903,9 @@ func (o *classInstance) SetMember(name string, value runtime.Variant) error {
 		return err
 	}
 	defer o.endInvocation()
-	o.staticLocalsMu.Lock()
-	fields := o.fields
-	o.staticLocalsMu.Unlock()
-	if fields == nil {
-		return ErrObjectDisposed
+	fields, err := o.fieldsEnvironment()
+	if err != nil {
+		return err
 	}
 	return fields.Assign(name, value, ast.SetAssignment)
 }
@@ -2891,11 +2885,9 @@ func (o *classInstance) arrayFieldCell(name string) (*variable, error) {
 	if err := o.checkFieldAccess(name); err != nil {
 		return nil, err
 	}
-	o.staticLocalsMu.Lock()
-	fields := o.fields
-	o.staticLocalsMu.Unlock()
-	if fields == nil {
-		return nil, ErrObjectDisposed
+	fields, err := o.fieldsEnvironment()
+	if err != nil {
+		return nil, err
 	}
 	cell := fields.values[normalizeIdentifier(name)]
 	if cell == nil {
@@ -3186,6 +3178,23 @@ func (o *classInstance) checkProcedureAccess(procedure *ast.ProcedureDeclaration
 		return fmt.Errorf("%w: %s.%s", ErrMemberNotAccessible, o.class.module.Name, procedure.Name)
 	}
 	return nil
+}
+
+// fieldsEnvironment snapshots the instance scope while the caller holds an
+// invocation lease. The lease prevents disposal from closing the scope until
+// the complete member operation returns; staticLocalsMu serializes the pointer
+// snapshot with disposal's detach operation.
+func (o *classInstance) fieldsEnvironment() (*Environment, error) {
+	if o == nil {
+		return nil, ErrObjectDisposed
+	}
+	o.staticLocalsMu.Lock()
+	fields := o.fields
+	o.staticLocalsMu.Unlock()
+	if fields == nil {
+		return nil, ErrObjectDisposed
+	}
+	return fields, nil
 }
 
 func (o *classInstance) checkFieldAccess(name string) error {
