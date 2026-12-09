@@ -11,7 +11,7 @@ Date: 2026-12-09
 - [ ] Run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 - [ ] Verify Linux and Windows Actions with actual job steps and logs.
 - [x] Add an integration regression that invokes `newClassInstance` from a Host recovery callback, executes the real `Class_Initialize`, registers child-owned ByRef work, and verifies current-pass exclusion plus next-pass retry.
-- [ ] Add the corresponding `ReleaseObject`/`Context.Close` handoff case where the newly constructed child owns a retryable ByRef recovery obligation; confirm context closing rejects new construction without losing already-registered work.
+- [x] Add a real-constructor `Context.Close` handoff regression: a child with pending ByRef compensation blocks teardown, remains registered, rejects new construction while closing, and is disposed only after compensation retry.
 - [x] Add a failure-path regression where the callback enqueues a new task and then returns an error; verify both tasks retain their independent states.
 - [x] Add a panic-path regression where the callback enqueues a new task and then panics; verify conversion to `HostByRefCompensationPanicError`, Failed/Panic state, reentrant task retention, and successful retry of both tasks.
 
