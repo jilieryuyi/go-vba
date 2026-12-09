@@ -4534,10 +4534,11 @@ func TestHostProcedureRetainsFailedTransactionCloseUntilContextTeardownRetry(t *
 
 
 func TestHostProcedureRetainsPanickingTransactionCloseForContextRetry(t *testing.T) {
+	closePanic := errors.New("transaction Close panic cause")
 	coordinator := &atomicHostTransactionCoordinator{
 		values: map[string]runtime.Variant{"cell-A1": runtime.Long(10)},
 		versions: map[string]uint64{"cell-A1": 1},
-		panicClose: true,
+		panicCloseCause: closePanic,
 	}
 	location := runtime.HostArgumentTransactionLocation{Identity: "cell-A1", Handle: "opaque:A1"}
 	reference := &atomicHostTransactionReference{coordinator: coordinator, domain: "workbook-1", location: location}
@@ -4556,8 +4557,15 @@ func TestHostProcedureRetainsPanickingTransactionCloseForContextRetry(t *testing
 	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments("TransactionClosePanicRetry", "Increment", []HostCallArgument{
 		{Value: runtime.Empty(), Reference: reference},
 	})
-	if invokeErr == nil || !strings.Contains(invokeErr.Error(), "Close panicked") {
-		t.Fatalf("invocation error = %v, want contained Close panic", invokeErr)
+	if !errors.Is(invokeErr, closePanic) || !strings.Contains(invokeErr.Error(), "Close panicked") {
+		t.Fatalf("invocation error = %v, want contextual Close panic preserving cause", invokeErr)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(invokeErr, &transactionErr) {
+		t.Fatalf("invocation error type = %T, want *HostArgumentTransactionError", invokeErr)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateCommitted || transactionErr.Outcome.CloseSucceeded || !errors.Is(transactionErr.Outcome.CloseError, closePanic) {
+		t.Fatalf("original transaction outcome = %#v, want committed with original Close panic", transactionErr.Outcome)
 	}
 	if len(ctx.pendingTransactionCleanup) != 1 {
 		t.Fatalf("pending transaction cleanup callbacks = %d, want 1", len(ctx.pendingTransactionCleanup))
@@ -4568,6 +4576,12 @@ func TestHostProcedureRetainsPanickingTransactionCloseForContextRetry(t *testing
 	}
 	if coordinator.closeCalls != 2 {
 		t.Fatalf("Close calls = %d, want initial panic plus successful context retry", coordinator.closeCalls)
+	}
+	if transactionErr.Outcome.State != HostArgumentTransactionStateCommitted || transactionErr.Outcome.CloseSucceeded || !errors.Is(transactionErr.Outcome.CloseError, closePanic) {
+		t.Fatalf("context retry mutated original invocation outcome: %#v", transactionErr.Outcome)
+	}
+	if !ctx.closed || len(ctx.pendingTransactionCleanup) != 0 {
+		t.Fatalf("context cleanup after retry: closed=%v pending=%d, want true/0", ctx.closed, len(ctx.pendingTransactionCleanup))
 	}
 }
 
