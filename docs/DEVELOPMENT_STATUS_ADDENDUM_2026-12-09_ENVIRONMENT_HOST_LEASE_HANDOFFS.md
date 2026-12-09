@@ -179,3 +179,13 @@ This removes the context-side parallel lookup map while preserving the exact Env
 
 
 The Environment token attachment also records its originating registry and is guarded by an Environment-local mutex. A different EvaluationContext cannot silently reuse a token that is counted by another registry; it receives `ErrCleanupDependencyOwnerMismatch`. The original context can still retry the same Environment and complete the same token. A regression test covers this cross-context rejection and successful owner-context retry.
+
+
+## Follow-up — close Variant and Procedure Frame handoff gaps
+
+The Procedure Frame and Variant queues now bind cleanup identity at the ownership-transfer boundary:
+
+- Procedure invocation unwind calls `retainPendingFrameCleanup`, which attaches the frame's context token and originating registry before the frame enters the retry queue. The Environment continues to carry that token through the failed-Close transfer to `context:environment-retry`.
+- Variant results made unusable by a failed activation close now enter the queue through `trackVariantCleanup`; they no longer bypass token registration on that production path.
+- Regression coverage verifies Variant token counts across reentrant enqueue and successful retry, and verifies that failed Procedure Frame closes preserve their attached token until retry completes.
+- Persistent indexed LValue snapshots remain owned by their Environment and already pair each snapshot with its acquisition-time `environment:lvalue-snapshot` token. Their release queue is not duplicated in the Context.
