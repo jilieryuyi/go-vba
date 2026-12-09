@@ -7866,3 +7866,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add deterministic coverage proving a first Close rejected by active execution restores external operation admission.
 - [x] Add deterministic coverage proving a retryable teardown remains sealed when a later Close preflight is rejected.
 - [ ] Run focused tests, race detector, full suite, and vet with actionable Go 1.23 runner logs.
+
+
+## 2026-12-10 — HostObject adapter boundary hardening
+- [x] Reject typed-nil implementations when unwrapping a Variant into the public HostObject contract.
+- [x] Add regression coverage for typed-nil class instances.
+- [ ] Audit every public HostObject dispatch entry for Context operation admission and teardown behavior.
+- [ ] Validate focused/full tests, race detector, vet, and Windows Automation on runners that emit actionable logs.
