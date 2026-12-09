@@ -1183,8 +1183,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	}
 	result.RegistrationErrors = c.CleanupRegistrationErrors()
 	if c.cleanupDependencies != nil {
-		result.PendingDependencies = c.cleanupDependencies.PendingTokens()
-		result.DependencyInvariantError = c.cleanupDependencies.Validate()
+		result.PendingDependencies, result.DependencyInvariantError = c.cleanupDependencies.Snapshot()
 	}
 	queues := map[string]int{
 		"host-lease": len(c.pendingHostLeaseCleanup),
