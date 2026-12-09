@@ -1,3 +1,11 @@
+## 2026-12-09 — Nested child constructor failure propagation
+
+- Added an end-to-end regression in which an outer class initializer constructs a child whose own `Class_Initialize` returns an error.
+- Verified both constructor frames roll back, the original nested error remains discoverable through `errors.Is`, neither failed object receives `Class_Terminate`, and the class-instance registry is empty before Context.Close.
+- This complements the nested-child-retention tests: successfully constructed children remain Context-owned after a parent failure, while a child whose own construction fails is rolled back by its own constructor.
+- Commit: `8828d787`.
+- CI verification pending; recent Actions failures have no executed job steps or logs.
+
 ## 2026-12-09 — Nested object ownership after initializer panic
 
 - Added a regression where an outer `Class_Initialize` creates a child class instance and then panics through a Host callback.
