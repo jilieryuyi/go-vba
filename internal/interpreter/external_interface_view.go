@@ -3,6 +3,7 @@ package interpreter
 import (
 	"fmt"
 	"reflect"
+	"sync"
 	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -81,12 +82,18 @@ func (v *externalInterfaceView) RetainObjectReference() (runtime.ObjectReference
 // externalInterfaceCloneLease owns the compatibility clone created for a Host
 // object that uses the older Automation clone protocol rather than leases.
 type externalInterfaceCloneLease struct {
+	mu     sync.Mutex
 	object runtime.Object
 	closed bool
 }
 
 func (l *externalInterfaceCloneLease) Close() error {
-	if l == nil || l.closed {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed {
 		return nil
 	}
 	closer, ok := l.object.(interface{ Close() error })
@@ -94,6 +101,7 @@ func (l *externalInterfaceCloneLease) Close() error {
 		return fmt.Errorf("release external interface Automation clone: %T does not implement Close", l.object)
 	}
 	if err := closer.Close(); err != nil {
+		// Keep the lease open: failed Host cleanup is retryable.
 		return err
 	}
 	l.closed = true
