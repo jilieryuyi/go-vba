@@ -19,7 +19,7 @@ func TestClassHostTypedObjectArrayElementByRefRejectsWrongClassWithoutCommit(t *
 		{Name: customerName, Kind: ast.ClassModule},
 		{Name: "WrongCustomer", Kind: ast.ClassModule},
 	} {
-		if err := ctx.RegisterClassModule(module); err != nil {
+		if err := ctx.RegisterClassModuleWithIdentity("project.crm", module); err != nil {
 			t.Fatalf("register class %s: %v", module.Name, err)
 		}
 	}
@@ -59,10 +59,12 @@ func TestClassHostTypedObjectArrayElementByRefRejectsWrongClassWithoutCommit(t *
 		Parameters: []*ast.Parameter{elementParameter},
 		Body: parseStatementsForContext("Set target = New WrongCustomer"),
 	}
+	arrayAliasParameter := *arrayParameter
+	arrayAliasParameter.Name = "itemsAlias"
 	outer := &ast.ProcedureDeclaration{
 		Kind: ast.SubProcedure,
 		Name: "ForwardHostCustomerElement",
-		Parameters: []*ast.Parameter{arrayParameter},
+		Parameters: []*ast.Parameter{arrayParameter, &arrayAliasParameter},
 		Body: parseStatementsForContext("ReplaceCustomerElement items(0)"),
 	}
 	instance := &classInstance{
@@ -78,7 +80,7 @@ func TestClassHostTypedObjectArrayElementByRefRejectsWrongClassWithoutCommit(t *
 	}
 	_, _, invokeErr := instance.invokeNamedProcedure(outer, []HostCallArgument{
 		{Name: "items", Value: runtime.Empty(), Reference: lease},
-		{Name: "items-versioned", Value: runtime.Empty(), Reference: versioned},
+		{Name: "itemsAlias", Value: runtime.Empty(), Reference: versioned},
 	})
 	if !errors.Is(invokeErr, ErrObjectTypeMismatch) {
 		t.Fatalf("Class Host invocation error = %v; want ErrObjectTypeMismatch", invokeErr)
