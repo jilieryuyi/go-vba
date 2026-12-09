@@ -1,7 +1,6 @@
 package interpreter
 
 import (
-	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -153,8 +152,19 @@ func TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases(t *testing
 	if len(updated) != 2 {
 		t.Fatalf("updated argument count = %d; want 2", len(updated))
 	}
+	for index, argument := range updated {
+		if argument.Value.Kind() != runtime.ArrayKind {
+			t.Fatalf("updated argument %d kind = %s; want Array", index+1, argument.Value.Kind())
+		}
+		updatedValue, readErr := argument.Value.ArrayAt([]int64{2})
+		if readErr != nil {
+			t.Fatalf("read updated argument %d element: %v", index+1, readErr)
+		}
+		if number, numberErr := updatedValue.Int64(); numberErr != nil || number != 42 {
+			t.Fatalf("updated argument %d element 2 = %v, %v; want 42", index+1, number, numberErr)
+		}
+	}
 	if err := instance.dispose(); err != nil { t.Fatalf("dispose class instance: %v", err) }
 	if err := ctx.Close(); err != nil { t.Fatalf("close EvaluationContext: %v", err) }
 }
 
-var _ = errors.Is
