@@ -1263,9 +1263,29 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	}
 	// Iterate the explicit owner order rather than the queues map so repeated
 	// diagnostics have stable output independent of Go map iteration order.
+	// Procedure-frame Environments keep their queue entry while a failed
+	// Close transfers the same token to the shared Environment-retry owner.
+	// Count only retry tokens actually attached to this queue; unrelated
+	// Environment retries must not mask a missing frame dependency.
+	frameRetryTokens := 0
+	for _, frame := range c.pendingFrameCleanup {
+		if frame == nil {
+			continue
+		}
+		frame.cleanupTokenMu.Lock()
+		token := frame.contextCleanupToken
+		if token != nil && frame.contextCleanupRegistry == c.cleanupDependencies &&
+			token.registry == c.cleanupDependencies && token.Owner() == cleanupOwnerEnvironmentRetry {
+			frameRetryTokens++
+		}
+		frame.cleanupTokenMu.Unlock()
+	}
 	for _, mapping := range queueOwners {
 		queueCount := queues[mapping.queue]
 		tokenCount := tokenCounts[mapping.owner]
+		if mapping.queue == "procedure-frame" {
+			tokenCount += frameRetryTokens
+		}
 		if queueCount != tokenCount {
 			result.QueueMismatches = append(result.QueueMismatches, CleanupQueueMismatch{
 				Queue: mapping.queue, Owner: mapping.owner,
