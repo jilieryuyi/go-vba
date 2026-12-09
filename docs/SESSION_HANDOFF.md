@@ -1,3 +1,10 @@
+## 2026-12-10 — Coordinator reservation cleanup on activation setup failure
+
+- Fixed `invokeProcedureDeclaration`: after `projectExecution.enter` succeeds, the matching `leave` is now deferred immediately. Previously, errors from `procedureStaticEnvironment` or `frame.attachToParent` returned before the inner execution defer was installed, leaking coordinator depth and potentially leaving the project-reference graph permanently appearing active.
+- Added `TestProcedureStaticEnvironmentFailureReleasesCoordinatorReservation`, which closes the module Static parent to force setup failure and asserts coordinator depth, context call depth, and call stack are restored.
+- Commits: `d39396e8` (fix), `e8dd84cb` (regression test).
+- Tests have not been executed in this environment. Recent GitHub Actions runs are failing, while job log retrieval is unavailable (`BlobNotFound`); no pass is claimed.
+
 ## 2026-12-10 — Host invocation admission panic-unwind coverage
 
 - Added TestHostProcedureInvocationAdmissionIsReleasedAfterHostPanic. A Host ByRef Read callback panics on the first invocation; the test verifies panic propagation, atomic admission release during defer unwinding, and successful reuse of the same EvaluationContext for a subsequent invocation.
