@@ -1032,3 +1032,22 @@ func TestEvaluationContextCleanupDiagnosticsReportsBlockedTeardownPhases(t *test
 		t.Fatalf("phase snapshot mutation leaked into context: %q", got)
 	}
 }
+
+
+func TestEvaluationContextRejectsStaticResetWhileCloseIsActive(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.closeActive = true
+	if err := ctx.ResetAllModuleStaticLocals(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("ResetAllModuleStaticLocals error=%v, want close-reentrant sentinel", err)
+	}
+	if ctx.moduleStaticResetActive { t.Fatal("rejected reset left moduleStaticResetActive set") }
+}
+
+func TestEvaluationContextRejectsCloseWhileModuleStaticResetIsActive(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.moduleStaticResetActive = true
+	if err := ctx.Close(); !errors.Is(err, ErrModuleStaticResetInProgress) {
+		t.Fatalf("Close error=%v, want module-static-reset-in-progress sentinel", err)
+	}
+	if ctx.closed { t.Fatal("rejected Close marked context closed") }
+}
