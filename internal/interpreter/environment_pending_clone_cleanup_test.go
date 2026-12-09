@@ -278,12 +278,19 @@ func TestEvaluationContextRetainsVariableOwnedCloneCleanupAcrossRetries(t *testi
 		t.Fatalf("first close: releases=%d closed=%v moduleRetained=%v rootRetained=%v",
 			state.attempts, ctx.closed, ctx.modules["variable-clone-owner"].variables == moduleVariables, ctx.rootVariables == root)
 	}
-	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment); got != 1 {
-		t.Fatalf("pending Environment dependency tokens=%d, want 1", got)
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry); got != 1 {
+		t.Fatalf("pending Environment retry tokens=%d, want 1", got)
+	}
+	environmentToken := moduleVariables.contextCleanupToken
+	if environmentToken == nil || environmentToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("Environment cleanup token = %#v, want attached retry token", environmentToken)
 	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second context Close: %v", err)
+	}
+	if moduleVariables.contextCleanupToken != nil {
+		t.Fatal("successful Environment retry retained its context cleanup token")
 	}
 	if state.attempts != 3 || !ctx.closed || ctx.cleanupDependencies.Pending() != 0 ||
 		len(cell.pendingCloneCleanup) != 0 {
