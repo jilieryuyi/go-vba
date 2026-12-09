@@ -19761,3 +19761,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Design note: `docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-09_CLASS_HOST_OBJECT_ARRAY_OWNERSHIP_CONFLICT.md`.
 - Commits: test `560f6182`; addendum `2c9b756f`.
 - Validation pending; no local Go build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Host typed object-array CAS conflict with Release retry
+
+- Strengthened `TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences` to inject one failed Automation Release while unwinding a stale Host array CAS.
+- The regression requires the invocation error to preserve both `ErrHostArrayVersionConflict` and the injected Release failure, then verifies EvaluationContext teardown retries the retained cleanup and all owned references are eventually released exactly once.
+- Existing transaction assertions remain: one Lease acquire/release, one snapshot, one CAS, and zero legacy writes.
+- Commits: `613a6cc9` (regression test); `f1ec43bd` (design addendum).
+- Validation pending. No local Go build/test/race/vet or Windows Automation result is claimed.
