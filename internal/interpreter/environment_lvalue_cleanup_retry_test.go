@@ -758,6 +758,13 @@ func TestEvaluationContextRetainsNestedStaticAncestorsForLValueSnapshot(t *testi
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue); got != 1 {
 		t.Fatalf("pending nested Environment l-value tokens=%d, want 1", got)
 	}
+	staticToken := ctx.environmentCleanupTokens[staticEnvironment]
+	if staticToken == nil || staticToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("failed Static Environment token=%v, want retry owner %q", staticToken, cleanupOwnerEnvironmentRetry)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry); got != 1 {
+		t.Fatalf("pending Environment retry tokens=%d, want 1", got)
+	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should release nested snapshot and ancestors: %v", err)
@@ -768,5 +775,8 @@ func TestEvaluationContextRetainsNestedStaticAncestorsForLValueSnapshot(t *testi
 	}
 	if ctx.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("cleanup dependencies after successful retry=%d, want 0", ctx.cleanupDependencies.Pending())
+	}
+	if _, retained := ctx.environmentCleanupTokens[staticEnvironment]; retained {
+		t.Fatal("successfully closed Static Environment retained its lifecycle token")
 	}
 }
