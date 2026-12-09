@@ -1,3 +1,10 @@
+## 2026-12-09 — ByRef alias staging
+
+- [x] Align staged alias-group map key type with structured `hostArgumentStorageIdentity`.
+- [ ] Add invocation-level test for one snapshot and one commit across multiple aliased ByRef parameters.
+- [ ] Verify incompatible declared parameter types reject aliases before any Host reference read.
+- [ ] Run focused tests, full Go suite, race detector, and Go 1.23 Linux/Windows CI.
+
 ## 2026-12-09 — Partial ByRef recovery batch panic
 
 - [x] Cover panic in the middle of a multi-task recovery pass.
