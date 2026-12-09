@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -46,17 +47,24 @@ func (l *HostArgumentTransactionRegistryStatusLookup) LookupHostArgumentTransact
 	}
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("%w: operation registry lookup panicked: %w", ErrInvalidHostArgumentTransaction, cause)
-			} else {
-				err = fmt.Errorf("%w: operation registry lookup panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+			cause := error(ErrInvalidHostArgumentTransaction)
+			if hostErr, ok := recovered.(error); ok {
+				cause = errors.Join(cause, hostErr)
+			}
+			err = &publicHostCallbackError{
+				message: "govba: operation registry lookup panicked: " + safePublicHostPanicMessage(recovered),
+				cause: cause,
 			}
 			resolution = HostArgumentTransactionResolution{}
 		}
 	}()
 	resolution, err = l.Registry.Get(domainIdentity, operationID, requestFingerprint)
 	if err != nil {
-		return HostArgumentTransactionResolution{}, err
+		resolution = HostArgumentTransactionResolution{}
+		return resolution, &publicHostCallbackError{
+			message: "govba: operation registry lookup failed: " + safePublicHostErrorMessage(err),
+			cause: err,
+		}
 	}
 	if err := validateHostArgumentTransactionResolution(domainIdentity, operationID, requestFingerprint, resolution); err != nil {
 		return HostArgumentTransactionResolution{}, err
