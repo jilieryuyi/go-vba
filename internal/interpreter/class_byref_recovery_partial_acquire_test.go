@@ -14,6 +14,7 @@ type partialAcquireRecoveryReference struct {
 	writeCalls int
 	releaseCalls int
 	acquireFailure error
+	releaseFailures int
 }
 
 func (r *partialAcquireRecoveryReference) Read() (runtime.Variant, error) {
@@ -38,6 +39,10 @@ func (r *partialAcquireRecoveryReference) AcquireArgumentRecoveryLease() (func()
 	r.acquireFailure = nil
 	return func() error {
 		r.releaseCalls++
+		if r.releaseFailures > 0 {
+			r.releaseFailures--
+			return errors.New("partial lease release failed")
+		}
 		return nil
 	}, err
 }
@@ -47,6 +52,7 @@ func TestByRefRecoveryRetainsCleanupFromPartialLeaseAcquisition(t *testing.T) {
 	reference := &partialAcquireRecoveryReference{
 		value: runtime.Long(99),
 		acquireFailure: acquireFailure,
+		releaseFailures: 1,
 	}
 	instance := &classInstance{
 		class: &classDefinition{module: &ast.Module{Name: "PartialRecoveryLeaseAcquire"}},
@@ -77,14 +83,26 @@ func TestByRefRecoveryRetainsCleanupFromPartialLeaseAcquisition(t *testing.T) {
 			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
 	}
 
+	if err := instance.RetryHostByRefCompensationTask(1); err == nil {
+		t.Fatal("second retry error = nil, want partial lease release failure")
+	}
+	tasks = instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].RestoreCompleted || !tasks[0].RecoveryLeaseHeld {
+		t.Fatalf("task after failed partial release = %+v, want retained cleanup-only lease", tasks)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 0 || reference.releaseCalls != 1 {
+		t.Fatalf("after failed partial release counts = %d/%d/%d, want 1/0/1",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+
 	if err := instance.RetryHostByRefCompensationTask(1); err != nil {
-		t.Fatalf("retry using retained partial lease: %v", err)
+		t.Fatalf("retry after partial lease cleanup: %v", err)
 	}
 	if got := instance.PendingHostByRefCompensations(); got != 0 {
-		t.Fatalf("pending tasks after cleanup = %d, want 0", got)
+		t.Fatalf("pending tasks after recovery = %d, want 0", got)
 	}
-	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 1 {
-		t.Fatalf("final acquire/write/release counts = %d/%d/%d, want 1/1/1",
+	if reference.acquireCalls != 2 || reference.writeCalls != 1 || reference.releaseCalls != 3 {
+		t.Fatalf("final acquire/write/release counts = %d/%d/%d, want 2/1/3",
 			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
 	}
 	if got, _ := reference.value.Int64(); got != 17 {
