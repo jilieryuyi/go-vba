@@ -3657,3 +3657,6 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `35beac72a3f5153ec493c8d8435c29c30c2a950f`.
 - CI run `48266581796` failed in both Go 1.23 and Windows native Automation jobs. GitHub's jobs endpoint returned no step metadata/log URLs, and downloading the job log returned BlobNotFound, so the failure cause is not available. Do not interpret this as a passing test or a confirmed code defect.
 - Remaining gap: Clone Rollback's queue-only fallback is already exercised in other lifecycle tests, but needs a dedicated token-exhaustion assertion that verifies the pending rollback handle itself is drained.
+
+
+- Closed the remaining Clone Rollback gap with `TestCloneRollbackQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted` in `internal/interpreter/context_cleanup_cross_queue_dependency_test.go`. It creates a real partial clone rollback handle under an exhausted registry, confirms the queue-only entry blocks Variant teardown, injects one rollback retry failure, and confirms a later Close drains the same handle. Commit: `ea2ecbe0615a8dfaab483915e4a90ca273822fe5`.
