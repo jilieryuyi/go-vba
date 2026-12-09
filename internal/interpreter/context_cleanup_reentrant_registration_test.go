@@ -637,3 +637,84 @@ func TestStaticResetHandsOffWhenReleaseRegistersContextCleanup(t *testing.T) {
 		t.Fatalf("final state: pending tokens=%d closed=%v", ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 }
+
+
+// TestResetModuleStaticLocalsDoesNotReleaseOtherModules verifies that the
+// module-scoped reset leaves independently owned Static scopes in other
+// modules untouched; the all-modules reset must subsequently release them.
+func TestResetModuleStaticLocalsDoesNotReleaseOtherModules(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	moduleA := &moduleRuntime{module: &ast.Module{Name: "ModuleA"}, staticLocals: make(map[string]*Environment)}
+	moduleB := &moduleRuntime{module: &ast.Module{Name: "ModuleB"}, staticLocals: make(map[string]*Environment)}
+	ctx.modules["modulea"] = moduleA
+	ctx.modules["moduleb"] = moduleB
+
+	objectA := &phaseReentrantCloseObject{}
+	envA := NewEnvironment()
+	if err := envA.Declare("owned", runtime.ObjectValue(objectA), false); err != nil {
+		t.Fatal(err)
+	}
+	objectB := &phaseReentrantCloseObject{}
+	envB := NewEnvironment()
+	if err := envB.Declare("owned", runtime.ObjectValue(objectB), false); err != nil {
+		t.Fatal(err)
+	}
+	moduleA.staticLocals["worker"] = envA
+	moduleB.staticLocals["worker"] = envB
+
+	if err := ctx.ResetModuleStaticLocals("MODULEA"); err != nil {
+		t.Fatalf("ResetModuleStaticLocals(ModuleA): %v", err)
+	}
+	if objectA.attempts != 1 || !objectA.closed {
+		t.Fatalf("ModuleA object attempts=%d closed=%v, want 1/true", objectA.attempts, objectA.closed)
+	}
+	if objectB.attempts != 0 || objectB.closed {
+		t.Fatalf("module-scoped reset touched ModuleB: attempts=%d closed=%v", objectB.attempts, objectB.closed)
+	}
+	if moduleB.staticLocals["worker"] != envB {
+		t.Fatal("module-scoped reset removed another module's Static environment")
+	}
+	if err := ctx.ResetAllModuleStaticLocals(); err != nil {
+		t.Fatalf("ResetAllModuleStaticLocals: %v", err)
+	}
+	if objectA.attempts != 1 {
+		t.Fatalf("ModuleA object was released again: attempts=%d", objectA.attempts)
+	}
+	if objectB.attempts != 1 || !objectB.closed {
+		t.Fatalf("ModuleB object attempts=%d closed=%v, want 1/true", objectB.attempts, objectB.closed)
+	}
+}
+
+// TestResetModuleStaticLocalsRemovesSharedEnvironmentAliases closes a shared
+// Environment once and removes every module alias to that same ownership unit.
+func TestResetModuleStaticLocalsRemovesSharedEnvironmentAliases(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	moduleA := &moduleRuntime{module: &ast.Module{Name: "ModuleA"}, staticLocals: make(map[string]*Environment)}
+	moduleB := &moduleRuntime{module: &ast.Module{Name: "ModuleB"}, staticLocals: make(map[string]*Environment)}
+	ctx.modules["modulea"] = moduleA
+	ctx.modules["moduleb"] = moduleB
+
+	object := &phaseReentrantCloseObject{}
+	shared := NewEnvironment()
+	if err := shared.Declare("owned", runtime.ObjectValue(object), false); err != nil {
+		t.Fatal(err)
+	}
+	moduleA.staticLocals["worker-a"] = shared
+	moduleB.staticLocals["worker-b"] = shared
+
+	if err := ctx.ResetModuleStaticLocals("ModuleA"); err != nil {
+		t.Fatalf("ResetModuleStaticLocals(ModuleA): %v", err)
+	}
+	if object.attempts != 1 || !object.closed {
+		t.Fatalf("shared object attempts=%d closed=%v, want 1/true", object.attempts, object.closed)
+	}
+	if len(moduleA.staticLocals) != 0 || len(moduleB.staticLocals) != 0 {
+		t.Fatalf("shared aliases remain after release: ModuleA=%d ModuleB=%d", len(moduleA.staticLocals), len(moduleB.staticLocals))
+	}
+	if err := ctx.ResetAllModuleStaticLocals(); err != nil {
+		t.Fatalf("ResetAllModuleStaticLocals after shared alias removal: %v", err)
+	}
+	if object.attempts != 1 {
+		t.Fatalf("shared object was released more than once: attempts=%d", object.attempts)
+	}
+}
