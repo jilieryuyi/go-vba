@@ -1,0 +1,17 @@
+# Development plan addendum — reentrant Host ByRef recovery enqueue
+
+Date: 2026-12-09
+
+## Tasks
+
+- [x] Add an end-to-end batch recovery regression where a Host Write callback synchronously enqueues another compensation task.
+- [x] Assert the active batch does not consume or execute work added after its initial batch snapshot.
+- [x] Assert the newly enqueued task remains Pending and is completed by a later batch exactly once.
+- [ ] Run the focused recovery tests on Go 1.23.
+- [ ] Run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
+- [ ] Verify Linux and Windows Actions with actual job steps and logs.
+- [ ] Add failure-path variants where the enqueuing callback subsequently returns an error or panics; preserve both the original task's failure diagnostics and the independently enqueued task.
+
+## Acceptance criteria
+
+The callback may enqueue work while the recovery batch is executing, but the batch must process only the work selected at its start. New work must remain owned by the instance, preserve stable task identity and queue ordering, and be retryable on a later pass. No completed task may be replayed, and no new task may be silently dropped.
