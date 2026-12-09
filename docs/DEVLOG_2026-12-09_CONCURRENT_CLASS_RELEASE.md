@@ -6,7 +6,7 @@
 
 ## 本次测试
 
-新增 `TestConcurrentReleaseObjectDisposesClassStaticResourcesOnce`：
+新增 `TestConcurrentClassInstanceDisposeCallsReleaseStaticResourcesOnce`：
 
 1. 创建带有模块 Static 子环境和可计数 Host 资源的 Class 实例。
 2. 通过屏障同时启动 32 个 goroutine，对同一对象引用调用 `EvaluationContext.ReleaseObject`。
@@ -21,3 +21,8 @@
 ## 验证状态
 
 测试代码已提交；当前会话无法在 GitHub 远端执行 Go 测试。必须以仓库 Actions 或本地 `go test ./...` 与 `go test -race ./...` 的实际结果确认，不将提交视为测试通过。
+
+
+## Concurrency contract correction
+
+The test invokes the class instance disposal guard directly from goroutines. It deliberately does not call EvaluationContext.ReleaseObject concurrently: EvaluationContext lifecycle APIs require serialized access, and the test must not imply otherwise.
