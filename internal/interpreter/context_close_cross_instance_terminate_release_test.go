@@ -160,3 +160,130 @@ func TestEvaluationContextCloseContainsCircularClassTerminateRelease(t *testing.
 		t.Fatalf("Class_Terminate callbacks replayed on retry: A:%d B:%d", releaseACalls, releaseBCalls)
 	}
 }
+
+func TestEvaluationContextCloseRetriesCrossInstanceWithEventsCleanupWithoutReplayingTerminate(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	targetTerminateCalls := 0
+	ownerTerminateCalls := 0
+	releaseTargetCalls := 0
+	var target runtime.Variant
+
+	if err := ctx.RegisterBuiltinFunction("ReleaseTargetWithPendingEvents", func([]runtime.Variant) (runtime.Variant, error) {
+		releaseTargetCalls++
+		return runtime.Empty(), ctx.ReleaseObject(target)
+	}); err != nil {
+		t.Fatalf("register cross-instance release: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("MarkCrossInstanceTargetTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		targetTerminateCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register target termination marker: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("MarkCrossInstanceOwnerTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		ownerTerminateCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register owner termination marker: %v", err)
+	}
+
+	for _, item := range []struct {
+		name string
+		body string
+	}{
+		{name: "CrossInstanceEventTarget", body: "MarkCrossInstanceTargetTerminate()"},
+		{name: "CrossInstanceEventOwner", body: "ReleaseTargetWithPendingEvents()\nMarkCrossInstanceOwnerTerminate()"},
+	} {
+		if err := ctx.RegisterClassModule(&ast.Module{
+			Name: item.name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{
+					Kind: ast.SubProcedure,
+					Name: "Class_Terminate",
+					Body: parseStatementsForContext(item.body),
+				},
+			},
+		}); err != nil {
+			t.Fatalf("register class %s: %v", item.name, err)
+		}
+	}
+
+	var err error
+	target, err = ctx.Evaluate(parseExpressionForContext("New CrossInstanceEventTarget"))
+	if err != nil {
+		t.Fatalf("construct target: %v", err)
+	}
+	owner, err := ctx.Evaluate(parseExpressionForContext("New CrossInstanceEventOwner"))
+	if err != nil {
+		t.Fatalf("construct owner: %v", err)
+	}
+	targetObject, err := target.Object()
+	if err != nil {
+		t.Fatalf("read target object: %v", err)
+	}
+	targetInstance := targetObject.(*classInstance)
+
+	unsubscribeCause := errors.New("cross-instance target unsubscribe failed once")
+	unsubscribeCalls := 0
+	targetInstance.withEventsMu.Lock()
+	targetInstance.withEventsUnsubs = map[string][]func(){
+		"source": {
+			func() {
+				unsubscribeCalls++
+				if unsubscribeCalls == 1 {
+					panic(unsubscribeCause)
+				}
+			},
+		},
+	}
+	targetInstance.withEventsMu.Unlock()
+	targetInstance.eventMu.Lock()
+	targetInstance.withEventsGeneration = map[string]uint64{"source": 1}
+	targetInstance.eventMu.Unlock()
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first Close error = %v, want Class_Terminate failure from nested target release", firstErr)
+	}
+	if !errors.Is(firstErr, unsubscribeCause) {
+		t.Fatalf("first Close error = %v, want original nested unsubscribe failure", firstErr)
+	}
+	if releaseTargetCalls != 1 || targetTerminateCalls != 1 || ownerTerminateCalls != 1 {
+		t.Fatalf("termination/release calls after first Close: release=%d target=%d owner=%d, want 1/1/1",
+			releaseTargetCalls, targetTerminateCalls, ownerTerminateCalls)
+	}
+	if unsubscribeCalls != 2 {
+		t.Fatalf("target unsubscribe attempts after snapshot pass = %d, want failed nested attempt plus snapshot retry (2)",
+			unsubscribeCalls)
+	}
+	if !targetInstance.isDisposed() {
+		t.Fatal("target instance was not disposed by the later context snapshot entry")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after snapshot retry = %d, want 0", got)
+	}
+	if ctx.closed {
+		t.Fatal("context closed despite preserving the nested Class_Terminate diagnostic")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close after nested cleanup diagnostic: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("context did not close after retry")
+	}
+	if releaseTargetCalls != 1 || targetTerminateCalls != 1 || ownerTerminateCalls != 1 {
+		t.Fatalf("Class_Terminate or nested release replayed on Close retry: release=%d target=%d owner=%d",
+			releaseTargetCalls, targetTerminateCalls, ownerTerminateCalls)
+	}
+	if unsubscribeCalls != 2 {
+		t.Fatalf("target unsubscribe replayed after successful snapshot retry: calls=%d, want 2", unsubscribeCalls)
+	}
+	if err := ctx.ReleaseObject(owner); err != nil {
+		t.Fatalf("release already-disposed owner: %v", err)
+	}
+	if err := ctx.ReleaseObject(target); err != nil {
+		t.Fatalf("release already-disposed target: %v", err)
+	}
+}
