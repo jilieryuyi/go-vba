@@ -1,3 +1,14 @@
+## P11 Distinct cleanup error-chain assertions (2026-12-09)
+
+- Strengthened `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` with four distinct sentinel errors, one per Host reference (two instance fields and two method Static environments).
+- The constructor error must satisfy `errors.Is` for `ErrClassInitializeFailed` and independently for every cleanup cause. This verifies aggregation does not collapse distinct Release failures into a single indistinguishable sentinel.
+- Retry semantics and deterministic reverse cleanup order remain asserted.
+- Commit: `12903338`.
+- CI run lookup had not surfaced a workflow run at documentation time; execution remains unverified until a run and logs are available.
+- Next: add typed cleanup errors and assert `errors.As`, then investigate the runtime aggregation path if any cause is lost.
+
+---
+
 ## P10 Multiple constructor rollback cleanup failures (2026-12-09)
 
 - Added `internal/interpreter/class_initialize_multi_cleanup_failure_test.go` with `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`.
