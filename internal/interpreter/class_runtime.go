@@ -2127,6 +2127,13 @@ func validatePropertySetterSignature(procedure *ast.ProcedureDeclaration) (index
 // final supplied value for the final Property Let/Set parameter. This matters
 // when one or more leading index parameters are Optional and omitted.
 func (o *classInstance) invokePropertySetter(procedure *ast.ProcedureDeclaration, supplied []runtime.NamedArgument, value runtime.Variant) (runtime.Variant, error) {
+	// Parameter preparation may read caller-owned ByRef references and evaluate
+	// Optional defaults before invokeBound acquires its execution lease. Keep
+	// the instance alive across binding, execution, and temporary-cell cleanup.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer o.endInvocation()
 	indexParameters, valueParameter, signatureErr := validatePropertySetterSignature(procedure)
 	if signatureErr != nil {
 		return runtime.Variant{}, signatureErr
