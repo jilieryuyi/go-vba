@@ -423,3 +423,59 @@ func TestNestedCloneRollsBackEarlierLeasesWhenOwnerAdmissionCloses(t *testing.T)
 		t.Fatalf("rejected in-flight lease close calls = %d, want 1", secondOwner.closes)
 	}
 }
+
+func TestCloneOwnedObjectReferencesForPropagatesOwnerAcrossNestedUDTFields(t *testing.T) {
+	firstState := &ownerTokenTestState{}
+	secondState := &ownerTokenTestState{}
+	thirdState := &ownerTokenTestState{}
+	firstOwner := &ownerTokenTestOwner{state: firstState}
+	secondOwner := &ownerTokenTestOwner{state: secondState}
+	thirdOwner := &ownerTokenTestOwner{state: thirdState}
+	token := NewObjectReferenceOwnerToken()
+
+	value := UserDefinedValueWithIdentity("OuterRecord", "module.outer", map[string]Variant{
+		"Direct": ObjectValue(firstOwner),
+		"Nested": UserDefinedValueWithIdentity("InnerRecord", "module.inner", map[string]Variant{
+			"Reference": ObjectValue(secondOwner),
+		}),
+		"Items": Array([]Variant{
+			Empty(),
+			ObjectValue(thirdOwner),
+		}),
+	})
+	cloned, err := CloneOwnedObjectReferencesFor(value, token)
+	if err != nil {
+		t.Fatalf("CloneOwnedObjectReferencesFor nested UDT: %v", err)
+	}
+	for name, state := range map[string]*ownerTokenTestState{
+		"direct field": firstState,
+		"nested UDT field": secondState,
+		"array field": thirdState,
+	} {
+		if state.retainedToken != token {
+			t.Errorf("%s received owner token %p, want receiving token %p", name, state.retainedToken, token)
+		}
+		if state.retains != 1 {
+			t.Errorf("%s retain calls = %d, want 1", name, state.retains)
+		}
+	}
+	if closed, active := token.Status(); closed || active != 3 {
+		t.Fatalf("token status after nested UDT clone = (closed %v, active %d), want (false, 3)", closed, active)
+	}
+
+	if err := CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("CloseOwnedObjectReferences nested UDT: %v", err)
+	}
+	for name, state := range map[string]*ownerTokenTestState{
+		"direct field": firstState,
+		"nested UDT field": secondState,
+		"array field": thirdState,
+	} {
+		if state.closes != 1 {
+			t.Errorf("%s release calls = %d, want 1", name, state.closes)
+		}
+	}
+	if closed, active := token.Status(); closed || active != 0 {
+		t.Fatalf("token status after nested UDT release = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+}
