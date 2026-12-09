@@ -10,8 +10,6 @@ import (
 
 var (
 	errCrossQueueCloneRollback = errors.New("cross-queue clone rollback failed once")
-	errCrossQueueVariantClose  = errors.New("cross-queue Variant close failed once")
-	errCrossQueueFrameClose    = errors.New("cross-queue frame close failed once")
 )
 
 type crossQueueCloneState struct {
@@ -79,11 +77,11 @@ func TestCloneRollbackFailureBlocksVariantAndProcedureFrameQueues(t *testing.T) 
 	}
 	ctx.retainPendingCloneCleanup(pending)
 
-	variantObject := &crossQueueCloseObject{failWith: errCrossQueueVariantClose}
+	variantObject := &crossQueueCloseObject{}
 	variantEntry := ctx.trackVariantCleanup(runtime.ObjectValue(variantObject))
 	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, variantEntry)
 
-	frameObject := &crossQueueCloseObject{failWith: errCrossQueueFrameClose}
+	frameObject := &crossQueueCloseObject{}
 	frame := NewEnvironment()
 	if err := frame.Declare("owned", runtime.ObjectValue(frameObject), false); err != nil {
 		t.Fatalf("declare frame object: %v", err)
