@@ -68,7 +68,7 @@ func TestHostProcedureInvocationAdmissionIsConcurrencySafe(t *testing.T) {
 	if err := <-firstDone; err != nil {
 		t.Fatalf("first invocation failed after release: %v", err)
 	}
-	if !ctx.hostArgumentInvocationActive.Load() {
+	if ctx.hostArgumentInvocationActive.Load() {
 		t.Fatal("invocation admission flag remained set after invocation completed")
 	}
 	if err := ctx.Close(); err != nil {
