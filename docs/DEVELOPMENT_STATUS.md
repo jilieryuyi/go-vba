@@ -1,3 +1,11 @@
+## 2026-12-09 — Class Member preserves panic and cleanup failures
+
+- Updated the Class Member invocation Lease defer to mirror Host Procedure behavior: recover the active panic, attempt Lease release, retain failed cleanup in EvaluationContext, and when both panic and release fail, re-panic as `HostArgumentInvocationPanicError`.
+- The wrapper preserves the original panic payload and exposes the structured `HostArgumentLeaseReleaseError` through the error chain, including the accurate `WritesCommitted` state.
+- Added regressions for (1) Host ByRef read panic plus transient Lease release failure, followed by successful `Context.Close` retry, and (2) VBA `Err.Raise` plus Lease release failure, verifying both causes remain discoverable.
+- Commits: `80acb03b`, `3851b979`, `64c78f88`, `a9a56399`.
+- CI workflow `48291832907` failed in both Go 1.23 jobs. GitHub again returns `steps=null` and `logs_url=null`; cause remains unknown. Local tests have not been run, so this batch is unverified.
+
 ## 2026-12-09 — Class Member Lease release error propagation
 
 - Changed `classInstance.invokeNamedProcedure` to use named return values so its deferred Host Lease release can join cleanup failures into the invocation's returned error instead of silently retaining cleanup only.
