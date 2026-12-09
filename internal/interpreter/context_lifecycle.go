@@ -1246,6 +1246,12 @@ type CleanupEnvironmentDiagnostic struct {
 	RegistryMatch bool
 	TokenPending bool
 	AliasCount int
+
+	CloneCleanupHandles int
+	CloneCleanupPendingReferences int
+	CloneCleanupRetryingHandles int
+	CloneCleanupCompletedHandles int
+	PendingObjectCleanupValues int
 }
 
 type CleanupDiagnostics struct {
@@ -1408,6 +1414,9 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		diagnostic := CleanupEnvironmentDiagnostic{Scope: slot.scope, Name: slot.name}
 		if slot.env != nil {
 			diagnostic.AliasCount = aliasCounts[slot.env]
+			diagnostic.CloneCleanupHandles, diagnostic.CloneCleanupPendingReferences,
+				diagnostic.CloneCleanupRetryingHandles, diagnostic.CloneCleanupCompletedHandles,
+				diagnostic.PendingObjectCleanupValues = slot.env.cloneCleanupStatus()
 			slot.env.cleanupTokenMu.Lock()
 			token := slot.env.contextCleanupToken
 			registry := slot.env.contextCleanupRegistry
