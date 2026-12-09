@@ -1246,43 +1246,68 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		result.PendingDependencies, result.DependencyEvents, result.DependencyInvariantError = c.cleanupDependencies.SnapshotWithEvents()
 	}
 	registeredPendingTokenIDs := make(map[uint64]struct{}, len(result.PendingDependencies))
-	for _, dependency := range result.PendingDependencies { registeredPendingTokenIDs[dependency.ID] = struct{}{} }
+	for _, dependency := range result.PendingDependencies {
+		registeredPendingTokenIDs[dependency.ID] = struct{}{}
+	}
+
 	// Inventory Environment-backed scopes separately from callback queues.
 	// Retry-owned tokens are meaningful only when attached to a concrete
 	// Environment slot; do not fold them into the ordinary queue counters.
 	type environmentSlot struct {
 		scope string
-		name string
-		env *Environment
+		name  string
+		env   *Environment
 	}
 	var environmentSlots []environmentSlot
 	if c.Variables != nil {
-		environmentSlots = append(environmentSlots, environmentSlot{scope: "root-variables", name: "root", env: c.Variables})
+		environmentSlots = append(environmentSlots, environmentSlot{
+			scope: "root-variables", name: "root", env: c.Variables,
+		})
 	}
 	moduleNames := make([]string, 0, len(c.modules))
-	for name := range c.modules { moduleNames = append(moduleNames, name) }
+	for name := range c.modules {
+		moduleNames = append(moduleNames, name)
+	}
 	sort.Strings(moduleNames)
 	for _, moduleName := range moduleNames {
 		moduleState := c.modules[moduleName]
-		if moduleState == nil { continue }
+		if moduleState == nil {
+			continue
+		}
 		if moduleState.variables != nil {
-			environmentSlots = append(environmentSlots, environmentSlot{scope: "module-variables", name: moduleName, env: moduleState.variables})
+			environmentSlots = append(environmentSlots, environmentSlot{
+				scope: "module-variables", name: moduleName, env: moduleState.variables,
+			})
 		}
 		staticNames := make([]string, 0, len(moduleState.staticLocals))
-		for name := range moduleState.staticLocals { staticNames = append(staticNames, name) }
+		for name := range moduleState.staticLocals {
+			staticNames = append(staticNames, name)
+		}
 		sort.Strings(staticNames)
 		for _, name := range staticNames {
-			environmentSlots = append(environmentSlots, environmentSlot{scope: "module-static", name: moduleName + "." + name, env: moduleState.staticLocals[name]})
+			environmentSlots = append(environmentSlots, environmentSlot{
+				scope: "module-static", name: moduleName + "." + name, env: moduleState.staticLocals[name],
+			})
 		}
 	}
 	for procedure, environment := range c.staticLocals {
-		if environment == nil { continue }
+		if environment == nil {
+			continue
+		}
 		name := "<procedure>"
-		if procedure != nil && procedure.Name != "" { name = procedure.Name }
-		environmentSlots = append(environmentSlots, environmentSlot{scope: "context-static", name: name, env: environment})
+		if procedure != nil && procedure.Name != "" {
+			name = procedure.Name
+		}
+		environmentSlots = append(environmentSlots, environmentSlot{
+			scope: "context-static", name: name, env: environment,
+		})
 	}
 	aliasCounts := make(map[*Environment]int, len(environmentSlots))
-	for _, slot := range environmentSlots { if slot.env != nil { aliasCounts[slot.env]++ } }
+	for _, slot := range environmentSlots {
+		if slot.env != nil {
+			aliasCounts[slot.env]++
+		}
+	}
 	for _, slot := range environmentSlots {
 		diagnostic := CleanupEnvironmentDiagnostic{Scope: slot.scope, Name: slot.name}
 		if slot.env != nil {
