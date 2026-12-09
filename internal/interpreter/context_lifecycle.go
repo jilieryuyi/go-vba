@@ -1260,6 +1260,14 @@ type CleanupDiagnostics struct {
 	QueueTokenMismatches        []CleanupQueueTokenMismatch
 	Phases                      []CleanupPhaseDiagnostic
 	Environments                []CleanupEnvironmentDiagnostic
+
+	// Clone cleanup status is aggregated from the retained-handle set rather
+	// than the live queue, because Close temporarily detaches a batch while
+	// invoking Host Release callbacks.
+	CloneCleanupHandles          int
+	CloneCleanupPendingReferences int
+	CloneCleanupRetryingHandles  int
+	CloneCleanupCompletedHandles int
 }
 
 // CleanupDiagnostics returns a point-in-time view of cleanup obligations.
@@ -1276,6 +1284,20 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		return result
 	}
 	result.RegistrationErrors = c.CleanupRegistrationErrors()
+	for cleanup := range c.cloneCleanupRetained {
+		if cleanup == nil {
+			continue
+		}
+		pending, retrying, complete := cleanup.Status()
+		result.CloneCleanupHandles++
+		result.CloneCleanupPendingReferences += pending
+		if retrying {
+			result.CloneCleanupRetryingHandles++
+		}
+		if complete {
+			result.CloneCleanupCompletedHandles++
+		}
+	}
 	if c.cleanupDependencies != nil {
 		result.PendingDependencies, result.DependencyEvents, result.DependencyInvariantError = c.cleanupDependencies.SnapshotWithEvents()
 	}
