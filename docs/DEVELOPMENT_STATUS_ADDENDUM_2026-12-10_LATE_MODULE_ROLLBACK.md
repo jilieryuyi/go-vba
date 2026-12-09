@@ -26,3 +26,11 @@ The test and its assertion correction are committed. GitHub Actions has repeated
 ## Next audit target
 
 Review other multi-phase registration paths for the same boundary: resource creation, staged declaration construction, late validation, registry publication, and rollback. Class-module registration currently builds an in-memory definition and publishes it only after validation; its batch rollback should continue to be tested for failures after one or more earlier classes have been published.
+
+## Class-module batch rollback regression
+
+Added `TestRegisterClassModulesRollsBackEarlierClassesAfterLateValidationFailure`.
+
+The test arranges an Implements dependency so the contract class is registered first, then makes the implementation fail interface validation. It verifies both the name registry and identity-qualified registry are empty afterward, then retries registration of the contract to detect stale registry entries.
+
+This specifically covers the batch rollback path after a successful earlier registration; dependency-cycle and missing-dependency tests only cover failures before the mutation phase.
