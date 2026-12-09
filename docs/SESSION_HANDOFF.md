@@ -4209,3 +4209,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Next: inspect exported interpreter APIs outside `context_lifecycle.go` for
   equivalent post-failure teardown admission gaps, then run all admission
   regressions with `go test -race` and repeated execution.
+
+
+## 2026-12-10 — Environment parent-child teardown regression
+
+- Added `internal/interpreter/environment_parent_lifecycle_regression_test.go`.
+- `TestEnvironmentParentWaitsForLiveChildAndReleasesOwnership` checks that a parent close is blocked while a child is live, then succeeds after the child closes and releases its parent registration.
+- `TestEnvironmentRejectsChildCreationAfterParentClose` checks the checked constructor returns `ErrEnvironmentParentClosed` and no child after parent teardown.
+- Commits: `b19e7707197db31a41459ead32260cf4af194aea` (tests), `5e1f5ecf2c00dd158a2a5e7d1e90630c1edb0d74` (devlog), `90a2e0c5689def74ffea37fd598cb5ea95c0b9e1` (README index).
+- No local Go test execution is claimed. Prior CI runs have returned failed Linux/Windows jobs with null step/log metadata, which is not actionable source evidence.
+- Next: add a child cleanup failure/retry case proving parent remains blocked until the child's actual successful completion; inspect Environment l-value/clone token handoff and preserve exact cleanup batch identity. Then run Environment and Context.Close lifecycle tests under `go test -race` on a usable runner.
