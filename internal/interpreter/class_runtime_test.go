@@ -4178,8 +4178,9 @@ func TestNamedHostMemberAdmissionFailurePreservesArgumentSnapshots(t *testing.T)
 	if len(invoked) != len(supplied) {
 		t.Fatalf("named invocation returned %d arguments, want %d", len(invoked), len(supplied))
 	}
-	if invoked[0].Name != supplied[0].Name || invoked[0].Value.Text() != "original-first" {
-		t.Fatalf("first invocation snapshot = %#v, want original first argument", invoked[0])
+	firstInvocationText, firstInvocationTextErr := invoked[0].Value.Text()
+	if invoked[0].Name != supplied[0].Name || firstInvocationTextErr != nil || firstInvocationText != "original-first" {
+		t.Fatalf("first invocation snapshot = %#v, text error = %v; want original first argument", invoked[0], firstInvocationTextErr)
 	}
 	if invoked[1].Name != supplied[1].Name {
 		t.Fatalf("second invocation name = %q, want %q", invoked[1].Name, supplied[1].Name)
@@ -4195,8 +4196,9 @@ func TestNamedHostMemberAdmissionFailurePreservesArgumentSnapshots(t *testing.T)
 	if len(assigned) != len(supplied) {
 		t.Fatalf("property assignment returned %d arguments, want %d", len(assigned), len(supplied))
 	}
-	if assigned[0].Name != supplied[0].Name || assigned[0].Value.Text() != "original-first" {
-		t.Fatalf("first assignment snapshot = %#v, want original first argument", assigned[0])
+	firstAssignmentText, firstAssignmentTextErr := assigned[0].Value.Text()
+	if assigned[0].Name != supplied[0].Name || firstAssignmentTextErr != nil || firstAssignmentText != "original-first" {
+		t.Fatalf("first assignment snapshot = %#v, text error = %v; want original first argument", assigned[0], firstAssignmentTextErr)
 	}
 	if assigned[1].Name != supplied[1].Name {
 		t.Fatalf("second assignment name = %q, want %q", assigned[1].Name, supplied[1].Name)
