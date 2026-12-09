@@ -1,4 +1,5 @@
 ## P10 legacy ByRef alias publication coverage (2026-12-09)
+- Source review caught and corrected a malformed import separator in the new test fixture; correction commit: `046fb00e`. The earlier failed run `48199851729` included the malformed-import revision, so it is not a valid signal about the test behavior. CI for the corrected commit has not yet returned a run.
 
 - Added `TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce` to cover the non-transactional Host ByRef path, complementing existing coordinator-transaction alias coverage.
 - Two distinct adapter wrappers share one backing storage cell and expose the same stable Host identity. The test asserts one canonical Read, zero alias-wrapper Reads, one canonical Write, zero alias-wrapper Writes, shared final value 12, and identical returned VBA argument snapshots.
