@@ -3790,6 +3790,8 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 ## P26 — Module-scoped Static ownership boundaries (2026-12-09)
 
+- Added `TestSharedStaticEnvironmentFailureRetainsAliasesAcrossModules`: an injected first Release failure must preserve both module aliases; retrying through the other module alias closes the shared Environment on the second attempt and removes both aliases. A later global reset must not repeat the successful release. Test commit `a6e08840e6637cae5de3d05e0cc64eef2e2e002c`.
+
 - Added `TestResetModuleStaticLocalsDoesNotReleaseOtherModules`: resetting ModuleA must release only ModuleA's independently owned Static Environment; ModuleB remains registered and live until `ResetAllModuleStaticLocals`. The all-modules reset then releases ModuleB, without repeating ModuleA's successful release.
 - Added `TestResetModuleStaticLocalsRemovesSharedEnvironmentAliases`: when two modules point at the same Environment, a module-scoped reset closes that ownership unit exactly once and removes all aliases across modules. A subsequent global reset must not repeat the release.
 - Audit finding: `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` intentionally have different residual-work scopes. The former checks the selected module's registry; the latter checks all module registries via `hasRegisteredModuleStaticLocals`. Both share the same pending-cleanup handoff sentinels and preserve failed Environment entries.
