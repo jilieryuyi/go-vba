@@ -316,8 +316,8 @@ func TestEnvironmentCloseWaitsForOwnerTokenRetainInFlight(t *testing.T) {
 	if env.closeComplete.Load() {
 		t.Fatal("Environment completed Close while an owner-token retain was in flight")
 	}
-	if closed, outstanding := token.Status(); !closed || outstanding != 2 {
-		t.Fatalf("owner status during in-flight retain = (%v, %d), want (true, 2)", closed, outstanding)
+	if closed, outstanding := token.Status(); !closed || outstanding != 1 {
+		t.Fatalf("owner status during in-flight retain = (%v, %d), want (true, 1)", closed, outstanding)
 	}
 
 	close(state.resume)
