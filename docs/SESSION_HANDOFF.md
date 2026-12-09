@@ -1,3 +1,12 @@
+## Host class ByRef array ReDim follow-up (2026-12-09)
+
+- Fixed a declaration-state gap found during the ReDim audit: the class-member array cell now receives the declared rank from the parameter dimensions during binding. Without this, `ReDim Preserve` could bypass the rank constraint because `arrayRank` remained zero.
+- Extended `TestHostClassByRefArrayPreservesDeclarationMetadata` to execute `ReDim Preserve values(0 To 2)`, then mutate an element. The test also asserts that Host array metadata bounds are updated by the reference's Write callback.
+- Commits: `406a4e23`, `5a7c4dec`.
+- Validation pending.
+
+---
+
 ## CI follow-up — Host class ByRef array metadata (2026-12-09)
 
 - Workflow run `48285648751` ran for the class-array regression commit `18fc6518`; both Go 1.23 Linux and Windows Native Automation jobs completed with failure.
