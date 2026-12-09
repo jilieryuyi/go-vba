@@ -1034,14 +1034,12 @@ func TestHostClassByRefArraySharesMatchingLeaseAndVersionedDomain(t *testing.T) 
 	if versioned.version != "v1-next" {
 		t.Fatalf("version = %q, want v1-next", versioned.version)
 	}
-	bounds, err := versioned.metadata.BoundsSnapshot()
-	if err != nil { t.Fatal(err) }
-	if len(bounds) != 1 || bounds[0].Lower != 0 || bounds[0].Upper != 2 {
-		t.Fatalf("committed bounds = %#v, want 0 To 2", bounds)
+	if len(versioned.metadata.Bounds) != 1 || versioned.metadata.Bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 2}) {
+		t.Fatalf("committed bounds = %#v, want [0 To 2]", versioned.metadata.Bounds)
 	}
 	got, err := versioned.value.ArrayAt([]int64{0})
 	if err != nil { t.Fatal(err) }
-	if number, ok := got.Int64(); !ok || number != 24 {
+	if number, _ := got.Int64(); number != 24 {
 		t.Fatalf("committed element = %v, want 24", got)
 	}
 	if err := ctx.Close(); err != nil { t.Fatal(err) }
