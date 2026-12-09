@@ -100,3 +100,14 @@ The execution path now detects this partial result. If the Enumerator implements
 Regression tests cover successful immediate rollback (no redundant Close at Context.Close) and transient rollback failure (one retry during Context.Close).
 
 Commits: `72b2221dde910b58f3fc22f65111b8bf858f921b`, `8c2398f9cb2ab1f1640b04353a748c1f896c997c`.
+
+
+## 2026-12-10 — Enumerator cleanup reentrancy and panic retry
+
+Extended the For Each lifecycle regression suite around the Context-owned cleanup queue:
+
+- An Enumerator.Close callback that re-enters EvaluationContext.Close receives the existing reentrant-close error rather than starting a nested teardown.
+- If that callback registers another Enumerator cleanup while the current queue batch is detached, the new obligation remains in the live queue. The first Close stops at the cleanup dependency barrier; the next Close executes the late obligation without repeating the already successful Enumerator.Close.
+- An Enumerator.Close panic is captured by the standard cleanup panic boundary, remains pending, and is retried by the next Context.Close.
+
+Commits: `d475e18a9b559e991a1577ea6465708527fad466`, `3509b86c3bd1943ee60869fbff7f1ec0b18cfb70`.
