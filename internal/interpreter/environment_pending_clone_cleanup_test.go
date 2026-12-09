@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -412,5 +413,91 @@ func TestChildEnvironmentCloneRollbackKeepsContextTokenAcrossRetry(t *testing.T)
 	}
 	if !child.closeComplete.Load() || !parent.closeComplete.Load() {
 		t.Fatal("child and parent must complete after clone rollback token is discharged")
+	}
+}
+
+
+type environmentCompositeRollbackState struct {
+	retains int
+	order   []string
+	closes  map[string]int
+}
+
+type environmentCompositeRollbackLease struct {
+	state *environmentCompositeRollbackState
+	name  string
+	fail  bool
+}
+
+func (lease *environmentCompositeRollbackLease) Close() error {
+	lease.state.closes[lease.name]++
+	lease.state.order = append(lease.state.order, lease.name)
+	if lease.fail && lease.state.closes[lease.name] == 1 {
+		return errPartialCloneRelease
+	}
+	return nil
+}
+
+type environmentCompositeRollbackObject struct {
+	state *environmentCompositeRollbackState
+	name  string
+	failRetain bool
+	failRelease bool
+}
+
+func (object *environmentCompositeRollbackObject) RetainObjectReferenceFor(*runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	object.state.retains++
+	lease := &environmentCompositeRollbackLease{state: object.state, name: object.name, fail: object.failRelease}
+	if object.failRetain {
+		// A non-nil lease returned alongside an error is still an acquired
+		// resource and must be included in the transaction rollback.
+		return lease, errPartialCloneForEnvironment
+	}
+	return lease, nil
+}
+
+func TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentCompositeRollbackState{closes: make(map[string]int)}
+	first := &environmentCompositeRollbackObject{state: state, name: "first"}
+	second := &environmentCompositeRollbackObject{
+		state: state, name: "second", failRetain: true, failRelease: true,
+	}
+	value := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(first),
+		runtime.ObjectValue(second),
+	})
+
+	err := env.Declare("items", value, false)
+	if !errors.Is(err, errPartialCloneForEnvironment) || !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("Declare error = %v, want retain and rollback Release errors", err)
+	}
+	if state.retains != 2 {
+		t.Fatalf("retain calls = %d, want 2", state.retains)
+	}
+	if want := []string{"second", "first"}; !reflect.DeepEqual(state.order, want) {
+		t.Fatalf("initial rollback order = %v, want %v", state.order, want)
+	}
+	if state.closes["first"] != 1 || state.closes["second"] != 1 {
+		t.Fatalf("initial rollback close counts = %#v, want first=1 second=1", state.closes)
+	}
+	if _, getErr := env.Get("items"); !errors.Is(getErr, ErrUnknownVariable) {
+		t.Fatalf("failed composite Declare published a variable: %v", getErr)
+	}
+	if len(env.pendingCloneCleanup) != 1 {
+		t.Fatalf("pending clone cleanup handles = %d, want 1", len(env.pendingCloneCleanup))
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close retry: %v", err)
+	}
+	if want := []string{"second", "first", "second"}; !reflect.DeepEqual(state.order, want) {
+		t.Fatalf("rollback order after Environment retry = %v, want %v", state.order, want)
+	}
+	if state.closes["first"] != 1 || state.closes["second"] != 2 {
+		t.Fatalf("final rollback close counts = %#v, want first=1 second=2", state.closes)
+	}
+	if len(env.pendingCloneCleanup) != 0 || !env.closeComplete.Load() {
+		t.Fatalf("final Environment state: pending=%d closeComplete=%v, want 0/true", len(env.pendingCloneCleanup), env.closeComplete.Load())
 	}
 }
