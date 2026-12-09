@@ -64,3 +64,12 @@ Commit `f3fec1cad87dd08ba567ad177898cf749750b4ee` adds `TestEvaluationContextRet
 The test exercises the complete Variable → Environment → EvaluationContext path. A Variable-owned pending clone rollback fails during context teardown and registers a second pending rollback reentrantly on the same Variable. The test verifies that both handles remain queued in deterministic retry order, the failed handle retains its deduplication marker, the child Environment's original context token remains with the retry owner, and the context does not detach the child while cleanup is pending. A subsequent Close retries both handles, clears the queue and deduplication marker, completes the original Environment token, and leaves the dependency registry valid and empty.
 
 This is regression-test coverage only; production code was not changed. Local Go tests were not run.
+
+
+## Runtime pending cleanup concurrent Retry admission
+
+Commit `a73c1643654261d94b1eee500a324b52831b4715` adds `internal/runtime/pending_object_reference_cleanup_concurrency_test.go`.
+
+The test creates a pending rollback handle after an injected initial Release failure, then blocks the next Release callback while a Retry is active. A concurrent Retry must return `ErrObjectReferenceReleaseInProgress` without invoking another Release. Once the active retry succeeds, a later Retry remains idempotent and does not invoke Release again. The test synchronizes with channels and protects its call counter, avoiding timing-based sleeps.
+
+This is test-only coverage; the Runtime implementation was not changed. Local Go tests were not run.
