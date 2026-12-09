@@ -1,3 +1,11 @@
+## 2026-12-09 — Environment-owned clone cleanup integration test
+
+- Added an end-to-end Context teardown test for a pending clone rollback owned by a module Environment.
+- Verified the Environment remains registered and its lexical parent remains alive across repeated Context.Close attempts; the Context-level Environment dependency token completes only after the Environment's own clone cleanup succeeds.
+- This validates separate cleanup-handle ownership and Environment-lifetime tracking without duplicating the same retry handle into Context.
+- Commit: `91cca2d6`.
+- CI verification pending.
+
 ## 2026-12-09 — Nil-token clone cleanup marker lifecycle
 
 - Corrected Context clone cleanup drain to remove deduplication entries after successful retry even when the associated dependency token is nil.
