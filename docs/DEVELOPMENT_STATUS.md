@@ -1,3 +1,10 @@
+## 2026-12-09 — Nil-token clone cleanup marker lifecycle
+
+- Corrected Context clone cleanup drain to remove deduplication entries after successful retry even when the associated dependency token is nil.
+- Added regression coverage for nil-token retained handles.
+- Commits: `1ccb8e61`, `20fa0b60`.
+- CI verification pending.
+
 ## 2026-12-09 — Clone cleanup deduplication across owners
 
 - Added pointer-identity deduplication for pending clone rollback handles in Environment and variable cleanup queues, matching EvaluationContext behavior.
