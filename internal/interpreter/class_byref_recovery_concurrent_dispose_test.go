@@ -86,10 +86,10 @@ func TestByRefRecoveryRejectsConcurrentRetryAndDisposal(t *testing.T) {
 }
 
 type blockingLeasedRecoveryReference struct {
-	entered chan struct{}
-	resume chan struct{}
-	value runtime.Variant
-	writes int
+	entered  chan struct{}
+	resume   chan struct{}
+	value    runtime.Variant
+	writes   int
 	acquires int
 	releases int
 }
@@ -122,17 +122,17 @@ func (r *blockingLeasedRecoveryReference) AcquireArgumentRecoveryLease() (func()
 func TestByRefRecoverySerializesConcurrentBatchRetriesAndLeaseRelease(t *testing.T) {
 	reference := &blockingLeasedRecoveryReference{
 		entered: make(chan struct{}),
-		resume: make(chan struct{}),
-		value: runtime.Long(99),
+		resume:  make(chan struct{}),
+		value:   runtime.Long(99),
 	}
 	instance := &classInstance{
 		class: &classDefinition{module: &ast.Module{Name: "ConcurrentBatchRecoveryLease"}},
 		pendingByRefRecovery: []*hostByRefRecovery{{
-			id: 1,
+			id:            1,
 			argumentIndex: 0,
-			reference: reference,
-			original: runtime.Long(17),
-			status: HostByRefCompensationPending,
+			reference:     reference,
+			original:      runtime.Long(17),
+			status:        HostByRefCompensationPending,
 			recoveryLease: reference,
 		}},
 		nextByRefRecoveryID: 1,
