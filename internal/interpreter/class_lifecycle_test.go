@@ -1779,3 +1779,75 @@ func TestParentFirstReleaseRetainsAncestorGraphUntilGrandchildRecoveryCompletes(
 		t.Fatalf("Context.Close after parent-first graph retry: %v", err)
 	}
 }
+
+
+func TestFailedClassConstructionRetainsParentUntilAsNewChildCleanupRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("terminationCount", runtime.Long(0)); err != nil {
+		t.Fatalf("declare termination counter: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ConstructionCleanupChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("terminationCount = terminationCount + 1: Err.Raise 5, \"ConstructionCleanupChild\", \"one-shot child termination failure\""),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ConstructionCleanupParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child",
+				Type: &ast.TypeReference{Name: "ConstructionCleanupChild", IsObject: true},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New ConstructionCleanupChild: Err.Raise 5, \"ConstructionCleanupParent\", \"intentional constructor failure\""),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	_, constructErr := ctx.Evaluate(parseExpressionForContext("New ConstructionCleanupParent"))
+	if !errors.Is(constructErr, ErrClassInitializeFailed) {
+		t.Fatalf("construction error = %v, want ErrClassInitializeFailed", constructErr)
+	}
+	if !errors.Is(constructErr, ErrClassTerminateFailed) {
+		t.Fatalf("construction cleanup chain = %v, want nested ErrClassTerminateFailed", constructErr)
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered instances after failed construction = %d, want retained parent only", got)
+	}
+	count, err := ctx.Evaluate(parseExpressionForContext("terminationCount"))
+	if err != nil {
+		t.Fatalf("read child termination count after failed construction: %v", err)
+	}
+	if got, _ := count.Int64(); got != 1 {
+		t.Fatalf("child Class_Terminate calls after constructor rollback = %d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry retained constructor cleanup: %v", err)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after cleanup retry = %d, want 0", got)
+	}
+	count, err = ctx.Evaluate(parseExpressionForContext("terminationCount"))
+	if err == nil {
+		// A successful Close clears the root Environment. The callback count
+		// is asserted before Close; a missing root variable afterwards is
+		// expected and must not be mistaken for callback replay.
+		if got, _ := count.Int64(); got != 1 {
+			t.Fatalf("child Class_Terminate replayed during cleanup retry: count=%d, want 1", got)
+		}
+	}
+}
