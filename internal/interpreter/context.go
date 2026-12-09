@@ -3030,7 +3030,9 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			// converts an unexpected panic from the frame teardown machinery into
 			// a retryable cleanup error, preventing it from replacing the primary
 			// procedure panic currently unwinding.
-			c.retainPendingFrameCleanup(frame)
+			if handoffErr := c.retainPendingFrameCleanup(frame); handoffErr != nil {
+				resultErr = errors.Join(resultErr, handoffErr)
+			}
 			// A Function/Property Get result has already been cloned out of the
 			// activation by the time this defer runs. If frame teardown fails,
 			// the invocation returns an error and its caller cannot safely use
