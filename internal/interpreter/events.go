@@ -727,29 +727,37 @@ func (o *classInstance) snapshotEventHandlers(eventName string) []EventHandler {
 // Unlike RaiseEvent, these callbacks are entered from an external source and
 // must never unwind through a COM/host callback boundary.
 func invokeHostEventCallback(callback func() error) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			if panicErr, ok := recovered.(error); ok {
+		if !completed {
+			recovered := recover()
+			if panicErr, ok := recovered.(error); ok && panicErr != nil {
 				err = fmt.Errorf("host event callback panic: %w", panicErr)
 			} else {
 				err = fmt.Errorf("host event callback panic: %v", recovered)
 			}
 		}
 	}()
-	return callback()
+	err = callback()
+	completed = true
+	return err
 }
 
 func invokeEventHandler(handler EventHandler, arguments []runtime.Variant) (err error) {
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
-			if panicErr, ok := recovered.(error); ok {
+		if !completed {
+			recovered := recover()
+			if panicErr, ok := recovered.(error); ok && panicErr != nil {
 				err = fmt.Errorf("event handler panic: %w", panicErr)
 			} else {
 				err = fmt.Errorf("event handler panic: %v", recovered)
 			}
 		}
 	}()
-	return handler(arguments)
+	err = handler(arguments)
+	completed = true
+	return err
 }
 
 func (c *EvaluationContext) executeRaiseEvent(statement *ast.RaiseEventStatement) error {
