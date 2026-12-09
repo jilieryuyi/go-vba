@@ -164,3 +164,35 @@ func TestProcedureFrameCleanupFallsBackWhenTokenRegistryIsExhausted(t *testing.T
 		t.Fatalf("pending cleanup tokens = %d, want 0", ctx.cleanupDependencies.Pending())
 	}
 }
+
+func TestProcedureFrameCleanupDeduplicatesRegisteredToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	frame := NewEnvironment()
+
+	if err := ctx.retainPendingFrameCleanup(frame); err != nil {
+		t.Fatalf("first frame handoff: %v", err)
+	}
+	if err := ctx.retainPendingFrameCleanup(frame); err != nil {
+		t.Fatalf("duplicate frame handoff: %v", err)
+	}
+	if got := len(ctx.pendingFrameCleanup); got != 1 {
+		t.Fatalf("pending frame entries = %d, want 1", got)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame); got != 1 {
+		t.Fatalf("procedure-frame dependency tokens = %d, want 1", got)
+	}
+	if frame.contextCleanupToken == nil || frame.contextCleanupToken.Owner() != cleanupOwnerProcedureFrame {
+		t.Fatal("deduplicated frame lost its original procedure-frame token")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after duplicate handoff: %v", err)
+	}
+	if len(ctx.pendingFrameCleanup) != 0 || len(ctx.frameCleanupRetained) != 0 {
+		t.Fatalf("frame cleanup state after Close: queue=%d retained=%d, want 0/0",
+			len(ctx.pendingFrameCleanup), len(ctx.frameCleanupRetained))
+	}
+	if got := ctx.cleanupDependencies.Pending(); got != 0 {
+		t.Fatalf("pending cleanup tokens after Close = %d, want 0", got)
+	}
+}
