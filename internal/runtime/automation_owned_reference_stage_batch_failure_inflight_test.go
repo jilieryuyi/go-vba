@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 )
