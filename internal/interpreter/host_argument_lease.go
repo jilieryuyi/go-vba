@@ -262,28 +262,28 @@ func callHostLeaseRelease(release func() error) (err error) {
 	return nil
 }
 
- // acquireHostArgumentLeasesForContext centralizes cleanup ownership at the
- // EvaluationContext boundary. Both Host Procedure and Class Member calls use
- // this helper so acquisition errors and panics transfer retryable cleanup in
- // exactly the same way.
- func acquireHostArgumentLeasesForContext(
- 	ctx *EvaluationContext,
- 	requests []hostArgumentLeaseRequest,
- ) (release func() error, err error) {
- 	if ctx == nil {
- 		return nil, errors.New("acquire Host ByRef leases: nil EvaluationContext")
- 	}
- 	defer func() {
- 		if recovered := recover(); recovered != nil {
- 			if panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError); ok && panicErr.Cleanup != nil {
- 				ctx.retainPendingHostLeaseCleanup(panicErr.Cleanup)
- 			}
- 			panic(recovered)
- 		}
- 	}()
- 	release, err = acquireHostArgumentLeases(requests)
- 	if err != nil && release != nil {
- 		ctx.retainPendingHostLeaseCleanup(release)
- 	}
- 	return release, err
- }
+// acquireHostArgumentLeasesForContext centralizes cleanup ownership at the
+// EvaluationContext boundary. Both Host Procedure and Class Member calls use
+// this helper so acquisition errors and panics transfer retryable cleanup in
+// exactly the same way.
+func acquireHostArgumentLeasesForContext(
+	ctx *EvaluationContext,
+	requests []hostArgumentLeaseRequest,
+) (release func() error, err error) {
+	if ctx == nil {
+		return nil, errors.New("acquire Host ByRef leases: nil EvaluationContext")
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if panicErr, ok := recovered.(*HostArgumentLeaseAcquirePanicError); ok && panicErr.Cleanup != nil {
+				ctx.retainPendingHostLeaseCleanup(panicErr.Cleanup)
+			}
+			panic(recovered)
+		}
+	}()
+	release, err = acquireHostArgumentLeases(requests)
+	if err != nil && release != nil {
+		ctx.retainPendingHostLeaseCleanup(release)
+	}
+	return release, err
+}
