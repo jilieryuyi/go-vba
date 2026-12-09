@@ -474,6 +474,7 @@ type AutomationOwnedReferenceTransaction struct {
 	nextPendingOrder uint64
 	closed bool
 	activeOperations int
+	activeStages int
 	state AutomationOwnedReferenceTransactionState
 }
 
@@ -662,10 +663,12 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 		return fmt.Errorf("owned Automation transaction is closed")
 	}
 	tx.activeOperations++
+	tx.activeStages++
 	tx.mu.Unlock()
 	defer func() {
 		tx.mu.Lock()
 		tx.activeOperations--
+		tx.activeStages--
 		tx.mu.Unlock()
 	}()
 	next, err := NewAutomationOwnedValue(value)
@@ -955,6 +958,11 @@ func ownedValueMapValues(cells []*AutomationOwnedReferenceCell, owners map[*Auto
 		ordinary.mu.Unlock()
 		return fmt.Errorf("ByRef transaction coordinator: transaction is closed")
 	}
+	if owned.activeStages != 0 {
+		owned.mu.Unlock()
+		ordinary.mu.Unlock()
+		return fmt.Errorf("ByRef transaction coordinator: owned transaction has Stage operations in progress")
+	}
 
 	// Use a fixed global-lock order. Cell writes take only their own family's
 	// commit lock, so no reverse nested acquisition exists.
@@ -1072,6 +1080,10 @@ func (tx *AutomationOwnedReferenceTransaction) Commit() error {
 	if tx.closed {
 		tx.mu.Unlock()
 		return fmt.Errorf("owned Automation transaction is closed")
+	}
+	if tx.activeStages != 0 {
+		tx.mu.Unlock()
+		return fmt.Errorf("owned Automation transaction has Stage operations in progress")
 	}
 	automationOwnedReferenceCommitMu.Lock()
 	cells := make([]*AutomationOwnedReferenceCell, 0, len(tx.snapshots))
