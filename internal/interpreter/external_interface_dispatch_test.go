@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -337,6 +338,7 @@ type externalInterfaceCloneFixture struct {
 type externalInterfaceCloneState struct {
 	clones int
 	closes int
+	closeFailures int
 }
 
 func (*externalInterfaceCloneFixture) VBATypeName() string { return "CloneHost" }
@@ -349,6 +351,10 @@ func (h *externalInterfaceCloneFixture) CloneAutomationObjectReference() (runtim
 }
 func (h *externalInterfaceCloneFixture) Close() error {
 	h.state.closes++
+	if h.state.closeFailures > 0 {
+		h.state.closeFailures--
+		return errors.New("transient Host clone close failure")
+	}
 	return nil
 }
 
@@ -368,5 +374,36 @@ func TestExternalInterfaceViewPreservesAutomationCloneOwnership(t *testing.T) {
 	}
 	if state.clones != 1 || state.closes != 1 {
 		t.Fatalf("Automation clone counts after release = clones:%d closes:%d, want 1/1", state.clones, state.closes)
+	}
+}
+
+
+func TestExternalInterfaceCloneLeaseRetriesFailedClose(t *testing.T) {
+	state := &externalInterfaceCloneState{closeFailures: 1}
+	view := &externalInterfaceView{
+		instance: &externalInterfaceCloneFixture{state: state},
+		interfaceName: "ICloneHost",
+	}
+	lease, err := view.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain external interface clone: %v", err)
+	}
+	if err := lease.Close(); err == nil {
+		t.Fatal("first clone Close unexpectedly succeeded")
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host clone Close attempts after failure = %d, want 1", state.closes)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("retry clone Close: %v", err)
+	}
+	if state.closes != 2 {
+		t.Fatalf("Host clone Close attempts after retry = %d, want 2", state.closes)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("idempotent clone Close: %v", err)
+	}
+	if state.closes != 2 {
+		t.Fatalf("Host clone Close attempts after idempotent close = %d, want 2", state.closes)
 	}
 }
