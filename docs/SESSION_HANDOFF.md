@@ -3647,3 +3647,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 - Follow-up token-allocation boundary test: `TestVariantQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted` forces the registry into sticky ID exhaustion, confirms `trackVariantCleanup` retains a queue-owned entry without a token, verifies that the untracked queue entry still blocks the dependent Procedure Frame phase, and confirms Close releases it safely. Test commit: `e9ebef4ed5d79b9789748b7bd68d59659d8e84ea`.
 - This confirms the queue fallback for the Variant owner specifically; it does not yet establish equivalent behavior for every cleanup owner or provide a public degraded-tracking diagnostic.
+
+
+## P14 — Token exhaustion across cleanup queues (2026-12-09)
+
+- Added `TestCleanupQueuesRetainOwnershipWhenDependencyTokenRegistrationIsExhausted` to `internal/interpreter/context_cleanup_reentrant_registration_test.go`.
+- Exercises Host Lease, Enumerator, rejected Host Transaction, persistent LValue, and Procedure Frame cleanup with a registry whose monotonic token ID space is already exhausted.
+- Verifies queue-owned obligations remain visible to lifecycle pending checks and can be drained by Close without allocating dependency tokens. Procedure Frame registration reports the token exhaustion error while retaining the frame queue entry.
+- Test commit: `35beac72a3f5153ec493c8d8435c29c30c2a950f`.
+- CI run `48266581796` failed in both Go 1.23 and Windows native Automation jobs. GitHub's jobs endpoint returned no step metadata/log URLs, and downloading the job log returned BlobNotFound, so the failure cause is not available. Do not interpret this as a passing test or a confirmed code defect.
+- Remaining gap: Clone Rollback's queue-only fallback is already exercised in other lifecycle tests, but needs a dedicated token-exhaustion assertion that verifies the pending rollback handle itself is drained.
