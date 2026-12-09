@@ -4405,10 +4405,10 @@ func TestPropertyGetByRefBindingKeepsInstanceAliveDuringConcurrentRelease(t *tes
 
 func TestPropertySetterByRefBindingKeepsInstanceAliveDuringConcurrentRelease(t *testing.T) {
 	tests := []struct {
-		name  string
+		name   string
 		member string
-		kind  ast.AssignmentKind
-		value runtime.Variant
+		kind   ast.AssignmentKind
+		value  runtime.Variant
 	}{
 		{name: "Property Let", member: "Item", kind: ast.LetAssignment, value: runtime.Long(99)},
 		{name: "Property Set", member: "ObjectItem", kind: ast.SetAssignment, value: runtime.ObjectValue(&struct{}{})},
