@@ -329,3 +329,114 @@ func TestClassAsNewFieldReplacementReleasesOnlyItsOwnedReference(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+func TestClassAsNewFieldClearedThroughVBARecreatesOnNextRead(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var terminateCalls int
+	if err := ctx.RegisterBuiltinFunction("MarkClearRecreateAsNewTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminateCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination marker: %v", err)
+	}
+	child := &ast.Module{
+		Name: "ClearRecreateAsNewChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("MarkClearRecreateAsNewTermination()"),
+			},
+		},
+	}
+	parent := &ast.Module{
+		Name: "ClearRecreateAsNewParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "Child",
+				Type: &ast.TypeReference{Name: "ClearRecreateAsNewChild", IsObject: true},
+				IsAsNew: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(child); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(parent); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New ClearRecreateAsNewParent"))
+	if err != nil {
+		t.Fatalf("construct parent: %v", err)
+	}
+	if err := ctx.DeclareVariable("clearRecreateParent", parentValue); err != nil {
+		t.Fatalf("declare parent: %v", err)
+	}
+
+	firstValue, err := ctx.Evaluate(parseExpressionForContext("clearRecreateParent.Child"))
+	if err != nil {
+		t.Fatalf("materialize initial As New field: %v", err)
+	}
+	firstObject, err := firstValue.Object()
+	if err != nil {
+		t.Fatalf("read initial child object: %v", err)
+	}
+	first := firstObject.(*classInstance)
+	if err := runtime.CloseOwnedObjectReferences(firstValue); err != nil {
+		t.Fatalf("release initial child expression result: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set clearRecreateParent.Child = Nothing")); err != nil {
+		t.Fatalf("clear As New field through VBA: %v", err)
+	}
+	if !first.isDisposed() {
+		t.Fatal("clearing As New field did not dispose its only-owned child")
+	}
+	if terminateCalls != 1 {
+		t.Fatalf("Class_Terminate after clearing field = %d, want 1", terminateCalls)
+	}
+
+	recreatedValue, err := ctx.Evaluate(parseExpressionForContext("clearRecreateParent.Child"))
+	if err != nil {
+		t.Fatalf("read cleared As New field: %v", err)
+	}
+	recreatedObject, err := recreatedValue.Object()
+	if err != nil {
+		t.Fatalf("read recreated child object: %v", err)
+	}
+	recreated := recreatedObject.(*classInstance)
+	if recreated == first {
+		t.Fatal("reading a cleared As New field returned the disposed prior instance")
+	}
+	if recreated.isDisposed() {
+		t.Fatal("reading a cleared As New field returned a disposed instance")
+	}
+	if terminateCalls != 1 {
+		t.Fatalf("Class_Terminate during lazy recreation = %d, want still 1", terminateCalls)
+	}
+	if got := ctx.classInstanceCount(); got != 2 {
+		t.Fatalf("registered instances after lazy recreation = %d, want parent and new child", got)
+	}
+	if err := runtime.CloseOwnedObjectReferences(recreatedValue); err != nil {
+		t.Fatalf("release recreated child expression result: %v", err)
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("release parent: %v", err)
+	}
+	if !recreated.isDisposed() {
+		t.Fatal("parent release did not dispose recreated As New child")
+	}
+	if terminateCalls != 2 {
+		t.Fatalf("total Class_Terminate calls = %d, want 2", terminateCalls)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after parent release = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
