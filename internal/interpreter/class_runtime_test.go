@@ -4395,3 +4395,90 @@ func TestPropertyGetByRefBindingKeepsInstanceAliveDuringConcurrentRelease(t *tes
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+func TestPropertySetterByRefBindingKeepsInstanceAliveDuringConcurrentRelease(t *testing.T) {
+	tests := []struct {
+		name  string
+		member string
+		kind  ast.AssignmentKind
+		value runtime.Variant
+	}{
+		{name: "Property Let", member: "Item", kind: ast.LetAssignment, value: runtime.Long(99)},
+		{name: "Property Set", member: "ObjectItem", kind: ast.SetAssignment, value: runtime.ObjectValue(&struct{}{})},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			instance := newHostByRefAliasPropertyInstance(t)
+			reference := &blockingHostArgumentReference{
+				entered: make(chan struct{}),
+				resume:  make(chan struct{}),
+				value:   runtime.Long(10),
+			}
+			assignDone := make(chan error, 1)
+			go func() {
+				_, err := instance.AssignPropertyWithNamedArguments(test.member, []HostCallArgument{
+					{Name: "value", Value: test.value},
+					{Name: "first", Value: runtime.Long(-1), Reference: reference},
+					{Name: "second", Value: runtime.Long(-2), Reference: reference},
+				}, test.kind)
+				assignDone <- err
+			}()
+
+			select {
+			case <-reference.entered:
+			case <-time.After(3 * time.Second):
+				t.Fatalf("%s did not enter the blocking ByRef argument read", test.name)
+			}
+
+			releaseDone := make(chan error, 1)
+			go func() {
+				releaseDone <- instance.context.ReleaseObject(runtime.ObjectValue(instance))
+			}()
+			select {
+			case err := <-releaseDone:
+				if !errors.Is(err, ErrClassInstanceInvocationsInProgress) {
+					t.Fatalf("ReleaseObject during %s binding = %v, want ErrClassInstanceInvocationsInProgress", test.name, err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatalf("ReleaseObject did not reject disposal during %s binding", test.name)
+			}
+
+			instance.referenceMu.Lock()
+			active := instance.activeInvocations
+			disposed := instance.disposed
+			fields := instance.fields
+			instance.referenceMu.Unlock()
+			if active == 0 || disposed || fields == nil {
+				t.Fatalf("instance state during %s: active=%d disposed=%t fields-nil=%t; want active>0 and live fields",
+					test.name, active, disposed, fields == nil)
+			}
+
+			close(reference.resume)
+			select {
+			case err := <-assignDone:
+				if err != nil {
+					t.Fatalf("%s after releasing ByRef read: %v", test.name, err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatalf("%s did not finish after ByRef read resumed", test.name)
+			}
+
+			instance.referenceMu.Lock()
+			active = instance.activeInvocations
+			instance.referenceMu.Unlock()
+			if active != 0 {
+				t.Fatalf("active invocation count after %s = %d, want 0", test.name, active)
+			}
+			if err := instance.context.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
+				t.Fatalf("ReleaseObject after %s exits: %v", test.name, err)
+			}
+			if !instance.disposed {
+				t.Fatalf("instance was not disposed after %s completed", test.name)
+			}
+			if err := instance.context.Close(); err != nil {
+				t.Fatalf("close evaluation context after %s: %v", test.name, err)
+			}
+		})
+	}
+}
