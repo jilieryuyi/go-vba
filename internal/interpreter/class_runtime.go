@@ -4173,6 +4173,19 @@ func (o *classInstance) dispose() error {
 		return fmt.Errorf("%w: %d invocation(s) still executing", ErrClassInstanceInvocationsInProgress, active)
 	}
 	o.referenceMu.Unlock()
+	// Do not consume the one-shot Class_Terminate callback while a WithEvents
+	// commit is mutating field storage or running adapter-owned cleanup. The
+	// commit pin is acquired before assignment and released only after the old
+	// generation and previous-source lease have been fully cleaned up.
+	o.withEventsMu.Lock()
+	commitsInFlight := o.withEventsCommits
+	o.withEventsMu.Unlock()
+	if commitsInFlight != 0 {
+		o.referenceMu.Lock()
+		o.disposing = false
+		o.referenceMu.Unlock()
+		return fmt.Errorf("%w: %d WithEvents commit(s) still executing", ErrClassInstanceDisposalInProgress, commitsInFlight)
+	}
 	defer func() {
 		o.endHostByRefRecoveryShutdown()
 		o.referenceMu.Lock()
