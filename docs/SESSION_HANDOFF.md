@@ -1,3 +1,10 @@
+## 2026-12-10 — Reproduced hosted-runner startup failure; local clone blocked
+
+- Checked the workflow triggered by the preceding handoff commit: run `48434639063`. Both Linux and Windows jobs again failed within about two seconds, with `runner_id: 0`, empty runner names, and `steps: []`. This is a further reproduction on a fresh push, not a test failure.
+- The local container has Go `1.23.2`, matching the module's `go 1.23` baseline, but has no repository checkout. Attempting `git clone https://github.com/jilieryuyi/go-vba.git` failed because this runtime cannot resolve `github.com`; no local test command was run.
+- Public GitHub Status currently reports Actions operational and lists the Dec 7 Actions disruption as resolved. A Dec 9 GitHub Community report independently describes new workflow runs failing at startup with zero jobs/logs. This is contextual evidence only; it does not establish the root cause for this repository.
+- No runtime code was changed. Avoid further blind reruns or documentation-only commits intended solely to provoke CI. Resume code work when a runner is assigned or a complete checkout becomes available; then run gofmt, `go test -count=1 ./...`, `go test -race -count=1 ./...`, and `go vet ./...`.
+
 ## 2026-12-10 — Latest main CI and local validation availability
 
 - Checked the newest push workflow `48434490856` for main commit `d9a3624`. Both Linux Test and Windows native Automation jobs failed in 2–3 seconds with `runner_id: 0`, empty runner names, and `steps: []`. This repeats the pre-runner failure pattern across subsequent documentation-only commits.
