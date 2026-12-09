@@ -557,6 +557,7 @@ func (c *EvaluationContext) cleanupPhaseBlockers(phase cleanupPhase) []cleanupPh
 	case cleanupPhaseEnvironment:
 		blockers = append(blockers, c.cleanupPhaseBlockers(cleanupPhasePersistentLValue)...)
 		addTrackedQueue(cleanupOwnerLValue, "queue:persistent-lvalue", len(c.pendingLValueCleanup))
+		addToken(cleanupOwnerEnvironment)
 		addToken(cleanupOwnerEnvironmentLValue)
 		addToken(cleanupOwnerEnvironmentRetry)
 	default:
