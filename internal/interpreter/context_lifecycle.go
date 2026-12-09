@@ -279,7 +279,7 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	if c.closedState.Load() {
 		return ErrEvaluationContextClosed
 	}
-	if c.closeActive {
+	if c.closeActive.Load() {
 		return ErrEvaluationContextCloseReentrant
 	}
 	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, c.trackCleanupObligationEntry(cleanupOwnerTransaction, cleanup))
@@ -456,7 +456,7 @@ func (c *EvaluationContext) RetryHostByRefCompensations() error {
 	if c == nil || c.closedState.Load() {
 		return ErrEvaluationContextClosed
 	}
-	if c.closeActive {
+	if c.closeActive.Load() {
 		return ErrEvaluationContextCloseReentrant
 	}
 	if c.moduleStaticResetActive {
@@ -667,11 +667,17 @@ func (c *EvaluationContext) hasPendingCleanupBeforeLValue() bool {
 // while resources whose cleanup failed remain attached for a later retry.
 // A context must not be closed while one of its procedures or statements runs.
 func (c *EvaluationContext) Close() error {
-	if c == nil || c.closedState.Load() {
+	if c == nil {
 		return nil
 	}
-	if c.closeActive {
+	// Claim the teardown entry atomically. Host cleanup callbacks may re-enter
+	// Close, and independent callers must not run two teardown passes at once.
+	if !c.closeActive.CompareAndSwap(false, true) {
 		return ErrEvaluationContextCloseReentrant
+	}
+	defer c.closeActive.Store(false)
+	if c.closedState.Load() {
+		return nil
 	}
 	if c.moduleStaticResetActive {
 		return ErrModuleStaticResetInProgress
@@ -679,8 +685,6 @@ func (c *EvaluationContext) Close() error {
 	if c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return ErrResetDuringExecution
 	}
-	c.closeActive = true
-	defer func() { c.closeActive = false }()
 	c.closing = true
 	c.closingState.Store(true)
 	var result error
