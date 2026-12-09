@@ -247,3 +247,20 @@ Commits:
 - `f8bafecc5eb58a28d3eabf4c37ee50b352f5a77a` — test readiness transitions and legacy nil-token behavior.
 
 Validation: the changes are committed, but no local Go test execution or successful Actions run is available yet.
+
+
+## 2026-12-10 — Managed Environment parent dependencies
+
+Mirrored the existing Environment child-before-parent lifetime rule into the context cleanup dependency graph. Before closing a scope, Context now links its cleanup token to the direct parent token when that parent is also managed by the same EvaluationContext (root/current variables, module variables, module or procedure Static locals, or a retained procedure frame).
+
+The managed-scope check is intentional: an Environment may have a lexical parent owned by an external caller. Such a parent is not registered as a Context cleanup obligation and is not pulled into Context teardown.
+
+A failed child close transfers its token to the Environment retry owner while preserving the child-to-parent edge. The shared readiness guard therefore prevents the parent cleanup callback from running until the child retry succeeds. Completing the child removes the edge, allowing the parent phase to proceed.
+
+Extended `TestEvaluationContextCloseRetainsStaticParentsUntilStaticRetrySucceeds` to assert the live retry-owner-to-parent edge after the first Close and verify that no stale edges remain after successful retry.
+
+Commits:
+- `6ab5c7add9e497e0d5351e634cf3ee9f3353fa28` — register managed Environment child-to-parent dependencies.
+- `5db7ae1e6d4c727679326abaa0986bb67e7ee403` — verify dependency retention and removal across retry.
+
+Validation: changes are committed; local Go tests and GitHub Actions still require execution/confirmation.
