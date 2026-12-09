@@ -2219,10 +2219,12 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 
 	beginErr := errors.New("partial Begin initialization failed")
 	closePanic := errors.New("partial Begin Close panic")
+	retryCloseErr := errors.New("partial Begin Close retry failed")
 	base := &atomicHostTransactionCoordinator{
-		values:                      map[string]runtime.Variant{"cell-A1": runtime.Long(41)},
-		beginErr:                    beginErr,
+		values:                        map[string]runtime.Variant{"cell-A1": runtime.Long(41)},
+		beginErr:                      beginErr,
 		returnTransactionOnBeginError: true,
+		closeErrs:                     []error{nil, retryCloseErr, nil},
 	}
 	coordinator := &partialBeginPanicCloseCoordinator{
 		atomicHostTransactionCoordinator: base,
@@ -2255,11 +2257,26 @@ func TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics(t *t
 	if got, _ := base.values["cell-A1"].Int64(); got != 41 {
 		t.Fatalf("Host value = %d, want unchanged 41", got)
 	}
-	if err := evaluation.Close(); err != nil {
-		t.Fatalf("context teardown retry: %v", err)
+	if err := evaluation.Close(); !errors.Is(err, retryCloseErr) {
+		t.Fatalf("first context teardown retry = %v, want retained-handle Close error", err)
+	}
+	if len(evaluation.pendingTransactionCleanup) != 1 || evaluation.closed {
+		t.Fatalf("failed retry must retain the partial handle: pending=%d closed=%v", len(evaluation.pendingTransactionCleanup), evaluation.closed)
 	}
 	if base.closeCalls != 2 {
-		t.Fatalf("Close calls after teardown retry = %d, want 2", base.closeCalls)
+		t.Fatalf("Close calls after failed teardown retry = %d, want 2", base.closeCalls)
+	}
+	if err := evaluation.Close(); err != nil {
+		t.Fatalf("second context teardown retry: %v", err)
+	}
+	if base.closeCalls != 3 {
+		t.Fatalf("Close calls after successful teardown retry = %d, want 3", base.closeCalls)
+	}
+	if len(evaluation.pendingTransactionCleanup) != 0 || !evaluation.closed {
+		t.Fatalf("successful retry did not discharge cleanup: pending=%d closed=%v", len(evaluation.pendingTransactionCleanup), evaluation.closed)
+	}
+	if base.beginCalls != 1 || base.rollbackCalls != 0 {
+		t.Fatalf("cleanup retries repeated Begin/Rollback: %d/%d, want 1/0", base.beginCalls, base.rollbackCalls)
 	}
 }
 
