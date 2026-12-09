@@ -198,3 +198,66 @@ func TestEnvironmentDeclarationAndMetadataAPIsRespectLifecycleLease(t *testing.T
 		}
 	}
 }
+
+
+func TestVariableCellSerializesReadsAndWrites(t *testing.T) {
+	t.Run("write rejected during read callback", func(t *testing.T) {
+		env := NewEnvironment()
+		entered := make(chan struct{})
+		release := make(chan struct{})
+		cell := &variable{
+			name: "shared",
+			readValue: func() (runtime.Variant, error) {
+				close(entered)
+				<-release
+				return runtime.String("before"), nil
+			},
+		}
+		if err := env.BindReference("shared", cell); err != nil {
+			t.Fatalf("BindReference: %v", err)
+		}
+		readDone := make(chan error, 1)
+		go func() {
+			_, err := env.Get("shared")
+			readDone <- err
+		}()
+		<-entered
+		if err := env.Assign("shared", runtime.String("after"), ast.LetAssignment); !errors.Is(err, ErrVariableBusy) {
+			t.Fatalf("Assign during read callback = %v, want ErrVariableBusy", err)
+		}
+		close(release)
+		if err := <-readDone; err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+	})
+
+	t.Run("read rejected during write callback", func(t *testing.T) {
+		env := NewEnvironment()
+		entered := make(chan struct{})
+		release := make(chan struct{})
+		cell := &variable{
+			name: "shared",
+			value: runtime.String("before"),
+			writeValue: func(runtime.Variant, ast.AssignmentKind) error {
+				close(entered)
+				<-release
+				return nil
+			},
+		}
+		if err := env.BindReference("shared", cell); err != nil {
+			t.Fatalf("BindReference: %v", err)
+		}
+		writeDone := make(chan error, 1)
+		go func() {
+			writeDone <- env.Assign("shared", runtime.String("after"), ast.LetAssignment)
+		}()
+		<-entered
+		if _, err := env.Get("shared"); !errors.Is(err, ErrVariableBusy) {
+			t.Fatalf("Get during write callback = %v, want ErrVariableBusy", err)
+		}
+		close(release)
+		if err := <-writeDone; err != nil {
+			t.Fatalf("Assign: %v", err)
+		}
+	})
+}
