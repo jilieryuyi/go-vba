@@ -18853,3 +18853,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `feb1a875`.
 - Plan update: `0b345f76`.
 - The new checks use TryLock/TryRLock to preserve the existing non-blocking teardown/reentrancy contract; runtime test execution remains subject to CI verification.
+
+
+## 2026-12-09 — ByRef binding lifecycle contention coverage
+
+- Added deterministic lock-contention regressions for both sides of a borrowed binding: an active destination dispatch lease and an owner held in exclusive teardown.
+- Both cases assert prompt lifecycle errors and verify no alias is installed.
+- Test commit: `58fe55d5`.
+- Plan update: `02c5a1af`.
+- These are source-level regression additions; they have not been executed locally in this environment.
