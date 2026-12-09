@@ -200,3 +200,46 @@ func TestEvaluationContextTracksEnumeratorAndTransactionCleanupTokens(t *testing
 		t.Fatal("external cleanup scheduler ignored outstanding dependency tokens")
 	}
 }
+
+
+func TestCleanupDependencyRegistryPendingOwnersReturnsDetachedSnapshot(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	first, err := registry.Register("context:variant")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := registry.Register("context:variant")
+	if err != nil {
+		t.Fatal(err)
+	}
+	third, err := registry.Register("context:frame")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	snapshot := registry.PendingOwners()
+	if len(snapshot) != 2 || snapshot["context:variant"] != 2 || snapshot["context:frame"] != 1 {
+		t.Fatalf("unexpected owner snapshot: %#v", snapshot)
+	}
+
+	// Mutating the diagnostic snapshot must not mutate registry state.
+	snapshot["context:variant"] = 99
+	delete(snapshot, "context:frame")
+	snapshot["caller:invented"] = 1
+	if got := registry.PendingFor("context:variant"); got != 2 {
+		t.Fatalf("mutated snapshot changed registry count: %d", got)
+	}
+	if got := registry.PendingFor("context:frame"); got != 1 {
+		t.Fatalf("mutated snapshot changed frame count: %d", got)
+	}
+
+	if !first.Complete() || !second.Complete() || !third.Complete() {
+		t.Fatal("failed to complete registered obligations")
+	}
+	if got := registry.PendingOwners(); len(got) != 0 {
+		t.Fatalf("completed obligations remain in owner snapshot: %#v", got)
+	}
+	if got := (*CleanupDependencyRegistry)(nil).PendingOwners(); len(got) != 0 {
+		t.Fatalf("nil registry should return an empty snapshot, got %#v", got)
+	}
+}
