@@ -151,3 +151,78 @@ func TestCloneOwnedObjectReferencesForRollsBackLeaseWhenAdmissionClosesDuringRet
 		t.Fatalf("rejected lease close calls = %d, want 1", owner.closes)
 	}
 }
+
+
+func TestObjectReferenceOwnerDoneWaitsForEveryLease(t *testing.T) {
+	state := &ownerTokenTestState{}
+	owner := &ownerTokenTestOwner{state: state}
+	token := NewObjectReferenceOwnerToken()
+
+	first, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+	if err != nil {
+		t.Fatalf("first clone: %v", err)
+	}
+	second, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+	if err != nil {
+		t.Fatalf("second clone: %v", err)
+	}
+	done := token.Done()
+	if pending := token.CloseAdmission(); pending != 2 {
+		t.Fatalf("CloseAdmission pending = %d, want 2", pending)
+	}
+	select {
+	case <-done:
+		t.Fatal("Done closed while owner leases were still active")
+	default:
+	}
+
+	if err := CloseOwnedObjectReferences(first); err != nil {
+		t.Fatalf("close first lease: %v", err)
+	}
+	select {
+	case <-done:
+		t.Fatal("Done closed while the second owner lease was still active")
+	default:
+	}
+	if err := CloseOwnedObjectReferences(second); err != nil {
+		t.Fatalf("close second lease: %v", err)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("Done did not close after admission was closed and all leases were released")
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("final status = (closed %v, active %d), want (true, 0)", closed, active)
+	}
+}
+
+func TestObjectReferenceOwnerDoneRemainsOpenAfterReleaseFailure(t *testing.T) {
+	state := &ownerTokenTestState{fail: true}
+	owner := &ownerTokenTestOwner{state: state}
+	token := NewObjectReferenceOwnerToken()
+	cloned, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+	if err != nil {
+		t.Fatalf("clone: %v", err)
+	}
+	done := token.Done()
+	if pending := token.CloseAdmission(); pending != 1 {
+		t.Fatalf("CloseAdmission pending = %d, want 1", pending)
+	}
+	if err := CloseOwnedObjectReferences(cloned); err == nil {
+		t.Fatal("first close succeeded; want injected release failure")
+	}
+	select {
+	case <-done:
+		t.Fatal("Done closed after a failed lease release")
+	default:
+	}
+	if err := CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("retry close: %v", err)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("Done did not close after successful retry")
+	}
+}
