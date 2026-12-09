@@ -557,3 +557,130 @@ func TestContextCloseRejectsClassConstructionFromClassTerminate(t *testing.T) {
 		t.Fatalf("registered instances after final Close = %d, want 0", got)
 	}
 }
+
+
+func TestClassInstanceDisposeRejectsReentrantReleaseAndRemainsRetryable(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ReentrantDisposeProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New ReentrantDisposeProbe"))
+	if err != nil {
+		t.Fatalf("construct instance: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read instance: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("object type = %T, want *classInstance", object)
+	}
+
+	// Model a same-goroutine callback re-entering ReleaseObject while the
+	// outer dispose owns the lifecycle transition. The inner call must not
+	// claim success or unregister the instance.
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+	reentrantErr := ctx.ReleaseObject(value)
+	if !errors.Is(reentrantErr, ErrClassInstanceDisposalInProgress) {
+		t.Fatalf("reentrant ReleaseObject error = %v, want ErrClassInstanceDisposalInProgress", reentrantErr)
+	}
+	if instance.disposed {
+		t.Fatal("reentrant ReleaseObject marked instance disposed")
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered instances after rejected reentrant release = %d, want 1", got)
+	}
+
+	instance.referenceMu.Lock()
+	instance.disposing = false
+	instance.referenceMu.Unlock()
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("outer ReleaseObject retry: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("instance was not disposed after the outer release resumed")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after completed release = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+func TestNestedClassInstancesTerminateParentBeforeOwnedChild(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("terminationOrder", runtime.StringValue("")); err != nil {
+		t.Fatalf("declare termination order: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "NestedOrderChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`terminationOrder = terminationOrder & "C"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "NestedOrderParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "NestedOrderChild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New NestedOrderChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`terminationOrder = terminationOrder & "P"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New NestedOrderParent"))
+	if err != nil {
+		t.Fatalf("construct parent: %v", err)
+	}
+	if got := ctx.classInstanceCount(); got != 2 {
+		t.Fatalf("registered parent/child instances = %d, want 2", got)
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release parent and owned child: %v", err)
+	}
+	order, err := ctx.Variables.Get("terminationOrder")
+	if err != nil {
+		t.Fatalf("read termination order: %v", err)
+	}
+	if got, err := order.StringValue(); err != nil || got != "PC" {
+		t.Fatalf("termination order = %q, %v; want PC", got, err)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after nested disposal = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
