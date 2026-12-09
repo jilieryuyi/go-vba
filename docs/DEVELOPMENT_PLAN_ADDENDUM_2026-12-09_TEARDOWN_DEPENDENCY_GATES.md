@@ -172,3 +172,13 @@ Date: 2026-12-09
 - [x] 增加 procedure-frame 专属 Owner 的失败转移与重试成功测试，确保专属初始 Owner 不影响统一 Retry Owner。
 - [x] 在独立 module Environment Release 失败测试中验证 Owner 转入 Retry、Project Root 保留、重试后 Token 清零。
 - [ ] 为 Environment 父子关系引入可查询的显式依赖边，逐步替代手工祖先屏障，并增加并发重入覆盖。
+
+
+## P10-26：Environment 显式父子清理依赖边
+
+- [x] `NewChildEnvironment` 在父级生命周期读锁保护下登记子 Environment 边。
+- [x] 父级 `Environment.Close()` 在发布关闭状态前检查所有直接子边；任何子 Environment 尚未成功完成清理时，父级拒绝关闭并返回 `ErrEnvironmentCleanupPending`。
+- [x] 子 Environment 只有在全部变量、Clone rollback 与 LValue 清理均成功后才发布 `closeComplete`，并从父级边集合中解除登记。
+- [x] 增加直接调用 Environment API 的回归测试，覆盖子级首次 Release 失败、父级多次拒绝、子级重试成功及父级最终关闭。
+- [ ] 增加多层与 sibling 分支测试、并发创建/关闭测试及 race 验证。
+- [ ] 在依赖边覆盖充分后，逐步移除 Context.Close 中重复的手工祖先阻断逻辑。
