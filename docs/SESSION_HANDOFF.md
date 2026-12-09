@@ -1,3 +1,13 @@
+## P10 Explicit Host ByRef alias contract tests (2026-12-09)
+
+- Added `countedHostByRefIdentityReference` and two invocation-level regressions in `class_interface_duplicate_byref_alias_test.go`.
+- `TestHostClassInvocationExplicitIdentitySnapshotsAndCommitsOnce` uses two distinct `HostCallArgument` entries carrying the same `ArgumentReferenceIdentity`. It asserts a single Host snapshot, a single Host commit, shared staged mutation visibility (`5 -> 6 -> 16`), and identical final argument snapshots.
+- `TestHostClassInvocationRejectsIncompatibleExplicitIdentityBeforeRead` aliases Long and String declarations to one Host identity and asserts rejection before any Host Read or Write callback.
+- Commit: `dd3f678a3c332cbfc6ca0ee9d5bfdf0ffdb72549`.
+- No workflow run was returned for this commit; no local Go test execution is available. The earlier typed-map correction `f18de915` therefore remains unverified by a successful build. Do not claim tests pass.
+
+---
+
 ## P10 Typed identity key correction in ByRef alias staging (2026-12-09)
 
 - Inspected `invokeNamedProcedure` while advancing shared Host ByRef storage consistency.
