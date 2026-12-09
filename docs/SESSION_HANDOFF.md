@@ -4607,3 +4607,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - No local Go tests or passing CI result is claimed; the latest workflow lookup had not returned a run.
 - Note: current handle restores the entire detached batch after panic, so Status includes a leaf whose Close already succeeded. Per-leaf close state prevents a second Host callback. Consider a later change to prune completed leaves only if it can prove nested Variant trees and acquisition ordering remain correct.
 - Next: add nested-array/UDT multi-leaf coverage and verify panic recovery when one Variant itself contains multiple owned leaves, not only separate array elements.
+
+
+### Follow-up — nested Variant Array panic recovery
+
+- Added `TestPendingObjectReferenceCleanupRetryPanicPreservesNestedArrayProgress` to `internal/runtime/pending_object_reference_cleanup_panic_test.go`.
+- The test builds a two-level Array tree with four independently leased object references, triggers a partial retain failure, then injects a Release panic during retry. It checks eventual completion and exact per-lease callback counts to catch duplicate release or lost work across nested traversal.
+- Commit: `25dea4db7b409da0e1467d1d5f26ee046f5c26e4`; devlog: `42aeb13f642f4b57361529cba5281219296aaff5`.
+- No local test result is claimed. Next, cover UDT fields and mixed UDT/Array graphs, then inspect the latest CI logs before changing cleanup-state accounting.
