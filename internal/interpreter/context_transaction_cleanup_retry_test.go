@@ -141,6 +141,54 @@ func TestEvaluationContextRecordsEachFailedTransactionCleanupAttempt(t *testing.
 	}
 }
 
+func TestEvaluationContextPreservesHostLeaseAndEnumeratorCleanupDiagnostics(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	leaseFailure := errors.New("Host ByRef lease unlock failed")
+	enumeratorFailure := errors.New("Host enumerator close failed")
+	leaseCalls, enumeratorCalls := 0, 0
+
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		leaseCalls++
+		if leaseCalls == 1 {
+			return leaseFailure
+		}
+		return nil
+	})
+	ctx.retainPendingEnumeratorCleanup(func() error {
+		enumeratorCalls++
+		if enumeratorCalls == 1 {
+			return enumeratorFailure
+		}
+		return nil
+	})
+
+	closeErr := ctx.Close()
+	if !errors.Is(closeErr, leaseFailure) || !errors.Is(closeErr, enumeratorFailure) || !errors.Is(closeErr, ErrHostCleanupPending) {
+		t.Fatalf("first Close = %v, want both failures and ErrHostCleanupPending", closeErr)
+	}
+	leaseHistory := ctx.HostLeaseCleanupErrors()
+	enumeratorHistory := ctx.HostEnumeratorCleanupErrors()
+	if len(leaseHistory) != 1 || !errors.Is(leaseHistory[0], leaseFailure) {
+		t.Fatalf("Host lease history = %#v, want lease failure", leaseHistory)
+	}
+	if len(enumeratorHistory) != 1 || !errors.Is(enumeratorHistory[0], enumeratorFailure) {
+		t.Fatalf("Host enumerator history = %#v, want enumerator failure", enumeratorHistory)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should recover both resources: %v", err)
+	}
+	if leaseCalls != 2 || enumeratorCalls != 2 || !ctx.closed {
+		t.Fatalf("calls/closed = %d/%d/%v, want 2/2/true", leaseCalls, enumeratorCalls, ctx.closed)
+	}
+	if got := ctx.HostLeaseCleanupErrors(); len(got) != 1 || !errors.Is(got[0], leaseFailure) {
+		t.Fatalf("successful retry erased Host lease history: %#v", got)
+	}
+	if got := ctx.HostEnumeratorCleanupErrors(); len(got) != 1 || !errors.Is(got[0], enumeratorFailure) {
+		t.Fatalf("successful retry erased enumerator history: %#v", got)
+	}
+}
+
 func TestEvaluationContextRetriesHostByRefRecoveryAcrossRegisteredInstances(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	first := &classInstance{}
