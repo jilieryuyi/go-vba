@@ -29,7 +29,7 @@ Clearing the proxy revision registry on successful Close released the registry's
 
 ## Verification
 
-GitHub Actions returned no push workflow runs for the commits inspected. This work is committed but Go test compilation/execution remains unverified in this environment.
+GitHub Actions created push run 48192422330 (Go, run #17963). Its initial attempt reported failure in both the Go 1.23 test job and Windows native Automation job. The connector did not expose job logs (the log download endpoint returned BlobNotFound), so the failure cause could not be diagnosed from available evidence. Failed jobs were re-run; the retry is currently queued. Do not treat this work as verified until the retry completes successfully.
 
 ## Next
 
