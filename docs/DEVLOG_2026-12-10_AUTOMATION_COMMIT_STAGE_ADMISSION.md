@@ -178,3 +178,8 @@ Commits:
 - `f1275a085ec95509e5b6db6569ce41c60d97acb3` — add the synchronization import required by the test.
 
 The test has not been executed locally; CI status must be checked separately.
+
+
+The interleaving regression also now registers a test cleanup guard for its blocking Release callback. If an assertion fails before the normal release point, the callback is still unblocked, preventing a leaked goroutine from obscuring the original failure.
+
+- `ac8ab52d12a28f428db872b8b3abf26cbc17dcdd` — guarantee callback release on test failure.
