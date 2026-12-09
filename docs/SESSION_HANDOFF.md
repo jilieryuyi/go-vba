@@ -1,3 +1,10 @@
+## CI follow-up — Environment API guard test commit
+
+- GitHub Actions run `48371624608` for test commit `8d2d6a8745734d67dfeaa13d9d6d5fdcdc202d32` completed with failure in both Go 1.23 jobs.
+- Retried failed jobs once; the retry also failed within seconds. GitHub returned no job steps, no downloadable logs, and no artifacts through the available endpoints, so the failure cause cannot be attributed to compilation, tests, formatting, or runner setup.
+- Treat the new regression tests and implementation as **not CI-verified**. Before claiming validation, obtain the actual annotations/logs or run `gofmt`, focused `go test`, full `go test ./...`, `go test -race ./...`, and `go vet ./...` in a working checkout.
+- Run: https://github.com/jilieryuyi/go-vba/actions/runs/48371624608
+
 ## 2026-12-10 — Rejected child public API admission guards
 
 - Audited public/read paths on the legacy rejected-child Environment returned when parent admission fails.
