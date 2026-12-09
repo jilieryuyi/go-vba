@@ -44,7 +44,8 @@ type Environment struct {
 	closing             bool
 	lvalueCleanup       []environmentLValueCleanup
 	cleanupDependencies *CleanupDependencyRegistry
-	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
+	pendingCloneCleanup    []*runtime.PendingObjectReferenceCleanup
+	pendingCloneCleanupSet map[*runtime.PendingObjectReferenceCleanup]struct{}
 }
 
 type assignmentCommittedError struct {
@@ -112,6 +113,7 @@ type variable struct {
 	ownsObjectReferences            bool
 	pendingObjectCleanup            []runtime.Variant
 	pendingCloneCleanup             []*runtime.PendingObjectReferenceCleanup
+	pendingCloneCleanupSet          map[*runtime.PendingObjectReferenceCleanup]struct{}
 }
 
 // variableStoragePath identifies proxy cells reconstructed for the same
@@ -399,6 +401,13 @@ func (v *variable) retainPendingCloneCleanup(err error) {
 	if v == nil || err == nil { return }
 	var pending *runtime.PendingObjectReferenceCleanup
 	if errors.As(err, &pending) && pending != nil {
+		if v.pendingCloneCleanupSet == nil {
+			v.pendingCloneCleanupSet = make(map[*runtime.PendingObjectReferenceCleanup]struct{})
+		}
+		if _, exists := v.pendingCloneCleanupSet[pending]; exists {
+			return
+		}
+		v.pendingCloneCleanupSet[pending] = struct{}{}
 		v.pendingCloneCleanup = append(v.pendingCloneCleanup, pending)
 	}
 }
@@ -439,6 +448,8 @@ func (v *variable) retryObjectCleanup() error {
 		if err := retryPendingCloneCleanupSafely(cleanup); err != nil {
 			pendingClone = append(pendingClone, cleanup)
 			result = errors.Join(result, err)
+		} else {
+			delete(v.pendingCloneCleanupSet, cleanup)
 		}
 	}
 	// Older failed entries retain FIFO priority over work registered by a
@@ -673,6 +684,13 @@ func (e *Environment) retainPendingCloneCleanup(err error) {
 	if e == nil || err == nil { return }
 	var pending *runtime.PendingObjectReferenceCleanup
 	if errors.As(err, &pending) && pending != nil {
+		if e.pendingCloneCleanupSet == nil {
+			e.pendingCloneCleanupSet = make(map[*runtime.PendingObjectReferenceCleanup]struct{})
+		}
+		if _, exists := e.pendingCloneCleanupSet[pending]; exists {
+			return
+		}
+		e.pendingCloneCleanupSet[pending] = struct{}{}
 		e.pendingCloneCleanup = append(e.pendingCloneCleanup, pending)
 	}
 }
@@ -841,6 +859,8 @@ func (e *Environment) Close() error {
 		if err := retryPendingCloneCleanupSafely(cleanup); err != nil {
 			pendingCloneCleanup = append(pendingCloneCleanup, cleanup)
 			result = errors.Join(result, fmt.Errorf("retry failed clone transaction cleanup: %w", err))
+		} else {
+			delete(e.pendingCloneCleanupSet, cleanup)
 		}
 	}
 	// Preserve older retry obligations ahead of anything registered by a
