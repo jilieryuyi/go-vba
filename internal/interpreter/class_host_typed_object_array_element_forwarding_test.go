@@ -69,7 +69,7 @@ func TestClassHostTypedObjectArrayElementByRefForwardingCommitsOnce(t *testing.T
 			arrayParameter("second"),
 			{Name: "CustomerReplacement", Type: &ast.TypeReference{Name: customerName, IsObject: true}, Passing: ast.ByVal},
 		},
-		Body: parseStatementsForContext("ReplaceCustomerElement first(-1), CustomerReplacement"),
+		Body: parseStatementsForContext("ReplaceCustomerElement first(-1), CustomerReplacement\nSet second(0) = first(-1)"),
 	}
 	instance := &classInstance{
 		context: ctx,
