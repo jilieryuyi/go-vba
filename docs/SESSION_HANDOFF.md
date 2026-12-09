@@ -3674,3 +3674,7 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `51d3a159c9f9bf0edc4b268231a335ba79c6bace`.
 - This is a correctness change rather than test-only expansion: the pending predicate now follows the registry ledger and automatically covers newly introduced owner classes.
 - Local Go execution is unavailable. CI run status for the test commit is recorded separately after the workflow reports.
+
+
+- Phase-diagnostic follow-up: `cleanupPhaseBlockers(cleanupPhaseEnvironment)` now explicitly reports a pending `cleanupOwnerEnvironment` token as well as Environment LValue and retry tokens. This covers the exceptional case where a failed Environment close could not transfer its token to the retry owner. Added `TestEnvironmentCleanupPhaseReportsUntransferredEnvironmentToken`. Runtime commit: `740dc896a0f7b6f83b708bcc03e400640427494c`; test commit: `b0637c3049f9e0fbd5cbe70103a05e33364ae173`.
+- CI diagnosis: run `48267137580` reports both jobs as failed with `runner_id=0`, empty `steps`, no runner name, and completion within approximately two seconds. Job-log downloads return `BlobNotFound`. This indicates the jobs did not reach an executable runner/step stage; there is no Go compiler or test output to attribute to the changes. Workflow definition `.github/workflows/ci.yml` is structurally present with Ubuntu and Windows jobs. Treat CI as infrastructure/pre-run failure until GitHub supplies runner/step diagnostics; do not claim code tests passed.
