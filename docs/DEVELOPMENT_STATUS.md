@@ -19044,3 +19044,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The first Context.Close must report ErrModuleStaticCleanupPending, preserve the callback-enqueued Static scope and its module parent, and avoid replaying Class_Terminate. The second Close must release the late scope exactly once and finish the context teardown.
 - Test commits: 646e9bff (initial test), 038742eb (fixture correction).
 - Validation: committed regression has not been executed; recent Actions failures occur before runner allocation.
+
+
+## 2026-12-09 continuation — Class cycle failure blocks dependent Module Static teardown
+
+- Added TestEvaluationContextCloseBlocksModuleStaticUntilClassCycleRetrySucceeds.
+- The integration fixture creates two mutually owning Class instances and a module Static Environment beneath the module variables.
+- One Class-owned Host resource fails its first Release. The first Context.Close must retain the unresolved Class instance and must not close the module Static Environment or its parent.
+- The second Context.Close retries the failed Class cleanup, then proceeds to Static and module-parent teardown. Both Class_Terminate callbacks must remain exactly-once across the retry.
+- Test commit: 55527e7f.
+- Validation: the test is committed but has not been executed; recent GitHub Actions jobs continue to fail before runner allocation.
