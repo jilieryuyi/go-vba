@@ -278,7 +278,7 @@ type EvaluationContext struct {
 	closingState             atomic.Bool
 	closed                   bool
 	closedState              atomic.Bool
-	closeActive              bool
+	closeActive              atomic.Bool
 	teardownDepth            atomic.Int32
 	classInstancesMu         sync.Mutex
 	classInstances           []*classInstance
