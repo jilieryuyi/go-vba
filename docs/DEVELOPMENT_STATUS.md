@@ -18991,3 +18991,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Updated the reentrant Static registration regression to exercise `runtime.ObjectReferenceLease.Close()` end to end.
 - The lease must remain open after `ErrClassInstanceCleanupPending`, keep the decrement committed once, and successfully retry the pending Static scope on its next Close.
 - Commit: `871de832`. CI and local test execution are unverified.
+
+
+## 2026-12-09 — EvaluationContext reentrant Static cleanup regression
+
+- Added a context-level regression proving `EvaluationContext.Close()` retains a Class instance when its cleanup callback registers a new Static Environment after the instance's cleanup snapshot.
+- The test checks first-Close retention and second-Close completion, including exactly-once Release counts and registry removal.
+- Commit: `40befb79`. No workflow run was visible at lookup time; local test execution remains unverified.
