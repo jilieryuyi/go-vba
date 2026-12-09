@@ -1,3 +1,14 @@
+## 2026-12-10 — Staged ByRef alias publication synchronization
+
+- Audited ownerless proxy cells: class member proxies are guarded by the class instance's `beginInvocation/endInvocation` and disposal admission; context-attached external proxies reject operations once `EvaluationContext.ensureOpen` sees teardown. This is distinct from Environment-owned cells and does not justify assigning a fake Environment owner to every proxy.
+- Found a concrete cell-level race in staged Host ByRef alias publication: `publishStagedAliasSnapshot` wrote `v.value` without `accessMu`, while read/write paths use that lock.
+- Publication now uses non-blocking `accessMu.TryLock` and returns `ErrVariableBusy` on contention.
+- Staged write callbacks now skip the initiating cell (its `assignValue` already owns the lock) and propagate failures from publishing to sibling alias cells instead of silently discarding them.
+- Added `TestStagedAliasPublicationDoesNotRaceVariableAccess`.
+- Commits: `08d6ce64f43564912e76df575c3a5d844062b094` (cell lock), `c824f10ef1280b4524b2e9cce20c513e0234ff84` (callback propagation), `95cfc52232497d37c8a37cb61bdc6112877f2a8e` (regression test).
+- Remaining audit: ownerless external proxies rely on context-level admission checks but do not yet have a universal active-operation lease spanning the gap between `ensureOpen` and a Host callback. Class-instance member proxies additionally hold instance invocation leases. Evaluate a context-wide non-blocking operation lease before changing callback semantics.
+- CI runner startup remains unverified; no test pass is claimed.
+
 ## 2026-12-10 — Direct cell access owner leases
 
 - Closed the project-reference pre-bind read gap at the cell boundary: `variable.currentValue` and `variable.assignValue` now acquire a non-blocking read lease from `ownerEnvironment` when one exists, even when called through a retained internal cell pointer rather than `Environment.Get/Assign`.
