@@ -496,3 +496,73 @@ func TestEnvironmentParentCloseRacingChildCompletion(t *testing.T) {
 		}
 	}
 }
+
+
+func TestEnvironmentParentChildRegistryTracksRetryCompletion(t *testing.T) {
+	parent := NewEnvironment()
+	failingChild, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create failing child: %v", err)
+	}
+	successfulChild, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create successful child: %v", err)
+	}
+	if got := len(parent.children); got != 2 {
+		t.Fatalf("registered children before teardown = %d, want 2", got)
+	}
+
+	state := &lvalueCleanupRetryState{failNext: 1, label: "parent-child-registry"}
+	value := runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})
+	if err := failingChild.retainLValueSnapshots([]runtime.Variant{value}, NewCleanupDependencyRegistry()); err != nil {
+		t.Fatalf("retain failing child cleanup: %v", err)
+	}
+
+	if err := successfulChild.Close(); err != nil {
+		t.Fatalf("close successful child: %v", err)
+	}
+	parent.childrenMu.Lock()
+	_, successfulStillRegistered := parent.children[successfulChild]
+	_, failingStillRegistered := parent.children[failingChild]
+	parent.childrenMu.Unlock()
+	if successfulStillRegistered {
+		t.Fatal("successfully closed child remains in parent's child registry")
+	}
+	if !failingStillRegistered {
+		t.Fatal("child with failed cleanup was removed from parent's child registry")
+	}
+
+	if err := failingChild.Close(); err == nil {
+		t.Fatal("first failing-child Close should preserve its retry obligation")
+	}
+	parent.childrenMu.Lock()
+	_, failingStillRegistered = parent.children[failingChild]
+	parent.childrenMu.Unlock()
+	if !failingStillRegistered {
+		t.Fatal("child with outstanding cleanup retry was removed from parent's child registry")
+	}
+	if err := parent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("parent Close with failed child retry = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if parent.closeComplete.Load() {
+		t.Fatal("parent completed while child cleanup remained pending")
+	}
+
+	if err := failingChild.Close(); err != nil {
+		t.Fatalf("retry failing child Close: %v", err)
+	}
+	parent.childrenMu.Lock()
+	remainingChildren := len(parent.children)
+	_, failingStillRegistered = parent.children[failingChild]
+	parent.childrenMu.Unlock()
+	if remainingChildren != 0 || failingStillRegistered {
+		t.Fatalf("parent child registry after successful retries: len=%d failingChildRegistered=%v, want 0/false",
+			remainingChildren, failingStillRegistered)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close parent after all child retries: %v", err)
+	}
+	if !parent.closeComplete.Load() {
+		t.Fatal("parent did not complete after child registry became empty")
+	}
+}
