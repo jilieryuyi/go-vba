@@ -7721,3 +7721,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Make the child's one-shot Class_Terminate fail during constructor rollback and assert both initialization and cleanup errors remain discoverable.
 - [x] Assert the parent remains registered as cleanup owner and a later Context.Close drains it.
 - [ ] Execute the focused lifecycle regression, full Go 1.23 test suite, race detector, vet, and Windows Automation with usable CI logs.
+
+
+## 2026-12-09 — lifecycle panic payload containment
+
+- [x] Cover Class_Initialize panic containment when the panic payload String method panics.
+- [x] Cover Class_Terminate panic containment under the same hostile payload.
+- [ ] Run focused lifecycle tests, full Go 1.23 suite, race detector, vet, and Windows Automation with downloadable logs.
