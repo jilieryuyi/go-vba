@@ -2028,8 +2028,8 @@ func TestHostProcedurePreservesCommittedHostValuesWhenCloseFails(t *testing.T) {
 			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 
-	// The failed Close is transferred to EvaluationContext. A later successful
-	// retry must release the same handle without changing the already committed
+	// The failed Close is transferred to EvaluationContext. Repeated retries
+	// must eventually release the same handle without changing the committed
 	// publication outcome or attempting Commit/Rollback again.
 	if err := evaluation.Close(); !errors.Is(err, retryErr) {
 		t.Fatalf("first EvaluationContext.Close retry = %v, want retained cleanup failure", err)
