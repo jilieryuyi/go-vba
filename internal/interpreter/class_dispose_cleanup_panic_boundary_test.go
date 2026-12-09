@@ -241,7 +241,6 @@ func TestReleaseObjectCleanupPanicWithHostileFormatterRemainsRetryable(t *testin
 	}
 }
 
-
 // A panic while closing one owned Environment must not strand sibling
 // environments or erase an earlier ordinary cleanup error. Only failed
 // environments remain attached for the next disposal attempt.
