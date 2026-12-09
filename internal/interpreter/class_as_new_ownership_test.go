@@ -198,3 +198,113 @@ func TestClassAsNewFieldRepeatedReadsReuseSingleOwnedInstance(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+func TestClassAsNewFieldReplacementReleasesOnlyItsOwnedReference(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var terminateCalls int
+	if err := ctx.RegisterBuiltinFunction("MarkReplacementAsNewTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminateCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination marker: %v", err)
+	}
+	child := &ast.Module{
+		Name: "ReplacementAsNewChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("MarkReplacementAsNewTermination()"),
+			},
+		},
+	}
+	parent := &ast.Module{
+		Name: "ReplacementAsNewParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{
+				Name: "Child",
+				Type: &ast.TypeReference{Name: "ReplacementAsNewChild", IsObject: true},
+				IsAsNew: true,
+			}}},
+		},
+	}
+	if err := ctx.RegisterClassModule(child); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(parent); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	parentValue, err := ctx.Evaluate(parseExpressionForContext("New ReplacementAsNewParent"))
+	if err != nil {
+		t.Fatalf("construct parent: %v", err)
+	}
+	if err := ctx.DeclareVariable("replacementParent", parentValue); err != nil {
+		t.Fatalf("declare parent: %v", err)
+	}
+	firstValue, err := ctx.Evaluate(parseExpressionForContext("replacementParent.Child"))
+	if err != nil {
+		t.Fatalf("read initial As New child: %v", err)
+	}
+	firstObject, err := firstValue.Object()
+	if err != nil {
+		t.Fatalf("read initial child object: %v", err)
+	}
+	firstInstance := firstObject.(*classInstance)
+	if err := ctx.DeclareVariable("oldChildAlias", firstValue); err != nil {
+		t.Fatalf("retain old child alias: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set replacementParent.Child = New ReplacementAsNewChild")); err != nil {
+		t.Fatalf("replace As New child: %v", err)
+	}
+	if firstInstance.isDisposed() {
+		t.Fatal("replacing the field disposed an old child still retained by an independent alias")
+	}
+	if terminateCalls != 0 {
+		t.Fatalf("Class_Terminate calls immediately after replacement = %d, want 0", terminateCalls)
+	}
+	secondValue, err := ctx.Evaluate(parseExpressionForContext("replacementParent.Child"))
+	if err != nil {
+		t.Fatalf("read replacement child: %v", err)
+	}
+	secondObject, err := secondValue.Object()
+	if err != nil {
+		t.Fatalf("read replacement child object: %v", err)
+	}
+	secondInstance := secondObject.(*classInstance)
+	if firstInstance == secondInstance {
+		t.Fatal("field replacement retained the original child instance")
+	}
+	if secondInstance.isDisposed() {
+		t.Fatal("replacement child is already disposed")
+	}
+
+	if err := ctx.Execute(parseStatementsForContext("Set oldChildAlias = Nothing")); err != nil {
+		t.Fatalf("release old child alias: %v", err)
+	}
+	if !firstInstance.isDisposed() {
+		t.Fatal("releasing the final old-child alias did not dispose the replaced child")
+	}
+	if terminateCalls != 1 {
+		t.Fatalf("Class_Terminate calls after old alias release = %d, want 1", terminateCalls)
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("release parent: %v", err)
+	}
+	if !secondInstance.isDisposed() {
+		t.Fatal("parent release did not dispose the replacement child")
+	}
+	if terminateCalls != 2 {
+		t.Fatalf("total Class_Terminate calls = %d, want 2", terminateCalls)
+	}
+	if got := len(ctx.snapshotClassInstances()); got != 0 {
+		t.Fatalf("registered instances after release = %d, want 0", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
