@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -249,5 +250,96 @@ func TestLValueSnapshotCloneHoldsEnvironmentLeaseAcrossHostRetain(t *testing.T) 
 	case <-token.Done():
 	default:
 		t.Fatal("owner token did not drain after Environment Close")
+	}
+}
+
+
+type environmentOwnerInFlightState struct {
+	entered chan struct{}
+	resume  chan struct{}
+	closes  int
+}
+
+type environmentOwnerInFlightObject struct {
+	state       *environmentOwnerInFlightState
+	blockRetain bool
+}
+
+type environmentOwnerInFlightLease struct {
+	state *environmentOwnerInFlightState
+}
+
+func (lease *environmentOwnerInFlightLease) Close() error {
+	lease.state.closes++
+	return nil
+}
+
+func (object *environmentOwnerInFlightObject) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	if owner == nil {
+		return nil, runtime.ErrObjectReferenceOwnerClosed
+	}
+	if object.blockRetain {
+		close(object.state.entered)
+		<-object.state.resume
+	}
+	return &environmentOwnerInFlightLease{state: object.state}, nil
+}
+
+func TestEnvironmentCloseWaitsForOwnerTokenRetainInFlight(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentOwnerInFlightState{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	object := &environmentOwnerInFlightObject{state: state}
+	if err := env.Declare("item", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("Declare: %v", err)
+	}
+	token := env.objectReferenceOwnerToken()
+	object.blockRetain = true
+
+	cloneResult := make(chan error, 1)
+	go func() {
+		_, err := runtime.CloneOwnedObjectReferencesFor(runtime.ObjectValue(object), token)
+		cloneResult <- err
+	}()
+	select {
+	case <-state.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("second Host retain callback did not start")
+	}
+
+	closeErr := env.Close()
+	if !errors.Is(closeErr, ErrEnvironmentCleanupPending) {
+		t.Fatalf("Environment Close during in-flight retain = %v, want ErrEnvironmentCleanupPending", closeErr)
+	}
+	if env.closeComplete.Load() {
+		t.Fatal("Environment completed Close while an owner-token retain was in flight")
+	}
+	if closed, outstanding := token.Status(); !closed || outstanding != 2 {
+		t.Fatalf("owner status during in-flight retain = (%v, %d), want (true, 2)", closed, outstanding)
+	}
+
+	close(state.resume)
+	select {
+	case err := <-cloneResult:
+		if !errors.Is(err, runtime.ErrObjectReferenceOwnerClosed) {
+			t.Fatalf("late clone result = %v, want ErrObjectReferenceOwnerClosed", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("in-flight clone did not finish")
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close retry after in-flight rollback: %v", err)
+	}
+	if !env.closeComplete.Load() {
+		t.Fatal("Environment did not complete Close after in-flight retain drained")
+	}
+	if closed, outstanding := token.Status(); !closed || outstanding != 0 {
+		t.Fatalf("final owner status = (%v, %d), want (true, 0)", closed, outstanding)
+	}
+	if state.closes != 2 {
+		t.Fatalf("Host lease Close calls = %d, want 2", state.closes)
 	}
 }
