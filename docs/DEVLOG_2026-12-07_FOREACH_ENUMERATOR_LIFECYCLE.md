@@ -166,3 +166,23 @@ Commits:
 - `07231ddfef422f938c22ec5d3ab4906439b7eefa` — add ordering regression test.
 
 Verification: GitHub Actions results were not available at the time of this update; no test pass is claimed.
+
+
+## 2026-12-10 — Token-level cleanup dependency graph
+
+Extended CleanupDependencyRegistry beyond owner counts into explicit token-to-token teardown dependencies. AddCleanupDependency(dependent, prerequisite) means the dependent resource must complete cleanup before the prerequisite resource may be released. The registry now:
+
+- supports one dependent resource referencing multiple prerequisites;
+- supports multiple dependents sharing one prerequisite;
+- blocks prerequisite token completion while any dependent remains pending;
+- removes edges when the dependent completes;
+- rejects self-dependencies and transitive cycles;
+- validates forward and reverse dependency indexes as part of registry invariants.
+
+Added regression tests for two enumerators sharing one Host lease, an enumerator requiring multiple leases, blocked early completion, successful dependency draining, and cycle rejection.
+
+Commits:
+- `30eacdc8d886e64ce259866e1b18fb2a298571bf` — dependency graph implementation.
+- `f13e81253c6a97043ed59c23b48a75a2175c2175` — shared-resource and cycle tests.
+
+Important limitation: this establishes an enforceable registry contract, but existing context queue callbacks are not yet automatically wired to declare every real-world resource edge. That integration is the next implementation step. No Go test pass is claimed; Actions results need verification.
