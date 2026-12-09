@@ -1,3 +1,11 @@
+## CI follow-up — Host class ByRef array metadata (2026-12-09)
+
+- Workflow run `48285648751` ran for the class-array regression commit `18fc6518`; both Go 1.23 Linux and Windows Native Automation jobs completed with failure.
+- GitHub returned no step summaries or downloadable job logs, so the failure cause remains unknown. Do not claim the new regression passed.
+- Local Go execution remains outstanding. Investigate with a working Go 1.23 environment or a CI run that exposes job output before further behavioral changes.
+
+---
+
 ## P10 Host class ByRef array metadata (2026-12-09)
 
 - Added array metadata preflight to class-member Host ByRef invocation. Array parameters now require `runtime.ArrayArgumentReference`; declaration metadata is sampled and validated before reading the Host array value.
