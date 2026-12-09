@@ -161,6 +161,19 @@ func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	if ctx.modules["probe"].variables != moduleVariables {
 		t.Fatal("failed module environment was discarded")
 	}
+	moduleToken := ctx.environmentCleanupTokens[moduleVariables]
+	if moduleToken == nil {
+		t.Fatal("failed module Environment did not retain its lifecycle token")
+	}
+	if moduleToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("failed module Environment owner=%q, want %q", moduleToken.Owner(), cleanupOwnerEnvironmentRetry)
+	}
+	if ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) != 1 {
+		t.Fatalf("pending Environment retry tokens=%d, want 1", ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry))
+	}
+	if root.closed {
+		t.Fatal("project root closed while module Environment cleanup remained pending")
+	}
 	if _, err := ctx.Evaluate(nil); !errors.Is(err, ErrEvaluationContextClosed) {
 		t.Fatalf("Evaluate during retryable teardown error = %v, want ErrEvaluationContextClosed", err)
 	}
@@ -173,6 +186,12 @@ func TestEvaluationContextCloseRetriesFailedEnvironmentRelease(t *testing.T) {
 	}
 	if state.releases != 1 {
 		t.Fatalf("successful COM Release count = %d, want 1", state.releases)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("cleanup dependencies after module retry=%d, want 0", ctx.cleanupDependencies.Pending())
+	}
+	if _, retained := ctx.environmentCleanupTokens[moduleVariables]; retained {
+		t.Fatal("successfully closed module Environment retained its lifecycle token")
 	}
 }
 
