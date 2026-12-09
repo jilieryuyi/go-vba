@@ -15,9 +15,10 @@ var (
 )
 
 type partialCloneCleanupState struct {
-	attempts int
+	attempts      int
 	cloneAttempts int
-	context *EvaluationContext
+	failures      int
+	context       *EvaluationContext
 }
 
 type partialCloneCleanupObject struct {
@@ -26,10 +27,14 @@ type partialCloneCleanupObject struct {
 
 func (o *partialCloneCleanupObject) Close() error {
 	o.state.attempts++
-	if o.state.attempts == 1 {
+	failures := o.state.failures
+	if failures == 0 {
+		failures = 1
+	}
+	if o.state.attempts <= failures {
 		return errPartialCloneRelease
 	}
-	if o.state.attempts == 2 && o.state.context != nil {
+	if o.state.attempts == failures+1 && o.state.context != nil {
 		o.state.context.retainPendingHostLeaseCleanup(func() error { return nil })
 	}
 	return nil
@@ -188,5 +193,48 @@ func TestEnvironmentDeclareRetainsRollbackCleanupAfterClonePanic(t *testing.T) {
 	}
 	if state.attempts != 2 || len(env.pendingCloneCleanup) != 0 {
 		t.Fatalf("after Close: Release attempts=%d pending=%d, want 2 and 0", state.attempts, len(env.pendingCloneCleanup))
+	}
+}
+
+func TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.projectEnvironment()
+	moduleVariables := NewChildEnvironment(root)
+	state, source := newPartialCloneCleanupSource()
+	state.failures = 2
+
+	if err := moduleVariables.Declare("item", source, false); !errors.Is(err, errPartialCloneForEnvironment) ||
+		!errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("Declare error = %v, want clone and rollback Release errors", err)
+	}
+	ctx.modules["clone-owner"] = &moduleRuntime{
+		module:       &ast.Module{Name: "CloneOwner"},
+		variables:    moduleVariables,
+		staticLocals: make(map[string]*Environment),
+	}
+
+	if err := ctx.Close(); !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("first context Close error = %v, want pending Environment-owned clone cleanup", err)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("Release attempts after first context Close = %d, want 2", state.attempts)
+	}
+	if ctx.closed || ctx.modules["clone-owner"].variables != moduleVariables ||
+		ctx.rootVariables != root || root.closed || !moduleVariables.closed {
+		t.Fatal("context detached the Environment or its parent while clone cleanup remained pending")
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment); got != 1 {
+		t.Fatalf("pending Environment dependency tokens=%d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close: %v", err)
+	}
+	if state.attempts != 3 || !ctx.closed || ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("final state: releases=%d closed=%v dependencies=%d, want 3/true/0",
+			state.attempts, ctx.closed, ctx.cleanupDependencies.Pending())
+	}
+	if ctx.modules["clone-owner"].variables != nil {
+		t.Fatal("successfully closed module Environment remains attached to the module registry")
 	}
 }
