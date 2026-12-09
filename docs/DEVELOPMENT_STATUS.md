@@ -19968,3 +19968,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This complements the existing between-Close-attempt regression (`ErrEvaluationContextClosed`) and the 32-contender single-owner test.
 - Test commit: `c63213f4462fca95d005ff8cbce840fc8f81773b`. No local Go execution is claimed. CI must be checked for usable runner output.
 - The lifecycle contract remains serialized access; this test does not claim arbitrary concurrent mutation of EvaluationContext is supported.
+
+### CI — Close callback cleanup-retention admission
+
+- Push run [48369574724](https://github.com/jilieryuyi/go-vba/actions/runs/48369574724) for code commit `c63213f4462fca95d005ff8cbce840fc8f81773b` concluded failure in both Go 1.23 jobs (Linux test and Windows native Automation).
+- GitHub returned `steps=null` and `logs_url=null` for both jobs. This is non-diagnostic; it does not establish a source-level test failure or a passing test.
+- No local Go test execution is claimed. The new regression remains implemented but unverified.
+- Current plan checklist count: 2295 checked / 3649 total (62.89%). This is task-list delivery ratio, not VBA compatibility.
