@@ -19945,3 +19945,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Push run 48321705377 for commit e2dc97e1 concluded failure in Go 1.23 Linux and Windows native Automation jobs. Job IDs 148365684158 and 148365683409 returned steps=null and logs_url=null; artifact listing is empty.
 - Failed-job rerun request accepted. No compiler or test diagnostics are available; the nested rollback regression remains unverified.
+
+
+## 2026-12-09 — three-level constructor rollback with Grandchild Host ByRef recovery
+
+- Added `TestFailedThreeLevelConstructionRetainsGraphUntilGrandchildByRefRecovery` to `internal/interpreter/class_lifecycle_test.go`; implementation commits `3f703d1bd2faec1e4ea40f77a8bd2c3b1ab2424a` and `ff9d1a48e29e60a797ec2ff2e067e440da4a3f5e`.
+- Parent initialization constructs Child, Child initialization constructs Grandchild, and the later Host factory queues a real Host ByRef compensation on that registered Grandchild before panicking. Constructor rollback must retain all three instances when the nested compensation blocks teardown.
+- The compensation reference fails its first two writes, then succeeds. Assertions cover the retained three-instance graph, one-shot Child/Grandchild termination trace (`CG`), preserved constructor/Host panic diagnostics, compensation retry count/value, successful Context.Close, and no lifecycle callback replay.
+- No production code changed. Not run locally; CI must provide actionable logs before this regression is considered verified.
