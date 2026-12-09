@@ -743,7 +743,7 @@ func TestHostClassByRefArrayPreservesDeclarationMetadata(t *testing.T) {
 					IsArray: true,
 					Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}},
 				}},
-				Body: parseStatementsForContext("values(0) = values(0) + 1"),
+				Body: parseStatementsForContext("ReDim Preserve values(0 To 2)\nvalues(0) = values(0) + 1"),
 			},
 		},
 	}
@@ -772,6 +772,9 @@ func TestHostClassByRefArrayPreservesDeclarationMetadata(t *testing.T) {
 	}
 	if reference.reads != 1 || reference.writes != 1 {
 		t.Fatalf("Host array reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if len(reference.metadata.Bounds) != 1 || reference.metadata.Bounds[0] != (runtime.ArrayBound{Lower: 0, Upper: 2}) {
+		t.Fatalf("Host array metadata bounds = %#v, want [0 To 2]", reference.metadata.Bounds)
 	}
 	got, err := reference.value.ArrayAt([]int64{0})
 	if err != nil { t.Fatal(err) }
