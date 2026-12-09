@@ -19,6 +19,44 @@ var ErrHostCleanupPending = errors.New("VBA Host cleanup obligations remain; con
 // EvaluationContext can release dependent environments.
 var ErrClassInstanceCleanupPending = errors.New("VBA class instance cleanup remains pending; context teardown is retryable")
 
+// beginOperation admits one ownerless proxy operation. It deliberately counts
+// rather than holds a mutex across callbacks, so nested Host re-entry remains
+// legal. Close seals admission atomically and refuses to tear down while an
+// external operation is still executing.
+func (c *EvaluationContext) beginOperation() (func(), error) {
+	if c == nil {
+		return nil, ErrEvaluationContextClosed
+	}
+	c.operationMu.Lock()
+	if c.closedState.Load() || (c.closingState.Load() && c.teardownDepth.Load() == 0) {
+		c.operationMu.Unlock()
+		return nil, ErrEvaluationContextClosed
+	}
+	c.activeOperations++
+	c.operationMu.Unlock()
+	return func() {
+		c.operationMu.Lock()
+		if c.activeOperations > 0 {
+			c.activeOperations--
+		}
+		c.operationMu.Unlock()
+	}, nil
+}
+
+// sealOperationsForClose prevents new external proxy operations from entering.
+// Existing operations are never waited on: Close returns a retryable admission
+// error rather than blocking or deadlocking a Host callback that re-enters it.
+func (c *EvaluationContext) sealOperationsForClose() error {
+	c.operationMu.Lock()
+	defer c.operationMu.Unlock()
+	if c.activeOperations != 0 {
+		return ErrEvaluationContextCloseReentrant
+	}
+	c.closing = true
+	c.closingState.Store(true)
+	return nil
+}
+
 // ensureOpen prevents a context from being reused once teardown has started.
 // Close remains callable while closing so failed releases can be retried.
 func (c *EvaluationContext) ensureOpen() error {
@@ -692,8 +730,9 @@ func (c *EvaluationContext) Close() error {
 	if c.executeDepth > 0 || c.callDepth > 0 || c.hostArgumentInvocationActive || (c.projectExecution != nil && c.projectExecution.depth() > 0) {
 		return ErrResetDuringExecution
 	}
-	c.closing = true
-	c.closingState.Store(true)
+	if err := c.sealOperationsForClose(); err != nil {
+		return err
+	}
 	var result error
 
 
