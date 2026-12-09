@@ -2601,6 +2601,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		original   runtime.Variant
 		value      runtime.Variant
 		cells      []*variable
+		recoveryLease runtime.ArgumentReferenceRecoveryLease
 	}
 	stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
 	stagedWrites := make([]*stagedReferenceGroup, 0)
@@ -2631,6 +2632,12 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		cell := boundArgument.cell
 		group.cells = append(group.cells, cell)
+		// Lease capability may be exposed by any wrapper for this shared identity.
+		if group.recoveryLease == nil {
+			if lease, ok := reference.(runtime.ArgumentReferenceRecoveryLease); ok && lease != nil {
+				group.recoveryLease = lease
+			}
+		}
 		cell.publishStagedAliasSnapshot(group.value, false)
 		cell.readValue = func() (runtime.Variant, error) { return group.value.Clone(), nil }
 		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
@@ -2667,9 +2674,9 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						attempts: 1,
 						failureKind: HostByRefCompensationFailureWriteError,
 					}
-					if recoveryLease, ok := target.reference.(runtime.ArgumentReferenceRecoveryLease); ok {
-						item.recoveryLease = recoveryLease
-						release, leaseErr := acquireHostByRefRecoveryLease(recoveryLease)
+					if target.recoveryLease != nil {
+						item.recoveryLease = target.recoveryLease
+						release, leaseErr := acquireHostByRefRecoveryLease(target.recoveryLease)
 						if leaseErr == nil && release == nil { leaseErr = errors.New("adapter returned nil recovery lease release function") }
 						// An adapter may return both a cleanup callback and an error
 						// when acquisition partially succeeds. Retain the callback so
