@@ -916,10 +916,15 @@ func (e *Environment) cloneCleanupStatus() (handles, pendingReferences, retrying
 			seen[cleanup] = struct{}{}
 		}
 	}
-	for _, cell := range e.order {
+	seenCells := make(map[*variable]struct{}, len(e.values))
+	for _, cell := range e.values {
 		if cell == nil || cell.ownerEnvironment != e {
 			continue
 		}
+		if _, exists := seenCells[cell]; exists {
+			continue
+		}
+		seenCells[cell] = struct{}{}
 		for cleanup := range cell.pendingCloneCleanupSet {
 			if cleanup != nil {
 				seen[cleanup] = struct{}{}
