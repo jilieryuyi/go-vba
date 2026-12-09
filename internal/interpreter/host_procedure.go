@@ -367,6 +367,11 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 	if c == nil {
 		return runtime.Variant{}, updated, ErrUnknownProcedure
 	}
+	releaseOperation, operationErr := c.beginOperation()
+	if operationErr != nil {
+		return runtime.Variant{}, updated, operationErr
+	}
+	defer releaseOperation()
 	if c.hostArgumentInvocationActive {
 		return runtime.Variant{}, updated, ErrHostArgumentInvocationReentrant
 	}
