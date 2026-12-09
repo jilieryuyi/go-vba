@@ -128,3 +128,5 @@ Commits:
 - `c423e518` — atomic Class admission and callback nesting.
 - `9dba06db` — atomic WithEvents depth reads.
 - `3993fbd2`, `a6d19c4c`, `f4d68660` — teardown-depth regression test updates.
+
+- `d63c74f5` — initialize the atomic closing signal in teardown-depth unit tests.
