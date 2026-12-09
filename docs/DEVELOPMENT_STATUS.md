@@ -19911,3 +19911,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Production helpers `safeLifecyclePanicMessage`, `invokeClassInitialize`, and `invokeClassTerminate` already implement this containment; this change closes a regression-coverage gap without changing runtime semantics.
 - Commits: `5780b8d8` (initial regression), `1a81e91c` (assertion cleanup).
 - Validation: no local Go execution. GitHub Actions run 48319676977 still has both Go 1.23 jobs failed with null steps and BlobNotFound logs. The new test is unverified until an actionable Go 1.23 run is available.
+
+
+### CI — lifecycle panic boundary regression
+
+- Push run 48320339396 for code commit 1a81e91c concluded failure on both Go 1.23 Linux and Windows jobs. Job IDs 148360817424 and 148360816784 both exposed steps=null and logs_url=null; log downloads returned BlobNotFound. The run has no downloadable artifacts either.
+- A failed-job rerun request was accepted. The new panic-boundary regression remains unverified; there is no source-level diagnostic.
