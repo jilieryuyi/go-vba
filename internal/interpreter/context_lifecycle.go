@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -527,6 +528,20 @@ func (c *EvaluationContext) cleanupPhaseStatuses() []cleanupPhaseStatus {
 	return statuses
 }
 
+// cleanupPhaseError preserves the existing sentinel while attaching the
+// exact outstanding owners and legacy queues that prevented Close advancing.
+func (c *EvaluationContext) cleanupPhaseError(phase cleanupPhase) error {
+	blockers := c.cleanupPhaseBlockers(phase)
+	if len(blockers) == 0 {
+		return fmt.Errorf("cleanup phase %d failed before it could advance: %w", phase, ErrHostCleanupPending)
+	}
+	details := make([]string, 0, len(blockers))
+	for _, blocker := range blockers {
+		details = append(details, fmt.Sprintf("%s=%d", blocker.Owner, blocker.Pending))
+	}
+	return fmt.Errorf("cleanup phase %d blocked by %s: %w", phase, strings.Join(details, ", "), ErrHostCleanupPending)
+}
+
 func (c *EvaluationContext) cleanupPhaseBlocked(phase cleanupPhase) bool {
 	return len(c.cleanupPhaseBlockers(phase)) > 0
 }
@@ -634,7 +649,7 @@ func (c *EvaluationContext) Close() error {
 	// pre-class queue, must stop this Close pass before Class_Terminate runs.
 	// The next Close retries the retained older work before touching objects.
 	if result != nil || c.cleanupPhaseBlocked(cleanupPhaseClassTermination) {
-		return errors.Join(result, ErrHostCleanupPending)
+		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseClassTermination))
 	}
 
 	// Snapshot the registry before invoking user code. Class_Terminate may
@@ -707,7 +722,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingCloneCleanup = prependContextCleanupRetries(remainingClones, c.pendingCloneCleanup)
 	result = errors.Join(result, cleanupErr)
 	if c.cleanupPhaseBlocked(cleanupPhaseVariant) {
-		return errors.Join(result, ErrHostCleanupPending)
+		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseVariant))
 	}
 
 	// Host member argument/result temporaries are normally released at the
@@ -727,7 +742,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingVariantCleanup = prependContextCleanupRetries(remainingVariants, c.pendingVariantCleanup)
 	result = errors.Join(result, cleanupErr)
 	if c.cleanupPhaseBlocked(cleanupPhaseProcedureFrame) {
-		return errors.Join(result, ErrHostCleanupPending)
+		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseProcedureFrame))
 	}
 
 	// Procedure activations normally close during invocation unwind. If a
@@ -748,7 +763,7 @@ func (c *EvaluationContext) Close() error {
 	result = errors.Join(result, cleanupErr)
 	if c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) ||
 		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0) {
-		return errors.Join(result, ErrHostCleanupPending)
+		return errors.Join(result, c.cleanupPhaseError(cleanupPhasePersistentLValue))
 	}
 
 	// Pending procedure activations are closed before persistent l-value
@@ -768,7 +783,7 @@ func (c *EvaluationContext) Close() error {
 	c.pendingLValueCleanup = prependContextCleanupRetries(remainingLValues, c.pendingLValueCleanup)
 	result = errors.Join(result, cleanupErr)
 	if c.cleanupPhaseBlocked(cleanupPhaseEnvironment) || c.hasPendingCleanupObligations() {
-		return errors.Join(result, ErrHostCleanupPending)
+		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseEnvironment))
 	}
 
 	// Do not reset Static storage if an earlier cleanup callback handed
