@@ -1,3 +1,11 @@
+## 2026-12-10 — Receiving Owner Token identity regression
+
+- Strengthened `internal/runtime/object_reference_owner_test.go`: the owner test double records the exact token passed to `RetainObjectReferenceFor`, and `TestCloneOwnedObjectReferencesForTracksOwnerLeases` asserts pointer identity with the receiving token supplied to `CloneOwnedObjectReferencesFor`.
+- This supplements lease-count assertions with an identity assertion, preventing a future recursive clone change from silently forwarding a different owner token while still balancing counts.
+- Commits: implementation/test `6d797e6`; status record `434397a`.
+- No local test execution is claimed. CI must provide actionable job logs before this change is considered validated.
+- Next: continue the owner-aware clone propagation audit across nested UDT values and interface projections, then resolve the separately documented cross-project Class owner-Close policy before changing Context disposal semantics.
+
 ## 2026-12-10 — Owner-token admission rollback test and CI observation
 
 - Extended `TestCloneOwnedObjectReferencesForTracksOwnerLeases` so the owner callback deliberately returns a lease even after token admission closes. The runtime must reject token registration and roll back that newly acquired lease; the test asserts the rejected acquisition is released.
