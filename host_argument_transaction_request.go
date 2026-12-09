@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -121,15 +122,26 @@ func callHostArgumentTransactionStatusLookup(
 ) (resolution HostArgumentTransactionResolution, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("%w: transaction status lookup panicked: %w", ErrInvalidHostArgumentTransaction, cause)
-			} else {
-				err = fmt.Errorf("%w: transaction status lookup panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+			cause := error(ErrInvalidHostArgumentTransaction)
+			if hostErr, ok := recovered.(error); ok {
+				cause = errors.Join(cause, hostErr)
+			}
+			err = &publicHostCallbackError{
+				message: "govba: transaction status lookup panicked: " + safePublicHostPanicMessage(recovered),
+				cause: cause,
 			}
 			resolution = HostArgumentTransactionResolution{}
 		}
 	}()
-	return lookup.LookupHostArgumentTransaction(ctx, domainIdentity, operationID, requestFingerprint)
+	resolution, err = lookup.LookupHostArgumentTransaction(ctx, domainIdentity, operationID, requestFingerprint)
+	if err != nil {
+		resolution = HostArgumentTransactionResolution{}
+		err = &publicHostCallbackError{
+			message: "govba: transaction status lookup failed: " + safePublicHostErrorMessage(err),
+			cause: err,
+		}
+	}
+	return resolution, err
 }
 
 func (r HostArgumentTransactionOperationRequest) Resolve(
@@ -171,13 +183,24 @@ func callHostArgumentTransactionRecovery(
 ) (resolution HostArgumentTransactionResolution, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			if cause, ok := recovered.(error); ok {
-				err = fmt.Errorf("%w: transaction recovery panicked: %w", ErrInvalidHostArgumentTransaction, cause)
-			} else {
-				err = fmt.Errorf("%w: transaction recovery panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+			cause := error(ErrInvalidHostArgumentTransaction)
+			if hostErr, ok := recovered.(error); ok {
+				cause = errors.Join(cause, hostErr)
+			}
+			err = &publicHostCallbackError{
+				message: "govba: transaction recovery panicked: " + safePublicHostPanicMessage(recovered),
+				cause: cause,
 			}
 			resolution = HostArgumentTransactionResolution{}
 		}
 	}()
-	return recovery.ResolveHostArgumentTransaction(ctx, domainIdentity, operationID, requestFingerprint)
+	resolution, err = recovery.ResolveHostArgumentTransaction(ctx, domainIdentity, operationID, requestFingerprint)
+	if err != nil {
+		resolution = HostArgumentTransactionResolution{}
+		err = &publicHostCallbackError{
+			message: "govba: transaction recovery failed: " + safePublicHostErrorMessage(err),
+			cause: err,
+		}
+	}
+	return resolution, err
 }
