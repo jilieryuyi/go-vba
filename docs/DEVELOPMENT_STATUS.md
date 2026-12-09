@@ -19863,3 +19863,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `automation_value_clone_ownership_contract_test.go` for typed-nil clone results and source-wrapper reuse.
 - Commits: `10adfd8b`, `1231bf6b`, `c0a648bc`.
 - Tests are committed but not yet executed. Recent Actions jobs still fail before runner allocation (empty step lists); no Go test result is available.
+
+
+## 2026-12-09 — Context.Close during an active Class Host ByRef transaction
+
+- Added `TestEvaluationContextCloseRetainsClassDuringHostByRefLease` to `internal/interpreter/class_runtime_test.go`.
+- The regression invokes a real public Class member through `InvokeMemberWithNamedArguments` with two aliases of one Host ByRef location. The Host write-back callback blocks while the deduplicated argument lease is held.
+- While the callback is blocked, `EvaluationContext.Close` must report both active-invocation and pending-class-cleanup errors, leave the context in closing/not-closed state, and retain the live class field Environment. After write-back resumes, the invocation releases the Host lease exactly once; a second Close disposes the class and completes the context.
+- This extends the earlier synthetic active-invocation test to the real Host ByRef acquisition → execution → write-back → lease-release path. It is regression coverage only; no production semantics were changed.
+- Commit: `5d9f6e8ab9710cf9d53fdcf1611e3113490b6412`.
+- Validation: no local Go execution was performed. Commit-specific Actions lookup returned no workflow run at the time of update; formatting, focused test, full suite, race detector, vet, and Windows Automation remain unverified.
+- Next: add a sibling scenario where the Host callback blocks during lease release after ByRef writes are committed, then verify Context.Close retains the instance until the outer invocation has completed cleanup handoff; obtain usable Go 1.23 runner logs before interpreting earlier failed/no-step runs.
