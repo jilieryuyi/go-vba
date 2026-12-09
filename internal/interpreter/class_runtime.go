@@ -142,6 +142,7 @@ type hostByRefRecovery struct {
 	failureKind HostByRefCompensationFailureKind
 	recoveryLease runtime.ArgumentReferenceRecoveryLease
 	recoveryLeaseRelease func() error
+	recoveryLeaseAcquired bool
 	restoreCompleted bool
 }
 
@@ -329,6 +330,28 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 		release := item.recoveryLeaseRelease
 		o.byRefRecoveryMu.Unlock()
 		if !restoreCompleted {
+			// A callback returned alongside an acquisition error represents
+			// cleanup ownership, not a usable lease. Release it before attempting
+			// a fresh acquisition; never write Host state under that partial lease.
+			o.byRefRecoveryMu.Lock()
+			leaseAcquired := item.recoveryLeaseAcquired
+			o.byRefRecoveryMu.Unlock()
+			if release != nil && !leaseAcquired {
+				currentFailureKind = HostByRefCompensationFailureReleaseError
+				if err := releaseHostByRefRecoveryLease(release); err != nil {
+					o.byRefRecoveryMu.Lock()
+					item.status = HostByRefCompensationFailed
+					item.lastError = err.Error()
+					item.failureKind = HostByRefCompensationFailureReleaseError
+					o.byRefRecoveryMu.Unlock()
+					failures = append(failures, fmt.Errorf("release partial ByRef recovery lease for argument %d: %w", item.argumentIndex, err))
+					continue
+				}
+				o.byRefRecoveryMu.Lock()
+				item.recoveryLeaseRelease = nil
+				release = nil
+				o.byRefRecoveryMu.Unlock()
+			}
 			if recoveryLease != nil && release == nil {
 				currentFailureKind = HostByRefCompensationFailureAcquireError
 				var err error
@@ -339,6 +362,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 				if release != nil {
 					o.byRefRecoveryMu.Lock()
 					item.recoveryLeaseRelease = release
+					item.recoveryLeaseAcquired = err == nil
 					o.byRefRecoveryMu.Unlock()
 				}
 				if err != nil {
@@ -378,6 +402,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 			}
 			o.byRefRecoveryMu.Lock()
 			item.recoveryLeaseRelease = nil
+			item.recoveryLeaseAcquired = false
 			o.byRefRecoveryMu.Unlock()
 		}
 		completed[item] = true
@@ -2651,6 +2676,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 						// the recovery task can finish under that lease and release it.
 						if release != nil {
 							item.recoveryLeaseRelease = release
+							item.recoveryLeaseAcquired = leaseErr == nil
 						}
 						if leaseErr != nil {
 							item.failureKind = HostByRefCompensationFailureAcquireError
