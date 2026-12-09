@@ -254,3 +254,102 @@ func TestWithEventsBindingsOnSeparateFieldsProceedIndependentlyAndShareDisposalP
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestContextCloseDuringHostWithEventsSubscribeRetainsAndRetriesInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ContextCloseSubscribeReservationSink",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				IsWithEvents: true,
+				Variables: []*ast.VariableDeclarator{{
+					Name: "source",
+					Type: &ast.TypeReference{Name: "Object", IsObject: true},
+				}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess,
+				Kind: ast.SubProcedure,
+				Name: "source_Changed",
+				Body: parseStatementsForContext(""),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register sink class: %v", err)
+	}
+
+	sink, err := ctx.Evaluate(parseExpressionForContext("New ContextCloseSubscribeReservationSink"))
+	if err != nil {
+		t.Fatalf("construct sink: %v", err)
+	}
+	object, err := sink.Object()
+	if err != nil {
+		t.Fatalf("get sink object: %v", err)
+	}
+	instance := object.(*classInstance)
+	field := instance.fields.values[normalizeIdentifier("source")]
+	if field == nil {
+		t.Fatal("WithEvents source field was not initialized")
+	}
+	source := &blockingWithEventsSubscribeSource{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+
+	bindDone := make(chan error, 1)
+	go func() {
+		bindDone <- instance.bindWithEvents("source", field, runtime.ObjectValue(source), ast.SetAssignment)
+	}()
+	select {
+	case <-source.entered:
+	case <-time.After(5 * time.Second):
+		close(source.release)
+		t.Fatal("Host SubscribeEvent was not entered")
+	}
+
+	closeErr := ctx.Close()
+	if !errors.Is(closeErr, ErrClassInstanceCleanupPending) ||
+		!errors.Is(closeErr, ErrClassInstanceDisposalInProgress) {
+		close(source.release)
+		t.Fatalf("Context.Close during Host Subscribe = %v, want cleanup-pending and disposal-in-progress errors", closeErr)
+	}
+	if ctx.closed || !ctx.closing {
+		close(source.release)
+		t.Fatalf("context state after blocked Close: closed=%t closing=%t, want false/true", ctx.closed, ctx.closing)
+	}
+	if instance.isDisposed() || instance.fields == nil {
+		close(source.release)
+		t.Fatal("Context.Close disposed the instance while Host Subscribe was active")
+	}
+	if ctx.classInstanceCount() != 1 {
+		close(source.release)
+		t.Fatalf("registered class instances after blocked Close = %d, want 1", ctx.classInstanceCount())
+	}
+
+	close(source.release)
+	select {
+	case bindErr := <-bindDone:
+		if !errors.Is(bindErr, ErrObjectDisposed) {
+			t.Fatalf("binding after Context.Close began = %v, want ErrObjectDisposed", bindErr)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("WithEvents binding did not unwind after Host Subscribe resumed")
+	}
+
+	if subscriptions, unsubscriptions := source.counts(); subscriptions != 1 || unsubscriptions != 1 {
+		t.Fatalf("source counts after rejected binding = %d/%d, want 1/1", subscriptions, unsubscriptions)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Context.Close after binding unwound: %v", err)
+	}
+	if !ctx.closed || ctx.classInstanceCount() != 0 || !instance.isDisposed() {
+		t.Fatalf("final context/class state: contextClosed=%v registered=%d disposed=%v, want true/0/true",
+			ctx.closed, ctx.classInstanceCount(), instance.isDisposed())
+	}
+	if subscriptions, unsubscriptions := source.counts(); subscriptions != 1 || unsubscriptions != 1 {
+		t.Fatalf("source counts after final Close = %d/%d, want 1/1", subscriptions, unsubscriptions)
+	}
+}
