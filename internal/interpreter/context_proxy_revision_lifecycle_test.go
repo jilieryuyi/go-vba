@@ -213,3 +213,63 @@ func TestHostMemberCellRejectsCallbacksAfterContextClose(t *testing.T) {
 	}
 }
 
+
+type lifecycleGuardArgumentReference struct {
+	reads  int
+	writes int
+}
+
+func (reference *lifecycleGuardArgumentReference) Read() (runtime.Variant, error) {
+	reference.reads++
+	return runtime.Long(17), nil
+}
+
+func (reference *lifecycleGuardArgumentReference) Write(runtime.Variant) error {
+	reference.writes++
+	return nil
+}
+
+func TestClassMemberCellRejectsCallbacksAfterContextClose(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	instance := &classInstance{context: context}
+	cell := instance.memberCell("Value")
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close context: %v", err)
+	}
+	if _, err := cell.currentValue(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale class member read = %v, want ErrEvaluationContextClosed", err)
+	}
+	if err := cell.assignValue(runtime.Long(1), ast.LetAssignment); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale class member write = %v, want ErrEvaluationContextClosed", err)
+	}
+}
+
+func TestClassHostByRefArgumentRejectsCallbacksAfterContextClose(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	instance := &classInstance{context: context}
+	reference := &lifecycleGuardArgumentReference{}
+	argument, err := instance.hostMemberArgumentWithReference(
+		&ast.Parameter{Name: "value", Passing: ast.ByRef},
+		runtime.Long(0),
+		reference,
+	)
+	if err != nil {
+		t.Fatalf("bind Host ByRef argument: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 0 {
+		t.Fatalf("initial Host reference calls: reads=%d writes=%d, want 1/0", reference.reads, reference.writes)
+	}
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close context: %v", err)
+	}
+	if _, err := argument.cell.currentValue(); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale Host ByRef read = %v, want ErrEvaluationContextClosed", err)
+	}
+	if err := argument.cell.assignValue(runtime.Long(18), ast.LetAssignment); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("stale Host ByRef write = %v, want ErrEvaluationContextClosed", err)
+	}
+	if reference.reads != 1 || reference.writes != 0 {
+		t.Fatalf("stale Host ByRef invoked caller callbacks after Close: reads=%d writes=%d", reference.reads, reference.writes)
+	}
+}
+
