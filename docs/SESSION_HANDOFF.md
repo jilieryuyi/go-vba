@@ -3827,3 +3827,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Source commit: `c4d37b0fd05d6481f9563fc79fde390c6a5a0812`; test commit: `c7de563da1af3d8a780ef1ecd350532fe870e416`.
 - No local Go test execution was available. Treat tests as committed but unverified until CI provides actionable steps/logs.
 - Next: inspect all other Host callback error formatting boundaries (including transaction Begin/Close and recovery callbacks), then obtain actionable Linux/Windows and race-detector results.
+
+
+## P30 — Host transaction descriptor panic diagnostic hardening (2026-12-09)
+
+- `publicHostArgumentTransactionReferenceAdapter.snapshotDescriptor` already recovered descriptor callback panics, but formatted the recovered value using `%v`; a hostile Stringer could panic again inside the recovery handler.
+- Added `safePublicHostPanicMessage` and routed the recovered value through it before constructing `ErrInvalidHostArgumentTransaction`.
+- Added `host_argument_panic_format_test.go` with ordinary-value and panicking-Stringer coverage.
+- Source commit: `02afb89e4ca523ac8281ac83e592000cd8785fbd`; test commit: `f7222df0fd25a95a31f225ac678435c3ed07bd49`.
+- Tests have not been run locally; CI must provide actionable runner output before this change is marked validated.
+- Next: continue auditing Host transaction callback boundaries and ensure panic/error diagnostics never re-enter hostile Host formatting.
