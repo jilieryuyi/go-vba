@@ -10,9 +10,12 @@ import (
 )
 
 type classHostOwnedCustomerState struct {
-	clones   int
-	releases int
+	clones         int
+	releases       int
+	releaseFailures int
 }
+
+var errClassHostOwnedCustomerRelease = errors.New("injected Customer Release failure")
 
 type classHostOwnedCustomer struct {
 	state    *classHostOwnedCustomerState
@@ -26,10 +29,15 @@ func (o *classHostOwnedCustomer) CloneAutomationObjectReference() (runtime.Objec
 	return &classHostOwnedCustomer{state: o.state}, nil
 }
 func (o *classHostOwnedCustomer) Close() error {
-	if !o.closed {
-		o.closed = true
-		o.state.releases++
+	if o.closed {
+		return nil
 	}
+	if o.state.releaseFailures > 0 {
+		o.state.releaseFailures--
+		return errClassHostOwnedCustomerRelease
+	}
+	o.closed = true
+	o.state.releases++
 	return nil
 }
 
@@ -58,7 +66,7 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 		t.Fatalf("register Customer class: %v", err)
 	}
 
-	state := &classHostOwnedCustomerState{}
+	state := &classHostOwnedCustomerState{releaseFailures: 1}
 	initialObject := &classHostOwnedCustomer{state: state}
 	initial, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: -1, Upper: 0}}, runtime.Nothing())
 	if err != nil { t.Fatal(err) }
