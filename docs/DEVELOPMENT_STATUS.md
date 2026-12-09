@@ -19510,3 +19510,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `TestDetachWithEventsAllowsReentrantUnsubscribe`, which exercises nested detach from an unsubscribe callback and asserts completion, one-shot callback execution, and generation invalidation.
 - Runtime fix commit: `a40b6ca6d9b07295fc92bac12d9a310e0be17242`; regression test commit: `191df733487ce4811a7ae35c173e68d02d21c298`.
 - Verification remains pending. No local Go test or race-detector execution is available; inspect CI results before claiming the regression passes.
+
+
+- CI follow-up for this change: Run `48296791162` reports both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. The job API again returned `steps: null` and `logs_url: null`, so the failure stage and cause cannot be established. This is not evidence that the new regression test or runtime code passed or failed at compile/test time.
