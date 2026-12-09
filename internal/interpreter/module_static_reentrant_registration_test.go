@@ -65,3 +65,60 @@ func TestResetModuleStaticLocalsRetainsReentrantStaticRegistrationForRetry(t *te
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+
+func TestContextCloseRetainsModuleParentsWhenStaticReleaseEnqueuesNewScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	moduleVariables := NewChildEnvironment(ctx.rootVariables)
+	module := &moduleRuntime{
+		module:       &ast.Module{Name: "ContextCloseReentrantStatic"},
+		variables:    moduleVariables,
+		staticLocals: make(map[string]*Environment),
+	}
+	ctx.modules["contextclosereentrantstatic"] = module
+
+	firstState := &environmentCloseReentrantState{}
+	first := NewChildEnvironment(moduleVariables)
+	lateState := &environmentCloseReentrantState{}
+	late := NewChildEnvironment(moduleVariables)
+	if err := late.Declare("resource", runtime.ObjectValue(&environmentCloseReentrantObject{state: lateState}), false); err != nil {
+		t.Fatalf("declare late Static resource: %v", err)
+	}
+	firstObject := &environmentCloseReentrantObject{state: firstState}
+	firstObject.onClose = func() {
+		module.staticLocals["late"] = late
+	}
+	if err := first.Declare("resource", runtime.ObjectValue(firstObject), false); err != nil {
+		t.Fatalf("declare initial Static resource: %v", err)
+	}
+	module.staticLocals["initial"] = first
+
+	if err := ctx.Close(); !errors.Is(err, ErrModuleStaticCleanupPending) {
+		t.Fatalf("first Context.Close error = %v, want ErrModuleStaticCleanupPending", err)
+	}
+	if firstState.closeCalls != 1 {
+		t.Fatalf("initial Static resource Close calls = %d, want 1", firstState.closeCalls)
+	}
+	if module.staticLocals["late"] != late {
+		t.Fatal("Context.Close lost Static Environment registered by Release callback")
+	}
+	if moduleVariables.closed {
+		t.Fatal("module parent Environment was closed while callback-enqueued Static scope remained")
+	}
+	if ctx.closed {
+		t.Fatal("context was marked closed with a pending module Static scope")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Context.Close: %v", err)
+	}
+	if lateState.closeCalls != 1 || !late.closed {
+		t.Fatalf("late Static resource cleanup: Close calls=%d Environment closed=%v, want 1/true", lateState.closeCalls, late.closed)
+	}
+	if !moduleVariables.closed || !ctx.closed {
+		t.Fatalf("final lifecycle: module parent closed=%v context closed=%v, want true/true", moduleVariables.closed, ctx.closed)
+	}
+	if firstState.closeCalls != 1 {
+		t.Fatalf("initial Static resource released more than once: %d", firstState.closeCalls)
+	}
+}
