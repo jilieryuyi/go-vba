@@ -19679,3 +19679,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This complements the split-capability positive case and the mismatched transaction-domain rejection case, independently pinning both identity dimensions.
 - Commits: `e18cfcb0` (regression test), `c68b0a6c` (development addendum).
 - Validation: no workflow run was returned for the final commit. No local gofmt, compile, test, race, vet, or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Class Host versioned-array Lease release retry
+
+- Added `internal/interpreter/class_host_array_lease_release_retry_test.go` with `TestClassHostVersionedArrayCommitRetainsFailedLeaseReleaseForContextClose`.
+- The Class method mutates and ReDims one Host array through two aliases; Lease and versioned CAS capabilities are provided by separate wrappers. The versioned CAS commits once, then the Lease release fails once.
+- The test asserts committed array bounds/value remain published, no legacy write or repeated CAS occurs, the exact failed release remains queued, and `EvaluationContext.Close` retries it before disposing the Class instance.
+- Commits: `2bdad069` (integration regression), documentation commit follows.
+- Validation pending: no local Go formatting/build/test/race/vet or Windows Automation result is claimed.
