@@ -1,3 +1,11 @@
+## 2026-12-09 — Versioned Host class ByRef array write-back
+
+- Added class-member support for `VersionedArrayArgumentReference`: the runtime selects a versioned array provider among wrappers sharing one ByRef identity, obtains value/metadata/version atomically, and commits resized values with updated bounds using `CompareAndWriteArray`.
+- Failed CAS is not followed by a blind write to the conflicting location. Earlier successful versioned array commits are compensated with CAS using their post-commit token and original metadata. Generic scalar recovery is not used for versioned array metadata failures.
+- Added `TestHostClassByRefArrayUsesVersionedAtomicWriteback` for one CAS commit, no legacy Read/Write, updated bounds, and element mutation.
+- Commits: `9b73eaf6`, `fb6aff5d`, `10fee122`.
+- CI run `48287267448` failed in both Go 1.23 jobs; step summaries/logs unavailable. No local test execution has been performed; implementation remains unverified.
+
 ## 2026-12-09 — Host class array rank and identity snapshots
 
 - Host class ByRef array binding now retains declared rank and reuses one panic-safe ByRef identity sample during array metadata preflight.
