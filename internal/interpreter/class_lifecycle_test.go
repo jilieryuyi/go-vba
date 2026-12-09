@@ -2448,3 +2448,96 @@ func TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails(t
 		t.Fatalf("close Context: %v", err)
 	}
 }
+
+type reentrantCleanupProbe struct {
+	onClose func() error
+}
+
+func (p *reentrantCleanupProbe) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &reentrantCleanupProbeLease{onClose: p.onClose}, nil
+}
+
+type reentrantCleanupProbeLease struct {
+	onClose func() error
+	closed  bool
+}
+
+func (l *reentrantCleanupProbeLease) Close() error {
+	if l.closed {
+		return nil
+	}
+	if l.onClose != nil {
+		if err := l.onClose(); err != nil {
+			return err
+		}
+	}
+	l.closed = true
+	return nil
+}
+
+func TestVariableCleanupPreservesReentrantObligationsAfterDetachedBatch(t *testing.T) {
+	env := NewEnvironment()
+	cell := &variable{name: "reentrant", ownerEnvironment: env}
+	var freshOwned runtime.Variant
+	freshReleaseCount := 0
+	freshObject := &reentrantCleanupProbe{}
+	freshObject.onClose = func() error {
+		freshReleaseCount++
+		return nil
+	}
+	var err error
+	freshOwned, err = cloneEnvironmentOwnedObjectReferences(env, runtime.ObjectValue(freshObject))
+	if err != nil {
+		t.Fatalf("prepare reentrant cleanup obligation: %v", err)
+	}
+
+	triggerReleaseCount := 0
+	triggerObject := &reentrantCleanupProbe{}
+	triggerObject.onClose = func() error {
+		triggerReleaseCount++
+		// Simulate a Host callback that re-enters this variable's owner and
+		// registers a new obligation while the current batch is detached.
+		cell.pendingObjectCleanup = append(cell.pendingObjectCleanup, freshOwned)
+		return nil
+	}
+	triggerOwned, err := cloneEnvironmentOwnedObjectReferences(env, runtime.ObjectValue(triggerObject))
+	if err != nil {
+		t.Fatalf("prepare initial cleanup obligation: %v", err)
+	}
+	cell.pendingObjectCleanup = append(cell.pendingObjectCleanup, triggerOwned)
+
+	if err := cell.retryObjectCleanup(); err != nil {
+		t.Fatalf("retry detached cleanup batch: %v", err)
+	}
+	if triggerReleaseCount != 1 {
+		t.Fatalf("trigger Release count = %d, want 1", triggerReleaseCount)
+	}
+	if freshReleaseCount != 0 {
+		t.Fatalf("reentrant Release ran in the detached batch: count=%d, want 0", freshReleaseCount)
+	}
+	if len(cell.pendingObjectCleanup) != 1 || cell.pendingObjectCleanupInFlight != 0 {
+		t.Fatalf("reentrant obligation after first pass = (queued=%d, in-flight=%d), want (1, 0)", len(cell.pendingObjectCleanup), cell.pendingObjectCleanupInFlight)
+	}
+	if !cell.hasPendingCleanupObligations() {
+		t.Fatal("freshly registered cleanup obligation was lost")
+	}
+	if closed, outstanding := env.objectReferenceOwnerToken().Status(); closed || outstanding != 1 {
+		t.Fatalf("owner status after first pass = (closed=%v, outstanding=%d), want (false, 1)", closed, outstanding)
+	}
+
+	if err := cell.retryObjectCleanup(); err != nil {
+		t.Fatalf("retry reentrant cleanup obligation: %v", err)
+	}
+	if freshReleaseCount != 1 {
+		t.Fatalf("fresh Release count after second pass = %d, want 1", freshReleaseCount)
+	}
+	if len(cell.pendingObjectCleanup) != 0 || cell.pendingObjectCleanupInFlight != 0 || cell.hasPendingCleanupObligations() {
+		t.Fatalf("cleanup diagnostics after second pass = (queued=%d, in-flight=%d), want zero", len(cell.pendingObjectCleanup), cell.pendingObjectCleanupInFlight)
+	}
+	if closed, outstanding := env.objectReferenceOwnerToken().Status(); closed || outstanding != 0 {
+		t.Fatalf("owner status after second pass = (closed=%v, outstanding=%d), want (false, 0)", closed, outstanding)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("close test Environment: %v", err)
+	}
+}
