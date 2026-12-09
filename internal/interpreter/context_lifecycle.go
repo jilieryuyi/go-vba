@@ -152,26 +152,23 @@ func (c *EvaluationContext) retainPendingCloneCleanup(cleanup *runtime.PendingOb
 	if c == nil || cleanup == nil {
 		return
 	}
-	if c.cloneCleanupTokens == nil {
-		c.cloneCleanupTokens = make(map[*runtime.PendingObjectReferenceCleanup]*CleanupDependencyToken)
+	if c.cloneCleanupRetained == nil {
+		c.cloneCleanupRetained = make(map[*runtime.PendingObjectReferenceCleanup]struct{})
 	}
-	// The same retry handle can be handed off through multiple nested rollback
-	// paths. Retain it only once: duplicate queue entries could retry an already
-	// completed handle again in the same Close pass.
-	if _, retained := c.cloneCleanupTokens[cleanup]; retained {
+	// Keep one in-flight marker across detached batches so reentrant handoffs
+	// cannot enqueue the same retry handle twice.
+	if _, retained := c.cloneCleanupRetained[cleanup]; retained {
 		return
 	}
 	if c.cleanupDependencies == nil {
 		c.cleanupDependencies = NewCleanupDependencyRegistry()
 	}
-	if token, err := c.cleanupDependencies.Register(cleanupOwnerCloneRollback); err == nil {
-		c.cloneCleanupTokens[cleanup] = token
-	} else {
-		// Keep a nil-valued map entry as a deduplication marker. The cleanup
-		// handle remains queued even if dependency diagnostics cannot register it.
-		c.cloneCleanupTokens[cleanup] = nil
+	var token *CleanupDependencyToken
+	if registered, err := c.cleanupDependencies.Register(cleanupOwnerCloneRollback); err == nil {
+		token = registered
 	}
-	c.pendingCloneCleanup = append(c.pendingCloneCleanup, cleanup)
+	c.cloneCleanupRetained[cleanup] = struct{}{}
+	c.pendingCloneCleanup = append(c.pendingCloneCleanup, trackedCloneCleanup{cleanup: cleanup, token: token})
 }
 
 func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) {
@@ -734,19 +731,22 @@ func (c *EvaluationContext) Close() error {
 	// every acquired reference has been released successfully.
 	pendingCloneCleanup := c.pendingCloneCleanup
 	c.pendingCloneCleanup = nil
-	remainingClones, cleanupErr := drainContextCleanupBatch(pendingCloneCleanup, func(cleanup *runtime.PendingObjectReferenceCleanup) error {
-		if cleanup == nil {
+	remainingClones, cleanupErr := drainContextCleanupBatch(pendingCloneCleanup, func(entry trackedCloneCleanup) error {
+		if entry.cleanup == nil {
+			if entry.token != nil {
+				entry.token.Complete()
+			}
 			return nil
 		}
-		if err := cleanup.Retry(); err != nil {
+		if err := entry.cleanup.Retry(); err != nil {
 			return fmt.Errorf("retry failed clone transaction cleanup: %w", err)
 		}
-		if token := c.cloneCleanupTokens[cleanup]; token != nil {
-			token.Complete()
+		if entry.token != nil {
+			entry.token.Complete()
 		}
-		// Delete the deduplication marker even when dependency registration
-		// failed and the retained handle has a nil token.
-		delete(c.cloneCleanupTokens, cleanup)
+		// Clear the deduplication marker only after successful release. Failed
+		// entries retain both the exact retry handle and its original token.
+		delete(c.cloneCleanupRetained, entry.cleanup)
 		return nil
 	})
 	c.pendingCloneCleanup = prependContextCleanupRetries(remainingClones, c.pendingCloneCleanup)
