@@ -1373,8 +1373,10 @@ func CloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerTok
 
 func cloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerToken) (cloned Variant, resultErr error) {
 	tx := &objectReferenceTransaction{}
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			rollbackErr := tx.rollback()
 			if rollbackErr != nil {
 				if cause, ok := recovered.(error); ok {
@@ -1387,9 +1389,12 @@ func cloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerTok
 	}()
 	cloned, resultErr = cloneOwnedObjectReferences(value, tx, owner)
 	if resultErr != nil {
-		return Variant{}, errors.Join(resultErr, tx.rollback())
+		rollbackErr := tx.rollback()
+		completed = true
+		return Variant{}, errors.Join(resultErr, rollbackErr)
 	}
 	tx.acquired = nil
+	completed = true
 	return cloned, nil
 }
 
