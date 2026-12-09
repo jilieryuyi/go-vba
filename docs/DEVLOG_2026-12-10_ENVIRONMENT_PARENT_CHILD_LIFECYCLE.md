@@ -30,3 +30,18 @@ Follow-up tests added in commit `d986879125429f5f56a5a52c7f560a34f88b3c61`:
 - `TestEnvironmentGrandparentWaitsForNestedChildTeardown` checks a three-level Environment hierarchy. Neither ancestor may complete while a descendant remains live; leaf-to-root teardown then completes successfully.
 
 These are deterministic failure/retry and hierarchy tests; they do not introduce production behavior changes. Local execution remains unavailable in this workflow, so test results are not claimed until CI provides usable job output.
+
+
+## Cleanup token identity across child retries
+
+Added `TestEnvironmentChildLValueCleanupKeepsTokenIdentityAcrossRetry` in commit `a13be183c2c13c7a2450ae2a8bd03a1aaa991336`.
+
+The test registers a child Environment l-value snapshot in an explicit `CleanupDependencyRegistry`, captures the acquisition-time token pointer and ID, then injects a one-shot Release failure. It verifies:
+
+- The child retains the exact same token pointer and ID after failed Close.
+- The token remains owned by `cleanupOwnerEnvironmentLValue` and the registry reports exactly one pending obligation.
+- Registry validation succeeds both before and after the failed cleanup attempt.
+- The parent remains blocked while the child token is pending.
+- Successful retry completes that same token, empties the child queue, and permits parent teardown.
+
+This is a test-only hardening change; no production code was modified. Local Go tests were not run, and CI must be checked for actionable diagnostics before claiming verification.
