@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 
@@ -154,6 +155,62 @@ func TestConcurrentClassRegistrationPublishesExactlyOneDefinition(t *testing.T) 
 	}
 	if len(ctx.classes) != 1 || len(ctx.classesByIdentity) != 1 {
 		t.Fatalf("registry sizes after concurrent registration: names=%d identities=%d; want 1 each", len(ctx.classes), len(ctx.classesByIdentity))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
+
+
+func TestConcurrentClassRegistrationWithIdentityDoesNotMutateContextIdentity(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	const workers = 16
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	var failures []error
+	var failureMu sync.Mutex
+
+	for i := 0; i < workers; i++ {
+		i := i
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			<-start
+			identity := fmt.Sprintf("Project-%02d", i)
+			name := fmt.Sprintf("IdentityClass%02d", i)
+			err := ctx.RegisterClassModuleWithIdentity(identity, &ast.Module{
+				Name: name,
+				Kind: ast.ClassModule,
+			})
+			if err != nil {
+				failureMu.Lock()
+				failures = append(failures, err)
+				failureMu.Unlock()
+			}
+		}()
+	}
+	close(start)
+	group.Wait()
+
+	if len(failures) != 0 {
+		t.Fatalf("identity-qualified registrations failed: %v", failures)
+	}
+	if ctx.projectIdentity != "" {
+		t.Fatalf("context project identity mutated by scoped registrations: %q", ctx.projectIdentity)
+	}
+	if len(ctx.classes) != workers || len(ctx.classesByIdentity) != workers {
+		t.Fatalf("registry sizes: names=%d identities=%d, want %d each", len(ctx.classes), len(ctx.classesByIdentity), workers)
+	}
+	for i := 0; i < workers; i++ {
+		identity := fmt.Sprintf("Project-%02d", i)
+		name := fmt.Sprintf("IdentityClass%02d", i)
+		definition := ctx.classes[normalizeIdentifier(name)]
+		if definition == nil || definition.projectIdentity != identity {
+			t.Errorf("class %s owner identity = %v, want %q", name, definition, identity)
+		}
+		if _, ok := ctx.ClassDefinitionByIdentity(identity, name); !ok {
+			t.Errorf("identity lookup failed for %s.%s", identity, name)
+		}
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
