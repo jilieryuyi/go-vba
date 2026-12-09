@@ -9,35 +9,25 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
-func TestEvaluationContextCloseRetainsInstanceSpawnedByClassTerminate(t *testing.T) {
+func TestEvaluationContextCloseRejectsInstanceCreationDuringClassTerminate(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	var spawned runtime.Variant
-	spawnCalls, spawnedTerminateCalls := 0, 0
+	var creationErr error
+	spawnCalls := 0
 
-	if err := ctx.RegisterBuiltinFunction("SpawnClassDuringTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+	if err := ctx.RegisterBuiltinFunction("TrySpawnClassDuringTerminate", func([]runtime.Variant) (runtime.Variant, error) {
 		spawnCalls++
-		value, err := ctx.Evaluate(parseExpressionForContext("New LateCloseInstance"))
-		if err != nil {
-			return runtime.Empty(), err
-		}
-		spawned = value
-		return runtime.Empty(), nil
+		_, creationErr = ctx.Evaluate(parseExpressionForContext("New LateCloseInstance"))
+		return runtime.Empty(), creationErr
 	}); err != nil {
 		t.Fatalf("register spawn callback: %v", err)
-	}
-	if err := ctx.RegisterBuiltinFunction("RecordLateTerminate", func([]runtime.Variant) (runtime.Variant, error) {
-		spawnedTerminateCalls++
-		return runtime.Empty(), nil
-	}); err != nil {
-		t.Fatalf("register late terminator: %v", err)
 	}
 
 	for _, item := range []struct {
 		name string
 		body string
 	}{
-		{name: "SpawnerClass", body: "SpawnClassDuringTerminate()"},
-		{name: "LateCloseInstance", body: "RecordLateTerminate()"},
+		{name: "SpawnerClass", body: "TrySpawnClassDuringTerminate()"},
+		{name: "LateCloseInstance", body: ""},
 	} {
 		if err := ctx.RegisterClassModule(&ast.Module{
 			Name: item.name,
@@ -59,43 +49,33 @@ func TestEvaluationContextCloseRetainsInstanceSpawnedByClassTerminate(t *testing
 	}
 
 	firstErr := ctx.Close()
-	if !errors.Is(firstErr, ErrClassInstanceCleanupPending) {
-		t.Fatalf("first Close error = %v, want ErrClassInstanceCleanupPending", firstErr)
+	if !errors.Is(firstErr, ErrEvaluationContextClosed) {
+		t.Fatalf("first Close error = %v, want ErrEvaluationContextClosed from rejected construction", firstErr)
+	}
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first Close error = %v, want ErrClassTerminateFailed", firstErr)
 	}
 	if spawnCalls != 1 {
 		t.Fatalf("spawn callback calls = %d, want 1", spawnCalls)
 	}
-	if spawned.Kind() == runtime.EmptyKind {
-		t.Fatal("Class_Terminate did not publish the spawned instance")
+	if !errors.Is(creationErr, ErrEvaluationContextClosed) {
+		t.Fatalf("construction during Close error = %v, want ErrEvaluationContextClosed", creationErr)
 	}
-	if got := ctx.classInstanceCount(); got != 1 {
-		t.Fatalf("registered instances after first Close = %d, want newly spawned instance only", got)
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after rejected construction = %d, want 0", got)
 	}
 	if ctx.closed {
-		t.Fatal("context closed while Class_Terminate-spawned instance remained registered")
-	}
-	spawnedObject, err := spawned.Object()
-	if err != nil {
-		t.Fatalf("read spawned instance: %v", err)
-	}
-	if spawnedObject.(*classInstance).isDisposed() {
-		t.Fatal("new instance was unexpectedly disposed during the original snapshot pass")
+		t.Fatal("context closed despite preserving the Class_Terminate diagnostic")
 	}
 
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("second Close did not dispose spawned instance: %v", err)
-	}
-	if !spawnedObject.(*classInstance).isDisposed() {
-		t.Fatal("spawned instance was not disposed by the fresh Close snapshot")
-	}
-	if spawnedTerminateCalls != 1 {
-		t.Fatalf("spawned Class_Terminate calls = %d, want exactly one", spawnedTerminateCalls)
-	}
-	if got := ctx.classInstanceCount(); got != 0 {
-		t.Fatalf("registered instances after retry = %d, want 0", got)
+		t.Fatalf("retry Close after one-shot Class_Terminate rejection: %v", err)
 	}
 	if !ctx.closed {
-		t.Fatal("context did not close after spawned instance cleanup")
+		t.Fatal("context did not close after retry")
+	}
+	if spawnCalls != 1 {
+		t.Fatalf("Class_Terminate replayed on retry: spawn calls=%d", spawnCalls)
 	}
 	if err := ctx.ReleaseObject(spawner); err != nil {
 		t.Fatalf("release disposed spawner: %v", err)
