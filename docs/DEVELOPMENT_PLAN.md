@@ -1,3 +1,12 @@
+## 2026-12-09 — Partial ByRef recovery batch panic
+
+- [x] Cover panic in the middle of a multi-task recovery pass.
+- [x] Ensure earlier successful tasks are removed and never replayed.
+- [x] Ensure the active panicking task is retained as Failed.
+- [x] Ensure later unattempted tasks remain Pending and preserve queue order.
+- [x] Verify a later pass can finish retained tasks without replaying completed work.
+- [ ] Run focused regression, `go test ./...`, `go test -race ./...`, and Go 1.23 Linux/Windows CI.
+
 ## 2026-12-09 — Concurrent ByRef recovery/disposal guard
 
 - [x] Block a Host ByRef restore callback while a recovery pass is active.
