@@ -905,13 +905,20 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 	}
 	sortAutomationOwnedReferenceCells(cells)
 
+	// Reserve the complete batch's sequence range before invoking any
+	// provider Clone callback. A multi-cell batch is one admission operation:
+	// another Stage/StageBatch admitted while its first Clone is blocked must
+	// not interleave cleanup order between two members of this batch.
+	sequences := make(map[*AutomationOwnedReferenceCell]uint64, len(cells))
+	tx.mu.Lock()
+	for _, cell := range cells {
+		sequences[cell] = tx.reservePendingOrderLocked()
+	}
+	tx.mu.Unlock()
+
 	next := make(map[*AutomationOwnedReferenceCell]*AutomationOwnedValue, len(cells))
 	for _, cell := range cells {
-		// Sequence reservation precedes provider Clone. This makes the
-		// transaction's LIFO order independent of concurrent callback latency.
-		tx.mu.Lock()
-		sequence := tx.reservePendingOrderLocked()
-		tx.mu.Unlock()
+		sequence := sequences[cell]
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			var cloneErr *AutomationCloneError
