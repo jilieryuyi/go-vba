@@ -328,3 +328,31 @@ func TestContextRetainsFailedSubscriptionRollbackForCloseRetry(t *testing.T) {
 		t.Fatal("partially registered callback remained attached after Close")
 	}
 }
+
+func TestExplicitEventUnsubscribeIsNotRepeatedByContextClose(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	unsubscribe()
+	unsubscribe()
+	source.mu.Lock()
+	callsBeforeClose := source.unsubscribeCalls
+	source.mu.Unlock()
+	if callsBeforeClose != 1 {
+		t.Fatalf("explicit unsubscribe calls = %d, want 1", callsBeforeClose)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	source.mu.Lock()
+	callsAfterClose := source.unsubscribeCalls
+	source.mu.Unlock()
+	if callsAfterClose != 1 {
+		t.Fatalf("unsubscribe calls after Close = %d, want 1", callsAfterClose)
+	}
+}
