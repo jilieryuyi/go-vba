@@ -98,6 +98,49 @@ func TestEvaluationContextPreservesTransactionCleanupErrorsAfterSuccessfulRetry(
 	}
 }
 
+func TestEvaluationContextRecordsEachFailedTransactionCleanupAttempt(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	firstFailure := errors.New("adapter still closing transaction handle")
+	secondFailure := errors.New("adapter transaction handle close timed out")
+	calls := 0
+
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		calls++
+		switch calls {
+		case 1:
+			return firstFailure
+		case 2:
+			return secondFailure
+		default:
+			return nil
+		}
+	}); err != nil {
+		t.Fatalf("retain cleanup: %v", err)
+	}
+
+	if err := ctx.Close(); !errors.Is(err, firstFailure) {
+		t.Fatalf("first Close = %v, want first failure", err)
+	}
+	if err := ctx.Close(); !errors.Is(err, secondFailure) {
+		t.Fatalf("second Close = %v, want second failure", err)
+	}
+	history := ctx.HostTransactionCleanupErrors()
+	if len(history) != 2 || !errors.Is(history[0], firstFailure) || !errors.Is(history[1], secondFailure) {
+		t.Fatalf("history after two failed attempts = %#v, want both failures in order", history)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("third Close should complete cleanup: %v", err)
+	}
+	if calls != 3 || !ctx.closed {
+		t.Fatalf("cleanup calls/closed = %d/%v, want 3/true", calls, ctx.closed)
+	}
+	history = ctx.HostTransactionCleanupErrors()
+	if len(history) != 2 || !errors.Is(history[0], firstFailure) || !errors.Is(history[1], secondFailure) {
+		t.Fatalf("successful retry changed failure history: %#v", history)
+	}
+}
+
 func TestEvaluationContextRetriesHostByRefRecoveryAcrossRegisteredInstances(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	first := &classInstance{}
