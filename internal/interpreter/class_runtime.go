@@ -3818,9 +3818,32 @@ func (o *classInstance) retryTemporaryArgumentCleanup() error {
 	}
 	o.pendingArgumentMu.Lock()
 	// Older failed entries retain priority over entries enqueued while the
-	// detached batch was being processed. Preserve both sets without aliases.
+	// detached batch was being processed. Merge by identity so a reentrant
+	// enqueue of the same cell cannot create duplicate cleanup obligations.
 	if len(remaining) != 0 {
-		o.pendingArgumentCells = append(remaining, o.pendingArgumentCells...)
+		merged := make([]*variable, 0, len(remaining)+len(o.pendingArgumentCells))
+		seen := make(map[*variable]struct{}, len(merged))
+		for _, cell := range remaining {
+			if cell == nil {
+				continue
+			}
+			if _, exists := seen[cell]; exists {
+				continue
+			}
+			seen[cell] = struct{}{}
+			merged = append(merged, cell)
+		}
+		for _, cell := range o.pendingArgumentCells {
+			if cell == nil {
+				continue
+			}
+			if _, exists := seen[cell]; exists {
+				continue
+			}
+			seen[cell] = struct{}{}
+			merged = append(merged, cell)
+		}
+		o.pendingArgumentCells = merged
 	}
 	o.pendingArgumentMu.Unlock()
 	return result
