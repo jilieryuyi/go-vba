@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -3225,14 +3226,16 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	if err := o.retryTemporaryArgumentCleanup(); err != nil {
 		cleanupErr = errors.Join(cleanupErr, err)
 	}
-	if o.fields != nil {
-		if err := o.fields.Close(); err != nil {
-			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release fields of %s: %w", o.class.module.Name, err))
-		} else {
-			o.fields = nil
-		}
+	// Procedure Static scopes are children of the instance field scope.
+	// Tear them down first so the parent does not report pending children and
+	// require an otherwise unnecessary second disposal pass.
+	staticKeys := make([]string, 0, len(o.staticLocals))
+	for key := range o.staticLocals {
+		staticKeys = append(staticKeys, key)
 	}
-	for key, environment := range o.staticLocals {
+	sort.Sort(sort.Reverse(sort.StringSlice(staticKeys)))
+	for _, key := range staticKeys {
+		environment := o.staticLocals[key]
 		if environment == nil {
 			delete(o.staticLocals, key)
 			continue
@@ -3242,6 +3245,13 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 			continue
 		}
 		delete(o.staticLocals, key)
+	}
+	if o.fields != nil {
+		if err := o.fields.Close(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("release fields of %s: %w", o.class.module.Name, err))
+		} else {
+			o.fields = nil
+		}
 	}
 	if len(o.staticLocals) == 0 {
 		o.staticLocals = nil
