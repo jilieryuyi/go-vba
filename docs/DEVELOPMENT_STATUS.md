@@ -1,3 +1,11 @@
+## 2026-12-10 — External Interface View ownership forwarding
+
+- `externalInterfaceView` now implements `runtime.ObjectReferenceOwner`. When the wrapped Host object implements the ownership contract, the projected interface retains/releases the Host's original lease instead of becoming an untracked wrapper.
+- For borrowed Host objects without an ownership contract, the view returns a no-op lease to preserve the existing borrowed-reference behavior; it does not claim to manufacture Host ownership.
+- Added tests for retain/release forwarding and backward compatibility with borrowed Host objects.
+- This is distinct from the remaining Context ownership policy: an object tied to a closed `EvaluationContext` is not made independently executable by this wrapper lease.
+- No local Go test result is claimed. CI results must be checked for actual job steps/logs; previous runs frequently returned empty step metadata.
+
 ## 2026-12-10 — Class Interface View object-reference ownership
 
 - `classInterfaceView` now implements `runtime.ObjectReferenceOwner` by delegating `RetainObjectReference` to its concrete `classInstance`. The interface wrapper is a static-type projection, not a separately owned VBA object.
