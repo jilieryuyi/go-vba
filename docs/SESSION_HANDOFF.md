@@ -3711,3 +3711,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - No runtime behavior change in this batch; it strengthens regression coverage for the token-loss fallback and detached-batch ownership invariants.
 - Validation: tests have not been executed locally. Awaiting GitHub Actions; do not infer a pass from successful file commits.
 - Next: exercise repeated failures across several Close attempts and verify that each callback is attempted until success exactly once per pass, with dependency phases remaining blocked until the final prerequisite is discharged.
+
+
+## P19 — Multi-round tokenless cleanup convergence (2026-12-09)
+
+- Added `TestEvaluationContextCloseConvergesAcrossMultipleTokenlessFailureRounds`.
+- With Token registration deliberately exhausted, Host Lease fails on the first two Close passes, Enumerator fails on the first pass, and the rejected Transaction cleanup succeeds immediately. The test verifies both failing callbacks are retried on later passes, successful work is not repeated, phase blockers remain visible, and the context closes only after all external cleanup succeeds.
+- Test commit: `16148549645beb6fad0d67654a475ba35db14172`; assertion correction: `47f1d974315ec1d487c32589b3f6ce4aa1ac3174`.
+- Runtime behavior unchanged; this adds a deterministic multi-round recovery regression around queue-backed ownership when diagnostic tokens cannot be created.
+- Validation has not run; no test pass is claimed.
