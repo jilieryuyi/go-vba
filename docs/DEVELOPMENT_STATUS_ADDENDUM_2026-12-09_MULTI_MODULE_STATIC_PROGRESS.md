@@ -61,3 +61,11 @@ Date: 2026-12-09
 - Added `TestEvaluationContextCleanupDiagnosticsExposesDependencyRegistryInvariantFailure`, which deliberately corrupts the owner index and verifies the context-level diagnostics surface the invariant sentinel while preserving the token-ledger snapshot.
 - Commits: `97cd37eb5e631456cb55edc0fef1e6b6b1bf38cf`, `be8e2a133ae01d5b7ed2b734b0f922cb2bca6638`.
 - The validation field is nil for a healthy or absent registry. Validation is read-only and does not attempt automatic repair.
+
+## Follow-up — stricter dependency ID watermark validation
+
+- Context cleanup diagnostics now expose `DependencyInvariantError`, populated from the registry's read-only `Validate()` result. Callers can inspect integrity drift without reaching into private registry fields.
+- Tightened the ID watermark invariant: `exhausted` must be true if and only if `nextID` has reached `math.MaxUint64`. This detects both premature exhaustion and a missing sticky exhaustion flag that could otherwise permit ID wraparound.
+- Added context-level diagnostic coverage and tests for both inconsistent watermark states.
+- Commits: `84641f5aa8bb69df4bcc09d9a0ab116f33a786d7`, `1c2b4baf8421a347579f6115cfaaf220b26a15eb`.
+- Latest Actions run `48272642811` reports both jobs failed but provides neither step metadata nor downloadable logs (`logs_url: null`). No test result can be verified from that run.
