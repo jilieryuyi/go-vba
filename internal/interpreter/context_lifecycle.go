@@ -146,9 +146,13 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		}
 		return err
 	}
-	token.Complete()
+	// Complete and detach the Environment's token under the same mutex used
+	// by ensureEnvironmentCleanupToken. Otherwise another Context can observe
+	// the completed token in the interval between Complete and pointer reset,
+	// mistake it for a live obligation, and fail with an owner mismatch.
 	environment.cleanupTokenMu.Lock()
 	if environment.contextCleanupToken == token {
+		token.Complete()
 		environment.contextCleanupToken = nil
 		environment.contextCleanupRegistry = nil
 	}
