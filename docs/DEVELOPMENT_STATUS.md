@@ -20260,3 +20260,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Follow-up correction: the receiving owner token tracks both the old failed-release lease and the newly committed replacement lease before Close, so the expected pre-Close outstanding count is **2**, not 1. The test asserts both are drained after Close.
 - Corrected test commit: `f2bb9558`.
+
+## 2026-12-10 — reentrant cleanup registration regression
+
+- Added `TestVariableCleanupPreservesReentrantObligationsAfterDetachedBatch`.
+- A synthetic Host object Release callback registers a second owned Variant cleanup obligation while the first batch is detached.
+- The test verifies the newly registered obligation is not drained prematurely or overwritten by the older batch, remains visible in queue/in-flight diagnostics, retains exactly one owner-token lease, and is released exactly once by the next retry.
+- Test commit: `543e9bda`. CI status pending.
