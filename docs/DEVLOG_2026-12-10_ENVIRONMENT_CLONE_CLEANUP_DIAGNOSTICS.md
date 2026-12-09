@@ -76,3 +76,10 @@ Commit: `25dea4db7b409da0e1467d1d5f26ee046f5c26e4`. The test is committed but ha
 Added `TestPendingObjectReferenceCleanupRetryPanicPreservesUDTFieldProgress`. The test builds a typed UDT with deterministic field names, an Array nested in one field, and five independently leased references. The last field returns a partial lease plus a retain error; rollback then fails for every acquired reference. During retry, descending UDT field traversal and reverse Array element traversal release several references before a middle leaf panics. A subsequent retry must complete without invoking Host Close again for any leaf already released before the panic.
 
 This covers the combined UDT/Array ownership graph and exercises the ordering contract implemented by ascending-name UDT acquisition and descending-name teardown. Commit: `5f710a06a855bf6dfbc30ecb5a09cc43d287e4f8`. No local test result is claimed.
+
+
+## Retain callback panic preserves rollback cleanup
+
+Added `TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup`. The fixture first acquires an owned object-reference lease, then invokes a second owner's `RetainObjectReference` callback which panics. The first lease's rollback Release is injected to fail once. The test asserts that the original retain panic remains observable as an error, `errors.As` can still find the `PendingObjectReferenceCleanup` joined from rollback, the pending handle remains retryable, and the next Retry releases the lease exactly once successfully.
+
+This verifies the panic boundary around clone acquisition and the rollback handoff when cleanup itself cannot finish. Commit: `323b413a9a52e1b3bb1c8701242d9b7a03062794`. No local test result is claimed.
