@@ -1,3 +1,11 @@
+## 2026-12-10 — Owner-aware Variant clone boundary traced (O1 follow-up)
+
+- Traced `internal/runtime/variant.go`: `ObjectReferenceOwner` currently accepts no owner identity; `CloneOwnedObjectReferences` invokes the unqualified `RetainObjectReference` for every owned object leaf; the resulting lease is stored on the Variant leaf and later released by `CloseOwnedObjectReferences`.
+- Confirmed `Variant.Clone` intentionally clears owned-reference lease metadata, while `CloneOwnedObjectReferences` is the explicit owned clone path. The new owner identity must therefore enter the recursive owned-clone transaction, not ordinary shallow Variant.Clone.
+- Added `docs/OWNER_AWARE_VARIANT_CLONE_DESIGN_2026-12-10.md`, defining a backward-compatible optional owner-aware capability, owner-aware clone entry point, migration families, owner token lifecycle, and regression gates.
+- No runtime code was changed: the owner identity must be supplied by each actual storage/cleanup owner; guessing it at the Class instance would misattribute references.
+- Next: implement the owner-token primitive and a focused owner-aware leaf-clone transaction test in `internal/runtime`, preserving the legacy path; then migrate one Environment storage path end-to-end before broad call-site migration.
+
 ## 2026-12-10 — Class ownership edge inventory (O1)
 
 - Traced the current ownership edges across Context registry, generic Variant clone leases, interface projections, referenced Class construction, cross-project calls, and Context.Close disposal.
