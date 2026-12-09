@@ -40,3 +40,41 @@ func TestEnvironmentRejectsChildCreationAfterFailedParentClose(t *testing.T) {
 		t.Fatalf("parent retry state: complete=%v Release attempts=%d, want true and 2", parent.closeComplete.Load(), state.attempts)
 	}
 }
+
+
+// The legacy constructor cannot return an error. It must therefore return an
+// inert scope whose public lifecycle operations preserve the admission error.
+func TestLegacyChildConstructorReturnsInertScopeAfterFailedParentClose(t *testing.T) {
+	parent := NewEnvironment()
+	state := &parentChildReleaseState{failures: 1}
+	if err := parent.Declare("owned", runtime.ObjectValue(&parentChildReleaseObject{state: state}), false); err != nil {
+		t.Fatalf("declare parent-owned object: %v", err)
+	}
+	if err := parent.Close(); err == nil {
+		t.Fatal("first parent Close should retain the transient Release failure")
+	}
+
+	before := len(parent.children)
+	child := NewChildEnvironment(parent)
+	if child == nil {
+		t.Fatal("legacy child constructor returned nil")
+	}
+	if err := child.Declare("must-not-exist", runtime.Empty(), false); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("Declare on rejected legacy child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if err := child.Close(); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("Close on rejected legacy child = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if got := len(parent.children); got != before {
+		t.Fatalf("parent child registry changed from %d to %d after rejected legacy construction", before, got)
+	}
+	if state.attempts != 1 {
+		t.Fatalf("parent-owned Host Release attempts = %d, want 1 (child must not retry parent cleanup)", state.attempts)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("retry parent Close: %v", err)
+	}
+	if state.attempts != 2 || !parent.closeComplete.Load() {
+		t.Fatalf("parent retry state: attempts=%d complete=%v, want 2/true", state.attempts, parent.closeComplete.Load())
+	}
+}
