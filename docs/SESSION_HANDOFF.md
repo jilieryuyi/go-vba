@@ -1,3 +1,10 @@
+## 2026-12-09 — Matching transaction-domain integration and acquire-panic cleanup
+
+- Added `TestHostClassByRefArraySharesMatchingLeaseAndVersionedDomain`: two distinct wrappers share one ByRef storage identity and one declared transaction domain; the class invocation must acquire/release one lease, perform one versioned CAS, avoid legacy Read/Write, and publish resized bounds and element changes.
+- Class-member lease acquisition now mirrors the Host Procedure panic boundary: if a later lease acquisition panics after earlier leases were acquired, the helper's retry cleanup closure is retained in EvaluationContext before the panic propagates.
+- Follow-up fix commits: `949240d2`, `665db4c0`, `1bfa8383`.
+- Local test execution remains blocked: Go 1.23.2 is installed, but GitHub cannot be resolved from the container, so the repository cannot be cloned. CI results are required before claiming the new regression tests pass.
+
 ## 2026-12-09 — Class-member Host ByRef lease/transaction-domain parity
 
 - Class-member Host ByRef invocation now acquires the same per-location `ArgumentReferenceLease` capability used by ordinary Host Procedure calls, covering metadata snapshot, value snapshot, VBA execution, write-back/rollback, and cleanup.
