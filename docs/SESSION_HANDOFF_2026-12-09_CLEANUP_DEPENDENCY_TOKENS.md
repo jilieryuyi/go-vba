@@ -200,3 +200,14 @@ CleanupDiagnostics now traverses the immutable lexical parent chain of every dir
 Commits: `17afe44` (parent inventory), `31bf2ea` (parent-chain regression test). No push Actions run are associated with the latest commit in the current GitHub response. No local Go test/gofmt/race/vet execution is available; implementation remains unverified.
 
 Next: trace the actual teardown/reset code for active and root Variables plus module Static/Variables slots, then add lifecycle tests proving that a failed Environment.Close retains the correct slot and a successful retry removes it without dropping other aliases.
+
+
+### Deterministic Context Static inventory — 2026-12-10
+
+The Context-level `staticLocals` map is now copied into a temporary slot slice and sorted before diagnostics are emitted. Ordering is by procedure name, then `ast.ProcedureKind`; a nil procedure declaration is placed after named procedures. This removes map-iteration nondeterminism, including collisions between Property Get/Let/Set declarations that share a name.
+
+`TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically` intentionally registers tokens in an order different from declaration-kind order, then checks 20 snapshots against the expected Token ID order (Sub, Property Get, Property Let, nil declaration).
+
+Commits: `4c2e0c0` (deterministic sort), `db45828` (ordering test), `bdeb359` and `3260cb0` (test corrections), `82a23ef` (imports).
+
+Validation: source was reviewed through GitHub file reads, but no local Go toolchain is available in this workflow. No successful Go test result is claimed. Latest Actions status must be checked against the current HEAD before treating CI as evidence.
