@@ -36,3 +36,12 @@ Regression coverage combines:
 Implementation/test commits: ca8144433632cd84d91eb830064c6684ee840951, ca38915ebab5bce63e0c036568e4865d5e3f32c3, e63cbfdc50e00aeefadc6c318fd8f8fefd87f483.
 
 Validation remains pending: the GitHub Actions jobs have repeatedly terminated with runner_id=0 and no steps, so no Go test, race, vet, or Windows Automation result is claimed.
+
+
+## Follow-up: mixed independent Environment failures
+
+The mixed-failure regression fixture now defines its own shared-state Automation object instead of depending on an unavailable fixture type. It exercises independent owned field and Static Environments in one class instance: one Static release returns an ordinary error, a sibling Static release succeeds, and field release panics. The assertions verify both error causes and Environment-specific diagnostic context, retention of failed Environments, no second release of successful siblings, and successful instance unregister after retry.
+
+Regression test commit: f2581e282cac13e783f63f8765a19454efbc6317.
+
+The current CI run still reports runner_id=0 with no steps for both Linux and Windows jobs. Compilation and test execution therefore remain unverified; do not interpret the Actions failure as a code-level test failure or as a passing test result.
