@@ -1310,14 +1310,14 @@ func TestClassInterfaceViewRetainsConcreteInstanceForOwnedVariantClones(t *testi
 	longType := &ast.TypeReference{Name: "Long"}
 	contract := &ast.Module{
 		Name: "ILeaseReader", Kind: ast.ClassModule,
-		Declarations: []ast.Declaration{{
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Read",
 			ReturnType: longType,
 		}},
 	}
 	implementation := &ast.Module{
 		Name: "LeaseReader", Kind: ast.ClassModule, Implements: []string{"ILeaseReader"},
-		Declarations: []ast.Declaration{{
+		Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
 			Access: ast.PrivateAccess, Kind: ast.FunctionProcedure, Name: "_ILeaseReader_Read",
 			ReturnType: longType,
 			Body: parseStatementsForContext("_ILeaseReader_Read = 23"),
