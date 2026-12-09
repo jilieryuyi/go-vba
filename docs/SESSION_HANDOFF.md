@@ -4818,3 +4818,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `62983069`, `2da16522`, `b0617cfe`; devlog: `e0af28cd`.
 - No local Go test/race/vet/gofmt result is claimed. Latest CI for `b0617cfe` was queued when checked; earlier jobs had failed without step details sufficient to diagnose.
 - Follow-up: retrieve actionable CI logs and continue WithEvents/reference-lease/Context.Close disposal audit. Review Host invocation panic recovery separately, preserving all existing early returns.
+
+
+## 2026-12-10 — WithEvents callback panic(nil) containment
+
+- Found two remaining event callback boundaries in `events.go` using `recover() != nil`: external Host event callbacks and internal VBA event handlers. Both now use completion flags and convert panic(nil) to ordinary callback errors.
+- The temporary previous-source hold release during WithEvents replacement now uses a completion flag; panic(nil) is retained as pending object cleanup on the field variable instead of being treated as successful release.
+- Added `with_events_panic_nil_test.go`: external callback and VBA event handler panic(nil) containment, plus preservation of ordinary returned errors.
+- Commits: `4df3b323`, `d58e5c07`, `e5b4edea`; devlog: `f4f1b039`.
+- No local Go test/race/vet/gofmt result is claimed.
+- Follow-up: add an integration regression for a previous WithEvents source hold whose owned-reference close panics(nil); continue Context.Close dependency audit and search remaining interpreter callback recover boundaries.
