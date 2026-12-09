@@ -145,3 +145,67 @@ func TestEnvironmentGrandparentWaitsForNestedChildTeardown(t *testing.T) {
 		t.Fatal("nested Environment hierarchy did not fully close")
 	}
 }
+
+
+func TestEnvironmentChildLValueCleanupKeepsTokenIdentityAcrossRetry(t *testing.T) {
+	parent := NewEnvironment()
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child Environment: %v", err)
+	}
+	registry := NewCleanupDependencyRegistry()
+	state := &lvalueCleanupRetryState{failNext: 1, label: "child-lvalue"}
+	value := runtime.ObjectValue(&lvalueCleanupRetryObject{state: state})
+	if err := child.retainLValueSnapshots([]runtime.Variant{value}, registry); err != nil {
+		t.Fatalf("retain child l-value snapshot: %v", err)
+	}
+	if len(child.lvalueCleanup) != 1 || child.lvalueCleanup[0].token == nil {
+		t.Fatalf("child l-value cleanup records = %d, want one record with token", len(child.lvalueCleanup))
+	}
+	token := child.lvalueCleanup[0].token
+	tokenID := token.ID()
+	if tokenID == 0 || token.Owner() != cleanupOwnerEnvironmentLValue {
+		t.Fatalf("initial token identity/owner = %d/%q, want nonzero/%q", tokenID, token.Owner(), cleanupOwnerEnvironmentLValue)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant before child Close: %v", err)
+	}
+
+	if err := child.Close(); err == nil {
+		t.Fatal("first child Close should report transient l-value Release failure")
+	}
+	if len(child.lvalueCleanup) != 1 || child.lvalueCleanup[0].token != token {
+		t.Fatal("failed child cleanup did not retain the exact original l-value token")
+	}
+	if child.lvalueCleanup[0].token.ID() != tokenID || token.Owner() != cleanupOwnerEnvironmentLValue {
+		t.Fatalf("token changed across failed Close: ID=%d owner=%q, want ID=%d owner=%q",
+			child.lvalueCleanup[0].token.ID(), token.Owner(), tokenID, cleanupOwnerEnvironmentLValue)
+	}
+	if registry.Pending() != 1 || registry.PendingFor(cleanupOwnerEnvironmentLValue) != 1 {
+		t.Fatalf("registry after failed child Close: pending=%d owner count=%d, want 1/1",
+			registry.Pending(), registry.PendingFor(cleanupOwnerEnvironmentLValue))
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after failed child Close: %v", err)
+	}
+	if err := parent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("parent Close with child token pending = %v, want ErrEnvironmentCleanupPending", err)
+	}
+
+	if err := child.Close(); err != nil {
+		t.Fatalf("retry child Close: %v", err)
+	}
+	if len(child.lvalueCleanup) != 0 || registry.Pending() != 0 || token.Owner() != "" {
+		t.Fatalf("successful retry state: records=%d pending=%d token owner=%q, want 0/0/empty",
+			len(child.lvalueCleanup), registry.Pending(), token.Owner())
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after successful child retry: %v", err)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("parent Close after child token completion: %v", err)
+	}
+	if !child.closeComplete.Load() || !parent.closeComplete.Load() {
+		t.Fatal("child and parent must both complete after token is discharged")
+	}
+}
