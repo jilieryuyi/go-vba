@@ -19835,3 +19835,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `automation_owned_reference_stage_partial_clone_retry_test.go`: verifies provider failure is preserved, the partial reference's first failed Release is retried, the cleanup queue is empty after success, and no staged value is published.
 - Commits: `eeee6a88` (runtime fix), `f90ef742` (regression).
 - GitHub Actions run `48316364676` failed before reporting any job steps; Go compilation and tests remain unverified due to runner startup failure.
+
+
+## 2026-12-09 — Stage partial Clone cleanup panic regression
+
+- Added `automation_owned_reference_stage_partial_clone_panic_retry_test.go` to cover the exceptional cleanup path where a provider returns a partially created owned reference with a Clone error and the immediate rollback Release panics.
+- The test verifies the panic is classified as `ErrAutomationResourceCleanupPanicked`, the original provider error remains discoverable, the clone cleanup scope stays queued, and a later transaction retry successfully releases the reference exactly once more.
+- This complements the ordinary Release-error regression and exercises the existing panic-to-retry behavior through the public Stage entry point.
+- Commits: `66f4c30d` (initial regression), `646efcfb` (fixture correction).
+- The new test source is present on main. No successful Actions run has yet been reported for this commit; execution remains unverified.
