@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -339,6 +340,8 @@ type externalInterfaceCloneState struct {
 	clones int
 	closes int
 	closeFailures int
+	closeEntered chan struct{}
+	closeResume chan struct{}
 }
 
 func (*externalInterfaceCloneFixture) VBATypeName() string { return "CloneHost" }
@@ -351,6 +354,10 @@ func (h *externalInterfaceCloneFixture) CloneAutomationObjectReference() (runtim
 }
 func (h *externalInterfaceCloneFixture) Close() error {
 	h.state.closes++
+	if h.state.closeEntered != nil && h.state.closes == 1 {
+		close(h.state.closeEntered)
+		<-h.state.closeResume
+	}
 	if h.state.closeFailures > 0 {
 		h.state.closeFailures--
 		return errors.New("transient Host clone close failure")
@@ -405,5 +412,45 @@ func TestExternalInterfaceCloneLeaseRetriesFailedClose(t *testing.T) {
 	}
 	if state.closes != 2 {
 		t.Fatalf("Host clone Close attempts after idempotent close = %d, want 2", state.closes)
+	}
+}
+
+
+func TestExternalInterfaceCloneLeaseSerializesConcurrentClose(t *testing.T) {
+	state := &externalInterfaceCloneState{
+		closeEntered: make(chan struct{}),
+		closeResume: make(chan struct{}),
+	}
+	view := &externalInterfaceView{
+		instance: &externalInterfaceCloneFixture{state: state},
+		interfaceName: "ICloneHost",
+	}
+	lease, err := view.RetainObjectReference()
+	if err != nil {
+		t.Fatalf("retain external interface clone: %v", err)
+	}
+	first := make(chan error, 1)
+	second := make(chan error, 1)
+	go func() { first <- lease.Close() }()
+	select {
+	case <-state.closeEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first Close did not enter Host cleanup")
+	}
+	go func() { second <- lease.Close() }()
+	select {
+	case err := <-second:
+		t.Fatalf("concurrent Close returned before first cleanup completed: %v", err)
+	case <-time.After(25 * time.Millisecond):
+	}
+	close(state.closeResume)
+	if err := <-first; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := <-second; err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host clone Close calls = %d, want exactly 1", state.closes)
 	}
 }
