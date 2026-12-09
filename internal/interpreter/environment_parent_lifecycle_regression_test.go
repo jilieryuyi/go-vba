@@ -633,7 +633,7 @@ func TestEnvironmentNestedCleanupFailureBlocksEveryAncestor(t *testing.T) {
 	if !child.closeComplete.Load() || !parent.closeComplete.Load() || !grandparent.closeComplete.Load() {
 		t.Fatal("nested hierarchy did not complete after leaf cleanup retry")
 	}
-	if got := state.attempts; got != 2 {
-		t.Fatalf("leaf Host Release attempts = %d, want 2 (one failure and one success)", got)
+	if got := state.releases; got != 1 {
+		t.Fatalf("leaf Host Release successful releases = %d, want exactly 1 after retry", got)
 	}
 }
