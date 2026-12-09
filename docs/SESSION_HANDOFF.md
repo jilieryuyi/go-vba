@@ -4808,3 +4808,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `aa86e493`, `5e418bcb`, `c4132933`; devlog: `9a53f07c`.
 - No local Go test/race/vet/gofmt result is claimed.
 - Next: audit Class_Terminate, field/environment cleanup, explicit Dispose re-entry, and reference lease state after partial teardown errors.
+
+
+## 2026-12-10 — Class_Terminate panic(nil) and lifecycle formatter boundary
+
+- Fixed `safeLifecyclePanicMessage`: the completion-flag fallback now actually calls `recover()` before returning its fallback diagnostic. Previously a hostile panic payload's `String()` panic could escape this formatter boundary.
+- Added `TestSafeLifecyclePanicMessageContainsStringPanicNil`.
+- Added `TestClassTerminatePanicNilIsReportedOnceAndDoesNotSkipCleanup`: verifies the Class_Terminate panic is reported, instance cleanup and unregister still complete, and repeated ReleaseObject does not rerun Class_Terminate.
+- Commits: `62983069`, `2da16522`, `b0617cfe`; devlog: `e0af28cd`.
+- No local Go test/race/vet/gofmt result is claimed. Latest CI for `b0617cfe` was queued when checked; earlier jobs had failed without step details sufficient to diagnose.
+- Follow-up: retrieve actionable CI logs and continue WithEvents/reference-lease/Context.Close disposal audit. Review Host invocation panic recovery separately, preserving all existing early returns.
