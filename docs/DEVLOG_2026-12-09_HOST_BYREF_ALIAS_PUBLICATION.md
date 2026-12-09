@@ -123,3 +123,22 @@ Extended the Host ByVal boundary regressions with `TestHostProcedureByValObjectC
 
 Commit:
 - `4d2b630af6fbbf0f23ae18c2892d4e95e00bc543` — cover Host ByVal Object slot-copy semantics.
+
+
+
+
+## Host ByVal object-reference activation lifetime
+
+Extended the Host ByVal regressions to cover explicit object-reference ownership, not only object identity and slot isolation.
+
+- `TestHostProcedureByValObjectRetainsAndReleasesFrameLease` verifies a Host-read Object remains a borrowed identity snapshot at the adapter boundary, while the procedure activation acquires one independent `ObjectReferenceOwner` lease and releases it when the frame closes. Rebinding the local ByVal parameter to `Nothing` does not change the Host slot.
+- `TestHostProcedureByValVariantArrayOwnsNestedObjectLease` verifies the same activation-scoped retain/release behavior for an object nested inside a Variant array.
+- Both tests require one Host read and zero Host writes.
+
+This follows the runtime ownership contract: `Variant.Clone` copies language payloads and preserves object identity but intentionally drops ownership leases; the procedure activation's `Environment.Declare` path then calls `CloneOwnedObjectReferences` to acquire independent owned references for the frame. Frame teardown releases those references, including nested array/UDT leaves. No Office-kernel behavior is introduced.
+
+Commits:
+- `a8304c49762bbb513dfa33c415cf2b8baf518115` — verify scalar Host ByVal object lease lifecycle.
+- `e7fdbcc7ca188b44eae578a68a711d82381ecde5` — cover nested Variant-array object lease cleanup.
+
+Verification remains pending: this workflow cannot run Go tests locally. Query GitHub Actions for these commits and inspect job logs; a failed run without runner steps/log artifacts is not evidence of a source-level test failure.
