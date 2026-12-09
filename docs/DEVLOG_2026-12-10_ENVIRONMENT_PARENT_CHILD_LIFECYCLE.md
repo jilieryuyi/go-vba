@@ -192,3 +192,14 @@ The declaration APIs mutate shared `values`/`order` maps or declaration metadata
 - Remaining audit: ownerless external proxies rely on context-level admission checks but do not yet have a universal active-operation lease spanning the gap between `ensureOpen` and a Host callback. Class-instance member proxies additionally hold instance invocation leases. Evaluate a context-wide non-blocking operation lease before changing callback semantics.
 - CI runner startup remains unverified; no test pass is claimed.
 
+
+## 2026-12-10 — EvaluationContext proxy operation leases
+
+- Added a Context operation admission counter protected by `operationMu`. Proxy operations are counted, not serialized, so nested/reentrant Host callbacks remain allowed.
+- Ownerless proxy cell reads, writes, dispatch snapshots, and staged alias publication now acquire/release a Context operation lease.
+- `EvaluationContext.Close` atomically seals new operation admission. If a proxy callback is still active, Close returns `ErrEvaluationContextCloseReentrant` without setting the Context closing state; callers may retry after the operation returns. It never blocks waiting for a Host callback.
+- Added tests for Close racing a blocked ownerless proxy read and for nested reentrant proxy reads.
+- Commits: `40e6fef161e3c98ed782be5657c7d60c8c50a6d0` (operation counter), `52f3aa7d1976e1053b649ea0f6584922c1d25d7a` (Close admission seal), `440592c249100cd7d37b5e5bf11aae8f5eda134b` (cell integration), `c2479dc7b17de4b5b9090f826d4912bb5186298a` (tests).
+- Important scope: this lease protects operations routed through `variable` proxy-cell entry points. Direct Host adapter calls elsewhere must still be audited for an equivalent lease or a stronger enclosing execution/instance admission.
+- CI validation remains unavailable; the test commit has not been reported as passing.
+
