@@ -4,6 +4,9 @@ Date: 2026-12-09
 
 ## Delivered
 
+- Added Context.Close integration regression `TestContextCloseRetainsClassWhenTerminateEnqueuesByRefRecovery`: Class_Terminate publishes a retained Host ByRef restore; the first Close must keep the instance registered and dependent environments alive; `RetryHostByRefCompensations` restores the Host value; the second Close completes without replaying termination.
+- Context Close integration test commit: `c7e6b18478fc40d5a9ba556b7dcec863912fa629`.
+
 - Fixed a disposal barrier gap: `finishDisposeUnderGuard` now includes retained Host ByRef compensation tasks in its completion predicate and returns `ErrClassInstanceByRefRecoveryPending` while any remain. This prevents an instance from being marked disposed/unregistered after `Class_Terminate` enqueues a new compensation obligation.
 - Added `TestClassTerminateByRefRecoveryKeepsInstanceRegisteredUntilRetry`: `Class_Terminate` reentrantly publishes a recovery task; first `ReleaseObject` must remain retryable, the retained restore is retried, and a second release completes without replaying `Class_Terminate`.
 - Implementation commit: `bd13560fdb4143fcddb18ad8f6e88728079f81a0`; regression test commits: `a510ba39cf8ed7f537a1844e086320ae9473500`, `3f93b62e3c1440d0d37d1db2aef070343eb37ea8`.
