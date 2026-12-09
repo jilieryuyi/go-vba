@@ -3733,3 +3733,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Extended the external-resource matrix with `TestEvaluationContextCloseRetriesTrackedExternalQueuesAsOneDependencyMatrix`: Host Lease, Enumerator, and rejected Transaction cleanup each have a live token, each fail once, and each must remain independently pending through the first Close. The second Close must discharge all three exactly once and leave the registry empty.
 - Matrix test commit: `c8358e856d7c947964a278bd83918af861aff9cf`.
 - Next: audit whether teardown diagnostics can report registration degradation alongside active queue blockers without misrepresenting ownership counts; then add race-oriented registry transfer/complete stress coverage.
+
+
+## P21 — Unified cleanup diagnostics and ownership snapshots (2026-12-09)
+
+- Audited the Registry transfer/complete implementation and existing tests. The current suite already includes concurrent completion, concurrent transfer/complete, owner-checked transfer races, concurrent registration/unique IDs, and stable token identity across transfers; P21 therefore avoids duplicating those tests.
+- Added exported `CleanupDiagnostics` and `EvaluationContext.CleanupDiagnostics()`. The detached snapshot separates historical token-registration failures from currently pending dependency tokens and queue entry counts.
+- Queue counts and dependency-token counts intentionally overlap for token-backed entries. The API comment explicitly warns callers not to sum the two views; tokenless queue entries remain visible even when token allocation has been exhausted.
+- Added `TestEvaluationContextCleanupDiagnosticsSeparatesHistoryFromLiveOwnership` to verify mixed tracked/tokenless reporting, historical degradation, and detached map/slice snapshots.
+- Runtime behavior and Close ordering are unchanged; this adds an observability API and regression coverage.
+- Commits: API `a3f3cc2ec3be7fbd1af81ebb4fd0b6ff9beb71f5`; test `6585271877a15afb67f18ab7e27d981473cd44cb`.
+- Validation status: pending GitHub Actions; no local test execution is claimed.
