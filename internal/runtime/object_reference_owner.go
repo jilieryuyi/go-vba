@@ -16,6 +16,7 @@ type ObjectReferenceOwnerToken struct {
 	mu         sync.Mutex
 	closed     bool
 	active     int
+	acquiring  int
 	done       chan struct{}
 	doneClosed bool
 }
@@ -35,7 +36,7 @@ func (owner *ObjectReferenceOwnerToken) CloseAdmission() int {
 	owner.mu.Lock()
 	owner.closed = true
 	owner.closeDoneIfDrainedLocked()
-	active := owner.active
+	active := owner.active + owner.acquiring
 	owner.mu.Unlock()
 	return active
 }
@@ -69,7 +70,7 @@ func (owner *ObjectReferenceOwnerToken) ensureDoneLocked() {
 
 func (owner *ObjectReferenceOwnerToken) closeDoneIfDrainedLocked() {
 	owner.ensureDoneLocked()
-	if owner.closed && owner.active == 0 && !owner.doneClosed {
+	if owner.closed && owner.active == 0 && owner.acquiring == 0 && !owner.doneClosed {
 		close(owner.done)
 		owner.doneClosed = true
 	}
@@ -99,6 +100,47 @@ type ownerTokenLease struct {
 	lease   ObjectReferenceLease
 	closed  bool
 	closing bool
+}
+
+// beginRetain reserves an in-flight acquisition before invoking Host code.
+// CloseAdmission must wait for these reservations because the Host callback may
+// return a lease after admission has been closed.
+func (owner *ObjectReferenceOwnerToken) beginRetain() error {
+	if owner == nil {
+		return ErrObjectReferenceOwnerClosed
+	}
+	owner.mu.Lock()
+	defer owner.mu.Unlock()
+	if owner.closed {
+		return ErrObjectReferenceOwnerClosed
+	}
+	owner.acquiring++
+	return nil
+}
+
+// finishRetain atomically converts an in-flight reservation into an active
+// lease. A reservation begun before CloseAdmission remains valid when the Host
+// callback completes after admission closes.
+func (owner *ObjectReferenceOwnerToken) finishRetain(lease ObjectReferenceLease) ObjectReferenceLease {
+	if owner == nil || lease == nil {
+		return lease
+	}
+	owner.mu.Lock()
+	owner.acquiring--
+	owner.active++
+	owner.mu.Unlock()
+	return &ownerTokenLease{owner: owner, lease: lease}
+}
+
+// cancelRetain abandons a reservation when Host acquisition fails or panics.
+func (owner *ObjectReferenceOwnerToken) cancelRetain() {
+	if owner == nil {
+		return
+	}
+	owner.mu.Lock()
+	owner.acquiring--
+	owner.closeDoneIfDrainedLocked()
+	owner.mu.Unlock()
 }
 
 func (owner *ObjectReferenceOwnerToken) track(lease ObjectReferenceLease) (ObjectReferenceLease, error) {
