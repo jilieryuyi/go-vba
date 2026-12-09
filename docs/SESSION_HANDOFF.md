@@ -3678,3 +3678,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 - Phase-diagnostic follow-up: `cleanupPhaseBlockers(cleanupPhaseEnvironment)` now explicitly reports a pending `cleanupOwnerEnvironment` token as well as Environment LValue and retry tokens. This covers the exceptional case where a failed Environment close could not transfer its token to the retry owner. Added `TestEnvironmentCleanupPhaseReportsUntransferredEnvironmentToken`. Runtime commit: `740dc896a0f7b6f83b708bcc03e400640427494c`; test commit: `b0637c3049f9e0fbd5cbe70103a05e33364ae173`.
 - CI diagnosis: run `48267137580` reports both jobs as failed with `runner_id=0`, empty `steps`, no runner name, and completion within approximately two seconds. Job-log downloads return `BlobNotFound`. This indicates the jobs did not reach an executable runner/step stage; there is no Go compiler or test output to attribute to the changes. Workflow definition `.github/workflows/ci.yml` is structurally present with Ubuntu and Windows jobs. Treat CI as infrastructure/pre-run failure until GitHub supplies runner/step diagnostics; do not claim code tests passed.
+
+
+## P16 — Cleanup phase blocker matrix and diagnostic snapshots (2026-12-09)
+
+- Added `TestCleanupPhaseBlockersCoverEveryPrerequisiteOwner` to exercise the prerequisite owner mapping across all six teardown phases: Host Lease, Enumerator, Transaction, Clone Rollback, Variant, Procedure Frame, persistent LValue, Environment, Environment retry, and Environment LValue.
+- Added `TestCleanupPhaseBlockersSeparateTrackedTokensFromLegacyQueueRemainder` to verify that tracked token counts and queue-only legacy obligations are reported separately without double-counting.
+- Added `TestCleanupPhaseStatusesReturnDetachedOrderedSnapshots` to lock down phase ordering and ensure callers cannot mutate later diagnostic snapshots through returned blocker slices.
+- Test commit: `87677b72824bd316e2571e49dc3be912f31b2b7a`.
+- Runtime behavior is unchanged; this batch expands regression coverage around the centralized teardown dependency model. Local Go execution is unavailable and the latest Actions jobs still fail before runner initialization, so compilation and test results remain unverified.
+- Next: audit every cleanup registration helper for consistent visibility of token-allocation degradation. Queue fallback must remain authoritative for resource ownership; diagnostic reporting must distinguish a missing token from a missing cleanup obligation.
