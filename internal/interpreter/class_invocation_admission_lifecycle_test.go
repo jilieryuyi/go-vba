@@ -179,6 +179,9 @@ func TestContextCloseRetainsClassAndDependentEnvironmentsUntilInvocationDrains(t
 	if ctx.closed {
 		t.Fatal("context closed while its registered Class instance still had an active invocation")
 	}
+	if !ctx.closingState.Load() {
+		t.Fatal("context teardown was not atomically published before deferred disposal returned")
+	}
 	if got := ctx.classInstanceCount(); got != 1 {
 		t.Fatalf("registered Class instances after deferred Close = %d, want 1", got)
 	}
