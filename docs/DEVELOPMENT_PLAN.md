@@ -1,3 +1,12 @@
+## 2026-12-10 — Legacy child admission after failed parent Close
+
+- [x] Add regression coverage for checked child creation after a failed parent Close.
+- [x] Add regression coverage for the legacy non-error-returning constructor: rejected scopes remain inert and preserve `ErrEnvironmentParentClosed`.
+- [x] Verify in the test contract that rejected construction does not alter the parent's child registry or take over its pending Host Release retry.
+- [ ] Run focused Environment lifecycle tests and the full Go 1.23 suite with actionable output.
+- [ ] Run the parent/child creation and completion race matrix under `go test -race`.
+- [ ] Audit all exported Environment construction/binding entry points for consistent lifecycle rejection.
+
 ## 2026-12-09 — Context Close with active Class invocation
 
 - [x] Add deterministic coverage proving Context.Close retains an instance while an invocation lease is active.
