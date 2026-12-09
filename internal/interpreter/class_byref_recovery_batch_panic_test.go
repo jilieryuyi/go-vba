@@ -213,8 +213,9 @@ func TestByRefRecoveryContainsPanickingCallbackErrorFormatter(t *testing.T) {
 	}
 	tasks := instance.HostByRefCompensationTasks()
 	if len(tasks) != 1 || tasks[0].Status != HostByRefCompensationFailed ||
+		tasks[0].FailureKind != HostByRefCompensationFailureWriteError ||
 		!strings.Contains(tasks[0].LastError, "error formatter panicked") {
-		t.Fatalf("retained task after callback error formatter panic = %+v", tasks)
+		t.Fatalf("retained task after callback error formatter panic = %+v; want ordinary WriteError with safe diagnostic", tasks)
 	}
 
 	instance.byRefRecoveryMu.Lock()
