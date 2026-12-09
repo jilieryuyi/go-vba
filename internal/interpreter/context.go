@@ -293,6 +293,7 @@ type EvaluationContext struct {
 	hostLeaseCleanupErrors []error
 	hostEnumeratorCleanupErrors []error
 	cleanupDependencies *CleanupDependencyRegistry
+	cleanupRegistrationErrors []error
 	hostArgumentInvocationActive bool
 	Options                  semantic.ModuleOptions
 	Variables                *Environment
