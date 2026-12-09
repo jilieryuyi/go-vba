@@ -8,12 +8,12 @@ import (
 )
 
 var (
-	ErrCleanupDependencyInvariant = errors.New("cleanup dependency registry invariant violation")
-	ErrCleanupDependencyCompleted = errors.New("cleanup dependency is already completed")
-	ErrCleanupDependencyUnknown   = errors.New("cleanup dependency is not registered")
-	ErrCleanupDependencyOwner        = errors.New("cleanup dependency owner is required")
-	ErrCleanupDependencyOwnerMismatch = errors.New("cleanup dependency owner does not match expected owner")
-	ErrCleanupDependencyIDExhausted  = errors.New("cleanup dependency identifier space exhausted")
+	ErrCleanupDependencyInvariant      = errors.New("cleanup dependency registry invariant violation")
+	ErrCleanupDependencyCompleted      = errors.New("cleanup dependency is already completed")
+	ErrCleanupDependencyUnknown        = errors.New("cleanup dependency is not registered")
+	ErrCleanupDependencyOwner          = errors.New("cleanup dependency owner is required")
+	ErrCleanupDependencyOwnerMismatch  = errors.New("cleanup dependency owner does not match expected owner")
+	ErrCleanupDependencyIDExhausted    = errors.New("cleanup dependency identifier space exhausted")
 )
 
 // CleanupDependencyRegistry tracks teardown prerequisites independently of
