@@ -162,3 +162,17 @@ The Environment cleanup path still uses its own environment-to-token map because
 
 
 The Clone Rollback queue migration and its fixture cleanup were committed through `88bde48`. No workflow run was returned for that final fixture-only commit at the time of the repository readback. No local Go toolchain execution was performed in this session, so compilation and test results remain unverified.
+
+
+## Follow-up — make Environment cleanup token travel with its retry target
+
+The interpreter no longer keeps a parallel `map[*Environment]*CleanupDependencyToken` on `EvaluationContext`. The retry token is now attached directly to the `Environment` it describes.
+
+- The first context-managed close registers one token and stores it on the Environment.
+- A failed close transfers that same token from its phase owner to `context:environment-retry`.
+- A later Close attempt reuses the attached token rather than allocating a new obligation.
+- A successful close completes the token and clears the Environment field.
+- Procedure-frame cleanup uses the same mechanism with its own initial owner.
+- The Environment's separate `cleanupDependencies` registry remains responsible for Environment-owned l-value snapshots; it is not conflated with the context-level close token.
+
+This removes the context-side parallel lookup map while preserving the exact Environment identity and retry-owner transition. Regression tests assert that the token is attached under the retry owner after failure and detached after successful retry.
