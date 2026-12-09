@@ -52,6 +52,7 @@ type Environment struct {
 	// contextCleanupToken travels with this Environment across failed Close retries.
 	// EvaluationContext lifecycle access is serialized, so no additional lock is needed.
 	contextCleanupToken *CleanupDependencyToken
+	contextCleanupRegistry *CleanupDependencyRegistry
 	pendingCloneCleanup    []*runtime.PendingObjectReferenceCleanup
 	pendingCloneCleanupSet map[*runtime.PendingObjectReferenceCleanup]struct{}
 }
