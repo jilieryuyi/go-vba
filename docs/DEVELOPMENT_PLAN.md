@@ -7704,3 +7704,12 @@ Implementation: `internal/interpreter/class_host_array_cross_capability_alias_te
 - [ ] Run focused tests and the full Go 1.23/Linux + Windows validation matrix; CI currently fails before exposing job steps or artifacts.
 
 Implementation: appended to `internal/interpreter/class_host_array_cross_capability_alias_test.go`, commit `a1f556f`. Validation pending.
+
+
+## 2026-12-09 — Context.Close across active Class Host ByRef transaction
+
+- [x] Add a real Class member invocation regression with aliased Host ByRef arguments and a blocking Host write-back callback.
+- [x] Assert Context.Close cannot dispose the Class or release its field Environment while the outer invocation/Host lease is active.
+- [x] Assert Host lease release occurs exactly once after write-back resumes and a subsequent Context.Close completes teardown.
+- [ ] Run the focused regression, `go test ./...`, `go test -race ./...`, and `go vet ./...` on Go 1.23; inspect actionable Linux and Windows CI logs.
+- [ ] Add the corresponding blocked lease-release callback scenario, including committed-write reporting and cleanup handoff ordering.
