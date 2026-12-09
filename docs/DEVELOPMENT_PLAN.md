@@ -1,3 +1,4 @@
+- [x] Track active project execution frames by per-invocation token so out-of-order concurrent exits cannot remove another invocation's error frame.
 - [x] Release the shared project-execution coordinator reservation even when Static Environment creation or attachment fails before procedure activation begins.
 - [x] Verify Host procedure invocation admission is released after a Host callback panic, allowing a later invocation to proceed.
 - [x] Make Host procedure invocation admission atomic so concurrent calls cannot race on a plain boolean guard.
