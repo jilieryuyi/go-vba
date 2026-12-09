@@ -67,6 +67,7 @@ Date: 2026-12-09
 ## P10-18 continuation — explicit dependency token primitive
 
 - [x] Add a concurrency-safe `CleanupDependencyRegistry` and pointer-based `CleanupDependencyToken` with unique IDs, owner inspection, ownership transfer, idempotent completion, pending counts, and prerequisite-owner queries.
+- [x] Make token ID exhaustion sticky; issue MaxUint64 at most once and preserve all existing obligations without wrapping or reusing IDs.
 - [x] Add tests for registration, unique identity, transfer without changing outstanding count, empty-owner rejection, idempotent completion, and concurrent transfer/completion convergence.
 - [ ] Integrate token registration with actual Environment/Host cleanup ownership; queue entries must retain their token until the callback succeeds.
 - [ ] Make teardown phase scheduling consult dependency tokens, preserving current conservative barriers as fallback.
