@@ -4894,3 +4894,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Code commit: `aadd3418`; status commit: `24596622`.
 - No local Go test/race/vet/gofmt result is claimed. Check CI diagnostics before considering the test verified.
 - Next: exercise object-variable replacement (old instance release and new instance retention), then inject retryable `Class_Terminate` cleanup failure while two receiver leases remain. Avoid asserting unsynchronized internal state in parallel tests; use deterministic lifecycle barriers where concurrency is involved.
+
+## 2026-12-10 — object variable replacement ownership
+
+- Added `TestEnvironmentObjectAssignmentReleasesPreviousClassAndRetainsReplacement` in `internal/interpreter/class_lifecycle_test.go`.
+- It checks `Environment.Assign("held", secondValue, ast.SetAssignment)` replaces the receiver's first Class object with a second one: the old receiver lease is released, the new one is retained, identity is preserved, and closing the receiver releases only its current lease.
+- The source Context retains both objects until explicit `Set first = Nothing: Set second = Nothing`; both then dispose and `Class_Terminate` runs once per instance.
+- Code commit: `f7383b47`; status commit: `a0f0109e`.
+- Next: add a deterministic failure-injection test for previous-value Release failure after replacement commits. Verify the replacement remains visible, the old cleanup obligation remains attached, and Environment.Close retries it without replaying assignment or decrementing twice. Inspect existing flaky object-reference test doubles before introducing another helper.
