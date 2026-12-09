@@ -4950,6 +4950,7 @@ type sharedLegacyAliasScalarReference struct {
 	reads int
 	writes int
 	failWrites map[int]error
+	panicWrites map[int]any
 	events *[]string
 }
 
@@ -4967,6 +4968,9 @@ func (r *sharedLegacyAliasScalarReference) Write(value runtime.Variant) error {
 		return err
 	}
 	*r.value = value.Clone()
+	if panicValue, ok := r.panicWrites[r.writes]; ok {
+		panic(panicValue)
+	}
 	return nil
 }
 
@@ -5125,5 +5129,88 @@ func TestHostProcedureAliasGroupCompensationFailureIsReportedOnceAtCanonicalInpu
 	}
 	if got, _ := secondValue.Int64(); got != 2 {
 		t.Fatalf("second storage after compensation = %d, want original 2", got)
+	}
+}
+
+
+func TestHostProcedureAliasGroupCompensationPanicIsReportedOnceAtCanonicalInput(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostDistinctAliasRollbackPanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "alias", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 10: alias = alias + 20: second = second + 30"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := make([]string, 0, 4)
+	shared := runtime.Long(1)
+	panicCause := errors.New("canonical alias rollback panicked after mutation")
+	first := &sharedLegacyAliasScalarReference{
+		identity: "shared-first-cell", value: &shared, name: "first",
+		events: &events, failWrites: map[int]error{}, panicWrites: map[int]any{2: panicCause},
+	}
+	alias := &sharedLegacyAliasScalarReference{
+		identity: "shared-first-cell", value: &shared, name: "alias",
+		events: &events, failWrites: map[int]error{}, panicWrites: map[int]any{},
+	}
+	secondValue := runtime.Long(2)
+	writeFailure := errors.New("second location write failed")
+	second := &sharedLegacyAliasScalarReference{
+		identity: "second-cell", value: &secondValue, name: "second",
+		events: &events, failWrites: map[int]error{1: writeFailure}, panicWrites: map[int]any{},
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostDistinctAliasRollbackPanic", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: alias},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected primary write failure and canonical rollback panic")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error type = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 3 || !errors.Is(err, writeFailure) {
+		t.Fatalf("primary failure = %#v, want argument 3", writeErr)
+	}
+	if len(writeErr.RollbackErrors) != 1 || writeErr.RollbackErrors[0].InputIndex != 1 {
+		t.Fatalf("rollback errors = %#v, want one canonical input 1 failure", writeErr.RollbackErrors)
+	}
+	var adapterPanic *HostArgumentAdapterPanicError
+	if !errors.As(err, &adapterPanic) || !errors.Is(err, panicCause) {
+		t.Fatalf("rollback panic not preserved in error chain: %v", err)
+	}
+	if adapterPanic.Operation != "Write rollback" {
+		t.Fatalf("panic operation = %q, want Write rollback", adapterPanic.Operation)
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("rollback panic must report potentially inconsistent Host storage")
+	}
+	wantEvents := []string{"first:1", "second:1", "second:2", "first:2"}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("write/compensation order = %#v, want %#v", events, wantEvents)
+	}
+	if first.reads != 1 || alias.reads != 0 || second.reads != 1 ||
+		first.writes != 2 || alias.writes != 0 || second.writes != 2 {
+		t.Fatalf("canonical/alias/second I/O = read %d/%d/%d write %d/%d/%d",
+			first.reads, alias.reads, second.reads, first.writes, alias.writes, second.writes)
+	}
+	// The fixture mutates the storage before panicking. The runtime must still
+	// report an uncertain compensation outcome rather than infer success.
+	if got, _ := shared.Int64(); got != 1 {
+		t.Fatalf("shared value after panic-after-mutation = %d, want original 1", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("second value = %d, want original 2", got)
 	}
 }
