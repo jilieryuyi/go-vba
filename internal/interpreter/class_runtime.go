@@ -2602,7 +2602,7 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		value      runtime.Variant
 		cells      []*variable
 	}
-	stagedByIdentity := make(map[string]*stagedReferenceGroup)
+	stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
 	stagedWrites := make([]*stagedReferenceGroup, 0)
 	for parameterIndex, inputIndex := range positions {
 		if inputIndex < 0 || parameterIndex >= len(bound) || parameterIndex >= len(parameters) {
