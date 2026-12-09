@@ -1,3 +1,11 @@
+## 2026-12-09 — Nested object ownership after initializer panic
+
+- Added a regression where an outer `Class_Initialize` creates a child class instance and then panics through a Host callback.
+- Verified the panic is surfaced as `ErrClassInitializeFailed`, the outer partially constructed instance is rolled back, and the independently registered child remains owned by the EvaluationContext rather than being incorrectly destroyed by the parent's rollback.
+- Verified `EvaluationContext.Close` later terminates the retained child exactly once and empties the class-instance registry.
+- Commits: `a2086ece` (initial test), `6be31745` (assertion refinement).
+- CI has continued to fail before job steps execute; this regression is committed but not yet verified by a running Go test job.
+
 ## 2026-12-09 — Typed and panic-safe Class_Initialize boundary
 
 - Added exported sentinel `ErrClassInitializeFailed` so callers can distinguish constructor callback failure from class lookup, field declaration, and cleanup errors while still using `errors.Is` to inspect the original returned error.
