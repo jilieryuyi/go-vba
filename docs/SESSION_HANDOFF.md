@@ -1,3 +1,15 @@
+## P10 Host resource cleanup diagnostic parity (2026-12-09)
+
+- Extended failed-cleanup history to Host ByRef leases and Host enumerators, matching the existing rejected-Transaction diagnostic contract.
+- New defensive snapshot APIs: `HostLeaseCleanupErrors()` and `HostEnumeratorCleanupErrors()`.
+- Each API records one aggregate error per failed cleanup drain pass. A later successful retry clears the live obligation but does not erase history.
+- Regression coverage exercises simultaneous Lease and Enumerator failures, verifies both error chains and `ErrHostCleanupPending`, then verifies successful retry while retaining both histories.
+- Commits: `21f64187` (history storage), `e2e029a0` (accessors and recording), `95d4caa1` (regression test).
+- CI verification pending; no test pass is claimed.
+- Next: inspect all cleanup owner queues for consistent diagnostic coverage and assess whether a single typed diagnostics snapshot is preferable to multiple resource-specific methods. Preserve source compatibility and avoid exposing mutable internal slices.
+
+---
+
 ## P10 transaction cleanup diagnostics — repeated failed attempts (2026-12-09)
 
 - Extended regression coverage for one rejected-Begin cleanup callback that fails on two consecutive Close attempts and succeeds on the third.
