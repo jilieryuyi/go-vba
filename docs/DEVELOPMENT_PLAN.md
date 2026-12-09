@@ -7370,4 +7370,4 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 
 - [x] Add lock-order/deadlock regression coverage for reentrant child teardown callbacks and leaf-to-root nested scopes.
 
-- [ ] Extend child lifecycle tests to concurrent close attempts on sibling scopes.
+- [x] Extend child lifecycle tests to concurrent close attempts on sibling scopes, holding both cleanup callbacks open while parent teardown is attempted.
