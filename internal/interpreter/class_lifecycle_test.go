@@ -2402,6 +2402,14 @@ func TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails(t
 		t.Fatalf("termination attempts after failed replacement cleanup = %d, want 1", count)
 	}
 
+	cell := receiver.values["held"]
+	if cell == nil || len(cell.pendingObjectCleanup) != 1 || cell.pendingObjectCleanupInFlight != 0 {
+		t.Fatalf("pending old-value cleanup before Close = (cell=%v, queued=%d, in-flight=%d), want (present, 1, 0)", cell != nil, len(cell.pendingObjectCleanup), cell.pendingObjectCleanupInFlight)
+	}
+	owner := receiver.objectReferenceOwnerToken()
+	if closed, outstanding := owner.Status(); closed || outstanding != 2 {
+		t.Fatalf("receiver owner before Close = (closed=%v, outstanding=%d), want (false, 2: pending old lease + current replacement lease)", closed, outstanding)
+	}
 	if err := receiver.Close(); err != nil {
 		t.Fatalf("receiver Close retrying old cleanup and releasing replacement: %v", err)
 	}
@@ -2412,6 +2420,18 @@ func TestEnvironmentReplacementRetainsCommittedValueWhenPreviousTerminateFails(t
 	}
 	if secondInstance.disposed {
 		t.Fatal("receiver Close disposed the replacement while the source still owns it")
+	}
+	if len(cell.pendingObjectCleanup) != 0 || cell.pendingObjectCleanupInFlight != 0 || cell.hasPendingCleanupObligations() {
+		t.Fatalf("pending cleanup after successful Close = (queued=%d, in-flight=%d), want zero", len(cell.pendingObjectCleanup), cell.pendingObjectCleanupInFlight)
+	}
+	if closed, outstanding := owner.Status(); !closed || outstanding != 0 {
+		t.Fatalf("receiver owner after Close = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
+	}
+	if err := receiver.Close(); err != nil {
+		t.Fatalf("repeated receiver Close should be idempotent: %v", err)
+	}
+	if len(cell.pendingObjectCleanup) != 0 || cell.pendingObjectCleanupInFlight != 0 {
+		t.Fatalf("repeated Close recreated cleanup obligations: queued=%d in-flight=%d", len(cell.pendingObjectCleanup), cell.pendingObjectCleanupInFlight)
 	}
 	if err := ctx.Execute(parseStatementsForContext("Set second = Nothing")); err != nil {
 		t.Fatalf("release source's second reference: %v", err)
