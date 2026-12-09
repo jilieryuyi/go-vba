@@ -3575,3 +3575,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `7204343c93179f47d88d4c3f1ee36747f61e33b1`.
 - Regression tests only; no runtime behavior changed. CI and local Go execution remain to be verified.
 - Next: inspect detached-batch retry paths for these two queues and add reentrant handoff cases that prove the old token remains attached to the failed entry while newly registered work gets a distinct token and deterministic retry order.
+
+
+## P10 — Reentrant Clone Rollback handoff (2026-12-09)
+
+- Added `internal/interpreter/context_clone_rollback_reentrant_token_test.go`.
+- Exercises the real runtime `CloneOwnedObjectReferences` partial-AddRef rollback path and hands its `PendingObjectReferenceCleanup` into EvaluationContext.
+- During the detached clone-cleanup drain, the lease callback re-transfers the exact same retry handle and returns a transient failure. The test requires deduplication to keep one queue entry and preserve the original Token pointer, ID, and owner.
+- A later Close must retry the same handle, complete the token exactly once, empty the queue, and close the context.
+- Commit: `4c64862e6593592249e6743bd6ced84f81c4b7ac`.
+- This is integration regression coverage; no runtime behavior changed. CI result is pending verification.
+- Next: cover cross-queue ordering where Clone Rollback remains pending while Variant and Procedure Frame cleanup are registered, proving dependent phases cannot run ahead of rollback recovery.
