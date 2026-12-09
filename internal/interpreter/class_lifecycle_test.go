@@ -2136,9 +2136,6 @@ func TestClassInstanceReferenceSurvivesIndependentEnvironmentClose(t *testing.T)
 		t.Fatalf("Class_Terminate count after receiver close = %d, want 0", count)
 	}
 
-	value, err := ctx.Evaluate(parseExpressionForContext("CrossEnvironmentLifetimeProbe.Value"))
-	_ = value
-	_ = err
 	if err := ctx.ReleaseObject(original); err != nil {
 		t.Fatalf("release source object: %v", err)
 	}
