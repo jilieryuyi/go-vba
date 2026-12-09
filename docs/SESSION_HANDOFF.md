@@ -1,3 +1,14 @@
+## P10 partial-Begin Close retry after panic and subsequent error (2026-12-09)
+
+- Extended `TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics` to cover the full retained-handle sequence: the initial Close panics, the first context teardown retry returns a normal Close error, and the second retry succeeds.
+- The test asserts the original Begin error and first Close panic remain in the invocation error chain; failed teardown keeps exactly one cleanup obligation and leaves the context open; successful retry drains the queue and closes the context.
+- Begin and Rollback are not repeated during cleanup retries. The same partially initialized transaction handle is retained throughout.
+- Test commit: `c90e8297`.
+- CI/test execution has not yet been inspected. Do not claim this regression or the full suite passes until a usable runner reports actionable logs.
+- Next: audit whether transaction cleanup diagnostics preserve every intermediate retry failure or only the current teardown error, without mutating the immutable invocation outcome.
+
+---
+
 ## P10 transaction Close panic retry preserves original outcome (2026-12-09)
 
 - Strengthened `TestHostProcedureRetainsPanickingTransactionCloseForContextRetry` in `internal/interpreter/host_procedure_transaction_test.go`.
