@@ -1,3 +1,16 @@
+## P10 transaction Close panic retry preserves original outcome (2026-12-09)
+
+- Strengthened `TestHostProcedureRetainsPanickingTransactionCloseForContextRetry` in `internal/interpreter/host_procedure_transaction_test.go`.
+- The coordinator's first Close now panics with a sentinel error. The invocation error must preserve that cause through `errors.Is`, and expose a structured `HostArgumentTransactionError`.
+- The captured outcome must remain `committed`, retain the original `CloseError`, and keep `CloseSucceeded=false`.
+- The test then clears the injected panic and calls `EvaluationContext.Close()`. The same retained transaction handle is closed successfully; no Commit or Rollback is repeated, the cleanup queue drains, and the context becomes closed.
+- The test asserts the successful later teardown does not mutate the original invocation outcome.
+- Commits: `73d89fba` (structured panic-cause and immutable-outcome assertions), `bfbe0cc8` (clear the injected panic before retry; previous fixture toggled the unrelated boolean panic switch).
+- CI run `48202405994` (#18063) and `48202468272` (#18064): Linux Go 1.23 and Windows native Automation jobs both failed in each run. All four job-log retrievals returned `BlobNotFound`; causes remain unknown. No test pass is claimed.
+- Next: test the partial-Begin wrapper `panicOnceCloseHostTransaction` through multiple failed cleanup retries and verify the original Begin error remains primary while Close panic/retry errors are retained as cleanup diagnostics.
+
+---
+
 ## P10 repeated transaction Close retry preserves committed outcome (2026-12-09)
 
 - Extended `TestHostProcedurePreservesCommittedHostValuesWhenCloseFails` in `internal/interpreter/host_procedure_transaction_test.go`.
