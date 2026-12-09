@@ -7,7 +7,7 @@ Date: 2026-12-09
 - [x] Add an end-to-end batch recovery regression where a Host Write callback synchronously enqueues another compensation task.
 - [x] Assert the active batch does not consume or execute work added after its initial batch snapshot.
 - [x] Assert the newly enqueued task remains Pending and is completed by a later batch exactly once.
-- [x] Add Context-level multi-instance failure aggregation and retry coverage.\n- [x] Specify cross-instance enqueue ordering: later instances can be serviced in the same pass; earlier instances retain newly published work for the next pass.\n- [x] Verify a class instance registered from a recovery callback is excluded from the current instance snapshot and handled on the next Context retry.\n- [ ] Run the focused recovery tests on Go 1.23.
+- [x] Add Context-level multi-instance failure aggregation and retry coverage.\n- [x] Specify cross-instance enqueue ordering: later instances can be serviced in the same pass; earlier instances retain newly published work for the next pass.\n- [x] Verify a class instance registered from a recovery callback is excluded from the current instance snapshot and handled on the next Context retry.\n- [ ] Run the focused recovery and Class_Terminate reentrancy tests on Go 1.23.
 - [ ] Run `go test ./...`, `go test -race ./...`, and `go vet ./...`.
 - [ ] Verify Linux and Windows Actions with actual job steps and logs.
 - [x] Add an integration regression that invokes `newClassInstance` from a Host recovery callback, executes the real `Class_Initialize`, registers child-owned ByRef work, and verifies current-pass exclusion plus next-pass retry.
@@ -18,3 +18,5 @@ Date: 2026-12-09
 ## Acceptance criteria
 
 The callback may enqueue work while the recovery batch is executing, but the batch must process only the work selected at its start. New work must remain owned by the instance, preserve stable task identity and queue ordering, and be retryable on a later pass. No completed task may be replayed, and no new task may be silently dropped.
+
+- [x] Add a real VBA Class_Terminate callback regression proving Context.Close rejects child construction and does not admit a new instance into the disposal registry snapshot.
