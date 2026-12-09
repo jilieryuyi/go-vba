@@ -4710,3 +4710,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Implementation commits: `499deb1a`, `178cfb52`, `6e92b7b9`; regression test: `0add85c3`; devlog: `dd585c1e`.
 - No local Go test or race result is claimed. Previous Actions runs completed with both jobs failing before any step was reported (steps=0); inspect the newest run for actionable runner output before attributing failure to code.
 - Next: audit other compatibility cleanup leases for callbacks under held mutexes, then continue explicit external-owner lifecycle design. Keep generic Variant clone counts distinct from externally retained references.
+
+
+## 2026-12-10 — external clone panic(nil) and error retry
+
+- Continued the external interface cleanup audit. `externalInterfaceCloneLease.Close` now uses a completion flag rather than `recover()!=nil` to restore `closing=false` after any panic, including `panic(nil)` under `GODEBUG=panicnil=1`.
+- Added regression coverage for Host Close returning an error and succeeding on retry, plus `panic(nil)` followed by successful retry. The panic test uses an independent completion flag and remains valid in legacy panicnil mode.
+- Commits: `94b39ee7` (implementation), `429bcf08` (error retry), `0dcff47f` (nil panic), `5b719c4d` (panicnil-compatible assertion), `0694b898` (devlog).
+- No local tests or formatting checks have been executed in this environment. Recent Actions jobs still fail before runner initialization (zero steps, runner_id=0), so CI has not validated the source.
+- Next: audit token-aware Host ownership forwarding and Environment/Context teardown interactions; preserve independent owner tokens and retryable cleanup without holding locks across callbacks.
