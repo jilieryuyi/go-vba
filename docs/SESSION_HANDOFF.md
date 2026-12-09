@@ -4855,3 +4855,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `65c70cff`, `7cbc5c99`, `c63620c1`; devlog: `67ccb282`.
 - No local Go test/race/vet/gofmt result is claimed. Actions run `48428375939` failed with empty job-step arrays; log retrieval returned 404, so the cause is not established.
 - Follow-up: add a panic(nil) case without lease-release failure and continue auditing callback recovery sites; investigate the Actions runner/job initialization failures.
+
+## 2026-12-10 — next Runtime ownership propagation regression
+
+- Added nested-tree coverage in `internal/runtime/object_reference_owner_test.go`: two independently owned objects at different depths of one Variant Array must both receive the exact same receiving `ObjectReferenceOwnerToken`.
+- The test also checks aggregate active-lease accounting and exactly-once release of both nested references.
+- Commit: `762f9249fdceb9054f777acd03e182834f8610fd`.
+- No local test/race/vet/gofmt result is claimed. Check Actions for this commit and require readable diagnostics before treating the regression as passing.
+- Next: move from generic runtime token propagation to interpreter integration coverage for typed class instances crossing Environment boundaries; distinguish Environment-owned leases from the class instance's own reference count and preserve retryable disposal.
