@@ -212,7 +212,7 @@ func TestEvaluationContextCloseRetainsCloneCleanupEnqueuedByRootCleanup(t *testi
 				t.Errorf("clone error = %v, want PendingObjectReferenceCleanup", cloneErr)
 				return
 			}
-			ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, pending)
+			ctx.retainPendingCloneCleanup(pending)
 		},
 	}), false); err != nil {
 		t.Fatalf("declare root cleanup trigger: %v", err)
