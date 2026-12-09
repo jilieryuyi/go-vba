@@ -270,3 +270,9 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Rollback must retain Parent/Child/Grandchild because the Grandchild's compensation is still pending. The reference rejects two recovery writes before accepting the third. The test asserts all three instances remain registered, the Child/Grandchild termination trace remains `CG`, recovery writes eventually restore the original value, Context.Close drains the graph, and no lifecycle callback is replayed.
 - No production code changed. Not run locally; require actionable Go 1.23 CI logs.
 - Next: inspect and repair the GitHub Actions diagnostics path so failed Go/Windows jobs expose actual step output and artifacts; then execute focused lifecycle/recovery tests before expanding further.
+
+
+### CI follow-up — three-level constructor rollback
+
+- Run 48322724638 initially concluded failure in both Go 1.23 jobs, with no step metadata, logs URLs, or artifacts. A failed-job rerun was accepted and the run is currently queued; inspect the rerun before further source changes.
+- Current plan checklist: 2290/3640 (62.91%) (task completion ratio only).
