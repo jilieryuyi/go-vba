@@ -137,3 +137,93 @@ func TestEvaluationContextCloseModuleVariableHandoffRetainsRootAcrossLeaseRetry(
 	}
 }
 
+
+
+type failingEnvironmentHostLeaseHandoffState struct {
+	context       *EvaluationContext
+	closeAttempts int
+	leaseAttempts int
+	closeFailure  error
+	leaseFailure  error
+	panicOnClose  bool
+}
+
+type failingEnvironmentHostLeaseHandoffObject struct {
+	state *failingEnvironmentHostLeaseHandoffState
+}
+
+func (o *failingEnvironmentHostLeaseHandoffObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &failingEnvironmentHostLeaseHandoffObject{state: o.state}, nil
+}
+
+func (o *failingEnvironmentHostLeaseHandoffObject) Close() error {
+	o.state.closeAttempts++
+	if o.state.closeAttempts == 1 {
+		o.state.context.retainPendingHostLeaseCleanup(func() error {
+			o.state.leaseAttempts++
+			if o.state.leaseAttempts == 1 {
+				return o.state.leaseFailure
+			}
+			return nil
+		})
+		if o.state.panicOnClose {
+			panic("injected Environment object Close panic after Host lease handoff")
+		}
+		return o.state.closeFailure
+	}
+	return nil
+}
+
+func TestEvaluationContextCloseRetainsEnvironmentFailureAndHostLeaseIndependently(t *testing.T) {
+	tests := []struct {
+		name         string
+		panicOnClose bool
+	}{
+		{name: "callback returns error"},
+		{name: "callback panics", panicOnClose: true},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			state := &failingEnvironmentHostLeaseHandoffState{
+				context:      ctx,
+				closeFailure: errors.New("injected Environment object Close failure"),
+				leaseFailure: errors.New("injected independent Host lease retry failure"),
+				panicOnClose: test.panicOnClose,
+			}
+			if err := ctx.rootVariables.Declare("handoffResource", runtime.ObjectValue(&failingEnvironmentHostLeaseHandoffObject{state: state}), false); err != nil {
+				t.Fatal(err)
+			}
+
+			firstErr := ctx.Close()
+			if firstErr == nil {
+				t.Fatal("first Close should retain the failed Environment callback and handed-off Host lease")
+			}
+			if state.closeAttempts != 1 || state.leaseAttempts != 0 || len(ctx.pendingHostLeaseCleanup) != 1 {
+				t.Fatalf("first pass: Environment callbacks=%d lease attempts=%d queued leases=%d, want 1/0/1",
+					state.closeAttempts, state.leaseAttempts, len(ctx.pendingHostLeaseCleanup))
+			}
+			if ctx.closed || ctx.rootVariables.closeComplete.Load() {
+				t.Fatal("context/root completed while both independent cleanup obligations remained pending")
+			}
+
+			secondErr := ctx.Close()
+			if !errors.Is(secondErr, ErrHostCleanupPending) || !errors.Is(secondErr, state.leaseFailure) {
+				t.Fatalf("second Close error = %v, want the independent Host lease retry failure", secondErr)
+			}
+			if state.closeAttempts != 1 || state.leaseAttempts != 1 || len(ctx.pendingHostLeaseCleanup) != 1 {
+				t.Fatalf("second pass replayed or lost an obligation: Environment=%d lease=%d queued=%d, want 1/1/1",
+					state.closeAttempts, state.leaseAttempts, len(ctx.pendingHostLeaseCleanup))
+			}
+
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("third Close should finish both independent obligations: %v", err)
+			}
+			if state.closeAttempts != 2 || state.leaseAttempts != 2 || len(ctx.pendingHostLeaseCleanup) != 0 || !ctx.closed {
+				t.Fatalf("final state: Environment=%d lease=%d queued=%d closed=%v, want 2/2/0/true",
+					state.closeAttempts, state.leaseAttempts, len(ctx.pendingHostLeaseCleanup), ctx.closed)
+			}
+		})
+	}
+}
