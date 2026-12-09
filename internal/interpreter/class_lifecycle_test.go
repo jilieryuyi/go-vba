@@ -2154,3 +2154,85 @@ func TestClassInstanceReferenceSurvivesIndependentEnvironmentClose(t *testing.T)
 		t.Fatalf("close source Context: %v", err)
 	}
 }
+
+func TestClassInstanceReferenceSurvivesTwoReceivingEnvironmentsInEitherCloseOrder(t *testing.T) {
+	for _, order := range []string{"left-first", "right-first"} {
+		t.Run(order, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("terminationCount", runtime.Long(0)); err != nil {
+				t.Fatalf("declare termination counter: %v", err)
+			}
+			if err := ctx.RegisterClassModule(&ast.Module{
+				Name: "SharedEnvironmentLifetimeProbe",
+				Kind: ast.ClassModule,
+				Declarations: []ast.Declaration{
+					&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("terminationCount = terminationCount + 1")},
+				},
+			}); err != nil {
+				t.Fatalf("register class: %v", err)
+			}
+			if err := ctx.Execute(parseStatementsForContext("Dim source As SharedEnvironmentLifetimeProbe\nSet source = New SharedEnvironmentLifetimeProbe")); err != nil {
+				t.Fatalf("create source instance: %v", err)
+			}
+			source, err := ctx.Variables.Get("source")
+			if err != nil {
+				t.Fatalf("read source variable: %v", err)
+			}
+			object, err := source.Object()
+			if err != nil {
+				t.Fatalf("read source object: %v", err)
+			}
+			instance, ok := object.(*classInstance)
+			if !ok {
+				t.Fatalf("source object type = %T, want *classInstance", object)
+			}
+			left, right := NewEnvironment(), NewEnvironment()
+			if err := left.Declare("held", source, false); err != nil {
+				t.Fatalf("left Environment retain: %v", err)
+			}
+			if err := right.Declare("held", source, false); err != nil {
+				t.Fatalf("right Environment retain: %v", err)
+			}
+			if got, want := instance.references, 3; got != want {
+				t.Fatalf("references with three owners = %d, want %d", got, want)
+			}
+
+			first, second := left, right
+			if order == "right-first" {
+				first, second = right, left
+			}
+			if err := first.Close(); err != nil {
+				t.Fatalf("close first receiver: %v", err)
+			}
+			if got, want := instance.references, 2; got != want {
+				t.Fatalf("references after first receiver close = %d, want %d", got, want)
+			}
+			if instance.disposed {
+				t.Fatal("first receiver close disposed an instance still held by two owners")
+			}
+			if err := second.Close(); err != nil {
+				t.Fatalf("close second receiver: %v", err)
+			}
+			if got, want := instance.references, 1; got != want {
+				t.Fatalf("references after second receiver close = %d, want %d", got, want)
+			}
+			if instance.disposed {
+				t.Fatal("second receiver close disposed an instance still held by source")
+			}
+			if err := ctx.Execute(parseStatementsForContext("Set source = Nothing")); err != nil {
+				t.Fatalf("release final source reference: %v", err)
+			}
+			if !instance.disposed {
+				t.Fatal("final source release did not dispose the instance")
+			}
+			if got, err := ctx.Variables.Get("terminationCount"); err != nil {
+				t.Fatalf("read termination count: %v", err)
+			} else if count, _ := got.Int64(); count != 1 {
+				t.Fatalf("Class_Terminate count = %d, want 1", count)
+			}
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("close source Context: %v", err)
+			}
+		})
+	}
+}
