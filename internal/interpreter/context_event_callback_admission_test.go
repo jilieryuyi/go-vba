@@ -4,6 +4,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -354,5 +355,55 @@ func TestExplicitEventUnsubscribeIsNotRepeatedByContextClose(t *testing.T) {
 	source.mu.Unlock()
 	if callsAfterClose != 1 {
 		t.Fatalf("unsubscribe calls after Close = %d, want 1", callsAfterClose)
+	}
+}
+
+type reentrantUnsubscribeEventSource struct {
+	onUnsubscribe func()
+}
+
+func (*reentrantUnsubscribeEventSource) VBATypeName() string { return "ReentrantUnsubscribeEventSource" }
+
+func (s *reentrantUnsubscribeEventSource) SubscribeEvent(_ string, _ func([]runtime.Variant) error) (func(), error) {
+	return func() {
+		if s.onUnsubscribe != nil {
+			s.onUnsubscribe()
+		}
+	}, nil
+}
+
+func TestExplicitEventUnsubscribeAllowsSynchronousReentry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &reentrantUnsubscribeEventSource{}
+	var unsubscribe func()
+	var nestedCalls int
+	source.onUnsubscribe = func() {
+		nestedCalls++
+		// A host adapter is allowed to synchronously re-enter the public
+		// unsubscribe closure while processing the first unsubscribe.
+		unsubscribe()
+	}
+	var err error
+	unsubscribe, err = ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	done := make(chan struct{})
+	go func() {
+		unsubscribe()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("reentrant unsubscribe deadlocked")
+	}
+	if nestedCalls != 1 {
+		t.Fatalf("host unsubscribe callback calls = %d, want 1", nestedCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
 	}
 }
