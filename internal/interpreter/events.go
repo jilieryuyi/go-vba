@@ -22,7 +22,7 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 	if c == nil || handler == nil {
 		return nil, fmt.Errorf("%w: event handler is nil", ErrUnsupportedArgument)
 	}
-	releaseRegistration, err := c.beginOperation()
+	releaseRegistration, err := c.beginExternalOperation()
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 			// teardown has started. Each callback must acquire its own operation
 			// lease; Close then either rejects the callback or observes it as
 			// in-flight and defers teardown until it returns.
-			releaseCallback, admissionErr := c.beginOperation()
+			releaseCallback, admissionErr := c.beginExternalOperation()
 			if admissionErr != nil {
 				return admissionErr
 			}
