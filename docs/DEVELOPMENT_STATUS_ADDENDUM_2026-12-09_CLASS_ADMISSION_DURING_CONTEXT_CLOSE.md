@@ -33,6 +33,9 @@ leaving a gap for fresh external work to enter.
 
 The changes were committed to `main` and the touched files were fetched back
 from GitHub. No local Go test, race, vet, or gofmt execution is claimed here.
-The latest Actions runs before this change failed before runner allocation
-(`runner_id: 0`, zero steps); inspect the runs for the new commits before
-treating this change as CI-validated.
+Actions runs triggered by the runtime, WithEvents, and regression-test commits
+were `48336010283`, `48336024983`, and `48336032581`. Both jobs in each run
+failed before runner allocation (`runner_id: 0`, zero steps). No Go test, race,
+vet, or formatting step executed. This is an infrastructure failure, not a
+code-level test failure and not evidence that the changes pass. The test file
+and both production files were fetched back from GitHub for content verification.
