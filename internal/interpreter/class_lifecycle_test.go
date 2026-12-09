@@ -805,7 +805,7 @@ func TestContextCloseDisposesThreeLevelClassGraphInReverseConstructionOrder(t *t
 	if err := ctx.DeclareVariable("threeLevelTerminationOrder", runtime.StringValue("")); err != nil {
 		t.Fatalf("declare termination trace: %v", err)
 	}
-	terminationTraceCell := ctx.Variables.values["threeLevelTerminationOrder"]
+	terminationTraceCell := ctx.Variables.values[normalizeIdentifier("threeLevelTerminationOrder")]
 	if terminationTraceCell == nil { t.Fatal("termination trace cell was not declared") }
 	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "ThreeLevelGrandchild",
@@ -889,7 +889,7 @@ func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *
 	if err := ctx.DeclareVariable("threeLevelFailureOrder", runtime.StringValue("")); err != nil {
 		t.Fatalf("declare termination trace: %v", err)
 	}
-	terminationTraceCell := ctx.Variables.values["threeLevelFailureOrder"]
+	terminationTraceCell := ctx.Variables.values[normalizeIdentifier("threeLevelFailureOrder")]
 	if terminationTraceCell == nil { t.Fatal("termination trace cell was not declared") }
 	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "FailingThreeLevelGrandchild",
