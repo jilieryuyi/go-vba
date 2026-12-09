@@ -101,3 +101,66 @@ func TestByRefRecoveryUsesIndependentLeaseTokensForSharedHostState(t *testing.T)
 		t.Fatalf("shared Host value changed during lease-only retry = %d, want 20", got)
 	}
 }
+
+
+func TestByRefRecoveryRetainsAllFailedIndependentLeasesForSharedHostState(t *testing.T) {
+	firstReleaseFailure := errors.New("first shared-state recovery lease release failed")
+	secondReleaseFailure := errors.New("second shared-state recovery lease release failed")
+	state := &sharedRecoveryHostState{value: runtime.Long(900)}
+	first := &sharedRecoveryHostReference{state: state, releaseFailure: firstReleaseFailure}
+	second := &sharedRecoveryHostReference{state: state, releaseFailure: secondReleaseFailure}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "SharedHostRecoveryMultipleLeaseFailures"}},
+		pendingByRefRecovery: []*hostByRefRecovery{
+			{
+				id: 1, argumentIndex: 0, reference: first, original: runtime.Long(10),
+				status: HostByRefCompensationFailed,
+				failureKind: HostByRefCompensationFailureWriteError,
+				recoveryLease: first,
+			},
+			{
+				id: 2, argumentIndex: 1, reference: second, original: runtime.Long(20),
+				status: HostByRefCompensationFailed,
+				failureKind: HostByRefCompensationFailureWriteError,
+				recoveryLease: second,
+			},
+		},
+		nextByRefRecoveryID: 2,
+	}
+
+	err := instance.RetryHostByRefCompensation()
+	if !errors.Is(err, firstReleaseFailure) || !errors.Is(err, secondReleaseFailure) {
+		t.Fatalf("shared-state batch error = %v, want both independent lease release failures", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 2 {
+		t.Fatalf("retained task count = %d, want 2", len(tasks))
+	}
+	for index, task := range tasks {
+		if task.ID != uint64(index+1) || !task.RestoreCompleted || !task.RecoveryLeaseHeld ||
+			task.FailureKind != HostByRefCompensationFailureReleaseError {
+			t.Fatalf("retained task %d = %+v, want completed restore with independently held failed-release lease", index+1, task)
+		}
+	}
+	if state.acquires != 2 || state.writes != 2 || state.releases != 2 {
+		t.Fatalf("shared Host counts after first batch = acquire %d, write %d, release %d; want 2/2/2",
+			state.acquires, state.writes, state.releases)
+	}
+	if got, _ := state.value.Int64(); got != 20 {
+		t.Fatalf("shared Host value after ordered restores = %d, want 20", got)
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry both retained shared-state lease tokens: %v", err)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending recovery tasks after lease retries = %d, want 0", got)
+	}
+	if state.acquires != 2 || state.writes != 2 || state.releases != 4 {
+		t.Fatalf("shared Host counts after retry = acquire %d, write %d, release %d; want 2/2/4",
+			state.acquires, state.writes, state.releases)
+	}
+	if got, _ := state.value.Int64(); got != 20 {
+		t.Fatalf("shared Host value changed during lease-only retries = %d, want 20", got)
+	}
+}
