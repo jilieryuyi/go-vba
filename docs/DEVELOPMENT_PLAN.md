@@ -1,3 +1,9 @@
+## CI follow-up — ByRef alias recovery-lease negotiation
+
+- [ ] Diagnose workflow `48238132080` (Linux and Windows jobs failed; no step summaries/logs available).
+- [ ] Run focused regression and `go test ./...` on Go 1.23.
+- [ ] Run `go test -race ./...` where supported and confirm Windows native Automation CI.
+
 ## 2026-12-09 — ByRef alias recovery-lease negotiation
 
 - [x] Preserve the first Read/Write wrapper as the staged storage proxy.
