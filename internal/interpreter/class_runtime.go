@@ -527,6 +527,7 @@ type classInstance struct {
 	fields               *Environment
 	staticLocals         map[string]*Environment
 	staticLocalsMu       sync.Mutex
+	pendingArgumentMu    sync.Mutex
 	pendingArgumentCells []*variable
 	byRefRecoveryMu      sync.Mutex
 	pendingByRefRecovery []*hostByRefRecovery
@@ -3727,6 +3728,20 @@ func (o *classInstance) className() string {
 // host-supplied ByRef arguments. If a VBA setter assigned an object to such a
 // cell, the cell became an owner even though it is not part of an Environment.
 // Failed releases remain attached to the instance for a later cleanup retry.
+func (o *classInstance) retainPendingArgumentCell(cell *variable) {
+	if o == nil || cell == nil {
+		return
+	}
+	o.pendingArgumentMu.Lock()
+	defer o.pendingArgumentMu.Unlock()
+	for _, existing := range o.pendingArgumentCells {
+		if existing == cell {
+			return
+		}
+	}
+	o.pendingArgumentCells = append(o.pendingArgumentCells, cell)
+}
+
 func (o *classInstance) cleanupTemporaryArgumentCells(arguments []procedureArgument) error {
 	if o == nil {
 		return nil
@@ -3756,28 +3771,31 @@ func (o *classInstance) cleanupTemporaryArgumentCells(arguments []procedureArgum
 		}
 		if cellErr != nil {
 			result = errors.Join(result, cellErr)
-			pending := false
-			for _, existing := range o.pendingArgumentCells {
-				if existing == cell {
-					pending = true
-					break
-				}
-			}
-			if !pending {
-				o.pendingArgumentCells = append(o.pendingArgumentCells, cell)
-			}
+			// Different class procedures may finish concurrently. The queue is
+			// shared instance state, so deduplication and publication need a lock.
+			o.retainPendingArgumentCell(cell)
 		}
 	}
 	return result
 }
 
 func (o *classInstance) retryTemporaryArgumentCleanup() error {
-	if o == nil || len(o.pendingArgumentCells) == 0 {
+	if o == nil {
 		return nil
 	}
-	remaining := make([]*variable, 0, len(o.pendingArgumentCells))
+	// Detach the current batch before callbacks. If a reentrant cleanup
+	// registers another obligation, it remains in the live queue and is not
+	// overwritten when this batch is committed.
+	o.pendingArgumentMu.Lock()
+	batch := o.pendingArgumentCells
+	o.pendingArgumentCells = nil
+	o.pendingArgumentMu.Unlock()
+	if len(batch) == 0 {
+		return nil
+	}
+	remaining := make([]*variable, 0, len(batch))
 	var result error
-	for _, cell := range o.pendingArgumentCells {
+	for _, cell := range batch {
 		if cell == nil {
 			continue
 		}
@@ -3798,7 +3816,13 @@ func (o *classInstance) retryTemporaryArgumentCleanup() error {
 			result = errors.Join(result, fmt.Errorf("retry temporary argument %s cleanup: %w", cell.name, cellErr))
 		}
 	}
-	o.pendingArgumentCells = remaining
+	o.pendingArgumentMu.Lock()
+	// Older failed entries retain priority over entries enqueued while the
+	// detached batch was being processed. Preserve both sets without aliases.
+	if len(remaining) != 0 {
+		o.pendingArgumentCells = append(remaining, o.pendingArgumentCells...)
+	}
+	o.pendingArgumentMu.Unlock()
 	return result
 }
 
@@ -3969,8 +3993,11 @@ func (o *classInstance) finishDisposeUnderGuard() error {
 	fieldsRemaining := o.fields != nil
 	o.staticLocalsMu.Unlock()
 	pendingRecovery := o.PendingHostByRefCompensations()
+	o.pendingArgumentMu.Lock()
+	pendingArgumentCells := len(o.pendingArgumentCells)
+	o.pendingArgumentMu.Unlock()
 	disposed := !fieldsRemaining && staticLocalsRemaining == 0 &&
-		len(o.pendingArgumentCells) == 0 && pendingRecovery == 0 && !pendingUnsubscribers
+		pendingArgumentCells == 0 && pendingRecovery == 0 && !pendingUnsubscribers
 	o.referenceMu.Lock()
 	o.disposed = disposed
 	o.referenceMu.Unlock()
