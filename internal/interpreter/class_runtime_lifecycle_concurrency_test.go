@@ -272,3 +272,64 @@ func TestClassDefinitionIdentityLookupSynchronizesWithRegistration(t *testing.T)
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestReferencedClassLookupSynchronizesWithRegistration(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "ConcurrentReferencedClass",
+		Kind: ast.ClassModule,
+		Attributes: []*ast.Attribute{{Name: "VB_Exposed", Value: &ast.IdentifierExpression{Name: "True"}}},
+	}
+	const workers = 12
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	group.Add(workers + 1)
+	var registrationErr error
+	go func() {
+		defer group.Done()
+		<-start
+		registrationErr = ctx.RegisterClassModule(module)
+	}()
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer group.Done()
+			<-start
+			for j := 0; j < 100; j++ {
+				value, err := newReferencedClassInstanceInTarget(ctx, module.Name)
+				if err != nil {
+					// A lookup that wins before publication is allowed to
+					// observe the class as absent; it must not race the map.
+					if !errors.Is(err, ErrUnknownProcedure) {
+						t.Errorf("referenced class lookup: %v", err)
+					}
+					continue
+				}
+				object, objectErr := value.Object()
+				if objectErr != nil {
+					t.Errorf("read referenced instance object: %v", objectErr)
+					continue
+				}
+				instance, ok := object.(*classInstance)
+				if !ok || instance == nil {
+					t.Errorf("referenced instance has unexpected type %T", object)
+					continue
+				}
+				if disposeErr := instance.Dispose(); disposeErr != nil {
+					t.Errorf("dispose referenced instance: %v", disposeErr)
+				}
+			}
+		}()
+	}
+	close(start)
+	group.Wait()
+	if registrationErr != nil {
+		t.Fatalf("register referenced class: %v", registrationErr)
+	}
+	if _, err := newReferencedClassInstanceInTarget(ctx, module.Name); err != nil {
+		t.Fatalf("lookup after publication: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
