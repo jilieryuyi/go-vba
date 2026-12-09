@@ -17,6 +17,7 @@ import (
 type transactionalHostScalarReference struct {
 	identity string
 	value runtime.Variant
+	reads int
 	writes int
 	failAt map[int]error
 	panicAt map[int]any
@@ -25,6 +26,7 @@ type transactionalHostScalarReference struct {
 }
 
 func (r *transactionalHostScalarReference) Read() (runtime.Variant, error) {
+	r.reads++
 	return r.value.Clone(), nil
 }
 
