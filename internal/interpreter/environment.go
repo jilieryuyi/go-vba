@@ -668,6 +668,9 @@ func (e *Environment) IsDeclaredVariant(name string) (bool, error) {
 }
 
 func (e *Environment) declare(name string, initial runtime.Variant, constant bool, kind runtime.Kind, typed bool) error {
+	if e != nil && e.parentErr != nil {
+		return e.parentErr
+	}
 	if e == nil || e.closed || normalizeIdentifier(name) == "" {
 		return ErrInvalidAssignment
 	}
