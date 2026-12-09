@@ -271,6 +271,11 @@ type trackedCleanupObligation struct {
 }
 
 type EvaluationContext struct {
+	// operationMu closes the admission race between an ownerless proxy callback
+	// and Context.Close. Operations are counted, not serialized: Host callbacks
+	// may re-enter the same Context on the same goroutine.
+	operationMu sync.Mutex
+	activeOperations int
 	// Proxy revisions are shared by reconstructed l-values that identify the same Host storage.
 	proxyRevisionMu sync.Mutex
 	proxyRevisions map[any]*atomic.Uint64
