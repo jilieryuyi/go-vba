@@ -185,6 +185,13 @@ func TestContextCloseRetainsClassAndDependentEnvironmentsUntilInvocationDrains(t
 	if terminateCalls != 0 {
 		t.Fatalf("Class_Terminate calls before active invocation drained = %d, want 0", terminateCalls)
 	}
+	instance.eventMu.Lock()
+	instance.withEventsGeneration["pending-source"] = 19
+	instance.eventMu.Unlock()
+	if instance.beginWithEventsCallback("pending-source", 19) {
+		instance.endWithEventsCallback()
+		t.Fatal("Context.Close admitted a new WithEvents callback while an active invocation deferred disposal")
+	}
 	if instance.fields == nil {
 		t.Fatal("Class field Environment was released before active invocation drained")
 	}
