@@ -7674,3 +7674,13 @@ Implementation: `internal/interpreter/class_host_close_integration_test.go`, com
 - [ ] Run focused tests, full Go 1.23 tests, race, vet, formatting, and Windows Native Automation; require readable CI job steps/logs.
 
 Implementation: `internal/interpreter/class_host_partial_acquire_test.go`, commits `38dce32`, `03f7018`, `b4b8006`. Validation is pending; no local Go toolchain result is claimed.
+
+
+## 2026-12-09 — Class Host alias Lease negotiation
+
+- [x] Add a Class Host regression where two distinct ByRef wrappers share one stable Host storage identity, but only the later wrapper exposes `ArgumentReferenceLease`.
+- [x] Assert capability negotiation finds the later lease-capable alias, acquires/releases exactly one Lease for the shared location, and leaves no held Lease.
+- [x] Assert alias semantics remain intact: one Host snapshot, one publication, and both returned arguments expose the same final value.
+- [ ] Run focused Class Host alias and partial-acquisition tests, full Go 1.23 tests, race, vet, formatting, and Windows Native Automation with actionable CI logs.
+
+Implementation: `internal/interpreter/class_host_alias_lease_negotiation_test.go`, commits `f8cd73c`, `4ae293b`, `85dc1c4`. Validation pending; no test pass is claimed.
