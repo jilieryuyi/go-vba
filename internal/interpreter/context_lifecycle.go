@@ -35,6 +35,7 @@ const (
 	cleanupOwnerEnumerator = "context:enumerator"
 	cleanupOwnerTransaction = "context:transaction"
 	cleanupOwnerEnvironment = "context:environment"
+	cleanupOwnerEnvironmentRetry = "context:environment-retry"
 	cleanupOwnerProcedureFrame = "context:procedure-frame"
 	cleanupOwnerCloneRollback = "context:clone-rollback"
 	cleanupOwnerVariant = "context:variant"
@@ -71,7 +72,16 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 		}
 		c.environmentCleanupTokens[environment] = token
 	}
+	currentOwner := token.Owner()
+	if currentOwner != owner && currentOwner != cleanupOwnerEnvironmentRetry {
+		return fmt.Errorf("Environment cleanup token owner changed unexpectedly: %w", ErrCleanupDependencyOwnerMismatch)
+	}
 	if err := environment.Close(); err != nil {
+		if currentOwner == owner {
+			if transferErr := token.TransferFrom(owner, cleanupOwnerEnvironmentRetry); transferErr != nil {
+				return errors.Join(err, fmt.Errorf("transfer failed Environment cleanup to retry owner: %w", transferErr))
+			}
+		}
 		return err
 	}
 	token.Complete()
@@ -354,7 +364,8 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 		len(c.pendingFrameCleanup) > 0 ||
 		len(c.pendingLValueCleanup) > 0 ||
 		(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0 ||
-			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) > 0))
+			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) > 0 ||
+			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) > 0))
 }
 
 // Cleanup phase predicates encode the teardown dependency order. A later
