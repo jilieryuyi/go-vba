@@ -96,3 +96,11 @@ The cross-instance integration test was refined in commit `d1e6a8d1` to model a 
 The expected result is a successful first `Context.Close`: the nested release reports the original unsubscribe failure to its caller, the target's second unsubscribe attempt succeeds through the snapshot, and both termination procedures complete exactly once. This specifically checks that a failed nested disposal does not remove the target from the snapshot's later work or force a spurious context-level failure after recovery.
 
 No production code changed. Runtime verification remains pending.
+
+## Cross-instance field-resource release during context teardown
+
+Added `TestEvaluationContextCloseRetriesCrossInstanceFieldCleanupAfterReleaseCallback` in commit `d3b191e0`.
+
+The later-created owner instance has a field whose Host `Close` callback explicitly releases an earlier-created target instance. The target's own field resource fails its first Close attempt. The callback records and handles that nested release error, allowing owner teardown to finish; the context's reverse-construction snapshot then reaches the still-registered target and retries only its retained field cleanup.
+
+The test checks the original nested error identity, exactly one owner callback and nested release, two target-resource attempts, one `Class_Terminate` per instance, complete unregister/Context.Close, and no replay after idempotent Close. This complements the WithEvents cross-instance retry case with Environment-owned object resources. Production code was not changed; runtime verification remains pending.
