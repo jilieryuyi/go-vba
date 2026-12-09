@@ -483,12 +483,35 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	return errors.Join(failures...)
 }
 
+// hostByRefRecoveryLeasePanicError converts adapter panics into ordinary
+// errors without discarding an error-valued panic payload. Keeping the payload
+// in the unwrap chain lets callers classify the adapter's original cause.
+type hostByRefRecoveryLeasePanicError struct {
+	callback string
+	value any
+}
+
+func (e *hostByRefRecoveryLeasePanicError) Error() string {
+	if e == nil {
+		return "Host ByRef recovery lease callback panicked"
+	}
+	return fmt.Sprintf("Host ByRef recovery lease %s panicked: %s", e.callback, hostByRefPanicValueMessage(e.value))
+}
+
+func (e *hostByRefRecoveryLeasePanicError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	cause, _ := e.value.(error)
+	return cause
+}
+
 func acquireHostByRefRecoveryLease(reference runtime.ArgumentReferenceRecoveryLease) (release func() error, err error) {
 	if reference == nil { return nil, nil }
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			release = nil
-			err = fmt.Errorf("Host ByRef recovery lease acquisition panicked: %v", recovered)
+			err = &hostByRefRecoveryLeasePanicError{callback: "acquisition", value: recovered}
 		}
 	}()
 	return reference.AcquireArgumentRecoveryLease()
@@ -498,7 +521,7 @@ func releaseHostByRefRecoveryLease(release func() error) (err error) {
 	if release == nil { return nil }
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("Host ByRef recovery lease release panicked: %v", recovered)
+			err = &hostByRefRecoveryLeasePanicError{callback: "release", value: recovered}
 		}
 	}()
 	return release()
