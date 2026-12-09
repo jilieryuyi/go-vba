@@ -486,6 +486,15 @@ func (r *CleanupDependencyRegistry) recordEventLocked(event CleanupDependencyEve
 
 // CleanupDependencyInfo is a detached diagnostic view of one outstanding
 // cleanup obligation. ID remains stable across ownership transfers.
+// CleanupDependencyEdge is a detached snapshot of one teardown ordering edge.
+// Dependent must complete before Prerequisite may be released.
+type CleanupDependencyEdge struct {
+	DependentID uint64
+	DependentOwner string
+	PrerequisiteID uint64
+	PrerequisiteOwner string
+}
+
 type CleanupDependencyInfo struct {
 	ID    uint64
 	Owner string
