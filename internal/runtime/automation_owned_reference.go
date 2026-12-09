@@ -671,16 +671,21 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 		tx.activeStages--
 		tx.mu.Unlock()
 	}()
+	// Reserve the cleanup sequence when the clone operation is admitted,
+	// before invoking provider code. Concurrent Clone callbacks may finish in
+	// a different order; completion order must not rewrite acquisition order.
+	tx.mu.Lock()
+	sequence := tx.reservePendingOrderLocked()
+	tx.mu.Unlock()
 	next, err := NewAutomationOwnedValue(value)
 	if err != nil {
 		// A failed Clone can still carry a live rollback scope when a
 		// provider returned a partial native reference whose Release failed.
-		// Stage has no candidate owner to close in that case, so explicitly
-		// transfer the scope to the transaction before returning the error.
+		// Transfer it using this operation's reserved sequence.
 		var cloneErr *AutomationCloneError
 		if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 			tx.mu.Lock()
-			tx.enqueueCloneCleanupLocked(cloneErr)
+			tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 			tx.mu.Unlock()
 			_, cleanupErr := tx.RetryCleanupStatus()
 			return errors.Join(err, cleanupErr)
@@ -688,10 +693,9 @@ func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedRefere
 		return err
 	}
 	tx.mu.Lock()
-	// Record the candidate's sequence at acquisition, not only if a later
-	// cleanup path happens to run. Rejected candidates and staged replacements
-	// must retain their place relative to reentrant cleanup obligations.
-	tx.assignPendingOrderLocked(next)
+	// Preserve the operation-admission sequence across rejection, staging,
+	// and eventual cleanup, even if another Clone completed first.
+	tx.assignPendingOrderSequenceLocked(next, sequence)
 	if tx.closed {
 		tx.mu.Unlock()
 		return tx.closeRejectedStage(next, fmt.Errorf("owned Automation transaction is closed"))
@@ -780,6 +784,12 @@ func (tx *AutomationOwnedReferenceTransaction) assignCloneCleanupOrderLocked(clo
 }
 
 func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupLocked(cloneErr *AutomationCloneError) {
+	tx.enqueueCloneCleanupWithOrderLocked(cloneErr, 0)
+}
+
+// enqueueCloneCleanupWithOrderLocked transfers a partial Clone rollback scope
+// using the sequence reserved before the provider callback began.
+func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupWithOrderLocked(cloneErr *AutomationCloneError, sequence uint64) {
 	if cloneErr == nil || cloneErr.Cleanup == nil {
 		return
 	}
@@ -796,7 +806,12 @@ func (tx *AutomationOwnedReferenceTransaction) enqueueCloneCleanupLocked(cloneEr
 			return
 		}
 	}
-	tx.assignCloneCleanupOrderLocked(cloneErr)
+	if sequence != 0 {
+		if tx.pendingCloneOrder == nil { tx.pendingCloneOrder = make(map[*AutomationCloneError]uint64) }
+		if _, exists := tx.pendingCloneOrder[cloneErr]; !exists { tx.pendingCloneOrder[cloneErr] = sequence }
+	} else {
+		tx.assignCloneCleanupOrderLocked(cloneErr)
+	}
 	tx.pendingCloneCleanup = append(tx.pendingCloneCleanup, cloneErr)
 }
 
@@ -810,14 +825,25 @@ func (tx *AutomationOwnedReferenceTransaction) retainPending(owner *AutomationOw
 // assignPendingOrderLocked gives each cleanup obligation a stable acquisition
 // sequence. The sequence survives detach/retry cycles and is independent of
 // which concurrent cleanup pass happens to finish first.
-func (tx *AutomationOwnedReferenceTransaction) assignPendingOrderLocked(owner *AutomationOwnedValue) {
+func (tx *AutomationOwnedReferenceTransaction) reservePendingOrderLocked() uint64 {
+	tx.nextPendingOrder++
+	return tx.nextPendingOrder
+}
+
+func (tx *AutomationOwnedReferenceTransaction) assignPendingOrderSequenceLocked(owner *AutomationOwnedValue, sequence uint64) {
 	if owner == nil { return }
 	if tx.pendingOrder == nil {
 		tx.pendingOrder = make(map[*AutomationOwnedValue]uint64)
 	}
 	if _, exists := tx.pendingOrder[owner]; exists { return }
-	tx.nextPendingOrder++
-	tx.pendingOrder[owner] = tx.nextPendingOrder
+	if sequence == 0 {
+		sequence = tx.reservePendingOrderLocked()
+	}
+	tx.pendingOrder[owner] = sequence
+}
+
+func (tx *AutomationOwnedReferenceTransaction) assignPendingOrderLocked(owner *AutomationOwnedValue) {
+	tx.assignPendingOrderSequenceLocked(owner, 0)
 }
 
 // mergePendingLocked adds obligations once and restores their acquisition
@@ -881,12 +907,17 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 
 	next := make(map[*AutomationOwnedReferenceCell]*AutomationOwnedValue, len(cells))
 	for _, cell := range cells {
+		// Sequence reservation precedes provider Clone. This makes the
+		// transaction's LIFO order independent of concurrent callback latency.
+		tx.mu.Lock()
+		sequence := tx.reservePendingOrderLocked()
+		tx.mu.Unlock()
 		owner, err := NewAutomationOwnedValue(values[cell])
 		if err != nil {
 			var cloneErr *AutomationCloneError
 			if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
 				tx.mu.Lock()
-				tx.enqueueCloneCleanupLocked(cloneErr)
+				tx.enqueueCloneCleanupWithOrderLocked(cloneErr, sequence)
 				tx.mu.Unlock()
 			}
 			owners := ownedValueMapValues(cells, next)
@@ -902,7 +933,7 @@ func (tx *AutomationOwnedReferenceTransaction) StageBatch(values map[*Automation
 			return errors.Join(fmt.Errorf("stage owned Automation cell %q: %w", cell.identity, err), cleanupErr)
 		}
 		tx.mu.Lock()
-		tx.assignPendingOrderLocked(owner)
+		tx.assignPendingOrderSequenceLocked(owner, sequence)
 		tx.mu.Unlock()
 		next[cell] = owner
 	}
