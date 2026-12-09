@@ -1,3 +1,14 @@
+## P10 Environment and variable clone cleanup deduplication (2026-12-09)
+
+- Extended pointer-identity deduplication from EvaluationContext to `Environment` and individual `variable` owners.
+- Each owner now tracks pending `*runtime.PendingObjectReferenceCleanup` handles in a set alongside its retry queue. Repeated handoff of the same handle to the same owner is suppressed; distinct handles remain separate even when their callbacks behave identically.
+- A successfully retried handle is removed from the owner set. Failed handles remain registered. Reentrant attempts to enqueue an active handle are suppressed while the original retry is in progress.
+- Added tests for Environment and variable owners, including exactly-once retry after repeated handoff.
+- Commits: `02d28794` (implementation), `20826c04` (tests).
+- CI verification pending.
+
+---
+
 ## P10 Clone rollback handle deduplication (2026-12-09)
 
 - Fixed `retainPendingCloneCleanup` so repeated ownership handoffs of the same `PendingObjectReferenceCleanup` handle do not append duplicate queue entries.
