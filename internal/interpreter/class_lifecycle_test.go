@@ -805,6 +805,8 @@ func TestContextCloseDisposesThreeLevelClassGraphInReverseConstructionOrder(t *t
 	if err := ctx.DeclareVariable("threeLevelTerminationOrder", runtime.StringValue("")); err != nil {
 		t.Fatalf("declare termination trace: %v", err)
 	}
+	terminationTraceCell := ctx.Variables.values["threeLevelTerminationOrder"]
+	if terminationTraceCell == nil { t.Fatal("termination trace cell was not declared") }
 	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "ThreeLevelGrandchild",
 		Kind: ast.ClassModule,
@@ -870,11 +872,7 @@ func TestContextCloseDisposesThreeLevelClassGraphInReverseConstructionOrder(t *t
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context with three-level graph: %v", err)
 	}
-	trace, err := ctx.Variables.Get("threeLevelTerminationOrder")
-	if err != nil {
-		t.Fatalf("read termination trace: %v", err)
-	}
-	if got, err := trace.Text(); err != nil || got != "GCP" {
+	if got, err := terminationTraceCell.value.Text(); err != nil || got != "GCP" {
 		t.Fatalf("Context.Close termination order = %q, %v; want reverse construction order GCP", got, err)
 	}
 	if got := ctx.classInstanceCount(); got != 0 {
@@ -891,6 +889,8 @@ func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *
 	if err := ctx.DeclareVariable("threeLevelFailureOrder", runtime.StringValue("")); err != nil {
 		t.Fatalf("declare termination trace: %v", err)
 	}
+	terminationTraceCell := ctx.Variables.values["threeLevelFailureOrder"]
+	if terminationTraceCell == nil { t.Fatal("termination trace cell was not declared") }
 	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "FailingThreeLevelGrandchild",
 		Kind: ast.ClassModule,
@@ -963,11 +963,7 @@ func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *
 	if got := ctx.classInstanceCount(); got != 0 {
 		t.Fatalf("registered instances after first Close = %d, want 0 after resource disposal", got)
 	}
-	trace, err := ctx.Variables.Get("threeLevelFailureOrder")
-	if err != nil {
-		t.Fatalf("read termination trace after first Close: %v", err)
-	}
-	if got, err := trace.Text(); err != nil || got != "GCP" {
+	if got, err := terminationTraceCell.value.Text(); err != nil || got != "GCP" {
 		t.Fatalf("first Close termination order = %q, %v; want GCP", got, err)
 	}
 
@@ -977,11 +973,7 @@ func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *
 	if !ctx.closed {
 		t.Fatal("Context did not finish closing on retry")
 	}
-	trace, err = ctx.Variables.Get("threeLevelFailureOrder")
-	if err != nil {
-		t.Fatalf("read termination trace after retry: %v", err)
-	}
-	if got, err := trace.Text(); err != nil || got != "GCP" {
+	if got, err := terminationTraceCell.value.Text(); err != nil || got != "GCP" {
 		t.Fatalf("termination callbacks repeated on Close retry: %q, %v; want GCP", got, err)
 	}
 }
