@@ -74,3 +74,10 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - Plan updated in commit `77e743a924d8202e19753621e2448a796875a852`.
 - CI status: the prior workflow runs for the test commits report failed jobs but GitHub exposes neither steps nor logs (job log retrieval returns BlobNotFound). A rerun request was accepted for run `48247478891`; its result is not yet available. No local Go execution has been performed in this session.
 - Next: add a lifecycle callback test proving a `Class_Terminate` Host callback cannot create a new class while Context.Close is in its closing phase; then get actionable Go 1.23 CI logs and address any actual failures before claiming validation.
+
+
+## CI follow-up after ReleaseObject coverage
+
+- Push workflow for test commit `3fa3c7cb9a679de4786455bd4e1f6ff95165721b`: run `48247599512`; Linux Test and Windows Native Automation both concluded `failure`.
+- GitHub again returned `steps: null`, `logs_url: null`, and no downloadable diagnostic artifacts. A failed-jobs rerun request was accepted, but the rerun also concluded `failure` without job details. The docs-only follow-up run `48247638192` likewise reports both jobs failed with no logs.
+- Because the workflow definition runs gofmt, Go 1.23 tests, race detector (Linux), and vet, the available status alone cannot identify which stage failed. No claim is made that the new tests compile or pass. Next operator must obtain actual runner logs or restore workflow diagnostics before source-level CI failures can be triaged.
