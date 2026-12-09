@@ -450,15 +450,21 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 	if c == nil {
 		return false
 	}
-	return len(c.pendingHostLeaseCleanup) > 0 ||
+	if len(c.pendingHostLeaseCleanup) > 0 ||
 		len(c.pendingEnumeratorCleanup) > 0 ||
 		len(c.pendingTransactionCleanup) > 0 ||
 		len(c.pendingCloneCleanup) > 0 ||
 		len(c.pendingVariantCleanup) > 0 ||
-		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerVariant) > 0) ||
 		len(c.pendingFrameCleanup) > 0 ||
-		len(c.pendingLValueCleanup) > 0 ||
-		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0)
+		len(c.pendingLValueCleanup) > 0 {
+		return true
+	}
+	// A dependency token is itself an outstanding ownership obligation even
+	// when its callback is temporarily detached from a queue or represented by
+	// an Environment-owned retry handle. Inspect the complete owner snapshot
+	// rather than maintaining a partial list that can drift as new owners are
+	// added.
+	return c.cleanupDependencies != nil && len(c.cleanupDependencies.PendingOwners()) > 0
 }
 
 // Cleanup phase predicates encode the teardown dependency order. A later
