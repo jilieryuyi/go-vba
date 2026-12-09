@@ -249,7 +249,7 @@ func TestClassHostByRefArgumentRejectsCallbacksAfterContextClose(t *testing.T) {
 	instance := &classInstance{context: context}
 	reference := &lifecycleGuardArgumentReference{}
 	argument, err := instance.hostMemberArgumentWithReference(
-		&ast.Parameter{Name: "value", Passing: ast.ByRef},
+		&ast.Parameter{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
 		runtime.Long(0),
 		reference,
 	)
