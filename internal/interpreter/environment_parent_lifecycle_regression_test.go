@@ -252,3 +252,28 @@ func TestEnvironmentChildLValueCleanupKeepsTokenIdentityAcrossRetry(t *testing.T
 		t.Fatal("child and parent must both complete after token is discharged")
 	}
 }
+
+
+func TestEnvironmentCloseRejectsReentrantCloseFromHostRelease(t *testing.T) {
+	environment := NewEnvironment()
+	var reentrantErr error
+	probe := &inFlightObjectCleanupProbe{onClose: func() {
+		reentrantErr = environment.Close()
+	}}
+	if err := environment.Declare("reentrant", runtime.ObjectValue(probe), false); err != nil {
+		t.Fatalf("Declare reentrant object: %v", err)
+	}
+
+	if err := environment.Close(); err != nil {
+		t.Fatalf("outer Environment.Close: %v", err)
+	}
+	if !errors.Is(reentrantErr, ErrEnvironmentClosing) {
+		t.Fatalf("reentrant Environment.Close error = %v, want ErrEnvironmentClosing", reentrantErr)
+	}
+	if !environment.closeComplete.Load() {
+		t.Fatal("outer Environment.Close did not publish completion")
+	}
+	if err := environment.Close(); err != nil {
+		t.Fatalf("idempotent Environment.Close after completion: %v", err)
+	}
+}
