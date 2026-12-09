@@ -46,6 +46,21 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 	previousOptions := ctx.Options
 	previousModule := ctx.currentModule
 	previousObject := ctx.currentObject
+
+	// Model an already-active caller. A panic in the nested Class member must
+	// restore this non-empty execution state rather than merely return fields
+	// to their zero values.
+	callerFrameInfo := runtime.ErrorFrame{Module: "CallerModule", Procedure: "Outer"}
+	callerFrame, err := ctx.projectExecution.enter(callerFrameInfo, nil)
+	if err != nil {
+		t.Fatalf("enter caller project frame: %v", err)
+	}
+	ctx.activeProjectFrame = callerFrame
+	ctx.currentStaticLocals = NewEnvironment()
+	ctx.currentProcedureStatic = true
+	ctx.callDepth = 1
+	ctx.executeDepth = 1
+	ctx.callStack = []runtime.ErrorFrame{callerFrameInfo}
 	previousStaticLocals := ctx.currentStaticLocals
 	previousProcedureStatic := ctx.currentProcedureStatic
 	previousProjectFrame := ctx.activeProjectFrame
@@ -85,6 +100,21 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 				index, ctx.callStack[index], previousCallStack[index])
 		}
 	}
+
+	if depth := ctx.projectExecution.depth(); depth != 1 {
+		t.Fatalf("project coordinator depth after nested panic = %d, want caller frame retained (1)", depth)
+	}
+	if frames := ctx.projectExecution.snapshotFor(callerFrame); len(frames) != 1 ||
+		frames[0].Module != "CallerModule" || frames[0].Procedure != "Outer" {
+		t.Fatalf("caller project lineage after nested panic = %+v, want CallerModule.Outer", frames)
+	}
+	ctx.activeProjectFrame = nil
+	ctx.currentStaticLocals = nil
+	ctx.currentProcedureStatic = false
+	ctx.callDepth = 0
+	ctx.executeDepth = 0
+	ctx.callStack = nil
+	ctx.projectExecution.leave(callerFrame)
 
 	if err := ctx.ReleaseObject(value); err != nil {
 		t.Fatalf("release instance after panic: %v", err)
