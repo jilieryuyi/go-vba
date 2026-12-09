@@ -18802,3 +18802,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `68418ff9`.
 - Plan update: `4e689b9f`.
 - CI remains unverified. The latest push workflow marks both jobs failed approximately two seconds after start, reports zero steps, and exposes no job logs/artifacts (GitHub log download returns BlobNotFound). This points to a runner/job initialization failure rather than a reported Go test failure, but the cause is not confirmed.
+
+
+## 2026-12-09 — Nested Environment teardown and reentrant parent close
+
+- Added a regression where a child-owned Automation object's Release callback calls `parent.Close()` while the child is closing.
+- The callback must receive `ErrEnvironmentCleanupPending` rather than deadlocking or prematurely closing the parent; the parent then closes successfully after the child completes.
+- Added a three-level root/middle/leaf lifecycle test requiring teardown to proceed leaf-to-root and verifying each ancestor rejects premature teardown while descendants remain active.
+- Test commit: `570b27a2`.
+- Plan update: `78d3867e`.
+- No implementation change was required: the existing child registry and `closeComplete` publication preserve the dependency boundary. These tests lock that behavior down.
