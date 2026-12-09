@@ -140,3 +140,9 @@ Fixed a handoff race in commit `be0b3e65`. Previously `closeTrackedEnvironmentAs
 Token completion and pointer detachment now happen together under `cleanupTokenMu`, the same lock used by token attachment. Added `TestEvaluationContextSuccessfulEnvironmentCloseDetachesCompletedToken` in commit `9c4ff338` to assert successful close leaves no stale token attachment and no pending registry obligations.
 
 The change narrows the critical section to local registry bookkeeping; it does not invoke Host callbacks while holding `cleanupTokenMu`. Tests, race detection, vet, and CI have not been run in this environment.
+
+## Cross-Context Environment cleanup retry ownership
+
+Added `TestEnvironmentCleanupRetryRemainsOwnedByOriginalContext` in commit `ea4021cf`, with assertion corrections in `2da08ad6`. The test makes an Environment's first owned-object release fail under Context A, then verifies Context B cannot take over or invoke cleanup while the Environment's retry token remains attached to A's registry. A subsequent retry through A completes cleanup and detaches the token.
+
+This confirms the existing registry-identity guard is an intentional ownership boundary, not merely a diagnostic check: the Environment's retry queue and its token must remain paired with the original context until cleanup completes. No production change was needed for this case; the earlier atomic token-detachment fix closes the successful-completion race. Tests, race detection, vet, and CI have not been run in this environment.
