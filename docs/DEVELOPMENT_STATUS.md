@@ -1,3 +1,11 @@
+## 2026-12-09 — Exactly-once Class_Terminate concurrency regression
+
+- Added `class_terminate_exactly_once_concurrency_test.go` to hold a real VBA `Class_Terminate` callback open while a second goroutine calls `ReleaseObject` on the same instance.
+- The test asserts that the competing release receives `ErrClassInstanceDisposalInProgress`, the callback count remains one while blocked, the winning release completes, and the final callback count is exactly one.
+- This supplements the existing panic/retry and concurrent cleanup-retry coverage; it verifies the lifecycle callback boundary itself rather than only the registry mutex.
+- Commit: `fd072ab4`.
+- CI runner availability remains unreliable in the recent runs; do not treat workflow status as a passing test result until a runner actually executes the jobs.
+
 ## 2026-12-09 — Registry mutation/snapshot stress coverage
 
 - Added a second concurrency regression test that continuously takes registry snapshots and reads counts while 128 goroutines register and unregister independent class instances.
