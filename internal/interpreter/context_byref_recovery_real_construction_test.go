@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -90,7 +91,7 @@ func TestContextByRefRecoveryDefersRealClassConstructionUntilNextPass(t *testing
 			return
 		}
 		if n, _ := initialized.Int64(); n != 1 {
-			constructionErr = ErrClassInitializeFailed
+			constructionErr = errors.New("Class_Initialize did not initialize child field")
 			return
 		}
 		enqueueConstructionRecovery(child, childHostRef, 20)
@@ -132,5 +133,61 @@ func TestContextByRefRecoveryDefersRealClassConstructionUntilNextPass(t *testing
 	stats = ctx.HostByRefRecoveryStats()
 	if stats.RegisteredInstances != 2 || stats.InstancesWithPendingRecovery != 0 || stats.Queue.Total != 0 {
 		t.Fatalf("second-pass Context stats = %+v, want both instances retained and queues empty", stats)
+	}
+}
+
+
+// TestContextCloseRetainsRealConstructedInstanceUntilByRefRecoveryCompletes
+// verifies that a child created through the production constructor cannot be
+// torn down while it still owns an unresolved Host compensation.
+func TestContextCloseRetainsRealConstructedInstanceUntilByRefRecoveryCompletes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "CloseRecoveryChild",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	value, err := ctx.newClassInstance("CloseRecoveryChild")
+	if err != nil {
+		t.Fatalf("construct child: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read child object: %v", err)
+	}
+	child, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object type = %T, want *classInstance", object)
+	}
+
+	hostRef := &crossInstanceRecoveryReference{value: runtime.Long(80)}
+	enqueueConstructionRecovery(child, hostRef, 20)
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Close succeeded while a class instance retained Host ByRef recovery work")
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered class instances after blocked Close = %d, want 1", got)
+	}
+	if child.PendingHostByRefCompensations() != 1 {
+		t.Fatalf("child recovery tasks after blocked Close = %d, want 1", child.PendingHostByRefCompensations())
+	}
+
+	if _, err := ctx.newClassInstance("CloseRecoveryChild"); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("construction while Context is closing error = %v, want ErrEvaluationContextClosed", err)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("retry retained child compensation after blocked Close: %v", err)
+	}
+	if child.PendingHostByRefCompensations() != 0 {
+		t.Fatalf("child recovery tasks after retry = %d, want 0", child.PendingHostByRefCompensations())
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after Host recovery completed: %v", err)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered class instances after successful Close = %d, want 0", got)
 	}
 }
