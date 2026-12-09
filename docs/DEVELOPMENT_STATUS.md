@@ -18938,3 +18938,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Parent teardown must dispose the successfully retried child and invoke its `Class_Terminate` exactly once.
 - Test commit: `d85c44c3`.
 - The test file was read back from `main`. GitHub Actions run `48226148102` reports both jobs failed with `steps=null` and no job logs; compilation and test execution remain unverified.
+
+
+## 2026-12-09 — Repeated lazy As New initialization failures
+
+- Added `TestClassAsNewLazyInitializationCanRecoverAfterMultipleFailures`: two consecutive `Class_Initialize` errors must each be preserved, leave no partial child registered, and avoid premature `Class_Terminate`; a third read must recover and create exactly one live child.
+- Parent teardown must dispose the recovered child and invoke its `Class_Terminate` exactly once.
+- Test commit: `007b6639`.
+- The source is committed to `main`; test execution has not been verified.
