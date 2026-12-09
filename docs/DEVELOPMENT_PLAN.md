@@ -7358,6 +7358,7 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Make dependency predicates nil-safe.
 - [ ] Audit CloseAllFiles, Environment.Close, and Class_Terminate error propagation for hidden cleanup handoffs.
 - [x] Verify child-scope Close never releases a borrowed ByRef alias owned by its parent; owner cleanup occurs exactly once at the declaring scope.
+- [x] Verify multi-level ByRef alias forwarding preserves original storage ownership through leaf-to-root Environment teardown.
 - [ ] Obtain actionable Go 1.23 Linux/Windows test results.
 
 
