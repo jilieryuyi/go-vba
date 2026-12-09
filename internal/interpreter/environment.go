@@ -558,6 +558,10 @@ func NewEnvironment() *Environment {
 
 // NewChildEnvironment creates an isolated local scope that resolves names
 // through parent scopes without declaring new names in them.
+// NewChildEnvironment creates an isolated local scope. If parent teardown has
+// already started, the returned child is expired and declarations report
+// ErrEnvironmentParentClosed; the constructor remains non-error-returning for
+// compatibility with existing frame creation paths.
 func NewChildEnvironment(parent *Environment) *Environment {
 	child := &Environment{dispatchOrder: nextEnvironmentDispatchOrder.Add(1), values: make(map[string]*variable), parent: parent}
 	if parent != nil {
@@ -796,9 +800,15 @@ func (e *Environment) GetOwned(name string) (runtime.Variant, error) {
 // Bound ByRef aliases are not owners; the declaring scope remains responsible
 // for their storage. Failed releases remain attached for a later Close retry.
 func (e *Environment) Close() error {
-	if e == nil { return nil }
-	if e.closeComplete.Load() { return nil }
-	if e.parentErr != nil { return e.parentErr }
+	if e == nil {
+		return nil
+	}
+	if e.closeComplete.Load() {
+		return nil
+	}
+	if e.parentErr != nil {
+		return e.parentErr
+	}
 	// A dispatch write lease holds a read lock until its caller-storage write
 	// finishes. TryLock deliberately rejects teardown instead of waiting:
 	// Host callbacks invoked by a leased write may re-enter Close on this same
