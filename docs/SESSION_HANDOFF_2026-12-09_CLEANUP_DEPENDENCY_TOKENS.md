@@ -85,3 +85,17 @@ Two additional regression areas are now committed:
 - `TestCleanupDependencyRegistryConcurrentRegistrationPreservesUniqueIDsAndOwnerCounts` exercises 256 concurrent registrations across four owners, verifies unique non-zero IDs and exact owner counts, then concurrently completes every token and checks that both the total ledger and owner index drain.
 
 The next implementation batch should move beyond more queue-specific regressions: inventory every owner constant and its phase boundary, then add a registry-level immutable diagnostic snapshot that includes token IDs and owner identity (not just aggregated counts). Use that snapshot to assert that failed obligations retain the same token identity across owner transfer and retries. Do not add a graph scheduler or remove conservative barriers until the token-to-queue mapping is explicit and covered.
+
+
+### Token diagnostic snapshot implemented
+
+The planned registry diagnostic snapshot is now implemented:
+
+- `CleanupDependencyInfo{ID, Owner}`
+- `(*CleanupDependencyRegistry).PendingTokens()`
+
+Snapshots are detached and sorted by stable token ID. The focused regression proves that an owner transfer changes only the owner field, not token identity, and that caller mutation cannot alter registry state.
+
+New coverage also includes concurrent registration (256 registrations over four owners) and concurrent completion. These additions are committed but remain unverified by a Go runner.
+
+Next, build an explicit queue-to-token audit for every `pending*` cleanup slice and map-backed obligation. Where a queue currently stores only a callback or Environment pointer, decide whether its token should travel in the queue entry itself or be held in a parallel identity map. Migrate one owner family at a time, preserving existing retry order and phase barriers.
