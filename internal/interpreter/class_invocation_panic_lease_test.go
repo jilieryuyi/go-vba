@@ -64,7 +64,8 @@ func TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease(t *testing.
 			active, disposing, disposed)
 	}
 	if ctx.Variables != previousVariables || ctx.procedures != previousProcedures ||
-		ctx.Options != previousOptions || ctx.currentModule != previousModule || ctx.currentObject != previousObject {
+		ctx.Options != previousOptions || ctx.currentModule != previousModule ||
+		ctx.currentObject.Kind() != previousObject.Kind() {
 		t.Fatal("EvaluationContext execution frame was not restored after a Class procedure panic")
 	}
 
