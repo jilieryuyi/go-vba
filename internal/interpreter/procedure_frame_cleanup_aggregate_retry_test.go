@@ -118,7 +118,7 @@ func TestProcedureFrameCleanupFallsBackWhenTokenRegistryIsExhausted(t *testing.T
 	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
 	ctx.cleanupDependencies.exhausted = true
 
-	state := &activationAggregateCleanupState{attempts: 1}
+	state := &activationAggregateCleanupState{}
 	frame := NewEnvironment()
 	if err := frame.Declare("owned", runtime.ObjectValue(&activationAggregateCleanupObject{state: state}), false); err != nil {
 		t.Fatalf("declare owned object: %v", err)
@@ -134,13 +134,26 @@ func TestProcedureFrameCleanupFallsBackWhenTokenRegistryIsExhausted(t *testing.T
 		t.Fatal("frame unexpectedly received a token from an exhausted registry")
 	}
 
-	// The queue is the fallback ownership record. A later Close pass must still
-	// be able to release the frame even though no diagnostic token can be made.
-	if err := ctx.closeTrackedEnvironmentAs(frame, cleanupOwnerProcedureFrame); err != nil {
-		t.Fatalf("close frame without diagnostic token: %v", err)
+	// Exercise the real teardown scheduler: the first release fails transiently,
+	// so the queue must retain the frame and a second Close must retry it.
+	if err := ctx.Close(); !errors.Is(err, errActivationReleaseTransient) {
+		t.Fatalf("first Close error = %v, want transient activation release failure", err)
 	}
-	if state.successes != 1 {
-		t.Fatalf("successful object releases = %d, want 1", state.successes)
+	if len(ctx.pendingFrameCleanup) != 1 || ctx.closed {
+		t.Fatalf("first Close lost fallback ownership: pending=%d closed=%v", len(ctx.pendingFrameCleanup), ctx.closed)
+	}
+	if frame.contextCleanupToken != nil {
+		t.Fatal("failed fallback cleanup unexpectedly created a token")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should retry frame without a diagnostic token: %v", err)
+	}
+	if len(ctx.pendingFrameCleanup) != 0 || !ctx.closed {
+		t.Fatalf("final context state: pending frames=%d closed=%v, want 0/true", len(ctx.pendingFrameCleanup), ctx.closed)
+	}
+	if state.attempts != 2 || state.successes != 1 {
+		t.Fatalf("object release attempts/successes = %d/%d, want 2/1", state.attempts, state.successes)
 	}
 	if ctx.cleanupDependencies.Pending() != 0 {
 		t.Fatalf("pending cleanup tokens = %d, want 0", ctx.cleanupDependencies.Pending())
