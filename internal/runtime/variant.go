@@ -1414,9 +1414,10 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 				}
 				tracked, trackErr := ownerToken.track(lease)
 				if trackErr != nil {
-					if closeErr := lease.Close(); closeErr != nil {
-						return Variant{}, errors.Join(trackErr, fmt.Errorf("release rejected owner-aware object reference: %w", closeErr))
-					}
+					// Admission may close between the object's retain callback
+					// and token registration. Preserve the acquired lease in the
+					// transaction so a failed rollback remains retryable.
+					tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
 					return Variant{}, trackErr
 				}
 				return tx.track(Variant{kind: ObjectKind, object: object, objectLease: tracked, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
