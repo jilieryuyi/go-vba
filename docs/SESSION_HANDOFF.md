@@ -1,3 +1,9 @@
+## 2026-12-10 — Owner-token admission rollback test and CI observation
+
+- Extended `TestCloneOwnedObjectReferencesForTracksOwnerLeases` so the owner callback deliberately returns a lease even after token admission closes. The runtime must reject token registration and roll back that newly acquired lease; the test asserts the rejected acquisition is released.
+- Latest push workflow for commit `0044bfd` is Run `48414002884`; both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` failed. The job API again returned `steps=null` and `logs_url=null`, so the cause is unknown. No tests are claimed passing.
+- The owner token/clone API is implemented, but the Class/Interface and Environment integration remains outstanding. Continue from the implementation note and do not claim cross-project Class Close is now pinned.
+
 ## 2026-12-10 — O2.1/O2.2 runtime owner-token foundation
 
 - Added `internal/runtime/object_reference_owner.go`: opaque owner token, close-admission state, active lease accounting, optional `ObjectReferenceOwnerWithToken` capability, and retryable owner-wrapped leases.
