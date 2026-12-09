@@ -419,3 +419,79 @@ func TestCleanupDependencyTokenConcurrentTransferFromHasSingleOwnerWinner(t *tes
 		t.Fatal("token did not complete after concurrent conditional handoff")
 	}
 }
+
+
+func TestCleanupDependencyRegistryConcurrentRegistrationPreservesUniqueIDsAndOwnerCounts(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	const workers = 256
+	tokens := make(chan *CleanupDependencyToken, workers)
+	errorsSeen := make(chan error, workers)
+	var wg sync.WaitGroup
+
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			owner := fmt.Sprintf("owner:%d", i%4)
+			token, err := registry.Register(owner)
+			if err != nil {
+				errorsSeen <- err
+				return
+			}
+			tokens <- token
+		}(i)
+	}
+	wg.Wait()
+	close(tokens)
+	close(errorsSeen)
+
+	for err := range errorsSeen {
+		t.Fatalf("concurrent Register failed: %v", err)
+	}
+
+	seenIDs := make(map[uint64]struct{}, workers)
+	seenOwners := make(map[string]int, 4)
+	registered := make([]*CleanupDependencyToken, 0, workers)
+	for token := range tokens {
+		if token == nil || token.ID() == 0 {
+			t.Fatal("concurrent registration returned a nil token or zero ID")
+		}
+		if _, duplicate := seenIDs[token.ID()]; duplicate {
+			t.Fatalf("concurrent registration reused token ID %d", token.ID())
+		}
+		seenIDs[token.ID()] = struct{}{}
+		owner := token.Owner()
+		if owner == "" {
+			t.Fatalf("new token %d has no owner", token.ID())
+		}
+		seenOwners[owner]++
+		registered = append(registered, token)
+	}
+
+	if len(registered) != workers || registry.Pending() != workers {
+		t.Fatalf("registered=%d pending=%d, want %d/%d", len(registered), registry.Pending(), workers, workers)
+	}
+	for owner, want := range map[string]int{
+		"owner:0": workers / 4,
+		"owner:1": workers / 4,
+		"owner:2": workers / 4,
+		"owner:3": workers / 4,
+	} {
+		if got := registry.PendingFor(owner); got != want || seenOwners[owner] != want {
+			t.Fatalf("owner %q registry count=%d observed=%d, want %d", owner, got, seenOwners[owner], want)
+		}
+	}
+
+	var completionWG sync.WaitGroup
+	for _, token := range registered {
+		completionWG.Add(1)
+		go func(token *CleanupDependencyToken) {
+			defer completionWG.Done()
+			token.Complete()
+		}(token)
+	}
+	completionWG.Wait()
+	if registry.Pending() != 0 || len(registry.PendingOwners()) != 0 {
+		t.Fatalf("registry retained obligations after concurrent completion: pending=%d owners=%#v", registry.Pending(), registry.PendingOwners())
+	}
+}
