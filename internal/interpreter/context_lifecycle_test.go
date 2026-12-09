@@ -235,7 +235,7 @@ func TestNewChildEnvironmentCheckedReportsExpiredParent(t *testing.T) {
 	if err := legacy.Declare("plain", runtime.Empty(), false); !errors.Is(err, ErrEnvironmentParentClosed) {
 		t.Fatalf("legacy Declare = %v, want ErrEnvironmentParentClosed", err)
 	}
-	if err := legacy.DeclareTyped("typed", runtime.Empty(), runtime.VariantKind, false); !errors.Is(err, ErrEnvironmentParentClosed) {
+	if err := legacy.DeclareTyped("typed", runtime.Empty(), runtime.EmptyKind, false); !errors.Is(err, ErrEnvironmentParentClosed) {
 		t.Fatalf("legacy DeclareTyped = %v, want ErrEnvironmentParentClosed", err)
 	}
 	if err := legacy.DeclareUserDefinedType("record", runtime.Empty(), "Record", "project:Record", false); !errors.Is(err, ErrEnvironmentParentClosed) {
