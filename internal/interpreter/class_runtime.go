@@ -1508,7 +1508,14 @@ func (c *EvaluationContext) resolveImplementedInterface(reference string) (*clas
 	if target == c {
 		contract = target.classes[name]
 	} else {
-		target.classRegistrationMu.Lock()
+		// The current context's registration lock is already held by the
+		// caller. Never block while acquiring a second context's registration
+		// lock: two projects registering cross-project Implements dependencies
+		// in opposite directions would otherwise deadlock. A busy target is a
+		// retryable registration conflict rather than an unsafe map read.
+		if !target.classRegistrationMu.TryLock() {
+			return nil, fmt.Errorf("%w: referenced project class registry is busy; retry registration", ErrInvalidInterfaceImplementation)
+		}
 		contract = target.classes[name]
 		target.classRegistrationMu.Unlock()
 	}
