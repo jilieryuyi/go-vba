@@ -182,5 +182,6 @@ Date: 2026-12-09
 - [x] 增加直接调用 Environment API 的回归测试，覆盖子级首次 Release 失败、父级多次拒绝、子级重试成功及父级最终关闭。
 - [x] 增加多层孙子节点与 sibling 独立分支测试，验证未完成分支阻止祖先而不阻止独立 sibling 完成。
 - [x] 增加并发创建/关闭竞态测试（64 轮），覆盖子级先登记与父级先关闭两种合法结果。
+- [x] 父级已关闭或正在关闭时拒绝新子级挂接，返回带有 `ErrEnvironmentParentClosed` 的失效子环境；该子环境不保留过期父指针。
 - [ ] 在可运行 Go 工具链的 CI Runner 上执行 `go test -race ./internal/interpreter`；当前 Actions Runner 未启动，尚无 race 验证结果。
 - [ ] 在依赖边覆盖充分后，逐步移除 Context.Close 中重复的手工祖先阻断逻辑。
