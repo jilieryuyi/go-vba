@@ -39,3 +39,5 @@ The callback may enqueue work while the recovery batch is executing, but the bat
 - [x] Add a three-level failed-leaf retry regression: Grandchild `Class_Terminate` records then fails; retry its explicit release; subsequently release Child and Parent; verify callback trace remains exactly `GCP` and Context.Close is idempotent.
 
 - [x] Add a three-level regression combining a one-shot failing `Class_Terminate` with an independently retryable Host ByRef compensation. Verify the instance remains registered while the compensation is pending, a failed compensation write retains the exact obligation, a later retry completes it, and the leaf can then be disposed without replaying its terminator.
+
+- [x] Cover reverse ownership order: releasing Parent first traverses Child and Grandchild; a pending Grandchild Host ByRef compensation must retain all ancestors, and a later Parent release after recovery must complete the entire graph without replaying any lifecycle callback.
