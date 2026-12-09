@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
