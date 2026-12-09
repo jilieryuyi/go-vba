@@ -86,6 +86,18 @@ func TestEvaluationContextCloseDuringClassDisposalRetainsInstanceForRetry(t *tes
 		close(state.resume)
 		t.Fatalf("registered instances during blocked disposal = %d, want 1", got)
 	}
+	diagnostics := ctx.CleanupDiagnostics()
+	var foundClassParentEdge bool
+	for _, edge := range diagnostics.DependencyEdges {
+		if edge.DependentOwner == "context:class-instance" && edge.PrerequisiteOwner == cleanupOwnerEnvironment {
+			foundClassParentEdge = true
+			break
+		}
+	}
+	if !foundClassParentEdge {
+		close(state.resume)
+		t.Fatalf("blocked Class disposal should retain its project Environment dependency: %+v", diagnostics.DependencyEdges)
+	}
 
 	close(state.resume)
 	select {
@@ -101,6 +113,11 @@ func TestEvaluationContextCloseDuringClassDisposalRetainsInstanceForRetry(t *tes
 	}
 	if got := len(ctx.classInstances); got != 0 {
 		t.Fatalf("registered instances after disposal = %d, want 0", got)
+	}
+	for _, edge := range ctx.CleanupDiagnostics().DependencyEdges {
+		if edge.DependentOwner == "context:class-instance" {
+			t.Fatalf("disposed Class left a pending dependency edge: %+v", edge)
+		}
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry EvaluationContext.Close after instance disposal: %v", err)
