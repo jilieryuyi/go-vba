@@ -20220,3 +20220,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Closing the receiving Environment must release only its own lease: the source reference remains live, the instance is not disposed, and `Class_Terminate` has not run. Releasing the source reference then disposes the instance and runs `Class_Terminate` exactly once.
 - Commits: `eea21160` (initial test) and `ccfaf8c2` (remove unrelated expression).
 - No local Go test execution is claimed. Await CI diagnostics before treating this integration regression as verified.
+
+### Test fixture correction — source Environment owns the original Class reference
+
+- Corrected the cross-Environment test to create the Class instance through a declared source variable (`Dim source As ...` / `Set source = New ...`) rather than treating a raw `Evaluate(New ...)` result as an independently leased Environment reference.
+- The receiving Environment now obtains a borrowed snapshot of the source variable and independently clones it; teardown order therefore exercises two actual Environment-owned leases. The source lease is released with `Set source = Nothing`.
+- Correction commit: `31abf861`. This fixture correction is important because `EvaluationContext.ReleaseObject` is an explicit disposal API, not the normal per-variable reference decrement path.
