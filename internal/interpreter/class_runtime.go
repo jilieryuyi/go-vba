@@ -2728,11 +2728,13 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		parameter := parameters[parameterIndex]
 		reference := supplied[inputIndex].Reference
 		if parameter == nil || parameter.Passing != ast.ByRef || reference == nil || supplied[inputIndex].Value.Kind() == runtime.MissingKind { continue }
+		identity, identityErr := sampleHostArgumentIdentity(reference)
+		if identityErr != nil {
+			return runtime.Variant{}, updated, fmt.Errorf("sample Host ByRef identity for argument %d: %w", inputIndex+1, identityErr)
+		}
 		key := hostArgumentStorageIdentity{kind: hostArgumentStorageByPosition, position: inputIndex}
-		if identified, ok := reference.(runtime.ArgumentReferenceIdentity); ok {
-			if identity := identified.ArgumentReferenceIdentity(); identity != "" {
-				key = hostArgumentStorageIdentity{kind: hostArgumentStorageByAdapter, identity: identity}
-			}
+		if identity != "" {
+			key = hostArgumentStorageIdentity{kind: hostArgumentStorageByAdapter, identity: identity}
 		}
 		referenceKeyByParameter[parameterIndex] = key
 	}
@@ -2772,7 +2774,22 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		}
 		arrayRequests = append(arrayRequests, hostArrayMetadataRequest{inputIndex: inputIndex, parameter: parameter, reference: arrayReference})
 	}
-	arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests)
+	arrayIdentities := make(map[int]string, len(arrayRequests))
+	for _, request := range arrayRequests {
+		for parameterIndex, inputIndex := range positions {
+			if inputIndex != request.inputIndex || parameterIndex >= len(referenceKeyByParameter) { continue }
+			key := referenceKeyByParameter[parameterIndex]
+			if key.kind == hostArgumentStorageByAdapter {
+				arrayIdentities[inputIndex] = key.identity
+			} else {
+				// A sampled empty identity is meaningful: this wrapper uses
+				// positional isolation and must not be probed a second time.
+				arrayIdentities[inputIndex] = ""
+			}
+			break
+		}
+	}
+	arrayMetadataByInput, _, metadataErr := o.context.snapshotHostArrayArgumentMetadata(arrayRequests, arrayIdentities)
 	if metadataErr != nil { return runtime.Variant{}, updated, metadataErr }
 	arrayMetadataByParameter := make(map[int]runtime.ArrayArgumentMetadata, len(arrayMetadataByInput))
 	for parameterIndex, inputIndex := range positions {
