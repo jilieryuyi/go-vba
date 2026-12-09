@@ -1,3 +1,11 @@
+## 2026-12-09 — Shared Host lease acquisition ownership
+
+- Added `acquireHostArgumentLeasesForContext` as the common EvaluationContext boundary for Host ByRef lease acquisition.
+- Host Procedure and Class Member invocation paths now delegate acquisition-error cleanup retention and acquisition-panic cleanup transfer to the same helper. Their distinct write-back, array metadata, and post-invocation release policies remain local.
+- Corrected the class acquire-panic regression to assert the first release attempt and the subsequent Context.Close retry in exact event order; it also asserts the class procedure did not mutate the Host value after acquisition aborted.
+- Commits: `8986a07c`, `4b97d363`, `d3263e9a`, `b4eaf477`, `a3cebf65`.
+- CI for `b4eaf477` again failed in both Go 1.23 jobs with no steps/log URLs exposed. This is not enough to identify a source failure. No local test pass is claimed.
+
 ## CI follow-up — class lease acquire-panic regression
 
 - Push workflow run `48290074198` for test commit `c74b066e` completed with failure in both Go 1.23 Linux and Windows Native Automation jobs.
