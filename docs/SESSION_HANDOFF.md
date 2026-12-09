@@ -1,3 +1,15 @@
+## P10 ByRef partial recovery lease release panic retry (2026-12-09)
+
+- Added `TestByRefRecoveryPartialLeaseReleasePanicRetainsCleanupOnlyObligation`.
+- The adapter returns a cleanup callback together with an acquisition error, then panics once while that partial lease is being released.
+- The regression requires the task to remain Failed with `HostByRefCompensationFailureReleaseError`, retain the cleanup callback, and keep `RestoreCompleted=false`; no Host write may occur while only a partial lease is held.
+- A later retry must release the partial lease, acquire a fresh usable lease, restore the original Host value, release the usable lease, and remove the recovery task. Expected callback counts: acquire/write/release = 2/1/3.
+- Extended the test adapter so partial-acquisition cleanup can independently panic. Runtime behavior already contains release panics through the shared safe release boundary; this change locks down the retry invariant.
+- Commit: `15b9dd87`.
+- Test execution and CI remain unverified; recent Go 1.23 jobs have failed before exposing runner steps/logs.
+
+---
+
 ## P16 EvaluationContext.Close retry for reentrant Class Static cleanup (2026-12-09)
 
 - Added `internal/interpreter/context_close_reentrant_static_enqueue_test.go`.
