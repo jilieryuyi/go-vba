@@ -100,6 +100,12 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	}
 	token, err := c.ensureEnvironmentCleanupToken(environment, owner)
 	if err != nil {
+		// Token IDs are diagnostic ownership metadata; the retained queue is
+		// still the authoritative fallback when the registry is exhausted.
+		// Do not bypass registry/owner mismatches: another context may own it.
+		if errors.Is(err, ErrCleanupDependencyIDExhausted) {
+			return environment.Close()
+		}
 		return err
 	}
 	currentOwner := token.Owner()
