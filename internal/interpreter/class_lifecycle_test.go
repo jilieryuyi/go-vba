@@ -884,3 +884,104 @@ func TestContextCloseDisposesThreeLevelClassGraphInReverseConstructionOrder(t *t
 		t.Fatal("Context.Close did not mark the context closed")
 	}
 }
+
+
+func TestContextCloseRetriesThreeLevelGraphAfterDescendantTerminationFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("threeLevelFailureOrder", runtime.StringValue("")); err != nil {
+		t.Fatalf("declare termination trace: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "FailingThreeLevelGrandchild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("missingGrandchildCleanupTarget = 1"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register grandchild class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "RetryThreeLevelChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "grandchild", Type: &ast.TypeReference{Name: "FailingThreeLevelGrandchild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set grandchild = New FailingThreeLevelGrandchild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`threeLevelFailureOrder = threeLevelFailureOrder & "C"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "RetryThreeLevelParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "RetryThreeLevelChild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New RetryThreeLevelChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`threeLevelFailureOrder = threeLevelFailureOrder & "P"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+	if _, err := ctx.Evaluate(parseExpressionForContext("New RetryThreeLevelParent")); err != nil {
+		t.Fatalf("construct three-level object graph: %v", err)
+	}
+	if got := ctx.classInstanceCount(); got != 3 {
+		t.Fatalf("registered instances before Close = %d, want 3", got)
+	}
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, ErrClassTerminateFailed) {
+		t.Fatalf("first Close error = %v, want descendant ErrClassTerminateFailed", firstErr)
+	}
+	if ctx.closed {
+		t.Fatal("Context marked closed despite reporting descendant termination failure")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after first Close = %d, want 0 after resource disposal", got)
+	}
+	trace, err := ctx.Variables.Get("threeLevelFailureOrder")
+	if err != nil {
+		t.Fatalf("read termination trace after first Close: %v", err)
+	}
+	if got, err := trace.Text(); err != nil || got != "GCP" {
+		t.Fatalf("first Close termination order = %q, %v; want GCP", got, err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close after one-shot descendant termination failure: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("Context did not finish closing on retry")
+	}
+	trace, err = ctx.Variables.Get("threeLevelFailureOrder")
+	if err != nil {
+		t.Fatalf("read termination trace after retry: %v", err)
+	}
+	if got, err := trace.Text(); err != nil || got != "GCP" {
+		t.Fatalf("termination callbacks repeated on Close retry: %q, %v; want GCP", got, err)
+	}
+}
