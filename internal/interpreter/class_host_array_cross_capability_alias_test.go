@@ -17,6 +17,7 @@ type classHostArrayLeaseStorage struct {
 	snapshots int
 	compares int
 	legacyWrites int
+	reads int
 }
 
 type classHostArrayLeaseWrapper struct { storage *classHostArrayLeaseStorage }
@@ -24,7 +25,7 @@ type classHostArrayLeaseWrapper struct { storage *classHostArrayLeaseStorage }
 func (r *classHostArrayLeaseWrapper) ArgumentReferenceIdentity() string { return "class-host-array-location" }
 func (r *classHostArrayLeaseWrapper) ArrayStorageIdentity() string { return "class-host-array-location" }
 func (r *classHostArrayLeaseWrapper) HostArgumentTransactionIdentity() string { return "class-host-array-transaction" }
-func (r *classHostArrayLeaseWrapper) Read() (runtime.Variant, error) { return r.storage.value.Clone(), nil }
+func (r *classHostArrayLeaseWrapper) Read() (runtime.Variant, error) { r.storage.reads++; return r.storage.value.Clone(), nil }
 func (r *classHostArrayLeaseWrapper) Write(value runtime.Variant) error {
 	r.storage.legacyWrites++
 	r.storage.value = value.Clone()
@@ -46,7 +47,7 @@ type classHostVersionedArrayWrapper struct { storage *classHostArrayLeaseStorage
 func (r *classHostVersionedArrayWrapper) ArgumentReferenceIdentity() string { return "class-host-array-location" }
 func (r *classHostVersionedArrayWrapper) ArrayStorageIdentity() string { return "class-host-array-location" }
 func (r *classHostVersionedArrayWrapper) HostArgumentTransactionIdentity() string { return "class-host-array-transaction" }
-func (r *classHostVersionedArrayWrapper) Read() (runtime.Variant, error) { return r.storage.value.Clone(), nil }
+func (r *classHostVersionedArrayWrapper) Read() (runtime.Variant, error) { r.storage.reads++; return r.storage.value.Clone(), nil }
 func (r *classHostVersionedArrayWrapper) Write(value runtime.Variant) error {
 	r.storage.legacyWrites++
 	r.storage.value = value.Clone()
@@ -168,3 +169,73 @@ func TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases(t *testing
 	if err := ctx.Close(); err != nil { t.Fatalf("close EvaluationContext: %v", err) }
 }
 
+
+type classHostMismatchedVersionedArrayWrapper struct {
+	*classHostVersionedArrayWrapper
+}
+
+func (r *classHostMismatchedVersionedArrayWrapper) HostArgumentTransactionIdentity() string {
+	return "different-class-host-transaction"
+}
+
+func TestClassHostArraySplitCapabilitiesRejectDifferentTransactionDomainsBeforeAccess(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	storage := &classHostArrayLeaseStorage{
+		value: value,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: bounds,
+			ElementTypeIdentity: "class-host-array-long-v1",
+		},
+		version: "v1",
+	}
+	leaseWrapper := &classHostArrayLeaseWrapper{storage: storage}
+	versionedWrapper := &classHostMismatchedVersionedArrayWrapper{
+		classHostVersionedArrayWrapper: &classHostVersionedArrayWrapper{storage: storage},
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	arrayParameter := func(name string) *ast.Parameter {
+		return &ast.Parameter{
+			Name: name,
+			Type: &ast.TypeReference{Name: "Long"},
+			Passing: ast.ByRef,
+			Dimensions: []*ast.ArrayBound{{}},
+		}
+	}
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "RejectMismatchedArrayTransactions",
+		Parameters: []*ast.Parameter{arrayParameter("first"), arrayParameter("second")},
+		Body: parseStatementsForContext("first(0) = second(0)"),
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{
+			module: &ast.Module{Name: "ClassHostArrayMismatchedTransactionIdentity"},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				normalizeIdentifier(procedure.Name): {procedure},
+			},
+		},
+		fields: NewEnvironment(),
+	}
+
+	_, _, err = instance.invokeNamedProcedure(procedure, []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: leaseWrapper},
+		{Name: "second", Value: runtime.Empty(), Reference: versionedWrapper},
+	})
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("mismatched Host transaction identities error = %v; want ErrUnsupportedArgument", err)
+	}
+	if storage.leaseAcquires != 0 || storage.leaseReleases != 0 {
+		t.Fatalf("Lease acquire/release before transaction identity rejection = %d/%d; want 0/0",
+			storage.leaseAcquires, storage.leaseReleases)
+	}
+	if storage.snapshots != 0 || storage.compares != 0 || storage.reads != 0 || storage.legacyWrites != 0 {
+		t.Fatalf("Host access before transaction identity rejection: snapshots=%d CAS=%d reads=%d writes=%d; want all zero",
+			storage.snapshots, storage.compares, storage.reads, storage.legacyWrites)
+	}
+	if err := instance.dispose(); err != nil { t.Fatalf("dispose class instance: %v", err) }
+	if err := ctx.Close(); err != nil { t.Fatalf("close EvaluationContext: %v", err) }
+}
