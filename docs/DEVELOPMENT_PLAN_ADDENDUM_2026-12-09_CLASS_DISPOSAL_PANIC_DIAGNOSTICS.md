@@ -85,8 +85,8 @@ A second regression case creates a two-instance release cycle. The active-dispos
 Regression commits: `f2bc32f8f396067370440f135aba4adc48bf7e51` (one-way cross-instance release), `7744ff0aaed110726cd785ca0871187ec8423d7f` (circular release coverage).
 
 
-## Follow-up: instances created during Class_Terminate
+## Follow-up: reject instance creation during Class_Terminate teardown
 
-Added `TestEvaluationContextCloseRetainsInstanceSpawnedByClassTerminate`. A Class_Terminate callback constructs a new class instance while Context.Close is processing its initial registry snapshot. The regression verifies the new instance is not lost or implicitly disposed by the stale snapshot: the first Close reports `ErrClassInstanceCleanupPending`, keeps the context open, and retains exactly the newly created instance. A fresh second Close snapshots and disposes that instance, invokes its one-shot terminator once, empties the registry, and completes teardown.
+Added `TestEvaluationContextCloseRejectsInstanceCreationDuringClassTerminate`. `EvaluationContext.Evaluate` checks `ensureOpen`, so construction attempted from a Class_Terminate callback while the context is closing is rejected with `ErrEvaluationContextClosed`. The test verifies the error remains discoverable through `ErrClassTerminateFailed`, no late instance enters the registry, the one-shot terminator is not replayed, and a subsequent Close completes teardown. This confirms the intended lifecycle boundary rather than assuming callbacks can extend the initial Close snapshot.
 
-Regression commit: `182e6e2aa214a90a1dcbc49b4cab1d8f752e901b`.
+Regression commits: `182e6e2aa214a90a1dcbc49b4cab1d8f752e901b` (initial scenario probe), `7e67bbac9d70cb0649859b90b62f9a9d4dcb613c` (corrected teardown-boundary regression).
