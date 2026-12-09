@@ -622,6 +622,9 @@ func (e *Environment) DeclareTyped(name string, initial runtime.Variant, kind ru
 // declaration. The stable identity prevents same-named UDTs from unrelated
 // modules from being treated as assignment-compatible.
 func (e *Environment) DeclareUserDefinedType(name string, initial runtime.Variant, typeName, identity string, constant bool) error {
+	if e != nil && e.parentErr != nil {
+		return e.parentErr
+	}
 	if strings.TrimSpace(typeName) == "" || strings.TrimSpace(identity) == "" {
 		return ErrUDTTypeMismatch
 	}
