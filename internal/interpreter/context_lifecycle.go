@@ -1028,7 +1028,27 @@ func (c *EvaluationContext) Close() error {
 	// Static locals for procedures not associated with a registered module
 	// are stored separately from moduleRuntime.staticLocals.
 	if c.staticLocals != nil && !c.hasPendingCleanupObligations() {
+		type contextStaticCloseSlot struct {
+			procedure  *ast.ProcedureDeclaration
+			environment *Environment
+		}
+		slots := make([]contextStaticCloseSlot, 0, len(c.staticLocals))
 		for procedure, environment := range c.staticLocals {
+			slots = append(slots, contextStaticCloseSlot{
+				procedure: procedure, environment: environment,
+			})
+		}
+		sort.Slice(slots, func(i, j int) bool {
+			left, right := slots[i].procedure, slots[j].procedure
+			if left == nil || right == nil {
+				return left != nil
+			}
+			if left.Name != right.Name {
+				return left.Name < right.Name
+			}
+			return left.Kind < right.Kind
+		})
+		for _, slot := range slots {
 			if c.hasPendingCleanupObligations() {
 				for _, remaining := range c.staticLocals {
 					blockEnvironmentAncestors(remaining, "procedure Static locals")
@@ -1036,14 +1056,14 @@ func (c *EvaluationContext) Close() error {
 				break
 			}
 			name := "<unknown>"
-			if procedure != nil {
-				name = procedure.Name
+			if slot.procedure != nil {
+				name = slot.procedure.Name
 			}
-			if err := closeEnvironment("procedure Static locals "+name, environment); err != nil {
+			if err := closeEnvironment("procedure Static locals "+name, slot.environment); err != nil {
 				result = errors.Join(result, err)
 				continue
 			}
-			delete(c.staticLocals, procedure)
+			delete(c.staticLocals, slot.procedure)
 		}
 	}
 
