@@ -42,8 +42,10 @@ type HostByRefWritebackError struct {
 
 func (e *HostByRefWritebackError) Error() string {
 	if e == nil { return "Host ByRef write-back failed" }
-	return fmt.Sprintf("write ByRef argument %d: %v (pending compensations: %d)",
-		e.ArgumentIndex, e.CommitError, e.PendingCompensations)
+	message := safeHostByRefErrorMessage(e.CommitError)
+	if message == "" { message = "unknown Host write-back failure" }
+	return fmt.Sprintf("write ByRef argument %d: %s (pending compensations: %d)",
+		e.ArgumentIndex, message, e.PendingCompensations)
 }
 
 func (e *HostByRefWritebackError) Unwrap() []error {
