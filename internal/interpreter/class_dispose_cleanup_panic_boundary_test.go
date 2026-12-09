@@ -161,3 +161,73 @@ func TestReleaseObjectCleanupPanicPreservesErrorCauseAndRetry(t *testing.T) {
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+type directDisposePanickingErrorPayload struct{}
+
+func (directDisposePanickingErrorPayload) Error() string {
+	panic("panic payload Error method panicked")
+}
+
+type directDisposeFormatterPanicObject struct {
+	attempts int
+}
+
+func (o *directDisposeFormatterPanicObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &directDisposeFormatterPanicObject{attempts: o.attempts}, nil
+}
+
+func (o *directDisposeFormatterPanicObject) Close() error {
+	o.attempts++
+	if o.attempts == 1 {
+		panic(directDisposePanickingErrorPayload{})
+	}
+	return nil
+}
+
+func TestReleaseObjectCleanupPanicWithHostileFormatterRemainsRetryable(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	object := &directDisposeFormatterPanicObject{}
+	fields := NewChildEnvironment(ctx.projectEnvironment())
+	if err := fields.Declare("resource", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare resource: %v", err)
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "DisposeFormatterPanicProbe"}},
+		fields: fields,
+		initialized: true,
+		staticLocals: make(map[string]*Environment),
+		listeners: make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs: make(map[string][]func()),
+		withEventsGeneration: make(map[string]uint64),
+	}
+	ctx.registerClassInstance(instance)
+
+	firstErr := ctx.ReleaseObject(runtime.ObjectValue(instance))
+	if firstErr == nil {
+		t.Fatal("first ReleaseObject succeeded despite cleanup panic")
+	}
+	var panicErr *InterpreterCallbackPanicError
+	if !errors.As(firstErr, &panicErr) {
+		t.Fatalf("first ReleaseObject error = %T, want InterpreterCallbackPanicError", firstErr)
+	}
+	// Formatting the returned error must not invoke the hostile payload
+	// formatter without a recovery boundary.
+	message := firstErr.Error()
+	if !strings.Contains(message, "formatting panicked") {
+		t.Fatalf("panic diagnostic = %q, want safe formatter fallback", message)
+	}
+	if instance.isDisposed() {
+		t.Fatal("instance marked disposed after cleanup panic")
+	}
+	if err := ctx.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
+		t.Fatalf("ReleaseObject retry: %v", err)
+	}
+	if !instance.isDisposed() {
+		t.Fatal("instance not disposed after successful cleanup retry")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
