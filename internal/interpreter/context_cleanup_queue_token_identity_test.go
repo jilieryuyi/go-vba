@@ -42,3 +42,34 @@ func TestCleanupDiagnosticsDetectsSwappedQueueTokenOwnership(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanupDiagnosticsRejectsForeignRegistryTokenWithCollidingID(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	localToken, err := ctx.cleanupDependencies.Register(cleanupOwnerHostLease)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignRegistry := NewCleanupDependencyRegistry()
+	foreignToken, err := foreignRegistry.Register(cleanupOwnerHostLease)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if localToken.ID() != foreignToken.ID() {
+		t.Fatalf("test requires colliding IDs: local=%d foreign=%d", localToken.ID(), foreignToken.ID())
+	}
+
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, trackedCleanupObligation{
+		cleanup: func() error { return nil }, token: foreignToken,
+	})
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.QueueTokenMismatches) != 1 {
+		t.Fatalf("queue token mismatches = %d, want 1: %+v", len(diagnostics.QueueTokenMismatches), diagnostics.QueueTokenMismatches)
+	}
+	mismatch := diagnostics.QueueTokenMismatches[0]
+	if mismatch.Reason != "token belongs to a different context registry" {
+		t.Fatalf("unexpected mismatch: %+v", mismatch)
+	}
+	if mismatch.TokenID != localToken.ID() || mismatch.RegisteredOwner != cleanupOwnerHostLease {
+		t.Fatalf("foreign token identity details were not preserved: %+v", mismatch)
+	}
+}
