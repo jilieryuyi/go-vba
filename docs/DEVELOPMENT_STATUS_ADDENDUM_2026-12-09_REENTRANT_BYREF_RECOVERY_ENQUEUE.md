@@ -32,7 +32,7 @@ Date: 2026-12-09
 
 - No workflow run was returned immediately after the push-triggered lookup for the latest test commit. The previous run `48240884082` failed both jobs before any step was reported; job logs returned 404 (`BlobNotFound`).
 - Local Go execution is unavailable in this session. Compilation, focused tests, full suite, race detector, and vet are therefore **unverified**.
-- The latest workflow run observed during this pass is `48242207853` (disposal barrier regression test commit `3f93b62e`). Both Linux and Windows jobs failed with empty step lists; downloading either job log returned HTTP 404 (`BlobNotFound`). The same failure pattern appeared in `48241915021`, `48241687606`, `48241451555`, and `48241189172`. This is an infrastructure/runner diagnostic gap, not evidence that the source tests passed or failed.
+- The latest workflow run observed during this pass is `48242433198` (Context.Close ByRef recovery handoff regression commit `c7e6b184`). Both Linux and Windows jobs failed with empty step lists; downloading either job log returned HTTP 404 (`BlobNotFound`). The same failure pattern appeared in `48242207853`, `48241915021`, `48241687606`, `48241451555`, and `48241189172`. This is an infrastructure/runner diagnostic gap, not evidence that the source tests passed or failed.
 
 ## Scope
 
