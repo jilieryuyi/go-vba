@@ -51,6 +51,45 @@ func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) er
 	return c.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
 }
 
+func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environment, owner string) (*CleanupDependencyToken, error) {
+	if environment == nil || c == nil {
+		return nil, nil
+	}
+	if c.cleanupDependencies == nil {
+		c.cleanupDependencies = NewCleanupDependencyRegistry()
+	}
+	environment.cleanupTokenMu.Lock()
+	defer environment.cleanupTokenMu.Unlock()
+	token := environment.contextCleanupToken
+	if token != nil && environment.contextCleanupRegistry != c.cleanupDependencies {
+		return nil, fmt.Errorf("Environment cleanup token belongs to another context registry: %w", ErrCleanupDependencyOwnerMismatch)
+	}
+	if token == nil {
+		var err error
+		token, err = c.cleanupDependencies.Register(owner)
+		if err != nil {
+			return nil, fmt.Errorf("register Environment cleanup dependency: %w", err)
+		}
+		environment.contextCleanupToken = token
+		environment.contextCleanupRegistry = c.cleanupDependencies
+	}
+	return token, nil
+}
+
+func (c *EvaluationContext) retainPendingFrameCleanup(frame *Environment) {
+	if c == nil || frame == nil {
+		return
+	}
+	// Bind the obligation at the point ownership transfers to the context,
+	// not later when a Close pass happens to drain the frame queue.
+	_, _ = c.ensureEnvironmentCleanupToken(frame, cleanupOwnerProcedureFrame)
+	c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
+}
+
+func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) error {
+	return c.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
+}
+
 func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, owner string) error {
 	if environment == nil {
 		return nil
@@ -58,26 +97,10 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	if c == nil {
 		return environment.Close()
 	}
-	if c.cleanupDependencies == nil {
-		c.cleanupDependencies = NewCleanupDependencyRegistry()
+	token, err := c.ensureEnvironmentCleanupToken(environment, owner)
+	if err != nil {
+		return err
 	}
-	environment.cleanupTokenMu.Lock()
-	token := environment.contextCleanupToken
-	if token != nil && environment.contextCleanupRegistry != c.cleanupDependencies {
-		environment.cleanupTokenMu.Unlock()
-		return fmt.Errorf("Environment cleanup token belongs to another context registry: %w", ErrCleanupDependencyOwnerMismatch)
-	}
-	if token == nil {
-		var err error
-		token, err = c.cleanupDependencies.Register(owner)
-		if err != nil {
-			environment.cleanupTokenMu.Unlock()
-			return fmt.Errorf("register Environment cleanup dependency: %w", err)
-		}
-		environment.contextCleanupToken = token
-		environment.contextCleanupRegistry = c.cleanupDependencies
-	}
-	environment.cleanupTokenMu.Unlock()
 	currentOwner := token.Owner()
 	if currentOwner != owner && currentOwner != cleanupOwnerEnvironmentRetry {
 		return fmt.Errorf("Environment cleanup token owner changed unexpectedly: %w", ErrCleanupDependencyOwnerMismatch)
