@@ -1402,6 +1402,30 @@ func cloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerTok
 	return cloned, nil
 }
 
+func retainObjectReferenceForOwnerToken(owner *ObjectReferenceOwnerToken, retain func() (ObjectReferenceLease, error)) (lease ObjectReferenceLease, resultErr error) {
+	if owner == nil {
+		return retain()
+	}
+	if err := owner.beginRetain(); err != nil {
+		return nil, err
+	}
+	reservationActive := true
+	defer func() {
+		if reservationActive {
+			owner.cancelRetain()
+		}
+	}()
+	lease, resultErr = retain()
+	if lease == nil {
+		owner.cancelRetain()
+		reservationActive = false
+		return nil, resultErr
+	}
+	lease = owner.finishRetain(lease)
+	reservationActive = false
+	return lease, resultErr
+}
+
 func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, ownerToken *ObjectReferenceOwnerToken) (Variant, error) {
 	switch value.Kind() {
 	case ObjectKind:
@@ -1411,49 +1435,35 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 		}
 		if ownerToken != nil {
 			if owner, ok := object.(ObjectReferenceOwnerWithToken); ok {
-				lease, retainErr := owner.RetainObjectReferenceFor(ownerToken)
+				lease, retainErr := retainObjectReferenceForOwnerToken(ownerToken, func() (ObjectReferenceLease, error) {
+					return owner.RetainObjectReferenceFor(ownerToken)
+				})
 				if retainErr != nil {
 					if lease != nil {
-						// A partially acquired Host lease still belongs to the
-						// receiving owner. Register it before rollback so a failed
-						// rollback remains visible to owner teardown and can be
-						// retried through the token-aware cleanup path.
-						tracked, trackErr := ownerToken.track(lease)
-						if trackErr != nil {
-							// The owner may have closed admission while the Host
-							// callback was running. Keep the raw lease in the
-							// transaction so rollback still attempts its release.
-							tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-							return Variant{}, errors.Join(
-								fmt.Errorf("retain object reference for owner: %w", retainErr),
-								fmt.Errorf("track partially acquired object reference: %w", trackErr),
-							)
-						}
-						tx.track(Variant{kind: ObjectKind, object: object, objectLease: tracked, objectOwned: true, objectClose: &objectReferenceCloseState{}})
+						tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
 					}
 					return Variant{}, fmt.Errorf("retain object reference for owner: %w", retainErr)
 				}
 				if lease == nil {
 					return Variant{}, errors.New("retain object reference for owner: owner returned a nil lease without an error")
 				}
-				tracked, trackErr := ownerToken.track(lease)
-				if trackErr != nil {
-					// Admission may close between the object's retain callback
-					// and token registration. Preserve the acquired lease in the
-					// transaction so a failed rollback remains retryable.
-					tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
-					return Variant{}, trackErr
-				}
-				return tx.track(Variant{kind: ObjectKind, object: object, objectLease: tracked, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
+				return tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}}), nil
 			}
 		}
 		if owner, ok := object.(ObjectReferenceOwner); ok {
-			lease, retainErr := owner.RetainObjectReference()
+			var lease ObjectReferenceLease
+			var retainErr error
+			if ownerToken != nil {
+				lease, retainErr = retainObjectReferenceForOwnerToken(ownerToken, owner.RetainObjectReference)
+			} else {
+				lease, retainErr = owner.RetainObjectReference()
+			}
 			if retainErr != nil {
 				if lease != nil {
-					// A non-nil lease represents a partially acquired reference even
-					// when RetainObjectReference also reports an error. Track it in
-					// the transaction so a failed rollback Release remains retryable.
+					// A non-nil lease represents a partially acquired reference
+					// even when RetainObjectReference also reports an error.
+					// Track it in the transaction so failed rollback Release
+					// remains retryable.
 					tx.track(Variant{kind: ObjectKind, object: object, objectLease: lease, objectOwned: true, objectClose: &objectReferenceCloseState{}})
 				}
 				return Variant{}, fmt.Errorf("retain object reference: %w", retainErr)
