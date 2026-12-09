@@ -219,6 +219,30 @@ func TestEnvironmentDependencyEdgesCoverNestedAndSiblingScopes(t *testing.T) {
 	}
 }
 
+func TestNewChildEnvironmentCheckedReportsExpiredParent(t *testing.T) {
+	parent := NewEnvironment()
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close parent: %v", err)
+	}
+	if child, err := NewChildEnvironmentChecked(parent); child != nil || !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("checked child creation = (%v, %v), want (nil, ErrEnvironmentParentClosed)", child, err)
+	}
+
+	legacy := NewChildEnvironment(parent)
+	if legacy == nil || legacy.parent != nil {
+		t.Fatal("legacy constructor should return an expired, detached child")
+	}
+	if err := legacy.Declare("plain", runtime.Empty(), false); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("legacy Declare = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if err := legacy.DeclareTyped("typed", runtime.Empty(), runtime.VariantKind, false); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("legacy DeclareTyped = %v, want ErrEnvironmentParentClosed", err)
+	}
+	if err := legacy.DeclareUserDefinedType("record", runtime.Empty(), "Record", "project:Record", false); !errors.Is(err, ErrEnvironmentParentClosed) {
+		t.Fatalf("legacy DeclareUserDefinedType = %v, want ErrEnvironmentParentClosed", err)
+	}
+}
+
 func TestEnvironmentChildCreationRacesWithParentClose(t *testing.T) {
 	for i := 0; i < 64; i++ {
 		parent := NewEnvironment()
