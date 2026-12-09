@@ -19477,3 +19477,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - CI follow-up for the self-release regression: Run `48295256246` completed with both Windows Native Automation Go 1.23 and Linux Go 1.23 jobs marked failed. GitHub returned null step metadata and the job-log endpoints returned `BlobNotFound`; therefore the failure stage and any relation to this test cannot be established. No local test execution was performed.
+
+
+## 2026-12-09 — Synchronize temporary ByRef argument cleanup ownership
+
+- Runtime audit found a concrete shared-state race: concurrently finishing Class procedure invocations could append to and deduplicate `pendingArgumentCells` without synchronization. Disposal also read the queue length without synchronization.
+- Added `pendingArgumentMu` and centralized queue retention in `retainPendingArgumentCell`. Queue snapshots are detached under the mutex; cleanup callbacks execute outside it; failed entries are merged back ahead of newer work with identity-based deduplication.
+- The final disposed-state check now reads the queue under the same mutex. This avoids holding the queue lock while invoking object/Host cleanup callbacks, which could re-enter the runtime.
+- Added `TestConcurrentTemporaryArgumentCleanupQueueRetentionIsDeduplicated`, which concurrently retains shared temporary-cell identities and checks uniqueness.
+- Runtime fix commit: `c853fefd866fa75ea557fafa2c1e74837515db54`; queue merge hardening: `2851557a282206112dc62d72d25c5239457eca87`; regression test: `045cb17467cd27df8d8d896059b5eb951ad256e0`.
+- No local Go test or race-detector run was available. CI status is pending inspection; do not treat this change as verified until the workflow logs or a local run confirm it.
