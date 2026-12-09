@@ -31,14 +31,14 @@ func TestEvaluationContextCloseDefersEarlierQueueWorkRegisteredByLaterPhase(t *t
         {
             name: "transaction callback registers enumerator cleanup",
             seed: func(ctx *EvaluationContext, transactionRuns, earlierRuns *int) {
-                ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, func() error {
+                ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, ctx.trackCleanupObligationEntry(cleanupOwnerTransaction, func() error {
                     *transactionRuns++
                     ctx.retainPendingEnumeratorCleanup(func() error {
                         *earlierRuns++
                         return nil
                     })
                     return nil
-                })
+                }))
             },
             wantEarlier: "enumerator",
         },
