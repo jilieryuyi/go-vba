@@ -239,14 +239,22 @@ func (r *CleanupDependencyRegistry) Validate() error {
 // If an invariant is violated, the best-effort token snapshot is still returned
 // together with the invariant error so diagnostics retain useful ownership data.
 func (r *CleanupDependencyRegistry) Snapshot() ([]CleanupDependencyInfo, error) {
+	tokens, _, err := r.SnapshotWithEvents()
+	return tokens, err
+}
+
+// SnapshotWithEvents returns token ownership and lifecycle history from one
+// critical section so diagnostics cannot combine two different registry states.
+func (r *CleanupDependencyRegistry) SnapshotWithEvents() ([]CleanupDependencyInfo, []CleanupDependencyEvent, error) {
 	if r == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	result := r.pendingTokensLocked()
-	return result, r.validateLocked()
+	tokens := r.pendingTokensLocked()
+	events := append([]CleanupDependencyEvent(nil), r.events...)
+	return tokens, events, r.validateLocked()
 }
 
 func (r *CleanupDependencyRegistry) validateLocked() error {
