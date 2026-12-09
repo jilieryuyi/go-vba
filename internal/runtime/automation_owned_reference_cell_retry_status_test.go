@@ -83,3 +83,40 @@ func TestAutomationOwnedReferenceCellRetryCleanupStatusReportsReentrantPassIncom
 	}
 	if err := cell.Close(); err != nil { t.Fatalf("Close: %v", err) }
 }
+
+
+func TestAutomationOwnedReferenceCellRetryCleanupStatusWaitsForActiveSnapshot(t *testing.T) {
+	cell, err := NewAutomationOwnedReferenceCell(
+		"com/cell/retry-status-active-snapshot",
+		AutomationValue{VARTYPE: AutomationVTI4, Value: int32(7)},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cell.mu.Lock()
+	owner := cell.owner
+	cell.mu.Unlock()
+	if _, err := owner.beginSnapshot(); err != nil {
+		t.Fatalf("begin source snapshot: %v", err)
+	}
+
+	complete, err := cell.RetryCleanupStatus()
+	if err != nil {
+		t.Fatalf("RetryCleanupStatus during active snapshot: %v", err)
+	}
+	if complete {
+		t.Fatal("RetryCleanupStatus reported complete while a source snapshot was pinned")
+	}
+
+	if err := owner.finishSnapshot(); err != nil {
+		t.Fatalf("finish source snapshot: %v", err)
+	}
+	complete, err = cell.RetryCleanupStatus()
+	if err != nil || !complete {
+		t.Fatalf("RetryCleanupStatus after snapshot release = (%v, %v), want (true, nil)", complete, err)
+	}
+	if err := cell.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+}
