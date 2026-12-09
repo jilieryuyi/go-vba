@@ -22,7 +22,7 @@ Continue P10 Host Adapter transaction safety, specifically retained Class Host B
 
 1. Inspect the workflow run for commit `c05a4a3780f35f298e862e473b1d787963095f48`.
 2. Run focused ByRef recovery tests, full `go test ./...`, race detector, and `go vet ./...` on Go 1.23.
-3. Add callback panic-path coverage after the newly added error-path regression. Verify panic propagation, cleanup, queue retention, retry ordering, and exactly-once writes.
+3. Panic-path regression is now committed (`5258fb80`). Next inspect whether the interrupted task is left InProgress; normalize it to a retryable state with panic-safe cleanup, then prove both obligations can be retried exactly once.
 4. Continue the broader Host Adapter transaction/resource ownership audit only after this queue contract is validated.
 
 ## Architecture constraints
