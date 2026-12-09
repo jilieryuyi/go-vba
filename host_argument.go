@@ -200,12 +200,21 @@ func (r *publicHostArgumentDescriptorIdentityAdapter) HostArgumentTransactionIde
 	return r.identity.HostArgumentTransactionIdentity()
 }
 
+func safePublicHostPanicMessage(value any) (message string) {
+	defer func() {
+		if recover() != nil {
+			message = "Host callback panic value formatter panicked"
+		}
+	}()
+	return fmt.Sprint(value)
+}
+
 func (r *publicHostArgumentTransactionReferenceAdapter) snapshotDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
 	r.once.Do(func() {
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				r.descriptor = runtime.HostArgumentTransactionDescriptor{}
-				r.descriptorErr = fmt.Errorf("%w: adapter descriptor callback panicked: %v", ErrInvalidHostArgumentTransaction, recovered)
+				r.descriptorErr = fmt.Errorf("%w: adapter descriptor callback panicked: %s", ErrInvalidHostArgumentTransaction, safePublicHostPanicMessage(recovered))
 			}
 		}()
 		coordinator, domain, location, err := r.reference.HostArgumentTransactionDescriptor()
