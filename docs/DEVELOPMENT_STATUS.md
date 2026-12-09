@@ -19799,3 +19799,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit `0e32129e` corrects the new regression's error assertion: the first Release failure must remain observable even though the immediate retry succeeds.
 - GitHub Actions run `48313971814` was created for this commit, but both Linux and Windows jobs terminated before reporting any steps. No compiler/test output was available from the run, so this is an infrastructure/runner-level failure signal rather than evidence of a test assertion failure.
 - Local Go validation is not available in this execution environment; rerun the workflow when runners are available.
+
+
+### Begin/Close race regression strengthened
+
+- Replaced the synthetic cleanup-state setup in `automation_owned_reference_begin_closed_cell_retry_test.go` with an end-to-end concurrent scenario using real `BeginAutomationOwnedReferenceTransaction`.
+- The test blocks a later cell's Clone callback, closes an earlier source cell while Begin is in progress, then injects both the later Clone failure and a transient Release failure for the earlier snapshot.
+- It verifies both errors remain discoverable with `errors.Is`, the failed snapshot Release is retried immediately, and the already-closed cell has no stranded pending owner.
+- Test commit: `e38b5b4d`; follow-up isolates the snapshot Release fault from source-cell Close: `38160849`.
+- CI run `48314383205` again terminated both Linux and Windows jobs before any steps were reported. This does not provide compile/test results; validation remains unconfirmed.
