@@ -216,3 +216,49 @@ func TestConcurrentFirstTouchStaticAdmissionAndDisposalIsLinearized(t *testing.T
 	}
 }
 
+func TestClassStaticAdmissionRemainsAvailableUnderTerminationPermit(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{module: &ast.Module{Name: "TerminationStaticAdmissionProbe"}},
+		fields: NewEnvironment(),
+		staticLocals: make(map[string]*Environment),
+		withEventsGeneration: make(map[string]uint64),
+		withEventsUnsubs: make(map[string][]func()),
+		listeners: make(map[string]map[uint64]EventHandler),
+	}
+
+	// Model the lifecycle window in which Class_Terminate is executing:
+	// disposal has begun, but the termination permit intentionally allows
+	// the callback to touch its own procedure Static storage.
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.terminating = true
+	instance.referenceMu.Unlock()
+
+	environment, err := instance.procedureStaticEnvironment("terminate-worker")
+	if err != nil {
+		t.Fatalf("Static admission during Class_Terminate = %v, want success", err)
+	}
+	if environment == nil || environment.parent != instance.fields {
+		t.Fatalf("termination Static environment = %p, parent = %p; want a child of instance fields %p",
+			environment, environment.parent, instance.fields)
+	}
+
+	instance.referenceMu.Lock()
+	instance.terminating = false
+	instance.disposing = false
+	instance.referenceMu.Unlock()
+
+	if err := ctx.ReleaseObject(runtime.ObjectValue(instance)); err != nil {
+		t.Fatalf("release instance after termination Static admission: %v", err)
+	}
+	if !instance.isDisposed() || instance.staticLocals != nil || instance.fields != nil {
+		t.Fatalf("instance retained termination Static storage: disposed=%v static=%d fieldsNil=%v",
+			instance.isDisposed(), len(instance.staticLocals), instance.fields == nil)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
+
