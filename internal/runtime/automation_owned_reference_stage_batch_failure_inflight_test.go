@@ -201,3 +201,109 @@ func TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsIn
 	if err := cellA.Close(); err != nil { t.Fatal(err) }
 	if err := cellB.Close(); err != nil { t.Fatal(err) }
 }
+
+
+type stageBatchBlockingReleaseSource struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+func (source *stageBatchBlockingReleaseSource) CloneAutomationObjectReference() (Object, error) {
+	return &stageBatchBlockingReleaseObject{started: source.started, release: source.release}, nil
+}
+func (source *stageBatchBlockingReleaseSource) Close() error { return nil }
+
+type stageBatchBlockingReleaseObject struct {
+	started chan struct{}
+	release chan struct{}
+	once sync.Once
+}
+
+func (object *stageBatchBlockingReleaseObject) CloneAutomationObjectReference() (Object, error) {
+	return &stageBatchBlockingReleaseObject{started: object.started, release: object.release}, nil
+}
+func (object *stageBatchBlockingReleaseObject) Close() error {
+	object.once.Do(func() {
+		close(object.started)
+		<-object.release
+	})
+	return nil
+}
+
+func TestAutomationOwnedReferenceStageBatchQueuesCloneCleanupDuringAnotherCleanupPass(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	blockingSource := &stageBatchBlockingReleaseSource{started: started, release: release}
+	cellA, err := NewAutomationOwnedReferenceCell("stage-batch/reentrant-cleanup/a", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	cellB, err := NewAutomationOwnedReferenceCell("stage-batch/reentrant-cleanup/b", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(2),
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil { t.Fatal(err) }
+
+	if err := tx.Stage(cellA, AutomationValue{VARTYPE: AutomationVTUnknown, Value: blockingSource}); err != nil {
+		t.Fatalf("initial Stage: %v", err)
+	}
+
+	replacementDone := make(chan error, 1)
+	go func() {
+		replacementDone <- tx.Stage(cellA, AutomationValue{
+			VARTYPE: AutomationVTUnknown,
+			Value: &partialAutomationCloneRetryObject{name: "replacement", state: &partialAutomationCloneRetryState{calls: make(map[string]int)}},
+		})
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("replaced staged owner's Release did not enter blocking callback")
+	}
+
+	state := &partialAutomationCloneRetryState{calls: make(map[string]int)}
+	partial := &partialAutomationCloneRetryObject{name: "concurrent-partial-clone", state: state, failCloseOnce: true}
+	providerErr := errors.New("concurrent StageBatch clone failed")
+	failingSource := &partialAutomationCloneRetryObject{
+		name: "concurrent-failing-source", state: state, returnClone: partial, returnErr: providerErr,
+	}
+	stageErr := tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+		cellB: {VARTYPE: AutomationVTUnknown, Value: failingSource},
+	})
+	if !errors.Is(stageErr, providerErr) {
+		t.Fatalf("concurrent failed StageBatch error = %v, want provider error", stageErr)
+	}
+	if state.calls["concurrent-partial-clone"] != 1 {
+		t.Fatalf("partial clone initial cleanup attempts = %d, want 1", state.calls["concurrent-partial-clone"])
+	}
+	tx.mu.Lock()
+	pendingCloneCleanup := len(tx.pendingCloneCleanup)
+	tx.mu.Unlock()
+	if pendingCloneCleanup != 1 {
+		t.Fatalf("queued clone cleanup while peer cleanup pass is active = %d, want 1", pendingCloneCleanup)
+	}
+
+	close(release)
+	select {
+	case err := <-replacementDone:
+		if err != nil { t.Fatalf("replacement Stage: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("replacement Stage did not finish after releasing callback")
+	}
+
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback should drain clone cleanup queued during peer pass: %v", err)
+	}
+	if state.calls["concurrent-partial-clone"] != 2 {
+		t.Fatalf("partial clone cleanup attempts after Rollback = %d, want 2", state.calls["concurrent-partial-clone"])
+	}
+	tx.mu.Lock()
+	pendingCloneCleanup = len(tx.pendingCloneCleanup)
+	tx.mu.Unlock()
+	if pendingCloneCleanup != 0 {
+		t.Fatalf("pending clone cleanup after Rollback = %d, want 0", pendingCloneCleanup)
+	}
+	if err := cellA.Close(); err != nil { t.Fatal(err) }
+	if err := cellB.Close(); err != nil { t.Fatal(err) }
+}
