@@ -1,3 +1,13 @@
+## 2026-12-10 — Variable-cell access serialization
+
+- Added `variable.accessMu sync.RWMutex` to separate cell-value safety from Environment lifetime safety.
+- `currentValue` uses `TryRLock`; `assignValue` uses `TryLock`. Concurrent access to the same cell is rejected with the new `ErrVariableBusy` instead of racing over the Variant, ownership flags, cleanup queues, or proxy callbacks.
+- Try-lock behavior is intentional: Host/Proxy callbacks can re-enter the same cell. A blocking mutex could deadlock; a busy error makes the contention explicit.
+- Added deterministic tests for a blocked read callback versus Assign and a blocked write callback versus Get.
+- Code commit: `f19b3f7975c54bb982168cb5c41760013b281ead`. Test commit: `52682a976064ce3d890a60723fb3e44aa5e0d45a`.
+- Important remaining ownership issue: a ByRef alias in a different Environment borrows a cell whose owner may close independently. The cell mutex serializes cell operations, but it does not yet register a lifetime dependency between alias Environment and owner Environment. This must be addressed before claiming cross-scope alias teardown is race-safe.
+- Validation remains pending; no local Go runtime is available through the GitHub connector. CI runner dispatch/log issue persists.
+
 ## Follow-up correction — serialize declaration mutations
 
 The declaration APIs mutate shared `values`/`order` maps or declaration metadata. A shared read lease would protect them from Close but would still permit two concurrent declarations to mutate the same map. The five mutating declaration APIs therefore use an exclusive non-blocking dispatch lease (`TryLock`), matching `BindReference`; `IsDeclaredVariant` remains a read lease. This serializes declaration mutations against each other and against Get/Assign/Close, while preserving the non-blocking reentrancy behavior.
