@@ -3985,3 +3985,30 @@ func TestOptionalClassArgumentBindingRejectsDisposalAdmission(t *testing.T) {
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+func TestEnvironmentLocalCellDoesNotResolveLexicalParent(t *testing.T) {
+	parent := NewEnvironment()
+	if err := parent.Declare("inherited", runtime.Int32(7), false); err != nil {
+		t.Fatal(err)
+	}
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child environment: %v", err)
+	}
+	if _, err := child.localCell("inherited"); !errors.Is(err, ErrUnknownVariable) {
+		t.Fatalf("localCell resolved parent variable: %v, want ErrUnknownVariable", err)
+	}
+	if _, err := parent.localCell("inherited"); err != nil {
+		t.Fatalf("localCell did not resolve local declaration: %v", err)
+	}
+	if err := child.Close(); err != nil {
+		t.Fatalf("close child environment: %v", err)
+	}
+	if _, err := child.localCell("inherited"); !errors.Is(err, ErrEnvironmentClosed) {
+		t.Fatalf("localCell on closed environment = %v, want ErrEnvironmentClosed", err)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close parent environment: %v", err)
+	}
+}
