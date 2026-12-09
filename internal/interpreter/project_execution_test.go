@@ -4068,3 +4068,65 @@ func TestVariableReferenceAcquisitionReleasesExternalOperationLease(t *testing.T
 		t.Fatalf("Close after completed reference acquisition: %v", err)
 	}
 }
+
+
+func TestReferencedPublicProcedureHoldsBothContextOperationLeases(t *testing.T) {
+	caller := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := caller.DeclareVariable("callerValue", runtime.Long(4)); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := caller.findVisibleVariable("callerValue")
+	if err != nil || cell == nil {
+		t.Fatalf("find caller variable = %v, %v", cell, err)
+	}
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	cell.readValue = func() (runtime.Variant, error) {
+		close(entered)
+		<-release
+		return runtime.Long(4), nil
+	}
+	if err := target.RegisterModule(&ast.Module{Name: "Api", Kind: ast.StandardModule, Declarations: []ast.Declaration{
+		procedure("Increment", ast.SubProcedure, []*ast.Parameter{
+			{Name: "value", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		}, nil, "value = value + 1"),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := caller.RegisterProjectReference("Lib", target); err != nil {
+		t.Fatal(err)
+	}
+	reference, err := caller.ReferenceVariable("callerValue")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	invocationDone := make(chan error, 1)
+	go func() {
+		_, invokeErr := caller.InvokeReferencedPublicProcedure(
+			"Lib", "Api", "Increment",
+			[]ProjectProcedureArgument{{Reference: reference}},
+		)
+		invocationDone <- invokeErr
+	}()
+	<-entered
+
+	if err := caller.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("caller Close during referenced invocation = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+	if err := target.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("target Close during referenced invocation = %v, want ErrEvaluationContextCloseReentrant", err)
+	}
+
+	close(release)
+	if err := <-invocationDone; err != nil {
+		t.Fatalf("referenced invocation after releasing caller read: %v", err)
+	}
+	if err := caller.Close(); err != nil {
+		t.Fatalf("caller Close after invocation: %v", err)
+	}
+	if err := target.Close(); err != nil {
+		t.Fatalf("target Close after invocation: %v", err)
+	}
+}
