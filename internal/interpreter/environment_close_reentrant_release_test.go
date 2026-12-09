@@ -179,3 +179,39 @@ func TestSiblingEnvironmentCloseAttemptsKeepParentAliveUntilAllChildrenFinish(t 
 		t.Fatalf("parent Close after both siblings finish: %v", err)
 	}
 }
+
+
+func TestChildEnvironmentCloseDoesNotReleaseBorrowedByRefAlias(t *testing.T) {
+	parent := NewEnvironment()
+	state := &environmentCloseReentrantState{}
+	if err := parent.Declare("owner", runtime.ObjectValue(&environmentCloseReentrantObject{state: state}), false); err != nil {
+		t.Fatalf("declare owner: %v", err)
+	}
+	target, err := parent.findVariable("owner")
+	if err != nil {
+		t.Fatalf("find owner cell: %v", err)
+	}
+
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+	if err := child.BindReference("alias", target); err != nil {
+		t.Fatalf("bind ByRef alias: %v", err)
+	}
+	if err := child.Close(); err != nil {
+		t.Fatalf("close child alias scope: %v", err)
+	}
+	if state.closeCalls != 0 {
+		t.Fatalf("owner release calls after alias scope Close = %d, want 0", state.closeCalls)
+	}
+	if _, err := parent.Get("owner"); err != nil {
+		t.Fatalf("owner storage unavailable after alias scope Close: %v", err)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close owner scope: %v", err)
+	}
+	if state.closeCalls != 1 {
+		t.Fatalf("owner release calls after owner scope Close = %d, want exactly 1", state.closeCalls)
+	}
+}
