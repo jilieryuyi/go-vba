@@ -1,3 +1,16 @@
+## P10 legacy Host Write error after mutation (2026-12-09)
+
+- Added `TestHostProcedureLegacyWriteErrorAfterMutationCompensatesCurrentAliasLocation` to `internal/interpreter/host_procedure_transaction_test.go`.
+- Extended the shared legacy scalar fixture to return an injected error after updating its backing Variant. This models adapters whose non-transactional `Write` can partially or fully mutate before reporting failure.
+- The regression uses two distinct wrappers for one canonical ByRef alias group plus a second independent cell. It verifies that the failing second location itself is compensated, then the first committed alias group is restored in reverse order; both backing values return to their originals.
+- It also asserts one I/O path per canonical location, no duplicate alias-wrapper I/O, preservation of the primary error at input 3, and no rollback error when compensation succeeds.
+- Commit: `d39234e2`.
+- CI status: pending lookup; no test pass is claimed.
+- Audit finding: the current legacy `Write` path intentionally includes the failing location in best-effort compensation. The versioned compare-and-write path differs: a normal compare failure is guaranteed not to mutate, while panic/invalid post-write token leaves an unknown outcome and is conservatively reported as potentially inconsistent.
+- Next: add a corresponding versioned-adapter panic-after-mutation regression, then inspect transaction coordinator commit/rollback contracts separately; do not treat coordinator atomicity as equivalent to the legacy compensation loop.
+
+---
+
 ## P10 panic during canonical ByRef alias compensation (2026-12-09)
 - CI run `48200717554` (#18049) completed with Linux and Windows jobs failing. Both job-log retrievals are unavailable (`BlobNotFound` in the preceding runs; current job records expose no log URL). The cause is unknown; do not attribute it to this test.
 
