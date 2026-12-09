@@ -2931,45 +2931,54 @@ func (c *EvaluationContext) invokeProcedure(name string, arguments []procedureAr
 	return c.invokeProcedureDeclaration(procedure, moduleState, arguments)
 }
 
-func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureDeclaration, parent *Environment, moduleState *moduleRuntime) *Environment {
+func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureDeclaration, parent *Environment, moduleState *moduleRuntime) (*Environment, error) {
 	if procedure == nil {
-		return NewChildEnvironment(parent)
+		return NewChildEnvironmentChecked(parent)
 	}
 	key := normalizeIdentifier(procedure.Name)
 	if object, err := c.currentObject.Object(); err == nil {
 		if instance, ok := object.(*classInstance); ok &&
 			instance.ownsProcedure(procedure) {
+			if environment := instance.staticLocals[key]; environment != nil {
+				return environment, nil
+			}
+			environment, err := NewChildEnvironmentChecked(instance.fields)
+			if err != nil {
+				return nil, fmt.Errorf("create Class Static Environment for %s.%s: %w", instance.class.module.Name, procedure.Name, err)
+			}
 			if instance.staticLocals == nil {
 				instance.staticLocals = make(map[string]*Environment)
 			}
-			if environment := instance.staticLocals[key]; environment != nil {
-				return environment
-			}
-			environment := NewChildEnvironment(instance.fields)
 			instance.staticLocals[key] = environment
-			return environment
+			return environment, nil
 		}
 	}
 	if moduleState != nil {
+		if environment := moduleState.staticLocals[key]; environment != nil {
+			return environment, nil
+		}
+		environment, err := NewChildEnvironmentChecked(moduleState.variables)
+		if err != nil {
+			return nil, fmt.Errorf("create module Static Environment for %s.%s: %w", moduleState.module.Name, procedure.Name, err)
+		}
 		if moduleState.staticLocals == nil {
 			moduleState.staticLocals = make(map[string]*Environment)
 		}
-		if environment := moduleState.staticLocals[key]; environment != nil {
-			return environment
-		}
-		environment := NewChildEnvironment(moduleState.variables)
 		moduleState.staticLocals[key] = environment
-		return environment
+		return environment, nil
+	}
+	if environment := c.staticLocals[procedure]; environment != nil {
+		return environment, nil
+	}
+	environment, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		return nil, fmt.Errorf("create procedure Static Environment for %s: %w", procedure.Name, err)
 	}
 	if c.staticLocals == nil {
 		c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
 	}
-	if environment := c.staticLocals[procedure]; environment != nil {
-		return environment
-	}
-	environment := NewChildEnvironment(parent)
 	c.staticLocals[procedure] = environment
-	return environment
+	return environment, nil
 }
 
 func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureDeclaration, moduleState *moduleRuntime, arguments []procedureArgument) (result runtime.Variant, resultErr error) {
@@ -3492,7 +3501,10 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 	}
 	// Reserve the shared project frame before creating persistent Static storage.
 	// If the coordinator rejects entry, the callee must remain untouched.
-	staticEnvironment := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
+	staticEnvironment, err := c.procedureStaticEnvironment(procedure, parentEnvironment, moduleState)
+	if err != nil {
+		return runtime.Variant{}, err
+	}
 	if err := frame.attachToParent(staticEnvironment); err != nil {
 		return runtime.Variant{}, fmt.Errorf("attach %s activation to Static Environment: %w", procedure.Name, err)
 	}
