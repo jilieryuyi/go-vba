@@ -24,3 +24,6 @@ The source, tests, and docs are committed. They have not been executed in this e
 ## Follow-up review — narrow Class_Terminate admission
 
 A review found that allowing any invocation whenever the instance-wide `terminating` flag was set could admit an unrelated external call during the Class_Terminate window. The bypass is now an explicit per-call permit passed only by the disposal path into `invokeBoundWithTerminationPermit`. Ordinary invocations remain rejected while disposal is active, even while `Class_Terminate` is running. The regression test now asserts both sides of this boundary.
+
+
+The termination bypass is represented by a dedicated private entry point (`beginTerminationInvocation`) rather than a variadic boolean on the ordinary invocation API. This makes the exceptional lifecycle path explicit at call sites and keeps normal invocation admission closed by default.
