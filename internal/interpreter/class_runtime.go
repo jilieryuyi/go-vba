@@ -3053,6 +3053,17 @@ func bindOptionalClassProcedureArgument(caller *EvaluationContext, instance *cla
 	if caller == nil || instance == nil || instance.class == nil {
 		return bindOptionalProcedureArgument(caller, parameter)
 	}
+	// Optional default expressions execute in the class scope before invokeBound
+	// acquires its procedure lease. Protect this preparation phase independently:
+	// disposal must not close Fields while the default expression is being bound.
+	if err := instance.beginInvocation(); err != nil {
+		return procedureArgument{}, err
+	}
+	defer instance.endInvocation()
+	fields, err := instance.fieldsEnvironment()
+	if err != nil {
+		return procedureArgument{}, err
+	}
 	previousVariables, previousProcedures := caller.Variables, caller.procedures
 	previousOptions, previousModule, previousObject := caller.Options, caller.currentModule, caller.currentObject
 	merged := make(map[string]*ast.ProcedureDeclaration, len(previousProcedures)+len(instance.class.procedures))
@@ -3067,7 +3078,7 @@ func bindOptionalClassProcedureArgument(caller *EvaluationContext, instance *cla
 			}
 		}
 	}
-	caller.Variables = instance.fields
+	caller.Variables = fields
 	caller.procedures = merged
 	caller.Options = instance.class.options
 	caller.currentModule = nil
