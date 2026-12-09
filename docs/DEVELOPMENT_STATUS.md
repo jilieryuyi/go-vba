@@ -18812,3 +18812,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `570b27a2`.
 - Plan update: `78d3867e`.
 - No implementation change was required: the existing child registry and `closeComplete` publication preserve the dependency boundary. These tests lock that behavior down.
+
+
+## 2026-12-09 — Concurrent sibling Environment teardown
+
+- Added a regression with two child scopes whose owned-object Release callbacks block concurrently.
+- While both sibling Close operations are in flight, the parent must report `ErrEnvironmentCleanupPending`; it may close only after both children publish completion and unregister.
+- The test uses bounded waits so a lock-order regression fails with a diagnostic instead of silently hanging the suite.
+- Test commit: `58213bd3`.
+- Plan update: `bf144c02`.
+- Execution remains unverified until GitHub Actions provides usable job logs or a local Go 1.23 test run.
