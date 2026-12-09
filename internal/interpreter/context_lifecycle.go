@@ -1201,8 +1201,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	}
 	result.RegistrationErrors = c.CleanupRegistrationErrors()
 	if c.cleanupDependencies != nil {
-		result.PendingDependencies, result.DependencyInvariantError = c.cleanupDependencies.Snapshot()
-		result.DependencyEvents = c.cleanupDependencies.Events()
+		result.PendingDependencies, result.DependencyEvents, result.DependencyInvariantError = c.cleanupDependencies.SnapshotWithEvents()
 	}
 	queues := map[string]int{
 		"host-lease": len(c.pendingHostLeaseCleanup),
