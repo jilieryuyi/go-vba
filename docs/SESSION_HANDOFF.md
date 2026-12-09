@@ -4701,3 +4701,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `5ebd5facd85352515f8eccc9606c08d69ef966a8`; devlog commit: `1a06a6acc29446950f24533adcf361ab1e929efe`.
 - No local Go test or formatting result is claimed. Failed-job rerun for Actions run `48422316329` was accepted; its result is pending. Previous run had failed jobs with no step metadata or downloadable logs.
 - Next: execute this focused regression and the complete Go 1.23 validation matrix (Linux tests, race, vet, Windows native Automation) when Actions exposes an actual runner; then continue the staging/rollback audit for class and module registry publication.
+
+
+## 2026-12-10 — reentrant external interface clone release
+
+- Fixed `externalInterfaceCloneLease.Close`: it no longer holds the lease mutex while invoking Host `Close`. Reentrant/concurrent calls now return `runtime.ErrObjectReferenceReleaseInProgress`; callback errors and panics restore retryability.
+- Added/updated `external_interface_clone_panic_concurrency_test.go` for concurrent retry after panic and reentrant same-lease Close without deadlock.
+- Implementation commits: `499deb1a`, `178cfb52`, `6e92b7b9`; regression test: `0add85c3`; devlog: `dd585c1e`.
+- No local Go test or race result is claimed. Previous Actions runs completed with both jobs failing before any step was reported (steps=0); inspect the newest run for actionable runner output before attributing failure to code.
+- Next: audit other compatibility cleanup leases for callbacks under held mutexes, then continue explicit external-owner lifecycle design. Keep generic Variant clone counts distinct from externally retained references.
