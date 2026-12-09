@@ -127,8 +127,13 @@ func TestProcedureFrameCleanupFallsBackWhenTokenRegistryIsExhausted(t *testing.T
 	if err := ctx.retainPendingFrameCleanup(frame); !errors.Is(err, ErrCleanupDependencyIDExhausted) {
 		t.Fatalf("handoff error = %v, want token ID exhaustion", err)
 	}
+	// Repeated handoff of the same frame must not duplicate the queue entry,
+	// even when its first token registration failed.
+	if err := ctx.retainPendingFrameCleanup(frame); err != nil {
+		t.Fatalf("duplicate handoff should be idempotent: %v", err)
+	}
 	if len(ctx.pendingFrameCleanup) != 1 || ctx.pendingFrameCleanup[0] != frame {
-		t.Fatal("failed token registration did not retain the frame in the fallback queue")
+		t.Fatalf("frame fallback queue entries = %d, want exactly one", len(ctx.pendingFrameCleanup))
 	}
 	if frame.contextCleanupToken != nil {
 		t.Fatal("frame unexpectedly received a token from an exhausted registry")
