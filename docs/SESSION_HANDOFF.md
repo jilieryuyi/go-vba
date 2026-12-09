@@ -1,3 +1,14 @@
+## P10 Partial ByRef recovery batch panic (2026-12-09)
+
+- Added `TestByRefRecoveryBatchPanicRetainsOnlyIncompleteTasksInOrder`.
+- The first task restores successfully, the second task panics once during Host `Write`, and the third task must not be attempted in that pass.
+- The regression asserts that the completed first task is removed, the panicking second task remains Failed with `HostByRefCompensationFailurePanic`, and the untouched third task remains Pending in FIFO order.
+- A subsequent retry must process tasks 2 and 3 without replaying task 1, and drain the queue.
+- Commits: `e3555ed4` (initial regression), `341f8d79` (one-shot panic so retry can succeed).
+- CI/local test execution is not yet verified.
+
+---
+
 ## P10 Concurrent ByRef recovery test formatting follow-up (2026-12-09)
 
 - Normalized the new concurrency regression to standard gofmt-style layout in commit `34121383`.
