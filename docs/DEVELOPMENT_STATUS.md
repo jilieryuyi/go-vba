@@ -19594,3 +19594,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Strengthened the regression test to assert the disposal admission flag is restored, and cleaned a stale comment around the post-publication cleanup boundary.
 - Commits: `f1081d41` (actual early disposal guard), `e3bd3d5c` (assert restored admission state), `51ab531b` (comment clarification).
 - Validation: no new workflow run was reported for the final commits; the prior failed job logs were unavailable (404). No local Go test execution was possible. Do not treat this batch as CI-verified.
+
+## 2026-12-09 — Exercise disposal retry after an active WithEvents commit
+
+- Expanded `TestDisposeDefersClassTerminateWhileWithEventsCommitIsActive` from a single early-return assertion into a complete lifecycle sequence: acquire a real commit pin, attempt disposal (must defer without consuming termination), release the pin, retry disposal (must complete), then call disposal again (must remain idempotent).
+- The test now verifies the retry actually marks the instance disposed and consumes the one-shot termination state only after the commit window closes.
+- Commit: `42160fc1`.
+- Validation: GitHub Actions run `48303062423` failed in both Go 1.23 jobs. The jobs endpoint again exposed no step details or log URLs, so the failure cannot be diagnosed from the available run data. No local Go test execution is available; this change is not CI-verified.
