@@ -50,13 +50,10 @@ func TestTargetedByRefRecoveryPreservesConcurrentlyEnqueuedTask(t *testing.T) {
 	}
 
 	instance.byRefRecoveryMu.Lock()
-	later.id = instance.nextHostByRefRecoveryIDLocked()
-	later.argumentIndex = 1
-	later.original = runtime.Long(20)
-	later.status = HostByRefCompensationPending
+	laterID := instance.nextHostByRefRecoveryIDLocked()
 	instance.pendingByRefRecovery = append(instance.pendingByRefRecovery, &hostByRefRecovery{
-		id: later.id, argumentIndex: later.argumentIndex, reference: later,
-		original: later.original, status: later.status,
+		id: laterID, argumentIndex: 1, reference: later,
+		original: runtime.Long(20), status: HostByRefCompensationPending,
 	})
 	instance.byRefRecoveryMu.Unlock()
 
