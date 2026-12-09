@@ -7914,3 +7914,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Keep failed unsubscribe obligations retryable after the external callback returns or panics.
 - [x] Add a regression test where the host unsubscribe callback synchronously re-enters the public unsubscribe closure.
 - [ ] Validate focused/full tests, race detector, vet, and Windows Automation when actionable runner logs are available.
+
+
+## 2026-12-10 — Partial Enumerator acquisition rollback
+- [x] Handle a ForEachProvider that returns both a non-nil Enumerator and an error.
+- [x] Immediately close a partially created Enumerator when it implements EnumeratorCloser.
+- [x] Transfer failed rollback to the Context-owned Enumerator cleanup queue for Close retry.
+- [x] Preserve the provider's original error while joining rollback failure diagnostics.
+- [x] Add regression coverage for successful immediate rollback and failed rollback followed by Context.Close retry.
+- [ ] Validate focused/full tests, race detector, vet, and Windows Automation when actionable runner logs are available.
