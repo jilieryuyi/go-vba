@@ -138,3 +138,18 @@ These tests pin down the distinction between retrying a failed terminal operatio
 Commits: `68842a1a4ba14b9ce77588303bb02b6441de8f4c`, `b2ac6a4062b263fcb3c1eb24d64aed174c79b240`.
 
 Verification: the previous push run is reported as failed, but GitHub exposes no steps or downloadable job logs. No successful test run is claimed for this change; the new tests need execution on a functioning runner.
+
+
+## 2026-12-10 — Partial provider acquisition panic rollback
+
+Added a regression for a Host `VBAForEach` provider that allocates and returns an Enumerator together with an acquisition error, followed by a panic from the Enumerator's first `Close` attempt.
+
+The test verifies that:
+
+- The original provider error remains discoverable through `errors.Is` even when rollback cleanup also panics.
+- The partially acquired Enumerator's cleanup obligation is transferred to the `EvaluationContext` instead of being lost.
+- `EvaluationContext.Close` retries the same release callback and completes the cleanup after the transient panic.
+
+Commit: `d9de356ca8ae3c423fa0d8f7c41a09c6864477c2`.
+
+Verification: this commit still needs execution on a working GitHub Actions runner; no test pass is claimed.
