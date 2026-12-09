@@ -1,3 +1,17 @@
+## P10 repeated transaction Close retry preserves committed outcome (2026-12-09)
+
+- Extended `TestHostProcedurePreservesCommittedHostValuesWhenCloseFails` in `internal/interpreter/host_procedure_transaction_test.go`.
+- The normal Host procedure invocation commits its staged value, then the transaction's first Close fails. The interpreter retains the same transaction handle as a context-owned cleanup obligation.
+- The first subsequent `EvaluationContext.Close()` retries that handle but receives a second injected failure. The test verifies the context remains open and retains exactly one cleanup obligation.
+- A second `EvaluationContext.Close()` succeeds. Assertions require the Host value to remain committed, Commit and Rollback counts to remain 1 and 0, Close count to be 3 (initial attempt plus two retries), and the context cleanup queue to drain.
+- The original invocation's structured `HostArgumentTransactionOutcome` must remain unchanged: state stays `committed`, its original Close error remains discoverable, and `CloseSucceeded` remains false. Later teardown success does not rewrite the historical invocation result.
+- Commits: `84ad3309` (initial retry coverage), `4e4e3f5c` (second failed retry and immutable outcome assertions).
+- CI run `48201996025` (#18059): Linux Go 1.23 and Windows native Automation jobs both failed. Job-log retrieval returned `BlobNotFound` for both; cause unknown. Do not attribute the failure to this test or claim it passed.
+- Audit result: the current production path already transfers failed transaction Close to `EvaluationContext` and retries the same handle; this regression locks down retry ordering, ownership retention, and separation between immutable invocation outcome and later cleanup progress.
+- Next: add equivalent coverage for a Close callback that panics on its first attempt and succeeds on a later context teardown, then verify the panic wrapper remains in the original outcome while the retry path reports only the retry failure.
+
+---
+
 ## P10 definite Coordinator Commit failure lifecycle (2026-12-09)
 - CI run `48201404895` (#18055) completed with Linux and Windows jobs failing. Both job-log retrievals returned `BlobNotFound`; the failure cause remains unknown and must not be attributed to this test.
 
