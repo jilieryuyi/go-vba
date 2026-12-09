@@ -82,7 +82,7 @@ func TestContextCloseRetainsClassWhileHostByRefRecoveryIsActive(t *testing.T) {
 	if !errors.Is(closeErr, ErrClassInstanceByRefRecoveryInProgress) {
 		t.Fatalf("Context.Close during active Host recovery = %v, want ErrClassInstanceByRefRecoveryInProgress", closeErr)
 	}
-	if errors.Is(closeErr, ErrClassInstanceCleanupPending) == false {
+	if !errors.Is(closeErr, ErrClassInstanceCleanupPending) {
 		t.Fatalf("Context.Close error = %v, want ErrClassInstanceCleanupPending", closeErr)
 	}
 	if ctx.closed {
