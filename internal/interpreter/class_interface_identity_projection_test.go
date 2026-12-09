@@ -152,7 +152,7 @@ func TestClassInterfaceProjectionForwardsExactOwnerToken(t *testing.T) {
 	if err := ctx.RegisterClassModules([]*ast.Module{contract, concrete}); err != nil {
 		t.Fatalf("register interface projection fixtures: %v", err)
 	}
-	value, err := ctx.NewClassInstance("OwnerTokenProjectionClass")
+	value, err := ctx.Evaluate(parseExpressionForContext("New OwnerTokenProjectionClass"))
 	if err != nil {
 		t.Fatalf("construct class instance: %v", err)
 	}
