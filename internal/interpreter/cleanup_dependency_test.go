@@ -773,3 +773,67 @@ func TestEnvironmentCleanupTokenRegistrationFailureIsDiagnosed(t *testing.T) {
 		t.Fatal("failed token registration must not publish partial Environment ownership metadata")
 	}
 }
+
+
+func TestEvaluationContextCloseRetriesQueueOwnedCleanupWithoutTokens(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	ctx.cleanupDependencies.exhausted = true
+	failure := errors.New("first Host lease release attempt failed")
+	hostAttempts, enumeratorAttempts, transactionAttempts := 0, 0, 0
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		hostAttempts++
+		if hostAttempts == 1 { return failure }
+		return nil
+	})
+	ctx.retainPendingEnumeratorCleanup(func() error { enumeratorAttempts++; return nil })
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error { transactionAttempts++; return nil }); err != nil { t.Fatal(err) }
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, ctx.trackVariantCleanup(runtime.Empty()))
+	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, ctx.trackLValueCleanup(runtime.Empty()))
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, ErrHostCleanupPending) || !errors.Is(firstErr, failure) {
+		t.Fatalf("first Close error=%v, want Host cleanup pending and injected failure", firstErr)
+	}
+	if ctx.closed { t.Fatal("context closed while tokenless Host lease cleanup remained queued") }
+	if len(ctx.pendingHostLeaseCleanup) != 1 || len(ctx.pendingEnumeratorCleanup) != 0 || len(ctx.pendingTransactionCleanup) != 0 {
+		t.Fatalf("unexpected retained queues after first Close: host=%d enumerator=%d transaction=%d", len(ctx.pendingHostLeaseCleanup), len(ctx.pendingEnumeratorCleanup), len(ctx.pendingTransactionCleanup))
+	}
+	if hostAttempts != 1 || enumeratorAttempts != 1 || transactionAttempts != 1 {
+		t.Fatalf("first-pass attempts host=%d enumerator=%d transaction=%d", hostAttempts, enumeratorAttempts, transactionAttempts)
+	}
+	if got := ctx.cleanupPhaseBlockers(cleanupPhaseClassTermination); len(got) != 1 || got[0].Owner != "queue:host-lease" {
+		t.Fatalf("tokenless retry blocker=%#v, want queue:host-lease", got)
+	}
+
+	if err := ctx.Close(); err != nil { t.Fatalf("second Close should finish tokenless retries: %v", err) }
+	if !ctx.closed || hostAttempts != 2 || enumeratorAttempts != 1 || transactionAttempts != 1 {
+		t.Fatalf("final state closed=%v attempts host=%d enumerator=%d transaction=%d", ctx.closed, hostAttempts, enumeratorAttempts, transactionAttempts)
+	}
+	if len(ctx.pendingVariantCleanup) != 0 || len(ctx.pendingLValueCleanup) != 0 || len(ctx.CleanupRegistrationErrors()) != 5 {
+		t.Fatalf("final queues or diagnostics unexpected: variant=%d lvalue=%d registrationErrors=%d", len(ctx.pendingVariantCleanup), len(ctx.pendingLValueCleanup), len(ctx.CleanupRegistrationErrors()))
+	}
+}
+
+func TestEvaluationContextCloseDefersFreshTokenlessCleanupToNextPass(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.cleanupDependencies = NewCleanupDependencyRegistry()
+	ctx.cleanupDependencies.exhausted = true
+	firstAttempts, transferredAttempts := 0, 0
+	ctx.retainPendingHostLeaseCleanup(func() error {
+		firstAttempts++
+		ctx.retainPendingHostLeaseCleanup(func() error { transferredAttempts++; return nil })
+		return nil
+	})
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Close error=%v, want pending cleanup transferred during teardown", err)
+	}
+	if ctx.closed || firstAttempts != 1 || transferredAttempts != 0 || len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("first pass state closed=%v first=%d transferred=%d queue=%d", ctx.closed, firstAttempts, transferredAttempts, len(ctx.pendingHostLeaseCleanup))
+	}
+	if err := ctx.Close(); err != nil { t.Fatalf("second Close after handoff: %v", err) }
+	if !ctx.closed || firstAttempts != 1 || transferredAttempts != 1 || len(ctx.pendingHostLeaseCleanup) != 0 {
+		t.Fatalf("final state closed=%v first=%d transferred=%d queue=%d", ctx.closed, firstAttempts, transferredAttempts, len(ctx.pendingHostLeaseCleanup))
+	}
+}
