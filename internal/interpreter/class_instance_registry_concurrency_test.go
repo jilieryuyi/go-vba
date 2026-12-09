@@ -90,10 +90,12 @@ func TestClassInstanceRegistrySnapshotsDuringConcurrentMutation(t *testing.T) {
 	}
 
 	readerDone := make(chan struct{})
+	readerStarted := make(chan struct{})
 	go func() {
 		defer close(readerDone)
+		snapshot := ctx.snapshotClassInstances()
+		close(readerStarted)
 		for running.Load() {
-			snapshot := ctx.snapshotClassInstances()
 			seen := make(map[*classInstance]struct{}, len(snapshot))
 			for _, instance := range snapshot {
 				if instance == nil {
@@ -107,9 +109,11 @@ func TestClassInstanceRegistrySnapshotsDuringConcurrentMutation(t *testing.T) {
 				seen[instance] = struct{}{}
 			}
 			_ = ctx.classInstanceCount()
+			snapshot = ctx.snapshotClassInstances()
 		}
 	}()
 
+	<-readerStarted
 	close(start)
 	workers.Wait()
 	running.Store(false)
