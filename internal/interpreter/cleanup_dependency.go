@@ -43,6 +43,7 @@ type CleanupDependencyRegistry struct {
 	pending        map[uint64]*CleanupDependencyToken
 	pendingByOwner map[string]int
 	nextEventSequence uint64
+	eventSequenceExhausted bool
 	events []CleanupDependencyEvent
 }
 
@@ -393,6 +394,17 @@ func (r *CleanupDependencyRegistry) Events() []CleanupDependencyEvent {
 }
 
 func (r *CleanupDependencyRegistry) recordEventLocked(event CleanupDependencyEvent) {
+	// Diagnostic sequence numbers must never wrap: duplicate or decreasing
+	// values would make a bounded event snapshot appear to move backward.
+	// Once MaxUint64 has been emitted, retain the last valid history rather
+	// than recording ambiguous events. Cleanup token ownership is unaffected.
+	if r.eventSequenceExhausted {
+		return
+	}
+	if r.nextEventSequence == ^uint64(0) {
+		r.eventSequenceExhausted = true
+		return
+	}
 	r.nextEventSequence++
 	event.Sequence = r.nextEventSequence
 	if len(r.events) == cleanupDependencyEventLimit {
