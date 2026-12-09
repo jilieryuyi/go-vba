@@ -1712,9 +1712,15 @@ func (o *classInstance) ensureAlive() error {
 	}
 	o.referenceMu.Lock()
 	disposed := o.disposed
+	disposing := o.disposing
+	referenceDisposing := o.referenceDisposing
 	terminating := o.terminating
 	o.referenceMu.Unlock()
-	if disposed && !(terminating && o.isInternalCaller()) {
+	// Once the final reference has been released, or explicit disposal has
+	// started, external member calls must not race field/Static teardown.
+	// Class_Terminate remains able to access its own instance through the
+	// existing internal-caller exception.
+	if (disposed || disposing || referenceDisposing) && !(terminating && o.isInternalCaller()) {
 		return ErrObjectDisposed
 	}
 	return nil
