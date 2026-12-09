@@ -1,3 +1,10 @@
+## 2026-12-09 — Repeated transaction cleanup failure history
+
+- Added a regression test covering two failed cleanup attempts followed by successful recovery.
+- Diagnostic history records one aggregate error per failed Close drain pass, in chronological order; successful recovery does not erase earlier entries.
+- Commit: `d88bec5c`.
+- No workflow runs/status checks are currently reported for this commit. Tests are not claimed as passing.
+
 ## 2026-12-09 — Transaction cleanup diagnostic history and batch aggregation
 
 - Added defensive `HostTransactionCleanupErrors()` history API.
