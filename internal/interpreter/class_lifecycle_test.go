@@ -798,3 +798,89 @@ func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTermin
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+
+func TestContextCloseDisposesThreeLevelClassGraphInReverseConstructionOrder(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("threeLevelTerminationOrder", runtime.StringValue("")); err != nil {
+		t.Fatalf("declare termination trace: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ThreeLevelGrandchild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`threeLevelTerminationOrder = threeLevelTerminationOrder & "G"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register grandchild class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ThreeLevelChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "grandchild", Type: &ast.TypeReference{Name: "ThreeLevelGrandchild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set grandchild = New ThreeLevelGrandchild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`threeLevelTerminationOrder = threeLevelTerminationOrder & "C"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ThreeLevelParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "ThreeLevelChild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Initialize",
+				Body: parseStatementsForContext("Set child = New ThreeLevelChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`threeLevelTerminationOrder = threeLevelTerminationOrder & "P"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	if _, err := ctx.Evaluate(parseExpressionForContext("New ThreeLevelParent")); err != nil {
+		t.Fatalf("construct three-level object graph: %v", err)
+	}
+	if got := ctx.classInstanceCount(); got != 3 {
+		t.Fatalf("registered three-level instances = %d, want 3", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context with three-level graph: %v", err)
+	}
+	trace, err := ctx.Variables.Get("threeLevelTerminationOrder")
+	if err != nil {
+		t.Fatalf("read termination trace: %v", err)
+	}
+	if got, err := trace.Text(); err != nil || got != "GCP" {
+		t.Fatalf("Context.Close termination order = %q, %v; want reverse construction order GCP", got, err)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after Context.Close = %d, want 0", got)
+	}
+	if !ctx.closed {
+		t.Fatal("Context.Close did not mark the context closed")
+	}
+}
