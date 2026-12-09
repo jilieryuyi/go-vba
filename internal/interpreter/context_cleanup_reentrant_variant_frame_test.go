@@ -81,12 +81,12 @@ func TestEvaluationContextCloseRetainsFrameRegisteredDuringFrameCleanup(t *testi
 	frame := NewEnvironment()
 	if err := frame.Declare("trigger", runtime.ObjectValue(&teardownReentrantObject{
 		onClose: func() {
-			ctx.pendingFrameCleanup = append(ctx.pendingFrameCleanup, lateFrame)
+			ctx.retainPendingFrameCleanup(lateFrame)
 		},
 	}), false); err != nil {
 		t.Fatal(err)
 	}
-	ctx.pendingFrameCleanup = append(ctx.pendingFrameCleanup, frame)
+	ctx.retainPendingFrameCleanup(frame)
 
 	err := ctx.Close()
 	if err == nil || !strings.Contains(err.Error(), "registered during context teardown") {
