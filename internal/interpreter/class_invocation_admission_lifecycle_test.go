@@ -203,8 +203,8 @@ func TestContextCloseRetainsClassAndDependentEnvironmentsUntilInvocationDrains(t
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry context Close after invocation drains: %v", err)
 	}
-	if !ctx.closed || ctx.classInstanceCount() != 0 {
-		t.Fatalf("context final state: closed=%v registered classes=%d, want true/0", ctx.closed, ctx.classInstanceCount())
+	if !ctx.closed || !ctx.closedState.Load() || ctx.classInstanceCount() != 0 {
+		t.Fatalf("context final state: closed=%v atomicClosed=%v registered classes=%d, want true/true/0", ctx.closed, ctx.closedState.Load(), ctx.classInstanceCount())
 	}
 	if ctx.closingState.Load() {
 		t.Fatal("completed context retained its atomic closing state")
