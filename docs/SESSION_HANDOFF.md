@@ -1,3 +1,14 @@
+## P14 Reentrant Static cleanup registration (2026-12-09)
+
+- Added `TestClassInstanceDisposeRetainsStaticEnvironmentEnqueuedDuringStaticCleanup` to cover a Host Release callback that registers a new Static Environment after `finishDisposeUnderGuard` snapshots the current Static keys.
+- The regression exposed a real lifecycle reporting gap: the new Static scope remained in `staticLocals`, so the instance was not marked disposed, but `dispose()` could still return nil because the current cleanup pass itself had no error.
+- Added `ErrClassInstanceCleanupPending` and made `finishDisposeUnderGuard` join it whenever owned cleanup obligations remain after the pass. This ensures callers retain the instance and retry rather than treating incomplete disposal as success.
+- Commits: `e312e458` (regression), `7d9cfd17` (runtime fix).
+- CI and local test execution have not been verified in this session.
+- Next: inspect lease-release callers and context-owned instance registry retry behavior for the new pending sentinel; verify no caller accidentally closes a retry lease on this sentinel.
+
+---
+
 ## P13 Cleanup panic boundary audit (2026-12-09)
 
 - Audited `runtime.CloseOwnedObjectReferences` and existing runtime regression tests (`array_object_cleanup_panic_retry_test.go`, `udt_object_cleanup_panic_retry_test.go`, `mixed_nested_object_cleanup_panic_retry_test.go`).
