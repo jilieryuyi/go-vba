@@ -753,7 +753,7 @@ func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTermin
 	if !ok {
 		t.Fatalf("parent object type = %T, want *classInstance", object)
 	}
-	if got := ctx.classInstanceCount(); got != 2 {
+	if got := ctx.classInstanceCount(); got != 3 {
 		t.Fatalf("registered instances before release = %d, want 3", got)
 	}
 
