@@ -705,16 +705,31 @@ func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTermin
 		t.Fatalf("register child class: %v", err)
 	}
 	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "SuccessfulNestedCleanupSibling",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext(`parentTerminationCount = parentTerminationCount & "S"`),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register sibling class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
 		Name: "NestedCleanupParent",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
 			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
 				Name: "child", Type: &ast.TypeReference{Name: "FailingNestedCleanupChild"},
+			}, {
+				Name: "sibling", Type: &ast.TypeReference{Name: "SuccessfulNestedCleanupSibling"},
 			}}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Class_Initialize",
-				Body: parseStatementsForContext("Set child = New FailingNestedCleanupChild"),
+				Body: parseStatementsForContext("Set child = New FailingNestedCleanupChild\nSet sibling = New SuccessfulNestedCleanupSibling"),
 			},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
@@ -759,7 +774,7 @@ func TestNestedChildTerminationFailureRetriesParentCleanupWithoutRepeatingTermin
 	if err != nil {
 		t.Fatalf("read parent termination trace: %v", err)
 	}
-	if got, err := trace.Text(); err != nil || got != "P" {
+	if got, err := trace.Text(); err != nil || got != "PS" {
 		t.Fatalf("parent termination trace after first release = %q, %v; want P", got, err)
 	}
 
