@@ -160,3 +160,12 @@ Date: 2026-12-09
 - [x] 增加 Owner 不匹配错误，拒绝过期回调覆盖新 Owner。
 - [x] 覆盖正常转移、旧 Owner 拒绝、重复过期转移、并发竞争仅一个成功者。
 - [ ] 将关键 Environment / Context 所有权交接点逐步迁移到条件转移 API，并验证完整 Close 重试链。
+
+
+## P10-25：Environment Close 失败后的显式重试所有权
+
+- [x] Environment 首次 Close 失败时，通过 `TransferFrom` 将 Environment 生命周期 Token 从 `context:environment` 转交给 `context:environment-retry`。
+- [x] 后续 Close 只接受原始所有者或明确的 retry 所有者，拒绝意外 Owner 状态。
+- [x] 将 retry Owner 纳入 Context 的未完成清理依赖判断，阻止父级资源提前关闭。
+- [x] 增加失败转移、重试成功、Token 清零和依赖屏障测试。
+- [ ] 将该所有权模型扩展到 Static / module Environment 的完整 Close 链，并增加并发重入覆盖。
