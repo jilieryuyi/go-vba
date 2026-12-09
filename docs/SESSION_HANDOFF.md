@@ -1,3 +1,13 @@
+## P10 Shared Host ByRef snapshot reuse (2026-12-09)
+
+- Fixed the staged alias-cell construction path to consume the already captured invocation snapshot instead of calling `ArgumentReference.Read` again.
+- Added `hostMemberArgumentWithReferenceSnapshot`; ordinary callers retain the existing read-on-bind behavior, while transactional ByRef alias staging passes its immutable snapshot explicitly.
+- Added `TestHostClassAliasedByRefReadsSharedSnapshotOnlyOnce`, asserting one Host read, one shared commit, and sequential visibility across two aliased ByRef parameters.
+- Commits: `44ba5e72` (runtime fix), `4abb6542` (regression test).
+- CI and local Go execution have not been confirmed. Keep validation marked pending.
+
+---
+
 ## P10 Aliased ByRef recovery-lease release retry (2026-12-09)
 
 - Added `TestHostClassAliasedByRefRetainsLaterWrapperLeaseAfterReleaseFailure`.
