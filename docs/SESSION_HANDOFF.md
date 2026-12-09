@@ -3633,3 +3633,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `3160edd04f0183e2bb4da39b42071de1f73c1085`.
 - No runtime code changed. Local Go execution remains unavailable; CI output must be inspected before claiming this regression passes.
 - Next: test panic recovery on the same callback path, then audit whether token registration failures are surfaced or silently downgraded to queue-only ownership for each cleanup owner.
+
+
+## P13 — Panic after reentrant cleanup registration (2026-12-09)
+
+- Added `TestVariantCallbackPanicRetainsFailedAndReentrantCleanupObligations` to `internal/interpreter/context_cleanup_reentrant_registration_test.go`.
+- The outer Variant callback first registers a nested Variant cleanup and then panics. The test requires the panic to be converted into a cleanup error while preserving both queue entries and both dependency tokens.
+- A subsequent Close must retry the original Variant, drain the nested Variant, and only then mark the context closed.
+- Test commit: `86ce02a75eea947d51bca8ee0ea6a06ecbe0e9c8`.
+- No runtime code changed. Local Go execution is unavailable in this session; CI verification is required.
+- Token registration audit: tracking helpers currently retain queue ownership if registry registration fails, but several helper APIs do not expose that registration error to callers. This is a queue-ownership fallback, not proof that diagnostic dependency tracking remains complete. Next: add an explicit registry-exhaustion regression at the helper boundary and decide how to expose degraded-tracking diagnostics without making resource ownership dependent on diagnostic token allocation.
