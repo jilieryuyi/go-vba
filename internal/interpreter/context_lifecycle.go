@@ -419,22 +419,61 @@ func (c *EvaluationContext) hasPendingExternalCleanup() bool {
 		len(c.pendingTransactionCleanup) > 0
 }
 
+// cleanupPhase describes a teardown boundary. A phase is blocked while any
+// obligation owned by an earlier phase remains outstanding. The order mirrors
+// Close and is deliberately centralized so queue and token checks cannot drift.
+type cleanupPhase uint8
+
+const (
+	cleanupPhaseClassTermination cleanupPhase = iota
+	cleanupPhaseCloneRollback
+	cleanupPhaseVariant
+	cleanupPhaseProcedureFrame
+	cleanupPhasePersistentLValue
+	cleanupPhaseEnvironment
+)
+
+func (c *EvaluationContext) cleanupPhaseBlocked(phase cleanupPhase) bool {
+	if c == nil {
+		return false
+	}
+	switch phase {
+	case cleanupPhaseClassTermination, cleanupPhaseCloneRollback:
+		return c.hasPendingExternalCleanup()
+	case cleanupPhaseVariant:
+		return c.hasPendingExternalCleanup() || len(c.pendingCloneCleanup) > 0 ||
+			(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0)
+	case cleanupPhaseProcedureFrame:
+		return c.cleanupPhaseBlocked(cleanupPhaseVariant) || len(c.pendingVariantCleanup) > 0 ||
+			(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerVariant) > 0)
+	case cleanupPhasePersistentLValue:
+		return c.cleanupPhaseBlocked(cleanupPhaseProcedureFrame) || len(c.pendingFrameCleanup) > 0 ||
+			(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame) > 0)
+	case cleanupPhaseEnvironment:
+		return c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) ||
+			len(c.pendingLValueCleanup) > 0 ||
+			(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0 ||
+				c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) > 0 ||
+				c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) > 0))
+	default:
+		return true
+	}
+}
+
 func (c *EvaluationContext) hasPendingCleanupBeforeClone() bool {
-	return c.hasPendingExternalCleanup()
+	return c.cleanupPhaseBlocked(cleanupPhaseCloneRollback)
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeVariant() bool {
-	return c != nil && (c.hasPendingExternalCleanup() || len(c.pendingCloneCleanup) > 0 ||
-		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0))
+	return c.cleanupPhaseBlocked(cleanupPhaseVariant)
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeFrame() bool {
-	return c != nil && (c.hasPendingCleanupBeforeVariant() || len(c.pendingVariantCleanup) > 0 ||
-		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerVariant) > 0))
+	return c.cleanupPhaseBlocked(cleanupPhaseProcedureFrame)
 }
 
 func (c *EvaluationContext) hasPendingCleanupBeforeLValue() bool {
-	return c != nil && (c.hasPendingCleanupBeforeFrame() || len(c.pendingFrameCleanup) > 0)
+	return c.cleanupPhaseBlocked(cleanupPhasePersistentLValue)
 }
 
 // Close deterministically releases resources owned by this EvaluationContext.
@@ -524,7 +563,7 @@ func (c *EvaluationContext) Close() error {
 	// A failed callback, or a callback that transfers fresh work into any
 	// pre-class queue, must stop this Close pass before Class_Terminate runs.
 	// The next Close retries the retained older work before touching objects.
-	if result != nil || c.hasPendingExternalCleanup() {
+	if result != nil || c.cleanupPhaseBlocked(cleanupPhaseClassTermination) {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -597,7 +636,7 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingCloneCleanup = prependContextCleanupRetries(remainingClones, c.pendingCloneCleanup)
 	result = errors.Join(result, cleanupErr)
-	if c.hasPendingCleanupBeforeVariant() {
+	if c.cleanupPhaseBlocked(cleanupPhaseVariant) {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -617,7 +656,7 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingVariantCleanup = prependContextCleanupRetries(remainingVariants, c.pendingVariantCleanup)
 	result = errors.Join(result, cleanupErr)
-	if c.hasPendingCleanupBeforeFrame() {
+	if c.cleanupPhaseBlocked(cleanupPhaseProcedureFrame) {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -637,9 +676,8 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingFrameCleanup = prependContextCleanupRetries(remainingFrames, c.pendingFrameCleanup)
 	result = errors.Join(result, cleanupErr)
-	if c.hasPendingCleanupBeforeLValue() ||
-		(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame) > 0 ||
-			c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0)) {
+	if c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) ||
+		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerLValue) > 0) {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
@@ -659,7 +697,7 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingLValueCleanup = prependContextCleanupRetries(remainingLValues, c.pendingLValueCleanup)
 	result = errors.Join(result, cleanupErr)
-	if c.hasPendingCleanupObligations() {
+	if c.cleanupPhaseBlocked(cleanupPhaseEnvironment) || c.hasPendingCleanupObligations() {
 		return errors.Join(result, ErrHostCleanupPending)
 	}
 
