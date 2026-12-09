@@ -561,7 +561,9 @@ func NewChildEnvironment(parent *Environment) *Environment {
 	if parent != nil {
 		parent.dispatchMu.RLock()
 		parent.childrenMu.Lock()
-		if parent.children == nil { parent.children = make(map[*Environment]struct{}) }
+		if parent.children == nil {
+			parent.children = make(map[*Environment]struct{})
+		}
 		parent.children[child] = struct{}{}
 		parent.childrenMu.Unlock()
 		parent.dispatchMu.RUnlock()
