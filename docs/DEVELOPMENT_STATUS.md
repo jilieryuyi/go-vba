@@ -19939,3 +19939,9 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Parent `Class_Initialize` first constructs and stores a real typed Child instance, then calls a registered Host object factory that panics. Child `Class_Terminate` increments a counter and raises, forcing constructor rollback to retain the Parent as owner of the outstanding child cleanup.
 - Assertions cover both `ErrClassInitializeFailed` and `ErrClassTerminateFailed`, preservation of the Host panic diagnostic, exactly one Host factory call, exactly one child termination call, retention of only the Parent in the instance registry, successful Context.Close retry, and no replay of Child `Class_Terminate`.
 - No production code changed. Not run locally; CI verification is required.
+
+
+### CI — nested Child cleanup after Host factory panic
+
+- Push run 48321705377 for commit e2dc97e1 concluded failure in Go 1.23 Linux and Windows native Automation jobs. Job IDs 148365684158 and 148365683409 returned steps=null and logs_url=null; artifact listing is empty.
+- Failed-job rerun request accepted. No compiler or test diagnostics are available; the nested rollback regression remains unverified.
