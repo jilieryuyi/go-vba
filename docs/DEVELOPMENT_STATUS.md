@@ -19917,3 +19917,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Push run 48320339396 for code commit 1a81e91c concluded failure on both Go 1.23 Linux and Windows jobs. Job IDs 148360817424 and 148360816784 both exposed steps=null and logs_url=null; log downloads returned BlobNotFound. The run has no downloadable artifacts either.
 - A failed-job rerun request was accepted. The new panic-boundary regression remains unverified; there is no source-level diagnostic.
+
+
+## 2026-12-09 — Host object factory panic during Class_Initialize rollback
+
+- Added `TestClassInitializeContainsHostObjectFactoryPanicAndRollsBackInstance` to `internal/interpreter/class_lifecycle_test.go` in commit `4e2e08220b8e5f818b9045fc4e5ea797561d5107`.
+- The test registers an adapter-provided `RegisterObjectFactory`, invokes it from a real VBA `Class_Initialize` through `New`, deliberately panics in the factory, and asserts the construction error remains discoverable as `ErrClassInitializeFailed`, preserves the adapter panic message, calls the factory exactly once, and leaves no registered Class instance after constructor rollback.
+- This is an end-to-end test of the existing lifecycle panic boundary plus the real constructor rollback path; no production behavior changed.
+- Validation: not run locally. Existing Actions diagnostics are still unavailable (job steps/log URLs absent and log blobs missing); wait for the new commit's run and inspect its logs before marking this test as passing.
