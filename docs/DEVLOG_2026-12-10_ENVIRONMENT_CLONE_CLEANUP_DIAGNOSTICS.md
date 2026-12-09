@@ -93,3 +93,13 @@ Added two regressions in `internal/runtime/pending_object_reference_cleanup_pani
 - `TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases` injects a panic from `CloneAutomationObjectReference` after an earlier ObjectReferenceOwner lease was acquired. It verifies the earlier lease is transferred to retryable pending cleanup instead of being lost.
 
 These tests cover panic boundaries for both supported host ownership protocols: explicit leases and legacy Automation clone callbacks. Commit: `7dade8223a7d1291190e695ae0a6e598c21d2de8`. No local test result is claimed.
+
+
+## Partial Automation clone return and rollback Close failure/panic
+
+Added two regressions for the legacy `CloneAutomationObjectReference() (Object, error)` protocol:
+
+- `TestCloneOwnedObjectReferencesPartialAutomationCloneErrorRetainsFailedClose` returns a non-nil owned clone together with an error, then makes the clone's first `Close` fail. The test verifies the partially acquired clone is registered for cleanup and a later Retry closes it successfully.
+- `TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable` uses the same partial-return contract but panics during rollback `Close`. The rollback recovery boundary must convert that panic into cleanup diagnostics while preserving the clone in `PendingObjectReferenceCleanup` for a later successful Retry.
+
+This closes the main partial-result gap for the Automation clone protocol: a non-nil object returned with an error is treated as an acquired resource, not discarded. Commit: `3082283e1cf2d3a539d5121404a14358ed940783`. No local test result is claimed.
