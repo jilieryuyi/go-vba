@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -81,5 +82,81 @@ func TestEvaluationContextCloseAllowsClassTerminateToReleaseAnotherSnapshotInsta
 	}
 	if targetTerminateCalls != 1 || releaseCalls != 1 {
 		t.Fatalf("Class_Terminate replayed after Close: target=%d release=%d", targetTerminateCalls, releaseCalls)
+	}
+}
+
+
+func TestEvaluationContextCloseContainsCircularClassTerminateRelease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var instanceA, instanceB runtime.Variant
+	releaseACalls, releaseBCalls := 0, 0
+
+	if err := ctx.RegisterBuiltinFunction("ReleaseAFromB", func([]runtime.Variant) (runtime.Variant, error) {
+		releaseACalls++
+		return runtime.Empty(), ctx.ReleaseObject(instanceA)
+	}); err != nil {
+		t.Fatalf("register A release: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("ReleaseBFromA", func([]runtime.Variant) (runtime.Variant, error) {
+		releaseBCalls++
+		return runtime.Empty(), ctx.ReleaseObject(instanceB)
+	}); err != nil {
+		t.Fatalf("register B release: %v", err)
+	}
+
+	for _, item := range []struct {
+		name string
+		body string
+	}{
+		{name: "CycleA", body: "ReleaseBFromA()"},
+		{name: "CycleB", body: "ReleaseAFromB()"},
+	} {
+		if err := ctx.RegisterClassModule(&ast.Module{
+			Name: item.name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{
+					Kind: ast.SubProcedure,
+					Name: "Class_Terminate",
+					Body: parseStatementsForContext(item.body),
+				},
+			},
+		}); err != nil {
+			t.Fatalf("register class %s: %v", item.name, err)
+		}
+	}
+
+	var err error
+	instanceA, err = ctx.Evaluate(parseExpressionForContext("New CycleA"))
+	if err != nil {
+		t.Fatalf("construct A: %v", err)
+	}
+	instanceB, err = ctx.Evaluate(parseExpressionForContext("New CycleB"))
+	if err != nil {
+		t.Fatalf("construct B: %v", err)
+	}
+
+	closeErr := ctx.Close()
+	if !errors.Is(closeErr, ErrClassInstanceDisposalInProgress) {
+		t.Fatalf("Close error = %v, want circular disposal sentinel", closeErr)
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after circular release = %d, want 0", got)
+	}
+	if ctx.closed {
+		t.Fatal("context closed despite circular Class_Terminate diagnostic; expected retry boundary")
+	}
+	if releaseACalls != 1 || releaseBCalls != 1 {
+		t.Fatalf("cross-release calls = A:%d B:%d, want 1/1", releaseACalls, releaseBCalls)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close after circular disposal diagnostic: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("context did not close after retry")
+	}
+	if releaseACalls != 1 || releaseBCalls != 1 {
+		t.Fatalf("Class_Terminate callbacks replayed on retry: A:%d B:%d", releaseACalls, releaseBCalls)
 	}
 }
