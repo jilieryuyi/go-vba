@@ -68,6 +68,37 @@ func TestCleanupDependencyTokenRejectsEmptyOwner(t *testing.T) {
 	}
 }
 
+func TestCleanupDependencyRegistryIDExhaustionIsSticky(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	registry.nextID = ^uint64(0) - 1
+
+	last, err := registry.Register("last-owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last.ID() != ^uint64(0) {
+		t.Fatalf("last token ID=%d, want MaxUint64", last.ID())
+	}
+	if registry.Pending() != 1 || registry.PendingFor("last-owner") != 1 {
+		t.Fatal("issuing the final ID must retain its live obligation")
+	}
+
+	for attempt := 0; attempt < 2; attempt++ {
+		if token, err := registry.Register("must-not-register"); token != nil || !errors.Is(err, ErrCleanupDependencyIDExhausted) {
+			t.Fatalf("Register after exhaustion attempt %d = (%v, %v), want sticky exhaustion", attempt+1, token, err)
+		}
+	}
+	if registry.Pending() != 1 || last.Owner() != "last-owner" {
+		t.Fatalf("exhaustion changed existing obligations: pending=%d owner=%q", registry.Pending(), last.Owner())
+	}
+	if !last.Complete() || registry.Pending() != 0 {
+		t.Fatal("existing tokens must remain completable after identifier exhaustion")
+	}
+	if token, err := registry.Register("still-exhausted"); token != nil || !errors.Is(err, ErrCleanupDependencyIDExhausted) {
+		t.Fatalf("Register after draining exhausted registry = (%v, %v), want sticky exhaustion", token, err)
+	}
+}
+
 func TestCleanupDependencyTokenConcurrentCompletionIsExactlyOnce(t *testing.T) {
 	registry := NewCleanupDependencyRegistry()
 	token, err := registry.Register("host:lease")
