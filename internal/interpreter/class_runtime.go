@@ -3934,6 +3934,20 @@ func (o *classInstance) finishDispose() error {
 		return fmt.Errorf("%w: %d invocation(s) still executing", ErrClassInstanceInvocationsInProgress, active)
 	}
 	o.referenceMu.Unlock()
+	// Check the commit pin before invoking Class_Terminate. A WithEvents
+	// assignment can be releasing the old source and executing its lifecycle
+	// callback at this point; running this instance's own Class_Terminate in
+	// parallel would race its field environment. The commit will observe
+	// disposing=true and finish; disposal can then be retried by its owner.
+	o.withEventsMu.Lock()
+	commitsInFlight := o.withEventsCommits
+	o.withEventsMu.Unlock()
+	if commitsInFlight != 0 {
+		o.referenceMu.Lock()
+		o.disposing = false
+		o.referenceMu.Unlock()
+		return fmt.Errorf("%w: %d WithEvents commit(s) still executing", ErrClassInstanceDisposalInProgress, commitsInFlight)
+	}
 	defer func() {
 		o.endHostByRefRecoveryShutdown()
 		o.referenceMu.Lock()
