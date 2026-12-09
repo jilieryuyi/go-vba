@@ -100,3 +100,8 @@ The drain completes the attached token only after that entry's callback succeeds
 The generic callback wrapper remains in place for Enumerator and Transaction queues; those owner families are not yet migrated. This is an incremental migration, not a claim that every cleanup queue is now token-bound.
 
 Extended `TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry` to assert that the token ID and owner are unchanged after a failed release and before the successful retry.
+
+
+## CI status for Host Lease queue migration
+
+GitHub Actions created run `48259513961` for commit `87c872e`, but both jobs concluded `failure` almost immediately and report no executed steps and runner ID `0`. The available job metadata therefore does not establish a Go compile or test failure, nor does it establish a passing build. Treat this change as unverified until a runner executes the workflow and provides actionable logs.
