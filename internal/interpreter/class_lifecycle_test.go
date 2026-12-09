@@ -1842,3 +1842,47 @@ func TestFailedClassConstructionRetainsParentUntilAsNewChildCleanupRetry(t *test
 		t.Fatalf("registered instances after cleanup retry = %d, want 0", got)
 	}
 }
+
+
+type panickingLifecyclePanicValue struct{}
+
+func (panickingLifecyclePanicValue) String() string {
+	panic("hostile panic payload formatter")
+}
+
+func TestClassLifecyclePanicBoundariesContainHostilePanicFormatting(t *testing.T) {
+	tests := []struct {
+		name string
+		invoke func(func() error) error
+		want string
+	}{
+		{
+			name: "initialize",
+			invoke: func(fn func() error) error { return invokeClassInitialize(fn) },
+			want: "Class_Initialize panicked: panic value formatting panicked",
+		},
+		{
+			name: "terminate",
+			invoke: func(fn func() error) error { _, err := invokeClassTerminate(nil, fn); return err },
+			want: "Class_Terminate panicked: panic value formatting panicked",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			completed := false
+			err := tt.invoke(func() error {
+				panic(panickingLifecyclePanicValue{})
+			})
+			if err == nil {
+				t.Fatal("lifecycle panic returned nil error")
+			}
+			if got := err.Error(); got != tt.want {
+				t.Fatalf("lifecycle panic error = %q, want %q", got, tt.want)
+			}
+			completed = true
+			if !completed {
+				t.Fatal("lifecycle panic boundary did not return normally")
+			}
+		})
+	}
+}
