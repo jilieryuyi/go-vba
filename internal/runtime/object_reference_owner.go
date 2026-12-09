@@ -123,7 +123,7 @@ func (owner *ObjectReferenceOwnerToken) beginRetain() error {
 // callback completes after admission closes.
 func (owner *ObjectReferenceOwnerToken) finishRetain(lease ObjectReferenceLease) (ObjectReferenceLease, error) {
 	if owner == nil || lease == nil {
-		return lease
+		return lease, nil
 	}
 	owner.mu.Lock()
 	owner.acquiring--
