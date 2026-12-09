@@ -2102,7 +2102,7 @@ const maxProcedureCallDepth = 256
 
 // RegisterModule makes the module's Sub and Function declarations callable
 // from this evaluation context. Other declaration kinds remain host concerns.
-func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
+func (c *EvaluationContext) RegisterModule(module *ast.Module) (resultErr error) {
 	if c == nil || module == nil {
 		return ErrUnknownProcedure
 	}
@@ -2182,6 +2182,23 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	}
 
 	moduleVariables := NewChildEnvironment(c.projectEnvironment())
+	moduleCommitted := false
+	defer func() {
+		if moduleCommitted {
+			return
+		}
+		// Registration builds declarations in a child Environment before the
+		// module is published. A validation failure must not leave an orphaned
+		// child in the project Environment's teardown graph.
+		if cleanupErr := c.closeTrackedEnvironment(moduleVariables); cleanupErr != nil {
+			// Preserve a failed release as a context-owned retry obligation. The
+			// parent must remain alive until this staged scope is actually closed.
+			if retainErr := c.retainPendingFrameCleanup(moduleVariables); retainErr != nil {
+				cleanupErr = errors.Join(cleanupErr, retainErr)
+			}
+			resultErr = errors.Join(resultErr, fmt.Errorf("cleanup staged module %s Environment: %w", module.Name, cleanupErr))
+		}
+	}()
 
 	// Build declarations in an isolated environment first. The module and
 	// procedure registries remain unchanged if validation fails.
@@ -2273,6 +2290,7 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) error {
 	c.userTypes = stagedTypes
 	c.userTypeIdentities = publicIdentities
 	c.moduleSequence++
+	moduleCommitted = true
 	for key, procedure := range pending {
 		if _, exists := c.procedures[key]; exists {
 			delete(c.procedures, key)
