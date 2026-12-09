@@ -300,6 +300,9 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 				}
 				return AutomationValue{}, fmt.Errorf("clone COM object reference: %w", err)
 			}
+			if isNilAutomationReference(clone) {
+				return AutomationValue{}, fmt.Errorf("clone COM object reference: provider returned a nil clone without an error")
+			}
 			ownedClone, ok := clone.(AutomationOwnedObjectReference)
 			if !ok {
 				contractErr := fmt.Errorf("cloned COM object reference %T does not implement AutomationOwnedObjectReference", clone)
@@ -314,6 +317,14 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 					}
 				}
 				return AutomationValue{}, contractErr
+			}
+			// The clone contract requires a distinct wrapper. Returning the
+			// source wrapper would transfer the caller's existing ownership
+			// into this rollback set and could release a reference we do not own.
+			if sourceKey, sourceIdentifiable := automationOwnedReferenceKey(owned); sourceIdentifiable {
+				if cloneKey, cloneIdentifiable := automationOwnedReferenceKey(ownedClone); cloneIdentifiable && cloneKey == sourceKey {
+					return AutomationValue{}, fmt.Errorf("clone COM object reference: provider returned the source wrapper instead of an independent clone")
+				}
 			}
 			*acquired = append(*acquired, ownedClone)
 			if key, identifiable := automationOwnedReferenceKey(owned); identifiable {
@@ -333,12 +344,25 @@ type automationOwnedReferenceIdentity struct {
 	ptr uintptr
 }
 
-func automationOwnedReferenceKey(reference AutomationOwnedObjectReference) (automationOwnedReferenceIdentity, bool) {
+func isNilAutomationReference(reference any) bool {
 	if reference == nil {
+		return true
+	}
+	value := reflect.ValueOf(reference)
+	switch value.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		return value.IsNil()
+	default:
+		return false
+	}
+}
+
+func automationOwnedReferenceKey(reference AutomationOwnedObjectReference) (automationOwnedReferenceIdentity, bool) {
+	if isNilAutomationReference(reference) {
 		return automationOwnedReferenceIdentity{}, false
 	}
 	value := reflect.ValueOf(reference)
-	if value.Kind() != reflect.Ptr || value.IsNil() {
+	if value.Kind() != reflect.Ptr {
 		return automationOwnedReferenceIdentity{}, false
 	}
 	return automationOwnedReferenceIdentity{typ: value.Type(), ptr: value.Pointer()}, true
