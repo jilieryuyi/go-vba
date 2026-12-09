@@ -14,6 +14,8 @@ var (
 	ErrCleanupDependencyOwner	= errors.New("cleanup dependency owner is required")
 	ErrCleanupDependencyOwnerMismatch	= errors.New("cleanup dependency owner does not match expected owner")
 	ErrCleanupDependencyIDExhausted	= errors.New("cleanup dependency identifier space exhausted")
+	ErrCleanupDependencyBlocked	= errors.New("cleanup dependency is blocked by pending dependents")
+	ErrCleanupDependencyCycle	= errors.New("cleanup dependency would create a cycle")
 )
 
 // CleanupDependencyRegistry tracks teardown prerequisites independently of
@@ -42,6 +44,8 @@ type CleanupDependencyRegistry struct {
 	exhausted      bool
 	pending        map[uint64]*CleanupDependencyToken
 	pendingByOwner map[string]int
+	mustCompleteBefore map[uint64]map[uint64]struct{}
+	dependentsByPrerequisite map[uint64]map[uint64]struct{}
 	nextEventSequence uint64
 	eventSequenceExhausted bool
 	events []CleanupDependencyEvent
@@ -58,7 +62,7 @@ type CleanupDependencyToken struct {
 
 // NewCleanupDependencyRegistry creates an empty dependency registry.
 func NewCleanupDependencyRegistry() *CleanupDependencyRegistry {
-	return &CleanupDependencyRegistry{pending: make(map[uint64]*CleanupDependencyToken), pendingByOwner: make(map[string]int)}
+	return &CleanupDependencyRegistry{pending: make(map[uint64]*CleanupDependencyToken), pendingByOwner: make(map[string]int), mustCompleteBefore: make(map[uint64]map[uint64]struct{}), dependentsByPrerequisite: make(map[uint64]map[uint64]struct{})}
 }
 
 // Register creates one outstanding obligation owned by owner.
@@ -231,14 +235,65 @@ func (t *CleanupDependencyToken) Complete() bool {
 		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "completion-rejected", Error: ErrCleanupDependencyUnknown.Error()})
 		return false
 	}
+	if blockers := r.dependentsByPrerequisite[t.id]; len(blockers) > 0 {
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "completion-blocked", FromOwner: t.owner, Error: ErrCleanupDependencyBlocked.Error()})
+		return false
+	}
 	owner := t.owner
 	t.completed = true
 	r.decrementOwnerLocked(owner)
 	t.owner = ""
 	delete(r.pending, t.id)
+	for prerequisite := range r.mustCompleteBefore[t.id] {
+		delete(r.dependentsByPrerequisite[prerequisite], t.id)
+		if len(r.dependentsByPrerequisite[prerequisite]) == 0 { delete(r.dependentsByPrerequisite, prerequisite) }
+	}
+	delete(r.mustCompleteBefore, t.id)
 	r.recordEventLocked(CleanupDependencyEvent{TokenID: t.id, Action: "completed", FromOwner: owner})
 	return true
 }
+
+
+ // AddCleanupDependency declares that dependent must be cleaned before prerequisite.
+ // Prerequisite completion is blocked while dependent remains pending.
+ func (r *CleanupDependencyRegistry) AddCleanupDependency(dependent, prerequisite *CleanupDependencyToken) error {
+	if r == nil || dependent == nil || prerequisite == nil || dependent.registry != r || prerequisite.registry != r { return ErrCleanupDependencyUnknown }
+	if dependent == prerequisite { return ErrCleanupDependencyCycle }
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if dependent.completed || prerequisite.completed || r.pending[dependent.id] != dependent || r.pending[prerequisite.id] != prerequisite { return ErrCleanupDependencyUnknown }
+	if _, ok := r.mustCompleteBefore[dependent.id][prerequisite.id]; ok { return nil }
+	visited := make(map[uint64]struct{})
+	var reaches func(uint64) bool
+	reaches = func(id uint64) bool {
+		if id == dependent.id { return true }
+		if _, ok := visited[id]; ok { return false }
+		visited[id] = struct{}{}
+		for next := range r.mustCompleteBefore[id] { if reaches(next) { return true } }
+		return false
+	}
+	if reaches(prerequisite.id) {
+		r.recordEventLocked(CleanupDependencyEvent{TokenID: dependent.id, Action: "dependency-rejected", FromOwner: dependent.owner, ToOwner: prerequisite.owner, Error: ErrCleanupDependencyCycle.Error()})
+		return ErrCleanupDependencyCycle
+	}
+	if r.mustCompleteBefore == nil { r.mustCompleteBefore = make(map[uint64]map[uint64]struct{}) }
+	if r.dependentsByPrerequisite == nil { r.dependentsByPrerequisite = make(map[uint64]map[uint64]struct{}) }
+	if r.mustCompleteBefore[dependent.id] == nil { r.mustCompleteBefore[dependent.id] = make(map[uint64]struct{}) }
+	if r.dependentsByPrerequisite[prerequisite.id] == nil { r.dependentsByPrerequisite[prerequisite.id] = make(map[uint64]struct{}) }
+	r.mustCompleteBefore[dependent.id][prerequisite.id] = struct{}{}
+	r.dependentsByPrerequisite[prerequisite.id][dependent.id] = struct{}{}
+	r.recordEventLocked(CleanupDependencyEvent{TokenID: dependent.id, Action: "dependency-added", FromOwner: dependent.owner, ToOwner: prerequisite.owner})
+	return nil
+ }
+
+ // CanComplete reports whether all resources that must be cleaned first are complete.
+ func (t *CleanupDependencyToken) CanComplete() bool {
+	if t == nil || t.registry == nil { return false }
+	r := t.registry
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return !t.completed && r.pending[t.id] == t && len(r.dependentsByPrerequisite[t.id]) == 0
+ }
 
 // Pending reports the number of outstanding obligations.
 func (r *CleanupDependencyRegistry) Pending() int {
@@ -314,6 +369,20 @@ func (r *CleanupDependencyRegistry) validateLocked() error {
 	for owner, count := range expectedOwners {
 		return fmt.Errorf("%w: owner %q has %d token(s) missing from owner index",
 			ErrCleanupDependencyInvariant, owner, count)
+	}
+
+	for dependent, prerequisites := range r.mustCompleteBefore {
+		if r.pending[dependent] == nil { return fmt.Errorf("%w: dependency source %d is not pending", ErrCleanupDependencyInvariant, dependent) }
+		for prerequisite := range prerequisites {
+			if r.pending[prerequisite] == nil { return fmt.Errorf("%w: prerequisite %d is not pending", ErrCleanupDependencyInvariant, prerequisite) }
+			if _, ok := r.dependentsByPrerequisite[prerequisite][dependent]; !ok { return fmt.Errorf("%w: reverse dependency %d -> %d is missing", ErrCleanupDependencyInvariant, dependent, prerequisite) }
+		}
+	}
+	for prerequisite, dependents := range r.dependentsByPrerequisite {
+		if r.pending[prerequisite] == nil { return fmt.Errorf("%w: dependency target %d is not pending", ErrCleanupDependencyInvariant, prerequisite) }
+		for dependent := range dependents {
+			if _, ok := r.mustCompleteBefore[dependent][prerequisite]; !ok { return fmt.Errorf("%w: forward dependency %d -> %d is missing", ErrCleanupDependencyInvariant, dependent, prerequisite) }
+		}
 	}
 	if r.exhausted != (r.nextID == ^uint64(0)) {
 		return fmt.Errorf("%w: exhaustion flag %v disagrees with next ID %d",
