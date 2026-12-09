@@ -384,6 +384,8 @@ Every implementation task should have an ID from the development plan. A change 
 - [Active Class Host ByRef close status](docs/DEVELOPMENT_STATUS.md) | Context.Close retention during a live Host ByRef invocation lease
 - [Active Class Host ByRef close plan](docs/DEVELOPMENT_PLAN.md) | Follow-up blocked lease-release coverage and Go 1.23 validation
 
+- [Failed Class construction cleanup status](docs/DEVELOPMENT_STATUS.md) | Nested child cleanup ownership during constructor rollback
+
 ## Latest development addenda
 - [Class field access invocation leases](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_FIELD_ACCESS_LEASES.md) | Direct scalar and indexed array field operations now participate in disposal admission
 - [Class Static teardown admission and field ownership](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_STATIC_TEARDOWN_ADMISSION.md) | Rejects new scopes during ordinary disposal, preserves Class_Terminate behavior, and synchronizes the fields pointer
