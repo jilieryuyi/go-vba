@@ -386,6 +386,12 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 				err = errors.New("event source returned a nil unsubscribe function")
 			}
 			if err != nil {
+				// Some adapters violate the failure-atomicity contract and return
+				// both an error and a live unsubscribe callback. Treat that callback
+				// as an owned partial subscription and roll it back with prior events.
+				if unsubscribe != nil {
+					nextUnsubs = append(nextUnsubs, unsubscribe)
+				}
 				return rollbackAndReturn(fmt.Errorf("WithEvents %s.%s: %w", fieldName, eventName, err), nextUnsubs)
 			}
 			nextUnsubs = append(nextUnsubs, unsubscribe)
