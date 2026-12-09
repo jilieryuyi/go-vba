@@ -541,8 +541,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	// The new binding and generation are now published atomically. Keep the
 	// commit pin until all adapter cleanup and the previous-source lease release
 	// have completed: either callback may synchronously re-enter disposal.
-	// serialization lock before calling adapter-owned cleanup for the old source:
-	// an unsubscribe callback may synchronously re-enter this instance.
+	// Drop the per-field reservation before invoking adapter-owned cleanup.
 	unlock()
 	unsubscribeErr := o.rollbackWithEventsSubscriptions(key, oldUnsubs)
 	// Only now can the old source reach its final release and run
