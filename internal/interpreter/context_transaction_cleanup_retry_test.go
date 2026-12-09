@@ -175,6 +175,17 @@ func TestEvaluationContextPreservesHostLeaseAndEnumeratorCleanupDiagnostics(t *t
 		return nil
 	})
 
+	initialTokens := ctx.cleanupDependencies.PendingTokens()
+	var enumeratorTokenID uint64
+	for _, token := range initialTokens {
+		if token.Owner == cleanupOwnerEnumerator {
+			enumeratorTokenID = token.ID
+		}
+	}
+	if enumeratorTokenID == 0 {
+		t.Fatalf("initial cleanup token snapshot = %#v, want enumerator token", initialTokens)
+	}
+
 	closeErr := ctx.Close()
 	if !errors.Is(closeErr, leaseFailure) || !errors.Is(closeErr, enumeratorFailure) || !errors.Is(closeErr, ErrHostCleanupPending) {
 		t.Fatalf("first Close = %v, want both failures and ErrHostCleanupPending", closeErr)
@@ -187,12 +198,24 @@ func TestEvaluationContextPreservesHostLeaseAndEnumeratorCleanupDiagnostics(t *t
 	if len(enumeratorHistory) != 1 || !errors.Is(enumeratorHistory[0], enumeratorFailure) {
 		t.Fatalf("Host enumerator history = %#v, want enumerator failure", enumeratorHistory)
 	}
+	foundSameEnumeratorToken := false
+	for _, token := range ctx.cleanupDependencies.PendingTokens() {
+		if token.Owner == cleanupOwnerEnumerator && token.ID == enumeratorTokenID {
+			foundSameEnumeratorToken = true
+		}
+	}
+	if !foundSameEnumeratorToken {
+		t.Fatalf("failed enumerator cleanup did not retain token ID %d", enumeratorTokenID)
+	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close should recover both resources: %v", err)
 	}
 	if leaseCalls != 2 || enumeratorCalls != 2 || !ctx.closed {
 		t.Fatalf("calls/closed = %d/%d/%v, want 2/2/true", leaseCalls, enumeratorCalls, ctx.closed)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnumerator); got != 0 {
+		t.Fatalf("successful enumerator retry left %d pending tokens, want 0", got)
 	}
 	if got := ctx.HostLeaseCleanupErrors(); len(got) != 1 || !errors.Is(got[0], leaseFailure) {
 		t.Fatalf("successful retry erased Host lease history: %#v", got)
