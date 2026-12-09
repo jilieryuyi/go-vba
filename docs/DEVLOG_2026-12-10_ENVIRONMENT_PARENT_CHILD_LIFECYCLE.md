@@ -129,3 +129,11 @@ A regression test exercises a blocked proxy read and verifies that Close cannot 
 - Code commit: `89936d21fb0c308718e94ec3e9de577bc4e72ec9`. Test commit: `5d369839a9f6a44456eaf20dc0ce341bd8f12389`.
 - Validation remains pending; the preceding commits had no workflow run returned by the repository workflow query.
 
+
+## Follow-up correction — serialize declaration mutations
+
+The declaration APIs mutate shared `values`/`order` maps or declaration metadata. A shared read lease would protect them from Close but would still permit two concurrent declarations to mutate the same map. The five mutating declaration APIs therefore use an exclusive non-blocking dispatch lease (`TryLock`), matching `BindReference`; `IsDeclaredVariant` remains a read lease. This serializes declaration mutations against each other and against Get/Assign/Close, while preserving the non-blocking reentrancy behavior.
+
+- Correction commit: `f1406550741856d8f28ca6d04b872d97869df271`.
+- The prior CI run `48372943650` failed on both jobs before any runner was assigned: both jobs report empty steps, runner_id=0, and complete within 2–3 seconds. Job logs return BlobNotFound and the run has no artifacts. The workflow itself is active. This is not evidence of a Go test failure; CI infrastructure/dispatch remains unresolved.
+
