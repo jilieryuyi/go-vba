@@ -1,3 +1,13 @@
+## P10 Environment and Variable clone ownership integration (2026-12-09)
+
+- Added Context-level retry integration coverage for both Environment-owned pending clone handles (failed `Declare`) and variable-owned pending clone handles (failed assignment clone).
+- Each scenario injects two consecutive Release failures: initial rollback and first Context.Close. The module Environment remains attached, its lexical parent remains alive, and the Context's Environment dependency token remains pending. A subsequent Context.Close retries the same owner-held handle and only then releases the parent and closes the Context.
+- The retry handle is not copied into Context's own clone queue. Context owns the Environment lifetime; the Environment or its variable owns the exact clone rollback handle.
+- Commits: `91cca2d6` (Environment integration test), `98a09ea1` (Variable integration test).
+- CI verification pending.
+
+---
+
 ## P10 Environment-owned clone cleanup across Context retries (2026-12-09)
 
 - Added `TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries` to exercise the full ownership chain: a failed partial clone is retained by a module Environment, Context teardown retries it, and the Context retains the Environment dependency and parent scope while the second Release attempt still fails.
