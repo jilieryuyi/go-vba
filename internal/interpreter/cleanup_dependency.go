@@ -218,8 +218,9 @@ func (r *CleanupDependencyRegistry) Validate() error {
 		return fmt.Errorf("%w: owner %q has %d token(s) missing from owner index",
 			ErrCleanupDependencyInvariant, owner, count)
 	}
-	if r.exhausted && r.nextID != ^uint64(0) {
-		return fmt.Errorf("%w: exhausted registry has next ID %d", ErrCleanupDependencyInvariant, r.nextID)
+	if r.exhausted != (r.nextID == ^uint64(0)) {
+		return fmt.Errorf("%w: exhaustion flag %v disagrees with next ID %d",
+			ErrCleanupDependencyInvariant, r.exhausted, r.nextID)
 	}
 	return nil
 }
