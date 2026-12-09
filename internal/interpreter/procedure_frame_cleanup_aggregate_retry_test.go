@@ -326,3 +326,76 @@ func TestLValueCleanupBlocksEnvironmentReleaseWithoutToken(t *testing.T) {
 		t.Fatalf("final LValue cleanup attempts/successes = %d/%d, want 2/1", state.attempts, state.successes)
 	}
 }
+
+func TestLValueCleanupPreservesReentrantWorkAcrossDetachedBatches(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	root := NewEnvironment()
+	ctx.Variables = root
+
+	firstState := &activationAggregateCleanupState{}
+	secondState := &activationAggregateCleanupState{}
+	firstValue := runtime.ObjectValue(&activationAggregateCleanupObject{state: firstState})
+	secondValue := runtime.ObjectValue(&activationAggregateCleanupObject{state: secondState})
+	firstEntry := ctx.trackLValueCleanup(firstValue)
+	if firstEntry.token == nil {
+		t.Fatal("initial LValue cleanup should have a dependency token")
+	}
+	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, firstEntry)
+
+	// The first detached batch's callback registers fresh work into the live
+	// queue. The old batch must not overwrite or absorb that new obligation.
+	firstObject := firstValue.Object().(*activationAggregateCleanupObject)
+	firstObject.onClose = func() {
+		ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, ctx.trackLValueCleanup(secondValue))
+	}
+
+	if err := ctx.Close(); !errors.Is(err, errActivationReleaseTransient) {
+		t.Fatalf("first Close error = %v, want transient first LValue failure", err)
+	}
+	if len(ctx.pendingLValueCleanup) != 2 || ctx.pendingLValueCleanup[0].value.Object() != firstValue.Object() ||
+		ctx.pendingLValueCleanup[1].value.Object() != secondValue.Object() {
+		t.Fatalf("first Close did not preserve retry plus reentrant work: %#v", ctx.pendingLValueCleanup)
+	}
+	if root.closed || ctx.closed {
+		t.Fatal("Environment or context closed while reentrant LValue cleanup remained pending")
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerLValue); got != 2 {
+		t.Fatalf("pending LValue tokens after reentrant registration = %d, want 2", got)
+	}
+
+	// The original item now succeeds, but the newly registered item belongs to
+	// the next detached batch and must continue blocking Environment teardown.
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("second Close error = %v, want pending reentrant cleanup", err)
+	}
+	if len(ctx.pendingLValueCleanup) != 1 || ctx.pendingLValueCleanup[0].value.Object() != secondValue.Object() {
+		t.Fatalf("second Close lost reentrant item: %#v", ctx.pendingLValueCleanup)
+	}
+	if root.closed || ctx.closed {
+		t.Fatal("Environment or context closed before reentrant LValue cleanup ran")
+	}
+	if firstState.attempts != 2 || firstState.successes != 1 {
+		t.Fatalf("original cleanup attempts/successes = %d/%d, want 2/1", firstState.attempts, firstState.successes)
+	}
+
+	if err := ctx.Close(); !errors.Is(err, errActivationReleaseTransient) {
+		t.Fatalf("third Close error = %v, want first-attempt failure of reentrant item", err)
+	}
+	if len(ctx.pendingLValueCleanup) != 1 || root.closed || ctx.closed {
+		t.Fatalf("third Close state: pending=%d rootClosed=%v contextClosed=%v, want 1/false/false",
+			len(ctx.pendingLValueCleanup), root.closed, ctx.closed)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("fourth Close should finish reentrant cleanup and Environment teardown: %v", err)
+	}
+	if len(ctx.pendingLValueCleanup) != 0 || !root.closed || !ctx.closed {
+		t.Fatalf("final state: pending=%d rootClosed=%v contextClosed=%v, want 0/true/true",
+			len(ctx.pendingLValueCleanup), root.closed, ctx.closed)
+	}
+	if secondState.attempts != 2 || secondState.successes != 1 {
+		t.Fatalf("reentrant cleanup attempts/successes = %d/%d, want 2/1", secondState.attempts, secondState.successes)
+	}
+	if got := ctx.cleanupDependencies.Pending(); got != 0 {
+		t.Fatalf("pending cleanup tokens after final Close = %d, want 0", got)
+	}
+}
