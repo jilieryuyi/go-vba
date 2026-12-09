@@ -51,6 +51,18 @@ func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) er
 	return c.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
 }
 
+func (c *EvaluationContext) recordCleanupRegistrationError(err error) {
+	if c == nil || err == nil { return }
+	c.cleanupRegistrationErrors = append(c.cleanupRegistrationErrors, err)
+}
+
+// CleanupRegistrationErrors returns a detached snapshot of failures to create
+// diagnostic dependency tokens. Cleanup queues remain the authoritative owners.
+func (c *EvaluationContext) CleanupRegistrationErrors() []error {
+	if c == nil || len(c.cleanupRegistrationErrors) == 0 { return nil }
+	return append([]error(nil), c.cleanupRegistrationErrors...)
+}
+
 func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environment, owner string) (*CleanupDependencyToken, error) {
 	if environment == nil || c == nil {
 		return nil, nil
@@ -62,13 +74,17 @@ func (c *EvaluationContext) ensureEnvironmentCleanupToken(environment *Environme
 	defer environment.cleanupTokenMu.Unlock()
 	token := environment.contextCleanupToken
 	if token != nil && environment.contextCleanupRegistry != c.cleanupDependencies {
-		return nil, fmt.Errorf("Environment cleanup token belongs to another context registry: %w", ErrCleanupDependencyOwnerMismatch)
+		err := fmt.Errorf("Environment cleanup token belongs to another context registry: %w", ErrCleanupDependencyOwnerMismatch)
+		c.recordCleanupRegistrationError(err)
+		return nil, err
 	}
 	if token == nil {
 		var err error
 		token, err = c.cleanupDependencies.Register(owner)
 		if err != nil {
-			return nil, fmt.Errorf("register Environment cleanup dependency: %w", err)
+			err = fmt.Errorf("register Environment cleanup dependency: %w", err)
+			c.recordCleanupRegistrationError(err)
+			return nil, err
 		}
 		environment.contextCleanupToken = token
 		environment.contextCleanupRegistry = c.cleanupDependencies
@@ -151,6 +167,8 @@ func (c *EvaluationContext) trackCleanupObligationEntry(owner string, cleanup fu
 	token, err := c.cleanupDependencies.Register(owner)
 	if err == nil {
 		entry.token = token
+	} else {
+		c.recordCleanupRegistrationError(fmt.Errorf("register %s cleanup dependency: %w", owner, err))
 	}
 	// The callback remains queued even if diagnostic token registration fails.
 	// Its ownership is represented by the queue entry itself.
@@ -182,6 +200,7 @@ func (c *EvaluationContext) trackLValueCleanup(value runtime.Variant) trackedVar
 	}
 	token, err := c.cleanupDependencies.Register(cleanupOwnerLValue)
 	if err != nil {
+		c.recordCleanupRegistrationError(fmt.Errorf("register LValue cleanup dependency: %w", err))
 		return trackedVariantCleanup{value: value}
 	}
 	return trackedVariantCleanup{value: value, token: token}
@@ -193,6 +212,7 @@ func (c *EvaluationContext) trackVariantCleanup(value runtime.Variant) trackedVa
 	}
 	token, err := c.cleanupDependencies.Register(cleanupOwnerVariant)
 	if err != nil {
+		c.recordCleanupRegistrationError(fmt.Errorf("register Variant cleanup dependency: %w", err))
 		return trackedVariantCleanup{value: value}
 	}
 	return trackedVariantCleanup{value: value, token: token}
@@ -216,6 +236,8 @@ func (c *EvaluationContext) retainPendingCloneCleanup(cleanup *runtime.PendingOb
 	var token *CleanupDependencyToken
 	if registered, err := c.cleanupDependencies.Register(cleanupOwnerCloneRollback); err == nil {
 		token = registered
+	} else {
+		c.recordCleanupRegistrationError(fmt.Errorf("register clone rollback cleanup dependency: %w", err))
 	}
 	c.cloneCleanupRetained[cleanup] = struct{}{}
 	c.pendingCloneCleanup = append(c.pendingCloneCleanup, trackedCloneCleanup{cleanup: cleanup, token: token})
