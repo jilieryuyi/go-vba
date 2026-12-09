@@ -26,3 +26,12 @@ Date: 2026-12-09
 - It verifies that partial progress removes every alias of the successfully closed Environment, preserves every alias of the failed Environment, and removes all remaining aliases after retry.
 - Test commit: `d4e72c0aa92b5f1a1cc147c3917b7010f0091b9e`.
 - Validation is pending: the GitHub contents API can commit the regression, but this session has not executed Go tests. Do not treat the test as passing until focused, race, and full-suite runs produce actionable results.
+
+## Follow-up — deduplicate shared cleanup diagnostics
+
+- Corrected both module-scoped and all-module Static reset paths so a shared Environment contributes its cleanup failure only on its first visit.
+- Additional aliases remain registered after failure for retry; they no longer duplicate the same underlying failure in the returned joined error.
+- Added `TestSharedStaticCleanupFailureIsReportedOnceAcrossAliases`, covering duplicate aliases within one module, cross-module aliases, and the Context procedure-Static registry for both reset APIs.
+- Implementation commit: `7429ba022adaa3f8b7cc9db6dde768b6598cd494`.
+- Regression commit: `eabf054e6b1b8baf2ee256fdb751ffd4c3f1e0b4`.
+- CI/test execution remains unverified in this session; the latest Actions runs have been failing before exposing job steps/logs, so no passing result is claimed.
