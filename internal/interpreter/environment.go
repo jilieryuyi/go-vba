@@ -837,6 +837,24 @@ func (e *Environment) BindReference(name string, target *variable) error {
 	return nil
 }
 
+// localCell returns a cell declared or bound directly in this scope without
+// following lexical parents. Callers that retain the returned pointer across
+// an operation must hold the owning Environment's lifetime lease; class
+// instance member operations satisfy this through their invocation lease.
+func (e *Environment) localCell(name string) (*variable, error) {
+	if e == nil {
+		return nil, ErrUnknownVariable
+	}
+	if e.closed || e.closing {
+		return nil, ErrEnvironmentClosed
+	}
+	cell := e.values[normalizeIdentifier(name)]
+	if cell == nil {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownVariable, name)
+	}
+	return cell, nil
+}
+
 func (e *Environment) Get(name string) (runtime.Variant, error) {
 	if e == nil { return runtime.Variant{}, ErrUnknownVariable }
 	if e.closed { return runtime.Variant{}, ErrEnvironmentClosed }
