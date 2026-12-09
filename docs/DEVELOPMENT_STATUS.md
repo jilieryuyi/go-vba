@@ -19608,3 +19608,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - During replacement of the old source, its `Unsubscribe` callback calls `EvaluationContext.ReleaseObject` on the sink instance. The test asserts that this re-entrant disposal returns `ErrClassInstanceDisposalInProgress` while the binding commit is active, then verifies explicit disposal succeeds after the replacement completes.
 - Commits: `48f501b6` (integration test), `7eb9a5f2` (test synchronization import).
 - Validation: GitHub Actions run `48303725954` failed in both Go 1.23 jobs, but the jobs endpoint returned no steps and the log download endpoints returned BlobNotFound. No artifact was published. No local Go toolchain is available, so the test has not been independently executed. CI failure cause remains unknown.
+
+
+## 2026-12-09 — WithEvents re-entrant disposal regression and CI retry
+
+- Reviewed the latest `main` history and the actual integration test `TestWithEventsUnsubscribeReentrantDisposeIsDeferredUntilCommitCompletes` in `internal/interpreter/with_events_test.go`. The test exercises real VBA `Set sink.source = ...` assignment and a host `Unsubscribe` callback that re-enters `EvaluationContext.ReleaseObject`; disposal is deferred during the active commit and succeeds on explicit retry.
+- Latest commit: `fd43d9fb996018a29782bbe7f554393c276a8ed2` (documentation of the integration regression); preceding test commits: `48f501b6`, `7eb9a5f2`.
+- GitHub Actions push run `48303863260` initially failed in both Go 1.23 jobs. The jobs API returned `steps=null` and `logs_url=null`, so there is still no compiler/test diagnostic and the failure cause is unknown. No local Go toolchain execution is available; do not claim gofmt, tests, race, or vet passed.
+- Triggered a retry of the failed jobs. At the time of this handoff, run `48303863260` had returned to `queued`; no retry result is yet available.
+- No runtime source change is claimed in this batch. The next code task remains an end-to-end regression combining an active Class Host ByRef invocation/lease with `EvaluationContext.Close` teardown, verifying that close remains retryable until writeback and lease cleanup handoff finish. Preserve the documented serialized lifecycle API contract; do not claim arbitrary concurrent context teardown is race-safe.
