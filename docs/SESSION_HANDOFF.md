@@ -1,3 +1,13 @@
+## P10 Host class ByRef array metadata (2026-12-09)
+
+- Added array metadata preflight to class-member Host ByRef invocation. Array parameters now require `runtime.ArrayArgumentReference`; declaration metadata is sampled and validated before reading the Host array value.
+- The invocation snapshot is checked against metadata and the staged parameter cell retains array allocation/fixedness, element default, object element declaration identity, and fixed-width String element constraints. Array parameters no longer receive scalar UDT/object/fixed-string cell metadata.
+- Added `TestHostClassByRefArrayPreservesDeclarationMetadata`, exercising a typed Long array passed to a class member, one Host read, one Host write, and element update.
+- Commits: `4a74fd3d`, `8684d087`, `18fc6518`.
+- Validation pending; no local Go run has been performed.
+
+---
+
 ## CI follow-up — shared Host ByRef snapshot reuse (2026-12-09)
 
 - Workflow run `48284942586` was created for regression commit `4abb6542`; both Go 1.23 Linux and Windows Native Automation jobs completed with failure.
