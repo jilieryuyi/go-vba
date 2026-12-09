@@ -1,3 +1,11 @@
+## 2026-12-09 — Partial ByRef recovery batch panic
+
+- Added a three-task batch regression for panic during the middle Host restore callback.
+- Verified by assertions that a completed earlier task is not replayed, the current panicking task is retained as Failed, and later unattempted work remains Pending in order.
+- Added a successful retry expectation that drains only the retained tasks.
+- Commits: `e3555ed42ee02c5db8d8623a38827d216cb54ce7`, `341f8d794cbc8578ba90f67dfbfdcb06476316c1`.
+- Tests remain unverified pending a functioning runner.
+
 ## 2026-12-09 — Concurrent ByRef recovery/disposal guard
 
 - Added a goroutine-based regression that blocks inside Host `Write` while competing retry and disposal operations are attempted.
