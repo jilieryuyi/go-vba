@@ -19440,3 +19440,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Each blocked stage asserts the context remains closing but not closed, rejects new context admission, and keeps the instance registered and undisposed.
 - Test commit: `754fd0ccac1277b6f2ade3790c9d8324c22a3027`.
 - Local tests have not been run. CI validation is pending; prior workflow failures have no usable step/log metadata, so no pass or root cause is claimed.
+
+
+## CI investigation — multi-lease invocation teardown regression
+
+- Workflow run `48294114049` for test commit `754fd0ccac1277b6f2ade3790c9d8324c22a3027` completed as failed for both Ubuntu Go 1.23 and Windows Native Automation Go 1.23 jobs.
+- The run started at `11:42:29Z` and completed at `11:42:32Z`; GitHub exposed neither job steps nor log URLs. Direct log retrieval returned `BlobNotFound`, and the run has no uploaded artifacts despite the workflow's `if: always()` diagnostics upload step.
+- This evidence is insufficient to identify whether the failure occurred before runner startup, during checkout/setup, or inside a test. Do not attribute it to the new regression or mark the test as passed.
+- The workflow definition was inspected: Linux runs gofmt, `go test ./...`, race tests, and vet; Windows runs gofmt, `go test ./...`, and vet. No workflow configuration change was made in this batch.
+- Local execution remains unavailable in this session. The regression is committed but unverified.
