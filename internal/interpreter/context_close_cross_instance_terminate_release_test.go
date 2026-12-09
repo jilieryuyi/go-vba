@@ -166,11 +166,16 @@ func TestEvaluationContextCloseRetriesCrossInstanceWithEventsCleanupWithoutRepla
 	targetTerminateCalls := 0
 	ownerTerminateCalls := 0
 	releaseTargetCalls := 0
+	var targetReleaseErr error
 	var target runtime.Variant
 
 	if err := ctx.RegisterBuiltinFunction("ReleaseTargetWithPendingEvents", func([]runtime.Variant) (runtime.Variant, error) {
 		releaseTargetCalls++
-		return runtime.Empty(), ctx.ReleaseObject(target)
+		targetReleaseErr = ctx.ReleaseObject(target)
+		// The VBA/Host callback may handle a failed nested release and allow
+		// Class_Terminate to finish. Context.Close's immutable snapshot must
+		// still revisit the retained target instance and retry its obligation.
+		return runtime.Empty(), nil
 	}); err != nil {
 		t.Fatalf("register cross-instance release: %v", err)
 	}
@@ -242,20 +247,18 @@ func TestEvaluationContextCloseRetriesCrossInstanceWithEventsCleanupWithoutRepla
 	targetInstance.withEventsGeneration = map[string]uint64{"source": 1}
 	targetInstance.eventMu.Unlock()
 
-	firstErr := ctx.Close()
-	if !errors.Is(firstErr, ErrClassTerminateFailed) {
-		t.Fatalf("first Close error = %v, want Class_Terminate failure from nested target release", firstErr)
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close should recover nested cleanup through its snapshot: %v", err)
 	}
-	if !errors.Is(firstErr, unsubscribeCause) {
-		t.Fatalf("first Close error = %v, want original nested unsubscribe failure", firstErr)
+	if !errors.Is(targetReleaseErr, unsubscribeCause) {
+		t.Fatalf("nested target release error = %v, want original unsubscribe failure", targetReleaseErr)
 	}
 	if releaseTargetCalls != 1 || targetTerminateCalls != 1 || ownerTerminateCalls != 1 {
-		t.Fatalf("termination/release calls after first Close: release=%d target=%d owner=%d, want 1/1/1",
+		t.Fatalf("termination/release calls: release=%d target=%d owner=%d, want 1/1/1",
 			releaseTargetCalls, targetTerminateCalls, ownerTerminateCalls)
 	}
 	if unsubscribeCalls != 2 {
-		t.Fatalf("target unsubscribe attempts after snapshot pass = %d, want failed nested attempt plus snapshot retry (2)",
-			unsubscribeCalls)
+		t.Fatalf("target unsubscribe attempts = %d, want failed nested attempt plus successful snapshot retry (2)", unsubscribeCalls)
 	}
 	if !targetInstance.isDisposed() {
 		t.Fatal("target instance was not disposed by the later context snapshot entry")
@@ -263,15 +266,12 @@ func TestEvaluationContextCloseRetriesCrossInstanceWithEventsCleanupWithoutRepla
 	if got := ctx.classInstanceCount(); got != 0 {
 		t.Fatalf("registered instances after snapshot retry = %d, want 0", got)
 	}
-	if ctx.closed {
-		t.Fatal("context closed despite preserving the nested Class_Terminate diagnostic")
+	if !ctx.closed {
+		t.Fatal("context did not close after snapshot recovered nested cleanup")
 	}
 
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("retry Close after nested cleanup diagnostic: %v", err)
-	}
-	if !ctx.closed {
-		t.Fatal("context did not close after retry")
+		t.Fatalf("idempotent Close after successful teardown: %v", err)
 	}
 	if releaseTargetCalls != 1 || targetTerminateCalls != 1 || ownerTerminateCalls != 1 {
 		t.Fatalf("Class_Terminate or nested release replayed on Close retry: release=%d target=%d owner=%d",
