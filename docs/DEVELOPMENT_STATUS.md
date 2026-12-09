@@ -20212,3 +20212,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test acquires an outer object lease, blocks while retaining a second object nested in an Array, closes the receiving owner's admission, and resumes the retain callback.
 - It verifies the in-flight lease is rejected and released, the earlier acquired lease is also rolled back, the clone reports `ErrObjectReferenceOwnerClosed`, and the token reaches closed/zero-active state.
 - Test commit: `bf55bec18fdaae32cb4c877b8b3ae99230be6633`. No local Go execution is claimed; CI diagnostics are required before marking it verified.
+
+## 2026-12-10 — Class instance ownership across Environments
+
+- Added `TestClassInstanceReferenceSurvivesIndependentEnvironmentClose` in `internal/interpreter/class_lifecycle_test.go`.
+- The test creates a real interpreter Class instance in a source EvaluationContext, stores the same object in a separate receiving Environment, and checks exact Go object identity plus the independent class-instance reference increment.
+- Closing the receiving Environment must release only its own lease: the source reference remains live, the instance is not disposed, and `Class_Terminate` has not run. Releasing the source reference then disposes the instance and runs `Class_Terminate` exactly once.
+- Commits: `eea21160` (initial test) and `ccfaf8c2` (remove unrelated expression).
+- No local Go test execution is claimed. Await CI diagnostics before treating this integration regression as verified.
