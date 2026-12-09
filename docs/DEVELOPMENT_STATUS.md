@@ -20257,3 +20257,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - The test also inspects the receiving Environment's owner-token status before and after Close: one live replacement lease before teardown, then closed admission with zero outstanding leases after successful cleanup.
 - After Close, queued/in-flight cleanup diagnostics must be zero, `hasPendingCleanupObligations()` must be false, and a second Close must be idempotent without recreating obligations.
 - Test commit: `f5c2653c`. CI/local test results not yet verified.
+
+- Follow-up correction: the receiving owner token tracks both the old failed-release lease and the newly committed replacement lease before Close, so the expected pre-Close outstanding count is **2**, not 1. The test asserts both are drained after Close.
+- Corrected test commit: `f2bb9558`.
