@@ -244,6 +244,9 @@ func TestEnvironmentChildCreationRacesWithParentClose(t *testing.T) {
 			t.Fatal("concurrent child creation returned nil")
 		}
 		if child.parentErr != nil {
+			if child.parent != nil {
+				t.Fatal("rejected child retained a stale parent pointer")
+			}
 			if !errors.Is(child.parentErr, ErrEnvironmentParentClosed) {
 				t.Fatalf("child parent error = %v, want ErrEnvironmentParentClosed", child.parentErr)
 			}
