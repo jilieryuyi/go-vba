@@ -3846,3 +3846,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Source commit: `01de431cb45ee24278adb94f4caacd6fb4511503`; test commit: `c258bae8151aafeec237a9957a8f2d263c6f4f97`.
 - CI run `48280665433`: Go 1.23 Test and Windows native Automation both failed; detailed steps/logs could not be retrieved, so the cause remains undetermined and validation is pending.
 - Next: extend this safe-error snapshot pattern to other public Host callback boundaries, then return to transaction partial-Begin cleanup and terminal Commit/Rollback/Close invariants.
+
+## P32 — transaction terminal callback safety (2026-12-09)
+
+- Added a shared public Host transaction terminal callback wrapper used by adapter `Commit`, `Rollback`, and `Close`.
+- Host-returned errors are represented by a stable message wrapper with original cause unwrapping; panics are recovered using the panic-safe formatter.
+- A panic during Commit is additionally joined with `ErrHostArgumentCommitOutcomeUnknown`; automatic retry or treating it as a definitive non-publication would be unsafe.
+- Added `host_argument_transaction_lifecycle_test.go` with returned hostile-error and panicking-Stringer cases for all three terminal methods.
+- Source commits: `f4ff2b31e70560f921f9a7007651138317295cc9`, `64b7e6b590fb57299f7ea7c7a83c63bc3066bcc6`; test commits: `bc9dc3c5296c75361ff55aa682fdb290fb2cda40`, `ce5b401f104c189b998c66819b45e41ad4f93911`.
+- No local test execution is claimed. Next: inspect transaction Begin and data-path callbacks for the same hostile error/panic behavior, while preserving transaction state semantics.
