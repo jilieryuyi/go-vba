@@ -533,7 +533,7 @@ func (c *EvaluationContext) Close() error {
 	// iterating the snapshot prevents skipped entries or index invalidation.
 	// Terminate in reverse construction order while module variables and file
 	// handles are still available to Class_Terminate.
-	instances := append([]*classInstance(nil), c.classInstances...)
+	instances := c.snapshotClassInstances()
 	for i := len(instances) - 1; i >= 0; i-- {
 		instance := instances[i]
 		if instance == nil {
@@ -837,10 +837,10 @@ func (c *EvaluationContext) Close() error {
 	// instance after the teardown snapshot was taken. Do not discard the
 	// registry and mark the context closed while such an instance is alive;
 	// a subsequent Close takes a fresh snapshot and disposes it.
-	if len(c.classInstances) > 0 {
+	if c.classInstanceCount() > 0 {
 		result = errors.Join(result, ErrClassInstanceCleanupPending, fmt.Errorf(
 			"%d class instance(s) remain registered after context teardown; call Close again",
-			len(c.classInstances),
+			c.classInstanceCount(),
 		))
 	}
 	if result != nil {
@@ -849,7 +849,7 @@ func (c *EvaluationContext) Close() error {
 		return result
 	}
 
-	c.classInstances = nil
+	c.clearClassInstances()
 	c.pendingFrameCleanup = nil
 	c.pendingVariantCleanup = nil
 	c.pendingCloneCleanup = nil
