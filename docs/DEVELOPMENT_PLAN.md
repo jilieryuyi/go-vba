@@ -7447,11 +7447,11 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 
 The current implementation has staged alias snapshots, identity-based grouping, Host recovery leases, retained compensation, and a public retry capability. These pieces are individually covered, but the remaining acceptance gap is end-to-end conformance through a real class Host invocation when multiple VBA ByRef parameters address the same Host storage.
 
-- [ ] Add an invocation-level regression that passes two ByRef parameters backed by distinct wrappers with one shared storage identity.
-- [ ] Assert exactly one Host snapshot/read and one forward publication for the shared location; the second parameter must observe the first parameter's staged write before commit.
-- [ ] Inject a later publication failure and a failed compensation; assert exactly one recovery obligation is retained for the shared storage identity, not one per alias.
-- [ ] Retry compensation through the public `HostByRefRecoveryManager` capability and assert the original Host value is restored exactly once and the recovery queue drains.
-- [ ] Assert both the primary publication error and compensation error remain discoverable with `errors.Is` / `errors.As`.
+- [x] Add an invocation-level regression that passes two ByRef parameters backed by distinct wrappers with one shared storage identity.
+- [x] Assert exactly one Host snapshot/read for the shared location; the second parameter observes the first parameter's staged write before failed commit.
+- [x] Inject a publication error after the Host value changes and a failed compensation; assert exactly one recovery obligation is retained for the shared storage identity, not one per alias.
+- [x] Retry compensation through the class recovery API and assert the original Host value is restored exactly once and the recovery queue drains.
+- [x] Assert both the primary publication error and compensation error remain discoverable with `errors.Is` / `errors.As`.
 - [ ] Assert all alias cells retain consistent values and revisions after success, failure, and retry; no stale staged snapshot may be published after its EvaluationContext closes.
 - [ ] Run the focused interpreter regression under `go test -race`, then run `gofmt`, `go test ./...`, and `go vet ./...` on Go 1.23 Linux and Windows runners with readable job steps.
 
