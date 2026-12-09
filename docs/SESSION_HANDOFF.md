@@ -1,3 +1,10 @@
+## 2026-12-10 — Fresh CI remains failing; diagnostics unavailable
+
+- Fresh push run `48434123284` for `43ec193` also completed with failure on both Linux Test and Windows native Automation jobs.
+- Both check runs report one annotation, but the annotations endpoint is not accessible through the current GitHub integration. Job logs and uploaded artifacts are also unavailable (`total_count=0`).
+- The formatting-only follow-up did not restore CI. Therefore the root cause is still unknown; do not attribute the failures solely to formatting or the new test fixture.
+- Stop expanding this test area until the failure diagnostic can be obtained. Next action: inspect the check-run annotation in GitHub Actions UI or run `gofmt -l .`, `go test -count=1 ./...`, and `go vet ./...` in a repository checkout. Fix the first concrete diagnostic, then rerun CI.
+
 ## 2026-12-10 — Composite rollback fixture formatting correction
 
 - Follow-up commit `43ec193` aligns the newly added composite rollback fixture's struct fields and multiline literal to Go formatting conventions.
