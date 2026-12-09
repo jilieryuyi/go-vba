@@ -1533,7 +1533,9 @@ func (c *EvaluationContext) ClassDefinitionByIdentity(projectIdentity, className
 	if c == nil || strings.TrimSpace(projectIdentity) == "" || strings.TrimSpace(className) == "" {
 		return nil, false
 	}
+	c.classRegistrationMu.Lock()
 	definition := c.classesByIdentity[classDefinitionIdentityKey(projectIdentity, className)]
+	c.classRegistrationMu.Unlock()
 	if definition == nil || definition.module == nil {
 		return nil, false
 	}
@@ -1547,7 +1549,9 @@ func (c *EvaluationContext) NewClassInstanceByIdentity(projectIdentity, classNam
 	if c == nil || strings.TrimSpace(projectIdentity) == "" || strings.TrimSpace(className) == "" {
 		return runtime.Variant{}, fmt.Errorf("%w: Class construction requires project identity and class name", ErrUnsupportedStatement)
 	}
+	c.classRegistrationMu.Lock()
 	definition := c.classesByIdentity[classDefinitionIdentityKey(projectIdentity, className)]
+	c.classRegistrationMu.Unlock()
 	if definition == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s in project %s", ErrUnknownProcedure, className, projectIdentity)
 	}
@@ -1558,7 +1562,9 @@ func (c *EvaluationContext) newClassInstance(name string) (runtime.Variant, erro
 	if c == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: nil evaluation context", ErrUnsupportedStatement)
 	}
+	c.classRegistrationMu.Lock()
 	definition, ok := c.classes[normalizeIdentifier(name)]
+	c.classRegistrationMu.Unlock()
 	if !ok {
 		return runtime.Variant{}, fmt.Errorf("%w: class %s", ErrUnknownProcedure, name)
 	}
@@ -1572,6 +1578,11 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 	if c == nil || definition == nil || definition.module == nil {
 		return runtime.Variant{}, fmt.Errorf("%w: invalid Class definition", ErrUnsupportedStatement)
 	}
+	release, err := c.beginOperation()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer release()
 	if c.closingState.Load() || c.closedState.Load() {
 		return runtime.Variant{}, ErrEvaluationContextClosed
 	}
