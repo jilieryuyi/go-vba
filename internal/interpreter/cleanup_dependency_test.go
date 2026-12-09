@@ -548,3 +548,37 @@ func TestCleanupDependencyPendingTokensPreservesIdentityAcrossTransfer(t *testin
 		t.Fatalf("completed tokens remain in diagnostic snapshot: %#v", got)
 	}
 }
+
+
+func TestEvaluationContextPendingCleanupDetectsEveryRegistryOwner(t *testing.T) {
+	owners := []string{
+		cleanupOwnerHostLease,
+		cleanupOwnerEnumerator,
+		cleanupOwnerTransaction,
+		cleanupOwnerEnvironment,
+		cleanupOwnerEnvironmentRetry,
+		cleanupOwnerProcedureFrame,
+		cleanupOwnerCloneRollback,
+		cleanupOwnerVariant,
+		cleanupOwnerLValue,
+		cleanupOwnerEnvironmentLValue,
+	}
+	for _, owner := range owners {
+		t.Run(owner, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			token, err := ctx.cleanupDependencies.Register(owner)
+			if err != nil {
+				t.Fatalf("register %q dependency: %v", owner, err)
+			}
+			if !ctx.hasPendingCleanupObligations() {
+				t.Fatalf("pending token for owner %q was not detected without a queue entry", owner)
+			}
+			if !token.Complete() {
+				t.Fatalf("complete %q token: completion returned false", owner)
+			}
+			if ctx.hasPendingCleanupObligations() {
+				t.Fatalf("completed token for owner %q still reported as pending", owner)
+			}
+		})
+	}
+}
