@@ -1,0 +1,130 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
+
+var (
+	errCrossQueueCloneRollback = errors.New("cross-queue clone rollback failed once")
+	errCrossQueueVariantClose  = errors.New("cross-queue Variant close failed once")
+	errCrossQueueFrameClose    = errors.New("cross-queue frame close failed once")
+)
+
+type crossQueueCloneState struct {
+	attempts int
+}
+
+type crossQueueCloneLease struct {
+	state *crossQueueCloneState
+}
+
+func (l *crossQueueCloneLease) Close() error {
+	l.state.attempts++
+	if l.state.attempts == 2 {
+		return errCrossQueueCloneRollback
+	}
+	return nil
+}
+
+type crossQueueCloneOwner struct {
+	state *crossQueueCloneState
+}
+
+func (o *crossQueueCloneOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &crossQueueCloneLease{state: o.state}, errors.New("injected partial clone retain failure")
+}
+
+type crossQueueCloseObject struct {
+	attempts int
+	closed   bool
+	failWith error
+}
+
+func (o *crossQueueCloseObject) VBATypeName() string { return "CrossQueueCleanupObject" }
+
+func (o *crossQueueCloseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &crossQueueCloseObject{failWith: o.failWith}, nil
+}
+
+func (o *crossQueueCloseObject) Close() error {
+	if o.closed {
+		return nil
+	}
+	o.attempts++
+	if o.attempts == 1 && o.failWith != nil {
+		return o.failWith
+	}
+	o.closed = true
+	return nil
+}
+
+func TestCloneRollbackFailureBlocksVariantAndProcedureFrameQueues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	cloneState := &crossQueueCloneState{}
+
+	_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&crossQueueCloneOwner{state: cloneState}))
+	if cloneErr == nil {
+		t.Fatal("clone error = nil, want partial retain failure")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) {
+		t.Fatalf("clone error = %T (%v), want PendingObjectReferenceCleanup", cloneErr, cloneErr)
+	}
+	if cloneState.attempts != 1 {
+		t.Fatalf("initial clone rollback attempts = %d, want 1", cloneState.attempts)
+	}
+	ctx.retainPendingCloneCleanup(pending)
+
+	variantObject := &crossQueueCloseObject{failWith: errCrossQueueVariantClose}
+	variantEntry := ctx.trackVariantCleanup(runtime.ObjectValue(variantObject))
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, variantEntry)
+
+	frameObject := &crossQueueCloseObject{failWith: errCrossQueueFrameClose}
+	frame := NewEnvironment()
+	if err := frame.Declare("owned", runtime.ObjectValue(frameObject), false); err != nil {
+		t.Fatalf("declare frame object: %v", err)
+	}
+	if err := ctx.retainPendingFrameCleanup(frame); err != nil {
+		t.Fatalf("retain frame cleanup: %v", err)
+	}
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, errCrossQueueCloneRollback) {
+		t.Fatalf("first Close error = %v, want clone rollback failure", firstErr)
+	}
+	if variantObject.attempts != 0 || frameObject.attempts != 0 {
+		t.Fatalf("dependent queues ran before clone rollback recovered: Variant attempts=%d frame attempts=%d",
+			variantObject.attempts, frameObject.attempts)
+	}
+	if len(ctx.pendingCloneCleanup) != 1 || len(ctx.pendingVariantCleanup) != 1 || len(ctx.pendingFrameCleanup) != 1 {
+		t.Fatalf("blocked queues were not retained: clone=%d variant=%d frame=%d",
+			len(ctx.pendingCloneCleanup), len(ctx.pendingVariantCleanup), len(ctx.pendingFrameCleanup))
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 1 {
+		t.Fatalf("Variant token count while blocked = %d, want 1", got)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerProcedureFrame); got != 1 {
+		t.Fatalf("frame token count while blocked = %d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close should drain queues in dependency order: %v", err)
+	}
+	if cloneState.attempts != 3 {
+		t.Fatalf("clone rollback attempts = %d, want 3", cloneState.attempts)
+	}
+	if variantObject.attempts != 1 || !variantObject.closed {
+		t.Fatalf("Variant cleanup attempts=%d closed=%v, want 1/true", variantObject.attempts, variantObject.closed)
+	}
+	if frameObject.attempts != 1 || !frameObject.closed {
+		t.Fatalf("frame cleanup attempts=%d closed=%v, want 1/true", frameObject.attempts, frameObject.closed)
+	}
+	if ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final context state: pending tokens=%d closed=%v, want 0/true",
+			ctx.cleanupDependencies.Pending(), ctx.closed)
+	}
+}
