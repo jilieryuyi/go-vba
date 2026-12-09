@@ -2,6 +2,16 @@
 
 - [x] Retain failed transaction cleanup batch errors independently from retry callbacks.
 - [x] Expose a defensive diagnostic snapshot through `HostTransactionCleanupErrors()`.
+- [x] Preserve history after successful retry and context closure.
+- [x] Verify callers cannot mutate stored history through the returned slice.
+- [x] Verify multiple independent failures in one batch remain discoverable through `errors.Is`.
+- [ ] Decide whether structured attempt metadata is justified; avoid timestamps unless they are useful and deterministic testing can be maintained.
+- [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows CI.
+
+## 2026-12-09 — Transaction cleanup diagnostic history
+
+- [x] Retain failed transaction cleanup batch errors independently from retry callbacks.
+- [x] Expose a defensive diagnostic snapshot through `HostTransactionCleanupErrors()`.
 - [x] Preserve history after a successful retry and context closure.
 - [x] Verify callers cannot mutate the stored history through the returned slice.
 - [ ] Cover multiple simultaneous failures and repeated failures across several Close attempts.
