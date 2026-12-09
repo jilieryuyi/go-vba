@@ -7654,3 +7654,13 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [x] Preserve error causes and sentinel matching through Unwrap.
 - [x] Keep panic handling for potentially mutating writes in the interpreter's existing compensation path; do not disguise uncertain writes as definite failures.
 - [ ] Diagnose GitHub Actions job startup/runtime failures and obtain a functioning local Go toolchain for gofmt, focused tests, full tests, race, vet, and Windows Automation.
+
+
+## 2026-12-09 — Class Host invocation and context teardown integration
+
+- [ ] Add a deterministic integration regression in which a Class Host ByRef invocation owns an active invocation lease and Host argument lease while teardown is requested from a controlled callback.
+- [ ] Assert `EvaluationContext.Close` reports the existing cleanup-pending/invocation-in-progress causes without disposing the active instance or dropping the outstanding Host cleanup obligation.
+- [ ] Complete the invocation's staged writeback and cleanup handoff, then retry Close and assert all leases, class instances, and retained cleanup entries are drained exactly once.
+- [ ] Run the focused test, `go test ./...`, `go test -race ./...`, `go vet ./...`, and formatting on Go 1.23 Linux and Windows; require readable job steps/logs before marking validation complete.
+
+Validation note: latest WithEvents regression is present in `main`, but its associated Actions run failed without diagnostic job metadata. A retry was queued; this task remains open until a usable result is available.
