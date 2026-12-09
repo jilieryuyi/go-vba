@@ -226,3 +226,39 @@ func TestObjectReferenceOwnerDoneRemainsOpenAfterReleaseFailure(t *testing.T) {
 		t.Fatal("Done did not close after successful retry")
 	}
 }
+
+func TestZeroValueObjectReferenceOwnerTokenSupportsDrainLifecycle(t *testing.T) {
+	var token ObjectReferenceOwnerToken
+	done := token.Done()
+	if done == nil {
+		t.Fatal("Done returned a nil channel for a zero-value token")
+	}
+	if done != token.Done() {
+		t.Fatal("Done returned different channels for the same token")
+	}
+	state := &ownerTokenTestState{}
+	owner := &ownerTokenTestOwner{state: state}
+	cloned, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), &token)
+	if err != nil {
+		t.Fatalf("clone with zero-value token: %v", err)
+	}
+	if pending := token.CloseAdmission(); pending != 1 {
+		t.Fatalf("CloseAdmission pending = %d, want 1", pending)
+	}
+	select {
+	case <-done:
+		t.Fatal("Done closed before the registered lease was released")
+	default:
+	}
+	if err := CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("close owned reference: %v", err)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("Done did not close after the zero-value token drained")
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("final status = (closed %v, active %d), want (true, 0)", closed, active)
+	}
+}
