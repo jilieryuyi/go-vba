@@ -2239,3 +2239,22 @@ func TestEvaluationContextTransfersProcedureFrameCleanupToRetryOwner(t *testing.
 		t.Fatal("successfully closed procedure frame retained its lifecycle token")
 	}
 }
+
+
+func TestEvaluationContextSuccessfulEnvironmentCloseDetachesCompletedToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	environment := NewEnvironment()
+
+	if err := ctx.closeTrackedEnvironment(environment); err != nil {
+		t.Fatalf("close tracked Environment: %v", err)
+	}
+	if environment.contextCleanupToken != nil || environment.contextCleanupRegistry != nil {
+		t.Fatal("successful close retained a completed Environment token attachment")
+	}
+	if ctx.cleanupDependencies == nil || ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup dependencies=%v, want zero", ctx.cleanupDependencies)
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup dependency registry invariant: %v", err)
+	}
+}
