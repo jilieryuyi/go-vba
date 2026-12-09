@@ -2301,3 +2301,43 @@ func TestEnvironmentCleanupRetryRemainsOwnedByOriginalContext(t *testing.T) {
 		t.Fatalf("original context retained %d pending dependencies", first.cleanupDependencies.Pending())
 	}
 }
+
+func TestEvaluationContextCloseOrdersContextStaticEnvironmentsByProcedure(t *testing.T) {
+	state := &orderedCleanupState{}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	newStatic := func(id string) *Environment {
+		environment := NewEnvironment()
+		if err := environment.Declare("resource", runtime.ObjectValue(&orderedCleanupObject{
+			state: state,
+			id:    id,
+		}), false); err != nil {
+			t.Fatalf("declare Static resource %s: %v", id, err)
+		}
+		return environment
+	}
+
+	sub := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.SubProcedure}
+	get := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyGetProcedure}
+	let := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyLetProcedure}
+	ctx.staticLocals[let] = newStatic("property-let")
+	ctx.staticLocals[nil] = newStatic("nil-procedure")
+	ctx.staticLocals[sub] = newStatic("sub")
+	ctx.staticLocals[get] = newStatic("property-get")
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close: %v", err)
+	}
+	want := []string{"sub", "property-get", "property-let", "nil-procedure"}
+	if len(state.order) != len(want) {
+		t.Fatalf("Context Static release order = %v, want %v", state.order, want)
+	}
+	for i := range want {
+		if state.order[i] != want[i] {
+			t.Fatalf("Context Static release order = %v, want %v", state.order, want)
+		}
+	}
+	if len(ctx.staticLocals) != 0 {
+		t.Fatalf("Context Static entries after Close = %d, want 0", len(ctx.staticLocals))
+	}
+}
