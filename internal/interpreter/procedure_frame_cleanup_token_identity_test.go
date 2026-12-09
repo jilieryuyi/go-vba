@@ -102,3 +102,35 @@ func TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry(t *testing.T) {
 		t.Fatal("context did not finish closing after the retained frame was released")
 	}
 }
+
+func TestCleanupDiagnosticsDoesNotUseUnrelatedEnvironmentRetryForFrameQueue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	frame := NewEnvironment()
+	ctx.pendingFrameCleanup = append(ctx.pendingFrameCleanup, frame)
+
+	// This token represents an unrelated Environment (for example a module
+	// or project scope). Its retry state must not satisfy the frame queue's
+	// aggregate dependency count.
+	unrelated := NewEnvironment()
+	token, err := ctx.ensureEnvironmentCleanupToken(unrelated, cleanupOwnerEnvironment)
+	if err != nil {
+		t.Fatalf("register unrelated Environment token: %v", err)
+	}
+	if err := token.TransferFrom(cleanupOwnerEnvironment, cleanupOwnerEnvironmentRetry); err != nil {
+		t.Fatalf("transfer unrelated Environment token to retry owner: %v", err)
+	}
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.QueueMismatches) != 1 {
+		t.Fatalf("aggregate queue mismatches = %d, want 1: %+v", len(diagnostics.QueueMismatches), diagnostics.QueueMismatches)
+	}
+	mismatch := diagnostics.QueueMismatches[0]
+	if mismatch.Queue != "procedure-frame" || mismatch.QueueEntries != 1 || mismatch.DependencyTokens != 0 {
+		t.Fatalf("unrelated retry token masked missing frame dependency: %+v", mismatch)
+	}
+	if len(diagnostics.QueueTokenMismatches) != 1 ||
+		diagnostics.QueueTokenMismatches[0].Queue != "procedure-frame" ||
+		diagnostics.QueueTokenMismatches[0].Reason != "missing token" {
+		t.Fatalf("missing frame token diagnostic = %+v", diagnostics.QueueTokenMismatches)
+	}
+}
