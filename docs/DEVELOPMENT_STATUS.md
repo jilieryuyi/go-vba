@@ -1,3 +1,10 @@
+## 2026-12-10 — Atomic StageBatch admission ordering
+
+- Fixed a gap in owned Automation ByRef cleanup ordering: `StageBatch` previously reserved a sequence immediately before each provider Clone. A concurrent Stage/StageBatch could therefore obtain a sequence between two members of an already-admitted multi-cell batch when the first Clone callback blocked.
+- `StageBatch` now reserves a contiguous sequence range for its sorted cell set under one transaction lock, before invoking any external Clone callback. This preserves batch-level admission order while retaining deterministic cell ordering and existing atomic staging semantics.
+- Added a deterministic regression with a two-cell batch whose first Clone blocks while a later one-cell batch completes. Rollback must release in `B, A2, A1` order: later batch first, then the earlier batch's members in reverse order.
+- Validation: source/test changes were committed, but no local Go execution is available here. Latest GitHub Actions run `48407517316` for the prior head failed with both jobs returning `steps: null` and `logs_url: null`; this is not evidence of a source-level test failure or a passing test run.
+
 ## 2026-12-10 — External Automation clone concurrent-close coverage
 
 - Added `TestExternalInterfaceCloneLeaseSerializesConcurrentClose`: the first Close blocks inside Host cleanup while a second goroutine attempts to close the same lease; the second call must not complete until the first finishes, and the Host clone's Close callback must execute exactly once.
