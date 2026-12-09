@@ -483,10 +483,14 @@ func TestEnvironmentCloseDeduplicatesCloneCleanupSharedWithOwnedVariable(t *test
 		t.Fatalf("shared cleanup remained queued: variable=%d environment=%d",
 			len(cell.pendingCloneCleanup), len(env.pendingCloneCleanup))
 	}
-	if _, retained := cell.pendingCloneCleanupSet[pendingHandleFromError(t, pendingErr)]; retained {
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(pendingErr, &pending) || pending == nil {
+		t.Fatalf("pending cleanup handle unavailable: %v", pendingErr)
+	}
+	if _, retained := cell.pendingCloneCleanupSet[pending]; retained {
 		t.Fatal("variable retained completed shared cleanup handle")
 	}
-	if _, retained := env.pendingCloneCleanupSet[pendingHandleFromError(t, pendingErr)]; retained {
+	if _, retained := env.pendingCloneCleanupSet[pending]; retained {
 		t.Fatal("Environment retained completed shared cleanup handle")
 	}
 }
