@@ -197,7 +197,7 @@ func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.
 		}
 		previous = current
 	}
-	if len(previous) != 4 || previous[0].Name != "<procedure>" {
-		t.Fatalf("context Static diagnostics = %+v, want nil procedure first and three Value slots", previous)
+	if len(previous) != 4 || previous[3].Name != "<procedure>" {
+		t.Fatalf("context Static diagnostics = %+v, want three Value slots followed by nil procedure", previous)
 	}
 }
