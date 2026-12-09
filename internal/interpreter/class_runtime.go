@@ -3904,7 +3904,10 @@ func (o *classInstance) beginWithEventsCallback(key string, generation uint64) b
 	}
 	o.eventMu.Lock()
 	defer o.eventMu.Unlock()
-	if o.eventClosed || o.withEventsGeneration[key] != generation {
+	// Context teardown invalidates new event work immediately, even when an
+	// unrelated active Class invocation temporarily prevents disposal from
+	// reaching detachWithEvents. Existing callback leases may drain normally.
+	if o.eventClosed || (o.context != nil && o.context.closing) || o.withEventsGeneration[key] != generation {
 		return false
 	}
 	o.activeEventCallbacks++
