@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,9 +36,40 @@ func TestConcurrentContextCloseHasSingleTeardownOwner(t *testing.T) {
 		t.Fatal("first Context.Close did not enter its cleanup callback")
 	}
 
-	if err := ctx.Close(); !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+	if !ctx.closingState.Load() || ctx.closedState.Load() {
 		close(release)
-		t.Fatalf("concurrent Context.Close = %v, want ErrEvaluationContextCloseReentrant", err)
+		t.Fatalf("context state during teardown: closing=%t closed=%t, want closing=true closed=false",
+			ctx.closingState.Load(), ctx.closedState.Load())
+	}
+
+	// Keep the owner inside its callback while a burst of independent callers
+	// attempts to enter Close. Every contender must be rejected before it can
+	// detach or drain the same cleanup queue.
+	const contenders = 32
+	start := make(chan struct{})
+	results := make(chan error, contenders)
+	var ready sync.WaitGroup
+	ready.Add(contenders)
+	for i := 0; i < contenders; i++ {
+		go func() {
+			ready.Done()
+			<-start
+			results <- ctx.Close()
+		}()
+	}
+	ready.Wait()
+	close(start)
+	for i := 0; i < contenders; i++ {
+		select {
+		case err := <-results:
+			if !errors.Is(err, ErrEvaluationContextCloseReentrant) {
+				close(release)
+				t.Fatalf("concurrent Context.Close = %v, want ErrEvaluationContextCloseReentrant", err)
+			}
+		case <-time.After(5 * time.Second):
+			close(release)
+			t.Fatal("concurrent Context.Close contender did not return")
+		}
 	}
 
 	close(release)
@@ -53,7 +85,14 @@ func TestConcurrentContextCloseHasSingleTeardownOwner(t *testing.T) {
 	if cleanupCalls != 1 {
 		t.Fatalf("cleanup callback calls = %d, want exactly 1", cleanupCalls)
 	}
-	if !ctx.closedState.Load() {
-		t.Fatal("context completion state was not published after the single teardown pass")
+	if !ctx.closedState.Load() || ctx.closingState.Load() {
+		t.Fatalf("context completion state: closing=%t closed=%t, want closing=false closed=true",
+			ctx.closingState.Load(), ctx.closedState.Load())
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after completion = %v, want nil", err)
+	}
+	if cleanupCalls != 1 {
+		t.Fatalf("cleanup callback calls after idempotent Close = %d, want exactly 1", cleanupCalls)
 	}
 }
