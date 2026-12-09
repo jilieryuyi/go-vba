@@ -484,3 +484,76 @@ func TestClassReferenceLeaseRetriesDisposalWithoutRepeatingTerminate(t *testing.
 		t.Fatalf("close evaluation context: %v", err)
 	}
 }
+
+
+func TestContextCloseRejectsClassConstructionFromClassTerminate(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ClosingCallbackChild",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatalf("register child class: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ClosingCallbackParent",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{
+				Name: "child", Type: &ast.TypeReference{Name: "ClosingCallbackChild"},
+			}}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("Set child = New ClosingCallbackChild"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register parent class: %v", err)
+	}
+
+	value, err := ctx.Evaluate(parseExpressionForContext("New ClosingCallbackParent"))
+	if err != nil {
+		t.Fatalf("construct parent: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read parent object: %v", err)
+	}
+	parent, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("parent object type = %T, want *classInstance", object)
+	}
+	if got := ctx.classInstanceCount(); got != 1 {
+		t.Fatalf("registered instances before Close = %d, want 1", got)
+	}
+
+	closeErr := ctx.Close()
+	if !errors.Is(closeErr, ErrClassTerminateFailed) {
+		t.Fatalf("Close error = %v, want ErrClassTerminateFailed", closeErr)
+	}
+	if !errors.Is(closeErr, ErrEvaluationContextClosed) {
+		t.Fatalf("Class_Terminate construction error was not preserved: %v", closeErr)
+	}
+	if !parent.terminationDone {
+		t.Fatal("Class_Terminate was not marked complete after rejected construction")
+	}
+	if !parent.disposed {
+		t.Fatal("parent instance was not disposed after rejected child construction")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after Close callback = %d, want 0; callback must not publish a child", got)
+	}
+	if ctx.closed {
+		t.Fatal("Context marked closed despite reporting the Class_Terminate error")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close after one-shot termination callback error: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("Context did not finish closing on retry")
+	}
+	if got := ctx.classInstanceCount(); got != 0 {
+		t.Fatalf("registered instances after final Close = %d, want 0", got)
+	}
+}
