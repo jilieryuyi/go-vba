@@ -77,3 +77,13 @@ Date: 2026-12-09
 - Updated `EvaluationContext.CleanupDiagnostics()` to consume the atomic snapshot, eliminating the previous gap between separately locking token enumeration and invariant validation.
 - Added concurrent transfer/snapshot stress coverage (32 tokens, repeated ownership transfers and 300 diagnostic snapshots) and coverage that corrupt registries still return useful token data with the invariant error.
 - Commits: `9c232fc816c490335827398943fb4a1a8cb202f4`, `8a087895fb5dc9f19e73dfec11ae1834fe2bdeb5`, `59f7c5723f43e0b2a9367bd71d4b835fab7d269a`.
+
+## Follow-up — reconcile cleanup queues with dependency tokens
+
+- Added the public diagnostic record `CleanupQueueMismatch` and `CleanupDiagnostics.QueueMismatches`.
+- Context diagnostics now compare each tracked queue's retained entry count with the dependency-token count for its corresponding owner: host lease, enumerator, transaction, clone rollback, Variant, procedure frame, and persistent LValue.
+- Reports both directions of drift: queue entries without tokens (including token-registration degradation) and tokens whose corresponding queue has no retained entry.
+- Mismatch records are emitted in a fixed queue order and are detached as part of the diagnostics snapshot.
+- Added a regression test that injects both a queue-only obligation and an orphan token, checks exact counts/order, and verifies snapshot isolation.
+- Commits: `943cffdf5d1c45ce85cc4cb27861d0ffb9c6960b`, `6bf60e3702e0b38b541c0ad3dfabe32ad535cc41`.
+- Note: queue/token equality is an audit signal, not a cleanup gate. Registration failures intentionally leave queue entries as the fallback ownership record and are surfaced alongside this mismatch.
