@@ -70,3 +70,19 @@ The test launches 256 concurrent registrations across four owners and checks:
 - Concurrent completion of all returned tokens drains both the total ledger and owner index.
 
 This complements the existing concurrent completion and transfer tests by exercising the registry's creation path under contention. The test is committed but has not been run locally; CI execution is still required.
+
+
+## Follow-up — stable token diagnostics
+
+Implemented `CleanupDependencyInfo` and `CleanupDependencyRegistry.PendingTokens()`.
+
+The new API returns a detached snapshot sorted by stable token ID, including each outstanding token's current owner. This makes it possible to distinguish a true ownership transfer from accidental completion plus re-registration, even when aggregate owner counts happen to remain unchanged.
+
+Added `TestCleanupDependencyPendingTokensPreservesIdentityAcrossTransfer`, which verifies:
+
+- The same token ID survives an Environment-to-retry-owner transfer.
+- The owner changes while the outstanding obligation count remains constant.
+- Snapshot mutation cannot modify the registry.
+- Completed tokens disappear from subsequent snapshots.
+
+This is a diagnostic foundation only; teardown scheduling remains governed by the existing conservative phase barriers.
