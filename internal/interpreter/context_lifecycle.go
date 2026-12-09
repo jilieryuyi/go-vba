@@ -1178,6 +1178,7 @@ type CleanupDiagnostics struct {
 	RegistrationErrors []error
 	DependencyInvariantError error
 	PendingDependencies []CleanupDependencyInfo
+	DependencyEvents []CleanupDependencyEvent
 	QueueEntries map[string]int
 	QueueTokenIDs map[string][]uint64
 	QueueUntrackedEntries map[string]int
@@ -1201,6 +1202,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	result.RegistrationErrors = c.CleanupRegistrationErrors()
 	if c.cleanupDependencies != nil {
 		result.PendingDependencies, result.DependencyInvariantError = c.cleanupDependencies.Snapshot()
+		result.DependencyEvents = c.cleanupDependencies.Events()
 	}
 	queues := map[string]int{
 		"host-lease": len(c.pendingHostLeaseCleanup),
