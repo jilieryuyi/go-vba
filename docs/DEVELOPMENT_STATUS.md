@@ -19449,3 +19449,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - This evidence is insufficient to identify whether the failure occurred before runner startup, during checkout/setup, or inside a test. Do not attribute it to the new regression or mark the test as passed.
 - The workflow definition was inspected: Linux runs gofmt, `go test ./...`, race tests, and vet; Windows runs gofmt, `go test ./...`, and vet. No workflow configuration change was made in this batch.
 - Local execution remains unavailable in this session. The regression is committed but unverified.
+
+
+## 2026-12-09 — Panic-safe Class invocation lease release
+
+- Added `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` in `internal/interpreter/class_invocation_panic_lease_test.go`.
+- The test injects a panic from a builtin called inside a Class procedure, verifies the original panic payload propagates, verifies the shared EvaluationContext frame is restored, and verifies the invocation lease count returns to zero so the instance can still be explicitly released and the context closed.
+- Test commit: `cb4396ada772bd4fb9fae415c776732f8a3db418`; follow-up compile-safety adjustment: `162e42a2e83a582c44adeed0a50eccbd20d8f6f9`.
+- No local test execution is available in this session. The latest workflow run `48294284135` also failed both jobs with null step/log metadata; this does not establish a source-level failure. New coverage remains unverified pending runner diagnostics.
