@@ -597,6 +597,11 @@ func BeginAutomationOwnedReferenceTransaction(cells ...*AutomationOwnedReference
 			}
 			return nil, errors.Join(err, cleanupErr)
 		}
+		// Snapshots are acquired during Begin, so assign their cleanup
+		// sequence now rather than when Commit/Rollback later detaches them.
+		// Delayed assignment would make an older snapshot appear newer than
+		// clone rollback scopes acquired by subsequent Stage operations.
+		tx.assignPendingOrderLocked(owner)
 		tx.snapshots[item.cell] = automationOwnedReferenceSnapshot{owner:owner,version:item.version}
 	}
 	return tx,nil
