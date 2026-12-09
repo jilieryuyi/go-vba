@@ -45,6 +45,12 @@ type Environment struct {
 	parent              *Environment
 	childrenMu          sync.Mutex
 	children            map[*Environment]struct{}
+	// borrowers are Environments that hold ByRef aliases to cells owned here.
+	// Protected by childrenMu so Close and BindReference agree on admission.
+	borrowers           map[*Environment]struct{}
+	// borrowedOwners records the owners this Environment must keep alive until
+	// its own teardown has completed successfully. Mutated under dispatchMu.
+	borrowedOwners      map[*Environment]struct{}
 	closeComplete       atomic.Bool
 	parentErr           error
 	closed              bool
@@ -928,6 +934,17 @@ func (e *Environment) BindReference(name string, target *variable) error {
 			return ErrEnvironmentParentClosed
 		}
 		ownerClosed := owner.closed || owner.closing
+		if !ownerClosed {
+			// Register while holding the owner's lifecycle read lease. Close
+			// takes the exclusive lease before inspecting borrowers, so it
+			// cannot miss an alias admitted concurrently with teardown.
+			owner.childrenMu.Lock()
+			if owner.borrowers == nil {
+				owner.borrowers = make(map[*Environment]struct{})
+			}
+			owner.borrowers[e] = struct{}{}
+			owner.childrenMu.Unlock()
+		}
 		owner.dispatchMu.RUnlock()
 		if ownerClosed {
 			return ErrEnvironmentParentClosed
@@ -939,6 +956,12 @@ func (e *Environment) BindReference(name string, target *variable) error {
 		return fmt.Errorf("%w: %s", ErrDuplicateVariable, name)
 	}
 	e.values[key] = target
+	if owner != nil && owner != e {
+		if e.borrowedOwners == nil {
+			e.borrowedOwners = make(map[*Environment]struct{})
+		}
+		e.borrowedOwners[owner] = struct{}{}
+	}
 	return nil
 }
 
@@ -1133,6 +1156,13 @@ func (e *Environment) Close() error {
 			return fmt.Errorf("%w: child Environment cleanup is pending", ErrEnvironmentCleanupPending)
 		}
 	}
+	for borrower := range e.borrowers {
+		if borrower != nil && !borrower.closeComplete.Load() {
+			e.childrenMu.Unlock()
+			e.dispatchMu.Unlock()
+			return fmt.Errorf("%w: ByRef borrower Environment is still active", ErrEnvironmentCleanupPending)
+		}
+	}
 	e.childrenMu.Unlock()
 	// Publish scope expiry while exclusively holding the lifecycle lock. Once
 	// this lock is released, no new dispatch lease can be acquired.
@@ -1269,6 +1299,18 @@ func (e *Environment) Close() error {
 	}
 	if result == nil {
 		e.closeComplete.Store(true)
+		// A successful borrower teardown releases every owner dependency.
+		// Keep registrations on failed Close so owners cannot free aliased cells
+		// while this Environment still has retryable cleanup obligations.
+		for owner := range e.borrowedOwners {
+			if owner == nil {
+				continue
+			}
+			owner.childrenMu.Lock()
+			delete(owner.borrowers, e)
+			owner.childrenMu.Unlock()
+		}
+		e.borrowedOwners = nil
 		if e.parent != nil {
 			e.parent.childrenMu.Lock()
 			delete(e.parent.children, e)
