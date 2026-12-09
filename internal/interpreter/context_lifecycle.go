@@ -1286,6 +1286,13 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		}
 		id := token.ID()
 		result.QueueTokenIDs[queue] = append(result.QueueTokenIDs[queue], id)
+		if token.registry != c.cleanupDependencies {
+			result.QueueTokenMismatches = append(result.QueueTokenMismatches, CleanupQueueTokenMismatch{
+				Queue: queue, EntryIndex: index, TokenID: id, ExpectedOwner: expectedOwner,
+				RegisteredOwner: token.Owner(), Reason: "token belongs to a different context registry",
+			})
+			return
+		}
 		registeredOwner, registered := registeredOwners[id]
 		if !registered {
 			result.QueueTokenMismatches = append(result.QueueTokenMismatches, CleanupQueueTokenMismatch{
