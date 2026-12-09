@@ -1730,7 +1730,7 @@ func (o *classInstance) RetainObjectReference() (runtime.ObjectReferenceLease, e
 	}
 	o.referenceMu.Lock()
 	defer o.referenceMu.Unlock()
-	teardownExecution := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth > 0
+	teardownExecution := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth.Load() > 0
 	if o.disposed || o.disposing || o.referenceDisposing || o.context == nil || o.context.closed ||
 		((o.terminating || o.context.closingState.Load()) && !teardownExecution) {
 		return nil, ErrEvaluationContextClosed
@@ -3618,7 +3618,7 @@ func (o *classInstance) beginInvocationWithTerminationPermit(terminationPermit b
 	defer o.referenceMu.Unlock()
 	allowTermination := terminationPermit && o.terminating
 	internalTerminationCall := o.terminating && o.isInternalCaller()
-	contextClosing := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth == 0
+	contextClosing := o.context != nil && o.context.closingState.Load() && o.context.teardownDepth.Load() == 0
 	if ((o.disposed || o.disposing || o.referenceDisposing) && !allowTermination) ||
 		(contextClosing && !internalTerminationCall) {
 		return ErrObjectDisposed
@@ -4151,8 +4151,8 @@ func invokeDuringContextTeardown(context *EvaluationContext, invoke func() error
 	if context == nil || !context.closingState.Load() {
 		return invoke()
 	}
-	context.teardownDepth++
-	defer func() { context.teardownDepth-- }()
+	context.teardownDepth.Add(1)
+	defer func() { context.teardownDepth.Add(-1) }()
 	return invoke()
 }
 
