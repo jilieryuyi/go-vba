@@ -104,3 +104,100 @@ func TestAutomationOwnedReferenceFailedStageBatchDoesNotCompleteWhileAnotherBatc
 	if err := cellA.Close(); err != nil { t.Fatal(err) }
 	if err := cellB.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight(t *testing.T) {
+	providerErr := errors.New("first StageBatch provider failed after partial allocation")
+	partial := &stagePartialClonePanicObject{panicOnce: true}
+	failingSource := &stagePartialClonePanicProvider{partial: partial, cause: providerErr}
+
+	gate := &rollbackStageCloneGate{}
+	cellA, err := NewAutomationOwnedReferenceCell("stage-batch/concurrent-panic/a", AutomationValue{
+		VARTYPE: AutomationVTI4, Value: int32(1),
+	})
+	if err != nil { t.Fatal(err) }
+	cellB, err := NewAutomationOwnedReferenceCell("stage-batch/concurrent-panic/b", AutomationValue{
+		VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: gate},
+	})
+	if err != nil { t.Fatal(err) }
+	tx, err := BeginAutomationOwnedReferenceTransaction(cellA, cellB)
+	if err != nil { t.Fatal(err) }
+
+	gate.mu.Lock()
+	gate.block = true
+	gate.started = make(chan struct{})
+	gate.release = make(chan struct{})
+	started, release := gate.started, gate.release
+	gate.mu.Unlock()
+
+	failedBatchDone := make(chan error, 1)
+	blockedBatchDone := make(chan error, 1)
+	go func() {
+		failedBatchDone <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cellA: {VARTYPE: AutomationVTUnknown, Value: failingSource},
+		})
+	}()
+	go func() {
+		blockedBatchDone <- tx.StageBatch(map[*AutomationOwnedReferenceCell]AutomationValue{
+			cellB: {VARTYPE: AutomationVTUnknown, Value: &rollbackStageCloneObject{gate: gate}},
+		})
+	}()
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("peer StageBatch clone did not reach barrier")
+	}
+	select {
+	case stageErr := <-failedBatchDone:
+		if !errors.Is(stageErr, providerErr) || !errors.Is(stageErr, ErrAutomationResourceCleanupPanicked) {
+			t.Fatalf("failed StageBatch error = %v, want provider failure and classified cleanup panic", stageErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("failing StageBatch did not finish while peer batch remained blocked")
+	}
+
+	if partial.calls != 1 {
+		t.Fatalf("partial clone cleanup calls before retry = %d, want 1", partial.calls)
+	}
+	tx.mu.Lock()
+	pendingCloneCleanup := len(tx.pendingCloneCleanup)
+	tx.mu.Unlock()
+	if pendingCloneCleanup != 1 {
+		t.Fatalf("pending partial-clone cleanup scopes = %d, want 1 after panic", pendingCloneCleanup)
+	}
+	status, cleanupComplete := tx.LifecycleStatus()
+	if status != AutomationOwnedReferenceTransactionActive || cleanupComplete {
+		t.Fatalf("lifecycle while peer batch is in flight = (%s, %v), want (active, false)", status, cleanupComplete)
+	}
+	if err := tx.Commit(); err == nil {
+		t.Fatal("Commit succeeded while peer StageBatch remained in flight")
+	}
+
+	close(release)
+	select {
+	case stageErr := <-blockedBatchDone:
+		if stageErr != nil { t.Fatalf("peer StageBatch: %v", stageErr) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("peer StageBatch did not finish after release")
+	}
+
+	if err := tx.Rollback(); err != nil {
+		t.Fatalf("Rollback should retry retained partial-clone cleanup: %v", err)
+	}
+	if partial.calls != 2 {
+		t.Fatalf("partial clone cleanup calls after Rollback = %d, want 2", partial.calls)
+	}
+	tx.mu.Lock()
+	pendingCloneCleanup = len(tx.pendingCloneCleanup)
+	tx.mu.Unlock()
+	if pendingCloneCleanup != 0 {
+		t.Fatalf("pending partial-clone cleanup after Rollback = %d, want 0", pendingCloneCleanup)
+	}
+	status, cleanupComplete = tx.LifecycleStatus()
+	if status != AutomationOwnedReferenceTransactionRolledBack || !cleanupComplete {
+		t.Fatalf("final lifecycle = (%s, %v), want (rolled back, true)", status, cleanupComplete)
+	}
+	if err := cellA.Close(); err != nil { t.Fatal(err) }
+	if err := cellB.Close(); err != nil { t.Fatal(err) }
+}
