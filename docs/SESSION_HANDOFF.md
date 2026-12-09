@@ -4692,3 +4692,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added `TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetryable`: the partial clone's rollback Close panics; rollback must retain the clone in `PendingObjectReferenceCleanup`, and a later Retry succeeds.
 - Commit: `3082283e1cf2d3a539d5121404a14358ed940783`; devlog: `37b26b205458c1f68b7e140dfdb04fe673fe5623`.
 - No local test result is claimed. Next: examine mixed lease/legacy Automation clone transactions, especially several partial acquisitions with a mix of ordinary errors and panics, and inspect CI logs/results.
+
+
+## 2026-12-10 — dependency-aware Class registration batch rollback
+
+- Added `TestRegisterClassModulesRollsBackPublishedDependencyAfterLaterFailure` in `internal/interpreter/class_registration_batch_rollback_test.go`.
+- The batch supplies an implementation before its interface; dependency ordering publishes the interface first, then the implementation fails contract validation. The regression asserts rollback removes the dependency from both `classes` and `classesByIdentity`, and that the same interface can be registered successfully afterward.
+- Test commit: `5ebd5facd85352515f8eccc9606c08d69ef966a8`; devlog commit: `1a06a6acc29446950f24533adcf361ab1e929efe`.
+- No local Go test or formatting result is claimed. Failed-job rerun for Actions run `48422316329` was accepted; its result is pending. Previous run had failed jobs with no step metadata or downloadable logs.
+- Next: execute this focused regression and the complete Go 1.23 validation matrix (Linux tests, race, vet, Windows native Automation) when Actions exposes an actual runner; then continue the staging/rollback audit for class and module registry publication.
