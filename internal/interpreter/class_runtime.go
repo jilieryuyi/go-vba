@@ -602,12 +602,12 @@ func (c *EvaluationContext) RegisterClassModule(module *ast.Module) error {
 	defer release()
 	c.classRegistrationMu.Lock()
 	defer c.classRegistrationMu.Unlock()
-	return c.registerClassModule(module)
+	return c.registerClassModuleWithIdentity(module, c.projectIdentity)
 }
 
 // registerClassModule performs validation and publication while the caller
 // owns classRegistrationMu and an EvaluationContext operation lease.
-func (c *EvaluationContext) registerClassModule(module *ast.Module) error {
+func (c *EvaluationContext) registerClassModuleWithIdentity(module *ast.Module, projectIdentity string) error {
 	if c == nil || module == nil || module.Kind != ast.ClassModule || strings.TrimSpace(module.Name) == "" {
 		return fmt.Errorf("%w: expected a named Class Module", ErrUnsupportedStatement)
 	}
@@ -617,7 +617,7 @@ func (c *EvaluationContext) registerClassModule(module *ast.Module) error {
 	key := normalizeIdentifier(module.Name)
 	if existing := c.classes[key]; existing != nil {
 		return fmt.Errorf("%w: class %s from project %s conflicts with existing class from project %s; identity-qualified lookup is required",
-			ErrDuplicateProcedure, module.Name, c.projectIdentity, existing.projectIdentity)
+			ErrDuplicateProcedure, module.Name, projectIdentity, existing.projectIdentity)
 	}
 	classOptions := c.Options
 	if len(module.Options) > 0 {
@@ -629,7 +629,7 @@ func (c *EvaluationContext) registerClassModule(module *ast.Module) error {
 	}
 	definition := &classDefinition{
 		module:           module,
-		projectIdentity:  c.projectIdentity,
+		projectIdentity:  projectIdentity,
 		options:          classOptions,
 		fieldAccess:      make(map[string]ast.AccessModifier),
 		procedures:       make(map[string][]*ast.ProcedureDeclaration),
@@ -1516,10 +1516,14 @@ func (c *EvaluationContext) RegisterClassModuleWithIdentity(projectIdentity stri
 	if c == nil || strings.TrimSpace(projectIdentity) == "" {
 		return fmt.Errorf("%w: Class registration requires a project identity", ErrUnsupportedStatement)
 	}
-	previousIdentity := c.projectIdentity
-	c.projectIdentity = projectIdentity
-	defer func() { c.projectIdentity = previousIdentity }()
-	return c.RegisterClassModule(module)
+	release, err := c.beginOperation()
+	if err != nil {
+		return err
+	}
+	defer release()
+	c.classRegistrationMu.Lock()
+	defer c.classRegistrationMu.Unlock()
+	return c.registerClassModuleWithIdentity(module, projectIdentity)
 }
 
 // ClassDefinitionByIdentity returns the registered Class definition for an
