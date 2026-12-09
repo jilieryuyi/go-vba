@@ -57,3 +57,88 @@ func TestMutuallyOwnedClassInstancesUnwindCycleAndRetryFailedSide(t *testing.T) 
  if got:=state.closes.Load();got!=2 {t.Fatalf("resource Close attempts after retry=%d, want 2",got)}
  if err:=ctx.Close();err!=nil {t.Fatalf("close EvaluationContext: %v",err)}
 }
+
+func TestThreeMutuallyOwnedClassInstancesUnwindWithConcurrentRoots(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var terminate [3]atomic.Int32
+	for i := range terminate {
+		name := fmt.Sprintf("RecordCycleNode%d", i)
+		counter := &terminate[i]
+		if err := ctx.RegisterBuiltinFunction(name, func([]runtime.Variant) (runtime.Variant, error) {
+			counter.Add(1)
+			return runtime.Empty(), nil
+		}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	values := make([]runtime.Variant, 3)
+	instances := make([]*classInstance, 3)
+	for i := range instances {
+		name := fmt.Sprintf("CycleNode%d", i)
+		module := &ast.Module{
+			Name: name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mNext", Type: objectType}}},
+				&ast.ProcedureDeclaration{
+					Kind: ast.SubProcedure,
+					Name: "Class_Terminate",
+					Body: parseStatementsForContext(fmt.Sprintf("RecordCycleNode%d()", i)),
+				},
+			},
+		}
+		if err := ctx.RegisterClassModule(module); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
+		if err != nil {
+			t.Fatalf("construct %s: %v", name, err)
+		}
+		values[i] = value
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("read %s object: %v", name, err)
+		}
+		instances[i] = object.(*classInstance)
+	}
+	for i := range instances {
+		next := (i + 1) % len(instances)
+		if err := instances[i].fields.Assign("mNext", runtime.ObjectValue(instances[next]), ast.SetAssignment); err != nil {
+			t.Fatalf("link CycleNode%d to CycleNode%d: %v", i, next, err)
+		}
+	}
+
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	for _, index := range []int{0, 1} {
+		wg.Add(1)
+		go func(index int) {
+			defer wg.Done()
+			<-start
+			errs <- ctx.ReleaseObject(values[index])
+		}(index)
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent cycle root release: %v", err)
+		}
+	}
+
+	for i, instance := range instances {
+		if !instance.isDisposed() {
+			t.Errorf("CycleNode%d remained undisposed", i)
+		}
+		if got := terminate[i].Load(); got != 1 {
+			t.Errorf("CycleNode%d Class_Terminate calls = %d, want 1", i, got)
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
