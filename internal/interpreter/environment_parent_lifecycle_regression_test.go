@@ -637,3 +637,51 @@ func TestEnvironmentNestedCleanupFailureBlocksEveryAncestor(t *testing.T) {
 		t.Fatalf("leaf Host Release successful releases = %d, want exactly 1 after retry", got)
 	}
 }
+
+
+func TestEnvironmentHostReleaseCanReenterAncestorClose(t *testing.T) {
+	grandparent := NewEnvironment()
+	parent, err := NewChildEnvironmentChecked(grandparent)
+	if err != nil {
+		t.Fatalf("create parent: %v", err)
+	}
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+
+	var parentReentrantErr, grandparentReentrantErr error
+	probe := &inFlightObjectCleanupProbe{onClose: func() {
+		parentReentrantErr = parent.Close()
+		grandparentReentrantErr = grandparent.Close()
+	}}
+	if err := child.Declare("reentrant-ancestor-release", runtime.ObjectValue(probe), false); err != nil {
+		t.Fatalf("declare child Host object: %v", err)
+	}
+
+	if err := child.Close(); err != nil {
+		t.Fatalf("close child: %v", err)
+	}
+	if !errors.Is(parentReentrantErr, ErrEnvironmentCleanupPending) {
+		t.Fatalf("reentrant parent Close = %v, want ErrEnvironmentCleanupPending", parentReentrantErr)
+	}
+	if !errors.Is(grandparentReentrantErr, ErrEnvironmentCleanupPending) {
+		t.Fatalf("reentrant grandparent Close = %v, want ErrEnvironmentCleanupPending", grandparentReentrantErr)
+	}
+	if child.closeComplete.Load() == false {
+		t.Fatal("child did not complete after Host Release callback returned")
+	}
+	if parent.closeComplete.Load() || grandparent.closeComplete.Load() {
+		t.Fatal("ancestor completed reentrantly while descendant Release was in flight")
+	}
+
+	if err := parent.Close(); err != nil {
+		t.Fatalf("close parent after child completion: %v", err)
+	}
+	if err := grandparent.Close(); err != nil {
+		t.Fatalf("close grandparent after parent completion: %v", err)
+	}
+	if !parent.closeComplete.Load() || !grandparent.closeComplete.Load() {
+		t.Fatal("ancestor hierarchy did not complete after descendant teardown")
+	}
+}
