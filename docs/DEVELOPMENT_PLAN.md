@@ -1,3 +1,12 @@
+## 2026-12-09 — Host resource cleanup diagnostics
+
+- [x] Retain Host ByRef lease cleanup failure history across retries.
+- [x] Retain Host enumerator cleanup failure history across retries.
+- [x] Expose defensive snapshots for both resource classes.
+- [x] Verify simultaneous failures remain discoverable and successful retries do not erase history.
+- [ ] Audit remaining cleanup queues for diagnostic coverage and define a stable typed snapshot API if justified.
+- [ ] Run focused interpreter tests and full Go 1.23 Linux/Windows CI.
+
 ## 2026-12-09 — Transaction cleanup diagnostic contract
 
 - [x] Verify repeated failures across separate Close attempts are retained in chronological order.
