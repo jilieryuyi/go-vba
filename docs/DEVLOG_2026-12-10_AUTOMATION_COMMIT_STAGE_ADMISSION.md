@@ -140,3 +140,21 @@ The push run for commit `066edd90a4dc5661ef742d1dad28404f2bc58fd3` was observed:
 - No workflow artifacts were listed; job-step and log endpoints did not expose diagnostic content.
 
 The failure is real, but its cause cannot be established from the available GitHub run metadata. In particular, this record does not attribute the failure to the new regression test or claim that the test passed. A follow-up must obtain the actual job output or reproduce the run in an environment with the repository checked out before changing runtime behavior.
+
+
+## Retained partial-clone cleanup panic with a peer StageBatch in flight
+
+Extended `automation_owned_reference_stage_batch_failure_inflight_test.go` with `TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsInFlight`:
+
+- One StageBatch receives a provider error together with a partially allocated clone.
+- The partial clone's first cleanup attempt panics; the runtime must classify the panic and retain the cleanup scope for retry.
+- A second StageBatch remains blocked in its Clone callback throughout the first batch's failure and cleanup attempt.
+- The transaction must remain Active / cleanup incomplete, and Commit must remain rejected while that peer operation is admitted.
+- After the peer batch finishes, Rollback retries the retained partial-clone cleanup, empties the cleanup queue, and reaches RolledBack / cleanup complete.
+
+This complements the transient-Release-error case by verifying that panic recovery does not discard ownership obligations or prematurely declare quiescence.
+
+Commit:
+- `613de88053a6990bc9bc7f86afbcf3c7056dc41b` — retain partial-clone cleanup panic while a peer batch is in flight.
+
+No matching push workflow run was visible when checked; this test has not been reported as passing.
