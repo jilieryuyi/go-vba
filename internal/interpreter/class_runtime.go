@@ -2833,12 +2833,12 @@ func cloneHostCallArguments(values []HostCallArgument) []HostCallArgument {
 // host-supplied positional and named arguments. The final argument is the
 // property's assigned value and participates in the same name binding.
 func (o *classInstance) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	updated := cloneHostCallArguments(supplied)
 	// Keep the public Host operation admitted across lookup, binding, dispatch, and publication.
 	if err := o.beginInvocation(); err != nil {
 		return updated, err
 	}
 	defer o.endInvocation()
-	updated := cloneHostCallArguments(supplied)
 	if err := o.ensureAlive(); err != nil {
 		return updated, err
 	}
