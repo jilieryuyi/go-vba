@@ -791,9 +791,14 @@ func TestHostClassByRefArrayPreservesDeclarationMetadata(t *testing.T) {
 	}}); err == nil {
 		t.Fatal("ReDim with a rank different from the declared Host array parameter should fail")
 	}
-	if reference.writes != 0 {
-		t.Fatalf("Host writes after rejected rank change = %d, want 0", reference.writes)
+	if reference.reads != 1 || reference.writes != 0 {
+		t.Fatalf("Host reads/writes after rejected rank change = %d/%d, want 1/0", reference.reads, reference.writes)
 	}
+	// Count the valid invocation independently: callback capabilities must
+	// be sampled once per invocation, not once for the lifetime of the wrapper.
+	reference.reads = 0
+	reference.identityReads = 0
+	reference.storageIdentityReads = 0
 	if _, _, err := instance.InvokeMemberWithNamedArguments("IncrementArray", []HostCallArgument{{
 		Name: "values", Value: array.Clone(), Reference: reference,
 	}}); err != nil {
