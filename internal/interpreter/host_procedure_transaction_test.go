@@ -5049,3 +5049,81 @@ func TestHostProcedureWriteFailureCompensatesDistinctAliasGroupsOnce(t *testing.
 		t.Fatalf("second storage = %d, want original 2", got)
 	}
 }
+
+
+func TestHostProcedureAliasGroupCompensationFailureIsReportedOnceAtCanonicalInput(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostDistinctAliasRollbackFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Mutate", ast.SubProcedure, []*ast.Parameter{
+				{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "alias", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+				{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			}, nil, "first = first + 10: alias = alias + 20: second = second + 30"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := make([]string, 0, 4)
+	shared := runtime.Long(1)
+	rollbackFailure := errors.New("canonical alias storage rollback failed")
+	first := &sharedLegacyAliasScalarReference{
+		identity: "shared-first-cell", value: &shared, name: "first",
+		events: &events, failWrites: map[int]error{2: rollbackFailure},
+	}
+	alias := &sharedLegacyAliasScalarReference{
+		identity: "shared-first-cell", value: &shared, name: "alias",
+		events: &events, failWrites: map[int]error{},
+	}
+	secondValue := runtime.Long(2)
+	writeFailure := errors.New("second location write failed")
+	second := &sharedLegacyAliasScalarReference{
+		identity: "second-cell", value: &secondValue, name: "second",
+		events: &events, failWrites: map[int]error{1: writeFailure},
+	}
+
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostDistinctAliasRollbackFailure", "Mutate", []HostCallArgument{
+		{Value: runtime.Empty(), Reference: first},
+		{Value: runtime.Empty(), Reference: alias},
+		{Value: runtime.Empty(), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("expected primary write and canonical compensation failures")
+	}
+	var writeErr *HostArgumentWriteError
+	if !errors.As(err, &writeErr) {
+		t.Fatalf("error type = %T, want *HostArgumentWriteError: %v", err, err)
+	}
+	if writeErr.InputIndex != 3 || !errors.Is(err, writeFailure) {
+		t.Fatalf("primary write failure = %#v, want argument 3 and original cause", writeErr)
+	}
+	if len(writeErr.RollbackErrors) != 1 {
+		t.Fatalf("rollback errors = %#v, want exactly one canonical alias-group failure", writeErr.RollbackErrors)
+	}
+	if writeErr.RollbackErrors[0].InputIndex != 1 || !errors.Is(err, rollbackFailure) {
+		t.Fatalf("rollback error = %#v, want canonical first input 1 and original cause", writeErr.RollbackErrors[0])
+	}
+	if !writeErr.StorageMayBeInconsistent() {
+		t.Fatal("failed canonical compensation must report potentially inconsistent Host storage")
+	}
+	wantEvents := []string{"first:1", "second:1", "second:2", "first:2"}
+	if !reflect.DeepEqual(events, wantEvents) {
+		t.Fatalf("write/compensation order = %#v, want %#v", events, wantEvents)
+	}
+	if first.reads != 1 || alias.reads != 0 || second.reads != 1 {
+		t.Fatalf("Read calls first/alias/second = %d/%d/%d, want 1/0/1", first.reads, alias.reads, second.reads)
+	}
+	if first.writes != 2 || alias.writes != 0 || second.writes != 2 {
+		t.Fatalf("Write calls first/alias/second = %d/%d/%d, want 2/0/2", first.writes, alias.writes, second.writes)
+	}
+	if got, _ := shared.Int64(); got != 31 {
+		t.Fatalf("shared storage after failed compensation = %d, want partially committed 31", got)
+	}
+	if got, _ := secondValue.Int64(); got != 2 {
+		t.Fatalf("second storage after compensation = %d, want original 2", got)
+	}
+}
