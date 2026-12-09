@@ -525,3 +525,139 @@ func TestClassHostByRefDistinctDomainsRollbackInReverseCommitOrder(t *testing.T)
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+type partiallyRecoverableHostByRefDomain struct {
+	identity string
+	value runtime.Variant
+	writes int
+	events *[]string
+	failPublication bool
+	failFirstRestore bool
+}
+
+type partiallyRecoverableHostByRefReference struct {
+	domain *partiallyRecoverableHostByRefDomain
+}
+
+func (r *partiallyRecoverableHostByRefReference) ArgumentReferenceIdentity() string {
+	return r.domain.identity
+}
+
+func (r *partiallyRecoverableHostByRefReference) Read() (runtime.Variant, error) {
+	return r.domain.value.Clone(), nil
+}
+
+func (r *partiallyRecoverableHostByRefReference) Write(value runtime.Variant) error {
+	d := r.domain
+	d.writes++
+	if d.events != nil {
+		*d.events = append(*d.events, d.identity)
+	}
+	if d.failPublication && d.writes == 1 {
+		// The Host may have applied the write before reporting an error.
+		d.value = value.Clone()
+		return errors.New("publication outcome uncertain")
+	}
+	if d.failFirstRestore && d.writes == 2 {
+		return errors.New("temporary restore failure")
+	}
+	d.value = value.Clone()
+	return nil
+}
+
+func TestClassHostByRefPartialDomainRollbackRetainsOnlyFailedDomain(t *testing.T) {
+	events := make([]string, 0, 5)
+	firstDomain := &partiallyRecoverableHostByRefDomain{
+		identity: "partial-domain-a", value: runtime.Long(10), events: &events,
+	}
+	secondDomain := &partiallyRecoverableHostByRefDomain{
+		identity: "partial-domain-b", value: runtime.Long(20), events: &events,
+		failPublication: true, failFirstRestore: true,
+	}
+	first := &partiallyRecoverableHostByRefReference{domain: firstDomain}
+	second := &partiallyRecoverableHostByRefReference{domain: secondDomain}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "MutatePartiallyRecoverableDomains",
+		Parameters: []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		},
+		Body: parseStatementsForContext("first = first + 1\nsecond = second + 10"),
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{
+			module: &ast.Module{Name: "ClassHostByRefPartialDomainRollback"},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				normalizeIdentifier(procedure.Name): {procedure},
+			},
+		},
+		fields: NewEnvironment(),
+	}
+
+	_, _, err := instance.invokeNamedProcedure(procedure, []HostCallArgument{
+		{Name: "first", Value: runtime.Long(10), Reference: first},
+		{Name: "second", Value: runtime.Long(20), Reference: second},
+	})
+	if err == nil {
+		t.Fatal("invoke partially recoverable Host domains: want publication failure")
+	}
+	var writebackErr *HostByRefWritebackError
+	if !errors.As(err, &writebackErr) {
+		t.Fatalf("write-back error type = %T, want *HostByRefWritebackError", err)
+	}
+	if writebackErr.PendingCompensations != 1 {
+		t.Fatalf("pending compensations = %d, want only failed second-domain restore", writebackErr.PendingCompensations)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].ArgumentIndex != 2 ||
+		tasks[0].Status != HostByRefCompensationPending {
+		t.Fatalf("recovery tasks = %+v, want one pending task for second argument", tasks)
+	}
+	if got, _ := firstDomain.value.Int64(); got != 10 {
+		t.Fatalf("first Host domain after successful rollback = %d, want 10", got)
+	}
+	if got, _ := secondDomain.value.Int64(); got != 30 {
+		t.Fatalf("second Host domain after failed rollback = %d, want uncertain published value 30", got)
+	}
+	wantInitialEvents := []string{
+		"partial-domain-a", "partial-domain-b",
+		"partial-domain-b", "partial-domain-a",
+	}
+	if len(events) != len(wantInitialEvents) {
+		t.Fatalf("initial callback events = %v, want %v", events, wantInitialEvents)
+	}
+	for i, want := range wantInitialEvents {
+		if events[i] != want {
+			t.Fatalf("initial callback event %d = %q, want %q; events=%v", i, events[i], want, events)
+		}
+	}
+
+	if err := instance.RetryHostByRefCompensation(); err != nil {
+		t.Fatalf("retry failed second-domain restore: %v", err)
+	}
+	if got, _ := firstDomain.value.Int64(); got != 10 {
+		t.Fatalf("first Host domain after retry = %d, want 10", got)
+	}
+	if got, _ := secondDomain.value.Int64(); got != 20 {
+		t.Fatalf("second Host domain after retry = %d, want 20", got)
+	}
+	if firstDomain.writes != 2 || secondDomain.writes != 3 {
+		t.Fatalf("Host writes after retry: first=%d second=%d, want 2/3 (successful domain must not replay)",
+			firstDomain.writes, secondDomain.writes)
+	}
+	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
+		t.Fatalf("pending recovery tasks after retry = %d, want 0", pending)
+	}
+	if len(events) != 5 || events[4] != "partial-domain-b" {
+		t.Fatalf("retry callback order = %v, want only second-domain retry appended", events)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("dispose class instance: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
