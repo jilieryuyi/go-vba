@@ -7694,3 +7694,13 @@ Implementation: `internal/interpreter/class_host_alias_lease_negotiation_test.go
 - [ ] Run focused Class Host array/lease tests, full Go 1.23 tests, race, vet, formatting, and Windows Native Automation with readable CI diagnostics.
 
 Implementation: `internal/interpreter/class_host_array_cross_capability_alias_test.go`, commits `d51fc0c`, `42ee39f`. Validation pending. Actions run `48306610716` failed in approximately three seconds with no job steps or artifacts; this is not actionable evidence of a test failure.
+
+
+## 2026-12-09 — Reject split Class Host capabilities across transaction domains
+
+- [x] Add the negative counterpart to the split Lease/Versioned Array alias integration test.
+- [x] Give the Lease wrapper and Versioned Array wrapper the same ByRef and array-storage identity but different Host transaction identities.
+- [x] Assert ErrUnsupportedArgument is returned before Lease acquisition, versioned snapshot/CAS, legacy reads, or writes.
+- [ ] Run focused tests and the full Go 1.23/Linux + Windows validation matrix; CI currently fails before exposing job steps or artifacts.
+
+Implementation: appended to `internal/interpreter/class_host_array_cross_capability_alias_test.go`, commit `a1f556f`. Validation pending.
