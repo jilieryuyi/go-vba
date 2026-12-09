@@ -1,3 +1,12 @@
+## 2026-12-10 — External interface ownership compatibility
+
+- `externalInterfaceView.RetainObjectReference` now forwards the modern `runtime.ObjectReferenceOwner` lease contract when available.
+- If the wrapped Host instead implements the legacy `CloneAutomationObjectReference` contract, the view creates a compatibility clone and returns a lease that closes that clone. This is necessary because the wrapper's new ObjectReferenceOwner method otherwise masks the runtime's legacy clone fallback.
+- Hosts implementing neither contract retain borrowed-reference behavior through a no-op lease.
+- Tests cover modern lease forwarding, legacy Automation clone/close, and borrowed Host compatibility.
+- This does not solve owner-Context shutdown semantics for externally retained VBA Class instances. The context currently owns a registry of instances and unconditionally attempts disposal during Close; a correct solution still needs an explicit distinction between Context-internal references and cross-project ownership, without allowing internal environment references to block teardown.
+- No local Go test result is claimed. CI job step/log metadata remains unavailable in the latest observed runs.
+
 ## 2026-12-10 — External Interface View ownership forwarding
 
 - `externalInterfaceView` now implements `runtime.ObjectReferenceOwner`. When the wrapped Host object implements the ownership contract, the projected interface retains/releases the Host's original lease instead of becoming an untracked wrapper.
