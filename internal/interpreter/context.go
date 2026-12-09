@@ -343,7 +343,14 @@ type EvaluationContext struct {
 // identities deliberately retain their private counter rather than risking
 // an unsafe map key or merging unrelated host locations.
 func (c *EvaluationContext) attachProxyRevision(cell *variable) *variable {
-	if c == nil || cell == nil || cell.referenceIdentity == nil {
+	if c == nil || cell == nil {
+		return cell
+	}
+	// Every reconstructed external proxy is bound to its owning context,
+	// including proxies without a comparable identity. This lets the variable
+	// reject stale reads and writes after Reset/Close lifecycle boundaries.
+	cell.proxyContext = c
+	if c.ensureOpen() != nil || cell.referenceIdentity == nil {
 		return cell
 	}
 	if !isComparableStorageIdentity(cell.referenceIdentity) {
@@ -399,7 +406,7 @@ func (c *EvaluationContext) sharedProxyRevision(identity any) *atomic.Uint64 {
 	// constructors request a shared counter directly. The registry must never
 	// receive an identity whose dynamic interface payload makes map equality
 	// panic.
-	if c == nil || !isComparableStorageIdentity(identity) {
+	if c == nil || c.ensureOpen() != nil || !isComparableStorageIdentity(identity) {
 		return nil
 	}
 	c.proxyRevisionMu.Lock()
