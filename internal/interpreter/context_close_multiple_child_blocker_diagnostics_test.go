@@ -183,3 +183,38 @@ func TestEvaluationContextClosePreservesThreeLevelEnvironmentDependencyChain(t *
 			moduleEnv.closeComplete.Load(), root.closeComplete.Load())
 	}
 }
+
+
+func TestEnvironmentAttachToParentKeepsLexicalAndTeardownGraphsConsistent(t *testing.T) {
+	originalParent := NewEnvironment()
+	staticParent := NewEnvironment()
+	frame := NewEnvironment()
+
+	if err := frame.attachToParent(staticParent); err != nil {
+		t.Fatalf("attach activation frame to Static Environment: %v", err)
+	}
+	if frame.parent != staticParent {
+		t.Fatal("activation frame lexical parent does not match Static Environment")
+	}
+	if _, ok := staticParent.children[frame]; !ok {
+		t.Fatal("Static Environment does not own activation frame in its child registry")
+	}
+	if _, ok := originalParent.children[frame]; ok {
+		t.Fatal("detached activation frame unexpectedly remains registered under original parent")
+	}
+	if err := originalParent.Close(); err != nil {
+		t.Fatalf("close unused original parent: %v", err)
+	}
+	if err := staticParent.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("close Static parent before activation frame = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if staticParent.closed || frame.closed {
+		t.Fatal("Static parent or activation frame was marked closed while child remained active")
+	}
+	if err := frame.Close(); err != nil {
+		t.Fatalf("close activation frame: %v", err)
+	}
+	if err := staticParent.Close(); err != nil {
+		t.Fatalf("close Static parent after activation frame: %v", err)
+	}
+}
