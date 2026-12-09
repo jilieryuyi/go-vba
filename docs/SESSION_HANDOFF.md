@@ -4760,3 +4760,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `df1ee561`, `a251da2e`, `494c2be3`, `68c7d738`, `500c9db0`, `d6522be4`, `e56b9724`, `bb4fb1be`, `f8ac1503`, `0c92fb15`; devlog: `33668a65`.
 - No local Go test/race/vet/gofmt result is claimed.
 - Next: confirm all clone entry points share the reservation helper, inspect whether Environment.Close needs explicit token drain waiting beyond existing dispatch/operation exclusion, and add callback error/panic race coverage.
+
+
+## 2026-12-10 — owner-token admission race refinement
+
+- In-flight reservations now preserve the existing close policy: a Host retain callback begun before `CloseAdmission` keeps `Done` open, but a lease returned after admission closes is converted to a tracked lease and returned with `ErrObjectReferenceOwnerClosed`. The clone transaction rolls it back; if rollback fails, the owner token continues to count the outstanding lease.
+- The same helper wraps both token-aware and legacy `ObjectReferenceOwner` callbacks. Nil-lease and panic paths cancel their reservation.
+- Added `TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose`; updated the existing admission-race regression to expect the in-flight reservation count.
+- Commits: `68c7d738`, `500c9db0`, `d6522be4`, `e56b9724`, `bb4fb1be`, `0c92fb15`, `f8ac1503`; devlog: `07d21e67`.
+- No local test/race/vet/gofmt result is claimed.
+- Next: verify all Environment clone call sites are protected by the intended dispatch/operation admission boundary; determine whether Environment.Close must explicitly wait on owner-token Done or can rely on existing lifecycle exclusion.
