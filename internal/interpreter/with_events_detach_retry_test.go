@@ -1,0 +1,66 @@
+package interpreter
+
+import (
+	"errors"
+	"testing"
+)
+
+func TestDetachWithEventsRetainsFailedUnsubscribeForRetry(t *testing.T) {
+	instance := &classInstance{
+		withEventsUnsubs: map[string][]func(){},
+		withEventsGeneration: map[string]uint64{"source": 7},
+	}
+	calls := 0
+	instance.withEventsUnsubs["source"] = []func(){
+		func() {
+			calls++
+			if calls == 1 {
+				panic(errors.New("transient unsubscribe failure"))
+			}
+		},
+	}
+
+	firstErr := instance.detachWithEvents()
+	if firstErr == nil {
+		t.Fatal("first detach error = nil, want transient unsubscribe failure")
+	}
+	if !instance.isEventClosed() {
+		t.Fatal("event gate reopened after failed unsubscribe")
+	}
+	instance.withEventsMu.Lock()
+	retained := len(instance.withEventsUnsubs["source"])
+	active := instance.withEventsDetachActive
+	instance.withEventsMu.Unlock()
+	if retained != 1 {
+		t.Fatalf("retained unsubscribe obligations = %d, want 1", retained)
+	}
+	if active {
+		t.Fatal("detach active flag remained set after failed pass")
+	}
+	instance.eventMu.RLock()
+	generation := instance.withEventsGeneration["source"]
+	instance.eventMu.RUnlock()
+	if generation != 8 {
+		t.Fatalf("generation after first detach = %d, want 8", generation)
+	}
+
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("retry detach: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("unsubscribe calls = %d, want 2", calls)
+	}
+	instance.withEventsMu.Lock()
+	retained = len(instance.withEventsUnsubs["source"])
+	active = instance.withEventsDetachActive
+	instance.withEventsMu.Unlock()
+	if retained != 0 || active {
+		t.Fatalf("after successful retry: retained=%d active=%v, want 0/false", retained, active)
+	}
+	instance.eventMu.RLock()
+	generation = instance.withEventsGeneration["source"]
+	instance.eventMu.RUnlock()
+	if generation != 8 {
+		t.Fatalf("generation after retry = %d, want stable 8", generation)
+	}
+}
