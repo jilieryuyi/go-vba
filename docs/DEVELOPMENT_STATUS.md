@@ -18998,3 +18998,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a context-level regression proving `EvaluationContext.Close()` retains a Class instance when its cleanup callback registers a new Static Environment after the instance's cleanup snapshot.
 - The test checks first-Close retention and second-Close completion, including exactly-once Release counts and registry removal.
 - Commit: `40befb79`. No workflow run was visible at lookup time; local test execution remains unverified.
+
+
+## 2026-12-09 continuation — module/context Static registry alias contract
+
+- Added `internal/interpreter/module_context_static_alias_cleanup_test.go`.
+- The new tests cover an Environment referenced simultaneously by a module's procedure-Static registry and the EvaluationContext standalone-procedure Static registry.
+- Immediate successful reset removes both aliases and releases the shared Environment exactly once.
+- A transient cleanup failure preserves both aliases; a retry through the module registry completes cleanup and removes both aliases.
+- Runtime behavior was already implemented by `removeStaticEnvironmentAliases`; this batch adds explicit regression protection rather than changing the cleanup algorithm.
+- Commits: `9f187f3e` (tests), `653a7b7c` (devlog).
+- Validation: GitHub Actions still fails before runner allocation (empty runner name, zero executed steps). No Go test, vet, or race pass is claimed.
