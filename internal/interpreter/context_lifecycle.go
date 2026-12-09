@@ -90,24 +90,38 @@ func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, 
 	return nil
 }
 
-func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() error) func() error {
+func (c *EvaluationContext) trackCleanupObligationEntry(owner string, cleanup func() error) trackedCleanupObligation {
+	entry := trackedCleanupObligation{cleanup: cleanup}
 	if c == nil || cleanup == nil {
-		return cleanup
+		return entry
 	}
 	if c.cleanupDependencies == nil {
 		c.cleanupDependencies = NewCleanupDependencyRegistry()
 	}
 	token, err := c.cleanupDependencies.Register(owner)
-	if err != nil {
-		// The owner is an internal constant. Preserve cleanup ownership even if
-		// registry construction ever fails rather than dropping the callback.
-		return cleanup
+	if err == nil {
+		entry.token = token
 	}
+	// The callback remains queued even if diagnostic token registration fails.
+	// Its ownership is represented by the queue entry itself.
+	return entry
+}
+
+func (c *EvaluationContext) trackCleanupObligation(owner string, cleanup func() error) func() error {
+	entry := c.trackCleanupObligationEntry(owner, cleanup)
 	return func() error {
-		if err := cleanup(); err != nil {
+		if entry.cleanup == nil {
+			if entry.token != nil {
+				entry.token.Complete()
+			}
+			return nil
+		}
+		if err := entry.cleanup(); err != nil {
 			return err
 		}
-		token.Complete()
+		if entry.token != nil {
+			entry.token.Complete()
+		}
 		return nil
 	}
 }
@@ -164,7 +178,7 @@ func (c *EvaluationContext) retainPendingHostLeaseCleanup(release func() error) 
 	if c == nil || release == nil {
 		return
 	}
-	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, c.trackCleanupObligation(cleanupOwnerHostLease, release))
+	c.pendingHostLeaseCleanup = append(c.pendingHostLeaseCleanup, c.trackCleanupObligationEntry(cleanupOwnerHostLease, release))
 }
 
 func (c *EvaluationContext) retainPendingEnumeratorCleanup(release func() error) {
@@ -587,12 +601,18 @@ func (c *EvaluationContext) Close() error {
 	// that newly registered obligation.
 	pendingHostLeases := c.pendingHostLeaseCleanup
 	c.pendingHostLeaseCleanup = nil
-	remainingHostLeases, cleanupErr := drainContextCleanupBatch(pendingHostLeases, func(release func() error) error {
-		if release == nil {
+	remainingHostLeases, cleanupErr := drainContextCleanupBatch(pendingHostLeases, func(entry trackedCleanupObligation) error {
+		if entry.cleanup == nil {
+			if entry.token != nil {
+				entry.token.Complete()
+			}
 			return nil
 		}
-		if err := retryContextCleanup(release); err != nil {
+		if err := retryContextCleanup(entry.cleanup); err != nil {
 			return fmt.Errorf("retry Host ByRef lease cleanup: %w", err)
+		}
+		if entry.token != nil {
+			entry.token.Complete()
 		}
 		return nil
 	})
