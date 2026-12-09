@@ -130,8 +130,14 @@ func (lease *ownerTokenLease) Close() (result error) {
 	lease.closing = true
 	lease.mu.Unlock()
 
+	// The wrapped lease is an external callback and must run without either
+	// owner or lease locks held. Use a completion flag rather than testing the
+	// recovered payload: recover may return nil for panic(nil) when
+	// GODEBUG=panicnil=1, but the lease must still become retryable.
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			lease.mu.Lock()
 			lease.closing = false
 			lease.mu.Unlock()
@@ -150,8 +156,10 @@ func (lease *ownerTokenLease) Close() (result error) {
 		lease.owner.active--
 		lease.owner.closeDoneIfDrainedLocked()
 		lease.owner.mu.Unlock()
+		completed = true
 		return nil
 	}
 	lease.mu.Unlock()
+	completed = true
 	return result
 }
