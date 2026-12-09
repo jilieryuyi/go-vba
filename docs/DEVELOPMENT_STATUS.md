@@ -19637,3 +19637,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - A later `Close` retries only the retained first Lease, then disposes the class instance and closes the context.
 - Commits: `38dce32` (test), `03f7018` (capture re-entrant Close), `b4b8006` (fixture cleanup).
 - Validation pending. Do not claim gofmt, focused tests, full tests, race, vet, or Windows Automation passed until a runner with readable diagnostics is available.
+
+
+## 2026-12-09 — Class Host alias Lease negotiation regression
+
+- Added `internal/interpreter/class_host_alias_lease_negotiation_test.go` with `TestClassHostAliasedByRefNegotiatesOneLeaseFromLaterWrapper`.
+- Two distinct wrappers declare the same stable Host storage identity. The first wrapper implements ordinary ByRef access only; the second wrapper supplies the optional `ArgumentReferenceLease` capability.
+- The test asserts capability negotiation selects the later lease-capable alias, acquires and releases exactly one Lease, and leaves no outstanding lease. The two VBA ByRef aliases still share one snapshot/staged value/publication, and both returned argument values are the same final value.
+- Commits: `f8cd73c` (test), `4ae293b` (initial import correction attempt), `85dc1c4` (import fix).
+- Validation remains pending. The preceding Actions run `48305405483` failed, but GitHub exposes neither job steps nor downloadable log blobs (404 BlobNotFound); this does not identify a source failure. The latest test commit has not yet returned a workflow run from the commit-runs endpoint.
