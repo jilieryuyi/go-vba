@@ -3,7 +3,7 @@
 - Added a dedicated mutex around the `EvaluationContext` class-instance registry. Registration, unregistration, snapshots, counts, and final clearing now use the same synchronization boundary.
 - Context teardown and recovery-stat collection operate on detached snapshots and never hold the registry lock while invoking `Class_Terminate` or releasing owned resources.
 - Added a concurrent register/snapshot/unregister regression test. This specifically protects concurrent release roots, which can complete disposal and unregister different class instances at the same time.
-- Commits: `e778cf05`, `655a4c92`, `5930aa8c`, `c83c9194`.
+- Commits: `e778cf05`, `655a4c92`, `5930aa8c`, `c83c9194`, `c124921d`.
 - CI verification pending; this change is not yet claimed as race-detector clean.
 
 ## 2026-12-09 — Cross-layer Environment/Variable clone cleanup validation
