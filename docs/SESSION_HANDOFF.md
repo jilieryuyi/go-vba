@@ -3855,3 +3855,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added `host_argument_transaction_lifecycle_test.go` with returned hostile-error and panicking-Stringer cases for all three terminal methods.
 - Source commits: `f4ff2b31e70560f921f9a7007651138317295cc9`, `64b7e6b590fb57299f7ea7c7a83c63bc3066bcc6`; test commits: `bc9dc3c5296c75361ff55aa682fdb290fb2cda40`, `ce5b401f104c189b998c66819b45e41ad4f93911`.
 - No local test execution is claimed. Next: inspect transaction Begin and data-path callbacks for the same hostile error/panic behavior, while preserving transaction state semantics.
+
+## P33 — transaction Begin and data-path callback isolation (2026-12-09)
+
+- Shared the generic safe callback boundary across coordinator Begin/BeginOperation and transaction Read/Stage/ReadArray/StageArray.
+- The wrapper converts Host callback panics to safe errors and snapshots Host error text without discarding the original error cause.
+- Partial Begin remains special: a non-nil transaction returned with an error is preserved as an adapted handle, allowing the interpreter to perform its documented one-time Close cleanup; Rollback is not introduced.
+- Added `host_argument_transaction_data_path_test.go` for Begin panic and hostile returned error, partial-handle retention, and scalar/array callback error and panic paths.
+- Source commit: `834d4106b289c6a30639f4bc0d1719a212f88f8d`; test commit: `fee00d27b7b381991a489e492c5463e23878aecd`.
+- CI runs `48281800177` and `48281961808` failed before exposing steps/logs; the cause remains unknown. No local test execution is claimed.
+- Next: audit transaction status lookup, descriptor Identity/Handle callbacks, and non-transaction versioned Host reference callbacks for the same error/panic boundary; then inspect state-machine cleanup and recovery handoff.
