@@ -270,6 +270,20 @@ func TestThreeNodeCycleRetainsMultipleFailedCleanupNodesForRetry(t *testing.T) {
 	if err := ctx.ReleaseObject(values[0]); err == nil {
 		t.Fatal("cycle disposal succeeded despite injected failures in multiple nodes")
 	}
+	registered := make(map[*classInstance]bool, len(ctx.classInstances))
+	for _, instance := range ctx.classInstances {
+		if instance != nil {
+			registered[instance] = true
+		}
+	}
+	for i, instance := range instances {
+		if instance.isDisposed() && registered[instance] {
+			t.Errorf("disposed node %d remained in the context registry", i)
+		}
+		if !instance.isDisposed() && !registered[instance] {
+			t.Errorf("node %d with pending cleanup was lost from the context registry", i)
+		}
+	}
 	for i, instance := range instances {
 		if got := terminate[i].Load(); got != 1 {
 			t.Errorf("node %d Class_Terminate calls after initial unwind = %d, want 1", i, got)
@@ -302,6 +316,9 @@ func TestThreeNodeCycleRetainsMultipleFailedCleanupNodesForRetry(t *testing.T) {
 		if got := states[i].closes.Load(); got < 2 {
 			t.Errorf("node %d resource close attempts = %d, want at least 2", i, got)
 		}
+	}
+	if got := len(ctx.classInstances); got != 0 {
+		t.Fatalf("context registry retained %d class instances after successful retries, want 0", got)
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close EvaluationContext after cycle retries: %v", err)
