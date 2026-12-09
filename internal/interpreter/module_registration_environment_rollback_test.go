@@ -1,7 +1,6 @@
 package interpreter
 
 import (
-	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -54,4 +53,3 @@ func TestRegisterModuleFailureClosesStagedEnvironment(t *testing.T) {
 	}
 }
 
-var _ sync.Locker
