@@ -499,6 +499,34 @@ func (c *EvaluationContext) cleanupPhaseBlockers(phase cleanupPhase) []cleanupPh
 	return blockers
 }
 
+// cleanupPhaseStatus is a read-only snapshot of one teardown boundary.
+type cleanupPhaseStatus struct {
+	Phase    cleanupPhase
+	Blocked  bool
+	Blockers []cleanupPhaseBlocker
+}
+
+// cleanupPhaseStatuses reports every teardown boundary in execution order.
+// Each entry owns its blocker slice, so callers may safely retain the snapshot.
+func (c *EvaluationContext) cleanupPhaseStatuses() []cleanupPhaseStatus {
+	phases := [...]cleanupPhase{
+		cleanupPhaseClassTermination,
+		cleanupPhaseCloneRollback,
+		cleanupPhaseVariant,
+		cleanupPhaseProcedureFrame,
+		cleanupPhasePersistentLValue,
+		cleanupPhaseEnvironment,
+	}
+	statuses := make([]cleanupPhaseStatus, 0, len(phases))
+	for _, phase := range phases {
+		blockers := c.cleanupPhaseBlockers(phase)
+		statuses = append(statuses, cleanupPhaseStatus{
+			Phase: phase, Blocked: len(blockers) != 0, Blockers: blockers,
+		})
+	}
+	return statuses
+}
+
 func (c *EvaluationContext) cleanupPhaseBlocked(phase cleanupPhase) bool {
 	return len(c.cleanupPhaseBlockers(phase)) > 0
 }
