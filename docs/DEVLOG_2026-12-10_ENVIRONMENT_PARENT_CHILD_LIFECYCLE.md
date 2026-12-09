@@ -86,3 +86,10 @@ Regression assertions were added in commits `30ff6eb757e36bbe1db1fafa8efb8ee83f7
 - repeated Retry remains idempotent.
 
 Local Go tests were not run.
+
+
+## Interpreter diagnostics for detached Runtime clone cleanup
+
+Commit `eb9d7775252431db36892885b7b148721cd0cb31` extends `CleanupDiagnostics` with aggregate retained clone-cleanup status: handle count, pending acquired-reference count, retrying handle count, and completed handle count. The snapshot is derived from the retained-handle deduplication set, not only the live queue, because teardown detaches queue batches while invoking Host callbacks.
+
+Regression commit `3e260483b4cbdbb9daa0686e86866189fbb60a62` checks diagnostics from inside the Release callback while the context queue is detached. It asserts that the handle and in-flight reference remain visible, and that the diagnostics return to zero after successful teardown. Local Go tests were not run.
