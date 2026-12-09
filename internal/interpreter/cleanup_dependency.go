@@ -10,6 +10,7 @@ var (
 	ErrCleanupDependencyCompleted = errors.New("cleanup dependency is already completed")
 	ErrCleanupDependencyUnknown   = errors.New("cleanup dependency is not registered")
 	ErrCleanupDependencyOwner     = errors.New("cleanup dependency owner is required")
+	ErrCleanupDependencyIDExhausted = errors.New("cleanup dependency identifier space exhausted")
 )
 
 // CleanupDependencyRegistry tracks teardown prerequisites independently of
@@ -20,9 +21,10 @@ var (
 // operations are currently serialized. This permits callbacks and future host
 // adapters to hand off obligations without relying on slice length snapshots.
 type CleanupDependencyRegistry struct {
-	mu      sync.Mutex
-	nextID  uint64
-	pending map[uint64]*CleanupDependencyToken
+	mu        sync.Mutex
+	nextID    uint64
+	exhausted bool
+	pending   map[uint64]*CleanupDependencyToken
 }
 
 // CleanupDependencyToken is a stable handle for one cleanup obligation.
@@ -49,17 +51,20 @@ func (r *CleanupDependencyRegistry) Register(owner string) (*CleanupDependencyTo
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.exhausted {
+		return nil, ErrCleanupDependencyIDExhausted
+	}
 	if r.pending == nil {
 		r.pending = make(map[uint64]*CleanupDependencyToken)
 	}
+	// Never wrap the monotonic identifier. Once the maximum value has been
+	// issued, exhaustion is sticky so a later Register cannot reuse ID 1.
 	r.nextID++
-	if r.nextID == 0 {
-		// uint64 wraparound is practically unreachable, but never reuse an ID
-		// that could still identify a live obligation.
-		return nil, errors.New("cleanup dependency identifier space exhausted")
-	}
 	token := &CleanupDependencyToken{registry: r, id: r.nextID, owner: owner}
 	r.pending[token.id] = token
+	if r.nextID == ^uint64(0) {
+		r.exhausted = true
+	}
 	return token, nil
 }
 
