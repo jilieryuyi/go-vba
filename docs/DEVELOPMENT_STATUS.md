@@ -19542,3 +19542,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: `5528cd11` (instance state), `de6a11f3` (binding protocol), `c52db3ae` (regression test).
 - CI run `48300942972` failed both Go 1.23 jobs; the job API again returned no steps/log URLs and log retrieval has not exposed a compiler or test diagnostic. No local Go test execution is available in this turn, so compilation and test status remain unverified.
 - Remaining work: make the reservation an explicit transaction state with a published candidate token and disposal cancellation, then address storage assignment ordering around concurrent disposal. The current change removes the global lock from adapter Subscribe calls but deliberately rejects same-field re-entry rather than queueing it.
+
+## 2026-12-09 — Serialize WithEvents publication against disposal
+
+- Closed the remaining gap between successful adapter subscription and binding publication. The final field assignment and generation/subscription publication now execute under the same `withEventsMu` gate used by `detachWithEvents`, with the established lock order `withEventsMu -> eventMu`.
+- If disposal closes the event gate first, the candidate subscriptions are rolled back and the field storage is not changed. If the binding acquires the commit gate first, assignment and publication complete before disposal can snapshot and detach the new subscriptions.
+- Adapter Subscribe/Unsubscribe callbacks remain outside this critical section. The previous source lease remains in place while assignment releases the field's prior reference.
+- Commit: `4b8fe950`.
+- Validation is pending; no local Go execution was available. This change has not yet been verified by focused tests, race tests, or CI.
+- Next: add a deterministic barrier-based regression for the two commit/disposal orderings, then inspect whether field assignment can invoke any re-entrant host callback while the commit gate is held. If it can, replace the mutex-held write with a dedicated commit-state protocol rather than weakening the disposal guarantee.
