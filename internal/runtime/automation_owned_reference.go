@@ -1127,43 +1127,17 @@ func (tx *AutomationOwnedReferenceTransaction) reserveCleanupOrderLocked(owners 
 
 func (tx *AutomationOwnedReferenceTransaction) closeOwners(owners []*AutomationOwnedValue) error {
 	if tx == nil { return nil }
-	if !tx.cleanupMu.TryLock() {
-		// Another cleanup pass is executing an external Release callback.
-		// Queue this later batch rather than running callbacks concurrently
-		// or blocking a callback that has re-entered the transaction.
-		tx.mu.Lock()
-		tx.reserveCleanupOrderLocked(owners)
-		tx.mergePendingLocked(owners)
-		tx.mu.Unlock()
-		return nil
-	}
-	defer tx.cleanupMu.Unlock()
-	// Idempotently reserve any owners supplied by legacy/internal callers.
-	// Main transfer paths reserve while still holding their source-state lock.
-	tx.reserveCleanupOrder(owners)
-
-	var result error
-	failed := make([]*AutomationOwnedValue, 0)
-	failedSet := make(map[*AutomationOwnedValue]struct{})
-	for i := len(owners)-1; i >= 0; i-- {
-		owner := owners[i]
-		if owner == nil { continue }
-		if err := owner.Close(); err != nil {
-			result = errors.Join(result, err)
-			failed = append(failed, owner)
-			failedSet[owner] = struct{}{}
-		}
-	}
+	// Owners transferred by Commit/Rollback must join any already-pending
+	// clone rollback scopes. Draining this shared queue preserves one LIFO
+	// acquisition order across both obligation classes. RetryCleanupStatus
+	// also provides the non-blocking re-entry behavior when another Release
+	// callback is already executing.
 	tx.mu.Lock()
-	for _, owner := range owners {
-		if owner == nil { continue }
-		if _, remainsPending := failedSet[owner]; !remainsPending {
-			delete(tx.pendingOrder, owner)
-		}
-	}
-	tx.mergePendingLocked(failed)
+	tx.reserveCleanupOrderLocked(owners)
+	tx.mergePendingLocked(owners)
 	tx.mu.Unlock()
-	return result
+	_, err := tx.RetryCleanupStatus()
+	return err
 }
 
 // Rollback releases staged replacements and snapshots without mutating cells.
