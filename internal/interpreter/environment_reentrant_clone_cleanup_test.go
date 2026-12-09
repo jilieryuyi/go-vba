@@ -154,3 +154,33 @@ func TestEvaluationContextRetainsRootForCallbackEnqueuedCloneRollback(t *testing
 			ctx.closed, len(root.pendingCloneCleanup), outerCalls, nestedCalls)
 	}
 }
+
+func TestEvaluationContextDeduplicatesRepeatedPendingCloneCleanupHandoff(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	releaseCalls := 0
+	lease := &reentrantCloneCleanupLease{close: func() error {
+		releaseCalls++
+		if releaseCalls == 1 {
+			return errors.New("initial clone rollback release failure")
+		}
+		return nil
+	}}
+	pending := pendingCloneCleanupForTest(t, lease)
+
+	ctx.retainPendingCloneCleanup(pending)
+	ctx.retainPendingCloneCleanup(pending)
+	if got := len(ctx.pendingCloneCleanup); got != 1 {
+		t.Fatalf("duplicate handoff queued %d handles, want exactly one", got)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback); got != 1 {
+		t.Fatalf("clone rollback dependency count=%d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close should retry the single retained handle: %v", err)
+	}
+	if releaseCalls != 2 || len(ctx.pendingCloneCleanup) != 0 || ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("final state: release calls=%d queued=%d dependencies=%d, want 2/0/0",
+			releaseCalls, len(ctx.pendingCloneCleanup), ctx.cleanupDependencies.Pending())
+	}
+}
