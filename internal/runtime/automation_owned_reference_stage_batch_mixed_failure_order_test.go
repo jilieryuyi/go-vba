@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -56,8 +57,8 @@ func TestAutomationOwnedReferenceStageBatchCloneFailureUsesUnifiedLIFOCleanup(t 
 	if !errors.Is(err, providerErr) {
 		t.Fatalf("StageBatch error %v does not preserve provider failure", err)
 	}
-	if !errors.Is(err, errors.New("injected partial clone Close failure")) && len(state.order) == 0 {
-		t.Fatalf("StageBatch error %v lost clone cleanup failure", err)
+	if !strings.Contains(err.Error(), "injected partial clone Close failure") {
+		t.Fatalf("StageBatch error %v does not preserve partial clone cleanup failure", err)
 	}
 
 	// The partial clone is acquired after the earlier successful candidate.
