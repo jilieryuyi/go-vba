@@ -449,6 +449,7 @@ type classInstance struct {
 	withEventsMu         sync.Mutex
 	eventClosed          bool
 	activeEventCallbacks int
+	activeInvocations    int
 	listeners            map[string]map[uint64]EventHandler
 	nextListener         uint64
 	withEventsUnsubs     map[string][]func()
@@ -1579,6 +1580,7 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 var ErrClassInstanceReleaseInProgress = errors.New("VBA class instance reference release is already in progress")
 var ErrClassInstanceDisposalInProgress = errors.New("VBA class instance disposal is already in progress")
 var ErrClassInstanceCallbacksInProgress = errors.New("VBA class instance has active event callbacks")
+var ErrClassInstanceInvocationsInProgress = errors.New("VBA class instance has active procedure invocations")
 var ErrClassInstanceCleanupPending = errors.New("VBA class instance cleanup remains pending")
 
 type classInstanceReferenceLease struct {
@@ -2988,8 +2990,36 @@ func bindOptionalClassProcedureArgument(caller *EvaluationContext, instance *cla
 	return bindOptionalProcedureArgument(caller, parameter)
 }
 
+func (o *classInstance) beginInvocation() error {
+	if o == nil {
+		return ErrObjectDisposed
+	}
+	o.referenceMu.Lock()
+	defer o.referenceMu.Unlock()
+	if (o.disposed || o.disposing || o.referenceDisposing) && !(o.terminating && o.isInternalCaller()) {
+		return ErrObjectDisposed
+	}
+	o.activeInvocations++
+	return nil
+}
+
+func (o *classInstance) endInvocation() {
+	if o == nil {
+		return
+	}
+	o.referenceMu.Lock()
+	if o.activeInvocations > 0 {
+		o.activeInvocations--
+	}
+	o.referenceMu.Unlock()
+}
+
 func (o *classInstance) invokeBound(procedure *ast.ProcedureDeclaration, arguments []procedureArgument) (result runtime.Variant, resultErr error) {
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, err
+	}
 	defer func() {
+		defer o.endInvocation()
 		resultErr = errors.Join(resultErr, o.cleanupTemporaryArgumentCells(arguments))
 	}()
 	ctx := o.context
@@ -3205,6 +3235,12 @@ func (o *classInstance) finishDispose() error {
 		return ErrClassInstanceDisposalInProgress
 	}
 	o.disposing = true
+	if o.activeInvocations != 0 {
+		active := o.activeInvocations
+		o.disposing = false
+		o.referenceMu.Unlock()
+		return fmt.Errorf("%w: %d invocation(s) still executing", ErrClassInstanceInvocationsInProgress, active)
+	}
 	o.referenceMu.Unlock()
 	defer func() {
 		o.endHostByRefRecoveryShutdown()
