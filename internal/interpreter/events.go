@@ -428,8 +428,12 @@ func (o *classInstance) detachWithEvents() error {
 	if o == nil {
 		return nil
 	}
+	// Serialize the state transition and detach the current subscription
+	// batch while holding withEventsMu, but never hold that mutex while invoking
+	// adapter-owned unsubscribe callbacks. An unsubscribe implementation may
+	// synchronously re-enter event teardown (or other class code); keeping the
+	// serialization lock across that callback would deadlock the reentrant path.
 	o.withEventsMu.Lock()
-	defer o.withEventsMu.Unlock()
 	o.eventMu.Lock()
 	alreadyClosed := o.eventClosed
 	o.eventClosed = true
@@ -441,6 +445,7 @@ func (o *classInstance) detachWithEvents() error {
 		}
 	}
 	o.eventMu.Unlock()
+	o.withEventsMu.Unlock()
 
 	var result error
 	failed := make(map[string][]func())
