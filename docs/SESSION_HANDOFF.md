@@ -1,3 +1,9 @@
+## 2026-12-10 — Class invocation panic frame audit
+
+- Strengthened `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` to assert that panic unwinding restores `currentStaticLocals`, `currentProcedureStatic`, `activeProjectFrame`, `callDepth`, `executeDepth`, and every caller `callStack` frame in addition to the previously checked Variables/procedure/options/module/object state.
+- This is a regression guard for the existing save/restore boundary; it does not claim that one EvaluationContext supports concurrent independent executions. The mutable interpreter frame remains context-scoped and needs explicit isolation before that guarantee can be made.
+- No local test execution was available in this GitHub-only workflow. Latest GitHub Actions rerun remains failed; logs/artifacts were not retrievable, so test status is unverified.
+
 ## 2026-12-10 — Active ancestry validation
 
 - Hardened `snapshotFor` to validate the selected leaf and every ancestor against the coordinator's active token set while holding the coordinator mutex. A stale token or partially unwound ancestry now yields no call stack instead of misleading diagnostics.
