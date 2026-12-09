@@ -54,8 +54,13 @@ type HostArgumentLease interface {
 // HostArgumentRecoveryLease optionally pins Host storage beyond one invocation
 // when a failed ByRef compensation must be retried later. The returned release
 // callback must be retry-safe: nil means fully released; a non-nil error means
-// the lease remains held and the same callback may be retried. This capability
-// is independent of HostArgumentLease, which ends when the invocation returns.
+// the lease remains held and the same callback may be retried. If acquisition
+// returns both a non-nil callback and an error, the callback transfers cleanup
+// responsibility for any partially acquired lease to GoVBA and will be retained
+// for recovery; adapters must make it safe to invoke. If acquisition panics,
+// the adapter must clean up any resource not represented by a returned callback.
+// This capability is independent of HostArgumentLease, which ends when the
+// invocation returns.
 type HostArgumentRecoveryLease interface {
 	AcquireArgumentRecoveryLease() (func() error, error)
 }
