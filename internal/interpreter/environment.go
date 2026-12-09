@@ -201,6 +201,13 @@ func publishStagedAliasGroup(cells []*variable, writer *variable, value runtime.
 // parameter cell. A cell whose assignValue initiated the write has already
 // advanced its revision; every other alias must advance its own revision when
 // its observable snapshot changes.
+func (v *variable) acquireContextOperationLease() (func(), error) {
+	if v == nil || v.proxyContext == nil {
+		return func() {}, nil
+	}
+	return v.proxyContext.beginOperation()
+}
+
 func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevision bool) error {
 	if v == nil {
 		return nil
@@ -208,6 +215,11 @@ func (v *variable) publishStagedAliasSnapshot(value runtime.Variant, advanceRevi
 	// Alias publication mutates a retained parameter cell even though it does
 	// not invoke the Host callback itself. Keep it behind the same Context
 	// lifetime boundary as ordinary reads and writes.
+	releaseContext, err := v.acquireContextOperationLease()
+	if err != nil {
+		return err
+	}
+	defer releaseContext()
 	if v.proxyContext != nil {
 		if err := v.proxyContext.ensureOpen(); err != nil {
 			return err
@@ -235,6 +247,11 @@ func (v *variable) currentDispatchSnapshot() (runtime.Variant, uint64, error) {
 	if v == nil {
 		return runtime.Variant{}, 0, ErrUnknownVariable
 	}
+	releaseContext, err := v.acquireContextOperationLease()
+	if err != nil {
+		return runtime.Variant{}, 0, err
+	}
+	defer releaseContext()
 	if v.proxyContext != nil {
 		if err := v.proxyContext.ensureOpen(); err != nil {
 			return runtime.Variant{}, 0, err
@@ -284,6 +301,11 @@ func (v *variable) currentValue() (runtime.Variant, error) {
 	if v == nil {
 		return runtime.Variant{}, ErrUnknownVariable
 	}
+	releaseContext, err := v.acquireContextOperationLease()
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	defer releaseContext()
 	releaseOwner, err := v.acquireOwnerLease()
 	if err != nil {
 		return runtime.Variant{}, err
@@ -410,6 +432,11 @@ func (v *variable) assignValue(value runtime.Variant, kind ast.AssignmentKind) e
 	if v == nil {
 		return ErrUnknownVariable
 	}
+	releaseContext, err := v.acquireContextOperationLease()
+	if err != nil {
+		return err
+	}
+	defer releaseContext()
 	releaseOwner, err := v.acquireOwnerLease()
 	if err != nil {
 		return err
