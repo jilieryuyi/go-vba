@@ -163,3 +163,27 @@ func TestDirectVariableCellAccessRequiresOwnerLifecycleLease(t *testing.T) {
 		t.Errorf("direct assignValue after owner Close = %v, want ErrEnvironmentClosed", err)
 	}
 }
+
+
+func TestStagedAliasPublicationDoesNotRaceVariableAccess(t *testing.T) {
+	cell := &variable{name: "staged", value: runtime.String("before")}
+	cell.accessMu.Lock()
+	if err := cell.publishStagedAliasSnapshot(runtime.String("during"), true); !errors.Is(err, ErrVariableBusy) {
+		t.Fatalf("publish while cell is busy = %v, want ErrVariableBusy", err)
+	}
+	cell.accessMu.Unlock()
+
+	if err := cell.publishStagedAliasSnapshot(runtime.String("after"), true); err != nil {
+		t.Fatalf("publish after cell becomes available: %v", err)
+	}
+	got, err := cell.currentValue()
+	if err != nil {
+		t.Fatalf("read published cell: %v", err)
+	}
+	if text, _ := got.Text(); text != "after" {
+		t.Fatalf("published value = %q, want after", text)
+	}
+	if revision, err := cell.currentDispatchRevision(); err != nil || revision != 1 {
+		t.Fatalf("published revision = %d, err=%v; want 1", revision, err)
+	}
+}
