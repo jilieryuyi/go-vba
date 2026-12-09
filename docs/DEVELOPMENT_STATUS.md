@@ -19953,3 +19953,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Parent initialization constructs Child, Child initialization constructs Grandchild, and the later Host factory queues a real Host ByRef compensation on that registered Grandchild before panicking. Constructor rollback must retain all three instances when the nested compensation blocks teardown.
 - The compensation reference fails its first two writes, then succeeds. Assertions cover the retained three-instance graph, one-shot Child/Grandchild termination trace (`CG`), preserved constructor/Host panic diagnostics, compensation retry count/value, successful Context.Close, and no lifecycle callback replay.
 - No production code changed. Not run locally; CI must provide actionable logs before this regression is considered verified.
+
+
+### CI — three-level constructor rollback / Grandchild ByRef recovery
+
+- Push run 48322724638 for code commit ff9d1a48 initially reported both Go 1.23 jobs failed, with steps=null, logs_url=null, and no artifacts. A failed-job rerun request was accepted; the run has returned to queued state for the new attempt.
+- No actionable compiler/test output is available yet. The regression remains unverified; do not mark it passing until a readable run or local Go execution is available.
+- Checklist delivery ratio after this batch: 2290/3640 (62.91%). This measures checked plan items only, not VBA compatibility.
