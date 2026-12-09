@@ -80,9 +80,9 @@ func TestContextCloseRetainsClassWhileWithEventsBindingPreparationIsActive(t *te
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("retry Context.Close after binding preparation drains: %v", err)
 	}
-	if !ctx.closed || ctx.classInstanceCount() != 0 || !instance.isDisposed() {
-		t.Fatalf("final context/class state: contextClosed=%v registered=%d disposed=%v, want true/0/true",
-			ctx.closed, ctx.classInstanceCount(), instance.isDisposed())
+	if !ctx.closed || !ctx.closedState.Load() || ctx.classInstanceCount() != 0 || !instance.isDisposed() {
+		t.Fatalf("final context/class state: contextClosed=%v atomicClosed=%v registered=%d disposed=%v, want true/true/0/true",
+			ctx.closed, ctx.closedState.Load(), ctx.classInstanceCount(), instance.isDisposed())
 	}
 	if terminateCalls != 1 {
 		t.Fatalf("Class_Terminate calls after final Context.Close = %d, want 1", terminateCalls)
