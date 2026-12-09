@@ -19263,3 +19263,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added root-package regressions for a panic value with a panicking `String()` and for preserving ordinary panic text.
 - Source commit: `02afb89e4ca523ac8281ac83e592000cd8785fbd`; test commit: `f7222df0fd25a95a31f225ac678435c3ed07bd49`.
 - Validation remains pending until GitHub Actions provides actionable runner logs; no local test execution is claimed.
+
+## 2026-12-09 continuation — hostile descriptor errors
+
+- A follow-up audit found that a descriptor callback could return an error whose `Error()` method panics. The adapter cached that error directly, allowing later diagnostic formatting to escape the callback boundary.
+- Added `publicHostCallbackError`, which snapshots a safe diagnostic string and preserves the original error through `Unwrap()`; added `safePublicHostErrorMessage` with a stable fallback for hostile formatters.
+- Descriptor callback errors now pass through this wrapper before being cached. This keeps `errors.Is/As` traversal available while making ordinary `Error()` display safe.
+- Added regressions for a panicking error formatter and sentinel preservation through the wrapper.
+- Source commit: `01de431cb45ee24278adb94f4caacd6fb4511503`; test commit: `c258bae8151aafeec237a9957a8f2d263c6f4f97`.
+- GitHub Actions run `48280665433` failed in both Go 1.23 Test and Windows native Automation jobs; job metadata and logs are unavailable (steps/logs null; log download reports BlobNotFound). No test pass is claimed.
