@@ -51,7 +51,7 @@ A second regression batch extends the handoff scenario to callbacks that do not 
 - The Environment object's original Close callback must not be replayed while the earlier Host lease phase is still blocked.
 - After the Host lease retry succeeds, Environment cleanup retries the original object callback and completes.
 
-The expected convergence is three Close passes with independent attempt counts: Environment callback 1/1/2 and Host lease 0/1/2. This proves that the handoff does not erase the source callback's failure state, and that panic recovery does not discard the newly registered obligation.
+The expected convergence is three Close passes with independent attempt counts: Environment callback 1/2 and Host lease 0/1/2. This proves that the handoff does not erase the source callback's failure state, and that panic recovery does not discard the newly registered obligation.
 
 Test added in `internal/interpreter/context_close_environment_handoff_test.go`:
 `TestEvaluationContextCloseRetainsEnvironmentFailureAndHostLeaseIndependently`.
