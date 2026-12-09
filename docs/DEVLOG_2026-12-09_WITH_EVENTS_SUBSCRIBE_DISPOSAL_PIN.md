@@ -52,6 +52,16 @@ Expand the lifecycle matrix around `Context.Close`, concurrent/reentrant disposa
 
 Do not change production locking unless a regression demonstrates a concrete failure. Adapter Subscribe/Unsubscribe callbacks must remain outside `withEventsMu` and `eventMu`.
 
+## Reentrant detach after an earlier field fails
+
+Added `TestDetachWithEventsRetainsEarlierFailureAcrossLaterFieldReentrancy` in commit `9fc2dfcb`.
+
+The test relies on deterministic field ordering: the first field's unsubscribe fails once; the later field's unsubscribe then re-enters `detachWithEvents` while the first failure is still local to the active pass and has not yet been republished to the instance registry. The outer pass must publish that failure before honoring the coalesced retry request. The retry must invoke the failed callback exactly once more, must not repeat the later field's successful callback, and must leave no retained obligations or active/retry flags.
+
+This is a focused regression for the ownership-transfer window between adapter callbacks and failed-obligation publication. It does not require a production locking change: the existing detach pass keeps adapter calls outside the lifecycle locks and republishes failures before starting the requested retry.
+
+Validation remains pending: the test has been added to the repository, but no Go test, race, vet, or CI success is claimed in this handoff.
+
 ## Architecture
 
 GoVBA remains a standalone VBA language runtime/interpreter. Office object-model integration remains behind Host Adapters and will later connect to the user's existing Go Office kernel.
