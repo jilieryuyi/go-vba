@@ -108,7 +108,7 @@ func TestEvaluationContextCloseModuleVariableHandoffRetainsRootAcrossLeaseRetry(
 	}
 
 	firstErr := ctx.Close()
-	if firstErr == nil || !stringsContains(firstErr.Error(), "cleanup obligations were registered during context teardown") {
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup obligations were registered during context teardown") {
 		t.Fatalf("first Close error = %v, want retained teardown after module callback handoff", firstErr)
 	}
 	if state.closeCalls != 1 || state.handoffCalls != 1 || state.leaseAttempts != 0 {
