@@ -1,3 +1,13 @@
+## 2026-12-09 — Shared Host lease acquisition ownership
+
+- [x] Centralize Host lease acquisition cleanup ownership at EvaluationContext.
+- [x] Route Host Procedure and Class Member acquisition through the shared helper.
+- [x] Preserve each invocation path's separate staging, array metadata, write-back, rollback, and release-error handling.
+- [x] Assert Class Member acquisition panic cleanup event order and no Host mutation after abort.
+- [ ] Obtain actionable CI logs or a working local Go 1.23 environment; latest workflow jobs expose no step/log data.
+- [ ] Add shared-helper regression coverage for ordinary acquisition error with partial cleanup failure.
+- [ ] Next refactor: compare and consolidate post-acquisition release/cleanup error reporting without weakening Class Member failure atomicity.
+
 ## 2026-12-09 — Class-member lease acquisition panic cleanup
 
 - [x] Add a class invocation regression for panic during a later lease acquisition.
