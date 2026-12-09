@@ -67,6 +67,10 @@ func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidat
 	if err := tx.Rollback(); err != nil {
 		t.Fatalf("Rollback while Stage clone is in flight: %v", err)
 	}
+	state, cleanupComplete := tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || cleanupComplete {
+		t.Fatalf("lifecycle while Stage remains in flight = (%s, %v), want (rolled_back, false)", state, cleanupComplete)
+	}
 	gate.mu.Lock()
 	releasesAfterRollback := gate.releases
 	gate.mu.Unlock()
@@ -89,6 +93,10 @@ func TestAutomationOwnedReferenceRollbackRejectsInFlightStageAndReleasesCandidat
 	tx.mu.Unlock()
 	if pending != 0 || staged != 0 || snapshots != 0 {
 		t.Fatalf("transaction state after race = pending:%d staged:%d snapshots:%d, want all zero", pending, staged, snapshots)
+	}
+	state, cleanupComplete = tx.LifecycleStatus()
+	if state != AutomationOwnedReferenceTransactionRolledBack || !cleanupComplete {
+		t.Fatalf("lifecycle after in-flight Stage drains = (%s, %v), want (rolled_back, true)", state, cleanupComplete)
 	}
 	if err := cell.Close(); err != nil { t.Fatal(err) }
 }
