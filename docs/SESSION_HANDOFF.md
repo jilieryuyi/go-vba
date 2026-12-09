@@ -4112,3 +4112,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `d51fc0c`, `42ee39f`.
 - CI run `48306610716` completed in ~3 seconds with both jobs failed, no job steps, no logs, and no artifacts. Treat CI as infrastructure/runner unavailable until actionable diagnostics appear; do not infer source test failure.
 - Next: add the negative cross-capability test for mismatched Host transaction identities and assert rejection happens before lease acquisition or versioned reads. Then exercise the same split-capability contract in ordinary Host Procedure path and add conflict/compensation interaction coverage.
+
+
+## 2026-12-09 — Split Class Host capability mismatch negative test
+
+- Added `TestClassHostArraySplitCapabilitiesRejectDifferentTransactionDomainsBeforeAccess` in `internal/interpreter/class_host_array_cross_capability_alias_test.go`.
+- Same ByRef and array-storage identity is deliberately insufficient: Lease and Versioned Array providers with different Host transaction identities must be rejected before any Host access or lease acquisition.
+- Commit: `a1f556f`.
+- Next: check latest CI diagnostics (recent runs complete in ~3 seconds with empty steps/no artifacts); run local Go formatting and focused tests if a Go toolchain becomes available, then port the positive and negative cross-capability tests to ordinary Host Procedure entry path.
