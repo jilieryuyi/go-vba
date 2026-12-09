@@ -18976,3 +18976,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added `errors.As` coverage for a typed cleanup error and retained `errors.Is` checks for the other ordinary causes and `ErrClassInitializeFailed`.
 - All resources must still be visited and retried during context teardown.
 - Commits: `aa7330a6`, `dfc3a03f`, `e6177a73`. CI run not yet available; execution unverified.
+
+
+## 2026-12-09 — Reentrant Static cleanup registration
+
+- Added a class-instance regression for a Host Release callback that registers another Static Environment during disposal.
+- Fixed a real success-reporting bug: `finishDisposeUnderGuard` previously could leave a newly registered Static scope pending while returning nil. It now returns `ErrClassInstanceCleanupPending` whenever the instance still owns cleanup obligations after a pass.
+- Commits: `e312e458` (test), `7d9cfd17` (runtime fix).
+- Local tests and CI remain unverified.
