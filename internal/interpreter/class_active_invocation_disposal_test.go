@@ -65,3 +65,64 @@ func TestClassTerminateCanEnterInvocationDuringDisposal(t *testing.T) {
 	}
 	instance.endInvocation()
 }
+
+
+func TestExternalFieldAccessCannotBorrowClassTerminateInvocationPermit(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{
+		Name: "FieldAccessTerminationAdmission",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{
+				{Name: "Value", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "Items", Type: &ast.TypeReference{Name: "Long"}, IsArray: true},
+			}},
+		},
+	}
+	if err := ctx.RegisterClassModule(classModule); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New FieldAccessTerminationAdmission"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := object.(*classInstance)
+
+	// Model a call made from the instance's own termination callback. The
+	// internal-caller exception lets ensureAlive pass, but it must not grant a
+	// general-purpose invocation lease to host member accessors.
+	ctx.currentObject = runtime.ObjectValue(instance)
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.terminating = true
+	instance.referenceMu.Unlock()
+
+	if _, err := instance.ReadMember("Value"); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("ReadMember during Class_Terminate = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.LetMember("Value", runtime.Long(1)); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("LetMember during Class_Terminate = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.SetMember("Value", runtime.Long(1)); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("SetMember during Class_Terminate = %v, want ErrObjectDisposed", err)
+	}
+	if _, err := instance.readArrayField("Items", []int64{0}); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("readArrayField during Class_Terminate = %v, want ErrObjectDisposed", err)
+	}
+	if err := instance.writeArrayField("Items", []int64{0}, runtime.Long(1), ast.LetAssignment); !errors.Is(err, ErrObjectDisposed) {
+		t.Fatalf("writeArrayField during Class_Terminate = %v, want ErrObjectDisposed", err)
+	}
+
+	instance.referenceMu.Lock()
+	instance.disposing = false
+	instance.terminating = false
+	instance.referenceMu.Unlock()
+	ctx.currentObject = runtime.Variant{}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release field-access probe: %v", err)
+	}
+}
