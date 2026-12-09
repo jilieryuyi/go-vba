@@ -336,3 +336,100 @@ func TestCloneOwnedObjectReferencesRetainPanicPreservesRollbackCleanup(t *testin
 		t.Fatalf("Release calls after retry = %d, want 2", lease.calls)
 	}
 }
+
+
+func TestCloneOwnedObjectReferencesNestedUDTRetainPanicPreservesRollback(t *testing.T) {
+	leases := []*panicRetryCleanupLease{{}, {}}
+	nested := UserDefinedValueWithIdentity("NestedRecord", "test:NestedRecord", map[string]Variant{
+		"Object": ObjectValue(&panicRetryCleanupOwner{lease: leases[1]}),
+		"Trigger": ObjectValue(&panicRetainCleanupOwner{}),
+	})
+	value := UserDefinedValueWithIdentity("OuterRecord", "test:OuterRecord", map[string]Variant{
+		"A": ObjectValue(&panicRetryCleanupOwner{lease: leases[0]}),
+		"B": Array([]Variant{nested}),
+	})
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = CloneOwnedObjectReferences(value)
+	}()
+	if recovered == nil {
+		t.Fatal("nested UDT RetainObjectReference panic was not propagated")
+	}
+	panicErr, ok := recovered.(error)
+	if !ok {
+		t.Fatalf("panic value = %T (%v), want error with rollback diagnostics", recovered, recovered)
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(panicErr, &pending) || pending == nil {
+		t.Fatalf("panic error = %v, want pending cleanup", panicErr)
+	}
+	if count, retrying, complete := pending.Status(); count != 2 || retrying || complete {
+		t.Fatalf("nested pending Status = (%d,%t,%t), want (2,false,false)", count, retrying, complete)
+	}
+	if leases[0].calls != 1 || leases[1].calls != 1 {
+		t.Fatalf("rollback calls = (%d,%d), want (1,1)", leases[0].calls, leases[1].calls)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("nested rollback Retry: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("nested completed Status = (%d,%t,%t), want (0,false,true)", count, retrying, complete)
+	}
+	if leases[0].calls != 2 || leases[1].calls != 2 {
+		t.Fatalf("final Release calls = (%d,%d), want (2,2)", leases[0].calls, leases[1].calls)
+	}
+}
+
+type panicAutomationCloneObject struct {
+	calls int
+}
+
+func (*panicAutomationCloneObject) Close() error { return nil }
+
+func (o *panicAutomationCloneObject) CloneAutomationObjectReference() (Object, error) {
+	o.calls++
+	panic("injected CloneAutomationObjectReference panic")
+}
+
+func TestCloneOwnedObjectReferencesAutomationClonePanicRollsBackEarlierLeases(t *testing.T) {
+	lease := &panicRetryCleanupLease{}
+	automation := &panicAutomationCloneObject{}
+	value := Array([]Variant{
+		ObjectValue(&panicRetryCleanupOwner{lease: lease}),
+		ObjectValue(automation),
+	})
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		_, _ = CloneOwnedObjectReferences(value)
+	}()
+	if recovered == nil {
+		t.Fatal("CloneAutomationObjectReference panic was not propagated")
+	}
+	if lease.calls != 1 {
+		t.Fatalf("earlier lease rollback calls = %d, want 1 failed attempt", lease.calls)
+	}
+	if automation.calls != 1 {
+		t.Fatalf("Automation clone calls = %d, want 1", automation.calls)
+	}
+	panicErr, ok := recovered.(error)
+	if !ok {
+		t.Fatalf("panic value = %T (%v), want error carrying rollback diagnostics", recovered, recovered)
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(panicErr, &pending) || pending == nil {
+		t.Fatalf("panic error = %v, want pending cleanup from earlier lease", panicErr)
+	}
+	if count, retrying, complete := pending.Status(); count != 1 || retrying || complete {
+		t.Fatalf("Automation panic pending Status = (%d,%t,%t), want (1,false,false)", count, retrying, complete)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("Automation panic rollback Retry: %v", err)
+	}
+	if lease.calls != 2 {
+		t.Fatalf("earlier lease final Release calls = %d, want 2", lease.calls)
+	}
+}
