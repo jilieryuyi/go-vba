@@ -1,7 +1,10 @@
 package interpreter
 
 import (
+	"reflect"
 	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
 
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -168,5 +171,35 @@ func TestCleanupDiagnosticsInventoriesLexicalParentChain(t *testing.T) {
 	}
 	if rootSlot.AliasCount != 2 {
 		t.Fatalf("project root alias count = %d, want 2: %+v", rootSlot.AliasCount, rootSlot)
+	}
+}
+
+func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	sub := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.SubProcedure}
+	get := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyGetProcedure}
+	let := &ast.ProcedureDeclaration{Name: "Value", Kind: ast.PropertyLetProcedure}
+	ctx.staticLocals[let] = NewEnvironment()
+	ctx.staticLocals[nil] = NewEnvironment()
+	ctx.staticLocals[sub] = NewEnvironment()
+	ctx.staticLocals[get] = NewEnvironment()
+
+	var previous []CleanupEnvironmentDiagnostic
+	for attempt := 0; attempt < 20; attempt++ {
+		var current []CleanupEnvironmentDiagnostic
+		for _, item := range ctx.CleanupDiagnostics().Environments {
+			if item.Scope == "context-static" {
+				current = append(current, item)
+			}
+		}
+		if attempt > 0 && !reflect.DeepEqual(current, previous) {
+			t.Fatalf("context Static diagnostics changed order between snapshots:
+first=%+v
+next=%+v", previous, current)
+		}
+		previous = current
+	}
+	if len(previous) != 4 || previous[0].Name != "<procedure>" {
+		t.Fatalf("context Static diagnostics = %+v, want nil procedure first and three Value slots", previous)
 	}
 }
