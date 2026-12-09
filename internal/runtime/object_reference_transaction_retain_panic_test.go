@@ -20,9 +20,13 @@ func (l *retainPanicRollbackLease) Close() error {
 type retainPanicRollbackOwner struct {
 	lease ObjectReferenceLease
 	panicValue any
+	panicNil   bool
 }
 
 func (o *retainPanicRollbackOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	if o.panicNil {
+		panic(nil)
+	}
 	if o.panicValue != nil {
 		panic(o.panicValue)
 	}
@@ -73,5 +77,51 @@ func TestCloneOwnedObjectReferencesPreservesRetainPanicAndRollbackCleanup(t *tes
 	}
 	if lease.calls != 2 {
 		t.Fatalf("Release calls after idempotent retry = %d, want 2", lease.calls)
+	}
+}
+
+
+func TestCloneOwnedObjectReferencesRollsBackAfterRetainPanicNil(t *testing.T) {
+	lease := &retainPanicRollbackLease{}
+	source := Array([]Variant{
+		ObjectValue(&retainPanicRollbackOwner{lease: lease}),
+		ObjectValue(&retainPanicRollbackOwner{panicNil: true}),
+	})
+
+	var recoveredValue any
+	didPanic := false
+	func() {
+		completed := false
+		defer func() {
+			if !completed {
+				didPanic = true
+				recoveredValue = recover()
+			}
+		}()
+		_, _ = CloneOwnedObjectReferences(source)
+		completed = true
+	}()
+	if !didPanic {
+		t.Fatal("CloneOwnedObjectReferences did not propagate panic(nil)")
+	}
+	if recoveredValue == nil {
+		t.Fatal("panic(nil) plus rollback failure did not preserve pending cleanup error")
+	}
+	recoveredErr, ok := recoveredValue.(error)
+	if !ok {
+		t.Fatalf("recovered panic = %T (%v), want error exposing rollback cleanup", recoveredValue, recoveredValue)
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(recoveredErr, &pending) {
+		t.Fatalf("recovered panic %v does not expose pending rollback cleanup", recoveredErr)
+	}
+	if lease.calls != 1 {
+		t.Fatalf("rollback Release calls after panic(nil) = %d, want 1", lease.calls)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry rollback cleanup after panic(nil): %v", err)
+	}
+	if lease.calls != 2 {
+		t.Fatalf("Release calls after retry = %d, want 2", lease.calls)
 	}
 }
