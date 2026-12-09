@@ -19126,3 +19126,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Regression commit: fc499fee0fa61ee5252c05b4a85520dedf5941fb.
 - Devlog commit: 689c2d202069b92c7237bd207a0a9271d9b224c7.
 - Validation remains pending; current Actions failures occur before runner allocation and do not execute Go tests.
+
+
+## 2026-12-09 continuation — active procedure invocation disposal barrier
+
+- Added an instance-scoped active procedure invocation lease, protected by `referenceMu`, and bracketed `invokeBound` including temporary ByRef argument cleanup.
+- Explicit `dispose` and reference-release `finishDispose` now reject teardown while invocations remain active, returning retryable `ErrClassInstanceInvocationsInProgress` instead of releasing fields under executing VBA code.
+- Preserved the internal `Class_Terminate` invocation exception during teardown.
+- Added regression tests for nested active invocation counts, retry after all invocations exit, and the Class_Terminate path.
+- Implementation commits: 73fe6ad59542b83332c486c9a3c6a357f2455c8d, 04918e88f84e009d3aded21f856899f30d4d2bae, and 943176de5fc7edc0459e448124090bf20e974c77.
+- Test commits: 253b6dc358bbcc02e21eaac630116070d003e17c and 1dec001a7961cc00d342f0217f6679b706b44480.
+- Devlog commit: 2f9064e090a6b4fb3443b2abb083dfe91729d417.
+- Validation remains pending because GitHub Actions fails before runner allocation; no Go test or race-detector pass is claimed.
