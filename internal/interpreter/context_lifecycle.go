@@ -545,8 +545,10 @@ func (c *EvaluationContext) Close() error {
 		}
 		if token := c.cloneCleanupTokens[cleanup]; token != nil {
 			token.Complete()
-			delete(c.cloneCleanupTokens, cleanup)
 		}
+		// Delete the deduplication marker even when dependency registration
+		// failed and the retained handle has a nil token.
+		delete(c.cloneCleanupTokens, cleanup)
 		return nil
 	})
 	c.pendingCloneCleanup = prependContextCleanupRetries(remainingClones, c.pendingCloneCleanup)
