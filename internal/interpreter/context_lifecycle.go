@@ -828,7 +828,7 @@ func (c *EvaluationContext) Close() error {
 		seen[environment] = struct{}{}
 		if err := c.closeTrackedEnvironment(environment); err != nil {
 			failedEnvironments[environment] = err
-			blockEnvironmentAncestors(environment, "pending Static Environment")
+			blockEnvironmentAncestors(environment, label)
 			return fmt.Errorf("%s: %w", label, err)
 		}
 		return nil
@@ -845,13 +845,13 @@ func (c *EvaluationContext) Close() error {
 			if environment != nil {
 				// The registry contains only entries not removed by a successful
 				// reset; therefore every non-nil entry is still pending.
-				blockEnvironmentAncestors(environment, "procedure Static locals")
+				blockEnvironmentAncestors(environment, "module "+module.module.Name+" Static locals")
 			}
 		}
 	}
 	for _, environment := range c.staticLocals {
 		if environment != nil {
-			blockEnvironmentAncestors(environment)
+			blockEnvironmentAncestors(environment, "procedure Static locals")
 		}
 	}
 
@@ -922,7 +922,7 @@ func (c *EvaluationContext) Close() error {
 			}
 		}
 		for _, environment := range c.staticLocals {
-			blockEnvironmentAncestors(environment)
+			blockEnvironmentAncestors(environment, "procedure Static locals")
 		}
 		blockEnvironmentAncestors(c.Variables, "current variables")
 	}
