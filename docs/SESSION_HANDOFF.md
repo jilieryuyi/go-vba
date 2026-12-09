@@ -4749,3 +4749,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `1c3aa122`, `48c7ca85`, `56c47967`, `994b3b62`, `8fee8b44`, `3bb7736f`, `04d5c4a9`, `2d4d2afc`, `d429d008`; devlog: `8f02c12d`.
 - No local Go test/race/vet/gofmt result is claimed. Changes await a successful CI runner.
 - Next: audit the race where Environment closes Owner Token admission while a Host retain callback is in flight, and trace pending cleanup handoff into Environment/Context teardown.
+
+
+## 2026-12-10 — owner-token in-flight retain reservations
+
+- Closed the race where `CloseAdmission` could observe zero active leases and close `Done` while a Host retain callback was still in flight. Runtime now reserves an in-flight acquisition before invoking token-aware or legacy Host retain code.
+- `CloseAdmission` includes active leases plus in-flight reservations in its outstanding count; `Done` waits for both. If Host returns a lease after admission closes, Runtime converts the reservation to a tracked lease and returns `ErrObjectReferenceOwnerClosed`; the clone transaction rolls it back through the tracked lease. Thus failed rollback remains visible to the token.
+- Empty/error and panic callback paths cancel the reservation. This keeps the existing policy that acquisitions completing after admission closes are rejected rather than published into a closing Environment.
+- Added/updated tests: `TestCloneOwnedObjectReferencesForRollsBackLeaseWhenAdmissionClosesDuringRetain` and `TestOwnerTokenWaitsForInFlightRetainAcrossAdmissionClose`.
+- Commits: `df1ee561`, `a251da2e`, `494c2be3`, `68c7d738`, `500c9db0`, `d6522be4`, `e56b9724`, `bb4fb1be`, `f8ac1503`, `0c92fb15`; devlog: `33668a65`.
+- No local Go test/race/vet/gofmt result is claimed.
+- Next: confirm all clone entry points share the reservation helper, inspect whether Environment.Close needs explicit token drain waiting beyond existing dispatch/operation exclusion, and add callback error/panic race coverage.
