@@ -3,7 +3,7 @@
 - Added a serialized Environment borrow-dependency graph for cross-Environment `BindReference` operations.
 - Before publishing a borrower → owner edge, the runtime checks whether the owner already depends on the borrower, including transitively. Cycle-forming aliases now fail with `ErrEnvironmentBorrowCycle` rather than leaving mutually dependent Environments that can never complete `Close`.
 - Graph mutation and successful borrower-edge removal share the graph mutex; Environment lifecycle locks still gate admission, and owner borrower membership remains protected by `childrenMu`.
-- Added direct two-Environment and transitive three-Environment cycle regressions. Both verify that the rejected alias is not published and all accepted scopes can close in dependency order.
+- Added direct two-Environment, transitive three-Environment, and concurrent opposing-bind regressions. They verify that the rejected alias is not published, concurrent admission can produce at most one edge, and all accepted scopes can close in dependency order.
 - Local Go tests were not run. CI must validate formatting, race behavior, and platform-specific Automation tests.
 
 ## 2026-12-10 — Close/clone admission window closed
