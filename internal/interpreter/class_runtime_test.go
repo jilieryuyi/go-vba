@@ -4012,3 +4012,45 @@ func TestEnvironmentLocalCellDoesNotResolveLexicalParent(t *testing.T) {
 		t.Fatalf("close parent environment: %v", err)
 	}
 }
+
+
+func TestPropertySetterBindingRejectsDisposalAdmission(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "PropertySetterDisposalAdmission",
+		Kind: ast.ClassModule,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New PropertySetterDisposalAdmission"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("constructed object = %T, want *classInstance", object)
+	}
+
+	instance.referenceMu.Lock()
+	instance.disposing = true
+	instance.referenceMu.Unlock()
+
+	_, setterErr := instance.invokePropertySetter(nil, nil, runtime.Empty())
+
+	instance.referenceMu.Lock()
+	instance.disposing = false
+	instance.referenceMu.Unlock()
+	if !errors.Is(setterErr, ErrObjectDisposed) {
+		t.Fatalf("property setter binding during disposal = %v, want ErrObjectDisposed", setterErr)
+	}
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release class instance: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close evaluation context: %v", err)
+	}
+}
