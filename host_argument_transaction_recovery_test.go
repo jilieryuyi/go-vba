@@ -12,6 +12,8 @@ type recoveryLookupFixture struct {
 	lookupCalls int
 	resolveCalls int
 	panicValue any
+	lookupErr error
+	resolveErr error
 }
 
 func (f *recoveryLookupFixture) LookupHostArgumentTransaction(
@@ -22,6 +24,7 @@ func (f *recoveryLookupFixture) LookupHostArgumentTransaction(
 ) (HostArgumentTransactionResolution, error) {
 	f.lookupCalls++
 	if f.panicValue != nil { panic(f.panicValue) }
+	if f.lookupErr != nil { return HostArgumentTransactionResolution{}, f.lookupErr }
 	if err := ctx.Err(); err != nil { return HostArgumentTransactionResolution{}, err }
 	if domain != "workbook" || operationID != f.resolution.OperationID || fingerprint != f.resolution.Fingerprint {
 		return HostArgumentTransactionResolution{}, ErrHostArgumentTransactionFingerprintMismatch
@@ -33,6 +36,8 @@ func (f *recoveryLookupFixture) ResolveHostArgumentTransaction(
 	context.Context, string, HostArgumentTransactionOperationID, string,
 ) (HostArgumentTransactionResolution, error) {
 	f.resolveCalls++
+	if f.panicValue != nil { panic(f.panicValue) }
+	if f.resolveErr != nil { return HostArgumentTransactionResolution{}, f.resolveErr }
 	return HostArgumentTransactionResolution{}, errors.New("mutating resolver must not be used by Lookup")
 }
 
@@ -148,6 +153,82 @@ func TestValidateHostArgumentTransactionRecoveryText(t *testing.T) {
 			err := validateHostArgumentRecoveryText(tc.value, "test value", tc.max)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("error = %v, wantErr %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+
+func TestHostArgumentTransactionRecoveryCallbacksContainHostileDiagnostics(t *testing.T) {
+	sentinel := errors.New("recovery callback sentinel")
+	id, err := NewHostArgumentTransactionOperationID("hostile-recovery-callback")
+	if err != nil { t.Fatal(err) }
+	request, err := NewHostArgumentTransactionOperationRequest(id, HostArgumentTransactionFingerprintInput{
+		CoordinatorIdentity: "coordinator",
+		DomainIdentity: "workbook",
+		OperationKind: "invoke",
+		Locations: []HostArgumentLocation{{identity: "sheet1!A1", handle: "opaque"}},
+	})
+	if err != nil { t.Fatal(err) }
+
+	tests := []struct {
+		name string
+		panicValue any
+		lookupErr error
+		resolveErr error
+		wantText string
+		wantCause error
+	}{
+		{
+			name: "lookup panic with hostile Stringer",
+			panicValue: hostileTransactionLifecyclePanicValue{},
+			wantText: "Host callback panic value formatter panicked",
+		},
+		{
+			name: "resolve panic with hostile Stringer",
+			panicValue: hostileTransactionLifecyclePanicValue{},
+			wantText: "Host callback panic value formatter panicked",
+		},
+		{
+			name: "lookup hostile error formatter",
+			lookupErr: hostileTransactionLifecycleError{cause: sentinel},
+			wantText: "Host callback error formatter panicked",
+			wantCause: sentinel,
+		},
+		{
+			name: "resolve hostile error formatter",
+			resolveErr: hostileTransactionLifecycleError{cause: sentinel},
+			wantText: "Host callback error formatter panicked",
+			wantCause: sentinel,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := &recoveryLookupFixture{
+				resolution: HostArgumentTransactionResolution{
+					State: HostArgumentTransactionResolutionUnknown,
+					OperationID: request.OperationID,
+					Fingerprint: request.Fingerprint,
+				},
+				panicValue: test.panicValue,
+				lookupErr: test.lookupErr,
+				resolveErr: test.resolveErr,
+			}
+			var callErr error
+			if strings.HasPrefix(test.name, "lookup") {
+				_, callErr = request.Lookup(fixture, context.Background())
+			} else {
+				_, callErr = request.Resolve(fixture, context.Background())
+			}
+			if callErr == nil { t.Fatal("expected callback failure") }
+			if !strings.Contains(callErr.Error(), test.wantText) {
+				t.Fatalf("error = %q, want diagnostic %q", callErr, test.wantText)
+			}
+			if !errors.Is(callErr, ErrInvalidHostArgumentTransaction) {
+				t.Fatal("callback error must retain invalid-transaction classification")
+			}
+			if test.wantCause != nil && !errors.Is(callErr, test.wantCause) {
+				t.Fatal("callback error must preserve original cause")
 			}
 		})
 	}
