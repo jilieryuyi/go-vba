@@ -85,3 +85,39 @@ func TestHostProcedureRejectsTypedNilByRefBeforeAdapterCallbacks(t *testing.T) {
 		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
 	}
 }
+
+func TestHostProcedureRejectsParamArrayReferenceBeforeAdapterCallbacks(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostParamArrayReferencePreflight",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Accept", ast.SubProcedure, []*ast.Parameter{{
+				Name: "items",
+				Type: &ast.TypeReference{Name: "Variant", IsVariant: true},
+				Passing: ast.ByVal,
+				ParamArray: true,
+			}}, nil, ""),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+
+	events := []string{}
+	reference := &leaseAwareHostReference{
+		identity: "paramarray-must-not-be-sampled",
+		value: runtime.Long(41),
+		events: &events,
+	}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments(
+		"HostParamArrayReferencePreflight", "Accept",
+		[]HostCallArgument{{Value: runtime.Long(7), Reference: reference}},
+	)
+	if !errors.Is(err, ErrUnsupportedArgument) {
+		t.Fatalf("error = %v, want ErrUnsupportedArgument", err)
+	}
+	if len(events) != 0 {
+		t.Fatalf("adapter callbacks ran during ParamArray preflight: %#v", events)
+	}
+}
