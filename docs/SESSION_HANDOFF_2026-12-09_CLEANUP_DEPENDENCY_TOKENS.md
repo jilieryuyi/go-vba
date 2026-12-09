@@ -156,3 +156,18 @@ Commit sequence: `7a1857c` (accounting fix), `30422e1` (regression assertion). R
 Added `TestCleanupDiagnosticsDoesNotUseUnrelatedEnvironmentRetryForFrameQueue`. It creates a pending frame queue entry with no token and a separate Environment whose token is legitimately transferred to `context:environment-retry`. The diagnostics must still report the frame queue aggregate mismatch and the missing frame token. This guards the narrow accounting rule introduced in `7a1857c`: only retry tokens attached to the exact retained frame queue may contribute to that queue's dependency count.
 
 Commit: `9fa4c71`. No Go test execution or CI result is available for this commit yet.
+
+
+### Environment-scope ownership inventory — 2026-12-10
+
+CleanupDiagnostics now exposes Environments, a detached per-registry-slot inventory for Context root Variables (root-variables), registered module Variables (module-variables), module procedure Static scopes (module-static), and context-level procedure Static scopes (context-static).
+
+Each entry reports its slot name, Token presence and ID, current Owner, whether both Environment and Token point to this Context's Registry, whether that token is present in the pending snapshot, and the number of discovered aliases pointing to the same Environment instance. Module and module-Static slots are traversed in sorted order. The inventory deliberately does not treat Environment Retry tokens as ordinary queue entries. Pending status is only asserted when Registry identity matches, avoiding false positives from colliding token IDs in another Context.
+
+TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases covers root/module Variables without tokens, a shared module/context Static Environment, stable token identity, pending state, alias count, and detached-snapshot mutation. Follow-up fixes moved the pending-token index before its first use and restricted pending lookup to the matching Registry.
+
+Commits: a277ef9 (inventory), 05e4989 (test), 45c3a5c (index initialization), 380fdbb (registry-scoped pending lookup), 3b1423d (formatting).
+
+Validation: GitHub Actions run 48354992936 for commit 05e4989 concluded failure on both Linux and Windows, but both job payloads expose empty steps arrays and no actionable log output. Later commits have no associated push run at the time of this handoff. No local Go test, gofmt, race, or vet execution is available; treat the implementation as unverified until a usable runner result is obtained.
+
+Next: add negative coverage for foreign-registry Environment tokens and completed-but-still-attached tokens; then trace Environment slots that are not directly represented by c.Variables, moduleRuntime.variables, or Static maps (including nested/parent scopes) without inventing synthetic queue ownership.
