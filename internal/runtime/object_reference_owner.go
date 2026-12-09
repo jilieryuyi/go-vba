@@ -13,14 +13,16 @@ var ErrObjectReferenceOwnerClosed = errors.New("VBA object-reference owner is cl
 // receives owned object references. Tokens are intentionally opaque and must
 // be created by the receiving owner, not by the referenced object.
 type ObjectReferenceOwnerToken struct {
-	mu     sync.Mutex
-	closed bool
-	active int
+	mu        sync.Mutex
+	closed    bool
+	active    int
+	done      chan struct{}
+	doneClosed bool
 }
 
 // NewObjectReferenceOwnerToken creates an open owner identity.
 func NewObjectReferenceOwnerToken() *ObjectReferenceOwnerToken {
-	return &ObjectReferenceOwnerToken{}
+	return &ObjectReferenceOwnerToken{done: make(chan struct{})}
 }
 
 // CloseAdmission prevents new owner-aware references from being acquired.
@@ -32,9 +34,33 @@ func (owner *ObjectReferenceOwnerToken) CloseAdmission() int {
 	}
 	owner.mu.Lock()
 	owner.closed = true
+	owner.closeDoneIfDrainedLocked()
 	active := owner.active
 	owner.mu.Unlock()
 	return active
+}
+
+// Done returns a channel closed after admission has been closed and every
+// successfully registered owner-aware lease has been released. It is safe to
+// observe before or after CloseAdmission. A failed lease release does not
+// complete the channel; callers may retry the release and observe completion.
+//
+// Done is a notification primitive, not a substitute for checking Status:
+// callers that need diagnostics should inspect both after the channel closes.
+func (owner *ObjectReferenceOwnerToken) Done() <-chan struct{} {
+	if owner == nil {
+		done := make(chan struct{})
+		close(done)
+		return done
+	}
+	return owner.done
+}
+
+func (owner *ObjectReferenceOwnerToken) closeDoneIfDrainedLocked() {
+	if owner.closed && owner.active == 0 && !owner.doneClosed {
+		close(owner.done)
+		owner.doneClosed = true
+	}
 }
 
 // Status reports whether admission is closed and how many owner-aware leases
@@ -110,6 +136,7 @@ func (lease *ownerTokenLease) Close() (result error) {
 		lease.mu.Unlock()
 		lease.owner.mu.Lock()
 		lease.owner.active--
+		lease.owner.closeDoneIfDrainedLocked()
 		lease.owner.mu.Unlock()
 		return nil
 	}
