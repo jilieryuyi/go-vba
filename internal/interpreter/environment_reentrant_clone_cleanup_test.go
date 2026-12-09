@@ -235,3 +235,37 @@ func TestVariableDeduplicatesRepeatedPendingCloneCleanupHandoff(t *testing.T) {
 		t.Fatalf("final state: releases=%d pending=%d, want 2/0", releaseCalls, len(cell.pendingCloneCleanup))
 	}
 }
+
+func TestEvaluationContextClearsCloneCleanupDedupMarkerWithoutToken(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	releaseCalls := 0
+	lease := &reentrantCloneCleanupLease{close: func() error {
+		releaseCalls++
+		if releaseCalls == 1 {
+			return errors.New("initial clone rollback release failure")
+		}
+		return nil
+	}}
+	err := pendingCloneCleanupForTest(t, lease)
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) || pending == nil {
+		t.Fatalf("pending cleanup handle unavailable: %v", err)
+	}
+
+	// Simulate a retained handle whose dependency token could not be created.
+	ctx.cloneCleanupTokens[pending] = nil
+	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, pending)
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if releaseCalls != 2 {
+		t.Fatalf("release calls=%d, want 2", releaseCalls)
+	}
+	if _, retained := ctx.cloneCleanupTokens[pending]; retained {
+		t.Fatal("successful cleanup left a stale nil-token deduplication marker")
+	}
+	if len(ctx.pendingCloneCleanup) != 0 {
+		t.Fatalf("pending clone cleanup queue length=%d, want 0", len(ctx.pendingCloneCleanup))
+	}
+}
