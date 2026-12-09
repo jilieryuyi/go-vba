@@ -84,3 +84,97 @@ func TestByRefRecoveryRejectsConcurrentRetryAndDisposal(t *testing.T) {
 		t.Fatalf("Host value after recovery = %d, want 17", got)
 	}
 }
+
+type blockingLeasedRecoveryReference struct {
+	entered chan struct{}
+	resume chan struct{}
+	value runtime.Variant
+	writes int
+	acquires int
+	releases int
+}
+
+func (r *blockingLeasedRecoveryReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *blockingLeasedRecoveryReference) Write(value runtime.Variant) error {
+	r.writes++
+	close(r.entered)
+	<-r.resume
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *blockingLeasedRecoveryReference) AcquireArgumentRecoveryLease() (func() error, error) {
+	r.acquires++
+	released := false
+	return func() error {
+		if released {
+			return errors.New("recovery lease released more than once")
+		}
+		released = true
+		r.releases++
+		return nil
+	}, nil
+}
+
+func TestByRefRecoverySerializesConcurrentBatchRetriesAndLeaseRelease(t *testing.T) {
+	reference := &blockingLeasedRecoveryReference{
+		entered: make(chan struct{}),
+		resume: make(chan struct{}),
+		value: runtime.Long(99),
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "ConcurrentBatchRecoveryLease"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1,
+			argumentIndex: 0,
+			reference: reference,
+			original: runtime.Long(17),
+			status: HostByRefCompensationPending,
+			recoveryLease: reference,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- instance.RetryHostByRefCompensation() }()
+	select {
+	case <-reference.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first batch retry did not enter Host restore callback")
+	}
+
+	if err := instance.RetryHostByRefCompensation(); !errors.Is(err, errHostByRefRecoveryInProgress) {
+		t.Fatalf("overlapping batch retry error = %v, want recovery-in-progress sentinel", err)
+	}
+	stats := instance.HostByRefCompensationQueueStats()
+	if stats.Total != 1 || stats.Retrying != 1 || stats.RecoveryLeaseHeld != 0 {
+		t.Fatalf("queue stats during blocked retry = %+v, want one retrying task without a retained lease", stats)
+	}
+	if reference.writes != 1 || reference.acquires != 1 || reference.releases != 0 {
+		t.Fatalf("callbacks while first retry is blocked: writes=%d acquire=%d release=%d, want 1/1/0",
+			reference.writes, reference.acquires, reference.releases)
+	}
+
+	close(reference.resume)
+	select {
+	case err := <-firstDone:
+		if err != nil {
+			t.Fatalf("first batch retry: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("first batch retry did not finish")
+	}
+	if reference.writes != 1 || reference.acquires != 1 || reference.releases != 1 {
+		t.Fatalf("final callbacks: writes=%d acquire=%d release=%d, want exactly 1/1/1",
+			reference.writes, reference.acquires, reference.releases)
+	}
+	if got, _ := reference.value.Int64(); got != 17 {
+		t.Fatalf("Host value after serialized retry = %d, want 17", got)
+	}
+	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
+		t.Fatalf("pending recovery tasks after serialized retry = %d, want 0", pending)
+	}
+}
