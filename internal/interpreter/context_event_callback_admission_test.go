@@ -93,3 +93,32 @@ func TestContextCloseRejectsWhileExternalEventCallbackIsActive(t *testing.T) {
 	}
 	unsubscribe()
 }
+
+func TestContextEventCallbackCannotEnterDuringTeardownDepth(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	called := false
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		called = true
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+	// Teardown callbacks may re-enter internal proxy operations, but an
+	// external event notification must not inherit that teardown privilege.
+	ctx.closingState.Store(true)
+	ctx.teardownDepth.Store(1)
+	if err := source.fire([]runtime.Variant{runtime.Long(3)}); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("callback during teardown = %v, want ErrEvaluationContextClosed", err)
+	}
+	if called {
+		t.Fatal("external event handler ran during teardown")
+	}
+	ctx.teardownDepth.Store(0)
+	ctx.closingState.Store(false)
+	unsubscribe()
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+}
