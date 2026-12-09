@@ -4960,3 +4960,74 @@ func TestHostClassInvocationJoinsVBAErrorWithLeaseReleaseFailure(t *testing.T) {
 		t.Fatalf("after retry: held=%d release attempts=%d, want 0 and 2", first.held, first.releaseAttempts)
 	}
 }
+
+
+type panicOnceReleaseClassLeaseReference struct {
+	identity string
+	value runtime.Variant
+	panicValue any
+	held int
+	releaseAttempts int
+}
+
+func (r *panicOnceReleaseClassLeaseReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+func (r *panicOnceReleaseClassLeaseReference) Write(value runtime.Variant) error {
+	if r.held != 1 {
+		return errors.New("class Host write occurred without its invocation lease")
+	}
+	r.value = value.Clone()
+	return nil
+}
+func (r *panicOnceReleaseClassLeaseReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+func (r *panicOnceReleaseClassLeaseReference) AcquireArgumentLease() (func() error, error) {
+	r.held++
+	return func() error {
+		r.releaseAttempts++
+		if r.releaseAttempts == 1 {
+			panic(r.panicValue)
+		}
+		r.held--
+		return nil
+	}, nil
+}
+
+func TestHostClassInvocationRetainsPanicFromLeaseReleaseCallback(t *testing.T) {
+	instance := newHostByRefAliasTestInstance(t)
+	ctx := instance.context
+	releasePanic := errors.New("class Host release callback panicked")
+	reference := &panicOnceReleaseClassLeaseReference{
+		identity: "class-release-panic",
+		value: runtime.Long(10),
+		panicValue: releasePanic,
+	}
+	_, _, err := instance.InvokeMemberWithNamedArguments("Mutate", []HostCallArgument{
+		{Name: "first", Value: runtime.Empty(), Reference: reference},
+		{Name: "second", Value: runtime.Long(20)},
+	})
+	var leaseErr *HostArgumentLeaseReleaseError
+	if !errors.As(err, &leaseErr) || !errors.Is(err, releasePanic) {
+		t.Fatalf("class invocation error = %v, want release panic preserved through HostArgumentLeaseReleaseError", err)
+	}
+	if !leaseErr.WritesCommitted {
+		t.Fatal("release callback panic after write-back did not report committed Host writes")
+	}
+	if got, _ := reference.value.Int64(); got != 11 {
+		t.Fatalf("Host value = %d, want committed value 11", got)
+	}
+	if reference.held != 1 || reference.releaseAttempts != 1 {
+		t.Fatalf("after release panic: held=%d attempts=%d, want 1 and 1", reference.held, reference.releaseAttempts)
+	}
+	if len(ctx.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending cleanup count = %d, want 1", len(ctx.pendingHostLeaseCleanup))
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retry: %v", err)
+	}
+	if reference.held != 0 || reference.releaseAttempts != 2 {
+		t.Fatalf("after retry: held=%d attempts=%d, want 0 and 2", reference.held, reference.releaseAttempts)
+	}
+}
