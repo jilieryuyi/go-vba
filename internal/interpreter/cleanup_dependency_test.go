@@ -1463,3 +1463,57 @@ func TestCleanupDependencyRecordFailureContainsPanickingErrorFormatter(t *testin
 		t.Fatal("token should remain completable after diagnostic formatter panic")
 	}
 }
+
+
+func TestCleanupDependencyTransferFromRacesCompletionWithoutLeakingObligation(t *testing.T) {
+	const iterations = 300
+	for iteration := 0; iteration < iterations; iteration++ {
+		registry := NewCleanupDependencyRegistry()
+		token, err := registry.Register("owner:initial")
+		if err != nil {
+			t.Fatalf("iteration %d register: %v", iteration, err)
+		}
+
+		start := make(chan struct{})
+		transferResult := make(chan error, 1)
+		completeResult := make(chan bool, 1)
+		go func() {
+			<-start
+			transferResult <- token.TransferFrom("owner:initial", "owner:host")
+		}()
+		go func() {
+			<-start
+			completeResult <- token.Complete()
+		}()
+		close(start)
+
+		transferErr := <-transferResult
+		completed := <-completeResult
+		if transferErr != nil && !errors.Is(transferErr, ErrCleanupDependencyCompleted) {
+			t.Fatalf("iteration %d transfer error = %v", iteration, transferErr)
+		}
+		if !completed {
+			t.Fatalf("iteration %d completion did not discharge token", iteration)
+		}
+		if registry.Pending() != 0 || token.Owner() != "" {
+			t.Fatalf("iteration %d leaked obligation: pending=%d owner=%q",
+				iteration, registry.Pending(), token.Owner())
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("iteration %d registry invariant: %v", iteration, err)
+		}
+
+		events := registry.Events()
+		if len(events) != 3 || events[0].Action != "registered" || events[2].Action != "completed" {
+			t.Fatalf("iteration %d event history = %#v, want registration, race outcome, completion", iteration, events)
+		}
+		if transferErr == nil {
+			if events[1].Action != "transferred" || events[1].FromOwner != "owner:initial" ||
+				events[1].ToOwner != "owner:host" || events[2].FromOwner != "owner:host" {
+				t.Fatalf("iteration %d successful handoff history = %#v", iteration, events)
+			}
+		} else if events[1].Action != "transfer-rejected" || events[2].FromOwner != "owner:initial" {
+			t.Fatalf("iteration %d rejected handoff history = %#v", iteration, events)
+		}
+	}
+}
