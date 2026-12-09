@@ -1,4 +1,5 @@
 ## P10 scalar alias-group compensation regression (2026-12-09)
+- CI run `48200248123` (#18044) completed with both Linux and Windows jobs failing. Both job-log retrievals returned `BlobNotFound`; the failure cause is unknown. No test pass is claimed.
 
 - Added `TestHostProcedureWriteFailureCompensatesDistinctAliasGroupsOnce` in `internal/interpreter/host_procedure_transaction_test.go`.
 - The call has three ByRef inputs: two distinct wrappers share one stable identity/backing scalar cell; the third targets a separate location. VBA mutates the alias group and the second location. The second location's first Write fails.
