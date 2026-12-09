@@ -3598,3 +3598,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - No runtime behavior changed; this locks in the existing cleanup-phase barrier as an integration regression.
 - CI/local execution still needs verification. Prior Actions runs have reported failed jobs without step details, so do not infer a passing test from commit creation.
 - Next: add mixed reentrant registration during successful Clone Rollback recovery, ensuring fresh Variant/Frame work is not lost when the current pass drains detached batches.
+
+
+## P10 — Fresh cleanup registration during Clone Rollback recovery (2026-12-09)
+
+- Added `internal/interpreter/context_cleanup_reentrant_registration_test.go`.
+- The initial Runtime partial-AddRef rollback intentionally fails once, leaving a real `PendingObjectReferenceCleanup` for context teardown.
+- On the retry performed by `EvaluationContext.Close`, the rollback lease callback registers a fresh tracked Variant cleanup and a fresh Procedure Frame cleanup.
+- The test requires both registrations to survive the active detached Clone batch and be drained in their later dependency phases during the same Close pass, with the frame token cleared and the registry empty at completion.
+- Test commit: `085e34d0f0504a2028327609bfa25f2811e436c5`; retry-timing correction: `3b25297baea475f53dd870116317c53d40042ead`.
+- No runtime behavior changed; this is coverage for the existing detached-batch and phase-order guarantees. CI result must be checked; local Go execution is not available in this session.
+- Next: reverse the direction of reentrant registration (Variant callback adds a new Procedure Frame; frame callback adds a persistent LValue) and verify phase-local snapshots neither skip nor double-drain newly registered work.
