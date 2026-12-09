@@ -276,6 +276,9 @@ type EvaluationContext struct {
 	// may re-enter the same Context on the same goroutine.
 	operationMu sync.Mutex
 	activeOperations int
+	eventSubscriptionsMu sync.Mutex
+	eventSubscriptions map[uint64]*contextEventSubscription
+	nextEventSubscriptionID uint64
 	// Proxy revisions are shared by reconstructed l-values that identify the same Host storage.
 	proxyRevisionMu sync.Mutex
 	proxyRevisions map[any]*atomic.Uint64
