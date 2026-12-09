@@ -5208,3 +5208,111 @@ func TestEvaluationContextCloseRetainsClassDuringHostByRefLease(t *testing.T) {
 			ctx.closed, ctx.closing, ctx.classInstanceCount())
 	}
 }
+
+
+func TestParentDisposalRetriesIndependentGrandchildFailuresAcrossBranches(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{
+		"IndependentCleanupGrandchild",
+		"IndependentCleanupChild",
+		"IndependentCleanupParent",
+	} {
+		if err := ctx.RegisterClassModule(&ast.Module{
+			Name: name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{
+				&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("")},
+			},
+		}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+
+	newInstance := func(name string) (*classInstance, runtime.Variant) {
+		t.Helper()
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
+		if err != nil {
+			t.Fatalf("construct %s: %v", name, err)
+		}
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("get %s object: %v", name, err)
+		}
+		instance, ok := object.(*classInstance)
+		if !ok {
+			t.Fatalf("%s object type = %T, want *classInstance", name, object)
+		}
+		return instance, value
+	}
+
+	parent, parentValue := newInstance("IndependentCleanupParent")
+	children := make([]*classInstance, 3)
+	grandchildren := make([]*classInstance, 3)
+	probes := []*classDisposalProbe{
+		{failures: 1},
+		{failures: 2},
+		{},
+	}
+	for index := range children {
+		children[index], _ = newInstance("IndependentCleanupChild")
+		grandchildren[index], _ = newInstance("IndependentCleanupGrandchild")
+		if err := grandchildren[index].fields.Declare("cleanupProbe", runtime.ObjectValue(probes[index]), false); err != nil {
+			t.Fatalf("declare grandchild %d cleanup probe: %v", index+1, err)
+		}
+		if err := children[index].fields.Declare("grandchild", runtime.ObjectValue(grandchildren[index]), false); err != nil {
+			t.Fatalf("child %d takes ownership of grandchild: %v", index+1, err)
+		}
+		if err := parent.fields.Declare(fmt.Sprintf("child%d", index+1), runtime.ObjectValue(children[index]), false); err != nil {
+			t.Fatalf("parent takes ownership of child %d: %v", index+1, err)
+		}
+	}
+
+	assertCalls := func(wantA, wantB, wantC int) {
+		t.Helper()
+		if probes[0].closeCalls != wantA || probes[1].closeCalls != wantB || probes[2].closeCalls != wantC {
+			t.Fatalf("grandchild cleanup calls = A:%d B:%d C:%d; want A:%d B:%d C:%d",
+				probes[0].closeCalls, probes[1].closeCalls, probes[2].closeCalls, wantA, wantB, wantC)
+		}
+	}
+
+	firstErr := ctx.ReleaseObject(parentValue)
+	if firstErr == nil {
+		t.Fatal("first parent release should report both independent grandchild failures")
+	}
+	assertCalls(1, 1, 1)
+	if grandchildren[0].disposed || grandchildren[1].disposed || !grandchildren[2].disposed ||
+		children[0].disposed || children[1].disposed || !children[2].disposed || parent.disposed {
+		t.Fatalf("unexpected first-pass disposal states: grandchildren=%t/%t/%t children=%t/%t/%t parent=%t",
+			grandchildren[0].disposed, grandchildren[1].disposed, grandchildren[2].disposed,
+			children[0].disposed, children[1].disposed, children[2].disposed, parent.disposed)
+	}
+
+	secondErr := ctx.ReleaseObject(parentValue)
+	if secondErr == nil {
+		t.Fatal("second parent release should still report the second grandchild's remaining failure")
+	}
+	assertCalls(2, 2, 1)
+	if !grandchildren[0].disposed || grandchildren[1].disposed || !grandchildren[2].disposed ||
+		!children[0].disposed || children[1].disposed || !children[2].disposed || parent.disposed {
+		t.Fatalf("unexpected second-pass disposal states: grandchildren=%t/%t/%t children=%t/%t/%t parent=%t",
+			grandchildren[0].disposed, grandchildren[1].disposed, grandchildren[2].disposed,
+			children[0].disposed, children[1].disposed, children[2].disposed, parent.disposed)
+	}
+
+	if err := ctx.ReleaseObject(parentValue); err != nil {
+		t.Fatalf("third parent release after independent cleanup retries: %v", err)
+	}
+	assertCalls(2, 3, 1)
+	for index := range grandchildren {
+		if !grandchildren[index].disposed || !children[index].disposed {
+			t.Fatalf("branch %d remains undisposed: grandchild=%t child=%t",
+				index+1, grandchildren[index].disposed, children[index].disposed)
+		}
+	}
+	if !parent.disposed {
+		t.Fatal("parent was not disposed after all descendant cleanup obligations completed")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+}
