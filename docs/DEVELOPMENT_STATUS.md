@@ -1,3 +1,12 @@
+## 2026-12-09 — Class-member Host ByRef lease parity
+
+- Added per-location Host argument lease acquisition/release to class-member calls, aligning the read/execute/write-back lifecycle with ordinary Host Procedure invocation.
+- Lease and versioned-array providers are discovered independently across aliases sharing the same ByRef storage identity. When both exist, both must expose the same non-empty Host transaction-domain identity before any Host array metadata/value callbacks run.
+- Lease release failures are retained in EvaluationContext pending cleanup for retry.
+- Added a regression rejecting mismatched lease/versioned transaction domains before lease acquisition and Host array reads/writes.
+- Commits: `361fb840`, `cae8bd82`, `a924b961`.
+- Go 1.23.2 is installed in the container, but cloning the repository failed because github.com DNS/network access is unavailable. No tests have run; CI remains the available validation path.
+
 ## 2026-12-09 — Versioned Host class ByRef array write-back
 
 - Added class-member support for `VersionedArrayArgumentReference`: the runtime selects a versioned array provider among wrappers sharing one ByRef identity, obtains value/metadata/version atomically, and commits resized values with updated bounds using `CompareAndWriteArray`.
