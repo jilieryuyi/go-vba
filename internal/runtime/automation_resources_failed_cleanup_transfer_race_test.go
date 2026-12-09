@@ -30,10 +30,11 @@ func TestAutomationResourceFailedCleanupTransferRacingTargetCloseHasSingleOwner(
         if err := <-targetCloseDone; err != nil { t.Fatalf("iteration %d target Close: %v", iteration, err) }
 
         if transferErr == nil {
-            if len(source.resources) != 0 || len(target.resources) != 1 || target.resources[0] != resource {
-                t.Fatalf("iteration %d successful transfer did not leave one target owner", iteration)
+            // Transfer linearized first. The already-racing target Close may
+            // have consumed the transferred retry obligation before returning.
+            if len(source.resources) != 0 || len(target.resources) != 0 || !resource.isDone() {
+                t.Fatalf("iteration %d target Close did not finish the transferred resource", iteration)
             }
-            if err := target.Close(); err != nil { t.Fatalf("iteration %d target retry: %v", iteration, err) }
         } else {
             if len(source.resources) != 1 || source.resources[0] != resource || len(target.resources) != 0 {
                 t.Fatalf("iteration %d rejected transfer mutated ownership", iteration)
