@@ -7491,3 +7491,11 @@ Validation boundary: recent Actions failures have exposed no runner steps or act
 - [x] Preserve the original error chain with `Unwrap()`.
 - [x] Add regression coverage for a panicking `Error()` formatter and `errors.Is` preservation.
 - [ ] Obtain actionable CI logs and run focused tests, race tests, and Windows Automation validation.
+
+## 2026-12-09 — transaction terminal callback safety
+
+- [x] Snapshot returned Commit/Rollback/Close errors behind a panic-safe wrapper.
+- [x] Convert panics from terminal callbacks into stable errors.
+- [x] Classify Commit panic as an unknown publication outcome.
+- [x] Add lifecycle regression tests for hostile errors and panic formatters.
+- [ ] Run focused tests, full Go 1.23 tests, race tests, and Windows native Automation.
