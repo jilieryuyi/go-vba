@@ -1,3 +1,11 @@
+## 2026-12-10 — Selected cross-project Class owner pin policy
+
+- Added docs/CROSS_PROJECT_CLASS_OWNER_PIN_POLICY_2026-12-10.md and linked it from README.
+- Selected a non-blocking, retryable policy: a foreign Environment-owned Class reference pins the declaring EvaluationContext; declaring Context.Close must return a typed blocker while foreign owner leases remain, then resume after those leases are released.
+- This is a design decision and implementation contract, not a claim that cross-project objects already survive declaring Context.Close.
+- The owner-aware Variant clone primitive and Environment receiving-token accounting exist, but the declaring Context still lacks a foreign-owner registry/barrier. classInstance.RetainObjectReferenceFor currently delegates to the generic retain path.
+- Next implementation: O2.3 foreign-owner registry, with in-flight retain admission and retry-preserving release; then interface token forwarding and Context.Close barrier. Do not infer same-Context versus cross-Context from the generic reference count.
+- Validation remains unavailable: recent Actions runs failed before runner assignment (runner_id: 0, no steps), and this tool runtime has no complete local checkout. No tests are claimed as run or passing.
 ## 2026-12-10 — Reproduced hosted-runner startup failure; local clone blocked
 
 - Checked the workflow triggered by the preceding handoff commit: run `48434639063`. Both Linux and Windows jobs again failed within about two seconds, with `runner_id: 0`, empty runner names, and `steps: []`. This is a further reproduction on a fresh push, not a test failure.
