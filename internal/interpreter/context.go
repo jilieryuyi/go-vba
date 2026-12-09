@@ -3037,7 +3037,7 @@ func (c *EvaluationContext) invokeProcedureDeclaration(procedure *ast.ProcedureD
 			// that result. Release the detached result here rather than leaking
 			// its independent object-reference graph.
 			if cleanupErr := closeOwnedObjectReferencesSafely(result); cleanupErr != nil {
-				c.pendingVariantCleanup = append(c.pendingVariantCleanup, result)
+				c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(result))
 				resultErr = errors.Join(resultErr, fmt.Errorf("release unusable %s result after activation cleanup failure: %w", procedure.Name, cleanupErr))
 			}
 			result = runtime.Variant{}
