@@ -1812,10 +1812,19 @@ func (o *classInstance) RetainObjectReference() (runtime.ObjectReferenceLease, e
 // owner-token accounting. The token wrapper is installed by the runtime clone
 // transaction after this instance has atomically admitted its reference.
 func (o *classInstance) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
-	if owner == nil {
-		return nil, runtime.ErrObjectReferenceOwnerClosed
-	}
-	return o.RetainObjectReference()
+	if owner == nil { return nil, runtime.ErrObjectReferenceOwnerClosed }
+	if o == nil || o.context == nil { return nil, ErrEvaluationContextClosed }
+	releaseOperation, err := o.context.beginOperation()
+	if err != nil { return nil, err }
+	defer releaseOperation()
+	lease, err := o.RetainObjectReference()
+	if err != nil { return nil, err }
+	// Environments managed by this Context do not pin their own declaring
+	// Context: Context.Close disposes those instances before closing its
+	// Environments. Every other receiving identity is a foreign owner.
+	if owner.OwnerIdentity() == o.context { return lease, nil }
+	o.context.addForeignClassOwner(owner)
+	return &foreignClassOwnerLease{context: o.context, owner: owner, lease: lease}, nil
 }
 
 func (lease *classInstanceReferenceLease) Close() error {
