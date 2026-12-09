@@ -88,3 +88,11 @@ This documents the existing retry behavior rather than changing production code.
 ## Architecture
 
 GoVBA remains a standalone VBA language runtime/interpreter. Office object-model integration remains behind Host Adapters and will later connect to the user's existing Go Office kernel.
+
+## Nested release failure recovered by the context snapshot
+
+The cross-instance integration test was refined in commit `d1e6a8d1` to model a handled nested-release failure accurately. The owner's `Class_Terminate` records the error returned by `ReleaseObject(target)` but deliberately handles it and continues. The outer context teardown snapshot must then revisit the still-registered target and retry its failed unsubscribe callback.
+
+The expected result is a successful first `Context.Close`: the nested release reports the original unsubscribe failure to its caller, the target's second unsubscribe attempt succeeds through the snapshot, and both termination procedures complete exactly once. This specifically checks that a failed nested disposal does not remove the target from the snapshot's later work or force a spurious context-level failure after recovery.
+
+No production code changed. Runtime verification remains pending.
