@@ -1,3 +1,14 @@
+## P10 Host ByVal argument boundary — value-only staging (2026-12-09)
+
+- Latest code commits: `3aa18ce8` passes Host ByVal arguments as values; `cccfe647` removes the fallback that read `ArgumentReference` during ByVal/ParamArray staging; `bc1e76d` aligns regression fixtures with the value-only contract; `bfbe3846` records the handoff.
+- Contract: Host references represent caller-owned storage only for ByRef parameters. ByVal and ParamArray receive cloned `Value` inputs; they must not invoke Host `Read` or retain a caller storage slot. The invocation preflight rejects reference-bearing ByVal/ParamArray inputs before identity sampling, transaction negotiation, lease acquisition, or Host reads.
+- Existing positive coverage verifies ByVal array isolation, Object slot-copy semantics, object identity preservation, activation-scoped object leases, and nested object references in Variant arrays.
+- Latest CI lookup for `bfbe3846` returned workflow run `48198721446`, conclusion `failure`; combined commit status returned no entries. This is not evidence of a test assertion failure, and no test pass is claimed.
+- Next: add explicit negative regressions proving ByVal and ParamArray references are rejected before any adapter callback (including identity/transaction/lease/read callbacks), cover typed-nil references, and verify returned argument snapshots remain unchanged. Then run focused, full, race, vet, and Windows Automation suites on functioning runners.
+- Preserve the core rule: ByVal copies the value/array storage as defined by VBA, while an Object value preserves object identity but not the caller's variable slot. Office-specific object models remain outside the language runtime.
+
+---
+
 ## P10-3 follow-up — cross-module Static aliases and partial progress (2026-12-09)
 
 - Expanded the mixed Context.Close test so a successful Static Environment in module A is aliased from module B, and a failed Environment is aliased from both modules and Context-level procedure Static storage.
