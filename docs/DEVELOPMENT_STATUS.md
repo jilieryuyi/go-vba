@@ -1,3 +1,11 @@
+## 2026-12-09 — Typed and panic-safe Class_Initialize boundary
+
+- Added exported sentinel `ErrClassInitializeFailed` so callers can distinguish constructor callback failure from class lookup, field declaration, and cleanup errors while still using `errors.Is` to inspect the original returned error.
+- Added a dedicated initializer callback boundary that converts Host/VBA panics into ordinary construction errors. The existing deferred construction rollback remains responsible for releasing partially acquired resources.
+- Added returned-error and panic regression cases. Both assert that a failed initializer does not run `Class_Terminate`, leaves no fully-cleaned instance registered, and allows the context to close.
+- Commits: `7faa486f` (runtime behavior), `18e00e42` (tests).
+- CI verification pending; recent Actions jobs have failed without assigned runners or executed steps, so no test-pass claim is made.
+
 ## 2026-12-09 — Exactly-once Class_Terminate concurrency regression
 
 - Added `class_terminate_exactly_once_concurrency_test.go` to hold a real VBA `Class_Terminate` callback open while a second goroutine calls `ReleaseObject` on the same instance.
