@@ -1,3 +1,14 @@
+## P10 Concurrent ByRef recovery versus disposal (2026-12-09)
+
+- Added `TestByRefRecoveryRejectsConcurrentRetryAndDisposal` using a blocking Host reference callback and goroutines.
+- While the first recovery is blocked inside Host `Write`, a second targeted retry must return `errHostByRefRecoveryInProgress`; disposal must return `ErrClassInstanceByRefRecoveryInProgress` without tearing down the active callback's owner.
+- After unblocking the callback, the original retry must finish once, restore the original Host value, and remove the pending task.
+- The test uses bounded channel waits to avoid hanging CI on a regression.
+- Commits: `9426f9fa` (test), `ae39a892` (formatting).
+- Go test execution and CI are not yet verified.
+
+---
+
 ## P10 ByRef partial recovery lease release panic retry (2026-12-09)
 
 - Added `TestByRefRecoveryPartialLeaseReleasePanicRetainsCleanupOnlyObligation`.
