@@ -1235,3 +1235,62 @@ func TestForEachProviderRetainsFailedPartialEnumeratorRollback(t *testing.T) {
 		t.Fatalf("partial enumerator Close calls after Context.Close = %d, want 2", enumerator.closeCalls)
 	}
 }
+
+
+var errForEachNextFailure = errors.New("enumerator Next failed")
+
+type reentrantCloseForEachEnumerator struct {
+	ctx             *EvaluationContext
+	closeCalls      int
+	nestedCloseErr  error
+	lateCleanupRuns int
+}
+
+func (*reentrantCloseForEachEnumerator) Next() (runtime.Variant, bool, error) {
+	return runtime.Empty(), false, errForEachNextFailure
+}
+
+func (e *reentrantCloseForEachEnumerator) Close() error {
+	e.closeCalls++
+	if e.closeCalls == 1 {
+		e.nestedCloseErr = e.ctx.Close()
+		e.ctx.retainPendingEnumeratorCleanup(func() error {
+			e.lateCleanupRuns++
+			return nil
+		})
+	}
+	return nil
+}
+
+func TestForEachEnumeratorCloseReentrantContextClosePreservesLateCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	enumerator := &reentrantCloseForEachEnumerator{ctx: ctx}
+	provider := &partialForEachProvider{enumerator: enumerator}
+	if err := ctx.DeclareVariable("items", runtime.ObjectValue(provider)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("For Each item In items\nNext item")); !errors.Is(err, errForEachNextFailure) {
+		t.Fatalf("For Each error = %v, want Next failure", err)
+	}
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Context.Close error = %v, want ErrHostCleanupPending for late cleanup", err)
+	}
+	if !errors.Is(enumerator.nestedCloseErr, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("nested Context.Close error = %v, want ErrEvaluationContextCloseReentrant", enumerator.nestedCloseErr)
+	}
+	if enumerator.closeCalls != 1 {
+		t.Fatalf("Enumerator.Close calls after first Context.Close = %d, want 1", enumerator.closeCalls)
+	}
+	if enumerator.lateCleanupRuns != 0 {
+		t.Fatalf("late cleanup ran during detached batch = %d, want 0", enumerator.lateCleanupRuns)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Context.Close: %v", err)
+	}
+	if enumerator.closeCalls != 1 {
+		t.Fatalf("Enumerator.Close calls after retry = %d, want 1", enumerator.closeCalls)
+	}
+	if enumerator.lateCleanupRuns != 1 {
+		t.Fatalf("late cleanup runs after retry = %d, want 1", enumerator.lateCleanupRuns)
+	}
+}
