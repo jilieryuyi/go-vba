@@ -39,3 +39,21 @@ go vet ./...
 ## Follow-up
 
 Continue the callback-edge inventory from `SESSION_HANDOFF_2026-12-09_CLEANUP_DEPENDENCY_TOKENS.md`. The next useful target is a callback that registers an earlier-phase obligation and itself returns an error or panics, verifying that both the original retry and the newly handed-off obligation retain independent ownership without duplicate execution.
+
+
+## Follow-up — failed and panicking source callback
+
+A second regression batch extends the handoff scenario to callbacks that do not return success:
+
+- The Environment-owned object registers a Host lease, then returns an injected error.
+- The same sequence is tested with a panic instead of an error.
+- The handed-off Host lease independently fails on its first retry.
+- The Environment object's original Close callback must not be replayed while the earlier Host lease phase is still blocked.
+- After the Host lease retry succeeds, Environment cleanup retries the original object callback and completes.
+
+The expected convergence is three Close passes with independent attempt counts: Environment callback 1/1/2 and Host lease 0/1/2. This proves that the handoff does not erase the source callback's failure state, and that panic recovery does not discard the newly registered obligation.
+
+Test added in `internal/interpreter/context_close_environment_handoff_test.go`:
+`TestEvaluationContextCloseRetainsEnvironmentFailureAndHostLeaseIndependently`.
+
+This remains pending execution by Go CI; source inspection is not a substitute for compilation or test execution.
