@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -57,10 +58,6 @@ func TestEvaluationContextCloseRetainsVariantRegisteredDuringVariantCleanup(t *t
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 2 {
 		t.Fatalf("Variant cleanup tokens after reentrant enqueue=%d, want 2", got)
 	}
-	if false {
-		t.Fatalf("after first Close: pending variants=%d closed=%v closing=%v",
-			len(ctx.pendingVariantCleanup), ctx.closed, ctx.closing)
-	}
 
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("second Close: %v", err)
@@ -70,10 +67,6 @@ func TestEvaluationContextCloseRetainsVariantRegisteredDuringVariantCleanup(t *t
 	}
 	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 0 {
 		t.Fatalf("Variant cleanup tokens after retry=%d, want 0", got)
-	}
-	if false {
-		t.Fatalf("after retry: late Releases=%d pending=%d closed=%v",
-			lateCalls, len(ctx.pendingVariantCleanup), ctx.closed)
 	}
 }
 
@@ -113,5 +106,61 @@ func TestEvaluationContextCloseRetainsFrameRegisteredDuringFrameCleanup(t *testi
 	if lateCalls != 1 || len(ctx.pendingFrameCleanup) != 0 || !ctx.closed {
 		t.Fatalf("after retry: late Releases=%d pending=%d closed=%v",
 			lateCalls, len(ctx.pendingFrameCleanup), ctx.closed)
+	}
+}
+
+var errVariantCleanupTransient = errors.New("temporary Variant cleanup failure")
+
+type variantCleanupRetryState struct {
+	attempts int
+}
+
+type variantCleanupRetryObject struct {
+	state *variantCleanupRetryState
+}
+
+func (*variantCleanupRetryObject) VBATypeName() string { return "VariantCleanupRetry" }
+
+func (o *variantCleanupRetryObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &variantCleanupRetryObject{state: o.state}, nil
+}
+
+func (o *variantCleanupRetryObject) Close() error {
+	o.state.attempts++
+	if o.state.attempts == 1 {
+		return errVariantCleanupTransient
+	}
+	return nil
+}
+
+func TestEvaluationContextVariantCleanupRetainsTokenAcrossFailureRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	state := &variantCleanupRetryState{}
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup,
+		ctx.trackVariantCleanup(runtime.ObjectValue(&variantCleanupRetryObject{state: state})))
+	entry := ctx.pendingVariantCleanup[0]
+	if entry.token == nil || entry.token.Owner() != cleanupOwnerVariant {
+		t.Fatalf("initial Variant token = %#v, want owner %q", entry.token, cleanupOwnerVariant)
+	}
+	tokenID := entry.token.ID()
+
+	if err := ctx.Close(); !errors.Is(err, errVariantCleanupTransient) {
+		t.Fatalf("first Close = %v, want Variant cleanup failure", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 || ctx.pendingVariantCleanup[0].token != entry.token ||
+		entry.token.ID() != tokenID || entry.token.Owner() != cleanupOwnerVariant {
+		t.Fatal("failed Variant cleanup did not preserve its original tracked entry and token")
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant); got != 1 {
+		t.Fatalf("pending Variant tokens after failure=%d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if state.attempts != 2 || len(ctx.pendingVariantCleanup) != 0 ||
+		ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant) != 0 || !ctx.closed {
+		t.Fatalf("final Variant cleanup state: attempts=%d queue=%d tokens=%d closed=%v",
+			state.attempts, len(ctx.pendingVariantCleanup), ctx.cleanupDependencies.PendingFor(cleanupOwnerVariant), ctx.closed)
 	}
 }
