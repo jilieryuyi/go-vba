@@ -1,3 +1,10 @@
+## 2026-12-09 — Host class ByRef array metadata
+
+- Class-member Host ByRef calls now preflight array declaration metadata, validate the single Host array snapshot, and initialize the staged ByRef cell with array-specific metadata rather than scalar type metadata.
+- Added a Long-array class member integration regression with one read/one write expectations.
+- Commits: `4a74fd3d`, `8684d087`, `18fc6518`.
+- Test execution and CI verification are pending.
+
 ## 2026-12-09 — Shared Host ByRef snapshot reuse
 
 - Fixed duplicate Host reads during staged alias-cell construction. The transaction now passes its previously captured value into the binding helper, so aliased parameters cannot observe a second, potentially inconsistent Host snapshot.
