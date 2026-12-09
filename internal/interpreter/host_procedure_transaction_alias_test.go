@@ -289,7 +289,7 @@ func TestHostProcedureTransactionPreservesAliasesAcrossDistinctWrappers(t *testi
 
 type countingLegacyAliasReference struct {
 	identity string
-	value runtime.Variant
+	value *runtime.Variant
 	readCalls int
 	writeCalls int
 }
@@ -327,8 +327,9 @@ func TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce(t *tes
 		t.Fatalf("register module: %v", err)
 	}
 
-	first := &countingLegacyAliasReference{identity: "shared-cell", value: runtime.Long(5)}
-	second := &countingLegacyAliasReference{identity: "shared-cell", value: runtime.Long(5)}
+	sharedValue := runtime.Long(5)
+	first := &countingLegacyAliasReference{identity: "shared-cell", value: &sharedValue}
+	second := &countingLegacyAliasReference{identity: "shared-cell", value: &sharedValue}
 	_, updated, err := ctx.InvokePublicProcedureWithHostArguments(
 		"HostLegacyDistinctWrapperAliases", "IncrementAliases",
 		[]HostCallArgument{
@@ -342,8 +343,8 @@ func TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce(t *tes
 	if got, _ := first.value.Int64(); got != 12 {
 		t.Fatalf("canonical Host value = %d, want 12", got)
 	}
-	if got, _ := second.value.Int64(); got != 5 {
-		t.Fatalf("non-canonical wrapper value = %d, want unchanged 5", got)
+	if got, _ := second.value.Int64(); got != 12 {
+		t.Fatalf("aliased wrapper observes value = %d, want shared value 12", got)
 	}
 	if first.readCalls != 1 || second.readCalls != 0 {
 		t.Fatalf("Read calls for canonical/alias wrappers = %d/%d, want 1/0", first.readCalls, second.readCalls)
