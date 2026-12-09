@@ -865,7 +865,8 @@ func TestEvaluationContextCloseConvergesAcrossMultipleTokenlessFailureRounds(t *
 		blockers := ctx.cleanupPhaseBlockers(cleanupPhaseClassTermination)
 		if len(blockers) == 0 { t.Fatalf("pass %d lost external cleanup blockers", pass) }
 		if hostAttempts != pass { t.Fatalf("pass %d Host attempts=%d", pass, hostAttempts) }
-		if enumeratorAttempts != 2 { t.Fatalf("pass %d Enumerator attempts=%d, want 2 after first two passes", pass, enumeratorAttempts) }
+		wantEnumeratorAttempts := pass
+		if enumeratorAttempts != wantEnumeratorAttempts { t.Fatalf("pass %d Enumerator attempts=%d, want %d", pass, enumeratorAttempts, wantEnumeratorAttempts) }
 	}
 	if err := ctx.Close(); err != nil { t.Fatalf("third Close should converge: %v", err) }
 	if !ctx.closed || hostAttempts != 3 || enumeratorAttempts != 2 || transactionAttempts != 1 {
