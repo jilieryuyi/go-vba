@@ -1501,7 +1501,17 @@ func (c *EvaluationContext) resolveImplementedInterface(reference string) (*clas
 			return nil, err
 		}
 	}
-	contract := target.classes[name]
+	// Registration holds the caller's registry lock while resolving local
+	// Implements dependencies. Avoid recursively locking the same mutex, but
+	// synchronize cross-project reads with the target registry's publisher.
+	var contract *classDefinition
+	if target == c {
+		contract = target.classes[name]
+	} else {
+		target.classRegistrationMu.Lock()
+		contract = target.classes[name]
+		target.classRegistrationMu.Unlock()
+	}
 	if contract == nil || contract.module == nil || contract.module.Kind != ast.ClassModule {
 		return nil, fmt.Errorf("interface Class %s is not registered in the referenced project", reference)
 	}
