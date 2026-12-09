@@ -74,6 +74,17 @@ func interfaceViewValue(value runtime.Variant, expected string) (runtime.Variant
 	}), nil
 }
 
+
+// beginHostInvocation protects the concrete instance for the full duration of
+// every public HostObject call made through a typed interface view. The
+// instance-level admission is shared with direct class HostObject dispatch.
+func (v *classInterfaceView) beginHostInvocation() error {
+	if v == nil || v.instance == nil {
+		return ErrObjectDisposed
+	}
+	return v.instance.beginInvocation()
+}
+
 func (v *classInterfaceView) VBATypeName() string {
 	if v == nil || v.instance == nil {
 		return ""
@@ -155,6 +166,10 @@ func (v *classInterfaceView) contractMember(name string, kinds ...ast.ProcedureK
 }
 
 func (v *classInterfaceView) ReadMember(name string) (runtime.Variant, error) {
+	if err := v.beginHostInvocation(); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer v.instance.endInvocation()
 	_, actual, err := v.contractMember(name, ast.PropertyGetProcedure)
 	if err != nil {
 		return runtime.Variant{}, err
@@ -166,6 +181,10 @@ func (v *classInterfaceView) ReadMember(name string) (runtime.Variant, error) {
 // host adapters. Named parameters are resolved against the interface contract,
 // then translated to the private implementation's parameter names.
 func (v *classInterfaceView) ReadMemberWithNamedArguments(name string, supplied []runtime.NamedArgument) (runtime.Variant, []runtime.NamedArgument, error) {
+	if err := v.beginHostInvocation(); err != nil {
+		return err
+	}
+	defer v.instance.endInvocation()
 	updated := make([]runtime.NamedArgument, len(supplied))
 	hostArguments := make([]HostCallArgument, len(supplied))
 	for i, argument := range supplied {
@@ -190,6 +209,10 @@ func (v *classInterfaceView) ReadMemberWithNamedArguments(name string, supplied 
 }
 
 func (v *classInterfaceView) InvokeMember(name string, arguments []runtime.Variant) (runtime.Variant, error) {
+	if err := v.beginHostInvocation(); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer v.instance.endInvocation()
 	_, actual, err := v.contractMember(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
 	if err != nil {
 		return runtime.Variant{}, err
@@ -202,6 +225,10 @@ func (v *classInterfaceView) InvokeMember(name string, arguments []runtime.Varia
  // contract through a typed interface reference. Contract parameter names are
  // translated to implementation parameter names before binding.
 func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	if err := v.beginHostInvocation(); err != nil {
+		return runtime.Variant{}, cloneHostCallArguments(arguments), err
+	}
+	defer v.instance.endInvocation()
 	updated := cloneHostCallArguments(supplied)
 	required, actual, err := v.contractMember(name, ast.SubProcedure, ast.FunctionProcedure, ast.PropertyGetProcedure)
 	if err != nil {
@@ -221,6 +248,10 @@ func (v *classInterfaceView) InvokeMemberWithNamedArguments(name string, supplie
 }
 
 func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, supplied []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	if err := v.beginHostInvocation(); err != nil {
+		return cloneHostCallArguments(supplied), err
+	}
+	defer v.instance.endInvocation()
 	updated := cloneHostCallArguments(supplied)
 	procedureKind := ast.PropertyLetProcedure
 	if kind == ast.SetAssignment {
@@ -241,6 +272,10 @@ func (v *classInterfaceView) AssignPropertyWithNamedArguments(name string, suppl
 }
 
 func (v *classInterfaceView) DefaultMemberName() (string, error) {
+	if err := v.beginHostInvocation(); err != nil {
+		return err
+	}
+	defer v.instance.endInvocation()
 	if v == nil || v.instance == nil {
 		return "", ErrObjectDisposed
 	}
@@ -260,6 +295,10 @@ func (v *classInterfaceView) DefaultMemberName() (string, error) {
 // InvokeDefaultMemberWithNamedArguments dispatches through the static
 // interface's default-member contract.
 func (v *classInterfaceView) InvokeDefaultMemberWithNamedArguments(arguments []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
+	if err := v.beginHostInvocation(); err != nil {
+		return runtime.Variant{}, cloneHostCallArguments(arguments), err
+	}
+	defer v.instance.endInvocation()
 	name, err := v.DefaultMemberName()
 	if err != nil {
 		return runtime.Variant{}, cloneHostCallArguments(arguments), err
@@ -270,6 +309,10 @@ func (v *classInterfaceView) InvokeDefaultMemberWithNamedArguments(arguments []H
 // AssignDefaultPropertyWithNamedArguments assigns through the static
 // interface's default Property Let/Set contract.
 func (v *classInterfaceView) AssignDefaultPropertyWithNamedArguments(arguments []HostCallArgument, kind ast.AssignmentKind) ([]HostCallArgument, error) {
+	if err := v.beginHostInvocation(); err != nil {
+		return cloneHostCallArguments(arguments), err
+	}
+	defer v.instance.endInvocation()
 	name, err := v.DefaultMemberName()
 	if err != nil {
 		return cloneHostCallArguments(arguments), err
@@ -278,6 +321,10 @@ func (v *classInterfaceView) AssignDefaultPropertyWithNamedArguments(arguments [
 }
 
 func (v *classInterfaceView) LetMember(name string, value runtime.Variant) error {
+	if err := v.beginHostInvocation(); err != nil {
+		return err
+	}
+	defer v.instance.endInvocation()
 	_, actual, err := v.contractMember(name, ast.PropertyLetProcedure)
 	if err != nil {
 		return err
@@ -287,6 +334,10 @@ func (v *classInterfaceView) LetMember(name string, value runtime.Variant) error
 }
 
 func (v *classInterfaceView) SetMember(name string, value runtime.Variant) error {
+	if err := v.beginHostInvocation(); err != nil {
+		return err
+	}
+	defer v.instance.endInvocation()
 	_, actual, err := v.contractMember(name, ast.PropertySetProcedure)
 	if err != nil {
 		return err
@@ -296,6 +347,10 @@ func (v *classInterfaceView) SetMember(name string, value runtime.Variant) error
 }
 
 func (v *classInterfaceView) LetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	if err := v.beginHostInvocation(); err != nil {
+		return err
+	}
+	defer v.instance.endInvocation()
 	_, actual, err := v.contractMember(name, ast.PropertyLetProcedure)
 	if err != nil {
 		return err
@@ -306,6 +361,10 @@ func (v *classInterfaceView) LetMemberWithArguments(name string, arguments []run
 }
 
 func (v *classInterfaceView) SetMemberWithArguments(name string, arguments []runtime.Variant, value runtime.Variant) error {
+	if err := v.beginHostInvocation(); err != nil {
+		return err
+	}
+	defer v.instance.endInvocation()
 	_, actual, err := v.contractMember(name, ast.PropertySetProcedure)
 	if err != nil {
 		return err
