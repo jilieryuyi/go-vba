@@ -1,3 +1,11 @@
+## 2026-12-10 — Close/clone admission window closed
+
+- Strengthened the previous reentrant l-value regression after tracing the late-cleanup case: Environment dispatch read admission is now held across owner-aware cloning and cleanup-record attachment. A Host AddRef callback that re-enters Close observes ErrEnvironmentClosing; it cannot publish closeComplete before the acquired lease has an Environment cleanup obligation.
+- Extracted retainLValueSnapshotsUnderDispatchLease so existing callers can still acquire their own dispatch lease, while the snapshot acquisition path can atomically clone and attach without recursively acquiring the RWMutex.
+- Preserved the legacy context-owned cleanup fallback for contexts whose Environment has already completed teardown. An Environment currently closing rejects new snapshot acquisition.
+- Regression test now verifies the callback's reentrant Close is rejected, the snapshot is attached once, and the subsequent Environment.Close releases its lease and drains the Owner Token.
+- Local tests remain unexecuted in this environment.
+
 ## 2026-12-10 — Atomic l-value snapshot acquisition under Environment lease
 
 - Closed the clone-to-registration race for persistent ByRef/property l-value snapshots. `retainLValueVariantSnapshots` now holds the receiving Environment's dispatch read lease across owner-aware AddRef callbacks and publication of the paired cleanup-dependency records.
