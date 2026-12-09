@@ -279,7 +279,7 @@ func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testi
 	attempts := 0
 	ctx.retainPendingHostLeaseCleanup(func() error {
 		attempts++
-		if attempts == 1 {
+		if attempts <= 2 {
 			return failure
 		}
 		return nil
@@ -313,15 +313,27 @@ func TestEvaluationContextCloseTracksHostLeaseTokenUntilSuccessfulRetry(t *testi
 		t.Fatal("context closed while Host lease token remained outstanding")
 	}
 
-	if err := ctx.Close(); err != nil {
-		t.Fatalf("second Close should complete after Host lease retry: %v", err)
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) || !errors.Is(err, failure) {
+		t.Fatalf("second Close error=%v, want another pending cleanup failure", err)
 	}
-	if attempts != 2 || ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
-		t.Fatalf("final state: attempts=%d pending=%d closed=%v, want 2/0/true", attempts, ctx.cleanupDependencies.Pending(), ctx.closed)
+	secondFailureEvents := ctx.cleanupDependencies.Events()
+	if len(secondFailureEvents) != 3 || secondFailureEvents[2].Action != "cleanup-failed" ||
+		secondFailureEvents[2].TokenID != stableTokenID {
+		t.Fatalf("second cleanup failure event=%#v, want repeated failure for token %d", secondFailureEvents, stableTokenID)
+	}
+	if ctx.closed || ctx.cleanupDependencies.Pending() != 1 {
+		t.Fatalf("context closed or token lost after second failure: closed=%v pending=%d", ctx.closed, ctx.cleanupDependencies.Pending())
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("third Close should complete after Host lease retry: %v", err)
+	}
+	if attempts != 3 || ctx.cleanupDependencies.Pending() != 0 || !ctx.closed {
+		t.Fatalf("final state: attempts=%d pending=%d closed=%v, want 3/0/true", attempts, ctx.cleanupDependencies.Pending(), ctx.closed)
 	}
 	finalEvents := ctx.cleanupDependencies.Events()
-	if len(finalEvents) != 3 || finalEvents[2].Action != "completed" ||
-		finalEvents[2].TokenID != stableTokenID || finalEvents[2].FromOwner != cleanupOwnerHostLease {
+	if len(finalEvents) != 4 || finalEvents[3].Action != "completed" ||
+		finalEvents[3].TokenID != stableTokenID || finalEvents[3].FromOwner != cleanupOwnerHostLease {
 		t.Fatalf("successful retry completion event=%#v, want completed token %d", finalEvents, stableTokenID)
 	}
 }
