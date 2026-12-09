@@ -20,3 +20,13 @@ These tests lock down the ownership graph maintained by `NewChildEnvironmentChec
 - Add a failure/retry variant where a child's owned cleanup fails once, proving the parent remains blocked until the child actually completes.
 - Inspect Environment l-value and clone cleanup token handoff to ensure failed child cleanup retains the same token and exact resource batch.
 - Run the Environment and Context.Close lifecycle regressions under `go test -race` when a usable runner is available.
+
+
+## Retry and nested-scope coverage
+
+Follow-up tests added in commit `d986879125429f5f56a5a52c7f560a34f88b3c61`:
+
+- `TestEnvironmentParentRemainsBlockedUntilChildCleanupRetrySucceeds` gives a child-owned object a one-shot Release failure. The child remains incomplete, parent Close remains blocked, the child retries the exact retained owned value, and only then can the parent close.
+- `TestEnvironmentGrandparentWaitsForNestedChildTeardown` checks a three-level Environment hierarchy. Neither ancestor may complete while a descendant remains live; leaf-to-root teardown then completes successfully.
+
+These are deterministic failure/retry and hierarchy tests; they do not introduce production behavior changes. Local execution remains unavailable in this workflow, so test results are not claimed until CI provides usable job output.
