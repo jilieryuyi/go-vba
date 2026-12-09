@@ -1,3 +1,10 @@
+## 2026-12-10 — Host invocation admission panic-unwind coverage
+
+- Added TestHostProcedureInvocationAdmissionIsReleasedAfterHostPanic. A Host ByRef Read callback panics on the first invocation; the test verifies panic propagation, atomic admission release during defer unwinding, and successful reuse of the same EvaluationContext for a subsequent invocation.
+- This complements TestHostProcedureInvocationAdmissionIsConcurrencySafe, which verifies a second goroutine is rejected while the first invocation is blocked in the Host callback.
+- Commit: `d2702f35`.
+- CI for recent commits has reported failed workflow runs, but the GitHub Actions log endpoint returned BlobNotFound and step summaries were empty. No test or race-detector pass is claimed; investigate the runner/workflow failure once logs become available.
+
 ## 2026-12-10 — Atomic Host procedure invocation admission
 
 - Replaced EvaluationContext.hostArgumentInvocationActive's unsynchronized bool with atomic.Bool and use CompareAndSwap/Store at the Host procedure invocation boundary.
