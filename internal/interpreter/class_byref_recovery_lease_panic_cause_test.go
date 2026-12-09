@@ -46,3 +46,25 @@ func TestByRefRecoveryLeaseReleasePanicPreservesErrorCause(t *testing.T) {
 
 // Compile-time assertion keeps the fake aligned with the optional runtime API.
 var _ runtime.ArgumentReferenceRecoveryLease = (*panicCauseRecoveryLeaseProvider)(nil)
+
+
+func TestByRefRecoveryLeaseAcquisitionPanicNilIsCaptured(t *testing.T) {
+	release, err := acquireHostByRefRecoveryLease(&panicCauseRecoveryLeaseProvider{panicValue: nil})
+	if release != nil {
+		t.Fatal("panic(nil) acquisition returned a release callback")
+	}
+	var panicErr *hostByRefRecoveryLeasePanicError
+	if !errors.As(err, &panicErr) || panicErr.callback != "acquisition" {
+		t.Fatalf("acquisition panic(nil) error = %T (%v), want typed acquisition panic", err, err)
+	}
+}
+
+func TestByRefRecoveryLeaseReleasePanicNilIsCaptured(t *testing.T) {
+	err := releaseHostByRefRecoveryLease(func() error {
+		panic(nil)
+	})
+	var panicErr *hostByRefRecoveryLeasePanicError
+	if !errors.As(err, &panicErr) || panicErr.callback != "release" {
+		t.Fatalf("release panic(nil) error = %T (%v), want typed release panic", err, err)
+	}
+}
