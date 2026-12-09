@@ -545,6 +545,7 @@ type classInstance struct {
 	withEventsDetachActive bool
 	withEventsDetachRetry  bool
 	withEventsBinding      map[string]bool
+	withEventsCommits      int
 	eventClosed          bool
 	activeEventCallbacks int
 	activeInvocations    int
@@ -3946,6 +3947,15 @@ func (o *classInstance) finishDispose() error {
 func (o *classInstance) finishDisposeUnderGuard() error {
 	if o == nil {
 		return nil
+	}
+	// A WithEvents field assignment may release the previous source and invoke
+	// its Class_Terminate callback. Do not tear down fields while that assignment
+	// is in flight; the caller retains the instance and can retry disposal.
+	o.withEventsMu.Lock()
+	commitsInFlight := o.withEventsCommits
+	o.withEventsMu.Unlock()
+	if commitsInFlight != 0 {
+		return fmt.Errorf("%w: %d WithEvents commit(s) still executing", ErrClassInstanceDisposalInProgress, commitsInFlight)
 	}
 	o.referenceMu.Lock()
 	o.terminating = false
