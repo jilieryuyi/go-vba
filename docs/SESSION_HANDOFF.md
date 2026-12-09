@@ -1,3 +1,10 @@
+## 2026-12-10 — Exact caller object identity after Class panic
+
+- Extended `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` with a second live Class instance as the caller's `currentObject` sentinel.
+- After the nested member panic, the test now resolves the restored object and compares its identity with the exact original sentinel. This closes the previous gap where checking only `Variant.Kind()` could accept restoration of the wrong object.
+- The sentinel reference is explicitly released after restoring the test's original `currentObject`.
+- Test execution remains unverified; no successful local or CI result is claimed.
+
 ## 2026-12-10 — Nested Class panic restores a live caller frame
 
 - Strengthened `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease`: it now seeds a live outer `ProjectExecutionCoordinator` frame, non-nil Static-local environment, procedure-static flag, non-zero call/Execute depths, and a caller error frame before invoking the Class member that panics.
