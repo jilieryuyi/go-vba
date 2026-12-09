@@ -16,6 +16,7 @@ type partialAcquireRecoveryReference struct {
 	releaseCalls int
 	acquireFailure error
 	releaseFailures int
+	releasePanics int
 	acquirePanics int
 	panicCleanupCalls int
 }
@@ -42,6 +43,10 @@ func (r *partialAcquireRecoveryReference) AcquireArgumentRecoveryLease() (func()
 	if r.acquireFailure == nil {
 		return func() error {
 			r.releaseCalls++
+			if r.releasePanics > 0 {
+				r.releasePanics--
+				panic("recovery lease release panic")
+			}
 			return nil
 		}, nil
 	}
@@ -165,5 +170,54 @@ func TestByRefRecoveryRetainsCleanupFromPartialLeaseAcquisition(t *testing.T) {
 	}
 	if got, _ := reference.value.Int64(); got != 17 {
 		t.Fatalf("Host value after recovery = %d, want 17", got)
+	}
+}
+
+
+func TestByRefRecoveryReleasePanicRetainsCompletedRestoreAndRetriesRelease(t *testing.T) {
+	reference := &partialAcquireRecoveryReference{
+		value: runtime.Long(88),
+		releasePanics: 1,
+	}
+	instance := &classInstance{
+		class: &classDefinition{module: &ast.Module{Name: "RecoveryLeaseReleasePanic"}},
+		pendingByRefRecovery: []*hostByRefRecovery{{
+			id: 1,
+			argumentIndex: 0,
+			reference: reference,
+			original: runtime.Long(23),
+			status: HostByRefCompensationPending,
+			failureKind: HostByRefCompensationFailureWriteError,
+			recoveryLease: reference,
+		}},
+		nextByRefRecoveryID: 1,
+	}
+
+	err := instance.RetryHostByRefCompensationTask(1)
+	if err == nil || !strings.Contains(err.Error(), "release panicked") {
+		t.Fatalf("first retry error = %v, want recovered release panic", err)
+	}
+	tasks := instance.HostByRefCompensationTasks()
+	if len(tasks) != 1 || tasks[0].FailureKind != HostByRefCompensationFailureReleaseError ||
+		!tasks[0].RecoveryLeaseHeld || !tasks[0].RestoreCompleted {
+		t.Fatalf("task after release panic = %+v, want completed restore with retained release obligation", tasks)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 1 {
+		t.Fatalf("after release panic acquire/write/release = %d/%d/%d, want 1/1/1",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+	if got, _ := reference.value.Int64(); got != 23 {
+		t.Fatalf("Host value after first retry = %d, want 23", got)
+	}
+
+	if err := instance.RetryHostByRefCompensationTask(1); err != nil {
+		t.Fatalf("retry retained release after panic: %v", err)
+	}
+	if got := instance.PendingHostByRefCompensations(); got != 0 {
+		t.Fatalf("pending tasks after release retry = %d, want 0", got)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 2 {
+		t.Fatalf("final acquire/write/release = %d/%d/%d, want 1/1/2",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
 	}
 }
