@@ -18822,3 +18822,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `58213bd3`.
 - Plan update: `bf144c02`.
 - Execution remains unverified until GitHub Actions provides usable job logs or a local Go 1.23 test run.
+
+
+## 2026-12-09 — ByRef alias ownership across Environment teardown
+
+- Added a regression that binds a child Environment name directly to a parent-owned variable cell using `BindReference`.
+- Closing the child must not release the aliased Automation object; the parent remains usable and releases the owned reference exactly once when its own scope closes.
+- Test commit: `9a3421d0`.
+- Plan update: `3d01f17f`.
+- This locks down the storage-owner rule: ByRef aliases borrow the target cell and do not acquire teardown ownership merely by being present in a child scope.
+- Test execution is not verified; recent Actions runs still fail before exposing job steps or logs.
