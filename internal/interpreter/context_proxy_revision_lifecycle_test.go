@@ -366,3 +366,31 @@ func TestExternalProxyRemainsSealedBetweenFailedCloseAttempts(t *testing.T) {
 		t.Fatalf("stale proxy invoked Host callbacks after retry: reads=%d writes=%d", host.reads, host.writes)
 	}
 }
+
+
+func TestPublishStagedAliasGroupAdvancesEachRevisionExactlyOnce(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	writer := context.attachProxyRevision(&variable{name: "writer", value: runtime.Long(1)})
+	alias := context.attachProxyRevision(&variable{name: "alias", value: runtime.Long(1)})
+	writerBefore := writer.revisionCounter().Load()
+	aliasBefore := alias.revisionCounter().Load()
+
+	// assignValue advances the writer before invoking its write callback.
+	writer.revisionCounter().Add(1)
+	if err := publishStagedAliasGroup([]*variable{writer, alias}, writer, runtime.Long(9)); err != nil {
+		t.Fatalf("publish staged alias group: %v", err)
+	}
+
+	if got := writer.revisionCounter().Load(); got != writerBefore+1 {
+		t.Fatalf("writer revision = %d, want exactly one increment to %d", got, writerBefore+1)
+	}
+	if got := alias.revisionCounter().Load(); got != aliasBefore+1 {
+		t.Fatalf("alias revision = %d, want exactly one increment to %d", got, aliasBefore+1)
+	}
+	for name, cell := range map[string]*variable{"writer": writer, "alias": alias} {
+		got, err := cell.value.Int64()
+		if err != nil || got != 9 {
+			t.Fatalf("%s snapshot = %d (err %v), want 9", name, got, err)
+		}
+	}
+}
