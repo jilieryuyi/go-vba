@@ -47,3 +47,19 @@ This captures the lifecycle handoff contract at the public `EvaluationContext.Re
 Commit:
 
 - `9df15cab4e970dafeef470ec478f23edbffe2052` — active invocation disposal regression.
+
+
+## Cross-layer regression: context Close retains dependencies
+
+Added `TestContextCloseRetainsClassAndDependentEnvironmentsUntilInvocationDrains`.
+
+This exercises the context teardown owner rather than only explicit `ReleaseObject`:
+
+- Keep a Class invocation admission active and call `EvaluationContext.Close`.
+- Verify Close reports the active invocation, leaves the context open/retryable, keeps the Class registered, retains its field Environment, and does not run `Class_Terminate`.
+- Drain the invocation and retry Close.
+- Verify the Class is terminated exactly once, its fields are released, its registry entry is removed, and the context completes teardown.
+
+Commit:
+
+- `087dbe7548235ebb5ddd033c366273679d3d7bf9` — context teardown active-invocation regression.
