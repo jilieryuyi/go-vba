@@ -1,0 +1,4567 @@
+## 2026-12-10 — External Automation clone concurrent-close coverage
+
+- Added `TestExternalInterfaceCloneLeaseSerializesConcurrentClose`: the first Close blocks inside Host cleanup while a second goroutine attempts to close the same lease; the second call must not complete until the first finishes, and the Host clone's Close callback must execute exactly once.
+- This exercises the mutex-protected `externalInterfaceCloneLease.Close` path added in the previous iteration, complementing retry-after-failure and idempotency coverage.
+- Reconfirmed from `EvaluationContext.Close` and `classInstance.RetainObjectReference` that Context teardown currently explicitly disposes registered instances; generic `references` is not a safe external-reference count because the same field is used by ordinary owned Variant clones. No speculative ownership-anchor change was made.
+- No local Go test result is claimed.
+
+## 2026-12-10 — External Automation clone lease retry safety
+
+- `externalInterfaceCloneLease.Close` is now serialized with a mutex. Concurrent callers cannot race the lease's closed state or issue duplicate Host `Close` calls.
+- Failed Host clone cleanup leaves the lease open and retryable; a successful retry marks it closed, and later closes are idempotent.
+- Added `TestExternalInterfaceCloneLeaseRetriesFailedClose` to verify failure → retry success → idempotent close.
+- This is a targeted hardening of the legacy Automation clone fallback. It does not establish an independent owner anchor for VBA Class instances and does not change `EvaluationContext.Close` semantics. Cross-project class lifetime remains unresolved; do not infer that the current generic reference count distinguishes internal and external ownership.
+- No local Go test result is claimed.
+
+## 2026-12-10 — External interface ownership compatibility
+
+- `externalInterfaceView.RetainObjectReference` now forwards the modern `runtime.ObjectReferenceOwner` lease contract when available.
+- If the wrapped Host instead implements the legacy `CloneAutomationObjectReference` contract, the view creates a compatibility clone and returns a lease that closes that clone. This is necessary because the wrapper's new ObjectReferenceOwner method otherwise masks the runtime's legacy clone fallback.
+- Hosts implementing neither contract retain borrowed-reference behavior through a no-op lease.
+- Tests cover modern lease forwarding, legacy Automation clone/close, and borrowed Host compatibility.
+- This does not solve owner-Context shutdown semantics for externally retained VBA Class instances. The context currently owns a registry of instances and unconditionally attempts disposal during Close; a correct solution still needs an explicit distinction between Context-internal references and cross-project ownership, without allowing internal environment references to block teardown.
+- No local Go test result is claimed. CI job step/log metadata remains unavailable in the latest observed runs.
+
+## 2026-12-10 — External Interface View ownership forwarding
+
+- `externalInterfaceView` now implements `runtime.ObjectReferenceOwner`. When the wrapped Host object implements the ownership contract, the projected interface retains/releases the Host's original lease instead of becoming an untracked wrapper.
+- For borrowed Host objects without an ownership contract, the view returns a no-op lease to preserve the existing borrowed-reference behavior; it does not claim to manufacture Host ownership.
+- Added tests for retain/release forwarding and backward compatibility with borrowed Host objects.
+- This is distinct from the remaining Context ownership policy: an object tied to a closed `EvaluationContext` is not made independently executable by this wrapper lease.
+- No local Go test result is claimed. CI results must be checked for actual job steps/logs; previous runs frequently returned empty step metadata.
+
+## 2026-12-10 — Class Interface View object-reference ownership
+
+- `classInterfaceView` now implements `runtime.ObjectReferenceOwner` by delegating `RetainObjectReference` to its concrete `classInstance`. The interface wrapper is a static-type projection, not a separately owned VBA object.
+- This closes an ownership gap in `runtime.CloneOwnedObjectReferences`: storing/cloning an interface view now acquires a real lease on the underlying Class instance, and `CloseOwnedObjectReferences` releases that lease through the existing retryable disposal path.
+- Added `TestClassInterfaceViewRetainsConcreteInstanceForOwnedVariantClones` to assert that an owned clone increments the concrete instance reference count, interface dispatch remains valid while leased, and releasing the clone disposes the final reference exactly once.
+- This change does not yet change the policy that `EvaluationContext.Close` tears down instances owned by that Context; independent survival beyond owner-Context closure remains a separate ownership-policy design question.
+- CI runs for this branch have repeatedly reported failures with empty or missing job step/log payloads. No local Go test result is claimed.
+
+## 2026-12-10 — Referenced Class and Interface construction lease
+
+- `NewReferencedClassInstance` now acquires operation leases on both the caller and the declaring project before resolving and reading the target Class definition. The target lease spans instance registration, field initialization, and `Class_Initialize`.
+- `NewReferencedClassInterface` now keeps both contexts leased across construction, declaring-project interface-contract lookup, implementation validation, and interface-view projection. Previously the class factory returned before the contract lookup, leaving a teardown race in that gap.
+- Extracted `newReferencedClassInstanceInTarget` so the public Class factory and Interface factory share the same definition validation without dropping the target lease between construction and projection.
+- Added `TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts`, which blocks `Class_Initialize` and verifies Close cannot tear down either Context until construction and projection finish.
+- Latest Actions run `48393829137` still reports both jobs failed with empty step lists. The job log download returned an expired/missing artifact, so there is no actionable test output. No local Go test, race, or vet result is claimed.
+
+## 2026-12-10 — Cross-project invocation admission
+
+- `InvokePublicProcedure` now obtains an external operation lease before entering the public project-call bridge.
+- `invokePublicProcedureWithParent` holds an internal operation lease for the complete target-side procedure lookup, argument binding, activation, execution, and result handoff. This closes the gap between a successful `ensureOpen` check and a concurrent `EvaluationContext.Close`.
+- `InvokeReferencedPublicProcedurePath` now holds an external lease on the caller and the referenced target for the complete cross-project handoff.
+- Added `TestReferencedPublicProcedureHoldsBothContextOperationLeases`: a blocked ByRef read proves neither caller nor target can tear down while the referenced call is in flight; both close successfully after the call exits.
+- Validation remains unconfirmed: the latest Actions run (`48393212862`) reports failure for both jobs but provides no steps/logs. No local Go test execution is available in this session; do not treat the CI status as a code-level test result.
+
+## 2026-12-10 — VariableReference acquisition lifecycle lease
+
+- `ReferenceVariable` and `ReferenceModuleVariable` now acquire an external EvaluationContext operation lease before traversing context-owned variable/module storage. This prevents `Close` from sealing and tearing down the context while a public reference-acquisition call is in flight.
+- The lease is released on every return path. A regression verifies both APIs reject acquisition after Context.Close; a companion test verifies completed acquisition does not leave a lease that blocks Close.
+- Validation is pending. No local test execution or passing CI result is claimed.
+
+## 2026-12-10 — Exact caller object identity after Class panic
+
+- Extended `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` with a second live Class instance as the caller's `currentObject` sentinel.
+- After the nested member panic, the test now resolves the restored object and compares its identity with the exact original sentinel. This closes the previous gap where checking only `Variant.Kind()` could accept restoration of the wrong object.
+- The sentinel reference is explicitly released after restoring the test's original `currentObject`.
+- Test execution remains unverified; no successful local or CI result is claimed.
+
+## 2026-12-10 — Nested Class panic restores a live caller frame
+
+- Strengthened `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease`: it now seeds a live outer `ProjectExecutionCoordinator` frame, non-nil Static-local environment, procedure-static flag, non-zero call/Execute depths, and a caller error frame before invoking the Class member that panics.
+- After recovery the test checks exact restoration and verifies the coordinator still contains only the outer caller frame. It then explicitly releases that test-owned frame before closing the context.
+- This validates nested panic unwinding against a non-empty caller state; it does not claim concurrent execution safety for a shared EvaluationContext.
+- Test execution remains unverified; no local runner is available in this workflow and recent GitHub Actions runs report failure without retrievable job logs.
+
+## 2026-12-10 — Class invocation panic frame audit
+
+- Strengthened `TestClassInvocationPanicRestoresFrameAndReleasesInvocationLease` to assert that panic unwinding restores `currentStaticLocals`, `currentProcedureStatic`, `activeProjectFrame`, `callDepth`, `executeDepth`, and every caller `callStack` frame in addition to the previously checked Variables/procedure/options/module/object state.
+- This is a regression guard for the existing save/restore boundary; it does not claim that one EvaluationContext supports concurrent independent executions. The mutable interpreter frame remains context-scoped and needs explicit isolation before that guarantee can be made.
+- No local test execution was available in this GitHub-only workflow. Latest GitHub Actions rerun remains failed; logs/artifacts were not retrievable, so test status is unverified.
+
+## 2026-12-10 — Active ancestry validation
+
+- Hardened `snapshotFor` to validate the selected leaf and every ancestor against the coordinator's active token set while holding the coordinator mutex. A stale token or partially unwound ancestry now yields no call stack instead of misleading diagnostics.
+- Added `TestProjectExecutionCoordinatorRejectsStaleParentAndSnapshotTokens` for stale-parent admission and stale-lineage snapshots.
+- The coordinator-wide `snapshot()` remains a diagnostic helper for cleanup assertions; runtime error construction uses only `snapshotFor`.
+
+## 2026-12-10 — Project error-frame lineage isolation
+
+- Replaced implicit coordinator-wide error snapshots at execution fault sites with `snapshotFor(activeFrame)`, which follows immutable parent tokens and returns only the current invocation's root-to-leaf ancestry.
+- `EvaluationContext` now keeps its active project frame locally. Same-context nested calls inherit it, and source-level plus host-facing referenced-project calls pass it explicitly to the target project.
+- Coordinator admission rejects a parent token that is no longer active. The global `snapshot()` remains available only for coordinator-wide diagnostics/cleanup assertions; it is no longer used to build a VBA error's call stack.
+- Added regression coverage for interleaved unrelated roots, nested source-level calls, and host-facing referenced public procedure calls.
+- Tests have not been executed locally. GitHub Actions currently reports failures, and job-log downloads return BlobNotFound; no test pass is claimed.
+
+## 2026-12-10 — Exact project execution frame release
+
+- Replaced coordinator frame values with per-invocation `projectExecutionFrame` tokens. `enter` returns the token and `leave` removes only that exact active entry; out-of-order concurrent completion no longer truncates another invocation's frame or decrements its depth.
+- Updated `invokeProcedureDeclaration` to defer release of the returned token immediately after admission, preserving the earlier fix for Static Environment setup failures.
+- Updated the shared call-depth test and added `TestProjectExecutionCoordinatorRemovesTheExactConcurrentFrame` to exercise first-entered/first-exited interleaving while another frame remains active.
+- Commits: `2f4d32e5` (coordinator token), `bf0dac19` (call-site integration), `16d41c1f` (regression test), `c79a1439` (comment cleanup).
+- Tests have not been executed locally. The latest observed GitHub Actions runs remain failed and their logs have not been made available; no test pass is claimed.
+
+## 2026-12-10 — Coordinator reservation cleanup on activation setup failure
+
+- Fixed `invokeProcedureDeclaration`: after `projectExecution.enter` succeeds, the matching `leave` is now deferred immediately. Previously, errors from `procedureStaticEnvironment` or `frame.attachToParent` returned before the inner execution defer was installed, leaking coordinator depth and potentially leaving the project-reference graph permanently appearing active.
+- Added `TestProcedureStaticEnvironmentFailureReleasesCoordinatorReservation`, which closes the module Static parent to force setup failure and asserts coordinator depth, context call depth, and call stack are restored.
+- Commits: `d39396e8` (fix), `e8dd84cb` (regression test).
+- Tests have not been executed in this environment. Recent GitHub Actions runs are failing, while job log retrieval is unavailable (`BlobNotFound`); no pass is claimed.
+
+## 2026-12-10 — Host invocation admission panic-unwind coverage
+
+- Added TestHostProcedureInvocationAdmissionIsReleasedAfterHostPanic. A Host ByRef Read callback panics on the first invocation; the test verifies panic propagation, atomic admission release during defer unwinding, and successful reuse of the same EvaluationContext for a subsequent invocation.
+- This complements TestHostProcedureInvocationAdmissionIsConcurrencySafe, which verifies a second goroutine is rejected while the first invocation is blocked in the Host callback.
+- Commit: `d2702f35`.
+- CI for recent commits has reported failed workflow runs, but the GitHub Actions log endpoint returned BlobNotFound and step summaries were empty. No test or race-detector pass is claimed; investigate the runner/workflow failure once logs become available.
+
+## 2026-12-10 — Atomic Host procedure invocation admission
+
+- Replaced EvaluationContext.hostArgumentInvocationActive's unsynchronized bool with atomic.Bool and use CompareAndSwap/Store at the Host procedure invocation boundary.
+- This preserves the existing single-active-invocation contract (including reentrant rejection) while removing a data race when independent goroutines enter the public Host procedure API concurrently.
+- Added TestHostProcedureInvocationAdmissionIsConcurrencySafe, which blocks the first call inside Host ByRef Read and verifies a concurrent second call is rejected before it can enter the same invocation pipeline.
+- Commits: `3823a7a4` (atomic field), `29364443` (CAS admission), `5023314a` (concurrency regression), `f0406b5d` (test assertion correction).
+- Tests and race detector have not been executed in this environment; verify CI before treating the change as validated.
+
+## 2026-12-10 — External dispatch revision callback lifecycle
+
+- Fixed variable.currentDispatchRevision to acquire the owning EvaluationContext operation lease before invoking externalDispatchRevision. The previous implementation only checked ensureOpen, leaving a race with Close for direct revision reads outside currentDispatchSnapshot.
+- Added TestContextCloseRejectsActiveExternalDispatchRevisionCallback: a blocked Host revision callback keeps Close retryable, does not seal the Context, and allows teardown after the callback releases.
+- Commits: `a365960f` (fix), `5ea52563` (regression test).
+- CI for the preceding proxy-write test was observed as failed, but job step details and logs were unavailable from the Actions API; do not interpret this as a Go test failure. The new commit's CI must be checked separately.
+
+## 2026-12-10 — Ownerless proxy write admission regression
+
+- Added a deterministic blocked ownerless proxy-write regression alongside the existing blocked-read and nested reentrant-read cases.
+- The test proves EvaluationContext.Close rejects teardown while a writeValue Host callback is active, leaves the Context admission state open, and succeeds after the callback releases its operation lease.
+- This complements the existing currentValue coverage and directly exercises the assignValue lease boundary.
+- Commits: `4c13541f` (test), `8aa20ef7` (import), `192204fe` (formatting).
+- Validation is not claimed: the repository has not been built locally, and GitHub Actions runner startup/log availability remains unresolved.
+
+## 2026-12-10 — EvaluationContext proxy operation leases
+
+- Added a Context operation admission counter protected by `operationMu`. Proxy operations are counted, not serialized, so nested/reentrant Host callbacks remain allowed.
+- Ownerless proxy cell reads, writes, dispatch snapshots, and staged alias publication now acquire/release a Context operation lease.
+- `EvaluationContext.Close` atomically seals new operation admission. If a proxy callback is still active, Close returns `ErrEvaluationContextCloseReentrant` without setting the Context closing state; callers may retry after the operation returns. It never blocks waiting for a Host callback.
+- Added tests for Close racing a blocked ownerless proxy read and for nested reentrant proxy reads.
+- Commits: `40e6fef161e3c98ed782be5657c7d60c8c50a6d0` (operation counter), `52f3aa7d1976e1053b649ea0f6584922c1d25d7a` (Close admission seal), `440592c249100cd7d37b5e5bf11aae8f5eda134b` (cell integration), `c2479dc7b17de4b5b9090f826d4912bb5186298a` (tests).
+- Important scope: this lease protects operations routed through `variable` proxy-cell entry points. Direct Host adapter calls elsewhere must still be audited for an equivalent lease or a stronger enclosing execution/instance admission.
+- CI validation remains unavailable; the test commit has not been reported as passing.
+
+## 2026-12-10 — Staged ByRef alias publication synchronization
+
+- Audited ownerless proxy cells: class member proxies are guarded by the class instance's `beginInvocation/endInvocation` and disposal admission; context-attached external proxies reject operations once `EvaluationContext.ensureOpen` sees teardown. This is distinct from Environment-owned cells and does not justify assigning a fake Environment owner to every proxy.
+- Found a concrete cell-level race in staged Host ByRef alias publication: `publishStagedAliasSnapshot` wrote `v.value` without `accessMu`, while read/write paths use that lock.
+- Publication now uses non-blocking `accessMu.TryLock` and returns `ErrVariableBusy` on contention.
+- Staged write callbacks now skip the initiating cell (its `assignValue` already owns the lock) and propagate failures from publishing to sibling alias cells instead of silently discarding them.
+- Added `TestStagedAliasPublicationDoesNotRaceVariableAccess`.
+- Commits: `08d6ce64f43564912e76df575c3a5d844062b094` (cell lock), `c824f10ef1280b4524b2e9cce20c513e0234ff84` (callback propagation), `95cfc52232497d37c8a37cb61bdc6112877f2a8e` (regression test).
+- Remaining audit: ownerless external proxies rely on context-level admission checks but do not yet have a universal active-operation lease spanning the gap between `ensureOpen` and a Host callback. Class-instance member proxies additionally hold instance invocation leases. Evaluate a context-wide non-blocking operation lease before changing callback semantics.
+- CI runner startup remains unverified; no test pass is claimed.
+
+## 2026-12-10 — Direct cell access owner leases
+
+- Closed the project-reference pre-bind read gap at the cell boundary: `variable.currentValue` and `variable.assignValue` now acquire a non-blocking read lease from `ownerEnvironment` when one exists, even when called through a retained internal cell pointer rather than `Environment.Get/Assign`.
+- This protects the argument snapshot/refresh before a procedure frame has installed its ByRef alias. If owner teardown wins admission first, direct access returns `ErrEnvironmentClosing` or `ErrEnvironmentClosed`; if cell access wins, owner Close cannot pass its exclusive lifecycle transition until the operation finishes.
+- Cells without an Environment owner (temporary Host/class/proxy cells) continue to rely on their existing EvaluationContext/class-instance lifecycle guards; those paths remain a separate audit item.
+- Added `TestDirectVariableCellAccessRequiresOwnerLifecycleLease` for direct read/write attempts during owner transition and after Close.
+- Code commit: `b89a320137f5907c5e55fa77cabad531f26ce647`. Test commit: `f72e3ca22b8e67512d10f614ad13ce4bccaecde2`.
+- Validation is still pending; GitHub Actions has repeatedly failed before runner steps/logs appear. Do not treat this as a passing test run.
+
+## 2026-12-10 — ByRef binding-path audit and retry coverage
+
+- Audited the procedure activation path: `invokeProcedureDeclaration` installs retained ByRef argument cells through `frame.BindReference`, so ordinary VBA procedure ByRef parameters enter the owner/borrower registry rather than bypassing it.
+- Project-level `VariableReference` arguments also flow through the same procedure activation binding for ByRef parameters. ParamArray references are read as values and do not remain aliases.
+- Added a regression test with two aliases from one borrower to two cells in the same owner. It verifies the dependency is Environment-scoped (one registration), survives a failed borrower Close, and is removed only after a successful retry.
+- Test commit: `c8db36d4d8268227a0fd22098c6bfa2419a59665`.
+- Remaining edge to investigate: project `VariableReference` reads happen before the callee frame registers its ByRef alias. A caller-context teardown racing that pre-bind read needs an explicit acquisition lease or an atomic reference-admission helper. The cell owner dependency protects the retained callee alias after binding, not necessarily the argument-evaluation-to-bind interval.
+- CI remains unverified; previous workflow jobs terminate without runner steps/logs.
+
+## 2026-12-10 — Cross-Environment ByRef lifetime dependencies
+
+- Added an owner-side borrower registry protected by the existing Environment relationship mutex.
+- `BindReference` now registers the borrowing Environment while holding the owner's lifecycle read lease. Duplicate-name rejection occurs before registration, preventing leaked dependencies on failed binds.
+- Owner `Close` refuses teardown with `ErrEnvironmentCleanupPending` while any registered borrower has not completed teardown.
+- A borrower releases owner registrations only after its own Close has completed successfully. Failed/retryable cleanup therefore continues to keep borrowed cells alive.
+- Added regression tests for owner-close rejection, successful borrower-then-owner teardown, and duplicate-bind registration rollback.
+- Code commits: `48170b408398654df090966919b251fc656e9467`, `da9c69b7ecf4c33e19bd11688698e305f912ef5c`. Tests: `e9e51917dc4d5da476a63503853aa937c193b302`.
+- Remaining audit: alias registrations currently model Environment-level borrowing (one dependency per borrower/owner pair), not individual alias counts. This is sufficient while bindings are immutable until Environment.Close; any future unbind/rebind API must update the registry transactionally. Direct internal cell pointer retention outside BindReference also needs auditing.
+- CI validation pending; previous runs fail before producing runner steps/logs, so do not infer a code failure or a pass.
+
+## 2026-12-10 — Variable-cell access serialization
+
+- Added `variable.accessMu sync.RWMutex` to separate cell-value safety from Environment lifetime safety.
+- `currentValue` uses `TryRLock`; `assignValue` uses `TryLock`. Concurrent access to the same cell is rejected with the new `ErrVariableBusy` instead of racing over the Variant, ownership flags, cleanup queues, or proxy callbacks.
+- Try-lock behavior is intentional: Host/Proxy callbacks can re-enter the same cell. A blocking mutex could deadlock; a busy error makes the contention explicit.
+- Added deterministic tests for a blocked read callback versus Assign and a blocked write callback versus Get.
+- Code commit: `f19b3f7975c54bb982168cb5c41760013b281ead`. Test commit: `52682a976064ce3d890a60723fb3e44aa5e0d45a`.
+- Important remaining ownership issue: a ByRef alias in a different Environment borrows a cell whose owner may close independently. The cell mutex serializes cell operations, but it does not yet register a lifetime dependency between alias Environment and owner Environment. This must be addressed before claiming cross-scope alias teardown is race-safe.
+- Validation remains pending; no local Go runtime is available through the GitHub connector. CI runner dispatch/log issue persists.
+
+## Follow-up correction — serialize declaration mutations
+
+The declaration APIs mutate shared `values`/`order` maps or declaration metadata. A shared read lease would protect them from Close but would still permit two concurrent declarations to mutate the same map. The five mutating declaration APIs therefore use an exclusive non-blocking dispatch lease (`TryLock`), matching `BindReference`; `IsDeclaredVariant` remains a read lease. This serializes declaration mutations against each other and against Get/Assign/Close, while preserving the non-blocking reentrancy behavior.
+
+- Correction commit: `f1406550741856d8f28ca6d04b872d97869df271`.
+- The prior CI run `48372943650` failed on both jobs before any runner was assigned: both jobs report empty steps, runner_id=0, and complete within 2–3 seconds. Job logs return BlobNotFound and the run has no artifacts. The workflow itself is active. This is not evidence of a Go test failure; CI infrastructure/dispatch remains unresolved.
+
+## 2026-12-10 — Declaration and metadata lifecycle leases
+
+- Added non-blocking lifecycle read leases to `Declare`, `DeclareTyped`, `DeclareUserDefinedType`, `DeclareVariant`, `DeclareFixedLengthString`, and `IsDeclaredVariant`.
+- UDT and Variant declaration metadata is now committed while the same lease protects the cell; this closes the prior gap between inserting a variable and setting its declaration metadata.
+- Added `TestEnvironmentDeclarationAndMetadataAPIsRespectLifecycleLease`: each API is checked while the exclusive lifecycle lock is held and after Close.
+- Code commit: `89936d21fb0c308718e94ec3e9de577bc4e72ec9`. Test commit: `5d369839a9f6a44456eaf20dc0ce341bd8f12389`.
+- Validation remains pending; the preceding commits had no workflow run returned by the repository workflow query.
+
+## 2026-12-10 — Environment read/assignment lifetime leases
+
+- Added a non-blocking `dispatchMu.TryRLock` lease to `Get` and `Assign`. The lease spans proxy/Host callbacks, preventing scope teardown from releasing owned values while a read or write is in flight. Reentrant Close remains non-blocking and returns `ErrEnvironmentClosing`.
+- Reworked `GetOwned` to retain the lease through the independent object-reference clone. Previously it called `Get`, released the read lease, and only then cloned; Close could release the source references in that gap.
+- Added `TestEnvironmentGetAndAssignHoldLifecycleReadLease`, which blocks inside a proxy read, verifies Close is rejected while the read lease is active, then verifies normal teardown and expired-scope errors.
+- Code commits: `a51f832cd84b866179b92a065e718188968263a9` (Get/Assign lease), `bb87f558ec67b66789b77f54b085efa420987b8d` (GetOwned snapshot lease). Test commit: `0d51f2498d939275b1cfdc94d0a01bb05f8c375d`.
+- No workflow run has yet been returned for the newest commits. The previous CI run failed on both platforms and the available API returned no logs/artifacts; do not mark these changes verified.
+- Next: apply the same lifetime discipline to public metadata/declaration APIs where they race with Close, then validate with the full Go 1.23 and race suites.
+
+## CI follow-up — Environment API guard test commit
+
+- GitHub Actions run `48371624608` for test commit `8d2d6a8745734d67dfeaa13d9d6d5fdcdc202d32` completed with failure in both Go 1.23 jobs.
+- Retried failed jobs once; the retry also failed within seconds. GitHub returned no job steps, no downloadable logs, and no artifacts through the available endpoints, so the failure cause cannot be attributed to compilation, tests, formatting, or runner setup.
+- Treat the new regression tests and implementation as **not CI-verified**. Before claiming validation, obtain the actual annotations/logs or run `gofmt`, focused `go test`, full `go test ./...`, `go test -race ./...`, and `go vet ./...` in a working checkout.
+- Run: https://github.com/jilieryuyi/go-vba/actions/runs/48371624608
+
+## 2026-12-10 — Rejected child public API admission guards
+
+- Audited public/read paths on the legacy rejected-child Environment returned when parent admission fails.
+- Fixed `BindReference`, `Get`, `Assign`, `localCell`, and `findVariable` to preserve `ErrEnvironmentParentClosed` rather than returning inconsistent errors or exposing ordinary lookup behavior.
+- `DeclareFixedLengthString`, `IsDeclaredVariant`, and `GetOwned` inherit the same guard through existing helper paths; declaration entry points using `declare` already had the guard.
+- Added `TestRejectedLegacyChildPreservesAdmissionErrorAcrossPublicAPIs` to verify binding, reads, writes, metadata lookup, and fixed-length declaration.
+- Code commit: `99c6b148b8099272149d903989b4f6c9729493ba`; test commit: `a6761f5c1ac4a56d4eed947136266ed56d4a81ad`; test API/import correction: `8d2d6a8745734d67dfeaa13d9d6d5fdcdc202d32`.
+- No GitHub Actions run was returned for the latest test commit. Tests remain unverified; run focused lifecycle tests, full Go 1.23 suite, and race tests.
+- Next: inspect Environment operations that retain cells across callbacks and add lifetime guards without changing the non-blocking reentrancy contract.
+
+## 2026-12-10 — Legacy child constructor admission after failed parent Close
+
+- Added `TestLegacyChildConstructorReturnsInertScopeAfterFailedParentClose` to `internal/interpreter/environment_parent_failed_close_admission_test.go`.
+- It injects a one-shot parent-owned Host Release failure, then exercises the legacy non-error-returning `NewChildEnvironment` constructor while the parent is closing but retryable.
+- The rejected child must be inert: `Declare` and `Close` both preserve `ErrEnvironmentParentClosed`; it must not enter the parent's child registry or retry the parent's Host cleanup. The parent retains and completes its own retry.
+- Test commit: `24b7d236940779e8279f2c504f7b1ccdf6827082`; documentation commit: `c8ae9b8722cadd4f7e1e79d5c00d92a9e519ddd6`.
+- No push workflow run was returned for the test commit. No local Go test execution is claimed; this regression is unverified.
+- Next: run the failed-close checked/legacy constructor tests with parent-child retry and creation-race tests under Go 1.23 and `go test -race`; then audit every public Environment constructor and binding API for consistent expired-scope behavior. Do not broaden concurrency guarantees beyond the current lifecycle locking contract.
+
+## 2026-12-09 — Context Close with active Class invocation
+
+- Added `internal/interpreter/context_close_active_class_invocation_test.go`, test `TestEvaluationContextCloseRetainsClassWhileInvocationLeaseIsActive`.
+- It constructs a real class instance, holds an invocation lease, calls `ctx.Close()`, checks `ErrClassInstanceCleanupPending` plus `ErrClassInstanceInvocationsInProgress`, and confirms the context remains closing/not-closed, the instance remains registered/not-disposed, and `ensureOpen` rejects new work. Releasing the invocation lease allows a subsequent Close to complete.
+- Commit: `3745f507`.
+- CI run `48293040805`: both Go 1.23 jobs failed; job records expose no steps/log URLs and log download returns BlobNotFound. Root cause unknown; no local test run is claimed.
+- Next: test the complete Host ByRef invocation lifecycle against context teardown, especially outer class invocation lease + Host argument leases + writeback/cleanup handoff. Keep the existing contract that EvaluationContext lifecycle APIs require serialized access; do not pretend arbitrary concurrent Context.Close and evaluation are race-safe.
+
+## 2026-12-09 — Multiple Class Member Lease release failures
+
+- Added `TestHostClassInvocationAggregatesMultipleLeaseReleaseFailures` in `internal/interpreter/class_runtime_test.go`.
+- It exercises two distinct Host ByRef locations whose release callbacks both fail on the first attempt. It checks that both writes remain committed, `HostArgumentLeaseReleaseError.WritesCommitted` is true, both leases remain outstanding, and the single retained cleanup closure retries both successfully through `EvaluationContext.Close`.
+- Commit: `8a659a21`. No workflow run is currently associated with this commit and local Go tests have not been run.
+- Next focus: inspect EvaluationContext shutdown admission/active invocation accounting and add a deterministic race regression for Close versus an in-flight Class Member call. Avoid introducing synchronization changes until the current ownership and lock ordering are understood.
+
+## 2026-12-09 — Lease release callback panic coverage
+
+- Reviewed `internal/interpreter/host_argument_lease.go`: `callHostLeaseRelease` catches callback panics and returns `hostLeaseCallbackError`; when the panic payload is an error, it remains discoverable through `errors.Is`. The common release loop continues through all leases, retains failed callbacks, and retries only outstanding obligations.
+- Added `TestHostClassInvocationRetainsPanicFromLeaseReleaseCallback` using a callback that panics on the first release attempt and succeeds on retry. It checks the panic payload in the returned error chain, `WritesCommitted=true`, committed ByRef value, pending cleanup, and successful `Context.Close`.
+- Commit: `1f2908f2`. No workflow run is currently associated with this commit; the preceding run `48291832907` failed both Go 1.23 jobs with no steps/log URLs. Local tests remain unexecuted.
+- Next: compare Host Procedure and Class Member cleanup defers and add any missing parity tests before extracting a shared cleanup coordinator.
+
+## 2026-12-09 — Class Member panic/error cleanup parity
+
+- Class Member's deferred Lease cleanup now calls `recover()` before release. If the VBA/adapter operation panicked and release also fails, it re-panics with `HostArgumentInvocationPanicError`, preserving the original panic payload in `Value` and exposing `HostArgumentLeaseReleaseError` as `CleanupError`. If release succeeds, the original panic is re-thrown unchanged.
+- Added `TestHostClassInvocationPreservesPanicWhenLeaseReleaseAlsoFails`: a Host ByRef read panics after lease acquisition; one release attempt fails; the wrapper exposes both the original panic and cleanup error; `Context.Close` retries successfully.
+- Added `TestHostClassInvocationJoinsVBAErrorWithLeaseReleaseFailure`: `Err.Raise` and a release failure are both discoverable, with `WritesCommitted=false`.
+- Commits: `80acb03b` (runtime parity), `3851b979` (panic regression), `64c78f88` (event sink fix), `a9a56399` (VBA error regression).
+- CI workflow `48291832907` failed in both Go 1.23 jobs, but job records expose no steps or log URLs. No local tests have been run; do not claim compilation or test success.
+- Next: test and harden panic raised by the Lease release callback itself. Current deferred code assumes `releaseLeases()` returns an error; a panic from a release callback could interrupt cleanup retention and mask an already-active panic. Inspect the shared release loop and add panic-safe aggregation before further consolidation.
+
+## CI follow-up — Class Member Lease release error propagation
+
+- Test commit `fa9e4aec` triggered workflow `48291181099`; both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` concluded failure.
+- Job records again expose `steps=null` and `logs_url=null`; querying job steps returns empty arrays. There is no actionable compiler/test output, so this does not identify whether the failure is source-related or runner/infrastructure-related.
+- Local Go tests remain unexecuted. Treat the new Class Member release-error regression and named-return refactor as unverified until a usable runner or local Go environment is available.
+
+## 2026-12-09 — Class Member Lease release error propagation
+
+- `classInstance.invokeNamedProcedure` now has named return values; the deferred Lease release joins a `HostArgumentLeaseReleaseError` into the invocation result instead of silently retaining the retry closure.
+- `hostWritesCommitted` becomes true only after the entire staged-write loop completes, matching Host Procedure semantics. A release failure after successful ByRef publication therefore reports `WritesCommitted=true`; an invocation error or failed write path does not falsely claim a completed commit.
+- Added `TestHostClassInvocationSurfacesLeaseReleaseFailure` in `class_runtime_test.go`: confirms ByRef value 11 remains committed, the error supports `errors.As` and `errors.Is`, pending cleanup is retained, and `Context.Close` retries release successfully.
+- Commits: `d33d82ee` (error propagation), `d1d958bc` (commit-state tracking), `fa9e4aec` (regression), `cf62f8e8` (named result assignment correction).
+- CI for this latest batch has not yet appeared in the commit-run lookup; previous runs remain non-diagnostic (failed jobs with no steps/log URLs). No local Go tests were executed. Do not claim compilation/test success.
+- Next: add coverage for Lease release failure combined with VBA error/panic and ensure `errors.Join` preserves both failure chains; then validate exact cleanup ownership when Context.Close races with an active invocation.
+
+## 2026-12-09 — Shared Host lease acquisition ownership
+
+- Added `acquireHostArgumentLeasesForContext` in `internal/interpreter/host_argument_lease.go`. It centralizes retention of retryable cleanup returned alongside acquisition errors and transfer of cleanup closures from `HostArgumentLeaseAcquirePanicError` into the owning EvaluationContext.
+- Both `host_procedure.go` and `class_runtime.go` now call this helper. The refactor deliberately does not merge staging, Host array metadata, write-back/rollback, or release-result policy; those paths have materially different semantics and should only be unified after dedicated tests.
+- Corrected `TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics`: expected events now include the initial failed release and the Context.Close retry in order; the test checks that the class procedure did not mutate Host storage after acquisition aborted.
+- Commits: `8986a07c` (test assertion), `4b97d363` (helper), `d3263e9a` and `b4eaf477` (call-site migration), `a3cebf65` (formatting).
+- CI run `48290630571` for `b4eaf477` failed in both Go 1.23 jobs, but job records contain `steps=null` and `logs_url=null`; no diagnostic logs are available. No local Go tests were executed. Do not claim compilation or test success.
+- Next: obtain actionable runner output; add a regression for ordinary acquisition errors with partial cleanup failure; then review Class Member release errors, which currently retain failed cleanup for retry but do not surface the release error in the immediate invocation result in the same way as Host Procedure calls.
+
+## CI follow-up — class lease acquire-panic regression
+
+- Test commit `c74b066e` triggered workflow `48290074198`; both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` concluded failure.
+- Job records expose `steps: null` and `logs_url: null`; direct log retrieval for both jobs returned `BlobNotFound`. No source-level diagnosis is possible from this run.
+- Do not infer a test failure or claim success. Local Go tests have not been run. Obtain actionable runner output before changing implementation based on CI.
+- Latest code change remains the class-specific retained-cleanup regression; next work is validation, then shared transaction orchestration refactoring.
+
+## 2026-12-09 — Class-member acquire-panic cleanup regression
+
+- Added `TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics` in `internal/interpreter/class_runtime_test.go`, commit `c74b066e`.
+- The test uses the production Class Member invocation path, not only the shared lease helper: the first wrapper acquires a lease, the later wrapper panics during acquisition, and the first release fails transiently.
+- Required behavior: the class invocation propagates `HostArgumentLeaseAcquirePanicError`; EvaluationContext retains the retry closure; `Context.Close` retries release exactly once and empties the pending cleanup queue. No VBA body or Host storage read/write should run after acquisition aborts.
+- This is test coverage only; no production code changed in this batch. Local Go tests and CI have not been run, so the regression is unverified.
+- Next implementation batch: run focused and full Go 1.23 tests with usable logs; then consolidate duplicated Host Procedure/Class Member lease transaction orchestration into a shared helper, preserving the distinct staging and array metadata paths.
+
+## 2026-12-09 — Matching transaction-domain integration and acquire-panic cleanup
+
+- Added `TestHostClassByRefArraySharesMatchingLeaseAndVersionedDomain`: two distinct wrappers share one ByRef storage identity and one declared transaction domain; the class invocation must acquire/release one lease, perform one versioned CAS, avoid legacy Read/Write, and publish resized bounds and element changes.
+- Class-member lease acquisition now mirrors the Host Procedure panic boundary: if a later lease acquisition panics after earlier leases were acquired, the helper's retry cleanup closure is retained in EvaluationContext before the panic propagates.
+- Follow-up fix commits: `949240d2`, `665db4c0`, `1bfa8383`.
+- Local test execution remains blocked: Go 1.23.2 is installed, but GitHub cannot be resolved from the container, so the repository cannot be cloned. CI results are required before claiming the new regression tests pass.
+
+## 2026-12-09 — Class-member Host ByRef lease/transaction-domain parity
+
+- Class-member Host ByRef invocation now acquires the same per-location `ArgumentReferenceLease` capability used by ordinary Host Procedure calls, covering metadata snapshot, value snapshot, VBA execution, write-back/rollback, and cleanup.
+- Lease and versioned-array providers are negotiated independently across wrappers sharing a ByRef identity. If both capabilities are present, the interpreter requires both wrappers to expose the same non-empty `HostArgumentTransactionIdentity` before invoking metadata/read/write callbacks.
+- Lease release failures are transferred to the EvaluationContext pending-cleanup queue for retry.
+- Added `TestHostClassByRefArrayRejectsMismatchedLeaseTransactionDomain`: a versioned array and lease wrapper with the same storage identity but different transaction domains are rejected before acquiring the lease or reading/writing either wrapper.
+- Commits: `361fb840`, `cae8bd82`.
+- Local Go 1.23.2 is available in the working container; repository test execution has not yet been performed.
+
+## 2026-12-09 — Class array CAS conflict regression
+
+- Added `TestHostClassByRefArrayCASConflictDoesNotBlindWrite`.
+- The regression forces a versioned class-array compare-and-write conflict and asserts the interpreter does not fall back to legacy Read/Write, does not change the version, and leaves the Host array value and bounds unchanged.
+- Commit: `ed3a814d`.
+- Validation pending; no local Go tests executed.
+
+## Versioned Host class ByRef array write-back (2026-12-09)
+
+- Class-member Host ByRef array invocation now negotiates `VersionedArrayArgumentReference` across wrappers sharing the same ByRef storage identity.
+- When available, the class call obtains value, bounds/declaration metadata, and version from one atomic read; it validates the returned metadata against preflight and commits resized values plus updated bounds through `CompareAndWriteArray`.
+- A failed compare-and-write is treated as failure-atomic: the conflicting location is not blindly rewritten or compensated with a stale token. Previously committed locations are rolled back through their own versioned array CAS and original metadata snapshot.
+- Generic scalar recovery tasks are deliberately not created for failed versioned-array rollback because they cannot preserve array metadata.
+- Added `TestHostClassByRefArrayUsesVersionedAtomicWriteback`, asserting one CAS write, zero legacy Read/Write calls, updated bounds, and the updated element value.
+- Commits: `9b73eaf6`, `fb6aff5d`, `10fee122`.
+- Validation pending; no local Go test execution has been performed.
+
+---
+
+## Host class array callback snapshot and rank regression (2026-12-09)
+
+- Completed the rank guard regression: a one-dimensional Host array parameter rejects a two-dimensional `ReDim Preserve` before Host write-back; the same wrapper then succeeds with a one-dimensional resize and value update.
+- The test separately verifies per-invocation callback counts: one ByRef identity sample, one array-storage identity sample, one Host read, and one Host write.
+- Identity sampling now uses the same panic-safe snapshot helper as standard Host procedure calls, and the sampled ByRef identity is reused by array metadata preflight rather than invoking the callback twice.
+- Commits: `406a4e23`, `5a7c4dec`, `f9c30fa9`, `b30e8c7a`, `2221f78f`, `f2742b18`, `e2aa2606`.
+- CI run `48286505996` failed in both Go 1.23 jobs; job step summaries were empty and downloadable logs were unavailable. No local Go test execution is claimed. The latest fixture-field correction is committed after that run and remains unverified.
+
+---
+
+## Host class ByRef array identity snapshot follow-up (2026-12-09)
+
+- Class-member invocation now samples each Host ByRef identity through the guarded callback helper once and passes that invocation snapshot into array metadata preflight. This removes a second call to `ArgumentReferenceIdentity` during metadata collection and makes panic handling consistent with standard Host procedure invocation.
+- The class-array integration fixture now counts both identity callbacks and asserts one ByRef identity sample and one array-storage identity sample.
+- Commits: `b30e8c7a`, `2221f78f`.
+- CI validation pending.
+
+---
+
+## Host class ByRef array ReDim follow-up (2026-12-09)
+
+- Fixed a declaration-state gap found during the ReDim audit: the class-member array cell now receives the declared rank from the parameter dimensions during binding. Without this, `ReDim Preserve` could bypass the rank constraint because `arrayRank` remained zero.
+- Extended `TestHostClassByRefArrayPreservesDeclarationMetadata` to execute `ReDim Preserve values(0 To 2)`, then mutate an element. The test also asserts that Host array metadata bounds are updated by the reference's Write callback.
+- Commits: `406a4e23`, `5a7c4dec`.
+- Validation pending.
+
+---
+
+## CI follow-up — Host class ByRef array metadata (2026-12-09)
+
+- Workflow run `48285648751` ran for the class-array regression commit `18fc6518`; both Go 1.23 Linux and Windows Native Automation jobs completed with failure.
+- GitHub returned no step summaries or downloadable job logs, so the failure cause remains unknown. Do not claim the new regression passed.
+- Local Go execution remains outstanding. Investigate with a working Go 1.23 environment or a CI run that exposes job output before further behavioral changes.
+
+---
+
+## P10 Host class ByRef array metadata (2026-12-09)
+
+- Added array metadata preflight to class-member Host ByRef invocation. Array parameters now require `runtime.ArrayArgumentReference`; declaration metadata is sampled and validated before reading the Host array value.
+- The invocation snapshot is checked against metadata and the staged parameter cell retains array allocation/fixedness, element default, object element declaration identity, and fixed-width String element constraints. Array parameters no longer receive scalar UDT/object/fixed-string cell metadata.
+- Added `TestHostClassByRefArrayPreservesDeclarationMetadata`, exercising a typed Long array passed to a class member, one Host read, one Host write, and element update.
+- Commits: `4a74fd3d`, `8684d087`, `18fc6518`.
+- Validation pending; no local Go run has been performed.
+
+---
+
+## CI follow-up — shared Host ByRef snapshot reuse (2026-12-09)
+
+- Workflow run `48284942586` was created for regression commit `4abb6542`; both Go 1.23 Linux and Windows Native Automation jobs completed with failure.
+- GitHub job-step summaries were empty and the downloadable logs returned 404, so the cause is unknown. Do not attribute the failure to the new test or claim it passed.
+- Local Go execution is unavailable in this session. Keep validation pending and investigate through a fresh CI run or locally available Go 1.23 environment.
+
+---
+
+## P10 Shared Host ByRef snapshot reuse (2026-12-09)
+
+- Fixed the staged alias-cell construction path to consume the already captured invocation snapshot instead of calling `ArgumentReference.Read` again.
+- Added `hostMemberArgumentWithReferenceSnapshot`; ordinary callers retain the existing read-on-bind behavior, while transactional ByRef alias staging passes its immutable snapshot explicitly.
+- Added `TestHostClassAliasedByRefReadsSharedSnapshotOnlyOnce`, asserting one Host read, one shared commit, and sequential visibility across two aliased ByRef parameters.
+- Commits: `44ba5e72` (runtime fix), `4abb6542` (regression test).
+- CI and local Go execution have not been confirmed. Keep validation marked pending.
+
+---
+
+## P10 Aliased ByRef recovery-lease release retry (2026-12-09)
+
+- Added `TestHostClassAliasedByRefRetainsLaterWrapperLeaseAfterReleaseFailure`.
+- The test uses separate wrappers for one explicit Host identity: the first owns Read/Write and the later wrapper contributes the recovery lease.
+- It injects a one-shot lease-release error after the original Host value has been restored. The recovery task must remain queued; the next retry must release the retained lease without writing the original value a second time.
+- Expected invariants: one recovery lease acquisition, two release attempts, three Host writes total (failed commit, failed immediate compensation, one successful restore), and an empty recovery queue after the second retry.
+- Commit: `901cb93a`.
+- No Actions run was returned for the commit and local Go tests are unavailable. Validation remains unverified; do not claim the regression passes.
+
+---
+
+## CI follow-up — alias recovery-lease negotiation (2026-12-09)
+
+- Workflow for the final regression adapter commit `e8bbbaa528dcfb6844830866b28f49bb7d64875d` was subsequently found: run `48238132080` completed with failure for both Go 1.23 Linux and Windows Native Automation jobs.
+- Job-step summaries are empty; no actionable failure cause can be determined. Local Go test execution remains unavailable.
+- Follow-up formatting-only commit `519ee6b660bc71622b86cd30c27c0bc5a5f8fd61` aligns the staged alias group fields. This does not change runtime behavior.
+- The earlier note saying no Actions run was returned was based on the initial lookup; this later lookup supersedes it. Validation remains unverified.
+
+---
+
+## P10 Recovery-lease capability negotiation across Host ByRef aliases (2026-12-09)
+
+- Found a gap in Class `invokeNamedProcedure`: a staged alias group retained only the first `ArgumentReference` wrapper and attempted recovery-lease acquisition only from that wrapper. A later wrapper for the same `ArgumentReferenceIdentity` could expose `ArgumentReferenceRecoveryLease`, but that capability was ignored.
+- The staged alias group now retains the first recovery-lease-capable wrapper found among all aliases, independently of the first Read/Write staging proxy. Compensation writes continue through the original proxy; recovery lease acquisition uses the negotiated provider.
+- Added `TestHostClassAliasedByRefNegotiatesRecoveryLeaseAcrossWrappers`. The first wrapper owns Read/Write and fails commit plus immediate compensation; the later alias wrapper supplies identity and recovery-lease capability only. The test asserts lease acquisition, retention, release after retry, and restoration of the original Host value. Its Read/Write methods fail if called.
+- Commits: `0e37a4c8` (runtime), `725d3cba` (test), `e8bbbaa5` (complete test adapter).
+- No Actions run was returned for the final test commit and local Go tests are unavailable. Validation remains unverified.
+
+---
+
+## P10 Shared-identity ByRef compensation retry (2026-12-09)
+
+- Added `TestHostClassInvocationAliasedCommitFailureCreatesOneRetryableCompensation` to `class_interface_duplicate_byref_alias_test.go`.
+- Two ByRef parameters share one adapter identity. The single shared Host commit fails, the single compensation attempt also fails, and the instance must retain exactly one recovery task (attributed to the first argument).
+- The retry must perform exactly one further restore write, restore the original value, and drain the queue.
+- Added the missing `errors` import required by the file's error-chain assertions.
+- Commits: `61b6c19c714dad94440178af9e38f8f77900eb66`, `cd746b37aefe3f9882492bfec1e9fc1973e5e0e9`.
+- Workflow `48237443432` reports Linux and Windows jobs failed. Step summaries are empty and log download returns 404, so the failure cause is unknown. No local Go test run is available; validation remains unverified.
+
+---
+
+## P10 Explicit Host ByRef alias contract tests (2026-12-09)
+
+- Added `countedHostByRefIdentityReference` and two invocation-level regressions in `class_interface_duplicate_byref_alias_test.go`.
+- `TestHostClassInvocationExplicitIdentitySnapshotsAndCommitsOnce` uses two distinct `HostCallArgument` entries carrying the same `ArgumentReferenceIdentity`. It asserts a single Host snapshot, a single Host commit, shared staged mutation visibility (`5 -> 6 -> 16`), and identical final argument snapshots.
+- `TestHostClassInvocationRejectsIncompatibleExplicitIdentityBeforeRead` aliases Long and String declarations to one Host identity and asserts rejection before any Host Read or Write callback.
+- Commit: `dd3f678a3c332cbfc6ca0ee9d5bfdf0ffdb72549`.
+- No workflow run was returned for this commit; no local Go test execution is available. The earlier typed-map correction `f18de915` therefore remains unverified by a successful build. Do not claim tests pass.
+
+---
+
+## P10 Typed identity key correction in ByRef alias staging (2026-12-09)
+
+- Inspected `invokeNamedProcedure` while advancing shared Host ByRef storage consistency.
+- Found the staged alias-group map declared as `map[string]*stagedReferenceGroup` while the lookup key is `hostArgumentStorageIdentity` (a struct containing the identity namespace, position, and adapter identity). This key/type mismatch prevents the package from compiling.
+- Corrected the map to `map[hostArgumentStorageIdentity]*stagedReferenceGroup`, preserving the intended separation between adapter identities and positional fallbacks.
+- Commit: `f18de9156f905fc00536c1f223bea1040a9f9e6c`.
+- The workflow associated with the preceding batch-panic regression (`48236453242`) and the workflow triggered for this correction (`48236806656`) both report failure. GitHub job metadata exposes no steps/logs; local Go tests are unavailable here. Do not treat the fix as validated until focused and full tests pass.
+- Next: add an invocation-level alias regression proving a shared adapter identity snapshots once, stages a single shared value, and commits exactly once; also test declaration mismatch rejection before any Host read.
+
+---
+
+## P10 Partial ByRef recovery batch panic (2026-12-09)
+
+- Added `TestByRefRecoveryBatchPanicRetainsOnlyIncompleteTasksInOrder`.
+- The first task restores successfully, the second task panics once during Host `Write`, and the third task must not be attempted in that pass.
+- The regression asserts that the completed first task is removed, the panicking second task remains Failed with `HostByRefCompensationFailurePanic`, and the untouched third task remains Pending in FIFO order.
+- A subsequent retry must process tasks 2 and 3 without replaying task 1, and drain the queue.
+- Commits: `e3555ed4` (initial regression), `341f8d79` (one-shot panic so retry can succeed).
+- CI/local test execution is not yet verified.
+
+---
+
+## P10 Concurrent ByRef recovery test formatting follow-up (2026-12-09)
+
+- Normalized the new concurrency regression to standard gofmt-style layout in commit `34121383`.
+- The prior workflow run `48236098823` failed in both Go 1.23 Linux tests and Windows native Automation; GitHub returned no job steps or downloadable logs, so the cause is not attributable to the new test from available evidence.
+- No workflow run was returned for the formatting commit at the time of inspection. Local Go execution is unavailable in this repository session; test status remains unverified.
+
+---
+
+## P10 Concurrent ByRef recovery versus disposal (2026-12-09)
+
+- Added `TestByRefRecoveryRejectsConcurrentRetryAndDisposal` using a blocking Host reference callback and goroutines.
+- While the first recovery is blocked inside Host `Write`, a second targeted retry must return `errHostByRefRecoveryInProgress`; disposal must return `ErrClassInstanceByRefRecoveryInProgress` without tearing down the active callback's owner.
+- After unblocking the callback, the original retry must finish once, restore the original Host value, and remove the pending task.
+- The test uses bounded channel waits to avoid hanging CI on a regression.
+- Commits: `9426f9fa` (test), `ae39a892` (formatting).
+- Go test execution and CI are not yet verified.
+
+---
+
+## P10 ByRef partial recovery lease release panic retry (2026-12-09)
+
+- Added `TestByRefRecoveryPartialLeaseReleasePanicRetainsCleanupOnlyObligation`.
+- The adapter returns a cleanup callback together with an acquisition error, then panics once while that partial lease is being released.
+- The regression requires the task to remain Failed with `HostByRefCompensationFailureReleaseError`, retain the cleanup callback, and keep `RestoreCompleted=false`; no Host write may occur while only a partial lease is held.
+- A later retry must release the partial lease, acquire a fresh usable lease, restore the original Host value, release the usable lease, and remove the recovery task. Expected callback counts: acquire/write/release = 2/1/3.
+- Extended the test adapter so partial-acquisition cleanup can independently panic. Runtime behavior already contains release panics through the shared safe release boundary; this change locks down the retry invariant.
+- Commit: `15b9dd87`.
+- Test execution and CI remain unverified; recent Go 1.23 jobs have failed before exposing runner steps/logs.
+
+---
+
+## P16 EvaluationContext.Close retry for reentrant Class Static cleanup (2026-12-09)
+
+- Added `internal/interpreter/context_close_reentrant_static_enqueue_test.go`.
+- The test registers a Class instance in the context registry. During its Static Environment Release callback, a Host object adds a second Static Environment to the same instance after the disposal pass has snapshotted the original Static keys.
+- First `EvaluationContext.Close()` must return an error matching `ErrClassInstanceCleanupPending`, leave the context in retryable closing state, and retain the instance in the registry. The late Static Environment must remain owned and untouched.
+- Second `Close()` must take a fresh instance snapshot, retry the retained instance, release the late Static object exactly once, unregister the disposed instance, and finish context teardown.
+- Code inspection confirms `Close()` already gates dependent environment teardown on `classInstanceCount() > 0`; failed instances remain registered because `finishDisposeUnderGuard()` unregisters only after all owned cleanup has completed. This change adds a context-level regression for that existing contract; no context lifecycle runtime change was needed.
+- Commit: `40befb79`.
+- GitHub Actions lookup immediately after commit returned no workflow run. Local tests have not been run; no passing test claim is made.
+
+---
+
+## P15 Reference Lease retry after reentrant Static enqueue (2026-12-09)
+
+- Extended the reentrant Static cleanup regression through the public `runtime.ObjectReferenceLease` path instead of calling `instance.dispose()` directly.
+- First `lease.Close()` must return `ErrClassInstanceCleanupPending` (or an error chain containing it), keep the lease open and retryable, and leave its reference decrement committed exactly once.
+- Second `lease.Close()` must retry disposal without decrementing again, release the newly enqueued Static scope, and finally close the lease.
+- Existing `class_instance_reference_lease_retry_concurrency_test.go` already verifies retry after an ordinary field Release error; this regression now covers the new pending-cleanup sentinel specifically.
+- Commit: `871de832`.
+- CI and local test execution remain unverified. The latest known workflow for `7d9cfd17` failed in both jobs without exposed step logs; this newer test commit has not yet been validated.
+- Next: inspect context-owned instance registry and context teardown retry to ensure registered instances with reentrant work are retried in the same Close call when safe, or retained for a subsequent Close call without being unregistered.
+
+---
+
+## P14 Reentrant Static cleanup registration (2026-12-09)
+
+- Added `TestClassInstanceDisposeRetainsStaticEnvironmentEnqueuedDuringStaticCleanup` to cover a Host Release callback that registers a new Static Environment after `finishDisposeUnderGuard` snapshots the current Static keys.
+- The regression exposed a real lifecycle reporting gap: the new Static scope remained in `staticLocals`, so the instance was not marked disposed, but `dispose()` could still return nil because the current cleanup pass itself had no error.
+- Added `ErrClassInstanceCleanupPending` and made `finishDisposeUnderGuard` join it whenever owned cleanup obligations remain after the pass. This ensures callers retain the instance and retry rather than treating incomplete disposal as success.
+- Commits: `e312e458` (regression), `7d9cfd17` (runtime fix).
+- CI and local test execution have not been verified in this session.
+- Next: inspect lease-release callers and context-owned instance registry retry behavior for the new pending sentinel; verify no caller accidentally closes a retry lease on this sentinel.
+
+---
+
+## P13 Cleanup panic boundary audit (2026-12-09)
+
+- Audited `runtime.CloseOwnedObjectReferences` and existing runtime regression tests (`array_object_cleanup_panic_retry_test.go`, `udt_object_cleanup_panic_retry_test.go`, `mixed_nested_object_cleanup_panic_retry_test.go`).
+- The runtime-level API intentionally propagates a Release panic and preserves the composite value for a full retry; existing tests explicitly require siblings not to be released after the panic. Do not silently change this public contract to per-leaf panic swallowing.
+- Interpreter-owned teardown has a separate safe callback boundary and continues aggregating independent variable/Static cleanup failures. The new GoVBA constructor regression exercises that boundary with three returned errors plus one panic.
+- No runtime behavior change made in this audit; this avoids breaking the established runtime contract. The mixed-failure test remains the regression gate for interpreter-level aggregation.
+- CI for the latest documentation commit was not available at audit time; tests remain unexecuted in this session.
+
+---
+
+## P12 Mixed cleanup errors, typed causes, and Release panic (2026-12-09)
+
+- Extended `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` to combine ordinary errors from three Host references with a one-shot panic from the fourth (Static B).
+- Added a typed cleanup error for field A and an `errors.As` assertion, while retaining independent `errors.Is` assertions for ordinary cleanup causes and `ErrClassInitializeFailed`.
+- The test continues to require all four resources to be visited during rollback and retried exactly once during context teardown.
+- Commits: `aa7330a6` (typed errors), `dfc3a03f` (mixed error/panic), `e6177a73` (nil guard).
+- CI workflow lookup for `e6177a73` had not returned a run at documentation time. Test execution remains unverified.
+- Next: validate whether panic conversion preserves typed and sentinel errors while cleanup continues; if not, fix the runtime's per-reference panic containment and aggregation.
+
+---
+
+## P11 Distinct cleanup error-chain assertions (2026-12-09)
+
+- Strengthened `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures` with four distinct sentinel errors, one per Host reference (two instance fields and two method Static environments).
+- The constructor error must satisfy `errors.Is` for `ErrClassInitializeFailed` and independently for every cleanup cause. This verifies aggregation does not collapse distinct Release failures into a single indistinguishable sentinel.
+- Retry semantics and deterministic reverse cleanup order remain asserted.
+- Commit: `12903338`.
+- CI run lookup had not surfaced a workflow run at documentation time; execution remains unverified until a run and logs are available.
+- Next: add typed cleanup errors and assert `errors.As`, then investigate the runtime aggregation path if any cause is lost.
+
+---
+
+## P10 Multiple constructor rollback cleanup failures (2026-12-09)
+
+- Added `internal/interpreter/class_initialize_multi_cleanup_failure_test.go` with `TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures`.
+- The constructor acquires four independent Host references across two instance fields and two method-level Static environments, then fails initialization.
+- Each of the four independent `Close` callbacks fails once. The test checks rollback continues through every environment, aggregates the cleanup error with `ErrClassInitializeFailed`, and preserves the partially cleaned instance for retry.
+- `EvaluationContext.Close` must retry only the four failed references, then release the four caller-owned source references; each named resource must see exactly two attempts.
+- Expected deterministic order is Static B/A followed by field B/A on both rollback and retry.
+- Test commit: `adb11297`.
+- Actions run `48226975343` completed with failure for both jobs, but the GitHub API exposed neither steps nor logs. No Go test result is verified.
+- Next: run the focused test locally or obtain usable CI logs; then inspect panic/error aggregation in the multi-resource path and add `errors.Is`/`errors.As` checks for distinct cleanup causes.
+
+---
+
+## P10 Constructor rollback panic aggregation (2026-12-09)
+
+- Added `internal/interpreter/class_initialize_cleanup_panic_aggregate_test.go` with `TestClassInitializePanicAndRollbackReleasePanicAreBothPreserved`.
+- The test makes `Class_Initialize` panic after retaining a Host object, then makes the first rollback `Close` panic as well.
+- It requires the returned error to preserve both panic payloads and constructor-cleanup context, the partially constructed instance to remain registered/retryable, and `Class_Terminate` not to run for an instance whose initialization never completed.
+- `EvaluationContext.Close` must retry the retained release, close the caller's independent reference, and empty the class-instance registry.
+- Test commit: `f042fc3e`.
+- GitHub Actions result is pending; no local Go execution was available in this workflow.
+- Next: validate retry ordering when more than one owned field/Static reference fails during constructor rollback, and ensure the first error plus all cleanup errors remain discoverable with `errors.Is`/`errors.As`.
+
+---
+
+## P10 Repeated lazy As New initialization failures (2026-12-09)
+
+- Extended `internal/interpreter/class_as_new_lazy_retry_test.go` with `TestClassAsNewLazyInitializationCanRecoverAfterMultipleFailures`.
+- The first two `Class_Initialize` attempts return distinct sentinel errors. Each failed read must preserve its original error, leave only the parent registered, and avoid `Class_Terminate`.
+- The third read must succeed, retain exactly one child, and parent teardown must terminate that child exactly once.
+- Test commit: `007b6639`.
+- Source was committed to `main`; execution remains unverified until Actions exposes usable job logs or a local Go 1.23 run is available.
+- Next: exercise constructor panic recovery and cleanup failure aggregation without masking the original initialization failure.
+
+---
+
+## P10 Lazy As New initialization failure and retry (2026-12-09)
+
+- Added `TestClassAsNewLazyInitializationFailureCanBeRetried` in `internal/interpreter/class_as_new_lazy_retry_test.go`.
+- First lazy field access injects a `Class_Initialize` error. The test requires the failed child to be absent from the class-instance registry, no `Class_Terminate` callback, and no poisoned lazy field state.
+- Second access must construct a distinct live child; releasing the parent must dispose it and invoke `Class_Terminate` exactly once.
+- Commit: `d85c44c3`.
+- Read-back verification succeeded. Actions run `48226148102` has two failed jobs with no step records or logs; no test pass or source failure is inferred.
+- Next: inspect whether the lazy field's failure path preserves the original constructor error while all partially acquired expression/object references are unwound, then add a regression for repeated failure followed by success if the ownership path supports it.
+
+---
+
+## P10 Environment and Variable clone ownership integration (2026-12-09)
+
+- Added Context-level retry integration coverage for both Environment-owned pending clone handles (failed `Declare`) and variable-owned pending clone handles (failed assignment clone).
+- Each scenario injects two consecutive Release failures: initial rollback and first Context.Close. The module Environment remains attached, its lexical parent remains alive, and the Context's Environment dependency token remains pending. A subsequent Context.Close retries the same owner-held handle and only then releases the parent and closes the Context.
+- The retry handle is not copied into Context's own clone queue. Context owns the Environment lifetime; the Environment or its variable owns the exact clone rollback handle.
+- Commits: `91cca2d6` (Environment integration test), `98a09ea1` (Variable integration test).
+- CI verification pending.
+
+---
+
+## P10 Environment-owned clone cleanup across Context retries (2026-12-09)
+
+- Added `TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries` to exercise the full ownership chain: a failed partial clone is retained by a module Environment, Context teardown retries it, and the Context retains the Environment dependency and parent scope while the second Release attempt still fails.
+- The next Context.Close retries the same Environment-owned handle and only then detaches the module Environment and releases the parent scope.
+- This confirms the intended ownership model: the clone retry handle stays with the Environment/variable that accepted it; EvaluationContext tracks the Environment lifetime through a separate dependency token rather than copying the same handle into its own clone queue.
+- Commit: `91cca2d6`.
+- CI verification pending.
+
+---
+
+## P10 Nil-token clone cleanup marker fix (2026-12-09)
+
+- Fixed `EvaluationContext.Close`: after a pending clone cleanup handle retries successfully, its deduplication-map entry is now deleted regardless of whether a dependency token exists. A nil token is a valid deduplication marker when dependency registration could not be recorded; it must not survive successful cleanup.
+- Added `TestEvaluationContextClearsCloneCleanupDedupMarkerWithoutToken`, which injects the nil-token state and verifies retry, queue drain, and marker removal.
+- Commits: `1ccb8e61` (fix), `20fa0b60` (test).
+- CI verification pending.
+
+---
+
+## P10 Environment and variable clone cleanup deduplication (2026-12-09)
+
+- Extended pointer-identity deduplication from EvaluationContext to `Environment` and individual `variable` owners.
+- Each owner now tracks pending `*runtime.PendingObjectReferenceCleanup` handles in a set alongside its retry queue. Repeated handoff of the same handle to the same owner is suppressed; distinct handles remain separate even when their callbacks behave identically.
+- A successfully retried handle is removed from the owner set. Failed handles remain registered. Reentrant attempts to enqueue an active handle are suppressed while the original retry is in progress.
+- Added tests for Environment and variable owners, including exactly-once retry after repeated handoff.
+- Commits: `02d28794` (implementation), `20826c04` (tests).
+- CI verification pending.
+
+---
+
+## P10 Clone rollback handle deduplication (2026-12-09)
+
+- Fixed `retainPendingCloneCleanup` so repeated ownership handoffs of the same `PendingObjectReferenceCleanup` handle do not append duplicate queue entries.
+- The map now records a nil-valued deduplication marker if dependency-token registration fails; the cleanup handle remains queued and duplicate handoffs remain suppressed. This preserves cleanup ownership without pretending dependency registration succeeded.
+- Added a regression test that hands the same failed rollback handle to one EvaluationContext twice, verifies exactly one queue entry and dependency token, then verifies one successful retry drains it.
+- Commits: `7faec383` (deduplicate queue handoffs), `a0b5579f` (regression test).
+- CI verification pending.
+
+---
+
+## P10 Host resource cleanup diagnostic parity (2026-12-09)
+
+- Extended failed-cleanup history to Host ByRef leases and Host enumerators, matching the existing rejected-Transaction diagnostic contract.
+- New defensive snapshot APIs: `HostLeaseCleanupErrors()` and `HostEnumeratorCleanupErrors()`.
+- Each API records one aggregate error per failed cleanup drain pass. A later successful retry clears the live obligation but does not erase history.
+- Regression coverage exercises simultaneous Lease and Enumerator failures, verifies both error chains and `ErrHostCleanupPending`, then verifies successful retry while retaining both histories.
+- Commits: `21f64187` (history storage), `e2e029a0` (accessors and recording), `95d4caa1` (regression test).
+- CI verification pending; no test pass is claimed.
+- Next: inspect all cleanup owner queues for consistent diagnostic coverage and assess whether a single typed diagnostics snapshot is preferable to multiple resource-specific methods. Preserve source compatibility and avoid exposing mutable internal slices.
+
+---
+
+## P10 transaction cleanup diagnostics — repeated failed attempts (2026-12-09)
+
+- Extended regression coverage for one rejected-Begin cleanup callback that fails on two consecutive Close attempts and succeeds on the third.
+- The test verifies each failed Close pass appends a separate diagnostic entry in chronological order, while the successful third pass clears the live obligation without erasing history.
+- The diagnostics API remains error-only and batch-oriented: one entry represents the aggregate error from one failed transaction-cleanup drain pass, not one entry per individual callback.
+- Commit: `d88bec5c`.
+- Latest commit has no reported workflow runs or status checks; local execution is not available through the GitHub connector. No test pass is claimed.
+- Next: expose or document this distinction clearly for embedding hosts; then review whether the same diagnostic contract should cover Host leases and enumerators, rather than adding unbounded generic history prematurely.
+
+---
+
+## P10 transaction cleanup diagnostic history — batch aggregation (2026-12-09)
+
+- Added `EvaluationContext.HostTransactionCleanupErrors()`, returning a defensive snapshot of failed rejected-transaction cleanup batches.
+- Each failed batch is recorded independently of the live retry queue. Successful retries remove obligations but do not erase prior diagnostics; history remains available after context closure.
+- Added tests for history surviving successful retry, defensive slice isolation, and two independent failures being aggregated into one batch while both callbacks remain retryable.
+- Commits: `7f4f1732`, `b20ee3ba`, `0b73f446`, `aff000a6`.
+- The earlier Actions run for `0b73f446` failed with unavailable job logs (artifact BlobNotFound); the latest test commit currently has no reported status checks. No pass is claimed.
+- Next: decide whether diagnostics should include structured attempt metadata (phase, attempt ordinal, timestamp) or remain a lightweight error-only API. Keep lifecycle access serialized as documented.
+
+---
+
+## P10 transaction cleanup diagnostic history (2026-12-09)
+
+- Added `EvaluationContext.HostTransactionCleanupErrors()`, which returns a defensive snapshot of every failed rejected-transaction cleanup batch observed during Close.
+- The history is intentionally diagnostic-only: it does not keep the cleanup queue pending, does not change retry ordering, and remains inspectable after a later retry succeeds and the context closes.
+- `Close` records the aggregated error from each failed transaction cleanup batch. Successful callbacks are not repeated, and old failures are retained in the diagnostic history.
+- Commits: `7f4f1732` (context storage), `b20ee3ba` (history API and recording), `0b73f446` (retry/history regression test).
+- CI verification is pending; no test pass is claimed.
+- Next: cover multiple independent failures in one batch and repeated failures from the same callback, then document the public API and error-retention semantics.
+
+---
+
+## P10 partial-Begin Close retry after panic and subsequent error (2026-12-09)
+
+- Extended `TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics` to cover the full retained-handle sequence: the initial Close panics, the first context teardown retry returns a normal Close error, and the second retry succeeds.
+- The test asserts the original Begin error and first Close panic remain in the invocation error chain; failed teardown keeps exactly one cleanup obligation and leaves the context open; successful retry drains the queue and closes the context.
+- Begin and Rollback are not repeated during cleanup retries. The same partially initialized transaction handle is retained throughout.
+- Test commit: `c90e8297`.
+- CI/test execution has not yet been inspected. Do not claim this regression or the full suite passes until a usable runner reports actionable logs.
+- Next: audit whether transaction cleanup diagnostics preserve every intermediate retry failure or only the current teardown error, without mutating the immutable invocation outcome.
+
+---
+
+## P10 transaction Close panic retry preserves original outcome (2026-12-09)
+
+- Strengthened `TestHostProcedureRetainsPanickingTransactionCloseForContextRetry` in `internal/interpreter/host_procedure_transaction_test.go`.
+- The coordinator's first Close now panics with a sentinel error. The invocation error must preserve that cause through `errors.Is`, and expose a structured `HostArgumentTransactionError`.
+- The captured outcome must remain `committed`, retain the original `CloseError`, and keep `CloseSucceeded=false`.
+- The test then clears the injected panic and calls `EvaluationContext.Close()`. The same retained transaction handle is closed successfully; no Commit or Rollback is repeated, the cleanup queue drains, and the context becomes closed.
+- The test asserts the successful later teardown does not mutate the original invocation outcome.
+- Commits: `73d89fba` (structured panic-cause and immutable-outcome assertions), `bfbe0cc8` (clear the injected panic before retry; previous fixture toggled the unrelated boolean panic switch).
+- CI run `48202405994` (#18063) and `48202468272` (#18064): Linux Go 1.23 and Windows native Automation jobs both failed in each run. All four job-log retrievals returned `BlobNotFound`; causes remain unknown. No test pass is claimed.
+- Next: test the partial-Begin wrapper `panicOnceCloseHostTransaction` through multiple failed cleanup retries and verify the original Begin error remains primary while Close panic/retry errors are retained as cleanup diagnostics.
+
+---
+
+## P10 repeated transaction Close retry preserves committed outcome (2026-12-09)
+
+- Extended `TestHostProcedurePreservesCommittedHostValuesWhenCloseFails` in `internal/interpreter/host_procedure_transaction_test.go`.
+- The normal Host procedure invocation commits its staged value, then the transaction's first Close fails. The interpreter retains the same transaction handle as a context-owned cleanup obligation.
+- The first subsequent `EvaluationContext.Close()` retries that handle but receives a second injected failure. The test verifies the context remains open and retains exactly one cleanup obligation.
+- A second `EvaluationContext.Close()` succeeds. Assertions require the Host value to remain committed, Commit and Rollback counts to remain 1 and 0, Close count to be 3 (initial attempt plus two retries), and the context cleanup queue to drain.
+- The original invocation's structured `HostArgumentTransactionOutcome` must remain unchanged: state stays `committed`, its original Close error remains discoverable, and `CloseSucceeded` remains false. Later teardown success does not rewrite the historical invocation result.
+- Commits: `84ad3309` (initial retry coverage), `4e4e3f5c` (second failed retry and immutable outcome assertions), `e1e852b9` (clarify repeated-retry test comments).
+- CI run `48201996025` (#18059): Linux Go 1.23 and Windows native Automation jobs both failed. Job-log retrieval returned `BlobNotFound` for both; cause unknown. Do not attribute the failure to this test or claim it passed.
+- Audit result: the current production path already transfers failed transaction Close to `EvaluationContext` and retries the same handle; this regression locks down retry ordering, ownership retention, and separation between immutable invocation outcome and later cleanup progress.
+- Next: add equivalent coverage for a Close callback that panics on its first attempt and succeeds on a later context teardown, then verify the panic wrapper remains in the original outcome while the retry path reports only the retry failure.
+
+---
+
+## P10 definite Coordinator Commit failure lifecycle (2026-12-09)
+- CI run `48201404895` (#18055) completed with Linux and Windows jobs failing. Both job-log retrievals returned `BlobNotFound`; the failure cause remains unknown and must not be attributed to this test.
+
+- Added `TestHostArgumentTransactionDefinitiveCommitFailureClosesWithoutRollback` to `internal/interpreter/host_procedure_transaction_commit_state_test.go`.
+- The regression exercises the complete `commit -> finish` path when the Coordinator returns a definite Commit error (not `ErrHostArgumentCommitOutcomeUnknown`).
+- It asserts the terminal state is `commit-failed`, the original Commit cause remains discoverable, Rollback is never attempted after Commit dispatch, and Close is still attempted and succeeds exactly once.
+- Adapter call counts must be Commit/Rollback/Close = 1/0/1.
+- Commit: `f45f89a7`.
+- CI status: pending lookup; no test pass is claimed.
+- Contract review: `internal/runtime/host_argument_transaction.go` explicitly makes Commit terminal once invoked. A definite Commit error means the adapter contract guarantees no publication; an unknown-outcome error or panic means publication may have occurred. Neither case permits automatic Rollback. Close releases resources but must not alter the established outcome; failed Close retains the same handle for teardown retry.
+- Next: review the EvaluationContext teardown handoff for failed Close callbacks and ensure retry is idempotent, retained, and ordered without masking the original transaction outcome.
+
+---
+
+## P10 legacy Host Write error after mutation (2026-12-09)
+- CI run `48200943653` (#18052) completed with both Linux and Windows jobs failing. Job records expose no log URL, so the cause is unknown. Do not attribute the failure to this regression or claim the tests passed.
+
+- Added `TestHostProcedureLegacyWriteErrorAfterMutationCompensatesCurrentAliasLocation` to `internal/interpreter/host_procedure_transaction_test.go`.
+- Extended the shared legacy scalar fixture to return an injected error after updating its backing Variant. This models adapters whose non-transactional `Write` can partially or fully mutate before reporting failure.
+- The regression uses two distinct wrappers for one canonical ByRef alias group plus a second independent cell. It verifies that the failing second location itself is compensated, then the first committed alias group is restored in reverse order; both backing values return to their originals.
+- It also asserts one I/O path per canonical location, no duplicate alias-wrapper I/O, preservation of the primary error at input 3, and no rollback error when compensation succeeds.
+- Commit: `d39234e2`.
+- CI status: pending lookup; no test pass is claimed.
+- Audit finding: the current legacy `Write` path intentionally includes the failing location in best-effort compensation. The versioned compare-and-write path differs: a normal compare failure is guaranteed not to mutate, while panic/invalid post-write token leaves an unknown outcome and is conservatively reported as potentially inconsistent.
+- Next: add a corresponding versioned-adapter panic-after-mutation regression, then inspect transaction coordinator commit/rollback contracts separately; do not treat coordinator atomicity as equivalent to the legacy compensation loop.
+
+---
+
+## P10 panic during canonical ByRef alias compensation (2026-12-09)
+- CI run `48200717554` (#18049) completed with Linux and Windows jobs failing. Both job-log retrievals are unavailable (`BlobNotFound` in the preceding runs; current job records expose no log URL). The cause is unknown; do not attribute it to this test.
+
+- Added `TestHostProcedureAliasGroupCompensationPanicIsReportedOnceAtCanonicalInput` to `internal/interpreter/host_procedure_transaction_test.go`.
+- Extended the local legacy alias fixture with per-write panic injection. The test makes a later distinct location fail, lets its compensation succeed, then makes the canonical alias-group compensation mutate and panic.
+- Assertions require one rollback error at canonical input 1, preservation of the original panic through `errors.Is` / `errors.As`, operation label `Write rollback`, exactly one write through the canonical wrapper and none through the duplicate alias wrapper, and `StorageMayBeInconsistent()==true` despite the fixture's mutate-before-panic behavior.
+- Commit: `3ddae091`.
+- CI status: pending lookup; no test pass is claimed.
+- Next: consider a focused audit of Host adapter panic conversion boundaries and distinguish panic-after-mutation from panic-before-mutation only where the adapter contract can provide a reliable signal. Without such a signal, retain the conservative inconsistent-storage result.
+
+---
+
+## P10 canonical ByRef alias compensation failure coverage (2026-12-09)
+
+- Added `TestHostProcedureAliasGroupCompensationFailureIsReportedOnceAtCanonicalInput` to `internal/interpreter/host_procedure_transaction_test.go`.
+- Scenario: two distinct wrappers alias one scalar Host cell; a third argument targets a separate cell. The canonical alias write commits, the later cell write fails, compensation of the later cell succeeds, and compensation of the canonical alias group fails.
+- Assertions require exactly one rollback error at canonical input index 1 (not duplicate alias input 2), one canonical rollback attempt, zero I/O through the alias wrapper, reverse-order event trace, and `StorageMayBeInconsistent()==true`. The test also records the intentionally unresolved shared value and the restored second cell.
+- Commit: `a3ec77ff`.
+- CI status: pending lookup; no test pass is claimed until a runner result is available. Prior Actions job logs have been unavailable (`BlobNotFound`).
+- Next: inspect legacy `Write` panic/partial-mutation semantics and add a regression for panic during canonical compensation; avoid changing adapter contracts without proving the current panic wrapper and error aggregation behavior.
+
+---
+
+## P10 scalar alias-group compensation regression (2026-12-09)
+- CI run `48200248123` (#18044) completed with both Linux and Windows jobs failing. Both job-log retrievals returned `BlobNotFound`; the failure cause is unknown. No test pass is claimed.
+
+- Added `TestHostProcedureWriteFailureCompensatesDistinctAliasGroupsOnce` in `internal/interpreter/host_procedure_transaction_test.go`.
+- The call has three ByRef inputs: two distinct wrappers share one stable identity/backing scalar cell; the third targets a separate location. VBA mutates the alias group and the second location. The second location's first Write fails.
+- Assertions cover reverse compensation order (`first commit -> second failed write -> second compensation -> first compensation`), one Read/Write path per canonical storage location, zero I/O through the duplicate alias wrapper, restoration of both original values, and no reported rollback errors after successful compensation.
+- Commit: `e6c647ee`.
+- CI status: pending lookup; previous workflow logs have repeatedly been unavailable (BlobNotFound), so no pass is claimed.
+- Next: add the companion case where canonical alias-group compensation itself fails, asserting one rollback attempt and a single rollback error attributed to the canonical input index. Then inspect whether legacy Write failure semantics can be strengthened without breaking adapters that may partially mutate before returning an error.
+
+---
+
+## P10 legacy ByRef alias publication coverage (2026-12-09)
+- Corrected commit `046fb00e` did trigger run `48199972528` (#18041); Linux and Windows both failed, and both log fetches again returned `BlobNotFound`. The failure remains undiagnosed; no test pass is claimed.
+- Source review caught and corrected a malformed import separator in the new test fixture; correction commit: `046fb00e`. The earlier failed run `48199851729` included the malformed-import revision, so it is not a valid signal about the test behavior. CI for the corrected commit has not yet returned a run.
+
+- Added `TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce` to cover the non-transactional Host ByRef path, complementing existing coordinator-transaction alias coverage.
+- Two distinct adapter wrappers share one backing storage cell and expose the same stable Host identity. The test asserts one canonical Read, zero alias-wrapper Reads, one canonical Write, zero alias-wrapper Writes, shared final value 12, and identical returned VBA argument snapshots.
+- Commits: initial test `b9b5a57d`; corrected shared-cell fixture `ca9b799c`; final pointer-backed fixture `fca3515f`.
+- CI lookup for `fca3515f` returned no push workflow runs at observation time. No Go runner is available in this workflow, so compilation and test execution remain unverified.
+- Next: add failure-path coverage proving a failed write to a later distinct location compensates each earlier canonical alias group exactly once, and that rollback errors are attributed to canonical storage locations rather than duplicate wrappers.
+
+---
+
+## P10 complete-signature Host argument preflight (2026-12-09)
+
+- Added `TestHostProcedurePreflightsAllArgumentsBeforeSamplingAnyByRefIdentity` in `internal/interpreter/host_procedure_byval_preflight_test.go`.
+- The signature deliberately places a valid ByRef argument before an invalid ByVal argument carrying a Host reference. The regression asserts the entire call is rejected with `ErrUnsupportedArgument` and that the earlier valid ByRef identity/lease/read callbacks are never invoked.
+- Commit: `e8adbd05`.
+- No push workflow run was returned for this commit at lookup time. Previous run `48199173045` failed both Linux and Windows jobs, but its log blobs were unavailable (BlobNotFound); the cause remains unknown. Do not claim tests pass.
+- Next: verify this test compiles/runs on a functioning runner, then expand the same preflight barrier to transaction identity and array metadata capabilities; after that resume ByRef alias write-back atomicity and compensation semantics.
+
+---
+
+## P10 Host ByVal / ParamArray preflight expansion (2026-12-09)
+
+- Added explicit ByVal and ParamArray negative tests: a callback-instrumented Host reference must be rejected before identity, lease, or Read callbacks run.
+- Added typed-nil ByRef rejection coverage and verified the ByVal preflight returns the unchanged caller value snapshot.
+- Test commits: `78872227`, `83998c97`; status/handoff commits: `4fca5c4d`, `7ad2d694`.
+- CI run `48199173045` for the first test commit failed both Linux and Windows jobs. Job log retrieval returned BlobNotFound, so the cause is unknown; do not attribute it to a source/test failure or claim success. A later docs-only run also failed/in-progress at observation time; no actionable logs were available.
+- Latest ParamArray test commit `83998c97` had no workflow run returned at the time of this update.
+- Next: check the new commit's CI run and obtain its uploaded diagnostics artifact. Then add a mixed-signature test proving full argument preflight completes before any earlier valid ByRef identity callback is sampled.
+
+---
+
+## P10 Host argument preflight regressions (2026-12-09)
+
+- Added `internal/interpreter/host_procedure_byval_preflight_test.go`.
+- ByVal reference rejection is asserted to occur before adapter identity, lease, or Read callbacks; returned ByVal value snapshot is checked unchanged.
+- Typed-nil ByRef reference rejection is covered before optional capability negotiation.
+- Commits: test `78872227`; status addendum `4fca5c4d`.
+- Tests are committed but not executed in a Go runner; do not claim they pass.
+- Next: add ParamArray reference rejection coverage once the exact AST ParamArray representation is confirmed from the parser/semantic declarations; then exercise multi-argument preflight with a ByVal reference following a valid ByRef argument to ensure no earlier ByRef identity callback fires before the full signature is rejected.
+
+---
+
+## P10 Host ByVal argument boundary — value-only staging (2026-12-09)
+
+- Latest code commits: `3aa18ce8` passes Host ByVal arguments as values; `cccfe647` removes the fallback that read `ArgumentReference` during ByVal/ParamArray staging; `bc1e76d` aligns regression fixtures with the value-only contract; `bfbe3846` records the handoff.
+- Contract: Host references represent caller-owned storage only for ByRef parameters. ByVal and ParamArray receive cloned `Value` inputs; they must not invoke Host `Read` or retain a caller storage slot. The invocation preflight rejects reference-bearing ByVal/ParamArray inputs before identity sampling, transaction negotiation, lease acquisition, or Host reads.
+- Existing positive coverage verifies ByVal array isolation, Object slot-copy semantics, object identity preservation, activation-scoped object leases, and nested object references in Variant arrays.
+- Latest CI lookup for `bfbe3846` returned workflow run `48198721446`, conclusion `failure`; combined commit status returned no entries. This is not evidence of a test assertion failure, and no test pass is claimed.
+- Next: add explicit negative regressions proving ByVal and ParamArray references are rejected before any adapter callback (including identity/transaction/lease/read callbacks), cover typed-nil references, and verify returned argument snapshots remain unchanged. Then run focused, full, race, vet, and Windows Automation suites on functioning runners.
+- Preserve the core rule: ByVal copies the value/array storage as defined by VBA, while an Object value preserves object identity but not the caller's variable slot. Office-specific object models remain outside the language runtime.
+
+---
+
+## P10-3 follow-up — cross-module Static aliases and partial progress (2026-12-09)
+
+- Expanded the mixed Context.Close test so a successful Static Environment in module A is aliased from module B, and a failed Environment is aliased from both modules and Context-level procedure Static storage.
+- Stable cleanup order closes A successfully, removes all aliases to A's Environment, then encounters B's injected failure. The failed Environment keeps every alias; both module parents remain alive.
+- Retry closes only the failed Environment, removes every remaining alias, and closes the module parents.
+- Commits: `47167e0f`, `fb7576b4`, `ac7a2e19`, `a1844c59`.
+- Latest commit CI lookup returned no workflow/status. Previous run #17889 failed both jobs, but logs were unavailable; its failed jobs have been re-run to seek fresh diagnostics.
+- Next: inspect the rerun outcome and then add/verify targeted lifecycle tests based on available evidence.
+
+---
+
+## P10-3 follow-up — multi-module Static partial progress (2026-12-09)
+
+- Strengthened mixed-outcome Context.Close coverage: stable ordering now closes module A successfully before module B's injected Static failure.
+- The test asserts A's aliases are removed and its close is not repeated on retry, while B's aliases and both module parent environments remain retained until retry.
+- Commit: `47167e0f`.
+- CI lookup and local Go execution remain pending.
+- Next: add several aliases across multiple module registries and context-level Static storage, then verify every successful alias is removed globally while every failed alias remains.
+
+---
+
+## P10-3 follow-up — parent lifetime assertions (2026-12-09)
+
+- Added explicit assertions that module parent Environments remain open while a Static cleanup failure is retained and close after the retry succeeds.
+- Latest test commit: `78df5de3`.
+- The preceding test commit's GitHub Actions run #17879 failed both jobs; job logs were unavailable. The latest assertion commit has no workflow/status result yet.
+- Parent lifetime acceptance criterion is now covered; next focus is multi-module partial progress with later failure and accessible test diagnostics.
+
+---
+
+## P10-3 follow-up — Context.Close Static failure boundaries (2026-12-09)
+
+- Context.Close now returns immediately when ResetAllModuleStaticLocals reports an error. This avoids a second same-pass close through context-level Static aliases and retains parent scopes until retry.
+- Added tests for shared Module/Context Static failure followed by retry, and mixed success/failure across multiple Static environments.
+- Commits: `5e6423d2`, `dc5af079`, `ccd9beaf`.
+- CI/local Go verification remains outstanding.
+- Next: verify parent environment retention and multi-module partial progress after a later Static failure.
+
+---
+
+## P10-3 follow-up — cross-registry Static Environment aliases (2026-12-09)
+
+- Fixed successful Static Environment cleanup to remove aliases from both Module Static registries and the context-level Procedure Static registry.
+- Failure behavior is intentionally different: aliases remain in every registry until the Environment actually closes, preserving retry ownership.
+- Added coverage for unvisited context Static aliases during handoff, failed shared scope retry, and ResetAll callback handoff.
+- Commits: `9962e629`, `85fbdc3c`, `3beb7aca`.
+- CI lookup and local test execution are unavailable so far; compilation and tests remain unverified.
+- Next: inspect Context.Close ordering for cross-registry shared environments and mixed success/failure aliases.
+
+---
+
+## P10-3 follow-up — Static alias handoff and Class_Terminate reset boundary (2026-12-09)
+
+- Fixed ResetAllModuleStaticLocals so successful cleanup of a shared Static Environment removes every alias across module registries before returning, including when Release callbacks enqueue new cleanup work.
+- Added regression for two modules sharing one Static Environment whose Release callback transfers a Host cleanup obligation. Reset returns ErrHostCleanupPending but leaves neither stale alias behind.
+- Added Class_Terminate regression: nested Static reset is rejected during execution, and context teardown performs the ordered reset afterward.
+- Commits: `cc322095`, `d69cc24e`, `2dbef657`.
+- Latest commit has no CI status entries or push workflow run. Local Go execution remains unavailable; validation is unverified.
+- Next: audit aliases shared between module Static registries and context-level procedure Static storage.
+
+---
+
+## P10-3 follow-up — Module/Static and clone rollback reentrancy (2026-12-09)
+
+- Added a context-level clone rollback regression: a Release callback registers a second pending rollback handle during Environment.Close; root scope ownership remains attached until the next Close drains both.
+- Added Module-variable and Procedure-Static variable regressions. They verify that cleanup entries registered by Release callbacks defer the appropriate parent teardown and preserve Module/Static registries.
+- Existing Environment-level clone queue test already covers FIFO order; this batch extends it through EvaluationContext lifecycle boundaries.
+- Commits: `8838a662`, `6a9475ec`, `f8513fb6`, `332db9be`.
+- No workflow run or combined status was returned for the latest commits. Local Go test execution remains unavailable; validation is unverified.
+- Next: audit shared Environment aliases and class termination callback interactions with Module/Static reset.
+
+---
+
+## P10-3 follow-up — callback-enqueued variable cleanup (2026-12-09)
+
+- Added variable-level pending cleanup accounting. Environment.Close now detects cleanup entries registered by Release callbacks during detached variable cleanup retries and reports `ErrEnvironmentCleanupPending`.
+- Added `TestEvaluationContextRetainsEnvironmentForCallbackEnqueuedVariableCleanup`, proving the owner and root Environments remain attached until a second context Close drains the new entry.
+- Commits: `0f2048c1`, `fbffe26f`.
+- No workflow run is available yet for the latest test commit; local test execution is unavailable, so validation remains unverified.
+- Next: audit clone rollback callback paths and add Module/Static scope callback coverage.
+
+---
+
+## P10-3 follow-up — callback-enqueued Environment l-value cleanup (2026-12-09)
+
+- Added a cleanup-only Environment registration path for l-value snapshots transferred by Release callbacks during Close; ordinary execution remains blocked from registering into a closing scope.
+- Environment.Close now reports `ErrEnvironmentCleanupPending` when callback-enqueued l-value/clone work remains. This error propagates through `closeTrackedEnvironment`, keeping the context's Environment pointer and parent dependencies attached.
+- Added Environment-level and EvaluationContext-level regressions for callback-enqueued snapshots and retry behavior.
+- Commits: `e50df625`, `0d0809a0`, `4391e50b`, `44283a04`, `0036dc58`.
+- CI run #17843 failed in both jobs, but GitHub returned no job steps and log downloads returned BlobNotFound. Failure cause is unknown; no local test pass is claimed.
+- Next: audit clone rollback and variable cleanup callback transfer paths, add module/Static callback coverage, and obtain usable test logs.
+
+---
+
+## P10-3 follow-up — Module and Static Environment l-value dependency coverage (2026-12-09)
+
+- Added `TestEvaluationContextRetainsModuleAndStaticEnvironmentsWhileLValueDependencyIsPending`.
+- The test builds a root -> module variables -> module Static chain plus a separate context-owned Static child. While an Environment l-value cleanup token is pending, failed Close must retain all four scopes and their ownership registry links; after token completion, Close must release all four.
+- Commit: `dd6347d7d35c5930693e13cc45c2d695007a6e2e`.
+- Combined status returned no entries and no push workflow run was returned. Compile/test/race validation remains unverified.
+- Next: exercise Release callback reentrancy that registers a fresh Environment l-value cleanup obligation during Close.
+
+---
+
+## P10-3 follow-up — nested Environment l-value dependency coverage (2026-12-09)
+
+- Added `TestEvaluationContextRetainsNestedEnvironmentChainWhileLValueDependencyIsPending`.
+- The regression installs a child Environment over the context root and holds an outstanding Environment l-value cleanup token. A failed context Close must leave both child and root open and attached; after token completion, a later Close must finish.
+- Commit: `831a835a8e5b349c9017ec1e0ab84f9be7da4346`.
+- CI/test validation is pending; no pass is claimed.
+- Next: cover module and procedure Static Environments, then callback-enqueued l-value cleanup during Close.
+
+---
+
+## P10-3 / P10 teardown continuation — Environment l-value dependency gate (2026-12-09)
+
+- Identified a phase-ordering gap: the final `EvaluationContext.Close` guard already noticed outstanding `cleanupOwnerEnvironmentLValue` tokens, but `hasPendingCleanupObligations` did not. The context could therefore close root/dependent Environments before the final guard returned a retryable error.
+- Updated `hasPendingCleanupObligations` to treat Environment-owned l-value tokens as live dependencies, so parent Environment graphs remain attached until the token is completed.
+- Added `TestEvaluationContextRetainsEnvironmentWhileLValueDependencyIsPending`, which asserts the root Environment remains open and attached during the failed Close, then verifies a later Close succeeds after token completion.
+- Commits: implementation `c4d1ad91`; regression `cfec393c`.
+- No push workflow run was returned for the test commit. Compile/test/race validation remains pending; no pass is claimed.
+- Next: cover module, Static, and nested parent Environment graphs plus callback-enqueued l-value cleanup; then run focused/full tests, vet, and race validation.
+
+---
+
+## Inherited member lookup follow-up (2026-12-09)
+
+- Added direct runtime-resolution coverage for a member declared on a cross-library base interface and requested through a derived interface's canonical identity.
+- Added a same-named unrelated interface binding to ensure the identity traversal does not leak across Type Library identities.
+- Added a fail-closed regression: when the host supplies an explicit but unknown canonical identity, the lookup must not fall back to the legacy VBA type-name index.
+- New test file: `internal/interpreter/external_inherited_member_identity_test.go`; commit `e2468fb7`.
+- No CI run was returned for the test commit at lookup time; test results are unverified.
+- Next: exercise member resolution through a CoClass's default and additional interfaces, verify precedence and ambiguity rules, and add coverage for inherited default members and property accessor triplets.
+
+---
+
+## P10-3 follow-up — qualified interface inheritance (2026-12-09)
+
+- Found a model-validation inconsistency: registration already resolved Interface/Dispatch base references through a qualified TypeReference, but `Library.Validate` rejected `BaseTypeLibrary` for every kind except Alias.
+- Fixed validation to permit qualified external bases for Alias, Interface, and Dispatch only, while requiring the referenced library to appear in the declaring library's `References` list. CoClass and other kinds remain rejected.
+- Reused the existing canonical identity inheritance graph validation; cross-library interface cycles are detected before registry publication.
+- Added positive coverage for cross-library base identity resolution, negative atomicity coverage for a two-library inheritance cycle, and same-library cycle coverage.
+- Commits: `a150269a`, `f8f13d22`, `3e09f143`.
+- No actionable CI run was returned for the latest commit; do not claim tests passed.
+- Next: verify Dispatch-to-Interface and Interface-to-Dispatch base compatibility against typelib semantics; inspect inherited member lookup and default-member traversal across qualified bases; add tests proving base members remain reachable by canonical identity without name collisions.
+
+---
+
+## P10-3 follow-up — Alias compatibility coverage (2026-12-09)
+
+- Added same-library Alias-cycle regression and intrinsic Automation alias regression in `internal/interpreter/external_alias_registration_intrinsic_test.go`.
+- The tests ensure a local cycle is rejected before registry publication while an alias such as `TFileOffset = Long` remains legal.
+- Commit: `26fbee99`.
+- No workflow run was available for this commit when checked. Do not claim tests passed until a run with usable logs is available.
+- Next: examine reference-resolution behavior for aliases to previously registered libraries and for aliases with missing local targets; make the distinction between unresolved intrinsic type names and invalid declared type references explicit without breaking provider compatibility. Then continue with canonical interface inheritance graph checks.
+
+---
+
+## P10-3 continuation — registration-time Alias graph validation (2026-12-09)
+
+- Implemented transaction-local Alias graph construction in `registerExternalTypeLibraries` across the libraries participating in one registration transaction.
+- Unqualified Alias targets resolve in the declaring library; explicit `BaseTypeLibrary` targets resolve in the named library. Ambiguous targets are rejected. Cross-library cycles are rejected before the registry commit phase.
+- Added `internal/interpreter/external_alias_registration_cycle_test.go`: `TestRegisterExternalTypeLibrariesRejectsCrossLibraryAliasCycleAtomically` checks cycle rejection, absence of leaked reference/name-index entries, and successful retry with the first identity.
+- Commits: `f46c3c54`, `942cec7d`.
+- CI run #17629 failed in both jobs, but GitHub returned no job steps and log download returned BlobNotFound. Treat validation as unknown, not a confirmed source failure or pass.
+- Next: review graph validation for compatibility with aliases to intrinsic Automation types and duplicate names, add targeted tests for same-library cycles and unresolved intrinsic aliases, then improve CI observability / run focused and full tests.
+
+---
+
+## P10-3 continuation — indexed Type Library Alias resolution (2026-12-09)
+
+- Added `EvaluationContext.externalTypeNamesByLibrary`: library identity -> normalized type name -> canonical TypeIdentity keys.
+- Registration creates/populates this index only in the final commit phase, next to the reference index, so failed registration preflight cannot leak partial index entries.
+- Setter object-type Alias resolution now uses the index at each library hop, deduplicates by canonical key, preserves ambiguity/cycle errors, and falls back to map scanning only for manually assembled legacy contexts with no index for that library.
+- Added registration-path coverage in `TestExternalPropertyInterfaceIdentityUsesRegisteredTypeNameIndex`.
+- Commits: `e1211826`, `7d477d53`, `2e39829e`, `2430035c`.
+- CI lookup returned no push runs; no compile/test pass is claimed.
+- Next: inspect registration's reference dependency and inheritance resolution to ensure Alias chains cannot jump to an undeclared library; add a test for a missing intermediate-library dependency and then run the full suite with accessible logs.
+
+---
+
+## P10-3 continuation — cross-library setter Alias resolution (2026-12-09)
+
+- Added `internal/interpreter/external_property_alias_resolution_test.go`.
+- Regression coverage: multi-hop Alias resolution across three Type Library identities; cross-library cycle rejection; ambiguous same-name interface rejection within one library.
+- Commit: `8545adb7cf2b56b3506ec355eb3771541ad6b18b`.
+- Validation pending; no push workflow was returned by the initial lookup. Do not claim the new tests compile or pass until a runner provides results.
+- Next: implement a canonical per-library type-name index/resolver to avoid scanning all registered type declarations for every Alias hop, while preserving identity scoping, cycle detection, and ambiguity errors. Then run focused/full Linux and Windows suites.
+
+---
+
+## P10-3 continuation — alias to previously registered Type Library (2026-12-09)
+
+- Added `TestRegisterExternalTypeLibraryAcceptsQualifiedAliasToPreviouslyRegisteredLibrary` in `internal/interpreter/external_alias_registration_prior_library_test.go`.
+- The target library is registered in one transaction; a later source-library registration must resolve its qualified alias against the already registered identity index and its declared References dependency.
+- Commit: `808b14a5638f99643a917aec079147d6a7905575`.
+- Validation pending; no usable runner result is available yet.
+
+---
+
+## P10-3 continuation — multi-library alias registration atomicity (2026-12-09)
+
+- Added `TestRegisterExternalTypeLibrariesQualifiedAliasFailureIsAtomicAcrossLibraries` in `internal/interpreter/external_alias_registration_multi_library_atomicity_test.go`.
+- The test submits a valid target library followed by a source library with a missing qualified alias dependency. The overall transaction must fail; registering the earlier target library afterward must succeed, proving it was not partially published.
+- Commit: `106ef0fb5ddf96ac4698bf5a6f4a009997cf424f`.
+- Validation pending; initial push workflow lookup returned no run. Do not claim test success without runner output.
+- Next: add coverage for alias dependencies satisfied by libraries registered in earlier transactions, then validate Linux/Windows suites.
+
+---
+
+## P10-3 continuation — qualified alias registration atomicity (2026-12-09)
+
+- Added a regression that first stages a valid interface and then encounters a missing qualified alias target in the same Type Library registration.
+- The test retries registration with the same library and interface identities; successful retry proves the failed attempt did not partially publish the earlier declaration.
+- Test file: `internal/interpreter/external_alias_registration_atomicity_test.go`.
+- Commit: `0d196fd3567958ff5a06125b3d2c4121e0b7190a`.
+- Validation pending: no push workflow was returned by the initial query. Do not claim the test compiles or passes until a runner executes it.
+- Next: focused/full Linux and Windows validation; extend atomicity tests to multi-library registration and aliases targeting previously registered libraries.
+
+---
+
+## P10-3 continuation — accessor-specific setter argument mapping (2026-12-09)
+
+- Audited indexed external Property Get/Put/PutRef dispatch. The proxy previously evaluated and bound indices against the Get signature, then forwarded the source argument names unchanged to the selected setter. Type Library accessor parameter names are not guaranteed to match across Get, Put, and PutRef, so named index arguments could fail binding or target the wrong setter slot.
+- Added `externalPropertySetterIndexArguments`: bind the retained indices against the Get descriptor, remove hidden LCID/retval slots, pair visible index slots with the setter's visible parameters excluding its final assigned-value slot, validate arity/ParamArray shape/omitted-Optional compatibility, then dispatch indices positionally in setter declaration order. The assigned value is appended as the final positional argument. This avoids relying on cross-accessor parameter-name equality.
+- Both named and default indexed property proxy writers now use the mapping. Getter snapshots and ByRef index retention remain unchanged.
+- Regression fixtures deliberately use different accessor parameter names: Get `index`, Put `key`, and PutRef `slot`. Existing named/default indexed property write tests exercise the mismatch.
+- Commits: implementation `818ebb1`, cleanup `ca75cfa`, regression fixtures `40a7668`.
+- Validation pending; no local Go compile/test pass is claimed.
+
+---
+
+## P10-3 continuation — default indexed property proxy identity (2026-12-09)
+
+- Found a gap in the default-member path: `registeredExternalDefaultPropertyCell` created a read/write proxy but did not populate `variable.referenceIdentity`. Named indexed external properties already did so. As a result, repeated `object(index)` references could bypass ByRef alias grouping.
+- The default-member proxy now derives its identity from the resolved Property Get descriptor, falling back to Put/PutRef descriptor when no getter exists. The getter path canonicalizes the evaluated index arguments using the same bound Type Library parameter mapping used for named properties. Write-only default properties still fail reads as before; their setter-only identity does not imply read capability.
+- Extended `TestExternalDefaultMemberCallAndIndexedAssignment` to resolve two equivalent `items(2)` proxies and assert their ByRef identities are non-nil and shared.
+- Commits: implementation `4be8d94`; regression `40ca3bd`.
+- Validation pending; no local Go compile/test pass is claimed.
+
+---
+
+## P10-3 continuation — Type Library-qualified property identity (2026-12-09)
+
+- Further audit found that external property proxy identity included only the lower-cased interface type name plus member name/DISPID. Two unrelated Type Libraries can export same-named interfaces with colliding DISPIDs; if surfaced through one Host receiver, those proxy identities could be merged incorrectly.
+- Added the canonical `typelib.TypeIdentity.Key()` to the proxy identity key. This scopes indexed property aliases by declaring library identity and interface GUID/name/kind. Legacy/manually constructed bound descriptors without a populated TypeIdentity use LibraryIdentity plus normalized TypeName as a conservative fallback.
+- Added a regression proving case-insensitive equivalent library GUIDs share identity while distinct libraries with the same interface name and member DISPID do not.
+- Commits: implementation `2a3708c`; tests `15b5bb1`.
+- Validation pending; CI history continues to report failures without downloadable job logs. No local compile/test pass is claimed.
+
+---
+
+## P10-3 continuation — canonical bound property arguments (2026-12-09)
+
+- Found that external property proxy identity previously encoded source argument names and source order. A COM indexed property called positionally and the same property called with named arguments could therefore receive different proxy identities despite mapping to identical Type Library parameter slots.
+- When a bound Type Library member is available, identity now runs the same `BoundExternalMember.BindArguments` mapping used by dispatch, then serializes visible parameter slots in declaration order. Parameter names are canonicalized from the signature; omitted Optional slots remain explicit Missing slots; ParamArray values are serialized in order. LCID and retval slots are excluded.
+- Unbound Host member identity retains the prior source-argument behavior because no parameter signature exists to canonicalize against.
+- Added regressions for positional vs named calls, reordered named arguments, and omitted Optional slots.
+- Commits: implementation `a38bd56`; tests `4628485`.
+- Validation pending; no local compile/test pass is claimed.
+
+---
+
+## CI follow-up — composite property index identity (2026-12-09)
+
+- Run #17551 / ID `48156947462` for commit `c32d2cc5` completed with failure in both Go 1.23 jobs.
+- Both jobs expose `steps: null`; log retrieval returns `BlobNotFound`. This is insufficient to determine whether the failure is in code, runner setup, or log artifact publication.
+- Validation remains unconfirmed. Do not report tests as passing or diagnose the failure without logs.
+
+---
+
+## P10-3 continuation — composite indexed-property identity (2026-12-09)
+
+- Found that indexed Host/registered-property proxy identity formatted cloned `runtime.Variant` values with `%#v`. Cloning Array and UDT Variants creates fresh cleanup bookkeeping, so equal logical index values could produce different identity strings and fail to group aliases.
+- Added canonical recursive identity formatting for Array and UDT index values that excludes ownership/cleanup state and includes array bounds, element values, default element value, UDT name/identity, and normalized field names.
+- Object-valued index arguments conservatively produce no shared proxy identity until a host-specific identity policy can be applied; the implementation does not infer identity from arbitrary Go object formatting.
+- Added equal/different array index and nested-array index regressions.
+- Commits: implementation `3789528`; tests `04fcc34`.
+- Validation pending; no local test or CI pass is claimed.
+
+---
+
+## CI follow-up — receiver identity correction (2026-12-09)
+
+- Workflow run #17545 / ID `48156282857` for status commit `aeed0834` initially completed with failure in both Go 1.23 jobs, but GitHub returned no job steps and log retrieval failed with `BlobNotFound`.
+- Failed jobs were re-queued successfully. The latest observed state is `queued`.
+- Treat validation as pending; do not infer a code failure or a passing test result from this run.
+
+---
+
+## P10-3 continuation — correct Host receiver identity semantics (2026-12-09)
+
+- Tightened `externalPropertyReferenceIdentity`: Go comparability is no longer treated as object identity. A non-nil pointer to a non-zero-sized value uses a type-qualified pointer key; value-backed, non-comparable, nil-pointer, and zero-sized receivers must supply `HostObjectIdentity()`.
+- Expanded the `runtime.HostObjectIdentity` contract documentation to cover value-backed and zero-sized adapters.
+- Added regressions proving equal comparable struct values do not alias without explicit identity, while equal explicit identities do alias and distinct explicit identities remain separate.
+- Commits: implementation `c7594b9`, contract `9b703a8`, tests `81b215c`.
+- Validation pending; no compile/test/race pass is claimed.
+
+---
+
+## P10-3 continuation — Host storage identity callback panic containment (2026-12-09)
+
+- Added `safeHostObjectIdentity` in `internal/interpreter/external_registry.go` so a panic from a non-comparable Host receiver's `HostObjectIdentity()` callback cannot unwind interpreter l-value identity resolution.
+- A missing, empty, or panicking identity provider returns no shared identity. This deliberately avoids inventing an alias key; such receivers retain the existing fallback behavior and are not claimed to have cross-wrapper aliasing.
+- Added `TestExternalPropertyReferenceIdentityContainsHostIdentityPanic` in `internal/interpreter/host_member_storage_identity_test.go`.
+- Commits: implementation `d57c245`; regression test `035b416`.
+- Validation pending. No test or race-detector pass is claimed.
+
+---
+
+## P10-3 follow-up — cross-set test signal ordering correction (2026-12-09)
+
+- Corrected the strengthened cross-set regression to consume the first provider-attempt signal as well as the first successful-acquisition signal before launching set two. This ensures the subsequent attempt signal unambiguously belongs to set two.
+- Commit: `d77411b`.
+- The test now checks the second acquisition cannot occur until set one's shared-domain lease is released. CI rerun is pending; no test pass claimed.
+
+---
+
+## P10-3 continuation — deterministic cross-set storage-domain exclusion (2026-12-09)
+
+- Strengthened `TestAutomationDispatchReferenceDifferentSetsShareAdapterBatchDomainLock` in `internal/runtime/automation_dispatch_reference_test.go`.
+- The fake adapter now exposes separate acquisition-attempt and successful-acquisition signals. The test holds set one's shared-domain lease, waits until set two reaches the provider, and asserts set two neither acquires the domain nor completes during a bounded interval. Only after releasing set one may set two acquire the same domain.
+- Commits: `d9eb39c` (test change), `3f63f85` (time import).
+- This closes a determinism gap in the previous test: starting the second goroutine and immediately releasing the first lease did not prove the second goroutine had actually contended for the shared lock.
+- Validation pending; no test or race-detector result is claimed.
+
+---
+
+## P10-3 continuation — WriteBack versus RetryCompensation serialization (2026-12-09)
+
+- Added `TestAutomationDispatchReferenceSetSerializesRetryAgainstWriteBackCompensation` in `internal/runtime/automation_dispatch_reference_test.go`.
+- The test blocks WriteBack inside a failing compensation callback, starts RetryCompensation concurrently, then releases the callback. It verifies retry runs after WriteBack records pending compensation, restores the original caller value, and drains the pending queue.
+- Test commit: `79eba3e`; plan update and status addendum follow this entry.
+- Validation remains pending: the prior Actions run failed without runner steps/logs; direct job-log retrieval returned a missing-blob response. Do not claim tests or race checks passed.
+- Next: continue adapter storage-domain conformance and run focused runtime/interpreter tests plus race detector when a functioning runner is available.
+
+---
+
+## P10-3 continuation — Environment single/batch/Close lease convergence (2026-12-09)
+
+- Confirmed the Environment-backed single-reference lease and batch lease both acquire the declaring Environment's dispatchMu; Environment.Close uses TryLock on that same mutex and rejects teardown while either lease is active.
+- Added TestEnvironmentCloseRejectsActiveSingleAndBatchDispatchLeases. It checks both lease types block Close with ErrEnvironmentClosing, release permits Close, and closed scopes reject new lease acquisition.
+- Existing TestEnvironmentSingleAndBatchDispatchLeasesShareLifecycleLock covers mutual exclusion in both directions between single and batch leases, including a cross-domain batch containing the same Environment.
+- Commits: test bffb269; plan e96eaba; status addendum b22ee5b.
+- Validation is pending. The preceding Actions run failed both Go 1.23 jobs without step output or logs; no test or race pass is claimed.
+- Next: audit proxy-backed l-values and native Automation caller-storage adapters for single/batch lock identity and cross-set exclusion. Keep Environment's concurrency guarantee narrowly scoped to dispatch-reference lifecycle operations.
+
+---
+
+## P10-3 continuation — indexed Property accessor signature validation (2026-12-08)
+
+- `classIndexedPropertyCell` now validates the Property Get/Let/Set accessor family before exposing a writable reference.
+- Setter declarations must contain exactly the Get index parameters plus one trailing value parameter. Index parameter name, type, passing mode, Optional/ParamArray/array flags, dimension count, and default-presence are compared; setter value type must match Get return type.
+- Added direct regression tests for matching declarations and mismatches in names, types, passing mode, Optional flag, setter arity, and value type.
+- Devlog: `docs/DEVLOG_2026-12-08_CLASS_INDEXED_PROPERTY_BYREF.md`; implementation/test commits: `16a52df`, `145256c`, `a986071`, `cebe937`; devlog commit: `01613d5`.
+- Note: default expression values are not yet structurally compared; current check verifies whether defaults are present. Runtime argument binding still handles actual Optional values and named/ParamArray invocation.
+- CI execution must be checked after this handoff update.
+
+## P10-3 continuation — read-only indexed Property Get value semantics (2026-12-08)
+
+- Added `TestHostDefaultMemberInvocationKeepsReadOnlyClassPropertyAsValue`: a class indexed Property Get with no Let/Set is evaluated normally and reaches the Host Default Member as a value, without an `ArgumentReference`.
+- This guards the distinction between writable indexed Property Get/Let/Set storage and read-only getter expressions, alongside the existing ordinary Function-call value regression.
+- Commit: `2768c0010e0d8b47bc4d636be5deba1f00c3063c`; devlog update: `85e713a5ae2b90b87ed4d9d536d7e46afe7afba7`.
+- Validation remains pending actual CI runner execution.
+
+## P10-3 follow-up — class method calls remain values (2026-12-08)
+
+- Tightened the Class Indexed Property ByRef preflight in `evaluateDefaultMemberArguments`: only a simple visible object variable whose class declares Property Get plus Property Let/Set is resolved as writable caller storage.
+- Ordinary class Function calls remain value expressions and are not exposed as `ArgumentReference`; read-only Property Get expressions also remain on the value path. This avoids rejecting legitimate method-value arguments and avoids speculative evaluation of complex receiver expressions twice.
+- Added `TestHostDefaultMemberInvocationKeepsClassMethodCallAsValue` alongside the indexed Property Get/Let ByRef regression.
+- Follow-up commits: `fe2eb650bcc76c18e0c0081c08495f71983302de`, `517e1f4273f3096d1ae58424a60ef034844ee4c8`, `ac82b11751054ce8fd1483b5808a06ea61baaf42`, `bcf479e07be87d431614913027fcfc4e7775c840`; devlog update `1f2d46e8b032c9bbce569a04a613e85339c8508f`.
+- CI is pending. Do not mark tests passed until a runner actually executes the Go test commands.
+
+## P10-3 continuation — class indexed Property Get ByRef LValues (2026-12-08)
+
+- Added `classIndexedPropertyCell` to resolve class member calls as writable LValues only when the class declares a Property Get and a matching Let or Set accessor. Ordinary class methods are not treated as indexed properties.
+- Index expressions are evaluated once and captured for the property cell. Reads use `ReadMemberWithNamedArguments`; writes use `AssignPropertyWithNamedArguments`, preserving the class procedure binder and Let/Set semantics.
+- Non-property class calls are rejected as ByRef targets at this point rather than falling through to a second evaluation of index expressions.
+- Added `TestHostDefaultMemberInvocationForwardsClassIndexedPropertyByRefReference`, validating Host mutation through `source.Item(2)` and Property Let writeback.
+- Commits: implementation `5af215972e6d2d2e1c9a3a65fcf367ac9e25027c`; evaluation guard `108822a9e0f50b8abc054428543053a174013673`; test `c694fa10dbc0ac5ef55d4b25e73388cb3e6bb5a6`; devlog `4527479ff8c9319778fcb43d0ffab92abf15b6bd`.
+- Validation pending a successful runner allocation and executed Go test output.
+
+## P10-3 continuation — aliased array-element arguments to Default Member (2026-12-08)
+
+- Added `TestHostDefaultMemberInvocationForwardsAliasedArrayElementReferences` for `obj(items(0), items(0))`.
+- The regression checks both Host argument references expose the same non-empty `ArgumentReferenceIdentity`, and sequential writes through the two aliases update the one original array element from 12 to 14.
+- Test commit: `2fde64f72632c746ef154605540ef65b2c4aa394`; devlog commit: `30ca93f37bd4a9313929f9b8feefe79168e17746`.
+- Validation pending until CI allocates a runner and executes tests.
+
+## P10-3 continuation — default-member array-element ByRef
+
+- Extended `evaluateDefaultMemberArguments` to recognize parser-produced array-element calls such as `items(0)` as l-values only when the callee is a visible array variable. Ordinary function calls remain value expressions and are not evaluated speculatively as references.
+- Added `TestHostDefaultMemberInvocationForwardsArrayElementByRefReference`; the Host default member mutates the forwarded reference and the test checks the original array element is updated.
+- This slice now forwards ByRef references for simple variables, member properties, explicit index expressions, and ordinary VBA array-element call syntax.
+- Implementation commit: `4ed7234651563bc483ebfa630e7e136be2c413a4`; test commit: `8bf5b98820822277b847876d74c7a0cc67fc034b`; devlog commit: `e2b9c64f502ad8069a292fd46a3b4b3381a1e602`.
+- Validation remains pending; previous Actions jobs failed before runner allocation. Do not report tests as passing without an executed Go test log.
+
+## P10-3 continuation — default-member member/index l-value ByRef forwarding
+
+- Extended `evaluateDefaultMemberArguments` to resolve explicit `MemberExpression` and `IndexExpression` arguments as l-values, read them once, and forward a live argument reference unless the target is constant.
+- Added `TestHostDefaultMemberInvocationForwardsMemberPropertyByRefReference`: a Host default member writes through a ByRef argument supplied as `source.Value`; the test verifies the source property is updated through its assignment path.
+- Arbitrary `CallExpression` values intentionally remain value-only because speculative l-value resolution could execute a function twice. A future signature-aware resolver can safely distinguish indexed properties from ordinary function calls.
+- Implementation commits: `3b1b175677989cd3725acdfce77ac30ec89732e8`, `72b6c2235f95b2124d02356f3994d254051c9614`; test commit: `835022bc7ad6ccde8c9d07c36b4810c0d4ef2b68`; devlog commit: `7ef681ac927680421417fe6782ddf1dfbe285c0e`.
+- Validation pending until Go 1.23 CI jobs execute on allocated runners.
+
+## CI status — latest multi-index ByRef regression
+
+- Workflow run #16467 (ID `48054170365`) for handoff commit `e0f26c59eda703cf33216e391ea39ee6b302d74b` completed with both Go 1.23 jobs failing before execution.
+- Both jobs report `runner_id=0`, empty `runner_name`, and empty `steps`; this is runner-allocation failure, not a compile/test result.
+- The new regression uses the existing `runtime.DispatchArgument` type and the established DispatchReference contract. A successful allocated runner is still required for validation.
+
+## P10-3 continuation — reordered named multi-index Host ByRef alias
+
+- Added an end-to-end external Automation regression in `internal/interpreter/host_member_test.go`.
+- The test passes the same logical two-index Host property to two ByRef parameters with reversed named-argument order. It checks shared `DispatchReferenceIdentity`, cross-alias visibility of writes, Property Put persistence, and preservation of both index slots.
+- Test commit: `d0639c37b8b60e2b8c7a0af3554b2e90550241ef`; devlog commit: `5be15391542e98d451e435e00dabf927ad637f39`.
+- Validation is pending; no successful Go 1.23 Actions run has been observed. Do not mark this test as passing until a runner executes it.
+
+## P10-3 continuation — multi-argument named Host identity
+
+- Extended `internal/interpreter/host_member_storage_identity_test.go` to cover indexed Host properties with two named index arguments.
+- Assertions cover case-insensitive member names, stable identity for the same receiver/member/named values, distinct identity when either index value changes, and distinct identity when an argument name changes.
+- Devlog: `docs/DEVLOG_2026-12-08_NAMED_INDEXED_HOST_IDENTITY.md`.
+- Test commit: `ab4dcf745cfb2666d16cacb574580a9d3dc01a98`; devlog commit: `fb250f9834ba815e4cb88349e97962d2650ed7e9`.
+- Validation pending. Previous CI failure was runner allocation failure (runner ID 0, empty steps); no compile/test conclusion can be drawn.
+
+## P10-3 continuation — indexed explicit Host identity regression
+
+- Extended `internal/interpreter/host_member_explicit_identity_transaction_test.go` with a non-comparable slice-backed indexed Host adapter.
+- The AST-level tests cover duplicate `ReDim obj.Item(0)` and `Erase obj.Item(0)` targets. They assert that the stable receiver identity plus evaluated index is recognized before any Host write, and that original array bounds/content remain intact.
+- Test commit: `9ccf3d3fc8bea54410baf4204f365ea4c25b95e1`; devlog refinement: `d0fc0673864c305b7541449cc9fde98d7c62558e`.
+- CI run #16457 (ID `48053541552`) failed both Go 1.23 jobs before runner allocation: `runner_id=0`, no runner name, and empty step arrays. This is infrastructure failure, not evidence of a compile/test failure or pass. Validation remains pending.
+
+## Latest continuation — explicit identity for non-comparable Host transaction targets
+
+- Added `internal/interpreter/host_member_explicit_identity_transaction_test.go`.
+- The regression uses a slice-backed, therefore non-comparable, Host receiver implementing `HostObjectIdentity() string`. It executes duplicate-target `ReDim` and `Erase` statements and asserts rejection occurs before Host writes, with original array bounds and contents preserved.
+- Devlog: `docs/DEVLOG_2026-12-08_EXPLICIT_HOST_IDENTITY_TRANSACTION.md`.
+- Commits: test `0ecc26416b059e6f66271a9039441896aa3e0a37`; devlog `121b96500b68971d956a01c4d299ae642fcff69e`.
+- Validation is pending. No local Go toolchain execution is available in this workflow, and commit creation is not test evidence. Obtain an allocated Go 1.23 runner before marking this regression validated.
+- Next P10-3 slice: extend the same explicit identity guarantee to indexed Host members (including named index argument normalization), then cover aliasing where a default-member index reference is also passed through a setter-side ByRef callback. Keep one-time evaluation and cleanup-on-error assertions in the same end-to-end tests.
+
+---
+
+## P10-3 scope clarification
+
+- Returned-value writeback currently supports scalar Variant subtypes that implement `Variant.Equal`. Composite/object values are intentionally not guessed or deep-compared; Hosts must write them directly through the supplied reference. Full composite and typed ByRef validation remains open.
+- Latest code commit: `16846d70aed4e04102fa6a054c2829a1c74546fb`.
+
+---
+
+## Latest continuation — Default-member ByRef index references (P10-3 first slice)
+
+- Runtime: optional `DefaultMemberInvokerWithArgumentReferences` capability; legacy interfaces preserved.
+- Interpreter: simple identifier index expressions capture the live caller cell once and carry its reference with positional or named arguments. This is used for ordinary default-member invocation and default-member getter LValues. Constants/compound expressions are not exposed as references.
+- Public adapter: forwards references to HostObject; if the Host returns changed scalar argument values, the adapter writes them back. It first detects unchanged returned snapshots so direct writes through the reference are not reverted. Composite/object return-value writeback is deferred; Host must write those directly through Reference.
+- Tests: positional and named interpreter forwarding; public bridge direct-reference write and returned-value writeback.
+- Latest code commit: `d912b3966f6817c7a6128696885904b412a3832a`; documentation to follow.
+- Remaining P10-3: member/array/nested LValues, one-time evaluation and proxy alias identity; Let/Set setter-side ByRef; duplicate alias tests; typed validation and cleanup/failure behavior.
+- CI run #16447 failed both jobs; step arrays were empty and the logs artifact returned BlobNotFound. No tests are claimed to pass. Local Go execution and gofmt were not available.
+
+---
+
+## P10-2 verification note
+
+- Latest docs commit: `4cae6a9d33e668251b97008b1fa59996d8568378`; latest code commit in this batch: `770807d54614fb12796ae1e254afe54234816fbb`.
+- Actions run #16432 failed both jobs before returning steps/logs. No compile/test result is confirmed. Local clone/test was unavailable due network DNS resolution failure.
+- P10-3 next: design and implement ByRef index argument capture/write-back for named and positional default-member l-values, preserving caller storage identity, one-time expression evaluation, alias semantics, and cleanup on failure.
+
+---
+
+## Latest continuation — Named default-member arguments (P10-2)
+
+- Runtime contracts added: `NamedDefaultMemberInvoker`, `NamedDefaultMemberLetWriter`, `NamedDefaultMemberSetWriter`, plus optional outcome-aware Set writer.
+- Interpreter: named default-member LValues preserve argument names and source order for Get/Let/Set; ordinary expression invocation now handles named default-member arguments too.
+- Public bridge: `govba.go` forwards named default Get/Let/Set to the public HostObject's named default invocation/assignment methods.
+- Regression tests cover named default Let/Set LValues, normal named default invocation, and the public adapter bridge.
+- Main commits: `c8d8076`, `46fe003`, `f39da9c`, `4f24fa6`, `f36b06b`, `7df183a`, `2ba1f47`, `dac5f8e`, `770807d`.
+- CI run #16429 failed both Go 1.23 Linux and Windows jobs before producing visible steps/logs. Do not claim tests passed.
+- Next: P10-3 ByRef index-argument capture/write-back, including one-time evaluation, original storage identity, aliases, and cleanup on failure. Also obtain real runner logs before claiming validation.
+
+---
+
+## Latest continuation — Outcome-aware default-member Property Let
+
+- Added `runtime.DefaultMemberLetWriterWithOutcome` as an optional capability; the legacy `DefaultMemberLetWriter` remains source-compatible.
+- `defaultMemberCell` now prefers the outcome-aware Let writer. It marks `committed=true, err!=nil` as a published assignment and rejects `committed=false, err=nil`.
+- Added parsed regressions in `internal/interpreter/host_member_test.go` for both outcomes. The test adapter keeps legacy success behavior unless the explicit no-commit test flag is set.
+- Commits: `fd135d1` (contract), `18f1f14` (interpreter), `f020dd3` (tests), `03dc1d1` (contract docs), `9b575f9` / `f38a560` / `15f67bd` (test cleanup).
+- Actions run #16415 failed before job steps/logs were available for both Linux and Windows; no test execution is confirmed.
+- Next: add ReDim/Erase multi-target compensation coverage for default-member Let only if that l-value form is supported by the current grammar; then continue named default-member argument contracts. Obtain actual Go 1.23 runner logs before claiming validation.
+
+---
+
+## Latest continuation — Default-member assignment audit
+
+- Current main includes parsed Host default-member Let/Set l-values for positional arguments, with outcome-aware Set handling and regression coverage for post-publication errors and `committed=false, err=nil`.
+- The plan item for named-indexed/default-member Set outcome integration is complete.
+- Next implementation batch: add an outcome-aware default-member Property Let contract and route it through the same committed-write marker used by array transaction compensation; then add parsed ReDim/Erase regressions where a default-member Let publishes and fails.
+- Follow with named default-member argument contracts/adapter bridging and ByRef index capture only after the Let outcome path is covered.
+- Validation remains a hard gate: recent Actions jobs failed before runner steps/logs were available. Do not claim gofmt, focused tests, full tests, race, or vet passed until a functioning Go 1.23 Linux/Windows runner reports results.
+
+---
+
+## Latest continuation — Host Property Get read-count regression
+
+- Added `TestByRefHostPropertyGetterIsNotRepeatedDuringArgumentBinding` to `internal/interpreter/host_member_test.go`.
+- It verifies a Host Property Get used as a ByRef l-value is not re-invoked by the callee's parameter preflight after a later argument expression changes the property.
+- Expected getter count: 1 during argument capture. Expected setter count: 1 from the later argument expression.
+- Commit: `bd1671f76ed16bf0c1e0b60c120fcd146e7a7460`.
+- Test remains unverified pending a functioning runner.
+- Next: inspect ByRef write-through after callee execution and host setter failure/handler interaction, without assuming Property Get/Let semantics beyond the adapter contract.
+
+---
+
+## Latest continuation — ByRef dynamic-array rank refresh
+
+- Added `TestByRefDynamicArrayRefreshesAfterLaterArgumentChangesRank` in `internal/interpreter/byref_argument_refresh_test.go`.
+- Scenario: first argument captures a rank-1 array; second argument expression Erases and ReDims the same storage to rank 2; receiving procedure requires a rank-2 ByRef array.
+- Expected result: 91 (84 + 7). This complements the existing erase-to-unallocated refresh test by exercising a live rank change before callee-frame binding.
+- Commit: `bef718bb06612624364d9d17959b3722b4c38882`.
+- Actions #16135 has no job steps/logs for either Windows or Linux; do not claim test pass.
+- Next: inspect adjacent proxy refresh behavior and ensure host-backed getters are not re-invoked during ByRef binding; then obtain a functioning Go 1.23 validation run.
+
+---
+
+## Latest continuation — Property Get/Set accessor-owned handlers
+
+- Added `TestPropertyGetAndSetOptionalByRefAccessorOwnHandler` in `internal/interpreter/property_get_set_optional_byref_accessor_handler_test.go`.
+- Covers Property Get and Property Set local handlers, nested Optional Variant ByRef mutation then error 723, Resume Next, default-local versus explicit-caller storage, and frame/handler-state restoration.
+- Commit: `87e05a1db015d96c8c67a43bedfdaa25f5fd15ee`.
+- No successful Go test execution is claimed. CI has repeatedly failed before runner allocation (runner_id=0, no steps/logs).
+- Next: inspect actual parameter binding and resume-state implementation for concrete defects; avoid adding only more near-duplicate tests. Restore a functioning validation runner before relying on regression results.
+
+---
+
+## Latest continuation — Property Let accessor-owned error handler
+
+- Added `TestPropertyLetOptionalByRefAccessorOwnHandlerPreservesStorage` in `internal/interpreter/property_let_optional_byref_accessor_handler_test.go`.
+- The Property Let handler catches nested error 723 after Optional Variant ByRef mutation and uses Resume Next; test asserts omitted default stays local, explicit caller storage writes through, and handler/frame state is restored.
+- Commit: `1a249d028863ede2d64cdcfe36b47e974f7fa654`.
+- CI run #16124: Linux and Windows jobs failed before exposing steps/logs (steps=null, logs_url=null). Test remains unexecuted.
+- Next: extend accessor-owned handler coverage to Property Get and Property Set only after this test can be run on a functioning runner; prioritize getting a real Go 1.23 execution result.
+
+---
+
+## Latest continuation — accessor-local Optional ByRef handlers
+
+- Added Property Get/Let/Set coverage where each accessor owns an `On Error GoTo` handler, catches a nested mutation/error 723, and executes `Resume Next`.
+- Tests both omitted Optional default storage and explicit caller ByRef aliasing; checks Err.Number and handler-state isolation.
+- Test: `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go`; commit `a0091c6a83013262c188a89ce38a499cc1f4174f`.
+- CI run #16119: both Ubuntu and Windows jobs failed before runner allocation (`runner_id: 0`, no steps, no runner name); no source validation is available.
+- Next: obtain a runner-backed Go 1.23 test run, then fix any real compile/test failures before extending the language surface.
+
+---
+
+## Latest continuation — Optional ByRef accessors and intermediate error handler
+
+- Added Property Get/Let/Set nested Optional Variant ByRef error-path coverage: omitted defaults remain accessor-local, while explicitly supplied variables retain caller aliasing across a nested mutation followed by error 721.
+- Added an intermediate procedure with its own `On Error GoTo` handler; the nested mutation/error 722 is handled at the intermediate frame, Resume Next continues after the failed call, and both omitted/supplied storage cases are asserted.
+- Test file: `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go`.
+- Test commits: `9cba6bbc3ea0629aa851dee19cc4e595423d16ca`, `857af90b0e31ca187dcf1c775a7d584dba4897f5`, `5ce8ec1828c9042bf4f148439efc2a44f1af9866`, `0d763871e4d9b41cb6f56c4277140c2691c57542`.
+- Not compiled or executed. Actions run #16107 (run ID `48017270358`) failed both jobs immediately. The API reports `runner_id: 0`, empty `steps`, and no runner name for both Ubuntu and Windows jobs; the retry (attempt 2) has the same state. Job-log retrieval returns `BlobNotFound`. This points to a runner-allocation/service-level failure before any workflow step executes, not a test assertion or compilation failure. Obtain a functioning runner or repair workflow observability before claiming validation; confirm reference behavior against Microsoft VBA.
+
+---
+
+## Latest continuation — Optional ByRef accessor error unwinding
+
+- Added `internal/interpreter/procedure_optional_byref_accessor_nested_error_test.go` for Property Get/Let/Set nested ByRef mutation followed by error 721.
+- Each accessor tests omitted default storage separately from explicit caller-variable aliasing, and checks Resume Next, Err metadata, and frame restoration.
+- Test commit: `9cba6bbc3ea0629aa851dee19cc4e595423d16ca`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_ACCESSOR_NESTED_ERROR.md`.
+- Not compiled or executed. Latest Actions run #16097 has two failed Go 1.23 jobs with no steps/logs.
+- Next: add an intermediate procedure with an active handler while a nested forwarded ByRef mutation fails; then obtain actual runner-backed validation and VBA reference evidence.
+
+---
+
+## Latest continuation — Optional ByRef nested error unwind
+
+- Added `internal/interpreter/procedure_optional_byref_nested_error_test.go` (commit `82817b3a7bc2c7258b3e83276e40d1b4527b6dfb`).
+- A leaf procedure mutates a forwarded Optional Variant ByRef value then raises. Omitted default storage remains local; an explicitly supplied caller variable receives the mutation (30 → 31). Caller Resume Next, Err metadata, and frame restoration are checked.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_NESTED_ERROR.md`.
+- Not compiled/run; Actions jobs have no steps/logs.
+- Next: extend the error-unwind/storage-boundary matrix to Property Get/Let/Set, then test nested errors with an active intermediate handler.
+
+---
+
+## Latest continuation — partial side effects before later default failure
+
+- Added `internal/interpreter/procedure_optional_default_partial_failure_test.go` (commit `a748256c13987b25bea191801dc6b34bcf3e9990`).
+- A side-effecting explicit argument and first default complete before a later default raises. The test expects sequence=2 to remain, the callee body not to run, the explicit ByRef target to remain unchanged, and caller Resume Next/frame cleanup to work.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_DEFAULT_PARTIAL_FAILURE.md`.
+- Not compiled/run; Actions jobs have no steps/logs.
+- Next: test nested ByRef mutation followed by an error in the nested callee; determine whether mutation is visible at caller storage.
+
+---
+
+## Latest continuation — default evaluation order
+
+- Added `internal/interpreter/procedure_optional_default_evaluation_order_test.go` (commit `f187e05ba265379a1403d9e950c09daf6c302a5f`).
+- It asserts explicit side-effecting arguments execute before omitted defaults; defaults then execute once each in parameter declaration order. Expected sequence: 1 (explicit), 2 (first default), 3 (second default), result 231.
+- Devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_DEFAULT_EVALUATION_ORDER.md`.
+- Treat this as a test of current interpreter behavior pending VBA compatibility confirmation.
+- Tests remain uncompiled/unexecuted; Actions has no job steps/logs.
+- Next: validate order against VBA and add nested error-path coverage for failures during later defaults and nested ByRef calls.
+
+---
+
+## Latest continuation — all accessor kinds covered for nested Optional ByRef forwarding
+
+- Added Get test: `internal/interpreter/property_get_optional_byref_nested_forwarding_test.go` (commit `ab94d7a8ca9484e01f3a59f198875d33b6b0f114`).
+- Added Set test: `internal/interpreter/property_set_optional_byref_nested_forwarding_test.go` (commit `55f0f2934a73f6f81a5791811fa5c629004ce1f3`).
+- Together with the Let test, these cover omitted default local storage and supplied caller-variable aliasing through nested ByRef forwarding for Get/Let/Set, including frame cleanup assertions.
+- Devlog: `docs/DEVLOG_2026-12-08_GET_SET_NESTED_BYREF_FORWARDING.md`.
+- Tests are not compiled/run; Actions currently exposes no job steps/logs.
+- Next: inspect and test default-expression declaration scope and side-effect evaluation order; then nested error-path cleanup.
+
+---
+
+## Latest continuation — nested ByRef forwarding
+
+- Added `internal/interpreter/property_let_optional_byref_nested_forwarding_test.go`.
+- It verifies nested ByRef forwarding preserves the boundary between an omitted default (local storage) and an explicitly supplied caller variable (true alias).
+- It also checks that execution/call frames are restored after success.
+- Commit: `4e575b2b0d8e4e69a07b523dde5cdc8c8f155e5c`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_NESTED_FORWARDING.md`.
+- Not compiled or run. Next add equivalent Get/Set forwarding tests and inspect default-expression side effects and error cleanup.
+
+---
+
+## Latest continuation — Optional Variant ByRef defaults across Get/Let/Set
+
+- Added `property_set_optional_byref_variant_default_test.go` and `property_get_optional_byref_variant_default_test.go`; Property Let coverage was added in the immediately preceding batch.
+- All three accessors now have a test for omitted Optional Variant ByRef defaults being local and explicit supplied variables retaining ByRef aliasing/write-back.
+- Commits: Set `9b7fc8f2194a19f205422664060ebcc2f9f73118`; Get `4c6cfad9c7aaa0a1298a1ab7ba905d7c653e011f`.
+- Devlog: `docs/DEVLOG_2026-12-08_PROPERTY_ACCESSOR_OPTIONAL_VARIANT_DEFAULTS.md`.
+- Tests remain unexecuted; prior CI jobs had no runner steps. Next inspect shared binder/property dispatch for nested forwarding and error-path consistency before changing runtime code.
+
+---
+
+## Latest continuation — Property Let Optional Variant ByRef default
+
+- Added `internal/interpreter/property_let_optional_byref_variant_default_test.go`.
+- The test asserts an omitted Optional Variant ByRef default is local to the accessor (mutations do not affect caller storage), while an explicitly supplied variable aliases caller storage and is updated.
+- Commit: `141c9578e85b672bd81d8ef21f4e9ab283c7c9dc`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_LET_OPTIONAL_VARIANT_DEFAULT.md`.
+- No compile/test result is available yet. Continue by adding the equivalent Property Set case, then Get, and seek real CI execution.
+
+---
+
+## Latest continuation — Property Set Optional ByRef Variant Missing state
+
+- Added `internal/interpreter/property_set_optional_byref_variant_missing_test.go`; the Property Set accessor now has explicit test cases for omitted, named-omitted, Empty, and Nothing index values.
+- Commit: `9a82e92a78059d56c515a68ac290f36369e92534`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_SET_OPTIONAL_BYREF_VARIANT.md`.
+- Property Get/Let/Set now all have direct regression-test coverage for Missing versus explicit Empty/Nothing. None of the new tests has been compiled or executed due to runner allocation/log retrieval failures.
+- Next: obtain executable CI evidence, then test Optional Variant defaults and nested ByRef forwarding.
+
+---
+
+### CI observation after Property Let Optional Variant test
+
+- Push run `48008729365` for test commit `010e9c4b75ba83d49ff23a6581ba41b25a237bdf` failed on both Go 1.23 jobs.
+- Both jobs returned zero execution steps; both log downloads returned BlobNotFound. This is still no compiler or test diagnostic and does not establish a source failure or a pass.
+- The new Property Let test remains unverified until an actual runner executes it.
+
+## Latest continuation — Property Let Optional ByRef Variant Missing state
+
+- Added `internal/interpreter/property_let_optional_byref_variant_missing_test.go` to verify omitted and named-omitted Optional Variant ByRef arguments remain Missing through Property Let dispatch, while explicit Empty and Nothing do not.
+- Commit: `010e9c4b75ba83d49ff23a6581ba41b25a237bdf`; devlog: `docs/DEVLOG_2026-12-08_PROPERTY_LET_OPTIONAL_BYREF_VARIANT.md`.
+- No runtime change was made. The test is not yet compiled or executed; CI retry still fails before runner allocation with no steps/logs.
+- Next: obtain runner-backed validation, then add Property Set parity coverage and resume broader compatibility work.
+
+---
+
+## Latest continuation — Optional ByRef test import correction
+
+- Static review found and removed a duplicate `internal/runtime` import in `internal/interpreter/property_optional_byref_test.go`.
+- Commit: `e61ed2c3244783a5b14ed2b10dccaaa5e5c6c439`; devlog: `docs/DEVLOG_2026-12-08_OPTIONAL_BYREF_IMPORT_FIX.md`.
+- No Go toolchain execution was available. Formatting, compile, focused/full tests, race, vet, and Windows Automation remain unverified.
+- Previous push run `48008006676` had no allocated runner steps or logs; trigger/inspect a fresh run and require actionable evidence.
+
+---
+
+## Follow-up correction — Optional ByRef Variant test arguments
+
+- Corrected the explicit Empty/Nothing cases to pass named Variant variables (`emptyValue`, `nothingValue`) rather than literals. This ensures those explicit values satisfy the ByRef caller-storage requirement and the test isolates Missing-state semantics.
+- Latest test-file commit: `533880d7d6db0e43881279309c3f3fa25195fae6`; devlog update: `6a10499915d8e651481a2db021a4f48beb57f165`.
+- No test execution has been performed; keep validation status unverified until a runner executes the suite.
+
+---
+
+## Latest continuation — Optional ByRef Variant Missing state in Property Get
+
+- Added `TestPropertyGetOptionalByRefVariantPreservesMissingState` in `internal/interpreter/property_optional_byref_test.go`.
+- Covers an Optional Variant ByRef Property Get argument across omitted call, named omitted placeholder, explicit Empty, and explicit Nothing. Omitted forms must satisfy IsMissing; explicit values must not. This confirms the Property Get path's no-caller-cell semantics for an omitted Optional ByRef argument.
+- Commit: `cbc7488d4110717399ca96cad20a8f8270b163f4`; devlog: `bf62f94801c003de54179bea3e1fc56c47aee7c5`.
+- Validation remains unverified: no local Go execution; recent Actions jobs fail before runner allocation (runner_id 0, zero steps).
+- Next: obtain runner-backed execution for this case and the broader Optional/ByRef Property Let/Set suite before further expanding coverage.
+
+---
+
+## Latest continuation — named Property Let parenthesized/true ByRef slots
+
+- Added `TestPropertyLetNestedNamedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext`.
+- Property Let receives a parenthesized actual (temporary) and a true caller ByRef actual in reverse named order, then forwards both through another procedure frame with another named reordering. The callee mutates both and raises error 787; caller Resume Next continues.
+- Expected final caller value 106 distinguishes temporary isolation from true ByRef write-through, followed by caller continuation +100. Err metadata, frame restoration, and handler cleanup are asserted.
+- Commit: `e28b1c7c1df2448fb431c347628dc28c2fe28d39`; devlog: `29549fdd188e5b69a5f6b1ad8efe9e4db04c158a`.
+- Validation remains unverified: no local Go execution; recent Actions jobs have runner_id 0 and zero steps.
+- Next: obtain a runner-backed execution path and run focused Property Let/Set ByRef integration tests before growing this matrix.
+
+---
+
+## Latest continuation — named/reordered nested Property Set ByRef aliases
+
+- Added `TestPropertySetNestedNamedReorderedDuplicateByRefAliasesResumeNext`: the same caller variable is bound to two indexed ByRef parameters in reverse named order; the accessor forwards them in reverse named order again. The inner procedure mutates both and raises error 786; caller Resume Next continues. Expected final value: 116.
+- Commit: `6f8a373f2a75b4d8110ddffda83d7ad8fba0ad76`; devlog updated in `3085b665a1894c2868f3a5f064aa8429157e87ed`.
+- Reviewed argument binding plan, preflight, slot allocation, and execution files. No concrete implementation defect was established, so no speculative runtime edit was made.
+- Current Actions run #15982 has runner_id 0 / zero steps for both jobs. Rerun attempt returned API 404 through the connected integration. No Go tests or formatting have been run.
+- Next: secure actual local/CI Go execution and use failures to drive implementation work; avoid adding many unexecuted near-duplicate tests.
+
+---
+
+## Latest continuation — named/reordered duplicate ByRef aliases in Property Set
+
+- Added `TestPropertySetNestedNamedReorderedDuplicateByRefAliasesResumeNext`.
+- Caller binds the same variable to both ByRef indexed parameters in reverse named order; the Property Set body forwards both in reverse named order again. The inner procedure mutates both aliases and raises error 786; caller Resume Next continues.
+- Expected final value 116 proves shared storage survives repeated name-based argument reordering. Err metadata, frame restoration, and handler cleanup are asserted.
+- Commit: `6f8a373f2a75b4d8110ddffda83d7ad8fba0ad76`; devlog: `41af4846a94a4eec725bc15b0d077671e7390504`.
+- Validation unverified: no local Go execution; recent Actions jobs have runner_id 0 and zero steps.
+- Next: inspect argument-binding plan, preflight, and slot implementation for actual semantic gaps; prioritize executable CI over more overlapping regression cases.
+
+---
+
+## Latest continuation — parenthesized temporary boundary in nested Property Set
+
+- Added `TestPropertySetNestedParenthesizedAndTrueByRefSlotsStayDistinctOnResumeNext`.
+- First indexed actual is parenthesized and must become a temporary; second actual is a true caller ByRef alias. Both pass through a second procedure frame, mutate, and raise error 785.
+- Expected caller value 115 distinguishes the slots: temporary write is isolated; genuine ByRef write persists; caller Resume Next then adds 100. Err metadata, frame restoration, and handler cleanup are checked.
+- Commit: `ba555a57255f2ba0343648a2ea339fc8bc47c8aa`; devlog: `41bb19a29410505e670619785608f48d51e16b20`.
+- Validation remains unverified: no local Go execution and Actions jobs have failed before runner assignment (runner_id 0, zero steps).
+- Next: avoid duplicative test growth; seek actual Go runner execution. Add a Property Let counterpart only if it exercises a distinct binding path.
+
+---
+
+## Latest continuation — nested duplicate ByRef alias through Property Set
+
+- Added `TestPropertySetNestedDuplicateByRefIndicesResumeNextKeepsAssignedObjectIsolated`.
+- The same caller Long variable is supplied twice to ByRef index formals of an indexed Property Set and forwarded through another procedure frame. The inner procedure mutates both aliases and raises error 784; caller Resume Next captures the error and continues.
+- Expected final index value 116 proves shared-cell aliasing. The explicit ByVal implicit assigned-object parameter is checked for unchanged caller object identity. Err metadata, frame restoration, and handler cleanup are asserted.
+- Commit: `cbf202405f18ca0fe9cc758df684f8529ea23ea1`; devlog: `a32e2594dfa61756b64ae7eeeec484d4d533a62d`.
+- Validation remains unverified: no local Go execution; recent Actions jobs fail before runner assignment with zero steps.
+- Next: audit the broader binding matrix (duplicate actuals, parentheses-forced temporaries, named/reordered arguments, and implicit Property Set value) and obtain actual runner-backed test results before treating this area as complete.
+
+---
+
+## Latest continuation — nested duplicate ByRef alias through Property Let
+
+- Added `TestPropertyLetNestedForwardingPreservesDuplicateByRefAliasOnResumeNext`: the same caller variable is supplied to two ByRef Property Let index parameters, forwarded through an additional procedure frame, mutated sequentially through both aliases, and followed by error 783.
+- Caller `On Error Resume Next` captures Err.Number and continues. Expected final value 116 proves both forwarded formals observe the same caller cell, rather than independent copies. Assertions cover Err metadata, frame restoration, and handler cleanup.
+- Explicitly declared the captured error variable for `Option Explicit`.
+- Commits: `b68735c0` (initial test), `72431ab87facb3a20604635dade4870099043164` (declaration fix), `35456c4ed6a653f850b5eb62cf3b6670d7ced636` (devlog).
+- Validation unverified: no local Go run; Actions still fail before runner assignment, and job-log downloads return 404.
+- Next: inspect Property Set's implicit value parameter and add equivalent duplicate-alias/object-slot coverage without assuming Let/Set binding is identical.
+
+---
+
+## Latest continuation — nested Property Let/Set ByRef Resume Next forwarding
+
+- Extended `TestPropertyLetAndSetByRefErrorsFlowThroughCallerResumeNext` so Property Let and Property Set each forward both ByRef arguments through an intermediate standard-module procedure before mutation and error.
+- Let forwarding mutates index and Variant value, then raises 781; Set forwarding mutates index and replaces the caller object slot with Nothing, then raises 782.
+- Caller `On Error Resume Next` assertions still verify Err.Number, continuation, visible ByRef writes, final Err metadata, and restored frames.
+- Test commit: `113132675f06372c72e1f6a0e198e7886806f1b7`; devlog commit: `4eb17830787319122e59b591acea5baa995651e4`.
+- Validation remains unverified: no local Go run; Actions jobs have `runner_id: 0` and no steps.
+- Next: add duplicate-alias nested forwarding failure coverage if supported by existing argument binding, and diagnose runner allocation failure.
+
+---
+
+## Latest continuation — Resume Next cleanup assertion placement correction
+
+- Review found the prior cleanup-isolation assertion had matched the first identical `Context.Close` block and landed in the panic test, where the returned-error sentinel assertion was vacuous.
+- Moved it to `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError`; the panic test now contains no unrelated sentinel check.
+- Code correction: `b9f45a857b136270a4fa7339ce853e9b918088ba`.
+- Devlog: `df67f9a5bcd83afb6a1b8b3d3ee321c2ab409799`.
+- Validation remains unavailable: GitHub Actions jobs have failed before runner assignment (`runner_id: 0`, no steps). No test pass is claimed.
+- Next: add nested indexed Property Let/Set ByRef cleanup coverage only after mapping the existing setter forwarding ownership path; restore actionable CI first.
+
+---
+
+## Latest continuation — independent Resume Next and context teardown errors
+
+- Extended `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` to assert that the later `Context.Close` cleanup failure does not wrap or re-expose the already handled procedure error.
+- This records the boundary between VBA's caller-side `On Error Resume Next` handling and the separate Go-side resource teardown phase; the retained indexed-l-value snapshot still has its own retryable Release obligation.
+- Commit: `8181d0938ae3`.
+- Validation: not executed locally. The latest GitHub Actions jobs are failing before runner assignment (`runner_id: 0`, empty `steps`); this is infrastructure evidence, not a source-level test result. Do not claim formatting, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: obtain actionable CI execution, then continue indexed Property Get/Let/Set ByRef forwarding coverage for cleanup failures across nested activation frames.
+
+---
+
+## CI result — caller Resume Next indexed Property ByRef error coverage
+
+- Workflow #15949 for code commit `bb05c1ab` completed with failures in both Windows native Automation and Go 1.23 jobs.
+- Both jobs returned `steps: null` and `logs_url: null`; the failure cause remains unknown. The workflow cannot validate or disprove the new test.
+- Subsequent commits `fe8c9d2c` and `50474c9f` corrected the multiline statement separators and Go source formatting in the test fixture; these corrections have not been validated by a runner with actionable logs or local Go execution.
+
+---
+## Latest continuation — caller Resume Next after forwarded indexed Property ByRef error
+
+- Refined `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` in `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
+- The caller's `Run` procedure now wraps the nested `ForwardTarget box.Item(indexObject)` call in `On Error Resume Next`, records `Err.Number`, and sets `continued = 1` afterward. The test asserts the error is nonzero and execution continues, while retaining the checks for environment/call-stack restoration and retryable snapshot Release accounting.
+- Commits: `bb05c1ab` (Resume Next scenario), `fe8c9d2c` (statement separator correction), `50474c9f` (source formatting correction), `de3d08df` (devlog).
+- Validation: no local Go toolchain execution is confirmed. Do not claim gofmt, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: inspect latest CI and, when actionable runner logs are available, resolve any syntax/semantic issue. Also verify whether `Context.Close` aggregates the original handled runtime error with the independent cleanup error; these are separate phases, so do not assume they should be joined into one error.
+
+---
+
+## CI result — returned-error indexed Property ByRef regression
+
+- Workflow #15944 for initial test commit `d22b8ed5` failed; workflow #15945 for fixture correction `b0d13bc6` also failed in both Go 1.23 and Windows native Automation jobs.
+- Both jobs in #15945 returned `steps: null` and `logs_url: null`; the failure cause is unknown and cannot be attributed to the source change.
+- The correction commit fixes the fixture to instantiate `IndexedByRefErrorService`, call `MutateThenFail`, and compare against a stable sentinel error. The test remains unverified because no local Go run or actionable CI logs are available.
+
+---
+## Latest continuation — returned-error unwind for forwarded indexed Property ByRef
+
+- Added `TestIndexedPropertyByRefSnapshotReleasedWhenForwardedCallReturnsError` to `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
+- It mirrors the existing panic-unwind fixture but the deepest callee mutates the forwarded indexed Property Get ByRef target and returns a normal error from `FailNow`.
+- Assertions check `errors.Is` on the original error, restoration of root environment/call frames, preservation of the transient snapshot Release obligation after unwind, `Context.Close` retry behavior, and balanced final object-reference counts.
+- Commits: `d22b8ed5` (initial test), `b0d13bc6` (fixture correction), `ae6c9845` (devlog).
+- Validation: not executed locally; do not claim gofmt, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: inspect whether the test's injected `failCloneID` reliably selects the retained l-value snapshot under the returned-error path; run focused tests on an actual Go runner when actionable CI logs are available. If sound, extend to an error handled by `On Error Resume Next` in the caller while still verifying no frame or lease is leaked.
+
+---
+
+## CI result — indexed Property ByRef lease forwarding
+
+- Workflow #15940 for test commit `7e989516` completed with failures in both Go 1.23 and Windows native Automation jobs.
+- The job API again returned `steps: null` and `logs_url: null` for both jobs. The failure cause is unknown; this is not evidence that the test itself failed.
+- No local Go toolchain execution is confirmed. The forwarding cleanup regression remains unverified.
+
+---
+## Latest continuation — indexed Property ByRef lease across forwarding unwind
+
+- Extended `TestIndexedPropertyByRefSnapshotReleasedWhenCallerFrameUnwinds` in `internal/interpreter/indexed_property_byref_frame_cleanup_test.go`.
+- The indexed Property Get expression `box.Item(indexObject)` is now passed ByRef through `ForwardTarget` before reaching `worker.MutateThenPanic`. The deepest procedure mutates the indexed property and panics.
+- Existing assertions continue to check restoration of root environment/call frames, preservation of the original panic payload, one transient Release failure, retry on `Context.Close`, and eventual balance of all acquired object references. This now exercises the lease across an additional ByRef activation.
+- Commits: `7e989516` (test), `5493b5d8` (devlog).
+- Validation: no local Go execution is confirmed; do not claim gofmt, focused tests, full suite, race, vet, or Windows Automation passed.
+- Next: review the full ByRef property write-back test's error-handling frame semantics, then extend cleanup coverage to a normal returned error (not panic) after a property proxy has been forwarded, ensuring the primary error and retryable cleanup error remain independently observable.
+
+---
+
+## CI result — caller declaration type correction
+
+- Workflow #15937 for fix commit `b3ce6786` completed with failures in both Go 1.23 and Windows native Automation.
+- No job steps or per-job log URLs were returned. The failure cause remains unknown. The corrected source is not validated by CI or local execution.
+
+---
+## Follow-up correction — caller declaration type
+
+- Corrected the new caller module in `class_interface_property_byref_writeback_test.go` to use `[]ast.Declaration`, matching `ast.Module.Declarations`; the first test commit used the wrong slice element type.
+- Fix commit: `b3ce6786`. The test remains unexecuted locally.
+
+## CI result — nested property ByRef error unwind
+
+- Workflow #15934 for test commit `dd9d76ba` completed with failures in Go 1.23 and Windows native Automation.
+- Both jobs again returned empty step summaries and no per-job log URLs. Root cause remains unknown; do not attribute the failure to source changes without logs.
+- The declaration-type correction was pushed separately; inspect its workflow before considering validation status.
+
+---
+## Latest continuation — nested interface Property Get ByRef error unwind
+
+- Extended `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter` in `internal/interpreter/class_interface_property_byref_writeback_test.go` beyond the success path.
+- `ForwardReplaceInterfaceChild` forwards the Property Get-backed ByRef reference to `ReplaceThenFailInterfaceChild`. The inner procedure first replaces the interface reference, then raises an unresolved-call error. The caller handles it with `On Error Resume Next`, captures `Err.Number`, and continues.
+- Assertions verify the replacement remains visible through `holder.Child`, the error is observable, execution continues, and procedure frames are restored. This follows the established contract that completed ByRef writes are not rolled back by a later runtime error.
+- Commits: `dd9d76ba` (test), `df17b950` (devlog).
+- Validation: no local Go toolchain execution is confirmed. No gofmt, focused tests, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: obtain actionable CI diagnostics; then audit property-reference cleanup on nested unwind, especially whether temporary proxy ownership is released exactly once without releasing the caller-owned property target.
+
+---
+## CI result — nested interface Property Get ByRef write-back
+
+- Workflow #15930 for test commit `e8b0bab7` completed with failures in both Go 1.23 and Windows native Automation jobs.
+- GitHub returned no step summaries and no per-job log URLs. The failure cause remains unknown and cannot be attributed to this test.
+- No local Go toolchain execution is confirmed; keep this change unverified.
+
+---
+## Latest continuation — nested interface Property Get ByRef write-back
+
+- Extended `TestInterfaceValuedPropertyGetPassedByRefWritesBackThroughSetter` in `internal/interpreter/class_interface_property_byref_writeback_test.go`.
+- The caller now passes `holder.Child` to `ForwardReplaceInterfaceChild`; that procedure forwards the same ByRef property reference to `ReplaceInterfaceChild`, which assigns a different implementation of the declared interface. The caller verifies the final Property Get returns `SecondByRefPropertyChild`.
+- This tests that the assignable Property Get location and its Property Set write-back survive an additional procedure frame, complementing the direct Property Get-to-ByRef test.
+- Commits: `e8b0bab7` (test), `04d3069b` (devlog).
+- Validation: no local Go execution is confirmed. No formatting, focused test, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: extend nested property-reference coverage to error/unwind paths, carefully preserving the existing contract that completed ByRef mutations are not automatically rolled back by a later accessor error. Inspect ownership/cleanup paths before changing implementation.
+
+---
+## CI result — nested rejected Preserve regression
+
+- Workflow #15926 for test commit `4fac8637` completed with failures in both Go 1.23 and Windows native Automation jobs.
+- GitHub exposed no job step summaries and no job log URLs. The failure cause remains unknown; this result does not establish that the new regression failed.
+- No local Go toolchain execution is confirmed. Keep the new test marked unverified until a runner provides actionable logs or a local run is performed.
+
+---
+## Latest continuation — rejected Preserve through nested ByRef forwarding
+
+- Added `TestForwardedDuplicateByRefArrayAliasesKeepOriginalAfterRejectedPreserve` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
+- The same two-dimensional dynamic array is passed as two ByRef arguments, forwarded through an outer procedure, and subjected to an invalid `ReDim Preserve` in the inner procedure. After `On Error Resume Next`, the second alias mutates the original element; the caller checks the retained element and original upper bound. Expected result: 141.
+- This extends the successful nested Preserve test with the rejected-operation path and verifies descriptor integrity across both ByRef frames.
+- Commits: `4fac8637` (test), `a9d8a686` (devlog).
+- Validation: no local Go toolchain execution is confirmed. No gofmt, focused tests, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: inspect and test nested ByRef forwarding when the forwarded argument is itself a property/field reference, only where the repository's reference model and VBA semantics define the behavior; then obtain actionable CI diagnostics.
+
+---
+## CI retry result — forwarded ByRef Preserve regression
+
+- Retry of workflow #15921 completed; both Go 1.23 jobs again failed before exposing any steps or log URLs.
+- This repeated no-diagnostics failure does not establish a code-level regression. Local Go validation remains unavailable in this pass.
+- Continue to treat the new integration test as unverified until a runner with actionable diagnostics executes it.
+
+---
+
+## CI retry — forwarded ByRef Preserve regression
+
+- Initial workflow #15921 for test commit `805a1c45` failed both Go 1.23 jobs without job logs or step summaries (empty steps, null logs URLs).
+- The failed jobs were re-run using GitHub Actions. The retry is currently queued for both Go 1.23 and Windows native Automation jobs; no result is available yet.
+- Workflow #15922 for the devlog-only commit also failed with no diagnostic details.
+- Do not infer a source failure or claim validation until the retry produces runner steps/logs or a local Go toolchain can execute the tests.
+
+---
+
+## Validation update — duplicate ByRef array destinations
+
+- Push workflow #15918 for devlog commit `937121e9` completed with failure in both Go 1.23 and Windows native Automation jobs.
+- GitHub returned no step summaries or log URLs, so the failure cause is unknown. It cannot be attributed to the new test without logs.
+- No local Go execution is confirmed; the regression remains unverified.
+- The handoff-only commit did not trigger a separate push workflow.
+
+---
+
+## Latest continuation — forwarded duplicate ByRef aliases across ReDim Preserve
+
+- Replaced the speculative duplicate-destination rejection test with `TestForwardedDuplicateByRefArrayAliasesSharePreserveResize`.
+- The same two-dimensional dynamic array is passed as two ByRef parameters, both aliases are forwarded through an outer procedure, and the inner procedure performs `ReDim Preserve` through one alias. The test verifies that the other alias sees the retained element and expanded bound; expected result is 42.
+- Review correction: do not assume multi-target `ReDim`/`Erase` with repeated aliases must be rejected. Existing Host-array transaction coverage establishes identity-based deduplication for aliased references, but does not prove duplicate descriptor-target language semantics. Any such test needs a verified VBA behavior contract first.
+- Commits: `805a1c45` (test replacement), `29c70d70` (devlog correction).
+- Validation: no local Go toolchain run is confirmed. No gofmt, focused test, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: run focused interpreter tests when a working runner is available; extend nested ByRef forwarding coverage to rejected Preserve and rollback, then inspect field/property reference identity only against explicit semantics.
+
+---
+
+## Validation update — rejected Preserve regression
+
+- Push workflow #15914 for commit `25890bef` completed with failure in both Go 1.23 and Windows native Automation jobs.
+- The jobs expose no step summaries or log URLs. The failure source is therefore unknown; this is not evidence that the new test itself failed.
+- No local Go test run is confirmed. The regression is committed but remains unverified.
+- A follow-up run for the handoff-only commit was not created by Actions.
+
+---
+
+## Latest continuation — rejected ReDim Preserve with duplicate ByRef aliases
+
+- Added `TestSameDynamicArrayPassedTwiceByRefKeepsOriginalAfterRejectedPreserve` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
+- The test passes the same dynamic array to two ByRef parameters, attempts an invalid `ReDim Preserve` that changes the first dimension, handles the runtime error with `On Error Resume Next`, and checks through the surviving alias that the original element and upper bound remain intact.
+- Expected combined result: `141` (retained element value 41 plus original upper bound 1 multiplied by 100).
+- Commits: `0d344707` (test), `25890bef` (devlog).
+- Validation: no local Go execution is available in this repository-editing pass. No formatting, focused test, full suite, race, vet, or Windows Automation pass is claimed.
+- Next: validate this regression on actual runners; then add a multi-target failed commit case where one target is an aliased array and a later target rejects the transaction, verifying reverse-order compensation and alias visibility.
+
+---
+
+## Validation update — duplicate ByRef Preserve coverage
+
+- Push workflow #15911 for handoff commit `7bc9372c` completed with failure in both Go 1.23 and Windows native Automation jobs.
+- GitHub returned no job steps or log URLs; direct log retrieval returned BlobNotFound. The failure cause is unknown and must not be attributed to the new regression without executable logs.
+- No local Go toolchain execution is confirmed. The new test remains source-added but unverified.
+- Earlier pushes for the test and devlog commits also failed with the same unavailable job details.
+
+---
+
+## Latest continuation — duplicate ByRef array aliases and ReDim Preserve
+
+- Added `TestSameDynamicArrayPassedTwiceByRefSharesPreserveResize` in `internal/interpreter/byref_duplicate_argument_alias_test.go`.
+- The regression passes one two-dimensional dynamic array to two ByRef array parameters, expands the final dimension through the first alias with `ReDim Preserve`, then reads a retained element and writes through the second alias. Expected result: 42.
+- This complements the existing Erase plus rank-changing ReDim alias test by covering descriptor replacement with element preservation and updated bounds.
+- Commits: `efed9185` (test), `4a968b82` (devlog).
+- Validation: this repository-editing workflow did not execute Go. No gofmt, focused test, full test, race, vet, or Windows Automation pass is claimed.
+- Next: run focused interpreter tests and the full Go suite on an executable runner; then extend duplicate-alias coverage to a failed ReDim Preserve path and verify that the original shared array remains unchanged.
+
+---
+
+## Latest CI — registry status lookup
+
+- Code test commit `d427ba0` is associated with run `47981086340` (#15523).
+- Go 1.23 and Windows Native Automation jobs both failed, but GitHub returned no steps or log URLs. Root cause remains unknown.
+- No local Go validation has been performed or confirmed.
+
+---
+
+## Registry-backed status lookup continuation
+
+- Added `HostArgumentTransactionRegistryStatusLookup` to adapt `HostArgumentTransactionOperationRegistry.Get` to the strictly read-only public status capability.
+- Validates the request and returned resolution; respects cancellation; converts registry panics; does not call Reserve or CompareAndTransition.
+- Tests prove CommitDecided status remains unchanged by lookup and cover not-found, fingerprint mismatch, and cancellation.
+- The memory registry is process-local; production crash recovery still requires a durable registry.
+- Commits: `4b9f1dd`, `d427ba0`, `fe9857c`.
+- No local Go validation is confirmed. A new CI run is needed.
+- Next: end-to-end Begin/Lookup/Resolve tests against one durable registry implementation.
+
+---
+
+## Latest CI — recovery lookup bridge
+
+- Latest code commit inspected: `49e30c7`.
+- Run `47980588302` (#15512) reports both Go 1.23 and Windows Native Automation jobs failed. The API returns no steps/log URLs and log download is unavailable, so the cause is unknown.
+- No local Go validation is confirmed. Do not claim test success or diagnose a source failure without logs.
+
+---
+
+## CI diagnostic note — read-only lookup
+
+- Run `47980566557` (#15511), associated with code commit `84c30f0`, reports Go 1.23 and Windows Native Automation failures.
+- Both jobs expose empty step summaries; downloading their logs returns BlobNotFound. Failure cause is unknown.
+- No local Go validation has been run. Do not claim source tests passed or infer a code defect from these uninspectable CI results.
+
+---
+
+## Read-only recovery lookup safety refinement
+
+- Critical distinction: public `HostArgumentTransactionRecovery.ResolveHostArgumentTransaction` may advance CommitDecided and publish the durable staged result. It must never be used for status-only reads.
+- Added `HostArgumentTransactionStatusLookup.LookupHostArgumentTransaction`, explicitly read-only, and `HostArgumentTransactionOperationRequest.Lookup` with request/result validation, cancellation, and panic safety.
+- Runtime's lookup bridge now requires this separate capability and never invokes Resolve. Runtime preserves CommitDecided separately from Prepared.
+- Added tests for non-mutating lookup, panic/cancellation, and all state mappings.
+- Commits: `00c76dd`, `1d523c1`, `cc36125`, `c68ba2d`, `30410fb`, `84c30f0`, `49e30c7`, `b2454a9`.
+- No local gofmt/test/race/vet/Windows Automation validation is confirmed. New CI run pending inspection.
+- Next: test Lookup and Resolve against the same durable registry, ensuring observation and reconciliation remain separate.
+
+---
+
+## Runtime recovery bridge continuation
+
+- Added `LookupOperation` to the public-to-Runtime coordinator adapter, delegating to the public `HostArgumentTransactionRecovery` capability.
+- Validates query identity and returned durable resolution; respects context cancellation and converts callback panics using the existing safe helper.
+- Runtime status mapping preserves Prepared, CommitDecided, Committed, Aborted, and Unknown distinctly. CommitDecided is now an explicit Runtime status because a durable commit decision cannot transition to Aborted.
+- Tests cover all states plus not-found, fingerprint mismatch, and cancellation.
+- Commits: `741f875`, `44bf63f`, `80c5a6f`, `61f0adf`, `a289687`, `a6ab287`.
+- No local gofmt/test/race/vet/Windows Automation validation is confirmed.
+- Next: CI validation and an end-to-end Session-level recovery test. Do not implement transparent result replay until complete return-value/ByRef-output persistence is specified.
+
+---
+
+## Typed operation recovery lookup follow-up
+
+- Recovery query now takes `runtime.HostArgumentOperationLookup` (Domain, OperationID, Fingerprint), not positional strings.
+- Stable sentinels: `ErrHostArgumentOperationNotFound` and `ErrHostArgumentOperationFingerprintMismatch`.
+- The reference fixture and tests were updated; documentation now explicitly distinguishes Completed status from result replay.
+- Commits: `8e0dc9f`, `5820a9b`, `673b1e4`, `399ac40`, `6f23b72`.
+- No local gofmt/test/race/vet/Windows Automation validation is confirmed.
+- Next: expose a public read-only recovery method and define a versioned complete result envelope before replay.
+
+---
+
+## Latest continuation — read-only OperationID status lookup
+
+- Added `HostArgumentOperationStatus`, `HostArgumentOperationRecord`, and optional `HostArgumentOperationRecoveryCoordinator.LookupOperation` to Runtime. Lookup is read-only and scoped by domain, OperationID, and exact Fingerprint.
+- Added reference tests for reserved/completed/aborted/unknown states, wrong fingerprint, wrong domain, and context cancellation.
+- Status lookup intentionally does not replay a completed invocation result: the full result must include the VBA return value and all observable ByRef outputs.
+- Commits: `8e85d95860b52a11be590eabb28fac2533da9366`, `61f28bc4e604db0e42632daec991a10235b800d1`, `c8e0cb761dc222f596b412c713286106bcd345e7`, `8fbd79ca46e4777aef74a371a175b2b90a6efe4f`.
+- No local gofmt/test/race/vet/Windows Automation validation is confirmed.
+- Next: design a caller-facing read-only recovery API and a versioned complete result envelope before implementing transparent replay.
+
+---
+
+## Latest continuation — OperationID reservation state machine
+
+- Added reference runtime tests for duplicate execution prevention, fingerprint mismatch, concurrent single-owner reservation, completed-operation rejection, and unknown-outcome rejection.
+- Refined the reference ledger: successful Rollback marks the reservation aborted and allows a retry with the same OperationID/fingerprint; failed Rollback and unknown Commit outcome must remain unresolved.
+- Key commits: `acab677043a8c8e57a562f9b07135970382d2200`, `0d461e7bd7cf8c0efd9c130374ac9c5f6040121c`; conformance docs: `7a2a5423e24316db84420c7c46f183ad0e682d7e`, `52b3a1f534a605899efe00d019fdbed8d5f8c3ac`.
+- CI run #15473 has both jobs failed with no exposed steps/logs; cause unknown. No pass is claimed.
+- API gap remains: BeginOperation cannot replay stored completed results or query/reconcile unknown outcomes. Next: design a durable status/result capability and decide how Office Host reconciliation proves publication.
+  
+---
+
+## Latest continuation — recoverable operation reservation contracts
+
+- Added reference operation-ledger tests in `internal/runtime/host_argument_transaction_contract_test.go`: active duplicate rejected, same OperationID with changed fingerprint rejected, concurrent reservation has one owner, completed operations cannot be re-executed, and unknown outcomes remain non-retryable.
+- Updated `docs/HOST_TRANSACTION_CONFORMANCE.md` to define the durable ledger states and record the API gap: BeginOperation can reject unsafe duplicate execution but cannot replay a prior result or query/reconcile an unknown outcome.
+- Commits: `acab677043a8c8e57a562f9b07135970382d2200`, `7a2a5423e24316db84420c7c46f183ad0e682d7e`, `98eb01a751d1de8b43d64d0cc03ac8f0d700d932`.
+- No local Go test execution is confirmed; no pass is claimed.
+- Next: design a durable operation status/result capability, including how an adapter returns the original result and reconciles unknown Commit outcomes without duplicate execution.
+
+---
+
+## Latest continuation — recoverable BeginOperation cleanup ownership
+
+- Added `TestRecoverableBeginOperationRetainsPartialHandleWhenClosePanics`: recoverable BeginOperation returns a transaction handle plus an error; first Close panics; EvaluationContext retains cleanup and retries Close during teardown. No Rollback occurs; both causes and unchanged Host state are asserted.
+- Added `TestRecoverableBeginOperationPanicLeavesUnreturnedResourcesAdapterOwned`: BeginOperation panics before returning a handle; GoVBA reports the panic but does not invent a Close callback for an unreturned handle. Adapter remains responsible for resources allocated before the panic.
+- Commits: `281c14084706ac270569d6a3b162fa84d432c07b`, `466045049bef035a6207f585a43e7e71005c30fb`.
+- Workflow lookup returned no push run. No gofmt/test/race/vet/Windows pass is claimed.
+- Devlog: `docs/DEVLOG_2026-12-08_RECOVERABLE_BEGIN_OPERATION_CLEANUP.md`.
+- Next: same OperationID/same fingerprint must not create a second execution owner; changed fingerprint must be rejected; ambiguous reservation response must not permit unsafe duplicate invocation.
+
+---
+
+## Latest continuation — partial Begin handle Close panic
+
+- Added `TestHostProcedureRetainsPartiallyInitializedTransactionWhenClosePanics` in `internal/interpreter/host_procedure_transaction_test.go`.
+- Covers Begin returning a partial transaction handle plus error, first Close panicking, cleanup ownership being retained by EvaluationContext, and successful Close retry during context teardown. Confirms no Rollback, preserves Begin and Close panic causes, and leaves Host values unchanged.
+- Commit: `5872575680ea386ee96a3184eedea7efd52e5f73`; devlog: `docs/DEVLOG_2026-12-08_PARTIAL_BEGIN_CLOSE_PANIC.md`.
+- Workflow lookup returned no push run. No test pass is claimed.
+- Next: cover equivalent partial-handle cleanup on recoverable BeginOperation.
+
+---
+
+## Latest continuation — array atomicity and concurrency contract tests
+
+- Expanded `internal/runtime/host_argument_transaction_contract_test.go` with a mutex-protected reference adapter, immutable Begin snapshots, array value+metadata atomicity, pre-stage metadata validation, Rollback clearing all staging, and concurrent Commit single-winner coverage.
+- Tests added: atomic array replacement, array conflict preserving concurrent metadata/value, invalid metadata rejection, snapshot Read isolation, and concurrent Commit.
+- Updated `docs/HOST_TRANSACTION_CONFORMANCE.md`; added `docs/DEVLOG_2026-12-08_ARRAY_CONCURRENCY_CONTRACTS.md`.
+- Commits: `5a7149461f8b816a9ef7bce10d01dd4f0684763c`, `a2f4759176ba188b2238dffbf9c06366408cfe90`, `11de6ffc35decd6ea5f9493d471887921439c1da`.
+- CI run #15439 initially failed without exposed job steps/logs/artifacts; failed jobs were re-queued. Latest observed state is queued. Validation is pending; no local test execution or passing CI result is claimed.
+- Latest added regression: mixed scalar+array conflict publishes neither staged scalar nor array metadata; commit `04a18b48c81fb55352280912f4dc538b7739abf8`. Workflow lookup returned no run for that commit. Next: Begin partial transaction handle cleanup/panic cases.
+
+---
+
+## Latest continuation — Host transaction contract baseline
+
+- Added reference contract tests in `internal/runtime/host_argument_transaction_contract_test.go` for atomic multi-location Commit, optimistic conflict with no partial publication, and Rollback discard.
+- Added `docs/HOST_TRANSACTION_CONFORMANCE.md` and devlog `docs/DEVLOG_2026-12-08_HOST_TRANSACTION_CONFORMANCE.md`.
+- Commits: `256805ec7a62a2c0b04b7f40f751ff10505d4a75` (tests), `cfff774dbc54948d11733da1abe1205febfdd339` (contract doc).
+- No test execution is claimed; the push-workflow lookup returned no runs.
+- Next: add array value+metadata atomicity tests, partial Begin allocation cleanup tests, and independent transaction concurrency tests. Keep runtime tests independent from interpreter fixtures; test real adapters against this contract when adapter packages exist.
+
+---
+
+## Latest continuation — Close panic retry preserves successful Commit outcome
+
+- Added `TestClosePanicRetryPreservesSuccessfulCommitOutcome` in `internal/interpreter/host_procedure_transaction_outcome_test.go`.
+- Scenario: Commit succeeds and publishes the transaction; the first Close panics; a later explicit Close retry succeeds; repeating the completed retry callback is idempotent.
+- Assertions: transaction state remains `committed`; Commit remains attempted and successful; CommitOutcomeUnknown stays false; Rollback is never attempted; the original Close panic remains discoverable in the initial structured error; lifecycle counts are Commit/Rollback/Close = 1/0/2.
+- This completes the three terminal Commit outcome variants for Close retry isolation: successful Commit, unknown Commit outcome, and failed Rollback.
+- Implementation/test commit: `70885ab748c2823fe522315b25d2a8efc37bfbfd`.
+- Validation: not executed in this workflow. No gofmt, focused test, full suite, race, vet, or Windows native result is claimed.
+- Next: extract a reusable Host transaction adapter conformance suite at the public runtime boundary, covering successful Commit, Rollback, failed/unknown Commit, Stage failure, and Close retry without importing interpreter fixtures into the public runtime package.
+
+---
+
+## Latest continuation — Close panic retry preserves unknown Commit outcome
+
+- Added `TestClosePanicRetryPreservesUnknownCommitOutcome` in `internal/interpreter/host_procedure_transaction_outcome_test.go`.
+- Scenario: Commit returns `ErrHostArgumentCommitOutcomeUnknown`; the first Close panics; a later explicit Close retry succeeds; invoking the completed retry callback again is idempotent.
+- Assertions: transaction state remains `commit-outcome-unknown`; Commit remains attempted but not reported successful; original Commit transport cause and Close panic cause remain discoverable; Rollback is never attempted; lifecycle counts are Commit/Rollback/Close = 1/0/2.
+- This complements the previous Rollback-failure/Close-retry test: cleanup retry cannot rewrite either a failed Rollback or an unknown Commit outcome.
+- Commit: `5b84c3251551dbe02f35b7026b92ddd26cdd0e12`.
+- Validation: no local Go test execution confirmed. CI must be checked before claiming a pass.
+- Next: test the same cleanup isolation after a successful Commit and Close panic, then start extracting a reusable Host transaction adapter contract suite.
+
+---
+
+## Latest continuation — Close retry is isolated from failed Rollback
+
+- Added `TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation`. It simulates Rollback failing while private staging remains unresolved, followed by a failed initial Close and a successful Close retry.
+- The test verifies the original outcome remains `rollback-failed`, the Rollback error is retained, the retry callback is idempotent, no Commit occurs, Rollback is invoked exactly once, and Close is invoked only for the initial attempt plus the explicit retry.
+- The test also verifies Close retry does not silently clear or publish unresolved staged values. Cleanup and transaction outcome are separate responsibilities.
+- Clarified `HostArgumentTransaction` contract: Close remains callable after Rollback error/panic and must release resources without publishing staged values or attempting another terminal operation.
+- Commits: `9cd3ee4873e9b0738866d4689b7913d3a585457f`, `c44df0bca8404d5094c9477fa9f6285bac665e40`.
+- Validation: no local Go execution available in this workflow; inspect CI before making any pass claim.
+- Next: broaden conformance coverage around Close after CommitOutcomeUnknown and Close panics, then examine whether a reusable adapter conformance test helper can be introduced without coupling the public runtime package to interpreter fixtures.
+
+---
+
+## Latest continuation — explicit uncertainty after failed Rollback; array panic and Close retry coverage
+
+- Extended the atomic transaction fixture so array Stage can mutate its private staged value and metadata before panicking; added a StageArray call counter for precise assertions.
+- Added `TestHostProcedureArrayStagePanicAfterPartialMutationRollsBackValueAndMetadataBuffers`: StageArray mutates both private maps and panics; successful Rollback must clear both, preserve published array value/metadata, retain the panic cause, and never Commit.
+- Extended the fixture to model a Rollback error that leaves private staging intact. Added `TestHostArgumentTransactionRollbackFailureRetainsUnknownPrivateStagingState`: the returned structured outcome is explicitly `rollback-failed`, Rollback is not retried implicitly, Commit is not attempted, and the test confirms private staging remains unresolved rather than falsely claiming cleanup.
+- Clarified the runtime Host transaction contract: successful Rollback must discard all scalar/array/metadata staging; an error or panic means adapter-private staging/resource state is unknown, Commit must never be attempted, and GoVBA does not retry Rollback implicitly. Recovery remains adapter-owned.
+- Existing public-boundary Close retry tests already cover first Close failure, subsequent teardown retry, panic retry, and idempotent completed context Close; this increment did not duplicate them.
+- Commits: `57f0951de1c32659a2ee3c520d5d007410310f96`, `c581d23ad7cc9c7abce7b48c5ea1089c7421c7f3`, `6703f8754ea8a7f88fecfec5dd347c2c5af7d182`, `71457a78ba9ab9c35256f62ee3dd2aebf0be9380`, `d60ea105aa8bca60627f631aeaff777a720acb53`, `6e638a22a47cb2e2b75b727fb90656abad466f3e`.
+- Validation is not confirmed until CI produces inspectable runner steps/logs; no passing test claim.
+- Next: test that a Close retry failure preserves the original transaction outcome without allowing a second terminal operation, and add conformance assertions for adapter ownership of resources after Rollback failure.
+
+---
+
+## Latest continuation — Rollback clears partial scalar and array Stage mutations
+
+- Extended the atomic Host transaction test adapter to simulate a Stage implementation that mutates its private staging buffer before returning an error, and to target a panic on a later Stage call.
+- Added `TestHostTransactionRollbackClearsPrivateStageMutationBeforeError`: argument 1 stages, argument 2 mutates the private staging map and then fails; successful Rollback must empty the transaction staging map, leave Host values unchanged, and never Commit.
+- Added `TestHostTransactionLaterStagePanicRollsBackPrivateStageMutations`: a panic occurs on the second Stage after private staging mutation; the panic cause remains discoverable and Rollback clears the staged data.
+- Strengthened `TestHostProcedureRollsBackWhenTransactionalArrayStageFails`: the adapter now mutates both private array value and metadata staging maps before returning an error; the test verifies Rollback clears both maps and Host array value/metadata remain unchanged.
+- Commits: `bc3288204c8cfe6dfffced6af79c6ca77202961e`, `ba7201c424c46b76b0c8d26efc3989f74433a25e`, `961848e07b513bdec6233627ffd46b2415818797`, `3d20734d6977b05c507b600d2e36bde6e3d3c44e`.
+- Validation is not confirmed: no local Go test run or inspectable CI runner result is available. Do not report tests as passing until executed by a Go runner.
+- Next: inspect whether Rollback errors that leave private staging intact are sufficiently represented as a non-recoverable/unknown transaction state, then test array Stage panic parity and cleanup retry behavior.
+
+---
+
+## Latest continuation — Stage failures retain parameter identity and cleanup outcomes
+
+- Added an end-to-end transactional Stage failure test where the adapter rejects a ByRef value and both Rollback and Close return errors. The structured `HostArgumentTransactionOutcome` retains the Stage failure as `PrimaryError`, identifies argument 1, and exposes both cleanup failures.
+- Extended the atomic transaction test coordinator with deterministic `stageErrAt` / `stageCalls` controls so regressions can target a later Stage call rather than failing the first one.
+- Added a two-ByRef regression: argument 1 stages successfully, argument 2 is rejected, and the transaction must not publish either value. The structured outcome identifies argument 2 and retains Rollback/Close failures; Commit is never called.
+- Added nil guards in the structured-error assertions so a missing PrimaryError produces a useful test failure instead of a secondary test panic.
+- Commits: `3c43087133ae1c9757bd7db0dbe78b920b8fc390`, `cb14d258775ab9a8ecd750a1a0f4885147f53ec9`, `ab5b5a5f8d97c528a8583fa545c4b1186b7293a2`, `0f8070ed70eed035398901c6ec94d6cdd2e789c7`.
+- Validation is not yet confirmed. No actual Go runner steps/logs are available for this batch; no test pass is claimed.
+- Next: test Stage that mutates its private transaction buffer before returning an error, then verify Rollback discards it; separately cover Stage panic on a later argument and array Stage parity.
+
+---
+
+## Latest continuation — Stage failures retain parameter identity and cleanup outcomes
+
+- Added an end-to-end transactional Stage failure test where the adapter rejects a ByRef value and both Rollback and Close return errors. The structured `HostArgumentTransactionOutcome` retains the Stage failure as `PrimaryError`, identifies argument 1, and exposes both cleanup failures.
+- Extended the atomic transaction test coordinator with deterministic `stageErrAt` / `stageCalls` controls so regressions can target a later Stage call rather than failing the first one.
+- Added a two-ByRef regression: argument 1 stages successfully, argument 2 is rejected, and the transaction must not publish either value. The returned structured outcome identifies argument 2 and retains Rollback/Close failures; Commit is never called.
+- Commits: `3c43087133ae1c9757bd7db0dbe78b920b8fc390` (single-argument Stage + cleanup diagnostics), `cb14d258775ab9a8ecd750a1a0f4885147f53ec9` (targeted Stage failure fixture), `ab5b5a5f8d97c528a8583fa545c4b1186b7293a2` (second-argument partial-stage regression).
+- Validation is not yet confirmed. GitHub Actions has previously reported failed jobs with no steps/logs; no test pass is claimed until an actual Go runner result is available.
+- Next: test a Stage adapter that mutates its private transaction buffer before returning an error, then verify Rollback discards it; separately cover Stage panic on a later argument and inspect array Stage parity.
+
+---
+
+## Latest continuation — non-comparable error wrapper safety and nested cleanup coverage
+
+- Fixed a panic risk in `MapError`: comparing `error` interface values is unsafe when the outer adapter error has a non-comparable dynamic type (for example, a slice-backed error).
+- Replaced interface equality with a direct type switch. Direct `*RuntimeError` and `*HostError` values are mapped as-is; wrapped/joined values use ordered unwrap traversal.
+- Added `TestMapErrorKeepsPrimaryRuntimeErrorAcrossMultipleNestedCleanupErrors`, covering a non-comparable outer error, wrapped primary VBA RuntimeError, nested Rollback/Close HostErrors, metadata precedence, and provider-cause discoverability.
+- Existing `TestMapErrorPreservesNonComparableWrapperAroundRuntimeError` exercises the formerly unsafe path.
+- Commits: `8f578186356ce31d882dae6b0d45571eaf0f2ddd` (fix), `7c9153db2cd821fb8a40d84cf674f86c6696170b` (test), `97174506c381129868120d82df03f6ef121eae27` (assertions).
+- Validation remains unconfirmed; do not claim this batch passes. Check Actions for actual runner execution.
+- Next: inspect transaction Stage/Commit failure reporting and add a public-boundary regression for writeback failure combined with Rollback/Close failures.
+
+---
+
+## Latest continuation — transaction error mapping preserves primary VBA error over cleanup HostError
+
+- Fixed an error-precedence bug in `internal/runtime.MapError`: a joined transaction error could contain a primary VBA `RuntimeError` followed by a cleanup `HostError`; a global `errors.As(*HostError)` could incorrectly select the later cleanup branch.
+- Mapping now traverses ordered unwrap branches to find the first explicitly typed `RuntimeError` or `HostError`, maps that as primary, and keeps the complete wrapper tree reachable as the mapped cause.
+- Added runtime regression `TestMapErrorPrefersPrimaryRuntimeErrorOverJoinedCleanupHostError` and interpreter-level regression `TestMapExecutionErrorKeepsTransactionPrimaryVBAErrorAheadOfCleanupHostError`.
+- Commits: `2e86904a14bc894ae93d480b4f1db8c6ae903fb5` (fix), `8ee9de406586ad5ba7c88c81549a170288cc76ef` (runtime test), `fdf4d667db9c5f391bebdf8233100ce3403fad51` (interpreter test), `1f7b71865238063b36d10817fd97a0cc2af0b978` (import formatting).
+- Validation is still blocked: the execution environment could not resolve github.com for a local clone; no local tests or CI checks have run for this batch. Do not claim test success.
+- Next: execute focused `go test ./internal/runtime ./internal/interpreter` and the full suite when a runner is available; then extend coverage to multiple cleanup HostErrors and nested transaction wrappers.
+
+---
+
+## Latest continuation — preserve primary VBA metadata across joined cleanup Host errors
+
+- Found an error-precedence edge case in `internal/runtime.MapError`: when a transaction error joins a primary `RuntimeError` with later cleanup `HostError` values, a global `errors.As(*HostError)` can select the cleanup HostError first and replace the primary VBA Number/Description/Source.
+- Updated mapping to locate the first explicitly typed `RuntimeError` or `HostError` in ordered unwrap traversal, map that branch as the primary, and retain the complete original wrapper tree as the mapped cause.
+- Added `TestMapErrorPrefersPrimaryRuntimeErrorOverJoinedCleanupHostError`: an outer adapter wrapper surrounds a primary VBA RuntimeError and a cleanup HostError. The test checks primary Number/Description/CallStack and that both primary and cleanup causes plus the cleanup HostError remain discoverable.
+- Commits: `2e86904a14bc894ae93d480b4f1db8c6ae903fb5` (runtime fix), `8ee9de406586ad5ba7c88c81549a170288cc76ef` (regression test).
+- Validation has not yet run locally or in CI for these commits; no test pass is claimed.
+- Next: add an interpreter-level regression using `HostArgumentTransactionError` itself, then run the focused runtime/interpreter tests and full Go suite when an executable test environment is available.
+
+---
+
+## Latest continuation — Err metadata survives both panic and returned cleanup failures
+
+- Added end-to-end Host transaction regressions for a VBA procedure that mutates ByRef and then raises a custom VBA error while both Rollback and Close fail.
+- Panic path: Rollback and Close panic; `MapExecutionError` and `Outcome.PrimaryError` retain Number 728, Source `vba.primary.source`, Description `primary VBA failure`; both panic causes remain discoverable; Commit is not attempted.
+- Returned-error path: Rollback and Close return ordinary errors; the same invariants are checked with Number 729, Source `vba.returned.cleanup`, Description `primary returned-cleanup failure`.
+- Host values remain unchanged and transaction lifecycle is Begin/Rollback/Close exactly once in both cases.
+- Test commits: `449d3d9e5e4d7b72d792262316cb2adefd6dea63`, `e258b894ea73c929dc8dbd2d20f49a9af157b1f2`, `7d053269102659bd1f1d09e85bae6c6659c15377`, `d771a93f459514b6f577c0fbe0dada6230ad53dc`, `2d1fd72733a506e6451b752cd53ea19a38f0e4fb`.
+- CI remains unverified: workflow `47973632360` for the earlier test commit failed both Go 1.23 jobs with empty step summaries and unavailable logs; latest commit currently has no status checks. No tests are claimed to have passed.
+- Next: inspect how joined cleanup errors are ordered and ensure outer adapter wrappers cannot replace the primary VBA error metadata; then extend the same contract to Host argument writeback failure plus rollback/close failure.
+
+---
+
+## Latest continuation — preserve VBA Err metadata when transaction cleanup also fails
+
+- Added `TestHostTransactionCleanupFailuresPreserveOriginalVBARuntimeMetadata`.
+- The public Host invocation mutates a transactional ByRef value, then raises VBA error 728 with Source `vba.primary.source` and Description `primary VBA failure`.
+- The adapter's Rollback and Close both panic. The regression checks that `MapExecutionError` still exposes the original VBA Number/Source/Description, the structured transaction outcome retains both cleanup panic causes, no Commit is attempted, and the Host value remains unchanged.
+- Test commits: `449d3d9e5e4d7b72d792262316cb2adefd6dea63`, `e258b894ea73c929dc8dbd2d20f49a9af157b1f2`, `7d053269102659bd1f1d09e85bae6c6659c15377`.
+- GitHub Actions for the preceding test commit `e258b894ea73c929dc8dbd2d20f49a9af157b1f2` completed with both Go 1.23 jobs failing, but both job summaries had empty step lists and both log downloads returned BlobNotFound. The latest commit has no status checks yet. Validation is unconfirmed; do not claim tests pass.
+- Next: add the same metadata-preservation coverage for ordinary returned Rollback/Close errors (not only panics), then verify whether `MapExecutionError` preserves all joined causes and error identity through the transaction outcome wrapper.
+
+---
+
+## Latest continuation — unhandled three-level Err metadata at Host boundary
+
+- Extended `TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack` to pass the propagated error through the public `MapExecutionError` boundary and assert Number=727, Source=`rollback.leaf`, Description=`unhandled leaf failure`.
+- Existing assertions still verify Host ByRef rollback restores the original value, transaction lifecycle is Begin/Rollback/Close exactly once, statements after the failure do not execute, and no handler state leaks.
+- Test commit: `80c2eb815d2b8ec2373e88975c2ad9ddf86ffb3c`.
+- GitHub Actions run `47973351627` completed with failure in both Go 1.23 and Windows native Automation jobs. The job summaries expose no steps; fetching both job logs returned BlobNotFound. This does not establish a source-level failure, but validation remains blocked and no pass is claimed.
+- Next: inspect this run's job steps/logs. If successful, expand to HostError wrapping and cleanup-error aggregation while retaining the original VBA error metadata; if it fails, fix the concrete compile/runtime issue first.
+
+---
+
+## Latest continuation — preserve Err.Source and Err.Description across three-level Host calls
+
+- Extended `TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership` to capture and assert `Err.Source` and `Err.Description` at both Middle and Root handler boundaries.
+- The Middle-handled path verifies the original Leaf metadata (`leaf.origin` / `leaf failure`) reaches Middle, while a later independent Root error retains its own metadata (`root.after.middle` / `root handler remains enabled`).
+- The Root-handled path verifies the propagated Leaf metadata remains intact after unwinding through Middle and is visible at Root.
+- Test commits: `8e159f0c65fba27c240d526c6f87750f73b05eaf`, `41545ecb53ebee04d1ee8d80ae51492ee9b0b88e` (Variant text accessor correction), `f8ffd73033a7a9cbd47dc765a3f4abf82ce3fc24` (assertions placed in the three-level regression).
+- Workflow run `47972997254` completed as failure for both Go 1.23 and Windows native Automation jobs; the jobs endpoint returned empty step lists and no downloadable job logs. This is not actionable evidence of a source-level failure, and no test execution is claimed.
+- Next: add the complementary host-boundary assertion for an unhandled three-level Leaf error, then run focused/full/race/vet and Windows Automation suites on a runner that actually executes jobs. Preserve the existing rule: do not interpret zero-step CI failures as source-level failures or successful validation.
+
+---
+
+## Latest continuation — three-level unhandled error rollback
+
+- Added `TestHostTransactionThreeLevelUnhandledLeafErrorRollsBack`.
+- Root → Middle → Leaf all lack an enabled handler; Middle tentatively mutates Host ByRef before Leaf raises error 727.
+- Verify rollback restores Host value 10; lifecycle Begin/Commit/Rollback/Close is 1/0/1/1; post-error statements do not execute; handler state is cleaned up.
+- Test commit: `5c80456965d61ab4cb6bb4ed9c7e91c18eca8ee7`; cleanup: `865475b34ad0726db9a2bc0abb6f6dcaac10e1cd`.
+- Tests have not been executed; no CI pass is claimed.
+- Next: validate propagation metadata (Err.Number/Source/Description) and ensure the final propagated error remains inspectable by the host API without weakening rollback.
+
+---
+
+## Latest continuation — three-level Root/Middle/Leaf recovery
+
+- Added `TestHostTransactionThreeLevelErrorRecoveryRespectsHandlerOwnership` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Subtest `MiddleHandlesLeaf`: Middle catches Leaf error 725; Root later catches independent error 726.
+- Subtest `RootHandlesPropagatedLeafError`: Middle passes Leaf error 725 to Root, which resumes next past the failed Middle call.
+- Both assert Host ByRef value 11 (one mutation), exactly one Commit/no Rollback, correct per-frame Err.Number and continuation flags, and no leaked active handler state.
+- Commit: `8ce6a2f9407f0a3d43bd59197c1f9cf75d6e241d`.
+- Tests have not been executed; no CI pass is claimed.
+- Next: add a three-level unhandled-error counterpart to prove Host rollback and verify Err.Source/Description survive each unwind boundary.
+
+---
+
+## Latest continuation — nested Resume Next and Resume label isolation
+
+- Added `TestHostTransactionNestedCalleeResumeNextAndLabelKeepCallerHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Two subtests cover Callee `Resume Next` (skip only the failing statement) and `Resume Recovery` (transfer to a named label).
+- Caller then continues and independently handles Err.Raise 724, proving its error handler remains enabled after Callee recovery.
+- Checks Host ByRef remains 11, Callee recovery assignment and Caller continuation are correct, exactly one Commit/no Rollback, and no handler-active state leaks.
+- Commit: `7b42117f3cf5714378d17f4b75b8c3710b4cbab2`.
+- Tests have not been executed; no CI pass is claimed.
+- Next: cover a three-level Root/Middle/Leaf call chain with errors handled at different stack levels, including a propagated error that the Root recovers and commits.
+
+---
+
+## Latest continuation — nested Callee Resume isolation
+
+- Added `TestHostTransactionNestedCalleeResumeKeepsCallerHandlerAndContinuation` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Callee performs its own GoTo/Resume retry after a division-by-zero error; Caller continues after return and independently handles a later Err.Raise.
+- Checks Host ByRef remains 11 (not replayed), quotient=5, Caller continuation=1, Caller Err.Number=723, exactly one Commit, no Rollback, and no leaked handler-active state.
+- Commit: `9ed0708668ac034917a701aededbf1b38125232f`.
+- Tests have not been executed; GitHub status has not yet been confirmed.
+- Next: test Callee Resume Next and Resume label in nested calls, including caller-side handler isolation and unhandled-error rollback.
+
+---
+
+## Latest continuation — Resume Next and Resume label transaction coverage
+
+- Added two Host-backed ByRef regression tests in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Resume Next case: division-by-zero statement is skipped; following assignment executes; earlier Host ByRef increment remains exactly once; transaction commits.
+- Resume label case: handler transfers to a named recovery label; following recovery assignment executes; earlier Host ByRef increment remains exactly once; transaction commits.
+- Commit: `40ccdaaaf284e548f3091ff16ac31a723ddb7f37`.
+- Tests have not been executed; GitHub status checks are not available for this commit.
+- Next: strengthen nested-procedure recovery tests for Resume/Resume Next scope boundaries and ensure transaction commit/rollback follows the caller's final error outcome.
+
+---
+
+## Latest continuation — Resume retries only the failing statement within Host transaction
+
+- Added `TestHostTransactionCommitsAfterResumeRetriesOnlyFailingStatement` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Scenario: Host ByRef value starts at 10; VBA increments it, then a division by zero occurs. The error handler changes divisor to 2 and uses bare `Resume`.
+- Assertions: retry computes quotient 5; the preceding ByRef increment is not replayed (Host value remains 11, not 12); transaction commits once with no rollback; handler is inactive after recovery.
+- Commit: `1de39cb43b5cafaa6185bf080494ee72660272e6`.
+- Tests have not been executed; no CI result is available.
+- Next: add the complementary Resume Next case, checking that it skips the failing statement, preserves earlier mutation exactly once, and commits; then cover Resume label transfer under the same Host transaction.
+
+---
+
+## Latest continuation — unhandled nested handler failure rolls back Host transaction
+
+- Added `TestHostTransactionRollsBackWhenNestedCalleeHandlerErrorIsUnhandled` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Scenario: callee's `On Error GoTo` catches an initial runtime error, but a second error occurs inside that active handler. The caller has no handler.
+- Assertions: second error propagates as `ErrUnknownIdentifier`; caller does not continue; Host value remains 10; transaction is Begin/Rollback/Close once, with no Commit.
+- Test commit: `89d2629e790948f8acc12b633d71e539ad40173a`.
+- Not executed yet. No CI run was associated with the previous push.
+- Next: validate both nested-handler tests. If they expose an interpreter defect, fix handler activation/propagation and preserve the primary/secondary error semantics; then add explicit `Resume` versus `Resume Next` retry-position coverage.
+
+---
+
+## Latest continuation — error raised inside nested callee handler
+
+- Added `TestHostTransactionCallerHandlerReceivesErrorRaisedInsideCalleeHandler` in `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Scenario: nested callee enables `On Error GoTo`, mutates a Host-backed ByRef argument, raises an initial error, then raises a second unknown-identifier error inside its active handler. The caller's independent handler should receive the second error, capture Err.Number/Description, and resume after the failed call.
+- Assertions cover caller continuation, Host value 11, successful transaction Commit, and exactly one Begin/Commit/Close with no Rollback.
+- Test commit: `3f5a8b9446cdf6ccfd405c8afa16fcf57dd321d0`.
+- The push has no associated GitHub Actions workflow run; test execution and Windows/amd64 behavior remain unverified.
+- Next: verify this regression on a working runner. If it exposes an interpreter defect, fix the procedure error-handler activation/propagation path; then add the complementary unhandled-second-error case to ensure the Host transaction rolls back when the caller has no recovery handler.
+
+---
+
+## Latest continuation — nested callee error recovered by caller across Host transaction
+
+- Added `TestHostTransactionCallerHandlerCommitsAfterNestedCalleeError` to `internal/interpreter/host_procedure_transaction_error_handler_test.go`.
+- Public Host-backed ByRef invocation enters a VBA caller procedure; caller invokes a nested callee that increments the ByRef value then raises an unknown-identifier error. The caller's `On Error GoTo` handler captures Err.Number/Description and executes `Resume Next`.
+- The regression asserts caller continuation, successful Host Commit, final Host value 11, Begin/Commit/Close exactly once, and no Rollback. It intentionally checks a non-zero error number rather than hard-coding an implementation-specific catalog value.
+- Test commit: `bed3b9e49b0dd07a92fe66a13f509cdd5d3d5dcd`.
+- Verification is pending; no gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Next: add the inverse nested-call case where the callee's own active handler raises a second error and the caller handler receives that second error; verify Host transaction rollback/commit boundary according to whether caller recovers.
+
+---
+
+## Latest continuation — complete Err metadata reset assertions
+
+- Extended the automatic On Error reset regression to include Err.HelpFile and Err.HelpContext, ensuring all six exposed metadata properties are checked across GoTo label, Resume Next, and GoTo 0.
+- Test commit: `b380c482fbd055b3081f21675cd63e99b5ff1c3e`.
+- Verification remains pending; no gofmt, focused/full tests, race, vet, or Windows/amd64 pass is claimed.
+- Next: run the focused test and full validation on a runner with readable job logs; if green, move to the next P10 Host Adapter / VBA error propagation acceptance gap rather than adding more cleanup-only permutations.
+
+---
+
+
+## Latest continuation — COM argument metadata identity guard
+
+- FormatAutomationArgumentError now verifies that resolved ArgumentDetail.RawIndex matches the authoritative raw puArgErr index before displaying a parameter name or other slot metadata.
+- Mismatched or stale metadata falls back to raw rgvarg index N; it cannot misidentify a different argument.
+- Implementation commit: fe96dbb03791ef7376e40dc778ad6ca84d7a61a8.
+- Regression commit: 1c8c16a6c400cd2873123b031cc942cce98dead4.
+- Devlog commit: c6ffff63ed1c0cfc89cafc04ee18e10ed789af02.
+- Validation remains pending: no gofmt, focused/full Go tests, race, vet, or Windows native Automation pass is claimed.
+- Next: continue auditing the COM dispatch argument metadata lifecycle from DISPPARAMS construction through Invoke error conversion; add end-to-end tests proving named-argument reordering and property-put value slots retain the exact raw index through wrapped errors.
+
+## CI follow-up — COM argument metadata identity guard
+
+- Workflow run 47958469542 initially failed both Linux and Windows jobs without step summaries/logs; failed-job rerun was requested and latest observed state is queued.
+- Do not claim validation until the rerun exposes executable steps and results.
+- Next engineering work after validation: trace puArgErr/raw DISPPARAMS slot identity end-to-end through named-argument reordering and property-put value argument construction.
+
+## Latest continuation — end-to-end COM argument index mapping
+
+- Added `internal/runtime/automation_argument_mapping_integration_test.go` covering the path from source DispatchRequest through DISPPARAMS reordering, raw puArgErr enrichment, and wrapped diagnostic formatting.
+- Named-argument case asserts rgvarg order is named-first then reverse positional order and that every raw index resolves to the exact slot.
+- Property Put case asserts the property value is rgvarg[0], paired with DISPID_PROPERTYPUT (-3), and that puArgErr=0 resolves to a property-value diagnostic.
+- Test commit: `9ab08d53f1b502ea59ed46c1272388e0df436b17`; devlog commit: `7e5c4a702c30b41d7883a9411a965c155bca8930`.
+- Tests are not executed; no local or CI pass is claimed.
+- Next: check CI execution and then add native Windows fixture coverage that passes the actual prepared DISPPARAMS argument order into EXCEPINFO/puArgErr conversion, including error cleanup paths.
+
+## CI follow-up — COM argument mapping integration
+
+- Workflow run `47958711481` completed as failure for both Windows native Automation and Go 1.23 jobs; the jobs endpoint exposed no step summaries/logs.
+- Do not infer a code failure or a successful test from this runner-level result. Validation remains blocked pending actionable logs.
+- Next: obtain readable runner diagnostics; then run gofmt/focused/full/race/vet and Windows native Automation tests. Continue with native EXCEPINFO/puArgErr fixture coverage only after resolving any test feedback.
+
+## Latest continuation — native IDispatch puArgErr ABI mapping
+
+- Added Windows/amd64 test `TestInvokeNativeAutomationDispatchResolvesPUArgErrAgainstPreparedDISPPARAMS` in `internal/runtime/automation_invoke_windows_test.go`.
+- The test verifies the actual native DISPPARAMS payload (counts, named DISPID, VARTYPEs, and rgvarg values), injects `DISP_E_TYPEMISMATCH` with `puArgErr=1`, and checks that the returned wrapped error maps to the correct reordered positional argument.
+- Test commit: `68ef21807f12e47a9cc7b992c949cba040cc7bf7`; devlog commit: `63277087044059e14fc629b57666bd0a141088d3`.
+- No tests were executed; CI status must be checked before claiming validation.
+- Next: inspect native property-put DISPPARAMS construction at the syscall boundary and verify `DISPID_PROPERTYPUT`, value-slot placement, and puArgErr=0 metadata. Then inspect EXCEPINFO deferred-fill/cleanup behavior in the same failure path.
+
+## Latest continuation — native Property Put puArgErr mapping
+
+- Added Windows/amd64 integration test `TestInvokeNativeAutomationDispatchResolvesPropertyPutValuePUArgErr`.
+- It inspects actual native DISPPARAMS at the syscall seam, including the `DISPID_PROPERTYPUT` named slot and the assigned BSTR at `rgvarg[0]`, then verifies `puArgErr=0` is mapped to the property value.
+- Test commit: `e4d9215a0d3397a70a4c97616305d4a59dc67489`; devlog commit: `bf3bf4516ab9f18ed73a9a3cf3f03e57a186135f`.
+- The preceding native positional/named test's workflow run `47959097997` failed on both jobs; GitHub did not retain downloadable job logs (BlobNotFound), so this remains an infrastructure/diagnostic gap rather than evidence of a source-level failure.
+- No tests have been executed or claimed passing.
+- Next: inspect and test native EXCEPINFO deferred-fill behavior and cleanup on DISP_E_EXCEPTION, including partial BSTR population, callback failure, and preserving the primary Invoke HRESULT/metadata while releasing every allocated BSTR.
+
+## Latest continuation — deferred EXCEPINFO through native Invoke
+
+- Added `TestInvokeNativeAutomationDispatchCompletesDeferredEXCEPINFOOnDISPException` to the Windows/amd64 native Invoke test suite.
+- The test returns `DISP_E_EXCEPTION`, invokes the deferred-fill callback exactly once, verifies all populated EXCEPINFO fields survive into `AutomationExceptionError`, and checks cleanup scope closure.
+- Test commit: `3633b8bce3e38cca5dcbc620dc108bb9a4de512d`; devlog commit: `e92486e08eff12b5e9d02357e8367bf8e5fd8142`.
+- No tests have been executed or claimed passing. Latest observed CI for the prior native mapping fixture failed both jobs with logs unavailable; inspect current run status before drawing conclusions.
+- Next: add native failure-path coverage for deferred-fill callback failure after partial BSTR allocation and ensure the original Invoke HRESULT remains primary while cleanup errors remain discoverable.
+
+## CI follow-up — deferred EXCEPINFO native fixture
+
+- Workflow run `47959444894` completed with both Windows native Automation and Go 1.23 jobs marked failed; the jobs endpoint provided no step summaries/log URLs.
+- No test pass is claimed and no source-level diagnosis can be made from the current CI response.
+- Next: restore readable CI logs or run locally on a working Go 1.23 runner; then address actual compiler/test failures before expanding the COM lifecycle suite.
+
+## Latest continuation — Invoke exception survives deferred-fill failure
+
+- Added `TestInvokeNativeAutomationDispatchPreservesDISPExceptionWhenDeferredFillFails` in the Windows/amd64 native Invoke tests.
+- It injects `DISP_E_EXCEPTION`; the deferred callback fills partial Source/Description/WCode/SCODE metadata and then fails. The test asserts the original Invoke HRESULT and partial EXCEPINFO remain inspectable, the callback failure remains discoverable, and the resource scope closes.
+- Test commit: `9746e7f84d5e60a77f4b2f8712c1fcf5373bd5f8`; devlog commit: `c0dca96219aa00f0a0b881bf4dfca694793486e2`.
+- Existing lower-level `TestCompleteNativeEXCEPINFOFailedDeferredFillRemainsCleanupOwned` already covers partial BSTR cleanup ownership; this new test crosses the full Invoke boundary rather than duplicating that unit test.
+- No tests were executed or claimed passing. Prior CI failures have no downloadable logs; verify the latest workflow before claiming validation.
+- Next: audit `clearNativeEXCEPINFO` and BSTR free error semantics, then exercise cleanup retry when SysFreeString cannot be resolved or the EXCEPINFO cleanup callback fails. Preserve the original Invoke failure while making cleanup debt retryable.
+
+## CI follow-up — deferred-fill failure integration
+
+- Workflow run `47959814281` completed with both Go 1.23 and Windows native Automation jobs marked failed; job summaries and downloadable logs were unavailable.
+- No validation pass is claimed. Treat this as an unresolved runner/diagnostic issue until actionable output is available.
+- Current next priority: recover CI diagnostics and run gofmt plus focused Windows and Linux tests before further COM lifecycle implementation.
+
+## Latest continuation — retryable native BSTR cleanup
+
+- Added an injectable `nativeSysFreeStringCall` seam and changed `NativeAutomationBSTR.Close` to retain its pointer and ownership when release fails; a later Close retries the same allocation.
+- Changed `clearNativeEXCEPINFO` to attempt HelpFile/Description/Source independently, zero only successfully released pointers, and leave failed pointers available for the resource scope's retry.
+- Added Windows tests for standalone BSTR retry and scope-managed EXCEPINFO partial cleanup/retry.
+- Implementation commits: `91942181387789f4c13491849706b2455c8b8599`, `95cc8880ea55e952a75685153cd216c4ee51f98b`; tests: `ae4025490a730d8bd70b0086476111488310586b`, `27cfc27bc36176904f10fffc64fb01b064d717ca`; devlog: `129e2b8f0267e418556523352016ed8a1f2de14b`.
+- No tests have been executed or claimed passing.
+- Next: inspect VARIANT clear and COM Release ownership paths for the same premature-done pattern; centralize native release seams and add retry tests for interface references and VARIANT buffers. Then inspect latest CI for actionable output.
+
+## CI follow-up — retryable BSTR cleanup
+
+- Workflow run `47960310004` failed in both Go 1.23 and Windows native Automation jobs; the jobs endpoint returned `logs_url: null` and `steps: null` for both.
+- No validation pass is claimed. This continues the unresolved CI observability issue.
+- Next: run gofmt and Windows/amd64 focused tests in an environment with a real Go toolchain; current remote editing environment cannot execute Go tests.
+
+## Latest continuation — shared object lifetime under Set Nothing
+
+- Added end-to-end class lifecycle regression `TestSetNothingTerminatesSharedObjectOnlyAfterLastReference`.
+- It checks two typed VBA variables alias one class instance; `Set first = Nothing` leaves `second` usable and does not run `Class_Terminate`; clearing `second` runs termination once; repeated clears/context close do not repeat it.
+- Test commit: `3a1ac80f848408ee5dcc9c1bbe59191daa48c8a5`; devlog commit: `065b0381a0083847049a298fecdc5e53bbceea8f`.
+- CI run `47960969548` failed both Go 1.23 and Windows native Automation jobs with no steps or downloadable logs. No tests are claimed passing.
+- Next: inspect actual object return ownership at function boundaries and typed interface projections. Add end-to-end cases where a function returns an object alias, caller rebinds/clears it, and the source's reference remains valid until its own last owner is released. Then continue with `WithEvents` subscription lifetime and event-source disposal boundaries.
+
+## Latest continuation — interface projection lifetime
+
+- Added `TestInterfaceProjectionKeepsObjectAliveAfterConcreteAliasSetNothing`.
+- It verifies concrete and interface-typed variables share the underlying class instance lifetime: clearing the concrete variable leaves the interface projection alive and callable; clearing the final interface reference disposes the instance.
+- Test commit: `9d70c30e9c105e79308a8db5b8751fa44005441f`; devlog commit: `f7a1d9462d5ddeffc81e0d6a2aa3442f35577ab4`.
+- Workflow `47961437380` failed both Go 1.23 and Windows native Automation jobs with no steps/logs available. No test pass is claimed.
+- Next: inspect and extend `WithEvents` lifecycle integration at the language level: source reassignment, `Set source = Nothing`, event callback admission after detachment, subscriber teardown, and retry after unsubscribe failure. Existing unit-level callback lease/detach tests are extensive; prioritize a source-level scenario proving event subscriptions do not retain or call disposed VBA instances.
+
+## Latest continuation — WithEvents source replacement
+
+- Added a language-level integration regression that replaces a live `WithEvents` source through public VBA `Attach`, verifies old subscription removal and new subscription activation, and proves only the replacement source can reach the sink.
+- Then detaches with `Set source = Nothing`, verifies no further callbacks, and confirms caller-owned source instances remain independently usable.
+- Test commit: `3b3f1fa03f3d289fa4e87c7c67e310ac2e6883b7`; devlog: `38aa02b6bc5e5832d26705129af2523b5bee0af6`.
+- Workflow `47961883229` failed both jobs with no readable step/log details. No tests have been run locally or claimed passing.
+- Next: inspect object destruction and WithEvents subscription ownership when the source itself reaches its final reference while still bound; add a regression for source destruction invalidating its event generation and ensuring the sink no longer retains a callback path. Then examine re-entrant event delivery during replacement/detach for a reproducible edge case.
+
+
+## Latest continuation — re-entrant WithEvents detachment
+
+- Added a source-level regression where the event handler detaches its own `WithEvents` field using `Set source = Nothing` while its callback lease is active.
+- It asserts current callback completion, listener removal, no subsequent delivery from the old source, and independent continued use of the source object by the caller.
+- Test commit: `3b3b50d9a94c282bb00a01ae0e41f7ad3aa5dc31`; devlog: `c95a6bdd190301bf9a30b6b09ba1b9836bd5c4ac`.
+- No workflow run was visible when checked, and tests have not been run locally. Do not claim passing validation.
+- Next: test source final-reference release while a sink is still bound, including destruction-triggered event invalidation. Inspect the object reference-count path and determine whether the event subscription itself accidentally creates an ownership cycle; add a regression that distinguishes subscription registration from an actual VBA object reference.
+
+
+## Latest continuation — concurrent class termination lifecycle reads
+
+- Added `TestClassInstanceRetainAndAliveChecksSynchronizeTerminationTransitions` in `internal/interpreter/class_runtime_lifecycle_concurrency_test.go`.
+- One goroutine alternates the lifecycle-protected `terminating` flag while four workers concurrently call `ensureAlive`, retain object-reference leases, and close successful leases.
+- The test checks expected rejection during termination, balanced successful leases, and absence of unexpected lifecycle errors; it is intended for the interpreter race suite.
+- Test commits: `3e95672efdb4e926f8d7c5ce2affa6b73b688513`, import correction: `a429e6779d34f6367977b40a1f727ccca770d8a7`; devlog: `c1a3b6e5cd2b40a0acbff9707c6fa8b20e926670`.
+- Validation is pending. Latest Actions jobs have runner_id=0 and no steps, so neither compilation nor tests are confirmed.
+- Next: inspect the final-reference release path for a WithEvents source while a sink remains bound; verify that subscription registration does not create an owning reference cycle and that source disposal invalidates delivery safely.
+
+
+## Latest continuation — WithEvents detachment before source termination
+
+- Added `TestWithEventsDetachmentInvalidatesOldSourceBeforeClassTerminateRaisesEvent` in `internal/interpreter/with_events_detach_termination_event_test.go`.
+- Reproduced a lifecycle ordering hazard: replacing/detaching a WithEvents field could release the old source's final owned reference before the sink advanced its event generation and unsubscribed. The old source's `Class_Terminate` could therefore raise an event into a sink that had already detached it.
+- Updated `bindWithEvents` to temporarily retain the previous source, commit the new field/generation, invalidate and unsubscribe the old generation, and only then release the temporary hold. Failed/panicking hold cleanup is preserved on the field variable for retry.
+- Commits: regression `cde1fcea63e6ecf23b1666d2729ec12dccb33c28`; implementation `1c9dc694cf4d1fd8311096dd4ca0a02bba8ca393`; panic-safe cleanup `95f6ee88cdfe6b74f6655aac8723139551858ebb`.
+- Validation remains unverified: Actions jobs continue to terminate with runner_id=0 and no execution steps/logs. No passing test claim is made.
+- Next: add coverage for failed temporary-hold release/retry and concurrent host event delivery during source replacement; then diagnose CI runner availability separately from code correctness.
+
+
+## Latest continuation — retryable WithEvents temporary source hold
+
+- Added `TestWithEventsTemporarySourceHoldReleaseFailureRemainsRetryable` in `internal/interpreter/with_events_temporary_hold_retry_test.go`.
+- The source raises an event from `Class_Terminate` and then fails termination. Detaching the sink must report the release failure, must not deliver the termination event to the detached sink, and must preserve the temporary source lease on the field variable for `Environment.Close` to retry.
+- The fixture also verifies the one-shot termination callback is not re-run during cleanup retry.
+- Commits: initial test `dfe7bff4e738a6373ef4b68083775a3ee1bfeab4`; fixture type correction `47d381bd6ae22fec74296ef03dc01463cf44992d`.
+- Validation is pending; remote GitHub editing does not execute Go tests. Check Actions for actual runner execution before reporting results.
+- Next: inspect current Actions runner failures and obtain job logs; then validate this focused test and the interpreter suite before adding further lifecycle cases.
+
+
+## Latest continuation — strengthen WithEvents cleanup retry regression
+
+- Tightened `internal/interpreter/with_events_temporary_hold_retry_test.go`: simplified the sink module fixture and made the Detach invocation explicit as `sinkObject.Detach()`.
+- The test covers a failed final temporary source lease release after `Class_Terminate` raises a stale event and then errors; it checks the event is not delivered and that context cleanup can retry the retained release obligation.
+- Test fixture repair commits: `e2638b5eef9111465b55a2fb76f63e6a1be274c6`, `fba830e81bb59e3be62c9a81b952935e1bbd64bf`, `d2e5147e74537b6278cad74bfd8ed614fe60feb2`.
+- Validation is still unverified. GitHub Actions jobs continue to fail before runner assignment (`runner_id=0`, no steps); rerunning the failed jobs did not resolve it. Do not report tests as passing until an actual runner executes them.
+- Next: diagnose repository Actions runner/service configuration and review the regression fixture against existing lifecycle test conventions before adding more concurrency work.
+
+
+## Latest continuation — Automation event ByRef staging contract
+
+- Added table-driven regression coverage in `internal/interpreter/automation_event_identity_test.go`: `TestAutomationEventStagingOnlyCreatesWritableReferencesForPresentByRefArguments`.
+- The test verifies staged argument references are created only for present VBA ByRef parameters with host-side ByReference=true and direction `out` or `inout`; it rejects ByVal, Missing Optional, input-only, and host non-reference cases.
+- Inspection confirmed `automationEventStagedReferences` already applies these eligibility checks, matching `writeBackAutomationEventArguments`. This change adds explicit regression protection; it does not claim a runtime bug fix.
+- Commits: `0447157b829a3db00b52204eea6c96c87534fae1` (test), `7f689b1b17259caa6a8580afb5a59422d5638b84` (AST type correction).
+- CI run `47967186420` still fails before runner assignment: both jobs have `runner_id=0` and empty steps. No Go formatting, compile, test, race, or vet command has run in CI; no local Go execution is available in this workflow.
+- Next: keep expanding Automation event contract coverage around ByRef alias groups, direction semantics, and stale dispatch references; separately resolve Actions runner provisioning rather than modifying test commands to mask infrastructure failure.
+
+
+## Latest continuation — preflight validation for Automation ByRef references
+
+- Changed `automationEventStagedReferences` to return an error and validate each eligible host `DispatchReferenceLifecycle` before invoking the VBA event handler.
+- Rationale: previously an already-expired host ByRef reference was detected only during write-back, after the VBA handler had already run and potentially produced unrelated side effects. The callback now rejects it before handler execution; write-back validation remains in place to catch expiry during handler execution.
+- Added `TestAutomationEventStagingRejectsExpiredReferenceBeforeHandlerInvocation`; updated existing staging tests for the new error-returning helper.
+- Commits: `56c721bc6f94185235628bdfb5d0d2b15e8a45e4` (implementation), `0d487d120bfc7a8d695032b7f57d578b9fd07438` (regression test), `d074ec6c83248c3e3d2fd2efc51a5ea2e1ee6791` (test formatting).
+- Latest Actions run `47967636224` failed before runner assignment; Linux and Windows jobs both have `runner_id=0` and no steps. No compile/test/race/vet result is available. No local Go execution was performed.
+- Review note: validation is intentionally repeated at write-back because the host reference may expire while the VBA handler is running.
+
+
+## Latest continuation — Automation event write-back result integrity
+
+- Hardened `writeBackAutomationEventArguments`: before snapshotting or touching any host reference, it now requires the returned argument slice length to equal the number of supplied event arguments that correspond to declared handler parameters (`min(len(source), len(parameters))`). This preserves the existing behavior of ignoring trailing host Optional arguments that were intentionally excluded from a shorter VBA handler while rejecting truncated internal results.
+- Added `TestAutomationEventWriteBackRejectsIncompleteResultsBeforeAccessingReferences`; verifies a result-count mismatch returns a diagnostic without reading or writing the host reference.
+- Commits: `7be163a03f98071ef65b68d398d3dde3457c2699` (implementation), `b43ca1a3b3ed3bc8c042362d6a71ed0fcddd7a32` (regression test).
+- Latest Actions run `47967951310` failed before runner allocation: Windows and Linux jobs both report `runner_id=0` and empty steps. No Go compile/test/race/vet commands ran; local execution is unavailable here.
+- Next: validate the exact argument-count contract against named/Optional/ParamArray host binding paths, then continue COM event parameter direction and alias write-back coverage.
+
+
+## Latest continuation — two-phase Automation event reference staging
+
+- Refactored `automationEventStagedReferences` into two phases: first validate every eligible present ByRef/out-or-inout Automation reference; only after all lifecycle preflights succeed, allocate the alias-preserving staged references.
+- Extracted `isWritableAutomationEventReference` so both phases share exactly the same eligibility predicate (declared VBA ByRef, present host argument, host ByReference, out/inout direction, non-nil dispatch reference).
+- Added `TestAutomationEventStagingPreflightsAllReferencesBeforeCreatingStagedSet`: first reference is valid, second is already expired; verifies both preflights happen, no staged set is returned, and neither reference is read or written.
+- Commits: `6b1b0012fd965bc8541ccdc2f46cf24131a7d711` (implementation), `9d2aeb46b75bead5d3ae0b5bc7ba81408028c355` (test).
+- Validation: source-level inspection only; no local Go toolchain execution. The prior Actions runner-allocation failure remains the latest known CI state; re-check on the next pass.
+
+
+## Latest continuation — two-phase Automation event write-back preflight
+
+- Changed `writeBackAutomationEventArguments` to validate the complete eligible ByRef/out-or-inout reference set before reading any caller-owned snapshot. Snapshot collection and transactional writes now begin only after all lifecycle checks succeed.
+- This closes the read-side-effect gap where an early valid reference could be read before a later expired reference rejected the same write-back operation.
+- Added `TestAutomationEventWriteBackPreflightsAllReferencesBeforeSnapshots`: first reference valid, second expired; asserts both lifecycle checks run and neither reference is read or written.
+- Commits: `badd23c0c0c3dc2c638fb119867c2fc386305971` (implementation), `d472f54416944686dd2fe0668db1ced4e05a211e` (test).
+- Validation remains source-level only until a runner-backed CI execution is available; no local Go tests were run.
+
+
+## Latest continuation — aliased Automation wrapper lifecycle preflight
+
+- Clarified `DispatchReferenceLifecycle` contract in `internal/runtime/automation_dispatch_reference.go`: `ValidateDispatchReference` is a read-only, repeatable check and must not consume, extend, renew, or mutate the reported scope. Callers may validate the same reference during staging, write-back, and compensation.
+- Added `TestAutomationEventWriteBackPreflightsEveryAliasedWrapperBeforeSnapshot`. Two distinct wrappers advertise the same physical identity; the second wrapper is expired. The test asserts both wrappers are independently validated and shared storage is neither read nor written before complete preflight.
+- Existing alias tests continue to cover one staged cell for aliases, one Host write for a shared location, final-parameter fallback value selection, and exactly one rollback for a partially failed aliased write.
+- Commits: runtime contract `8d188203aae2da934bb168f34b36c073f6b59d1a`; regression test `04a105bdb35323be1c052b4116ab7c35fc2aa726`.
+- Validation: source-level review only; no local Go test execution. CI runner allocation status must be checked separately.
+
+
+## Latest continuation — checksummed mutation batch manifest and progress lookup
+
+- Added a version-1 SHA-256 envelope for immutable Host mutation batch manifests. Strict decoding rejects unknown fields, trailing JSON, unsupported versions, checksum mismatches, and invalid manifest bodies.
+- Added `LookupHostArgumentTransactionMutationBatchProgress`, a read-only projection over the immutable sequence manifest and durable per-mutation receipts. It distinguishes Incomplete, Applied, and Conflict and reports Applied/Applying/Conflict/Missing counts.
+- Added regressions for checksum tampering, empty and partial progress, all-Applied completion, and terminal Conflict classification.
+- Commits: `4d0da8130431a2d33a04b77b8bb4beb475a46911` (implementation), `53ced33af001fb2fda4abe6bc88226618dd518d4` (tests), `48b190eeec5669f24200e8f4e6c343e552febdbc` and `28ea1b61651fd1c9e463cac112fb2012d819e9fe` (test refinements), `2727dd02d6a9c06b2d4ec23774e3129d486ce631` (plan), `ad516bf9ce987c7206f037640c01dbf170901105` (devlog).
+- Validation is unverified. These GitHub API writes did not run gofmt, compile, tests, race, vet, or Windows Automation. Do not report a passing test result.
+- Next: add child-process crash/restart and concurrent manifest publication/resume tests; verify filesystem durability on Linux/Windows; then connect the batch progress/status API to real interpreter Host mutations without replaying VBA.
+
+## Latest continuation — concurrent manifest publication tests
+
+- Added independent-store concurrency regressions for immutable batch manifests.
+- Identical concurrent publication must be idempotent for all writers; competing different manifests must yield exactly one winner and one `ErrHostArgumentTransactionMutationBatchManifestConflict`, with persisted bytes matching one submitted candidate.
+- Commit: `38d0c37400829a079c978be569a7da6feb34a2b7`.
+- No Go test execution was available; treat the new tests as unverified until Go 1.23 CI runs gofmt, focused/full tests, race, and vet.
+- Next: child-process crash/restart tests at mutation state boundaries, then connect progress/recovery to interpreter Host mutation invocation.
+
+## Latest continuation — staged payload and immutable manifest binding
+
+- Added `StageHostArgumentTransactionPayloadWithManifest` to validate a typed payload, persist replayable bytes first, then persist the immutable mutation manifest. The order ensures recovery never sees a published manifest whose replay payload was never staged.
+- Added `LoadHostArgumentTransactionPayloadWithManifest` to load/strictly decode both artifacts and verify the exact ordered mutation set before handing it to an adapter.
+- Crash after payload publication but before manifest publication is retryable: the same staging call is idempotent and completes the missing manifest; a different payload remains rejected by the staging store.
+- Regression tests cover reopen, idempotent restaging, payload-only crash-gap repair, and manifest/payload mismatch rejection.
+- Commits: `7209ec6f1825626d16bed23f965cb998c5db6506`, `574aaae9c2ef7726cc9b5a3b5e8ad147350cf0d4`.
+- Validation is unverified; no Go runner was used. Next: crash injection at each publication boundary, subprocess recovery tests, then use the verified payload loader in a concrete Office adapter implementation.
+
+- Additional integrity check: typed payload `AdapterIdentity` must exactly equal the immutable request `CoordinatorIdentity`; a regression rejects mismatches. Commits: `c87d0d263fe7b35c8278f878fd2feb5bd9889c94`, `671980efa2e4bc1b5754eab7616e0d0a20ef9693`.
+
+- CI follow-up: push run `47987952311` for `fba57eca` ended `failure` for Linux and Windows jobs before runner allocation (`runner_id: 0`, no steps); job logs are unavailable (BlobNotFound). This gives no Go formatting/compiler/test evidence. Do not interpret as source failure or success; resolve Actions runner availability and rerun.
+
+
+## Latest continuation — public Host parameterized Property Get
+
+- Added optional `HostMemberReaderWithNamedArguments` without expanding the required `HostObject` interface, preserving existing adapter source compatibility.
+- The public adapter bridges `runtime.NamedArgument` to public `CallArgument`, forwards updated argument values, and preserves caller `Reference` slots by position. Legacy no-argument reads continue through `ReadMember`; non-empty getter arguments require the optional capability and otherwise return `ErrHostMemberNamedArgumentsUnsupported`.
+- Tests cover named indexed getter dispatch, legacy fallback, and rejection when the optional capability is absent.
+- Commits: `1d289691`, `5caa1f25`, `43f455b4`, `c192901c`, `f32aa23b`.
+- Validation has not been observed; run formatting, focused/full tests, race, vet, and Windows Automation on a functioning runner.
+
+
+## Latest continuation — ByRef reference bridge on public Host calls
+
+- Public `CallArgument` now carries optional `HostArgumentReference` storage. The field is additive; existing `Name`/`Value` call sites continue to compile without changes.
+- Public Host member calls receive wrappers over interpreter `runtime.ArgumentReference` slots. Returned arguments map back to the original caller storage so ByRef updates are not lost at the public API boundary.
+- Parameterized Property Get uses the same reference bridge and returns the original reference slot after the Host getter.
+- Tests cover conversion round-trips and Property Get reference preservation.
+- Commits: `aac43238`, `16a80045`, `c4395b51`, `dddc5ea6`.
+- Important limitation: optional identity/lease/versioned transaction capabilities are not yet preserved by this generic bridge. Do not treat it as complete transactional ByRef support until those capabilities are bridged and end-to-end tests run.
+- Validation remains pending: gofmt, focused/full Go tests, race, vet, and Windows Automation.
+
+
+### Follow-up — scalar ByRef capabilities
+
+The public CallArgument reference wrapper now forwards identity, invocation lease, and versioned compare-and-write when the internal reference implements the complete set. Regression tests cover those delegates. The implementation intentionally does not advertise a partial subset, because naive nested wrappers hide previously implemented optional interfaces. Partial-set composition and the transaction descriptor/coordinator bridge remain open work. Commits: `23079ad5`, `f7f2dcd6`, `ccc37001`.
+
+
+Correction: the interpreter runtime exposes transaction descriptors through `runtime.HostArgumentTransactionReference`, not a standalone `runtime.HostArgumentTransactionIdentity` interface. The public bridge in this slice therefore forwards only the actual runtime scalar capability contracts: `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. Transaction descriptor/coordinator conversion remains a separate pending task. The wrapper exposes these three optional capabilities together only when all are implemented, to avoid masking capabilities through nested interface embedding.
+
+
+### CI observation (2026-12-08)
+
+GitHub Actions run `47989569154` for the latest documentation head failed before runner allocation: both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` report `runner_id: 0` and have no execution steps. This is infrastructure/runner evidence only; it neither confirms nor disproves compilation or test correctness. No local Go test execution was available in this work session.
+
+
+## Latest handoff — arbitrary ByRef capability subsets
+
+The public wrapper now uses seven dedicated adapter shapes to preserve any non-empty subset of runtime `ArgumentReferenceIdentity`, `ArgumentReferenceLease`, and `VersionedArgumentReference`. The tests exercise all seven subsets. Commits: `d403a97d`, `1efd6d6b`, `ddc1bc7a`.
+
+Do not mark transaction integration complete: reverse conversion of `runtime.HostArgumentTransactionReference` to the public `HostArgumentTransactionReference` is still missing, including coordinator/transaction and recoverable operation contracts. Next work should implement and test that reverse adapter rather than adding more scalar wrappers.
+
+
+## Latest handoff — runtime transaction descriptor bridge
+
+The runtime-to-public adapter now exposes `HostArgumentTransactionReference`, maps its coordinator/domain/location into public types, preserves the opaque handle, and forwards coordinator Begin plus transaction lifecycle methods. Array transactions are forwarded conditionally with metadata validation. The regression test `TestPublicArgumentReferenceBridgesRuntimeTransactionDescriptorAndLifecycle` covers descriptor and lifecycle forwarding.
+
+Next: implement optional recoverable operation Begin/Resolve and read-only lookup in the runtime-to-public direction, then add end-to-end callback tests. Do not claim Go tests pass; they were not run in this workflow.
+
+
+### Follow-up correction — transactional reference capability composition
+
+The transaction descriptor wrapper is now composed with the same seven scalar-capability shapes rather than being placed around a generic `HostArgumentReference`. This preserves Identity, Lease, and Versioned capabilities on transactional references and uses the transaction location identity as the public alias identity. Regression coverage asserts all three capabilities remain visible. Commit: `4bf6bf63`; test: `a25ea6bc`.
+
+
+- Additional hardening: typed-nil runtime coordinators are rejected with `isNilInterface`, not only a plain nil interface check. Commit: `a4748a35`.
+
+
+---
+
+## Latest continuation — operation coordinator process-crash boundary
+
+- Code commit: `651b3f7e537d46fa032b7512b70ca0586788c321`.
+- Added a subprocess regression that terminates after the durable `CommitDecided` transition and before the Host publisher returns.
+- Parent process reopens the WAL registry and verifies `CommitDecided` is durable; duplicate Execute returns the same resolution and does not invoke Stage.
+- Devlog: `docs/DEVLOG_2026-12-08_COORDINATOR_PROCESS_CRASH.md`.
+- Push workflow lookup returned no runs. No local Go validation is confirmed; do not claim this test passes until it runs on a functioning Go 1.23 runner.
+- This is a persistence/duplicate-execution regression, not a complete Host publication recovery test.
+- Next: add crash after Prepared/before CommitDecided, then implement fresh-process staged-payload reconciliation keyed by domain, OperationID, fingerprint, and mutation sequence without re-executing VBA.
+
+---
+
+## Latest continuation — staged-payload process-crash recovery
+
+- Code commit: `487a2b8258f0a39473a8f6d3d245ecdaa5775a3a`.
+- Added a subprocess regression using ExecuteWithStagingStore: payload persistence and CommitDecided happen in the child; it exits before Host publication returns.
+- Parent reopens WAL and staging stores, verifies exact payload bytes and CommitDecided, and invokes RecoverStoredCommitDecision without re-running VBA. A second recovery pass must not republish.
+- Devlog: `docs/DEVLOG_2026-12-08_STAGED_PAYLOAD_PROCESS_CRASH.md`.
+- CI/local Go validation is not confirmed. Do not claim tests pass until a functioning Go 1.23 runner executes them.
+- Important limitation: the WAL registry documents process-local coordination and does not provide cross-process writer locking or atomic coupling to external Host writes. This regression covers sequential crash/restart, not simultaneous multi-process mutation or exactly-once external effects.
+- Next: crash after Prepared but before staged payload/commit decision; define a safe stale-Prepared policy that does not blindly re-execute VBA.
+
+
+### CI finding — must investigate before claiming validation
+
+- Workflow `47991676693` for code commit `487a2b8` failed in both Go 1.23 Linux and Windows native Automation jobs.
+- Workflow `47991792062` also failed after a documentation-only push.
+- GitHub returned no job steps and the job-log endpoint returned BlobNotFound, so the underlying failure diagnostics are unavailable. Do not guess the cause.
+- First task next session: retrieve/re-run actionable CI diagnostics or reproduce locally, then fix the actual failing command before adding more transaction features.
+
+
+---
+
+## Latest continuation — Prepared reservation crash boundary
+
+- Code commit: `9655f1c2f5078cc6d36d2acd3259d637dcc72aab`.
+- Added a subprocess crash test after durable Prepared reservation but before any VBA stage callback or staged payload.
+- Fresh-process recovery must preserve Prepared, reject commit-decision recovery, and prevent duplicate Execute from invoking Stage.
+- This is deliberately fail-closed: Prepared cannot be safely retried without authoritative evidence that no side effect occurred.
+- Next: add an explicit reconciliation/abandonment path for stale Prepared, then address cross-process WAL writer ownership. CI diagnostics remain unresolved; prior jobs ended before runner allocation (runner_id=0, no steps), so their failure is not evidence of a source test failure.
+
+
+---
+
+## Latest continuation — WAL writer ownership
+
+- ADR commit: `41be21eb83e3d40574358791993fa3faf14f0b66`.
+- Read `docs/ADR_HOST_ARGUMENT_TRANSACTION_WAL_WRITER_OWNERSHIP.md` before implementing multi-process locking.
+- Current WAL locks are process-local. Cross-process writing remains unsupported. Implement a reference-counted in-process lease manager backed by exclusive-create sibling lock marker; fail closed on stale marker and require verified manual cleanup.
+- Do not claim exactly-once Host side effects from WAL locking; adapter idempotency and authoritative Host reconciliation remain mandatory.
+- CI run `47992070995` was retried (attempt 2) and again failed instantly with no runner allocation or steps. This is infrastructure-level evidence only, not a source-level test result.
+
+
+---
+
+## Latest continuation — WAL writer lease implementation
+
+- Read `docs/ADR_HOST_ARGUMENT_TRANSACTION_WAL_WRITER_OWNERSHIP.md` and `host_argument_transaction_registry_wal_writer_lease.go`.
+- Writer lease is now implemented: exclusive sibling marker created before WAL open/replay, same-process reference counting, exact-marker release, explicit verified stale-marker cleanup, and directory sync via platform abstraction.
+- Independent-process contention and crash/stale-marker tests are in `host_argument_transaction_registry_wal_writer_lease_test.go`.
+- Existing crash recovery tests explicitly remove stale markers only after the child exits. This is intentional operator-equivalent verification.
+- Do not auto-delete stale markers or infer liveness from PID. Do not claim exactly-once Host side effects.
+- Run gofmt, `go test -race ./...`, Go 1.23 Linux and Windows CI. Previous Actions jobs were failing before runner allocation; inspect new run metadata and artifacts.
+
+
+---
+
+## Latest continuation — Staging Store cross-process writer ownership
+
+- File-backed staging Save now acquires an exclusive per-directory marker before mutating payload files. The marker is created with exclusive-create semantics, synced, and released only if its bytes still match.
+- Same-process Save calls serialize through the existing canonical operation-path mutex; independent processes are rejected while a Save lease is active.
+- Crash-left marker recovery is explicit via `RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease`. Never auto-remove based on PID or age.
+- `Load` remains lock-free because published envelopes are immutable and Save uses atomic no-replace publication.
+- Run gofmt, `go test -race ./...`, and native Go 1.23 Linux/Windows tests when CI runner allocation works.
+- Next: add deterministic crash injection around payload temp write, fsync, hard-link publication, and directory sync; then exercise joint WAL + staging recovery at each boundary.
+
+
+- New cross-store boundary test: `host_argument_transaction_staging_cross_store_crash_test.go` kills a child after payload Save completes but before CommitDecided. Expected invariant: durable payload may exist while WAL is Prepared, but recovery must not publish it. This closes the important "payload saved, decision not recorded" window.
+
+- Staging writer lease manager now reference-counts concurrent same-process Save calls for the same canonical root. Cleanup checks this manager and refuses to remove a live in-process marker.
+
+
+---
+
+## Latest continuation — Staging persistence crash matrix
+
+- `FileHostArgumentTransactionStagingStore` now has a private test-only crash hook at six durability boundaries: temp create, envelope write, file Sync, file Close, atomic Link, and directory Sync.
+- `host_argument_transaction_staging_crash_boundaries_test.go` runs a fresh child process for each boundary, terminates it with `os.Exit`, clears stale writer markers only after observing exit, then reopens WAL + Staging Store.
+- The test asserts Prepared/no CommitDecided at every boundary, payload absence before Link and presence after Link, and zero recovery Publisher calls.
+- This models abrupt process termination; it does not simulate storage-device power loss. Windows skips directory Sync in the current implementation, so native Windows validation and durability contract review remain necessary.
+- Follow-up: decide how to safely garbage-collect temp files left by a crash before Link. Do not delete them during ordinary Save while another Save may be writing under the shared directory lease.
+
+- Validation blocker persists: latest Actions run `47994535187` failed before runner allocation (`runner_id=0`, zero steps); local `git clone` was blocked by DNS resolution for github.com. Do not claim compilation or tests passed. Re-run CI once runner allocation/network is restored.
+
+---
+
+## Latest continuation — earlier-phase cleanup obligations enqueued during teardown (2026-12-08)
+
+- Regression commit: `339337b234c02762f7f6cb3ac5b20e32cb4a60f8`.
+- Added table-driven coverage for Host ByRef lease, Host enumerator, and rejected Host transaction cleanup obligations registered by a root-environment cleanup callback after their normal teardown phases have already drained.
+- The test requires the first `Close` to retain each obligation without invoking it inline, keep the context retryable, and the second `Close` to invoke it exactly once.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_EARLIER_PHASE_CLEANUP_ENQUEUE.md`.
+- Validation is pending. The preceding Actions run had `runner_id=0` and empty job steps; check the run for the code commit and do not infer a test result.
+- Next: audit late enqueue into clone, Variant, activation-frame, and persistent-lvalue cleanup queues; validate on Go 1.23 Linux and Windows when runners are allocated.
+
+---
+
+## Latest continuation — late Clone, Variant, and Persistent LValue cleanup enqueue (2026-12-08)
+
+- Test commit: `ff5552ad6dba815f686e3397212396bdce4a0fa3`.
+- Extended `internal/interpreter/context_cleanup_late_phase_enqueue_test.go` with root-cleanup callbacks that enqueue Variant and Persistent LValue obligations after their phases have drained.
+- Added a Clone cleanup case using a partial Automation clone whose first rollback Release fails; the pending cleanup is retained by the context and retried by the next Close.
+- Existing Host lease, enumerator, and rejected-transaction late-enqueue cases remain covered.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_LATE_CLONE_VARIANT_LVALUE_CLEANUP.md`.
+- Validation remains pending: no local Go execution or gofmt verification was performed. Inspect Actions for the exact test commit and require actual runner steps/logs.
+- Next: audit Class_Terminate reentrancy and cleanup queue dependency ordering; run Go 1.23 Linux/Windows, race, and vet when runners are available.
+
+---
+
+## Latest continuation — recursive Class_Terminate teardown generations (2026-12-08)
+
+- Regression commit: `3842e49733a7ee7d3ee41b5f66a26b13f8ad9283`.
+- Added `TestEvaluationContextCloseDrainsRecursiveClassTerminateGenerations` to verify a terminator-created instance can itself create another instance during the next Close retry.
+- The test requires three successive Close attempts to terminate three generations exactly once, retaining one live instance after each non-final attempt and closing only after the final generation is drained.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_RECURSIVE_CLASS_TERMINATE_GENERATIONS.md`.
+- Validation pending: no local Go execution or gofmt verification. Require real runner allocation and executed steps for the exact code commit.
+- Next: exercise spawn-plus-error/panic paths, verify disposal retry does not repeat successful termination side effects, and audit Static-local mutation during Class_Terminate.
+
+## Latest continuation — Class_Terminate spawn followed by error (2026-12-08)
+
+- Regression commit: `9f26440a796e95a618abc9a12d5d35418cf0357d`.
+- Added `TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminateError`: a Class_Terminate callback creates a child and then returns an injected error.
+- The test requires both the original failed instance and spawned child to remain registered, preserves the original error, and verifies a later Close completes without repeating the spawn callback or child termination.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_SPAWN_ERROR.md`.
+- Validation pending; no local Go tests or gofmt were run.
+
+## Latest continuation — Class_Terminate panic after child construction (2026-12-08)
+
+- Code commit: `e53cbd8e9321c215ade4ffb121af697ebf835471`.
+- Added `TestEvaluationContextCloseRetainsInstanceCreatedBeforeClassTerminatePanic`: Class_Terminate creates an owned child and then panics; the test requires the original panic payload to remain discoverable via errors.Is, both instances to remain registered, and a later Close to finish without repeating the spawn callback.
+- Fixed the missing `errors` import required by the earlier returned-error regression in the same test file.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_CLASS_TERMINATE_PANIC_AFTER_SPAWN.md`.
+- Validation pending: no local Go test or gofmt execution.
+
+## Latest continuation — Static storage created by Class_Terminate (2026-12-08)
+
+- Code commit: `cdfe04a6febe5ede003fc77925d04e80f0f045e7`.
+- Added `TestClassTerminateCreatesStaticLocalAndCleanupRetriesWithoutReentry` in `internal/interpreter/class_instance_cleanup_test.go`.
+- Starts with no method Static environment; Class_Terminate creates one and stores an owned object reference. An injected Release failure must retain the environment, keep the instance undisposed, and allow a later retry without re-entering Class_Terminate.
+- Asserts the termination counter remains one and the Static-owned reference is released exactly once, independently of the caller's reference.
+- Focused handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_CREATED_IN_TERMINATE.md`.
+- Validation pending; no local Go tests or gofmt were run.
+
+## Latest continuation — deterministic, alias-safe module Static reset (2026-12-08)
+
+- Runtime commit: `be44e4b052fbde13abff3c5f5e548340916ac531`; regression tests: `348767c44cf4bc57c4787d471de0f6fe75172c8a`.
+- Module Static reset now visits modules and procedure keys in sorted order and closes aliased Environment pointers only once per reset pass.
+- Failed shared environments retain all registry aliases for retry; successful cleanup removes every alias.
+- Added `TestResetModuleStaticLocalsClosesSharedEnvironmentOnce` and `TestResetAllModuleStaticLocalsRetainsEveryAliasAfterSharedFailure`.
+- Handoff: `docs/SESSION_HANDOFF_2026-12-08_MODULE_STATIC_ALIAS_RESET.md`.
+- No local Go tests or gofmt were run; CI must be checked on the exact test commit.
+
+## Latest continuation — cross-module Static alias reset (2026-12-08)
+
+- Runtime commit: `f12c4776a3633451fa34cce3983caf15b7b6c2a3`; regression tests: `c7ea0f0978746d244a7617b94063901016eacf2b`.
+- Fixed per-module reset leaving stale aliases in other module registries when they referenced the same Environment. Successful close now removes every module Static alias to that Environment; failure preserves every alias for retry.
+- Added tests for successful cross-module alias removal and failure/retry through the other module's alias.
+- Handoff: `docs/SESSION_HANDOFF_2026-12-08_CROSS_MODULE_STATIC_ALIAS_RESET.md`.
+- No local Go tests or gofmt were run; CI validation pending.
+
+## Latest continuation — Static reset reentrancy guard (2026-12-08)
+
+- Runtime commit: `30bb8650c9ced8987a9ecf9776f18b68b8f91122`; regression test: `b73f9b0939625c535b5b3abb7c27f8d5b795ff78`.
+- Both module Static reset APIs now share a reentrancy guard. Host Release callbacks attempting nested resets receive `ErrModuleStaticResetInProgress`; the outer reset continues and clears the guard with deferred cleanup.
+- Added a regression test exercising ResetAll from an object Close callback during ResetModule.
+- Handoff: `docs/SESSION_HANDOFF_2026-12-08_STATIC_RESET_REENTRANCY.md`.
+- No local Go tests or gofmt were run; CI validation pending.
+
+
+
+## Next batch — indexed Property default-expression compatibility (2026-12-08)
+
+- Current code head for this slice: cebe9377694248762d5a5d0c450d84c045a9c444; docs refresh follows separately.
+- Start in internal/interpreter/lvalue.go, function validateIndexedPropertyAccessorSignatures, and tests in internal/interpreter/host_member_test.go.
+- Current check compares only whether both corresponding Optional parameters have a Default expression. It does not compare the default expression trees. Implement a side-effect-free structural policy; never evaluate the default expression as part of validation.
+- Add source-level coverage that a mismatched accessor family is rejected before evaluating index expressions and before any Host invocation. Preserve ordinary Function-call values and read-only Property Get values as non-LValues.
+- Latest CI run #16499 failed both Go 1.23 jobs with no steps/logs exposed (steps=null, logs_url=null). Treat as runner/CI visibility failure, not a source pass/fail. Local clone failed because GitHub DNS could not resolve.
+- Checklist at handoff: 1909/3050 (62.59%) before adding the new open tasks; the percentage is not a language-compatibility estimate.
+
+
+## Latest code continuation — indexed Property Optional default expression parity (2026-12-08)
+
+- Added `defaultExpressionEquivalent` in `internal/interpreter/lvalue.go`; it compares AST structure without comparing source spans/Erl line metadata and never evaluates defaults. Unknown AST expression kinds are conservatively considered unequal.
+- `validateIndexedPropertyAccessorSignatures` now uses this comparator for corresponding Optional defaults.
+- Tests in `internal/interpreter/host_member_test.go` cover matching and differing identifier defaults; the matching pair intentionally has different ErlLine values.
+- Commits: `fde649d8eb5ffc9893753e6eb50b8ac85bcb2ae4`, `4beb4c239347e94266808fe112f1bd443e02cae1`, `63099e307b072e926c07e532c8d3f58a286680e8`, `377f636aef659b88fcd99fbd11378bca78b6253f`.
+- CI run #16508 for `4beb4c2` failed both Go 1.23 jobs without exposing steps/logs; the final test commit has no push run returned yet. Do not claim validation. Local Go toolchain execution was unavailable.
+- Next: add parsed VBA coverage that rejects an incompatible accessor family before index-expression side effects or Host callbacks; then obtain actual Linux/Windows Go 1.23, race, vet, and gofmt results.
+- Current plan checklist: 1914/3057 (62.61%), task completion only.
+
+
+## Latest continuation — indexed Property declaration preflight before argument evaluation (2026-12-08)
+
+- `validateClassIndexedPropertyTarget` checks the indexed Property Get/Let/Set family and index arity without evaluating caller arguments. Both explicit member receivers and implicit With receivers call it before evaluating named or positional index arguments.
+- `classIndexedPropertyCell` still validates defensively after argument capture.
+- Parsed regression: `TestIndexedPropertyAccessorMismatchPreflightDoesNotEvaluateIndex` uses a mismatched Get/Let index parameter name and a division-by-zero index expression; expected result is `ErrUnsupportedArgument`, not division-by-zero.
+- Commits: `e2624a3fa01b103903b4c9f79689c17af80f7fe2`, `98ee12a7ee4f872d7a78de5f4d33d4b8a6f0d4d1`.
+- CI run #16514 failed both Go 1.23 jobs without exposing logs or steps. Treat as inconclusive runner failure; no successful test execution is established.
+- Next: add With-block implicit receiver and named-argument regressions; extend the preflight to other l-value consumers only if they share the same early-evaluation hazard. Then pursue readable Linux/Windows test logs, race, vet, and gofmt.
+- Current task checklist: 1915/3058 (62.62%), not VBA compatibility.
+
+
+## Latest continuation — With and named indexed Property preflight (2026-12-08)
+
+- Regression coverage now exercises four cases: explicit positional, explicit named, With positional, and With named indexed Property assignments.
+- Each case has a Get/Let index-name mismatch and a division-by-zero index expression; it must fail with `ErrUnsupportedArgument` before evaluating the index.
+- Test commit: `63a88b3653162f6a60ba630ede3ea522953a2b07`.
+- CI run #16520 failed both Go 1.23 jobs without exposing steps/logs; validation remains inconclusive.
+- Next: positive-path evaluation-order tests for valid indexed Property calls, then broaden ByRef alias identity across reconstructed member/array/nested proxy cells. Obtain readable CI logs before claiming tests pass.
+- Current checklist: 1916/3059 (62.63%), task completion only.
+
+
+## Latest continuation — valid indexed Property execution paths (2026-12-08)
+
+- Added `TestIndexedPropertyValidGetLetAcceptsPositionalAndNamedArguments`: four cases cover explicit positional/named and With positional/named assignments and reads. The getter returns the supplied index, allowing the test to assert the expected value after a successful Let/Get sequence.
+- Test commit: `814718159645169b348f2a86db739b4637daf2b1`.
+- Exact-once and left-to-right expression evaluation are not yet asserted. Next add side-effecting index counters, then continue ByRef alias identity across independently reconstructed proxy cells.
+- No CI run was returned for this commit at update time; validation is pending.
+- Current task checklist: 1917/3060 (62.65%), task completion only, not compatibility.
+
+
+## Latest continuation — indexed Property argument evaluation order (2026-12-08)
+
+- Added `TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder`: a registered external dispatch object's `NextIndex` method records marker values. Indexed Property Put and Get each receive two effectful index expressions; the expected call trace is `[1,2,3,4]`, proving left-to-right single evaluation for this positional path if the test passes.
+- Test commit: `1fcec104fb574966bd469e0f6cd4bd4f1bb05027`.
+- Next: add named-argument, With-receiver, and Optional/defaulted-index variants. Then investigate any failures through readable CI logs and continue nested-proxy ByRef writeback.
+- Current task checklist: 0/0 (NaN%), task completion only, not VBA compatibility.
+
+- CI follow-up for evaluation-order test commit `1fcec104`: run #16528 failed both Go 1.23 jobs without readable steps/logs. Treat validation as inconclusive, not as confirmed source failure or success.
+- Latest checklist refresh: 1918/3061 (62.66%), task completion only.
+
+
+## Latest continuation — named and With indexed Property evaluation order (2026-12-08)
+
+- Expanded `TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder` with explicit/With receiver variants and named arguments whose source order is intentionally `column` then `row`, while the declared parameter order is `row` then `column`. This checks source expression evaluation order independently from final argument binding order.
+- Test commit: `56980e4c92c638171039948265904475b13f2220`.
+- No workflow run was returned for this commit at update time; do not claim validation passed. Next cover Optional/defaulted indexes and inspect any test failures with readable logs.
+- Latest checklist refresh: 1919/3062 (62.67%), task completion only.
+
+- CI follow-up for commit `56980e4c`: run #16534 failed both Go 1.23 jobs without readable steps/logs. Treat as inconclusive; do not infer a source failure or successful test execution.
+
+
+## Latest continuation — external indexed ByRef Resume Next failure paths (2026-12-08)
+
+- Extended `TestHostDefaultMemberForwardsExternalIndexedPropertyByRefWithoutReevaluation` with a second error-handler scenario for an external indexed Property Get failure. The test verifies that `On Error Resume Next` captures a non-zero `Err.Number`, continues to the following statement, and does not invoke Property Put after the failed Get.
+- Test commit: `bc713ede092cb6c3f488c1e92365331a9e1e14d8`.
+- Actions run #16562 is queued at handoff; no test result is available yet. The immediately preceding test commit's run #16561 failed both Linux and Windows jobs before exposing any steps/logs. Do not claim a pass or infer a source failure.
+- Next: inspect run #16562 once complete; then cover Optional/defaulted external indexed-property arguments and multi-level chained receiver semantics. Chained receiver probing must not evaluate a receiver twice or silently convert an assignable property into a value-only argument.
+- No local Go toolchain execution was available in this session.
+
+
+## Latest continuation — Optional/defaulted indexed Property arguments (2026-12-08)
+
+- Extended `TestIndexedPropertyArgumentExpressionsEvaluateOnceInSourceOrder` so the matching Property Get and Property Let signatures each include an Optional `layer` index with default value 5.
+- Existing explicit positional, named reversed-source-order, With positional, and With named cases now omit that optional index. The dispatch fixture asserts the default value is supplied to both Get and Put while the supplied index expressions retain their exact-once, left-to-right source order.
+- Test commit: `ca237ab534148fbfc41d7384897ffca4721c56bb`.
+- No test pass is claimed. Previous run #16562 failed both Linux and Windows jobs immediately with empty step arrays; retry was requested, but no readable test logs were exposed. The new commit's Actions result is pending at handoff.
+- Next: add omitted-middle-optional plus later named argument coverage, then continue nested receiver ByRef identity without duplicate evaluation.
+
+
+## Latest continuation — omitted middle Optional slot with later named argument (2026-12-08)
+
+- Added `TestRegisteredExternalOptionalMiddleArgumentMapsLaterNamedArgument` in `internal/interpreter/host_member_test.go`.
+- The regression invokes a registered external method as `obj.Probe(11, last:=33)` where the type-library signature is `first, middle Optional (default 17), last`. It asserts Automation receives signature-ordered slots, preserves the omitted middle slot as Missing with its declared default, and maps the later named argument to the third slot.
+- Test commit: `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
+- CI has not yet produced readable validation evidence for this commit. Do not claim the focused test or full suite passes until runner logs are available.
+- Next: use this argument-slot behavior in indexed Property Get/Let/Set cases and verify named argument source-order side effects are not reordered during evaluation.
+
+
+## CI runner investigation update (2026-12-08)
+
+- Actions runs #16571–#16574 all terminate both Linux and Windows jobs within roughly 1–2 seconds and expose empty `steps` arrays. The workflow definition itself has ordinary checkout, setup-go, gofmt, test, race/vet and diagnostic artifact steps; no source-level failure can be inferred from these runs.
+- Latest observed run #16574: `48064963226`, conclusion `failure`, no job steps. The new optional-middle regression is committed at `bfc853a09e912c2d38cd9ad53f20ed4f8dbc5fd1`.
+- Treat CI as an infrastructure/runner-startup blocker until GitHub exposes job logs. Do not claim code passed or failed on its merits. Next session should retry workflow_dispatch or inspect repository Actions availability/runner status before making further speculative source changes.
+
+
+## Latest continuation — indexed Property with omitted middle Optional index (2026-12-08)
+
+- Added `TestIndexedPropertyOptionalMiddleArgumentMapsLaterNamedIndex` in `internal/interpreter/host_member_test.go`.
+- The registered Automation property signature is `row, layer Optional (default 17), column` (and Property Put adds `rhs`). Property Get and Put calls supply `column:=...` before `row:=...`, omitting `layer`.
+- The regression asserts named index expressions execute exactly once in source order, while dispatch slots are emitted in type-library signature order; the omitted middle slot remains Missing and retains default 17; the Put RHS and Get result are preserved.
+- Commit: `36fc77de0b5050d8a94c425022da7a744b99be26`.
+- Validation is pending: Actions runner startup failures have not yet yielded test logs. No local Go test execution is claimed.
+- Next: cover indexed Property Set/PutRef with Optional index slots, then exercise nested receiver chains and ByRef alias identity.
+
+
+## Latest continuation — indexed PropertyPutRef slot preservation (2026-12-08)
+
+- Added `TestBuildExternalDispatchRequestPreservesIndexedPropertyPutRefOptionalMiddleSlot` in `internal/interpreter/external_dispatch_test.go`.
+- The test builds an external indexed PropertyPutRef signature `row, layer Optional (default 17), column, value` and verifies the middle omitted slot remains Missing with Optional/default metadata, the final object assignment is marked `IsPropertyValue`, the dispatch kind is PropertyPutRef, and object identity is preserved.
+- Commit: `705faa317e4d438daff4cd0021728acb9d24e9d9`.
+- This is a request-builder regression test; it does not claim a live Windows COM server invocation. CI remains inconclusive until the Actions runner exposes test logs.
+- Next: test the full interpreter-to-adapter Property Set path and nested receiver evaluation exactly once.
+
+
+## Latest continuation — imported indexed PropertyPutRef fixture (2026-12-08)
+
+- Added `TestOfficeDispatchFixtureImportsIndexedPropertyPutRefWithOptionalMiddleIndex` to `internal/interpreter/office_dispatch_fixture_test.go`.
+- Unlike the direct request-builder test, this test imports a Type Library descriptor first, then builds the runtime request from the imported member. It verifies declaring library/type/member/DISPID identity, PropertyPutRef kind, declaration-order slots, omitted middle Optional default 17, final property-value marker, and assigned object identity.
+- Commit: `5926c85ad4ef41089e99503b0c86a3690fea19f7`.
+- It remains a host-neutral import-to-request integration test, not a live COM invocation. Actions runner failures with zero steps still prevent a verified Go test result.
+
+
+## Latest continuation — interpreter-level indexed PropertyPutRef (2026-12-08)
+
+- Added `TestRegisteredExternalIndexedPropertySetPreservesOptionalMiddleAndNamedIndices` in `internal/interpreter/host_member_test.go`.
+- This executes VBA source `Set obj.Item(column:=40, row:=10) = child` against a registered external Type Library member, rather than directly constructing bound slots.
+- Assertions cover exactly one Dispatch request, PropertyPutRef invoke kind, declaration-order row/layer/column/value slots, Missing/default metadata for the omitted middle Optional parameter, COM property-value marker, and object identity.
+- Commit: `08278855ea7d3873e1c79744d1cabb6ca2ccc652`.
+- Test execution remains unverified because GitHub Actions jobs are failing before any steps are created; no local Go test result is available in this session.
+
+
+## Latest continuation — nested receiver exactly-once regression (2026-12-08)
+
+- Added `TestRegisteredExternalPropertySetEvaluatesNestedReceiverGettersExactlyOnce` to `internal/interpreter/host_member_test.go`.
+- Executes `Set root.Child.Child.Item = child` through the interpreter and verifies each nested Host getter is called exactly once, exactly one external PropertyPutRef dispatch occurs, the final slot is marked as the property value, and object identity is retained.
+- Commit: `931341cd7999ca3ae1c1a4b7d3df4c4c3899cec9`.
+- Test execution is not yet verified; the current Actions jobs still fail before creating any steps.
+
+
+## Latest continuation — lease-fenced commit decision recovery (2026-12-08)
+
+- Added `RecoverCommitDecisionWithLease` in `host_argument_transaction_recovery_coordinator_lease.go` while preserving the existing recovery API.
+- Recovery now returns immediately for already-Committed operations without consuming a new lease epoch. Otherwise it acquires the operation-scoped cross-process lease, requires a positive epoch and a fenced registry, publishes the epoch before Host publication, and routes every state transition through exact-epoch `CompareAndTransitionWithFencingEpoch`.
+- The lease is held through durable state resolution and released on success, stale-epoch rejection, and publisher failure. The Host publisher still must be idempotent by stable OperationID; adapters exposed to non-cooperating writers must enforce fencing at the Host boundary too.
+- Added `host_argument_transaction_recovery_coordinator_lease_test.go` covering successful epoch publication before publisher invocation, terminal retry without epoch increment, stale lease rejection before publication, publisher failure retaining Unknown/CommitDecisionRecorded, and lease cleanup.
+- Commits: implementation `a57be71f44db1de7395d5a98ae7251e093492d71`; tests `f512abb7fed6019e9efd8ed65805f83a9de3a325`; devlog `d37bd2b0a1cb752efad7d8dcbb06db8113ee2d84`; status/plan/README updates `76fefce6960d4889f5d425921dff1b47b00b4b6a`, `9660bdcd31fb557d919da17578da4084e16a694e`, `1bd943f6869fff63b59bb74b2b82be4f2b129725`.
+- Actions run for the latest docs commit: `48082966842`; both Go 1.23 Linux and Windows jobs failed before runner allocation (`runner_id=0`, empty `steps`). No Go formatting or test pass is claimed.
+- Next: extend lease-fenced recovery tests to two independently opened WAL registry handles and exercise owner handoff (epoch 1 vs epoch 2) under a blocked publisher; then review stale-owner Host-boundary enforcement and the WAL recovery audit contract.
+
+
+## Latest continuation — cross-handle recovery owner handoff and stale-worker fencing (2026-12-08)
+
+- Added `host_argument_transaction_recovery_coordinator_lease_wal_test.go`, test `TestRecoveryCoordinatorLeaseFencesDelayedOwnerAcrossWALHandles`.
+- The test opens two independent WAL registry handles and two lease-store handles over shared paths. Owner 1 acquires epoch 1 and blocks inside Host publication; the test simulates external stale-marker reclamation; owner 2 acquires epoch 2, publishes and commits through the second WAL handle; owner 1 is resumed and its epoch-1 state transition must be rejected.
+- Assertions require the final WAL state/result and lease high-water counter to remain at epoch 2. This deliberately models premature supervisor reclamation as an adversarial fencing test, not a recommendation to reclaim a lease while its owner may still be alive. External Host writers outside this protocol still require Host-boundary fencing.
+- Test commit: `7af53d561601a22e2d89f638559d5e281f7a744b`; devlog `1eb921ca190f88562a121d12f3ee5736daec47c6`; status/plan/README updates `01038737c576c27351bace5f2af5dbbfffdf7896`, `fd4d3c79ac185973936e352d64e97bcfd351f1ea`, `8c50bd69950a88e21acc112a086e0885e005b435`.
+- Go formatting and test execution remain unverified; do not claim test success until Actions allocates a runner and executes the jobs.
+- Next: audit Host adapter fencing-token enforcement and the interaction between recovery lease epochs, mutation receipts, and registry epochs; add an integration test that proves a stale token is rejected at the Host boundary, not only at the registry.
+
+
+## Latest safety correction — Host-boundary fencing for commit recovery (2026-12-08)
+
+- Review found that registry fencing alone cannot prevent a stale publisher from performing an external Host write before its later registry transition is rejected. The lease-aware API was tightened rather than leaving this as a prose-only caveat.
+- Added `HostArgumentTransactionFencedRecoveryPublishFunc` to pass the ownership token and fencing epoch into the Host callback. `RecoverCommitDecisionWithLease` now requires active lease validation and durable high-water lookup, checks both before Host publication, publishes the epoch to the fenced registry, and keeps exact-epoch state transitions.
+- The Host callback must atomically enforce token/epoch at the actual Host mutation boundary and remain idempotent by OperationID. Preflight validation is not sufficient because ownership may change before the Host write.
+- Updated `host_argument_transaction_recovery_coordinator_lease_test.go` for the fenced callback contract. Updated the cross-handle handoff test so the delayed epoch-1 Host write checks its now-invalid token and is rejected after epoch 2 is active.
+- Commits: implementation `d931ac201b7372a1dee0ce765f41c5d450d823ce`; API test updates `44289d29462ede762ec54bf56ffe19e0705123b9`; Host-boundary handoff test `1d53233da1c2bf7aef315a3e174123e220bb7455`; updated original devlog `12f001c32892dd8096d2beb1db6805fb873a9034`; new safety devlog `37bfc9aea8649fe48bca416a645e1ab9bb1d178b`; status/plan/README `86cbdb9c245b814d2e7e6d3f1ad160ee0d7c87d1`, `3c4f2a0dc0eb35bf879afc51a4a53c4411656b54`, `85a172b60c5dfbc5a50fd7970611155293905d43`.
+- The previous owner-handoff CI run failed before runner allocation (runner_id 0, empty steps). Re-run the focused tests once Actions can allocate a runner; no test pass is claimed.
+- Next: review the actual Host adapter implementations and introduce a reusable fenced recovery adapter contract/test fixture so individual Host integrations cannot accidentally ignore the token/epoch arguments.
+
+
+### Follow-up implementation and test hardening
+
+- The fenced recovery callback was changed from a plain publisher function to the explicit HostArgumentTransactionFencedRecoveryPublishFunc contract; it receives (context, request, ownershipToken, fencingEpoch).
+- RecoverCommitDecisionWithLease now requires both HostArgumentTransactionMutationRecoveryLeaseValidator and HostArgumentTransactionMutationFencingEpochHighWaterMark, validates the active token and exact lease-store epoch before publication, and still uses the exact-epoch registry adapter for the durable transition.
+- Success test now validates the active lease at the Host callback boundary. The WAL owner-handoff test has the delayed epoch-1 callback attempt active-lease validation after epoch 2 is active and asserts the Host write is rejected. The callback reports through a channel rather than calling t.Fatalf from the worker goroutine.
+- Follow-up commits: fenced API d931ac201b7372a1dee0ce765f41c5d450d823ce; callback tests 44289d29462ede762ec54bf56ffe19e0705123b9; handoff Host-boundary test 1d53233da1c2bf7aef315a3e174123e220bb7455; active-lease assertion c151f90a9a13aa5cb15398c5d0009cabfe406eaf; goroutine-safe stale-write assertion 7f0d465acb4e5f438f7121e70772d69dc78ef01e.
+- Latest Actions run 48084350998 again failed both Linux and Windows jobs before runner allocation (runner_id=0, empty steps); no source-level test result is available.
+
+- Final handoff assertion correction: because owner 2 releases its marker before owner 1 resumes, the old lease Release is idempotent on a missing marker; the test now expects owner 1 to converge successfully on owner 2's durable Committed result while separately asserting its Host write was rejected. Test commit: 4eeae8701aecafb45d7258d071ba6b85d91a12d1.
+
+- Stronger race-test revision: owner 1 is now resumed while owner 2 is still blocked in its Host callback and holds the active epoch-2 marker. The test verifies epoch-1 token rejection while epoch 2 is live, confirms owner 1 cannot remove/replace the successor marker, then allows owner 2 to commit. Commits: race revision 0b8d44f024345dfbdc5156f9c9e3f8fbdb4a19de; import fix ce6bb348123b4dcdb36f49987e255a8088de2013; devlog 3a5f9d74bb212966b19a5f58c8ad54ed86987347.
+
+
+## Latest continuation — narrow the fenced Host mutation interface (2026-12-08)
+
+- Review of the batch mutation path found that HostArgumentTransactionFencedMutationAdapter embedded the legacy HostArgumentTransactionMutationAdapter, forcing lease-backed Host integrations to expose both a fenced ApplyMutationWithFencingEpoch entry point and an unfenced ApplyMutation entry point.
+- Narrowed the fenced interface to authoritative ObserveMutation plus ApplyMutationWithFencingEpoch. The lease-bound wrapper continues to satisfy the legacy reconciliation interface internally but always delegates writes through the captured epoch.
+- Added host_argument_transaction_fenced_mutation_adapter_test.go: stale epoch must be rejected before the mutation implementation is reached; same-epoch retry must converge without a second effective Host application. Includes a compile-time interface assertion.
+- Commits: interface refactor 7f8accffd90b0889d9a9d84be211f77afa7e5367; test 3910c5e7fb1216eb6b5108b41234c5b182523ae; structural comparison fix 23b454c2fa983724b9fc13f9f4437eb04734e399; devlog ec8effda0876a78a7cea2ccedbcb687542be871c; status/plan/README aa7974f43914d4b44755df5e6a5e841db7fcd093, f915cb6f69ae5cf2658ccf62fc3170947aa01c99, d5e32448053c5d9f0d5a62e502771555b9c8e4bf.
+- Important: the fixture verifies contract behavior but is not a concrete Office/Host implementation. Actual adapters must atomically compare/update their accepted epoch and apply the mutation within the same Host transaction.
+- Next: add a lease-backed coordinator race test where an epoch-1 mutation request is delayed until epoch 2 is accepted by the Host adapter, then prove it is rejected without changing Host state or publishing a receipt. Also audit receipt-store epoch guards under this race.
+- Go formatting and tests remain unverified; Actions runner allocation failures continue to block execution.
+
+- Latest Actions run 48085720883 (head 123d0a0ea1c2bdfa9acb353cff7875580d679dab) failed both Go 1.23 Linux and Windows jobs before runner allocation: runner_id=0 and steps=[]. This is infrastructure-level failure, not a source test result; no tests are claimed passing.
+
+
+## Latest continuation — mutation and receipt handoff fencing (2026-12-08)
+
+- Added two regressions to host_argument_transaction_fenced_mutation_adapter_test.go: TestLeaseBoundAdapterRejectsDelayedEpochAfterSuccessorAccepted (epoch-1 adapter rejected after Host accepts epoch 2, no state/effect change) and TestEpochGuardedReceiptStoreRejectsDelayedOwnerAfterHandoff (epoch-1 receipt save started after epoch-2 acquisition is rejected, no journal receipt appears, successor lease remains valid).
+- Retained the stale-epoch-before-apply and same-epoch idempotency tests. Corrected the import block after reviewing the committed source.
+- Commits: tests 566e90f1b867ff87815c468a873d46a50e94f17c; import correction e7f4217466709353315aa9994cfa073de78d51f4; devlog 5dc762e808fd35a9e8a2062ede8e6f22fd95f56b; status/plan/README updates d1f251ce92a2adaf45eb17e57062a2be73e6a328, a6a13c37be07cdfe8a0dd4a966b5bfcae7cda9ff, d48d2117fb05404574efabbf2072675af67676e5.
+- Critical limitation: receipt guard performs lease/high-water preflight before receipt journal Save. The new regression tests stale Save after epoch-2 acquisition; they do not close the TOCTOU race if lease ownership changes between preflight and receipt publication. Receipt publication is not yet linearizable with lease acquisition. Host mutation itself must still be fenced atomically by the Host adapter.
+- Next: investigate an operation-scoped serialization primitive shared by lease ownership changes and receipt publication, or formally keep receipts as non-authoritative progress metadata and ensure every recovery path can safely reconcile stale receipts against authoritative Host state. Add crash/reopen tests around that decision.
+- Go formatting/tests remain unverified; no CI pass is claimed.
+
+- Actions run 48086435804 for the README update failed both Windows native Automation and Go 1.23 test jobs before runner allocation (runner_id=0, steps=[]). This is not evidence of a source compilation or test failure; source validation remains pending.
+
+
+## Latest continuation — receipt handoff race convergence (2026-12-08)
+
+- Added TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt in host_argument_transaction_fenced_mutation_adapter_test.go.
+- The test injects owner transfer after Worker 1 lease validation but during the high-water read. It demonstrates the non-atomic gap: the old owner may still publish an Epoch-1 Applying receipt. Worker 2 then upgrades it to Epoch 2, freshly observes Host state, performs the mutation through its Epoch-2 fenced adapter, and persists Applied at Epoch 2.
+- Verified in test assertions: successor epoch 2, Host ExpectedAfter, durable Applied receipt at epoch 2. This is a convergence property, not a claim of cross-store linearizability.
+- Test commit: 8d570316d30d790a14ab637ca286510f962f874b; full recovery extension: 821111e66f69e7c3921d3fd38496a5d25314d5de; devlog: 5ebae72737992a8ea76b40c6602ac8674bb0462c; status/plan/README: a389bf54afff3825dbdc1eb11f436bb7f2ab1d3d, 12b5b7ac7ae3f2e3530dad470086cfe5f2b28b74, 8adf1b0ba94456614de8c28420ef0aaaf690a590.
+- Important: receipt metadata can briefly carry an old epoch across handoff; the successor upgrades Applying and re-observes Host before deciding whether to apply. Host mutation atomic fencing remains mandatory.
+- Next: inspect all paths that treat Applied/Conflict receipts as terminal, ensuring stale metadata cannot bypass authoritative Host state or operation fencing; add crash/reopen tests for WAL + manifest + receipt reconstruction.
+- Formatting and Go tests are still unverified; do not claim test pass until a runner executes.
+
+- Latest Actions run 48087231931 for the handoff update failed both Windows native Automation and Go 1.23 test jobs before runner allocation (runner_id=0, steps=[]). This is infrastructure failure evidence only; source tests have not been executed.
+
+
+## Latest continuation — Host-effect recovery after receipt journal reopen (2026-12-08)
+
+- Added TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect in host_argument_transaction_fenced_mutation_adapter_test.go.
+- Simulates Worker 1 persisting Epoch-1 Applying, applying the fenced Host effect, and losing the process before Applied receipt publication. The file-backed receipt journal is reopened; Worker 2 acquires a higher epoch, upgrades the receipt, observes Host ExpectedAfter, and completes Applied without replay.
+- Assertions: successor epoch greater than epoch 1; final durable receipt Applied at successor epoch; Host state ExpectedAfter; exactly one effective Host mutation and one apply attempt.
+- Test commit: 4b2f20075ba69c1c91c0b8600dd01fb97fbb76c4; devlog: fa971eef6c059b90f786603b4d542ac79a85f069; status/plan/README: 109a2cd5cedd372c642ae72758187e5d8915dae1, 2549458e75cfc8eaa02d1a4734d264b37e578201, d980a703cc329f1bf134c6ca6dc23e328aef259b.
+- This specifically covers the crash window after Host effect and before terminal receipt. Earlier crash windows and combined WAL+manifest+receipt reconstruction remain open.
+- Go formatting and tests remain unverified; wait for runner execution.
+
+- Actions run 48087873102 for the latest test change was queued but then both Go 1.23 and Windows native Automation jobs failed before runner allocation (runner_id=0, steps=[]). No source-level test execution occurred.
+
+
+## Latest continuation — pre-effect recovery and terminal Conflict (2026-12-08)
+
+- Added `TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted`: Worker 1 persists Applying and stops before Host adapter invocation; after receipt journal reopen, successor obtains higher epoch, observes ExpectedBefore, applies exactly once, and persists Applied.
+- Added `TestTerminalConflictReceiptIsNotSilentlyReopenedBySuccessor`: a successor epoch cannot clear or rewrite terminal Conflict and performs no Host mutation.
+- Clarified `ReconcileHostArgumentTransactionMutation`: Applied is successful terminal evidence; Conflict is fail-closed terminal evidence requiring explicit operator/domain repair. A new lease is not permission to erase it.
+- Test commits: `6f1c44d4f0737f7412020622cc2e3f93f98b0460`, `10cf0f558d46d180da2defae7013f04bff653aa6`; executor semantics commit `caa790e48453d620af833bdcf8a3b1250c5c9ed7`.
+- Devlog `docs/DEVLOG_2026-12-08_PRE_EFFECT_RECOVERY_AND_TERMINAL_CONFLICT.md`; status/plan/README commits `f45b56a550b2d99cdf3c731f76df1275ae23f510`, `0754d33aa2439dff7fe1f5bd905b3afab483fd90`, `31bb0a5c32b7b280587f9237b60315f0a997eaf9`.
+- Combined WAL + manifest + receipt reconstruction after reopen remains the next major test target. Existing unknown-outcome test is retained; no claim of cross-store atomicity.
+
+- Latest Actions run `48088519740` failed both jobs before runner allocation (`runner_id=0`, `steps=[]`); no source test execution was performed.
+
+
+## P10-3 continuation — indexed Property Optional default-expression regressions (2026-12-08)
+
+- Added `internal/interpreter/indexed_property_default_expression_test.go` to exercise the existing structural comparison used by indexed Property Get/Let/Set accessor validation.
+- Coverage includes case-insensitive identifiers, equal/different literals, binary operators and operands, precedence/tree shape, named-call argument names/order/values, and rejection of a setter whose Optional index default differs structurally from the getter.
+- The production helper `defaultExpressionEquivalent` was already implemented in `internal/interpreter/lvalue.go`; this batch adds focused regression coverage rather than duplicating its implementation.
+- Devlog: `docs/DEVLOG_2026-12-08_INDEXED_PROPERTY_DEFAULT_EXPRESSION_TESTS.md`.
+- Commits: test `8f3d22a65ad5e2f0be4c846806137e589021a151`; devlog `59d81d96a9affef1fb8bee4d9499b3350dd49002`.
+- Validation remains pending an allocated Go runner with readable job steps/logs. Do not claim gofmt, focused/full tests, race, or vet passed until they execute.
+
+
+## P10-3 continuation — class indexed Property Set ByRef write-through (2026-12-08)
+
+- Added `TestHostDefaultMemberInvocationForwardsClassIndexedPropertySetByRefReference` in `internal/interpreter/host_member_test.go`.
+- The regression passes an indexed class Property Get/Set target to a Host default member ByRef parameter. The Host writes a replacement object reference through the captured argument reference; the test verifies the class Property Set accessor updates the original indexed property and preserves object identity.
+- Commit: `36e8ecaaacb5a953c6f841163dd46f88609fe4f6`.
+- No workflow run was returned for this commit at handoff time. Validation is pending; do not claim the test passed until it executes on a functioning Go runner.
+
+
+## CI refresh — P10-3 default-expression and Property Set ByRef regressions (2026-12-08)
+
+- Actions run #16834 (ID `48089225568`) for the default-expression test commit and run #16837 (ID `48089345400`) for the Property Set ByRef test commit both failed on Go 1.23 Linux/Windows jobs before exposing any steps or logs.
+- Actions run #16838 (ID `48089376061`) for the handoff update also completed with both jobs failed and empty step arrays. The Linux job returned `steps=[]`; the Windows job exposed no steps. No source-level failure can be diagnosed from these results.
+- No Go compilation, focused/full test, gofmt, race, vet, or native Windows Automation pass is established. The next action is to obtain an allocated runner with readable logs and execute the focused tests before expanding this path further.
+
+
+## P10-3 continuation — aliased indexed class-property ByRef identity (2026-12-08)
+
+- Added `TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferences` in `internal/interpreter/host_member_test.go`.
+- Passes the same indexed class Property Get/Let target twice to a Host default member. Asserts both references expose the same non-empty `ArgumentReferenceIdentity`, and sequential Host writes observe each other's updates rather than stale copied values.
+- Devlog: `docs/DEVLOG_2026-12-08_ALIASED_INDEXED_PROPERTY_BYREF.md`.
+- Test commit: `7d43070e311aa852aff6e37353074c05c2b69d05`; devlog commit: `87bd482ff05dde78a3fb71db2f766259754f7e2e`.
+- Validation is pending; do not claim test success until a Go runner executes the focused and broader suites.
+
+
+## CI refresh — aliased indexed Property ByRef regression (2026-12-08)
+
+- Actions run #16841 (ID `48089662962`) for test commit `7d43070e311aa852aff6e37353074c05c2b69d05` completed with both Go 1.23 and Windows native Automation jobs failed.
+- GitHub returned no step summaries (`steps=null`) and downloading both job logs returned BlobNotFound/404. This is insufficient to diagnose a source failure or establish that tests ran.
+- No gofmt, compilation, focused/full tests, race, vet, or Windows Automation pass is established. The next batch should prioritize obtaining an executable local/remote validation path rather than layering more unexecuted regressions.
+
+
+- Follow-up formatting-only correction to the new fixture: commit `85c1c4924557d11da492d93136a770637193faea`. This does not replace a full gofmt run.
+
+
+## CI refresh — fixture formatting follow-up (2026-12-08)
+
+- Actions run #16845 (ID `48089859846`) for formatting-only commit `85c1c4924557d11da492d93136a770637193faea` also failed both Go 1.23 and Windows native Automation jobs with no step summaries. This continues the runner/log availability problem; it provides no source-level diagnosis.
+
+
+## P10-3 continuation — indexed Property ByRef identity boundaries (2026-12-08)
+
+- Extended `TestHostDefaultMemberInvocationPreservesAliasedClassIndexedPropertyReferences` to pass two aliases of `source.Item(2)` and one distinct `source.Item(3)` to a Host default member.
+- Asserts same-slot references share a non-empty identity, while a different index on the same receiver/property has a distinct non-empty identity. Sequential writes continue through Property Let.
+- Devlog: `docs/DEVLOG_2026-12-08_INDEXED_PROPERTY_IDENTITY_BOUNDARIES.md`.
+- Test commit: `6b4a82b570cb5d86cd7ddff76d00a146ef89960b`; devlog commit: `0baae1f248e6d4f62d14aa50453a2a9b1b3767da`.
+- Validation pending; do not claim compilation or test success until a runner executes the focused test.
+
+
+## CI refresh — indexed Property ByRef identity boundaries (2026-12-08)
+
+- Actions run #16849 (ID `48090278045`) for test commit `6b4a82b570cb5d86cd7ddff76d00a146ef89960b` completed with both Go 1.23 and Windows native Automation jobs failed.
+- Both jobs again returned `steps=null` and no downloadable job log URL. This does not establish that the Go test command ran or that the new assertions failed.
+- Local clone/test execution was also unavailable in this environment because outbound DNS resolution for github.com failed. Validation remains explicitly pending.
+
+
+## P10-3 continuation — complete indexed Property accessor type-shape validation (2026-12-08)
+
+- Production change in `internal/interpreter/lvalue.go`: indexed Property Get/Let/Set signature validation now compares complete TypeReference structure (qualified project/module identity, Object/Variant flags, fixed-length expressions) instead of only short type names.
+- Corresponding array index parameters now compare each lower/upper dimension expression, not only dimension counts. Get return type and Let/Set trailing value parameter use the same full type comparison.
+- Regression tests in `internal/interpreter/indexed_property_default_expression_test.go` cover qualified type mismatches, fixed-length/object distinctions, and array-bound mismatches.
+- Runtime commit: `a06803d55834f72a3f5e2fdb9b8fd3c668120ce1`; test commits: `fb1901b0de5e9947fcfdfc33fa0ccf5182fe2a74`, `37d78281ce70445f263fcdf4f57ef0da26c1f9f3`; devlog commit: `c5a1076826828c5beeff7ba2d7ac3b4aff5b6c9b`.
+- Validation is pending. No compilation, gofmt, focused/full test, race, or vet pass is established.
+
+
+## CI refresh — complete indexed Property type-shape validation (2026-12-08)
+
+- Actions run #16853 (ID `48090725674`) for runtime commit `a06803d55834f72a3f5e2fdb9b8fd3c668120ce1` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs again returned `steps=null` and `logs_url=null`. No test execution or source-level failure can be established from this run.
+
+
+## P10-3 continuation — qualified type identity consistency (2026-12-08)
+
+- Found a second type comparator in `class_runtime.go`: `sameTypeReference` was weaker than the newly strengthened indexed-property comparator and ignored module qualification and project alias paths.
+- Updated it to compare `ModuleName` and ordered `ProjectAliases` case-insensitively in addition to name, Object/Variant markers, and fixed-length expression. This makes class/interface signature checks respect the same qualified type identity boundary.
+- Added `TestRuntimeTypeReferenceComparisonIncludesQualifiedIdentity` for case-insensitive equality and mismatched alias/module/path rejection.
+- Runtime commit: `daf78c459268bcb4f64037ea55bd34ce0dc12958`; test commit: `c1971bc53b4146721cbc1d7b94c8c573f8762c12`; devlog commit: `e9df3d5d2f57801fe93ede2f2fdc05bc498aff36`.
+- Validation remains pending; no test or build success is claimed.
+
+
+## CI refresh — qualified type identity consistency (2026-12-08)
+
+- Actions run #16859 (ID `48091216005`) for runtime commit `daf78c459268bcb4f64037ea55bd34ce0dc12958` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs again returned `steps=null` and `logs_url=null`; there is no evidence that the test command started. Validation remains pending.
+
+
+## P10-4 continuation — analysis-aware qualified type resolution (2026-12-08)
+
+- Added `ProjectAnalysis.ResolveTypeReference`. Qualified references (`ProjectAliases` and/or `ModuleName`) route through the loaded project-reference graph; unqualified references retain existing `ProjectScopes` resolution behavior.
+- This prevents a qualified reference from being silently collapsed to a short name and rebound to a same-named local declaration.
+- Added a regression test with consumer-private `Point` and referenced public `LibAlias.Point`, asserting distinct project identities and correct qualified resolution.
+- Runtime/semantic code commit: `107d35d72e9ddb7ad955cdb260068680cf9c555a`; test commit: `b88f2971cb1fb951d5350db34b7cf8c5d0a5edb0`; devlog commit: `3f87e56d95168b1bb48ebfd1c2ffb2a2df99b65c`.
+- Validation not yet run; do not infer build or test success.
+
+
+## CI refresh — qualified semantic type resolution (2026-12-08)
+
+- Actions run #16864 (ID `48091736599`) for implementation commit `107d35d72e9ddb7ad955cdb260068680cf9c555a` failed both Windows native Automation and Go 1.23 jobs.
+- Both jobs again expose `steps=null` and `logs_url=null`; no diagnostic output is available and it is not possible to determine whether tests started. Validation remains pending.
+
+
+## P10-5 continuation — qualified declaration metadata binding (2026-12-08)
+
+- Followed the new analysis-aware resolver into declaration binding and found a remaining identity-loss path: `ProjectScopes.bindDeclaredTypes` resolved qualified references by short name before project references were available.
+- Added `bindDeclaredTypesWithReferences`. Scope-only binding now leaves explicitly project-qualified references unbound; integrated analysis rebinds them through `ProjectReferenceResolver.ResolveQualifiedTypeReference`.
+- Binding clears stale metadata before resolution, preventing an incorrect short-name result from surviving a failed qualified lookup.
+- Extended the same-name collision regression test to include `RemotePoint As LibAlias.Point` and assert the bound symbol's `DeclaredType` points to the referenced project's `API.Point`.
+- Commits: scope behavior `042f0e09c233c249277aea6c3f4bccaa1efa6028`; analysis integration `64c7753fbf040f870dc1bb4d02addca512441a62`; regression `33ccc2033e6e15914d0c416c50966e3b03448f75`; devlog `b32de959539a51ddaa2f85c1acfe5e409d535354`.
+- Validation not yet run; no test/build success is claimed.
+
+
+## CI refresh — qualified declaration binding (2026-12-08)
+
+- Actions run #16869 (ID `48092184146`) for scope-binding commit `042f0e09c233c249277aea6c3f4bccaa1efa6028` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs expose `steps=null` and `logs_url=null`; there is no diagnostic output and no evidence that test execution began. Validation remains pending.
+
+
+## P10-6 continuation — qualified project array element validation (2026-12-08)
+
+- Found that `diagnoseArrayDeclarator` still handed qualified element references to the consumer-local `ProjectScopes.ResolveArrayTypeDescriptor`, causing valid imported array element types to fail structural validation.
+- Qualified array element types are now resolved via `ProjectReferenceResolver`; array rank/bounds are independently validated with a shallow declaration copy whose element type is omitted. This avoids short-name fallback and keeps invalid-reference reporting in the existing type diagnostic path.
+- Extended the same-name collision test with a dynamic array `RemotePoints() As LibAlias.Point`.
+- Commits: production `10c3479dd0c4acd8b609fc745af919a94734412e`; regression `b96775b2147c9c53e5715743c2688f1ebe08f439`; devlog `7df277bf298c5fcc33ae676179527f6381bb46c4`.
+- Validation has not been executed locally; no test/build success is claimed.
+
+
+## CI refresh — qualified project array validation (2026-12-08)
+
+- Actions run #16875 (ID `48092648643`) for production commit `10c3479dd0c4acd8b609fc745af919a94734412e` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs returned `steps=null` and `logs_url=null`; there is no diagnostic output to establish whether tests started or why the jobs failed.
+- Validation remains unconfirmed; do not treat this as a source-code test failure or a passing test run.
+
+
+## P10-7 continuation — qualified UDT field identity (2026-12-08)
+
+- Fixed the next identity-loss boundary in UDT registration: field descriptors previously resolved all fields through local scopes, even when the AST carried explicit project aliases.
+- UDT descriptor building now chooses the resolver belonging to the project that owns the declaration. This matters for imported UDTs whose own aliases differ from the consumer's aliases.
+- Qualified scalar and array fields resolve their actual element type through the project reference graph. Array rank/bounds are validated separately, then the qualified element identity is attached to the descriptor.
+- Reference graph finalization now calls `bindDeclaredTypesWithReferences(resolver)` for each owning project.
+- UDT dependency graph edges now resolve explicit qualified field references through the owning project's resolver; array storage classification does not use the qualified short name.
+- Added regression coverage for consumer scalar/array fields, correct dependency edges, and an imported UDT whose field refers to a second project through its own alias namespace.
+- Commits: `73ceed8`, `a68452d`, `6dc348c`, `06033e3`, `3551f60`; devlog `d666e7a393334d833fefdb171dd0f44e1c9f425f`.
+- Validation not run locally; no build/test success is claimed.
+
+
+## CI refresh — qualified UDT field identity (2026-12-08)
+
+- Actions run #16880 (ID `48093094704`) for production commit `73ceed8aef620be9a8fef979004629bb81f6e2fe` failed both Go 1.23 and Windows native Automation jobs.
+- Both jobs again returned `steps=null` and `logs_url=null`; there is no diagnostic output and no confirmation that compilation or tests started.
+- Do not infer a source-level failure or claim validation passed. Local validation remains unavailable.
+
+
+## P10-8 continuation — Enum identity and unresolved UDT array safety (2026-12-08)
+
+- Added a regression proving explicit `LibAlias.API.Mode` resolves to the referenced Public Enum even when the consumer declares a same-named Private Enum; unqualified `Mode` continues to resolve locally.
+- The test verifies the imported Enum's canonical project/module/name identity and the TypeRegistry symbol's owner identity.
+- Found and fixed a separate UDT-array metadata bug: after a qualified element lookup failed, successful rank/bounds validation incorrectly set `TypeResolved=true` and effectively replaced the unresolved type with Variant. Shape validation and type resolution are now independent; unresolved element metadata remains unresolved while the array shape/storage kind is retained.
+- Added a negative test for an unknown project alias on a dynamic UDT array.
+- Commits: `6a0d7d2`, `8957870`, `a831cb0`; devlog `9f93e3cb8922000c4f1531b4873e35e1e4e5c9a2`.
+- No local Go toolchain validation was performed; do not claim formatting, compilation, or tests passed.
+
+
+## CI refresh — unresolved UDT array element fix (2026-12-08)
+
+- Actions run #16889 (ID `48093761426`) for production commit `8957870dc3f824245dc087c22a9de9b413094979` completed with failure in both Go 1.23 and Windows native Automation jobs.
+- Both job records expose `steps=null` and `logs_url=null`; no diagnostic output is available and it is not possible to establish whether compilation/tests began.
+- This is not evidence of a source-level regression. Local validation is unavailable; validation remains unresolved.
+
+
+## P10-8 follow-up — qualified UDT array identity assertion (2026-12-08)
+
+- Strengthened the positive imported UDT array regression to verify both the field type and `Array.Element` retain the exact canonical `Library.API.Point` identity, and that the field is consistently classified as a dynamic array.
+- Commit: `b74a29f6c20a9e0696b766dc990b99f58df93190`; devlog: `docs/DEVLOG_2026-12-08_QUALIFIED_UDT_ARRAY_IDENTITY.md`.
+- Validation remains unconfirmed. The latest Actions metadata has no usable steps/logs, and no local Go toolchain run was performed.
+- Next: obtain a functioning runner before expanding this semantic path; then resume P10-3 reference-aware default-member ByRef capture and P10 recovery combined WAL/manifest/receipt reconstruction.
+
+
+## P10-3 continuation — nested receiver default-member ByRef capture (2026-12-08)
+
+- Runtime now captures nested indexed member arguments (for example `root.Child.Item(2)`) as ByRef l-values using the existing resolver exactly once.
+- Regression expands the aliased class indexed-property default-member test to a counting nested Host receiver; checks same-slot alias identity, different-index separation, Property Let writes, and one nested getter evaluation per explicit occurrence.
+- Commits: runtime `3eb0826246f14e79b38f8f200fa875934d8de228`; test `80f7ff6113f36f2dc43c6b1bf6bc4db238e0f0ae`; devlog `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF.md`.
+- Actions run #16899 failed; validation is not established. Obtain readable runner logs before treating as a source failure or claiming success.
+- Next: failure-path/cleanup coverage for captured nested references; then UDT array element references and combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — nested default-member ByRef getter failure (2026-12-08)
+
+- Added failure-path regression for `obj(root.Child.Missing.Item(2))`: the nested getter error propagates, receiver-prefix getters are each evaluated once, and the Host default member is not invoked.
+- Commit: `8fea0792d6fa2c32e70fb8edd0077c6335e9d3fa`; devlog `docs/DEVLOG_2026-12-08_NESTED_DEFAULT_MEMBER_BYREF_FAILURE.md`.
+- No workflow run was visible immediately after the commit lookup; no local toolchain validation. Do not claim formatting/build/test/race/vet/Windows suite passed.
+- Next: verify Actions and add reference/snapshot cleanup coverage on dispatch failure; then UDT field and array-element ByRef capture; then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — default-member ByRef UDT storage (2026-12-08)
+
+- Added regression for forwarding `record.Count` and repeated `record.Items(0)` through a Host default-member call. It checks live references, duplicate array-element identity, scalar UDT writeback, and aliased UDT array-field element writeback.
+- Commit: `c6ed90a52143029503cad10a904013d46b145e2f`; devlog `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_UDT_STORAGE.md`.
+- No workflow run was visible immediately after commit lookup; no local Go toolchain validation. Do not claim formatting/build/tests passed.
+- Next: cover multi-level nested UDT parent writeback (e.g. `invoice.Item.Values(0)`), Host invocation failure cleanup after captured references, then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — multi-level nested UDT array ByRef (2026-12-08)
+
+- Added regression forwarding duplicate `invoice.Item.Values(0)` references through Host default-member invocation. It checks stable alias identity and writeback through Invoice -> LineItem -> array element.
+- Commit: `7c8277f4f21ac1be18dd2a60d83dc3a850a257ec`; devlog `docs/DEVLOG_2026-12-08_MULTILEVEL_UDT_DEFAULT_MEMBER_BYREF.md`.
+- Previous commit `c6ed90a` Actions run #16907 failed with `steps=null` / `logs_url=null`; no local toolchain validation. Check new commit workflow metadata before next step.
+- Next: Host invocation failure after captured UDT references (error propagation/cleanup), then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — Host dispatch failure unwind for UDT ByRef (2026-12-08)
+
+- Added `TestHostDefaultMemberUDTByRefDispatchFailureAllowsContextReuse`: Host receives references to `record.Count` and `record.Items(0)`, returns a sentinel error without writes, and the same EvaluationContext is then reused successfully. Assertions cover original error propagation, unchanged assignment target after failure, and successful retry/writeback.
+- Commits: test `8a3d2f30007bffb01f61eb073f59792760ba0276`; comment cleanup `19b27a3195106514407ae07f6759c8fbefb02671`; devlog `docs/DEVLOG_2026-12-08_DEFAULT_MEMBER_BYREF_DISPATCH_FAILURE.md`.
+- Actions run #16916 failed both Go 1.23 jobs with no steps/logs exposed. Local clone/test was blocked by DNS/network unavailability. Do not claim formatting/build/tests passed.
+- Scope: verifies unwind/context reuse; does not yet establish post-close revocation semantics for references deliberately retained by a Host adapter.
+- Next: clarify and test retained-reference lifetime contract; restore an executable validation runner; then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — procedure-to-Host UDT ByRef forwarding (2026-12-08)
+
+- Added `TestHostDefaultMemberUDTByRefReferencesSurviveProcedureForwarding`: caller passes `record.Count` and `record.Items(0)` ByRef into a VBA procedure; the procedure forwards both aliases to a Host default-member call; Host writes must reach the original UDT storage.
+- Commits: test `4bf34496d54ace42398316c55f7692a3562936aa`; comment cleanup `a8d3f68fef183737f37c0093a7d988a4a273695c`; devlog `docs/DEVLOG_2026-12-08_PROCEDURE_TO_HOST_UDT_BYREF.md`.
+- No run visible for the comment-only commit. Previous run #16916 failed before exposing steps/logs; local clone/test was blocked by DNS/network. Do not claim any tests passed.
+- Next: executable CI, then nested UDT parent replacement/activation-unwind alias lifetime, then combined WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — nested UDT ByRef parent replacement (2026-12-08)
+
+- Added `TestHostDefaultMemberNestedUDTByRefTracksParentFieldReplacement`: Host captures `root.Child.Count`, replaces `root.Child` while the invocation is active, and writes through the captured reference. Expected: reference tracks the caller storage path and updates the replacement child's field.
+- Commit: `da8c61183bbffc3f318a76334ae72aed78695135`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
+- Run #16925 was queued at handoff. No test output yet. Check its jobs/logs; if no runner steps, do not infer a source failure or claim validation.
+- Next: nested UDT array-element parent replacement, activation unwind lifetime, then combined WAL/manifest/receipt recovery once executable CI is restored.
+
+
+## P10-3 follow-up — nested UDT ByRef parent replacement (2026-12-08)
+
+- Added two regressions: `root.Child.Count` and `root.Child.Values(0)` are captured as Host ByRef arguments; Host replaces `root.Child` while invocation is active and writes through the captured reference. Expected result: the replacement child is updated via the caller storage path.
+- Commits: `da8c61183bbffc3f318a76334ae72aed78695135`; `0c3a9b90777f59234d420bbfbff3ad52fb54276b`; devlog: `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
+- Run #16925 for the scalar test failed both Go 1.23 jobs with no steps/logs; no run visible yet for array-element follow-up. Do not claim test success.
+- Next: procedure-activation forwarding with parent replacement and cleanup, then combined WAL/manifest/receipt recovery once CI can execute jobs.
+
+
+## P10-3 follow-up — parent replacement through procedure activation (2026-12-08)
+
+- Added `TestHostDefaultMemberNestedUDTByRefTracksParentReplacementThroughProcedure`: caller passes `root.Child.Count` ByRef into a VBA procedure; procedure forwards it to Host; Host replaces `root.Child` during dispatch and writes through the reference. Expected: the replacement child's field is updated, while the Host result is assigned normally.
+- Commit: `417e97a56304651f7ea18410b6c4e69008eaa29a`; devlog appended to `docs/DEVLOG_2026-12-08_NESTED_UDT_BYREF_PARENT_REPLACEMENT.md`.
+- Workflow lookup returned no run. Local clone/test unavailable due DNS/network. Do not claim any tests passed.
+- Next: cover array-element replacement through procedure activation; inspect reference revocation/lifetime contract; then WAL/manifest/receipt recovery.
+
+
+## P10-3 follow-up — nested array-element replacement through procedure activation (2026-12-08)
+
+- Added `TestHostDefaultMemberNestedUDTArrayElementTracksParentReplacementThroughProcedure`: `root.Child.Values(0)` is passed ByRef to a procedure and forwarded to Host; Host replaces the parent Child UDT and writes through the reference. Expected: replacement array element is updated and Host return assigned.
+- Commit: `ce779be4bd2dabd1d56f23289892f823fa0cc16c`.
+- Validation remains unavailable; no run/local execution evidence. Do not claim tests passed.
+- Next: inspect reference lease/revocation implementation and cover ByRef alias behavior after procedure activation exits; then WAL/manifest/receipt recovery.
+
+
+## P10-3 continuation — nested Host ByRef failure reaches outer GoTo handler (2026-12-09)
+
+- Added `internal/interpreter/host_member_nested_byref_error_test.go`.
+- The parsed VBA scenario forwards two caller variables ByRef through an intermediate VBA procedure into a Host default-member callback. The Host publishes the first reference write and then returns a mapped Automation error.
+- The outer caller's `On Error GoTo` handler captures Err.Number, Description, Source, HelpFile, and HelpContext, then executes `Resume Next`. Assertions cover partial-write visibility, the untouched second argument before continuation, caller continuation, handler-state cleanup, and Host/context cleanup.
+- Test commit: `54c84245433014c2cd3306228999c087b37e0322`; devlog: `2cc0177eac44e255ef529369e6b4d0ffbd1ef765`; status addendum: `5dc741aabc5aed18dbd9dfcf71393d820b963b91`.
+- Actions run #16970 (ID `48104721649`) failed both Go 1.23 jobs before runner allocation: both jobs returned `steps=null` and no log URL. No compile/test pass is confirmed; this is not evidence of a source failure either.
+- Next: extend nested Host failure coverage to Property Let/Set setter-side callbacks and compare intermediate-handler versus outer-handler ownership. Keep CI verification explicitly pending.
+
+
+## P10-3 continuation — nested Host Property Let/Set ByRef failures (2026-12-09)
+
+- Added `internal/interpreter/host_member_nested_setter_byref_error_test.go` with two parsed VBA regressions.
+- Property Let case: an intermediate procedure forwards an indexed property argument ByRef; external PropertyPut callback mutates the index reference then returns mapped Host error. Outer `On Error GoTo` captures all five Err fields and resumes.
+- Property Set case: an intermediate procedure forwards an Object ByRef; external PropertyPutRef callback changes the object reference to Nothing then returns mapped Host error. Outer handler captures mapped metadata and resumes.
+- Assertions cover persisted completed ByRef mutations, caller continuation, correct PropertyPut/PropertyPutRef invocation kinds, and handler cleanup.
+- Test commit: `341db08c48ba897bb9c64db36a9507e67348d610`; devlog: `18e4c4861deb7d2ae3ea67e222f6a192ec4d6958`; status addendum: `45a2e6888ef190f0fa8537d02b5d40c649caa03d`.
+- Actions run #16974 (ID `48105087161`) again failed both Go 1.23 jobs before runner allocation; both returned `steps=null`, with no logs. No compile or test outcome is known.
+- Next: add intermediate-procedure handler ownership cases for Property Let/Set, then test reference lifetime/revocation when Host retains a ByRef handle beyond the procedure activation.
+
+
+## P10-3 continuation — intermediate Host Property Let handler ownership (2026-12-09)
+
+- Added `internal/interpreter/host_member_intermediate_setter_handler_test.go`.
+- An intermediate VBA procedure forwards a Long argument ByRef into an external indexed Property Let. The Host callback mutates the forwarded reference and then returns a mapped Automation error.
+- Unlike the outer-handler tests, the intermediate procedure installs its own `On Error GoTo`, captures Err metadata, executes `Resume Next`, continues its own body, returns, and lets the original caller continue.
+- Assertions cover ByRef mutation visibility at the original caller, Resume Next continuation point, one PropertyPut dispatch, and no handler-state leakage.
+- Test commit: `a400e551f35e15ba5249947f05f7fd1e17f2c44e`; devlog: `6b00321bccf5b61b74ed61dd02897d8a1ccd30f4`; status addendum: `d522942d328e6236345cfc1a06d1281acbfa0555`.
+- Actions run #16978 (ID `48105390704`) again failed both Go 1.23 jobs with `steps=null` and no logs. No actual compilation or test result is available.
+- Next: add the Property Set counterpart for intermediate-handler ownership, then inspect the concrete ByRef reference implementation to test post-activation stale-reference access. Do not assume a reference expires until the implementation contract confirms it.
+
+
+## P10-3 continuation — intermediate Host Property Set handler and reference lifetime contract (2026-12-09)
+
+- Added `internal/interpreter/host_member_intermediate_property_set_handler_test.go` as the Property Set counterpart to the earlier intermediate Property Let test.
+- The intermediate VBA procedure receives an Object ByRef, invokes external PropertyPutRef, handles the Host callback's mapped error locally, captures Err metadata, resumes after the failed setter, and returns to the caller. The Host callback writes Nothing through the live ByRef reference before returning the error.
+- Test commit: `ca3eb259e0374ed6fa36460a8f582bb63e5a847c`; devlog: `1c1da3c211a404f49d0783987811bc267e2febc8`; status addendum: `e421a94dd5258ee875ae0a791dbf66aa481c9206`.
+- Reference lifetime investigation: interpreter `variable` cells may use `readValue` / `writeValue` closures as proxy aliases over caller storage. A forwarded ByRef parameter is not necessarily owned by the callee's Environment. The dispatch-reference contract is bounded to `InvokeDispatch`; adapters retaining a reference must establish their own clone/ownership contract. A Host transaction descriptor's opaque Handle must remain valid through transaction `Close`, which is a distinct lifetime. Do not apply one blanket invalidation rule to these different objects.
+- CI run #16982 (ID `48105723372`) failed both ubuntu-latest and windows-latest jobs with `steps=null` and no logs. The workflow config explicitly uses GitHub-hosted `ubuntu-latest` and `windows-latest`; no evidence indicates a source compilation or test failure. A rerun of failed jobs was requested; inspect its new attempt before claiming validation.
+- Next: inspect the rerun outcome; add an explicit lifetime test around the actual Host DispatchReference wrapper to prove it is only valid during `InvokeDispatch` and cannot be retained accidentally, or document why the existing interface intentionally exposes no revocation mechanism. Also add a focused Environment proxy-cell test to prove a forwarded ByRef remains valid for the caller after callee teardown.
+
+- Follow-up rerun for Run #16982 reached attempt 2 but still did not allocate runners: GitHub jobs API reports `runner_id=0`, empty `runner_name`, and `steps=[]` for both `ubuntu-latest` and `windows-latest`; this confirms no source steps ran. Rerun did not provide a code-level result.
+- Handoff update commit: `f0fb9a61004643b29cf6aaa8e65d00af3826578c`.
+
+
+## P10-3 continuation — DispatchReference expiry before WriteBack (2026-12-09)
+
+- Inspected the runtime's `DispatchReferenceLifecycle` contract and `AutomationDispatchReferenceSet.WriteBack`: lifecycle validation occurs at Bind, at the all-reference preflight before publication, and again immediately before each individual write. Compensation retry also validates before invoking a destination.
+- Added `internal/runtime/automation_dispatch_reference_lifecycle_test.go`: bind a live invocation-scoped reference, stage a new value, expire the adapter scope before WriteBack, then assert rejection before any caller-storage write, unchanged caller value, zero Write callbacks, and a still-Bound set with no compensation obligation.
+- Test commit: `fc25fa620e175279a6a2b04b11a5853ee28eb5b6`; devlog: `ed4a0aea9636ed026e38456462d1b3eb618fb3da`; status addendum: `0085cb24402deac5216ef107d289b1523847c75a`.
+- CI Run #16987 (ID `48106166035`) failed both Go 1.23 jobs with no steps/logs; the failed jobs were rerun. Inspect attempt 2 before drawing conclusions. No Go test result is currently available.
+- Next: test lifecycle expiry between the set-wide preflight and an individual destination write, and during compensation retry. Keep the distinction clear: adapter owns invocation-scope validity; runtime only validates the adapter's capability at safe boundaries.
+
+- Run #16987 attempt 2 also failed before runner allocation: both jobs report `runner_id=0`, empty `runner_name`, and zero steps. This is infrastructure-level non-execution, not a code-level test outcome.
+
+
+## P10-3 continuation — DispatchReference expiry between preflight, Write, and compensation (2026-12-09)
+
+- Added `internal/runtime/automation_dispatch_reference_expiry_race_test.go` with two deterministic tests.
+- Test 1 expires the reference at the per-destination lifecycle guard, after Bind and WriteBack's set-wide preflight. It asserts Write is never invoked, caller storage remains unchanged, and no compensation obligation is fabricated.
+- Test 2 expires a previously written destination exactly when rollback validates it after a later destination fails. It asserts the rollback obligation remains pending, RetryCompensation does not call an expired reference, and restoration succeeds once the adapter reports the scope valid again.
+- Tests explicitly do not claim to eliminate a true concurrent check-then-write race. Since ValidateDispatchReference is read-only and separate from Write, adapters that can invalidate concurrently must serialize scope validity with the Write operation.
+- Test commit: `bf3d8216abc7f15223fdb39172a60d70ced453a6`; devlog: `431af49797026753ea03a57d3b7c415d14f70ce6`; status addendum: `0ce348258a5cce16d6f63900e629aaa95d33b1ff`.
+- CI Run #16992 (ID `48106507298`) failed both Go 1.23 jobs with `runner_id=0`, no runner name, and zero steps. A rerun of failed jobs was requested; inspect the new attempt. No source/test result is available yet.
+- Next: inspect CI retry, then examine whether the DispatchReference lifecycle interface should offer an atomic scoped operation/lease callback rather than a check-then-write pair. Any API change must preserve compatibility with existing adapters and should be justified by a concrete concurrent invalidation test.
+
+- Run #16992 attempt 2 also completed without allocating runners: both jobs still report `runner_id=0`, empty `runner_name`, and `steps=[]`. This CI result provides no evidence about compilation or test correctness.
+
+
+## P10-3 continuation — atomic DispatchReference write lease (2026-12-09)
+
+- Added optional `DispatchReferenceWriteLeaseProvider` / `DispatchReferenceWriteLease` capability in `internal/runtime/automation_dispatch_reference.go`. The provider atomically acquires a write scope or rejects; the returned lease keeps the destination writable until `Close`.
+- `AutomationDispatchReferenceSet` uses the scoped helper for forward write-back, immediate compensation, and compensation retries. Legacy adapters retain lifecycle validation followed by `DispatchReference.Write`.
+- The helper distinguishes lease acquisition failure from an attempted write, so an acquisition failure does not create a false compensation obligation. Acquire/write/close panics are converted to callback errors.
+- Tests cover successful begin/write/close order and expiry at lease acquisition after set-wide preflight. This is per-destination atomicity, not multi-argument transaction atomicity; host adapters must implement the lock/lease correctly.
+- Commits: implementation `dcd14016bd9f2c9b489c045f7446cf5b4653d3eb`; final lease tests `bb85358fc40e8592abb5004188330fcac27c16d4`; devlog `c9a193a3ca2294886f7fe42e05040a1b21ad43e8`; status `2be59b89b29806f2aa78109d3fade6d11854ffde`.
+- CI validation pending. Next: test lease close failures/panics and compensation behavior, then evaluate a real adapter implementation path.
+
+
+## P10-3 continuation — DispatchReference lease failure-path hardening (2026-12-09)
+
+- Runtime now attempts to Close a non-nil lease returned together with a BeginDispatchReferenceWrite error; acquisition remains unattempted for compensation purposes.
+- Added lease tests for close error (forward publication is compensated), lease Write panic (Close still runs and compensation restores the original), lease Close panic (panic contained and compensation attempted), and partial acquisition cleanup (Close called, no Write, no false compensation).
+- Commits: runtime cleanup `684cba59726df038d1033a3fccc65c0cc2efc5f4`; tests `3e222b163589c9e6e1a394cb16af1f71aea2e7f7`, `b420857bac8164c0eea49b5981015e0de046cff3`; devlog `2204d8c6241e9f8584acdcc2f36159beaafd7feb`; status `b4ea380567cfdd6ad4cf383334e50dbaf57bad2f`.
+- CI Run #17006 (ID `48107458412`) again failed both Go 1.23 jobs before runner allocation (`runner_id=0`, no runner name, zero steps). Failed-job rerun requested; no code-level test result is available yet.
+- Native resource cleanup after a lease callback panic remains adapter-owned; runtime contains the panic and attempts Close, but cannot guarantee OS/COM cleanup if the adapter's own Close implementation panics before releasing resources.
+- Next: inspect rerun, then evaluate actual native Automation adapter integration points and add a contract test using the adapter's real reference wrapper rather than only stubs.
+
+- Run #17006 attempt 2 also failed before runner allocation: both Linux and Windows jobs report `runner_id=0`, empty runner name, and zero steps. No Go compilation or tests were executed by this workflow attempt.
+- Inspected the existing Windows native IDispatch wrapper. It owns/pins an IDispatch pointer and manages COM AddRef/Release/apartment constraints; it is not itself the caller-storage `DispatchReference` used by the new lease API. The current Windows DISPPARAMS ByRef writeback is callback-based. Do not force the new lease onto the IDispatch lifetime wrapper; next integration work must target the actual caller-storage adapter boundary and preserve COM apartment affinity.
+
+
+## P10-3 continuation — native DISPPARAMS ByRef write-back uses scoped lease (2026-12-09)
+
+- Replaced the Windows native ByRef write-back callback's direct `writeDispatchReference` call with `writeDispatchReferenceScoped`. Implementations of `DispatchReferenceWriteLeaseProvider` now acquire/release a lease around the actual caller-storage write; legacy references retain fallback behavior.
+- Added Windows/amd64 test `TestBuildNativeDISPPARAMSByRefWritebackUsesScopedLease`, checking native cell synchronization, caller-value publication, and exact Begin/Write/Close counts.
+- Commits: runtime integration `d32e8d0eb8c37535738f2b38b6bfd311079d8c89`; test `16403d39d018c409144b2e5f9e768a033d4d300e`; devlog `4b57325a6db8b1d42340cce68ec9330426431da6`; status `7ce2942c9ff5b8ec006270fdde3d7e8a9ff76262`.
+- CI Run #17012 (ID `48107881300`) failed both Go 1.23 jobs before runner allocation (`runner_id=0`, empty runner name, zero steps). No compilation or test result is available.
+- Boundary: this is per-reference serialization, not a multi-argument atomic commit. COM pointer ownership and apartment affinity remain separate. Next: inspect concrete Windows caller-storage reference implementations and determine which can truthfully implement the lease contract.
+
+
+## P10-3 continuation — concrete DispatchReference adapter contract (2026-12-09)
+
+- Added `docs/DISPATCH_REFERENCE_WRITE_LEASE_ADAPTER_CONTRACT.md` to define when a production caller-storage reference may implement the optional scoped write lease.
+- Confirmed the Windows native IDispatch wrapper is a COM pointer owner, not itself the caller-storage ByRef reference. Lease scope belongs around the DISPPARAMS caller-storage write callback; COM apartment affinity and pointer ownership remain separate requirements.
+- The existing Windows lease integration test uses a purpose-built callback fixture. It proves the native callback routes through the scoped helper, but does not establish that a production caller-storage adapter can safely implement a lock/pin lease.
+- No production reference type is claimed to implement the lease in this batch. Legacy references retain lifecycle-check plus Write behavior.
+- Next: inventory concrete `DispatchReference` implementations and trace their storage ownership/rebinding rules. Add the provider only to types that can guarantee same-target atomic acquisition/write/Close and apartment-safe execution; otherwise retain the legacy contract.
+
+
+## P10-3 continuation — close optimistic revision check-to-lease race (2026-12-09)
+
+- Runtime WriteBack now passes the binding's captured revision into the scoped write helper.
+- For references implementing both `DispatchReferenceVersion` and `DispatchReferenceWriteLeaseProvider`, the acquired lease must also implement `DispatchReferenceWriteLeaseVersion`. The runtime re-reads the revision while the lease is held and rejects a mismatch before entering Write.
+- A missing locked-revision capability is a hard pre-publication error for versioned lease adapters; the lease is still closed. This avoids silently relying on the unlocked preflight.
+- Added a regression test that simulates a concurrent caller mutation between preflight and lease acquisition; it verifies the concurrent value survives, no stale write occurs, and the lease is closed exactly once.
+- Changes: runtime `d8d9fdafffb180d2ac4c9e9606b48856c80b6343`; regression test `bda35a89db45377c244f3167d62895f7bdd3241e`; fixture refinement `94a403aecf339ddfbbe111d2e496ccdc69c5f328`.
+- GitHub Actions returned no push workflow run for the latest commit. Compilation and test results remain unverified in CI.
+- Next: add a negative conformance test for a versioned lease adapter that omits the locked-revision capability, then inventory concrete production references. Keep legacy non-lease references on the documented optimistic fallback.
+
+
+- Follow-up regression: a versioned reference whose lease omits `DispatchReferenceWriteLeaseVersion` is rejected before Write, and the lease is closed exactly once (`c17ad58fb412c13605e0176e900d7a5334cdc034`).
+- Status/plan addenda: `1796e42a94de82364c9e6f8c42303542e73d3b67`, `6eb02ed9b60b6c4dba54f730be2e1882be09ed70`.
+
+
+## P10-3 continuation — snapshot-only revision capability (2026-12-09)
+
+- Corrected revision preflight to support `DispatchReferenceSnapshot` without requiring a duplicate `DispatchReferenceVersion` implementation.
+- Locked revision verification is now required whenever Bind captured a revision, regardless of whether it came from the snapshot or standalone version capability.
+- Added `TestAutomationDispatchReferenceSetSupportsSnapshotOnlyRevisionLease`, proving a snapshot-only reference can complete a lease-verified write-back.
+- Commits: runtime correction `ae0c89962be48d235793ca16867b473dc8aa03cb`, compile cleanup `3027b180068cef399b8af2af5f4885455e177da1`, test `afd73f4ba796eeca5743a0eee2fd272b0a6f7088`.
+- Latest commit has no associated push workflow run; compile/test status remains unverified.
+- This remains generic reference-adapter behavior; no production COM caller-storage adapter has been identified or claimed.
+
+
+- Added the snapshot-only stale-revision race test: the fixture mutates caller storage after Bind and during lease acquisition; WriteBack rejects the stale revision, preserves the concurrent value, performs no stale Write, and closes the lease (`f5f03f5475f6fbb05614d5334394506ac1e25067`, fixture completion `e243a9f6034a5e5d4fad3d702c95a26a9ff94737`).
+
+
+## P10-4 — interpreter variable storage bridge (2026-12-09)
+
+- Added `internal/interpreter/dispatch_reference.go`: `Environment.DispatchReference(name)` returns a runtime DispatchReference backed by the actual variable cell.
+- Reads use `currentValue`; writes use `assignValue` with Let/Set selected from the incoming Variant kind. Existing type conversion, constants, object checks, UDT identity, and proxy l-value write-through are retained.
+- Identity is delegated to `variable.storageIdentity()`, so alias wrappers remain grouped.
+- Lifecycle validation follows the declaring Environment rather than the lookup frame; parent-owned variables remain valid after child Environment closure.
+- Tests: `internal/interpreter/dispatch_reference_test.go` covers read/write, alias identity, and parent scope lifetime.
+- Commits: implementation `57ef121ce51c9c859ecfa143a2d0eab61dbad9ef`; tests `78b62af4e2cb0da0a27e441a9d04e57da961aab4`.
+- Explicit limitation: Environment is not concurrency-safe; this adapter intentionally does not advertise snapshot/version/lease capabilities. Do not add a superficial mutex only around this adapter because normal interpreter accesses and cleanup would bypass it.
+- No push workflow run was returned for the test commit; test status remains unverified.
+
+- Added a further regression proving the dispatch bridge cannot bypass Const protection (`3f9e966702dde65fd43eb81336d80741741bde81`). Latest commit has no Actions run or commit status; no test pass is claimed.
+
+
+## P10-4 continuation — Environment-backed external dispatch request integration (2026-12-09)
+
+- Added `TestBuildExternalDispatchRequestCarriesEnvironmentVariableReference` in `internal/interpreter/external_dispatch_test.go`.
+- The test obtains a typed variable reference from `Environment.DispatchReference`, routes it through `BuildExternalDispatchRequest`, asserts the request retains the exact ByRef reference, writes through the request argument, and verifies the original Environment variable changes.
+- Commit: `67ee9b071e833afaa51403cd75cf612313612b89`.
+- No push workflow run or commit status was returned; test execution is unverified.
+- Scope remains request-construction integration; native COM invocation and caller-storage write-back are not yet proven.
+
+
+## P10-5 continuation — Environment-backed Automation ByRef write-back (2026-12-09)
+
+- Added `TestEnvironmentDispatchReferenceCompletesAutomationByRefWriteBack`: a real Environment variable reference passes through external request construction, runtime Automation reference binding, staged temporary-cell mutation, and WriteBack into the original typed variable.
+- Added `TestEnvironmentDispatchReferenceRejectsAutomationWriteBackAfterScopeClose`: closing the declaring Environment after bind but before write-back is rejected by lifecycle preflight; no stale-scope write is attempted.
+- Commit: `44b3270e8e86dcff19ddf85628027cd2ba9f222c`.
+- No GitHub Actions workflow run was returned for this commit; tests remain unverified.
+- This simulates the server's temporary ByRef mutation; it does not itself invoke a native Windows IDispatch server.
+
+
+- Follow-up commit `b9ed8e3e442fc3655e056e5204e57893ffe652aa` adds `TestEnvironmentDispatchReferencePreservesDuplicateByRefAliasesThroughWriteBack`: two case-insensitive references to the same Environment cell occupy separate ByRef slots, are deduplicated to one Automation binding, and write back to the original variable.
+
+
+- CI follow-up for `b9ed8e3e442fc3655e056e5204e57893ffe652aa`: run `48110981168` failed in both Windows native Automation and general Go test jobs. Job-log downloads returned `BlobNotFound`; failure cause is unknown and must not be attributed to the new tests without logs.
+
+
+## P10-6 continuation — ByRef destination writability preflight (2026-12-09)
+
+- Added optional `runtime.DispatchReferenceWriteValidator` and runtime preflight across every unique Automation ByRef binding before the first caller-storage write.
+- `environmentDispatchReference` implements the capability and rejects VBA Const cells without attempting mutation.
+- Added `TestEnvironmentDispatchReferenceAutomationWriteBackPreflightsConstBeforeAnyMutation`, verifying a preceding mutable cell remains unchanged and no compensation is needed when a later destination is Const.
+- Runtime commit: `b7fd166e83edc97fb79b3d20235822d7f13f6bb6`.
+- Interpreter adapter commit: `28a5c35c580bbbca152047410ea974f353dd45cc`.
+- Integration test commit: `b83c425cb3fda66460f6e893e8db20dde7eafdef`.
+- CI run `48110981168` showed both jobs fail in ~2 seconds with no steps and runner ID 0; logs were unavailable. Failed jobs were re-run. Do not treat the initial failure as a code regression without the retry result.
+
+- Follow-up runtime test commit `60df0cb6b78038c1bb31befe109b2bab98576628` covers optional validator rejection before any writes and panic containment. The optional capability preserves legacy adapters.
+
+- Added `TestEnvironmentDispatchReferenceAutomationWriteBackCompensatesTypedAssignmentFailure` in commit `9056d1a8338197921d0fb99634b93ed227bbc0f1`: two real Long cells receive Variant ByRef outputs; a later nonnumeric BSTR fails the normal typed assignment path, and reverse compensation restores both original values.
+
+- CI run `48112254169` for the typed-assignment test commit also failed both jobs with no step summaries; no logs were retrievable. The runtime file formatting cleanup is commit `990648327a3394ab1a03ff1ec781951125a2d0b5`; no workflow run was returned for that commit when checked.
+
+
+## P10-6 follow-up — value-aware ByRef assignment preflight
+
+- Changed `DispatchReferenceWriteValidator` to accept the staged `Variant` value. Runtime now stages/decodes all Automation results first, validates every destination/value pair, and only then starts caller-storage writes.
+- Refactored `variable.assignValue` into deterministic `prepareAssignment` plus the mutation/ownership phase. Environment ByRef validation reuses `prepareAssignment`, avoiding duplicated VBA type conversion rules while not invoking proxy write callbacks or object cleanup.
+- Updated the typed ByRef integration test: a nonnumeric BSTR returned for a Long destination is rejected before any caller variable changes; the set remains Bound and no compensation is needed. Generic partial-write compensation remains covered by runtime tests.
+- Commits: runtime `2e01502473f7e9e0b320b8a996c2197ff5891a7d`, interpreter refactor `025899f97eb137ddcb1874e5c2cdcecc1d4dd08e`, Environment adapter `f1ab7a38efd9551612877f296c8a8ed585eb1b75`, runtime tests `f585e1dea9aef43ca438105a110960197743c13d`, integration tests `fc4abaf9b88977b5979cc692ad80e2af181d3fd5`.
+
+- Added repair-and-retry coverage: after a nonnumeric BSTR is rejected for typed Long destinations, the test repairs the staged Automation cell and successfully retries the same open binding set. Runtime validator tests now assert the exact staged Variant is supplied to the callback. Commits `098eb640b0091c3ad6669c5d032e558f0893890d` and `4e414812712ed303cf645280d984c54a61fa589f`.
+
+- Added `TestEnvironmentDispatchReferenceWritePreflightDoesNotInvokeProxyWriter` in commit `9041bcf76a705c40369aa7b34af1d87e6500ef56`: deterministic preflight does not invoke `variable.writeValue`; the actual reference write invokes it exactly once.
+
+- CI run `48113325805` for proxy side-effect test commit `9041bcf76a705c40369aa7b34af1d87e6500ef56` again failed both jobs without step summaries or retrievable logs. Test-message cleanup commit `856f0a1fcf6212dcbb9e09da3785cbbd5196681d` had no workflow run returned when checked.
+
+- Added `docs/BYREF_STORAGE_MUTATION_INVENTORY.md` (commit `a37a9ec05344ff74c2a5e8153ac980dea9487f78`) to record verified Environment, proxy-lvalue, array transaction, class-host ByRef, and cleanup mutation surfaces. It explicitly blocks introducing isolated mutexes until shared assignment/teardown/alias/cleanup synchronization and callback lock ordering are designed. README index commit: `fa173bdf38c6776b8fc17b292c0c70d321685a3b`.
+
+- Added host-facing duplicate ByRef alias regression test `TestHostClassInvocationDuplicateByRefArgumentsShareEnvironmentStorage` (commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6`). It exercises `classInstance.InvokeMemberWithNamedArguments` and the closure-backed `stagedReferenceGroup` with two Long parameters sharing one Environment DispatchReference.
+- Refined `docs/BYREF_STORAGE_MUTATION_INVENTORY.md` to record host ByRef parameter-type compatibility checks and direct staged alias-cell mirrors; no synchronization claims are made.
+
+- CI run `48114391952` for host duplicate-ByRef alias regression commit `fdd8ef9f2a7d1de588d5644cc807facb33587fb6` again failed both Windows native Automation and Go test jobs with `steps: null`; logs are unavailable, so test execution remains unverified.
+
+- Changed class Host ByRef writeback failures to preserve the original publication error plus each reverse-compensation error in an `errors.Join` chain. Added `TestHostClassByRefWritebackPreservesCommitAndCompensationErrors` (commit `ea2548dc4a86009245c4ac9c8eea5471e818c6f9`). This improves `errors.Is/As` diagnostics but does not provide a durable retry queue; failed compensation still requires adapter/caller reconciliation.
+
+
+## P10-3 continuation — multi-target Host ByRef compensation regression (2026-12-09)
+
+- Added `TestHostClassByRefWritebackCompensatesFailingDestinationAndEarlierWrites` for a three-parameter Host class call. It verifies that a failed second publication triggers restoration attempts for the failing destination and the earlier committed destination, while the later destination remains untouched.
+- Devlog: `docs/DEVLOG_2026-12-09_HOST_BYREF_MULTI_TARGET_COMPENSATION.md`.
+- Commits: test/fix `8c2c6daa5c5cb3e2999ad8e104a5694f251cd873`, `b81990242e5925dca3068ba3cf7df61de39d3ab5`; devlog `c83139a7de5854e0972694c09c5dd9a790445338`.
+- Validation is pending. No Go test command was executed in this workflow; do not mark the regression as passing until a usable Go 1.23 runner executes formatting, tests, and vet.
+- Next: introduce an explicit Host ByRef writeback outcome/recovery contract so failed compensation can be retained and retried instead of merely reported. Keep legacy adapters compatible and do not claim atomic multi-location publication.
+
+
+## P10-3 continuation — retryable Host ByRef compensation (2026-12-09)
+
+- Host class ByRef publication now retains failed restores in an instance recovery queue. Added exported `HostByRefWritebackError`, `PendingHostByRefCompensations`, and `RetryHostByRefCompensation`.
+- Retry attempts restore the captured original values in reverse-publication order; successful entries are removed and failed entries remain queued. Host callbacks run outside the recovery mutex, and concurrent retry passes are rejected.
+- Recovery can be invoked after class-instance disposal because it only uses retained Host references and snapshots.
+- Added `TestHostClassByRefFailedCompensationCanBeRetried`, covering typed error inspection, preserved commit/restore causes, retained pending count, successful retry, and final restored values.
+- Devlog: `docs/DEVLOG_2026-12-09_RETRYABLE_HOST_BYREF_COMPENSATION.md`.
+- Commits: implementation `948d113c610e5c9bd66bfd45d2acd0eeff94e433`, guard fix `44fbda1a19b9883fe00e132e6c4390909320752f`, retry-after-disposal fix `61565a7d7e70a378255e331fed1e89215bc1d9bd`, test `c2a4baa895272c4ec3138ba8bed43d93fcbf60b8`, devlog `5087c5f68bdb5ae30d2d8f6958a41ccb60de7c9f`.
+- Validation remains pending actual Go 1.23 runner execution. Do not mark the implementation or regression as passing without test logs.
+- Contract limitation: the recovery queue is in-memory and best-effort. It is not durable across process termination and does not make multi-location publication atomic.
+- Next: add failure/retry tests for multiple retained destinations and repeated retry failure; then define a host-facing recovery notification/inspection contract without exposing interpreter internals.
+
+
+## P10-3 continuation — multiple retained compensation retries (2026-12-09)
+
+- Added `TestHostClassByRefMultipleCompensationsRemainRetryableAcrossFailures`: two earlier destinations both fail restoration after a later destination rejects publication; the first retry fails again for both, and a second retry drains the retained queue.
+- Assertions verify original commit/restore causes, pending count transitions 2 → 2 → 0, and restoration of every caller location.
+- Devlog: `docs/DEVLOG_2026-12-09_MULTIPLE_BYREF_RECOVERY_RETRIES.md`.
+- Test commit: `26e4dabeb487adf7a0481271e47780bd78f9bd89`; devlog commit: `7803537402f22239dac916c4ae449ee2494023a0`.
+- Validation remains pending a successful Go 1.23 runner execution.
+
+
+## P10-3 continuation — retry callback panic containment (2026-12-09)
+
+- `RetryHostByRefCompensation` now converts Host `Write` callback panics into `HostByRefCompensationPanicError`, preserving the argument index and panic value. The pending queue remains unchanged on panic and the retry guard is released.
+- Added `TestHostClassByRefCompensationRetryContainsCallbackPanic`: callback panic is surfaced as a typed error, pending count remains one, and a subsequent retry succeeds.
+- Devlog: `docs/DEVLOG_2026-12-09_BYREF_RETRY_PANIC_CONTAINMENT.md`.
+- Implementation commit: `44ac1cbfb7c14a5d1f1ab1246317abbd4cb1a650`; test commit: `9537ba40339cea5eab223fe3134c36c86f449b09`; devlog commit: `f967c983c0cb0484a347fc93f6f72ca4c2d36c0b`.
+- Important adapter contract: a panic may occur after a Host has applied a write. The retained restore must be idempotent or reconciled before retry; panic containment does not prove the callback had no side effects.
+- Validation remains pending successful Go 1.23 CI execution.
+
+
+## P10-3 continuation — concurrent recovery queue ordering (2026-12-09)
+
+- Fixed a queue merge ordering bug: when a retry pass runs Host callbacks without the mutex, newer failed-compensation entries can be appended concurrently. If older snapshot entries fail again, they now remain ahead of those newer entries.
+- Added `TestHostByRefRetryKeepsOlderFailuresAheadOfConcurrentEntries`, using a blocked callback to deterministically exercise the interleaving.
+- Devlog: `docs/DEVLOG_2026-12-09_BYREF_RECOVERY_QUEUE_ORDER.md`.
+- Implementation commit: `194d81fbe87b7d0dcd8259e2dff7a16cc8de0c60`; test commit: `13aadcb3f9930cc4928e7d5564b9642e30a9c8af`; devlog commit: `d2c380a6039a969c108eecbeb0118e3974bcc9c9`.
+- Validation remains pending a functioning Go 1.23 Actions runner.
+
+
+## P10-3 continuation — public Host ByRef recovery API (2026-12-09)
+
+- Added optional public capability `govba.HostByRefRecoveryManager` with pending-count and retry methods. GoVBA class objects returned from `Session.NewObject` expose it through their public wrapper.
+- Added public aliases for `HostByRefWritebackError` and `HostByRefCompensationPanicError`, plus `ErrHostByRefRecoveryUnsupported` for objects without an interpreter-owned recovery queue.
+- Kept the base `HostObject` interface unchanged for compatibility.
+- Added `TestPublicClassObjectExposesHostByRefRecoveryManager` and `TestPublicHostObjectReportsUnsupportedByRefRecovery`.
+- Devlog: `docs/DEVLOG_2026-12-09_PUBLIC_BYREF_RECOVERY_API.md`.
+- API commit: `8cf9051f1d60df39e2d39a2cbf4ba6fe3de05f7c`; tests commit: `077298d5d049e3d7ebd50b2e5b442111c72152e2`; devlog commit: `f40e1d1d23089a881a4d5de97518960563f6a04e`.
+- Queue-order fix/test/devlog commits: `194d81fbe87b7d0dcd8259e2dff7a16cc8de0c60`, `13aadcb3f9930cc4928e7d5564b9642e30a9c8af`, `d2c380a6039a969c108eecbeb0118e3974bcc9c9`.
+- Validation remains pending actual Go 1.23 execution.
+
+
+## P10-3 continuation — recovery task IDs and lifecycle snapshots (2026-12-09)
+
+- Each retained Host ByRef restore now receives a monotonically increasing non-zero `uint64` task ID scoped to its class instance lifetime.
+- Added lifecycle states `pending`, `retrying`, and `failed`. Status reads and state transitions are synchronized; Host callbacks remain outside the recovery mutex.
+- Added internal `HostByRefCompensationTasks()` snapshots and exposed them through the public `HostByRefRecoveryManager` capability. Public package re-exports the task/status types and status constants.
+- Regression coverage checks generated non-zero IDs, distinct IDs, live retrying visibility, failed-vs-pending states under concurrent queue append, and public empty snapshots.
+- Devlog: `docs/DEVLOG_2026-12-09_BYREF_TASK_ID_AND_STATE.md`.
+- Interpreter implementation commit: `acb7ad4eedba70d6c71f3a2e30a638aa3b6aa3fd`; status synchronization fix: `db3f617aae8bf20d7c8922a389583b92cb31d126`; public API commit: `ae4a3ca1c510192707005f3ff9ee2ddbc72ed847`; internal tests: `f9aeafee89a65229c06238586725995a66e0155c`; public tests: `72b4d534e91d7b8125637460e4bb4c5842e46c0c`; devlog: `c21b3e20943ec5debbbc1476eefbea7dbbd9ecf5`.
+- IDs are not durable across process restarts. Opaque Host references are not serializable; persistence requires a separate stable Host resource/restore protocol.
+- Validation remains pending functioning Go 1.23 CI execution.
+
+
+## P10-3 continuation — partial retry-pass panic correctness (2026-12-09)
+
+- Fixed retry-pass panic handling for multi-task batches. Successfully completed callbacks are now removed rather than replayed; the callback active at panic remains queued as `failed` due to uncertain side effects; entries not yet invoked remain `pending`.
+- Concurrently appended tasks remain after older retained entries. Host callbacks continue to run outside the recovery mutex.
+- Added `TestHostByRefRetryPanicPreservesCompletedAndUnattemptedTaskStates`, covering success → panic → not-yet-attempted ordering and callback counts.
+- Implementation commit: `5188455cd497690ddeedb086737e29148af57d4f`; regression test: `6b6bb220189296a3cd352e2c7959ab750911fe02`; devlog: `4b7f473c98e4b659200e6705210960bd70393147`.
+- Clarified architecture boundary: this ephemeral class-instance queue is distinct from the already implemented durable Host argument transaction operation registry / staged-commit recovery. Never serialize opaque `runtime.ArgumentReference` values or claim these local task IDs survive process restart.
+- Validation remains pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — ByRef recovery task diagnostics (2026-12-09)
+
+- Extended public `HostByRefCompensationTask` snapshots with `LastError`. Initial compensation failures populate the diagnostic when enqueued; retry failures replace it; callback panics record a diagnostic while preserving the structured panic error returned to the caller.
+- Empty LastError means no failed compensation attempt has been observed. It is diagnostic-only, not a durable audit/event code; Host adapters should not return secrets in callback errors.
+- Updated real compensation and partial-batch panic tests to assert diagnostics are present for failed tasks.
+- Implementation commit: `633efbb4574fc431c21d828132ef4778cf1c92d0`; test commit: `b597fe7a14cc69c3ae13c65b49b2dfdc71ed531e`; devlog: `8b0c04449800377c89bc9fb9e4191e0bfd8413fe`.
+- This remains in-memory diagnostic metadata. Durable operation recovery continues to use the separate operation registry/WAL and staged-payload protocol; no opaque runtime reference is serialized.
+- Validation pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — targeted ByRef compensation retry (2026-12-09)
+
+- Added `RetryHostByRefCompensationTask(id uint64) error` to the optional public `HostByRefRecoveryManager` capability, plus public sentinel `ErrHostByRefCompensationTaskNotFound`.
+- Existing batch retry and targeted retry share the same guarded implementation. A targeted pass transitions and invokes only the selected task; other tasks remain untouched and preserve their relative order. Successful selected tasks are removed; failures remain with updated LastError; panic leaves the active task failed while untouched tasks remain unchanged.
+- Queue reconciliation now filters the live queue, preserving non-selected entries and concurrent appends instead of rebuilding from the selected snapshot.
+- Tests cover targeted isolation, retry of remaining task, completed/unknown ID behavior, no pass activation for unknown IDs, and public unsupported/empty queue behavior.
+- Implementation commits: `f123e03e477e3c3aa227bd2f9ffda6b8d39f58f6`, `d9afb49461785dd5c02d1898bcee7961c2d4bf6b`; public API: `296f4f9c3a3f208f95dc6267f4024063df9f4670`; internal tests: `5f3deaae827fc5fd9c20f828ac946cfd086be2ab`, `0458f0a370711020e6dd0301edecc681864e1b82`; public tests: `b030b94e8179a550b4cae96c62dd343be7c88d0e`; devlog: `02c20f16b7018e0bdc539312f774074f8c4e087a`.
+- Validation remains pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — compensation attempt metadata (2026-12-09)
+
+- Added `Attempts uint64` to `HostByRefCompensationTask` snapshots and the internal retained task.
+- Initial compensation failure is counted as attempt 1. Each explicit batch or targeted retry increments the count under the recovery mutex immediately before invoking the Host callback; panic counts as an attempt.
+- Targeted retry leaves non-selected task attempt counts unchanged. Task snapshots now expose ID, argument index, status, LastError, and Attempts together.
+- This is live task metadata, not a durable audit log: successful tasks leave the queue, and counts are not persisted across process restarts.
+- Implementation: `d7ccd72c1f31ad17cbe4b93e0f3655f028ba48ee`; tests: `f2312f104d3e8130647ba8cf672c6094a988cf5c`, `b4be82ae5ac30ac23d81712438a9155703cb069f`; devlog: `eeeb3bdcc1fecc1551c9c05a8f8d702e02ab19df`.
+- Validation remains pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — ByRef failure classification (2026-12-09)
+
+- Added `HostByRefCompensationFailureKind` to task snapshots, with zero-value `none`, `write_error`, and `panic` classifications.
+- Initial rollback callback errors and explicit retry callback errors are classified as `write_error`; a panic during explicit retry is classified as `panic`, indicating an uncertain external outcome that may require reconciliation before retry.
+- The public package re-exports the type and constants. Consumers should branch on the typed classification, not parse `LastError`.
+- Existing failure classification remains visible while a task is pending/retrying; the latest unsuccessful attempt replaces it. Successful tasks leave the live queue. This is not a durable audit log and does not replace the existing WAL/Operation Registry.
+- Implementation: `35ee9cc7e0f92660711bfaec7548c249375c0346`; public API: `d43603962efd7dbf8bad1652ff6b99922c8cdc07`; tests: `b3987e14c0c0849691f1ac6d18072a47f326a38c`; devlog: `5bcf8deba46f4ed8d7c31ee8757811e91be1edf2`.
+- Validation remains pending a functioning Go 1.23 CI runner.
+
+
+## P10-3 continuation — preserve earlier ByRef retry failures when a later callback panics (2026-12-09)
+
+- Fixed retry error aggregation so an ordinary compensation write error observed earlier in a retry pass is not hidden when a later Host callback panics.
+- The returned error now preserves both the ordinary error chain and the typed panic error. Task snapshots still distinguish earlier write failure, uncertain panic outcome, and unattempted pending work.
+- Regression: TestHostByRefRetryPanicPreservesEarlierWriteErrors.
+- Commits: implementation 831cecdae1942ed22d8ed99fa3ffcea7502cc45b; test 6f586d0edfe9ac630f8426d36b0c3571e9823291.
+- Go 1.23 CI execution remains unverified until an allocated runner returns actual steps and test logs.
+
+
+## P10-4 continuation — coordinate Host ByRef recovery with Class disposal (2026-12-09)
+
+- Disposal now checks the Host ByRef recovery queue before running Class_Terminate or releasing fields/static locals. Pending compensation yields ErrClassInstanceByRefRecoveryPending; an active retry or shutdown gate yields ErrClassInstanceByRefRecoveryInProgress.
+- A mutex-protected shutdown gate prevents a new retry pass from starting after disposal has claimed the lifecycle transition. The gate is released on every disposal return path, allowing compensation recovery followed by another ReleaseObject attempt.
+- Added regressions for pending-task disposal deferral and active-retry rejection.
+- Commits: implementation c4ac273a5f75b1a1736fe974c4e1fbd074cb8deb; tests c97b91324884298e5b391267010fc024f1d56042; public API 1aa13f4969e60c7a902d7d7181ddaeb5dbc4bcd2.
+- CI remains unverified until Go 1.23 runners return usable step/test logs.
+
+
+### CI observation — P10-4
+
+- Workflow run 48121889630 for c97b91324884298e5b391267010fc024f1d56042: Linux Test (Go 1.23) and Windows native Automation (Go 1.23) both concluded failure, but both job records had steps=null and logs_url=null. No test result can be inferred; keep validation marked unverified.
+
+
+## P10-5 continuation — reference lease retry after pending ByRef recovery (2026-12-09)
+
+- Added a regression for the exact lease lifecycle: lease Close decrements to zero, disposal is deferred by pending Host ByRef compensation, the same lease remains retryable, compensation succeeds, and a second Close completes disposal without decrementing again.
+- Deliberately did not introduce a task-owned lease. Existing lease state already carries the retry handle; a second lease per task would duplicate ownership without demonstrated benefit.
+- Test commit: `63af33979d9e4281f66cc2810713cb5e48b6711b`.
+- Awaiting Go 1.23 Actions logs; do not mark verified without actual test output.
+
+
+### CI observation — P10-5 reference lease regression
+
+- Workflow run `48122446846` for test commit `63af33979d9e4281f66cc2810713cb5e48b6711b` completed with both Go 1.23 jobs marked failed.
+- Both job records again returned `steps=null` and `logs_url=null`; there is no compiler or test output. Keep this regression unverified rather than attributing the result to source code.
+
+
+## P10-6 continuation — ByRef identity and retained reference lifetime (2026-12-09)
+
+- `ArgumentReferenceIdentity` is valid only for alias detection during one invocation; never use it as a long-lived lookup key for a recovery task.
+- Recovery retains the exact `ArgumentReference` object that failed rollback. The adapter contract now requires that object to remain usable and bound to the same logical storage until compensation resolves. Immutable-target wrappers are recommended; current interfaces do not provide an automatic long-lived storage pin.
+- Added regression `TestHostByRefRecoveryUsesRetainedReferenceNotInvocationIdentity`.
+- Commits: test `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31`; contract `34bcd474fd297204a1dd233c02f5c0f3689069df`.
+- Check CI run after the test commit; do not claim validation without logs.
+
+
+### CI observation — P10-6 retained reference identity regression
+
+- Workflow run `48123128493` for test commit `784b1ba0e5c2fd7c455b58fe7c42fa2e5d1cfe31` completed with both Go 1.23 jobs marked failed.
+- Both job records returned `steps=null` and `logs_url=null`. There is no compiler or test output, so this is an infrastructure/runner visibility limitation; the test remains unverified.
+
+
+## P10-7 continuation — Host ByRef recovery lease (2026-12-09)
+
+- Implemented optional `HostArgumentRecoveryLease` for adapters that need to pin backing storage beyond the invocation. It is distinct from the ordinary invocation-scoped `HostArgumentLease`.
+- Recovery lease is acquired only when rollback fails and a retained compensation task is created. Release occurs only after restore succeeds.
+- If release fails/panics, the task remains queued with `restoreCompleted=true`; subsequent retry only retries release and does not rewrite the Host value.
+- Public adapter wrappers preserve the optional method across scalar/array and transaction adapter compositions. Old adapters need not implement it, but retain the previous obligation to keep pending reference storage valid.
+- Regression tests: failed writeback acquires/releases exactly once; release retry does not repeat restore.
+- Commits: `2024308`, `f6a598c`, `65396a1`, `26b91b7`, `5f13883`, `a75a6c9`.
+- CI must be checked for real Go 1.23 logs; do not mark tests passing based on a completed/failure status without steps.
+
+
+### CI observation — P10-7 retained recovery lease
+
+- Workflow run `48124081238` for interpreter commit `a75a6c99411f0be3d2794d9aef616b5d38e42018` completed with both Go 1.23 jobs marked failed.
+- Both job records returned `steps=null` and `logs_url=null`; no compiler or test output is available. The new recovery-lease behavior remains unverified by CI.
+
+
+### CI observation — P10-7 recovery lease
+
+- Workflow run `48124081238` reports both Go 1.23 jobs as failed, but the job records have `steps=null` and `logs_url=null`.
+- No Go compiler/test output is available; the implementation and regression tests remain unverified by CI. Do not infer a source failure or a pass from this run.
+
+
+## P10-8 continuation — recovery lease acquisition failure (2026-12-09)
+
+- Important follow-up to P10-7: if initial recovery lease acquisition fails, the retained task now stores the capability itself and must reacquire successfully before a later restore write. No Host restore write is attempted while that optional lease is unavailable.
+- Added `acquire_error` failure kind; exported both acquisition/release failure-kind constants publicly.
+- Retry panic handling preserves phase-specific state: acquire panic => acquire_error; write panic => panic; release panic => release_error. A release panic leaves `restoreCompleted=true` and therefore cannot cause duplicate restore writes on retry.
+- Added acquisition-failure/no-write/reacquisition regression coverage and extended the end-to-end ByRef writeback test.
+- Commits: `6d202d2`, `b7115ff`, `9833214`.
+- Inspect workflow run `48125377388`; if job steps/logs are absent, record as unverified, not pass/fail diagnosis.
+
+
+### P10-8 follow-up — release panic regression
+
+- Added `TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting`: a panicking release callback leaves the task queued as `release_error` with `restoreCompleted=true`; the next retry releases successfully without repeating the restore write.
+- Test commit: `38346a5`.
+- Workflow lookup for `38346a54d0b1281537ac92d3e012509e2bc1d83c` returned no run at lookup time. The prior workflow run `48125377388` reported both Go 1.23 jobs failed but provided no steps or logs. The new panic regression remains unverified until a usable CI run/log is available.
+
+
+### P10-8 final review
+
+- Added `TestHostByRefRecoveryLeaseReleasePanicRetriesWithoutRewriting` to verify a panicking release callback remains queued as `release_error`, preserves `restoreCompleted`, and can be retried without another restore write (test commit `38346a5`).
+- Corrected phase-aware panic bookkeeping so a panic from the restore `Write` callback remains classified as `panic`, while acquisition and release callback failures retain their dedicated `acquire_error` / `release_error` classifications (interpreter commit `c714426`).
+- Workflow lookup for `c714426b9854e5d98651c4a032799fd33d23ed7b` returned no run at lookup time. The previous run `48125377388` had failed conclusions but no steps/logs. This round remains CI-unverified.
+
+
+## P10-9 continuation — Recovery Queue task observability (2026-12-09)
+
+- Read-only `HostByRefCompensationTask` now exposes `RecoveryLeaseSupported`, `RecoveryLeaseHeld`, and `RestoreCompleted`.
+- These fields let a host inspect whether an adapter supports durable recovery pinning, whether a lease is currently held, and whether only lease cleanup remains after a successful restore.
+- Retry path synchronizes snapshot-visible field updates under `byRefRecoveryMu`.
+- Regression test `TestHostByRefRecoveryTaskSnapshotExposesLeaseCleanupState`; acquisition-failure test also asserts the unsupported-held/completed state precisely.
+- Commits `2536b18`, `d3f420a`.
+- Workflow lookup returned no run; no local Go test execution available in this session. Verify with CI before treating as green.
+
+
+### CI observation — P10-9 Recovery Queue observability
+
+- Workflow run `48126255725` for test commit `d3f420ace446340f3d199414eb631519b6b480d2` completed with both Go 1.23 jobs marked failed.
+- Job records returned `steps=null` and `logs_url=null`; no compiler/test output is available. This is not enough to attribute the failure to the source changes, and it is not a passing verification.
+
+
+## P10-10 continuation — Recovery Queue stats and synchronization (2026-12-09)
+
+- New public `HostByRefCompensationQueueStats` reports Total, Pending, Retrying, Failed, RecoveryLeaseSupported, RecoveryLeaseHeld, RestoreCompleted, AcquireErrors, WriteErrors, ReleaseErrors, and Panics.
+- `HostByRefRecoveryManager` includes the stats method; public type alias is exported from `govba.go`.
+- Stats are an atomic point-in-time view under `byRefRecoveryMu`; no Host callback or retained reference escapes.
+- Retry reads `restoreCompleted`, recovery lease, and release callback under the same mutex used by snapshot methods; writes of release callback and restore-completed state are also synchronized. Callbacks remain outside the lock.
+- No cancel/drop API: pending restore cancellation can abandon compensation; lease release without restore is unsafe.
+- Tests: `TestHostByRefCompensationQueueStats`, plus existing lease retry/snapshot tests.
+- Commits: `cb15229`, `bbb38c0`, `093b48c`, `a0f8789`, `848cf15`.
+- CI must be checked for test commit `848cf15`; prior CI jobs have repeatedly been reported failed without logs, so do not infer source correctness from status alone.
+
+
+### CI observation — P10-10
+
+- Workflow run `48126916159` for test commit `848cf15df8990b41f908167b286361f8ed1f8d81` reports both Go 1.23 jobs failed.
+- Both job records returned `steps=null` and `logs_url=null`; there is no compiler or test output to diagnose. This is not a passing verification and does not establish a source-level failure.
+
+
+## P10-11 continuation — Context recovery aggregation (2026-12-09)
+
+- Added `HostByRefContextRecoveryStats` aggregate: registered class instances, instances with pending recovery, and summed queue stats.
+- Added `EvaluationContext.HostByRefRecoveryStats()`; read-only, does not retry callbacks or alter ownership. Exported the aggregate type from `govba`.
+- Instance registry semantics matter: disposal failures leave the instance registered for subsequent `Close` retry; successful disposal unregisters it. Aggregate reflects this registry.
+- EvaluationContext is not safe for concurrent lifecycle operations; callers coordinate stats reads with execution and Close.
+- Test `TestEvaluationContextAggregatesHostByRefRecoveryQueues` covers two instances, aggregate counters, and unregister behavior.
+- Commits `b2b4aa9`, `4c8b040`, `68c8329`, `36de09b`.
+- CI run `48127787016` queued at first lookup; check its final status and logs before treating code as verified.
+
+
+### CI observation — P10-11
+
+- Workflow run `48127787016` completed with both Go 1.23 jobs marked failed.
+- Both job records expose `steps=null` and `logs_url=null`; no compiler or test output is available. This is not a successful verification and does not establish a source-level failure.
+
+
+## P10-12 — Retain dependent context resources during class recovery
+
+- Fixed `EvaluationContext.Close`: after attempting the reverse-order class-instance disposal pass, if any instance remains registered, teardown now returns immediately before closing project files, clone/Variant/frame/l-value obligations, module environments, Static environments, or project/current environments.
+- This is required because a class instance may remain registered when `beginHostByRefRecoveryShutdown` rejects disposal due to pending/in-progress Host ByRef compensation. Closing its dependency graph in the same pass would make a later recovery retry unsafe.
+- Added `TestEvaluationContextRetainsDependentEnvironmentsWhileClassRecoveryIsPending`, which verifies a pending instance blocks context closure and preserves project-owned references, then clears the simulated recovery obligation and verifies a later Close disposes the instance and context.
+- Commits: implementation `d1a1b76`; test `bafb338`.
+- CI run `48128412559`: both Go 1.23 jobs marked failed; job records have `steps=null` and `logs_url=null`. No test/compiler output is available, so verification remains inconclusive.
+
+### Next
+
+P10-13 should examine cleanup callback reentrancy while `EvaluationContext.Close` is sealed: callbacks may enqueue new context obligations or alter the class registry. Add targeted tests to prove that each detached cleanup batch is retried exactly once and newly registered work is neither overwritten nor released out of dependency order. Continue to distinguish lifecycle failures from CI infrastructure failures; do not claim tests passed without logs or local execution.
+
+
+## P10-13 — Gate class teardown on pre-class Host cleanup
+
+- `EvaluationContext.Close` now stops after draining Host ByRef lease, Host enumerator, and rejected transaction cleanup queues if any callback failed or any of these queues received newly registered work.
+- These resources protect external storage/adapter state that Class_Terminate and environment teardown may depend on. Continuing into class disposal after a failed release could invalidate dependencies while the lease remains held.
+- Added `TestEvaluationContextDefersClassTerminationUntilHostLeaseCleanupSucceeds`: first lease release fails and the registered class instance remains untouched; the second Close retries the lease before disposing the class and completing context shutdown.
+- Commits: guard `debac725`; regression test `77f2ebc`; fixture correction `f4ff716`.
+- CI run `48128916382`: both Go 1.23 jobs failed; job records expose `steps=null` and `logs_url=null`, so no source-level diagnosis or passing verification is available.
+
+### Next P10-14
+
+Review the remaining teardown phases for dependency gates. In particular, failed `CloseAllFiles`, failed clone/Variant/frame/l-value cleanup, and failed Static cleanup should not allow dependent parent environments to be released prematurely. Add a dependency matrix and targeted retry tests rather than one blanket early-return rule; preserve independent cleanup where safe.
+
+## CoClass interface member precedence (2026-12-09)
+
+- Added identity-scoped regression coverage for a CoClass exposing a default interface plus an additional implemented interface with a colliding member name. Resolution must select the default interface first, preserving the declared interface order.
+- Added an accessor-triplet regression for one canonical interface identity: Property Get, Property Put, and Property PutRef are resolved independently by invocation kind.
+- Test file: `internal/interpreter/external_inherited_member_identity_test.go`; commit `083deb2f`.
+- Validation remains unverified. The repository's recent Actions runs have not provided usable Go job logs; do not claim compilation or test success.
+- Next: test inherited default-member selection through a CoClass default interface and its base interfaces, including ambiguity when two non-default interfaces expose the same default member. Then connect the result to actual default-member dispatch rather than lookup-only assertions.
+
+## P10-14 continuation — Static child cleanup dependency regression (2026-12-09)
+
+- Added `TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails`.
+- Injects a one-shot Release failure in a module procedure Static environment and verifies the failed Static environment remains registered, its module/project ancestors remain usable, and parent references are not released during the failed pass.
+- A subsequent `Close` retries the exact Static environment, then closes the module and project environments; the test asserts each owned reference is released once.
+- Test commits: `215c9891` and fixture cleanup `5dcbacda`.
+- Workflow run `48166875493` for `215c9891` reports both Go 1.23 jobs failed but exposes no steps/logs (`steps=null`, `logs_url=null`). This does not establish a source-level failure or a pass. The final fixture cleanup commit has not yet been validated by a usable run.
+- Next: extend the dependency matrix to context-level Static scopes and callback reentrancy that registers fresh cleanup work during Static reset; then cover each detached cleanup queue's retry ordering with focused tests.
+
+
+### P10-14 follow-up — context-level Static dependency
+
+- Added `TestEvaluationContextRetainsProjectParentWhileContextStaticCleanupFails` for standalone procedure Static storage held in `EvaluationContext.staticLocals`.
+- Injects a one-shot Release failure and verifies the project environment remains usable and its owned reference is retained until a later `Close` retries the Static child successfully.
+- Test commit: `35f0696c3ce582cbfc6c981bb4cb94779fabc095`.
+- CI validation is pending; retain the existing rule that a failure conclusion without job steps/logs is inconclusive.
+
+
+## P10-14 continuation — Static cleanup callback handoff (2026-12-09)
+
+- Added `TestEvaluationContextStaticReleaseDefersNewHostCleanupBeforeNextStaticScope` with a test `ObjectReferenceOwner` whose lease-release callback registers a fresh Host lease cleanup obligation during module Static teardown.
+- The regression asserts that the first Static scope is released once, the newly registered Host cleanup is not run in the same detached phase, the later Static scope remains registered and unreleased, and module/project parents remain usable. A second `Close` must drain the newly registered Host obligation before releasing the later Static scope.
+- Test commit: `40547cb38844abc5ef7bcaeb056875a458b5b6c7`.
+- Workflow run `48167497085` completed with both Go 1.23 jobs marked failed but `steps=null` and `logs_url=null`; no actionable compiler/test output is available. Verification remains inconclusive.
+- Next: add equivalent callback-handoff coverage for context-level Static storage and verify deterministic teardown order across multiple module registries. Then audit each cleanup queue for callbacks that enqueue work into an earlier phase after that phase has already drained.
+
+
+## P10-15 continuation — Cross-phase cleanup handoff (2026-12-09)
+
+- Added `TestEvaluationContextVariantCleanupRequeuesEarlierHostPhase`: a Variant-owned object Release callback registers a Host lease cleanup after the initial Host phase has already drained. The test asserts the context/project environment remain open, the new Host obligation remains queued, and the next Close retries Host cleanup before final environment teardown.
+- Added `TestEvaluationContextContextStaticReleaseDefersNewHostCleanup`: a context-level procedure Static release callback registers a new Host obligation. The test verifies the Static child is removed only after successful release, the project environment remains open while Host cleanup is pending, and the next Close drains Host work before closing the root.
+- Commits: Variant cross-phase test `e4948fc552b29884ff267c4bd2276112bc0ce4c9`; context Static handoff test `b00b62d5d2e34740a262925283a574db0a184d3d`.
+- Workflow run `48167884738` for the first test commit reports both Go 1.23 jobs failed with `steps=null` and `logs_url=null`; no actionable test output is available. The second commit has no workflow run returned yet. Verification remains inconclusive.
+- Next: extend cross-phase registration tests to Enumerator/Transaction/Clone/Frame/LValue queues and check whether each phase stops at the earliest dependency boundary, rather than only checking whether any queue is non-empty at the final phase gate.
+
+
+## P10-15 continuation — Enumerator/Transaction reentrancy (2026-12-09)
+
+- Added table-driven `TestEvaluationContextEnumeratorAndTransactionCleanupRequeueHostPhase` for both the Host For Each enumerator cleanup queue and rejected Host argument transaction cleanup queue.
+- Each callback registers a new Host Lease cleanup after the initial Host phase has already drained. The regression verifies the callback runs exactly once, the new Host obligation remains queued, the project environment/context stay open, and a subsequent Close drains Host cleanup before final environment teardown.
+- Test commit: `0a003b46145b90fa051d6624cd5a9dd09005357d`.
+- No workflow run was returned for this commit at the time of recording; verification remains pending.
+- Next: cover Clone cleanup reentrancy (including callbacks registering Host/Enumerator/Transaction work), then Frame and persistent LValue queues. After the matrix is complete, consolidate phase gates only if the tests establish a stable dependency rule.
+
+ 
+## P10-15 continuation — Class_Terminate cross-phase handoff (2026-12-09)
+
+- Identified a missing phase boundary: `Class_Terminate` is user code and can enqueue Host/Enumerator/Transaction cleanup after those initial queues have drained. Without an immediate gate, `Close` could continue into file, Clone, and Variant teardown before noticing the new earlier-phase obligation.
+- Added an early-cleanup queue gate immediately after the class-disposal pass and after confirming no class instances remain. If Terminate registered Host Lease, Enumerator, or Transaction work, `Close` now returns `ErrHostCleanupPending` before closing files or later cleanup phases.
+- Added `TestEvaluationContextClassTerminateDefersLaterCleanupAfterRequeuingHostWork`: a Class_Terminate builtin registers Host cleanup while a Variant cleanup is pending. The first Close must dispose the class but leave Variant cleanup untouched; the second Close drains Host work before Variant release.
+- Implementation commit: `cd19855ab7acd10396d3aacf660bd60090a05101`; regression commit: `0c93efd13fd65600116f4486d17b34732109f805`.
+- No workflow run was returned for the regression commit; execution remains unverified.
+- Next: cover Clone cleanup callbacks that register Host/Enumerator/Transaction work, then Frame and persistent LValue callbacks. Continue to distinguish proven phase dependencies from merely non-empty queues.
+
+ 
+## P10-15 continuation — Clone rollback callback handoff (2026-12-09)
+
+- Added `TestEvaluationContextCloneRollbackDefersNewHostCleanup` using the real runtime failure path rather than injecting a private queue item: the first object AddRef succeeds, a later AddRef fails, and rollback Release of the acquired lease fails once.
+- The failed `CloneOwnedObjectReferences` rollback returns `*runtime.PendingObjectReferenceCleanup`, which is transferred to `EvaluationContext.pendingCloneCleanup`. Its retry callback registers a new Host Lease cleanup obligation.
+- The first context Close must retain both the pending Clone rollback and newly registered Host work, leaving the project environment open. The next Close must run Host cleanup before retrying the Clone release; the test asserts the Release callback runs exactly twice (initial failure + one successful retry).
+- Test commit: `048b8c68abb2157ae459e6943ccb772dddf406ed`.
+- No GitHub Actions workflow run was returned for this commit; test execution remains unverified.
+- Next: extend Clone handoff coverage to Enumerator/Transaction registrations, then cover Frame and persistent LValue callbacks that enqueue earlier-phase work. Revisit the repeated phase gates only after the matrix is complete.
+
+
+## P10-15 continuation — Clone, Frame, and persistent LValue handoff (2026-12-09)
+
+- Added `TestEvaluationContextCloneCleanupRequeuesEnumeratorAndTransaction`: exercise the real partial-clone rollback handle, then have its Release callback enqueue either Enumerator or Transaction cleanup. The first Close must stop after Clone and preserve the context; the next Close drains the newly registered earlier-phase work.
+- Added `TestEvaluationContextFrameAndLValueCleanupRequeueHostPhase`: both a retained procedure-frame Environment and a persistent LValue Variant own a Host object whose Release callback registers a Host Lease cleanup. The first Close must retain the Project parent; the next Close retries Host before completing teardown.
+- Test commits: Frame/LValue `6443a9352f62cea027e2d6fa06a7785215cad474`; Clone→Enumerator/Transaction `7db4a699507ca340c4092c6585a4ec059b297a31`.
+- No GitHub Actions workflow run was returned for the latest test commit. Tests remain unverified until CI or a local Go 1.23 run provides actionable results.
+- P10-15 callback-handoff matrix now has direct coverage for Host, Enumerator, Transaction, Class_Terminate, Clone, Variant, Frame, persistent LValue, and Static callbacks. Next: audit retry ordering and error classification across all phase gates; determine whether one helper for earlier-phase obligations improves correctness without obscuring phase dependencies.
+
+
+## P10-15 teardown phase dependency audit (2026-12-09)
+
+- Centralized cleanup dependency predicates in EvaluationContext: external Host/Enumerator/Transaction work; then Clone; then Variant; then Frame; then persistent LValue.
+- Replaced repeated queue-length expressions at the Clone/Variant/Frame/LValue phase boundaries with named predicates. The predicates describe earlier obligations, not whether the current phase's own queue is populated.
+- Made the predicates nil-safe and added TestEvaluationContextCleanupPhasePredicatesFollowDependencyOrder to verify the full phase truth table, including nil contexts.
+- Commits: refactor 5a5b89fa, nil-safety 1d8e5682, predicate regression 8a21685b.
+- No workflow run was returned for the predicate test commit; Go test execution remains unverified.
+- Follow-up audit: inspect whether file closure and Environment.Close can register context cleanup work, and whether errors returned by Class_Terminate / CloseAllFiles should gate subsequent phases even when their registries are empty.
+
+## P10-3 follow-up — targeted Module Static reset across registry aliases (2026-12-09)
+
+- Added `TestResetModuleStaticLocalsRetainsAndRemovesCrossModuleAliasesAcrossRetry`.
+- The test aliases one Static Environment from the target module, a second module, and context-level procedure Static storage. The first targeted reset injects a release failure and asserts every alias remains available for retry; the second reset succeeds and asserts all aliases are removed globally.
+- Test commit: `c85fa25c`.
+- CI status for this test commit is pending. The preceding workflow retry for run #17901 again failed without downloadable job logs; do not infer a code failure or claim test success.
+- Next: continue the shared-storage protocol work only after the direct-mutation and cleanup ownership inventory is complete; prioritize alias identity, assignment/cleanup coordination, and reentrant callback lock ordering.
+
+## P10-4 continuation — staged Host ByRef alias revision publication (2026-12-09)
+
+- Centralized closure-backed Host ByRef alias snapshot publication in `variable.publishStagedAliasSnapshot`.
+- Initial staging does not advance revisions. During a write, `assignValue` already advances the initiating cell, while sibling alias cells now advance when their snapshots are mirrored.
+- Added `TestVariablePublishStagedAliasSnapshotAdvancesOnlyChangedAliasRevision`.
+- Commits: helper `d0ae8110`; Host ByRef integration `6ff1d098` and `b9b96c5c`; regression `0d4e1e10`; inventory `a8812aff`.
+- CI verification is pending. This does not claim concurrency safety or atomic multi-location publication.
+- Next: add an end-to-end duplicate-ByRef class Host regression that observes revision changes through the real invocation path, then finish classifying remaining direct `variable.value` writes before introducing shared synchronization.
+
+- CI follow-up for the staged-alias revision regression: run #17909 initially failed in both jobs with no step summaries; both log downloads returned `BlobNotFound`. Individual job retries were requested; latest observed state was queued. Do not claim validation until actionable successful output is available.
+
+## P10-4 continuation — shared storage coordination audit (2026-12-09)
+
+- Audited `Environment.dispatchMu`, `variable.sharedDispatchRevision`, and class Host `stagedReferenceGroup`; documented their distinct guarantees and non-equivalences in `BYREF_STORAGE_MUTATION_INVENTORY.md`.
+- Important: do not turn `dispatchMu` into a global assignment lock. Arbitrary proxy/Host/COM cleanup callbacks can re-enter the interpreter; holding a broad lock across them risks deadlock.
+- Added status note `DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_SHARED_STORAGE_BOUNDARIES.md`.
+- This pass is an architecture/documentation checkpoint, not a concurrency implementation. Next: define a typed storage identity descriptor and validate comparable adapter identities before changing alias grouping; then design callback-free reservation tokens.
+
+## P10-4.1 — typed Host ByRef storage identity (2026-12-09)
+
+- Replaced the `identity:<text>` / `argument:<index>` string-key convention in class Host invocation with comparable `hostArgumentStorageIdentity` descriptors.
+- One identity descriptor is captured per caller-owned ByRef parameter and reused by alias declaration preflight, reference snapshot deduplication, and staged group lookup.
+- Added focused tests for adapter-vs-position namespace separation, equal adapter identity grouping, distinct identity separation, and independent legacy references.
+- This is an invocation-local identity improvement only. It does not introduce shared cross-invocation locks or concurrent mutation guarantees.
+- Next: inspect and type the runtime-wide identity surfaces for Environment-owned cells, Host proxy paths, and UDT/array nested paths without breaking existing public adapter contracts.
+
+## P10-4.2 — nested proxy identity validation (2026-12-09)
+
+- Fixed a subtle panic risk in `attachProxyRevision`: the outer `variableStoragePath` struct can be type-comparable while its `parent any` dynamically contains a slice/map, making it unsafe as a `map[any]` key.
+- Added recursive comparability validation for interface values nested in structs/arrays; unsafe identities retain a private revision counter.
+- Added tests for slice-backed parent, deeply nested map-backed parent, and valid pointer-backed nested identity.
+- Added `DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_NESTED_STORAGE_IDENTITY.md` and updated the mutation inventory.
+- Next: audit identity constructors and their equivalence contracts across UDT fields, array elements, default-member cells, and external Host members.
+
+## P10-4.2 follow-up — registry boundary guard (2026-12-09)
+
+- Added the recursive identity comparability check directly inside `sharedProxyRevision`, not only at `attachProxyRevision`. This protects direct callers such as Host member cell construction from inserting an unsafe interface-containing path into `map[any]`.
+- Added direct-call regression tests for slice-backed and deeply map-backed identities, including assertions that the registry remains empty.
+- Updated the ByRef storage mutation inventory. Next: continue auditing direct shared-revision callers and identity construction/equivalence across arrays, UDT fields, and Host members.
+
+## P10-4.3 — Host receiver identity lifetime (2026-12-09)
+
+- Replaced the numeric-pointer-only payload in `externalPointerObjectIdentityKey` with the actual `runtime.Object` pointer. The context-scoped revision map now keeps pointer-backed Host receivers alive for as long as their identity key is retained, preventing address-reuse/ABA collisions with a later unrelated object.
+- Added `TestExternalPropertyReferenceIdentityRetainsHostPointer`: verifies the key retains the receiver, reconstructed member locations on the same receiver compare equal, and distinct receivers remain distinct.
+- Value-backed/non-comparable receivers still require `HostObjectIdentity`; this change does not weaken that explicit adapter contract.
+- Next: inspect the identity representation of array indices and UDT-valued external property arguments, especially clone-independent equality and unsupported object-valued index fallback.
+
+## P10-4.4 — External property index value identity coverage (2026-12-09)
+
+- Added tests for clone-stable array and UDT argument identities used by indexed external property references.
+- Verified array lower bounds remain part of identity and same-named UDT declarations from different project identities remain distinct.
+- Verified object values nested directly or recursively in UDT/array values cause identity inference to fail closed. Do not infer object identity from formatting or wrapper addresses; consider a dedicated argument-value identity contract only if a concrete aliasing use case requires it.
+- The test commit is `fb41d8957c47db669cd36ccc219b8447ac16506f`. CI must be checked before treating this batch as validated.
+
+## P10-4.5 — Interface-view receiver canonicalization (2026-12-09)
+
+- Fixed external property reference identity to unwrap nested `externalInterfaceView` projections before deriving receiver identity. Distinct interface views and the concrete Host reference now share the same receiver key for the same member/index argument tuple.
+- Added `TestExternalPropertyReferenceIdentityCanonicalizesInterfaceViews` covering concrete, IAlpha, IBeta, and nested interface views.
+- Cyclic/disposed wrapper chains fail closed rather than creating guessed shared identity.
+- Implementation: `42948630f5628aad4deb712ea05a8dd79fadfc97`; test: `3243809823571e13bdcc561d344d464408cfedd2`.
+
+## P10-4.6 — Host adapter identity type scoping (2026-12-09)
+
+- Strengthened `externalObjectIdentityKey`: adapter-supplied identity strings are now scoped by concrete Go receiver type. This avoids accidental aliasing when independent adapters reuse a short/local key such as `default` or `1`.
+- Added `TestExternalPropertyReferenceIdentityScopesAdapterKeyByConcreteType`: same concrete type + same key groups; different concrete types + same key remain independent.
+- Implementation: `2d2276950dbff32dc7c38375aec999a2bb686e34`; regression test: `cc388fb5ac83192be02b61731934376ff1629a43`.
+
+
+## P10 — Procedure-frame cleanup token identity across retries (2026-12-09)
+
+- Added `internal/interpreter/procedure_frame_cleanup_token_identity_test.go`.
+- The regression captures the Environment cleanup token at the point a failed procedure activation is handed to `EvaluationContext`.
+- First `Close()` injects a transient object Release failure. The test requires the same token pointer and monotonic ID to survive the handoff from `context:procedure-frame` to `context:environment-retry`, and verifies the detached diagnostic snapshot reports that same ID under the retry owner.
+- The second `Close()` must finish the original frame cleanup, clear the Environment's token reference, drain the registry, and close the context.
+- Commit: `d588164eb4d49b81203ea909f2fde9dcac1fa563`.
+- This is regression coverage only; no runtime behavior changed. Local Go execution is unavailable in this session. CI has recently returned failed jobs without usable step summaries, so this test remains unverified until a runner provides actionable output.
+- Next: extend the queue-to-token audit to remaining cleanup owners and verify that each retry queue preserves the same token identity across detached-batch reentrancy, not only Environment-backed frame cleanup.
+
+
+## P10 — Temporary Variant and persistent LValue token identity (2026-12-09)
+
+- Added `internal/interpreter/tracked_variant_cleanup_token_identity_test.go`.
+- Covers both `cleanupOwnerVariant` and `cleanupOwnerLValue` using a Host object whose first Release fails and second succeeds.
+- Requires the queue entry to retain the same token pointer, ID, and owner after the failed Close; the next Close must complete the release, drain the matching owner count, and close the context.
+- Commit: `7204343c93179f47d88d4c3f1ee36747f61e33b1`.
+- Regression tests only; no runtime behavior changed. CI and local Go execution remain to be verified.
+- Next: inspect detached-batch retry paths for these two queues and add reentrant handoff cases that prove the old token remains attached to the failed entry while newly registered work gets a distinct token and deterministic retry order.
+
+
+## P10 — Reentrant Clone Rollback handoff (2026-12-09)
+
+- Added `internal/interpreter/context_clone_rollback_reentrant_token_test.go`.
+- Exercises the real runtime `CloneOwnedObjectReferences` partial-AddRef rollback path and hands its `PendingObjectReferenceCleanup` into EvaluationContext.
+- During the detached clone-cleanup drain, the lease callback re-transfers the exact same retry handle and returns a transient failure. The test requires deduplication to keep one queue entry and preserve the original Token pointer, ID, and owner.
+- A later Close must retry the same handle, complete the token exactly once, empty the queue, and close the context.
+- Commit: `4c64862e6593592249e6743bd6ced84f81c4b7ac`.
+- This is integration regression coverage; no runtime behavior changed. CI result is pending verification.
+- Next: cover cross-queue ordering where Clone Rollback remains pending while Variant and Procedure Frame cleanup are registered, proving dependent phases cannot run ahead of rollback recovery.
+
+
+## P10 — Cross-queue Clone Rollback dependency barrier (2026-12-09)
+
+- Added `internal/interpreter/context_cleanup_cross_queue_dependency_test.go`.
+- Stages three simultaneous obligations: a real Runtime partial-AddRef Clone Rollback retry handle, a tracked temporary Variant, and a retained Procedure Frame.
+- Injects a transient failure into Clone Rollback on the first context Close. The regression requires Variant and Procedure Frame cleanup callbacks not to run at all in that pass, while all three queues and their dependency tokens remain retained.
+- The next Close must recover Clone Rollback first, then drain Variant and Procedure Frame in the established phase order, complete all tokens, and close the context.
+- Test commit: `ab62287b4e484e6ae039e8c2fbce9383f12bd03f`; fixture correction: `50f30bc4746908661bcad1bb566edad569dacf10`.
+- No runtime behavior changed; this locks in the existing cleanup-phase barrier as an integration regression.
+- CI/local execution still needs verification. Prior Actions runs have reported failed jobs without step details, so do not infer a passing test from commit creation.
+- Next: add mixed reentrant registration during successful Clone Rollback recovery, ensuring fresh Variant/Frame work is not lost when the current pass drains detached batches.
+
+
+## P10 — Fresh cleanup registration during Clone Rollback recovery (2026-12-09)
+
+- Added `internal/interpreter/context_cleanup_reentrant_registration_test.go`.
+- The initial Runtime partial-AddRef rollback intentionally fails once, leaving a real `PendingObjectReferenceCleanup` for context teardown.
+- On the retry performed by `EvaluationContext.Close`, the rollback lease callback registers a fresh tracked Variant cleanup and a fresh Procedure Frame cleanup.
+- The test requires both registrations to survive the active detached Clone batch and be drained in their later dependency phases during the same Close pass, with the frame token cleared and the registry empty at completion.
+- Test commit: `085e34d0f0504a2028327609bfa25f2811e436c5`; retry-timing correction: `3b25297baea475f53dd870116317c53d40042ead`.
+- No runtime behavior changed; this is coverage for the existing detached-batch and phase-order guarantees. CI result must be checked; local Go execution is not available in this session.
+- Next: reverse the direction of reentrant registration (Variant callback adds a new Procedure Frame; frame callback adds a persistent LValue) and verify phase-local snapshots neither skip nor double-drain newly registered work.
+
+
+## P11 — Cross-phase reentrant cleanup registration (2026-12-09)
+
+- Extended `internal/interpreter/context_cleanup_reentrant_registration_test.go` with `TestVariantAndFrameCallbacksRegisterLaterCleanupPhases`.
+- The Variant cleanup callback registers a fresh Procedure Frame; the frame's owned-object Close callback registers a persistent LValue cleanup.
+- The regression asserts the existing phase snapshots drain the chain in order (Variant → Procedure Frame → Persistent LValue), exactly once each, and finish with no pending dependency tokens.
+- Test commit: `9f73568df350464a4b1bb817a072efef00ef6745`.
+- No runtime behavior changed. Local Go tests remain unavailable in this session; check CI before treating the regression as passing.
+- Next: cover same-phase reentrant registration (a Variant callback registers another Variant after the Variant batch has detached). The expected behavior should be explicit: the newly registered same-phase item must remain queued and force a retryable Close result rather than being silently dropped or incorrectly marked closed.
+
+
+- Follow-up in `context_cleanup_reentrant_registration_test.go`: `TestVariantCallbackSamePhaseRegistrationIsRetainedForNextClose` verifies that a Variant callback registering another Variant after the current Variant batch has detached does not cause same-pass reentrancy. The outer obligation completes; the nested obligation remains queued with its token, the first Close remains retryable, and the second Close drains it exactly once.
+- Follow-up test commit: `aafa3eb762d5852cc410d28274a307a984f7f83e`.
+
+
+## P12 — Failed Variant cleanup plus reentrant registration (2026-12-09)
+
+- Added `TestVariantCallbackFailureRetainsOldAndNewCleanupObligations` to `internal/interpreter/context_cleanup_reentrant_registration_test.go`.
+- The outer Variant callback registers a second Variant and then returns an injected transient error. The test requires both the original failed entry and the newly registered entry to remain queued with two distinct pending dependency tokens.
+- A subsequent Close retries the original obligation and drains the new one exactly once; the context may not become closed while either obligation remains.
+- Test commit: `3160edd04f0183e2bb4da39b42071de1f73c1085`.
+- No runtime code changed. Local Go execution remains unavailable; CI output must be inspected before claiming this regression passes.
+- Next: test panic recovery on the same callback path, then audit whether token registration failures are surfaced or silently downgraded to queue-only ownership for each cleanup owner.
+
+
+## P13 — Panic after reentrant cleanup registration (2026-12-09)
+
+- Added `TestVariantCallbackPanicRetainsFailedAndReentrantCleanupObligations` to `internal/interpreter/context_cleanup_reentrant_registration_test.go`.
+- The outer Variant callback first registers a nested Variant cleanup and then panics. The test requires the panic to be converted into a cleanup error while preserving both queue entries and both dependency tokens.
+- A subsequent Close must retry the original Variant, drain the nested Variant, and only then mark the context closed.
+- Test commit: `86ce02a75eea947d51bca8ee0ea6a06ecbe0e9c8`.
+- No runtime code changed. Local Go execution is unavailable in this session; CI verification is required.
+- Token registration audit: tracking helpers currently retain queue ownership if registry registration fails, but several helper APIs do not expose that registration error to callers. This is a queue-ownership fallback, not proof that diagnostic dependency tracking remains complete. Next: add an explicit registry-exhaustion regression at the helper boundary and decide how to expose degraded-tracking diagnostics without making resource ownership dependent on diagnostic token allocation.
+
+
+- Follow-up token-allocation boundary test: `TestVariantQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted` forces the registry into sticky ID exhaustion, confirms `trackVariantCleanup` retains a queue-owned entry without a token, verifies that the untracked queue entry still blocks the dependent Procedure Frame phase, and confirms Close releases it safely. Test commit: `e9ebef4ed5d79b9789748b7bd68d59659d8e84ea`.
+- This confirms the queue fallback for the Variant owner specifically; it does not yet establish equivalent behavior for every cleanup owner or provide a public degraded-tracking diagnostic.
+
+
+## P14 — Token exhaustion across cleanup queues (2026-12-09)
+
+- Added `TestCleanupQueuesRetainOwnershipWhenDependencyTokenRegistrationIsExhausted` to `internal/interpreter/context_cleanup_reentrant_registration_test.go`.
+- Exercises Host Lease, Enumerator, rejected Host Transaction, persistent LValue, and Procedure Frame cleanup with a registry whose monotonic token ID space is already exhausted.
+- Verifies queue-owned obligations remain visible to lifecycle pending checks and can be drained by Close without allocating dependency tokens. Procedure Frame registration reports the token exhaustion error while retaining the frame queue entry.
+- Test commit: `35beac72a3f5153ec493c8d8435c29c30c2a950f`.
+- CI run `48266581796` failed in both Go 1.23 and Windows native Automation jobs. GitHub's jobs endpoint returned no step metadata/log URLs, and downloading the job log returned BlobNotFound, so the failure cause is not available. Do not interpret this as a passing test or a confirmed code defect.
+- Remaining gap: Clone Rollback's queue-only fallback is already exercised in other lifecycle tests, but needs a dedicated token-exhaustion assertion that verifies the pending rollback handle itself is drained.
+
+
+- Closed the remaining Clone Rollback gap with `TestCloneRollbackQueueRetainsOwnershipWhenDependencyTokenRegistrationIsExhausted` in `internal/interpreter/context_cleanup_cross_queue_dependency_test.go`. It creates a real partial clone rollback handle under an exhausted registry, confirms the queue-only entry blocks Variant teardown, injects one rollback retry failure, and confirms a later Close drains the same handle. Commit: `ea2ecbe0615a8dfaab483915e4a90ca273822fe5`.
+
+
+- Validation follow-up: fixed the missing `fmt` import required by the multi-queue exhaustion test. Import-fix commit: `ebeaf23635fa2941181a753faf9a069c9fac0c54`.
+- The dedicated Clone Rollback exhaustion test was added in `ea2ecbe0615a8dfaab483915e4a90ca273822fe5`; it exercises a real pending rollback handle and retry failure while token registration is unavailable.
+
+
+## P15 — Complete pending-token visibility (2026-12-09)
+
+- Runtime fix in `internal/interpreter/context_lifecycle.go`: `hasPendingCleanupObligations` previously checked only Variant and Clone Rollback token owners, while other owner classes were represented only by queue lengths. It now checks the registry's complete detached `PendingOwners()` snapshot after the queue fast-path. Any outstanding token is therefore treated as a live cleanup obligation, including Environment, retry, frame, lease, enumerator, transaction, and LValue owners.
+- Added `TestEvaluationContextPendingCleanupDetectsEveryRegistryOwner` in `internal/interpreter/cleanup_dependency_test.go`. It creates token-only obligations for every current owner constant, verifies they block the pending predicate without a queue entry, then completes each token and verifies the predicate clears.
+- Runtime commit: `1a55a7cf0fcb4dca6ba1929fc64b091c67f04f6d`.
+- Test commit: `51d3a159c9f9bf0edc4b268231a335ba79c6bace`.
+- This is a correctness change rather than test-only expansion: the pending predicate now follows the registry ledger and automatically covers newly introduced owner classes.
+- Local Go execution is unavailable. CI run status for the test commit is recorded separately after the workflow reports.
+
+
+- Phase-diagnostic follow-up: `cleanupPhaseBlockers(cleanupPhaseEnvironment)` now explicitly reports a pending `cleanupOwnerEnvironment` token as well as Environment LValue and retry tokens. This covers the exceptional case where a failed Environment close could not transfer its token to the retry owner. Added `TestEnvironmentCleanupPhaseReportsUntransferredEnvironmentToken`. Runtime commit: `740dc896a0f7b6f83b708bcc03e400640427494c`; test commit: `b0637c3049f9e0fbd5cbe70103a05e33364ae173`.
+- CI diagnosis: run `48267137580` reports both jobs as failed with `runner_id=0`, empty `steps`, no runner name, and completion within approximately two seconds. Job-log downloads return `BlobNotFound`. This indicates the jobs did not reach an executable runner/step stage; there is no Go compiler or test output to attribute to the changes. Workflow definition `.github/workflows/ci.yml` is structurally present with Ubuntu and Windows jobs. Treat CI as infrastructure/pre-run failure until GitHub supplies runner/step diagnostics; do not claim code tests passed.
+
+
+## P16 — Cleanup phase blocker matrix and diagnostic snapshots (2026-12-09)
+
+- Added `TestCleanupPhaseBlockersCoverEveryPrerequisiteOwner` to exercise the prerequisite owner mapping across all six teardown phases: Host Lease, Enumerator, Transaction, Clone Rollback, Variant, Procedure Frame, persistent LValue, Environment, Environment retry, and Environment LValue.
+- Added `TestCleanupPhaseBlockersSeparateTrackedTokensFromLegacyQueueRemainder` to verify that tracked token counts and queue-only legacy obligations are reported separately without double-counting.
+- Added `TestCleanupPhaseStatusesReturnDetachedOrderedSnapshots` to lock down phase ordering and ensure callers cannot mutate later diagnostic snapshots through returned blocker slices.
+- Test commit: `87677b72824bd316e2571e49dc3be912f31b2b7a`.
+- Runtime behavior is unchanged; this batch expands regression coverage around the centralized teardown dependency model. Local Go execution is unavailable and the latest Actions jobs still fail before runner initialization, so compilation and test results remain unverified.
+- Next: audit every cleanup registration helper for consistent visibility of token-allocation degradation. Queue fallback must remain authoritative for resource ownership; diagnostic reporting must distinguish a missing token from a missing cleanup obligation.
+
+
+## P17 — Explicit cleanup-token registration degradation (2026-12-09)
+
+- Added `EvaluationContext.CleanupRegistrationErrors()` as a detached, append-only diagnostic snapshot. Failures to allocate diagnostic tokens are now visible instead of being silently discarded.
+- Instrumented Environment, procedure-frame, Host lease, Enumerator, Transaction, Variant, LValue, and Clone Rollback registration paths.
+- Preserved the core ownership invariant: failed token registration does not discard queue-backed cleanup work. Token metadata is diagnostic; the retained cleanup entry remains the authoritative fallback owner.
+- Added regression coverage for exhausted registries across queue-backed owners and Environment token attachment. The tests assert `ErrCleanupDependencyIDExhausted` remains discoverable with `errors.Is`, while queue entries survive without tokens.
+- Implementation commits: `4d1f0ca2c14bd39c404701b82b8275dec7cb7c7e`, `ef41a999a3d9e9cde97984274bae5bd98aee645d`.
+- Test commits: `200275763f914cb92e1961e3050882c06a9c5e84`, `bbc011f20023190dc1fed9ec3d2e09de46ac66ae`.
+- Validation remains pending: GitHub Actions has repeatedly failed before runner initialization (no steps/logs), so no compile or test pass is claimed.
+- Next: make teardown diagnostics include registration-degradation history without treating diagnostic-token loss as proof that the underlying cleanup queue is empty; then add retry/close tests that exercise this distinction end to end.
+
+
+## P18 — End-to-end Close retries with tokenless cleanup ownership (2026-12-09)
+
+- Added an end-to-end `EvaluationContext.Close` test with an exhausted CleanupDependencyRegistry. Host Lease, Enumerator, Transaction, Variant, and persistent LValue obligations are deliberately queued without tokens; the test checks that queue ownership remains authoritative.
+- The Host Lease release fails once and succeeds on the next Close. The first pass must remain retryable, preserve the failed callback, and expose a `queue:host-lease` phase blocker; the second pass must finish teardown and release the remaining Variant/LValue work.
+- Added a reentrant handoff test: a cleanup callback queues a fresh tokenless obligation while Close is draining a detached batch. The current pass must stop and leave the new entry for the next Close rather than losing or prematurely executing it.
+- Test commit: `1b269a483e3cf1aa938113b445967d62af9df8c6`.
+- No runtime behavior change in this batch; it strengthens regression coverage for the token-loss fallback and detached-batch ownership invariants.
+- Validation: tests have not been executed locally. Awaiting GitHub Actions; do not infer a pass from successful file commits.
+- Next: exercise repeated failures across several Close attempts and verify that each callback is attempted until success exactly once per pass, with dependency phases remaining blocked until the final prerequisite is discharged.
+
+
+## P19 — Multi-round tokenless cleanup convergence (2026-12-09)
+
+- Added `TestEvaluationContextCloseConvergesAcrossMultipleTokenlessFailureRounds`.
+- With Token registration deliberately exhausted, Host Lease fails on the first two Close passes, Enumerator fails on the first pass, and the rejected Transaction cleanup succeeds immediately. The test verifies both failing callbacks are retried on later passes, successful work is not repeated, phase blockers remain visible, and the context closes only after all external cleanup succeeds.
+- Test commit: `16148549645beb6fad0d67654a475ba35db14172`; assertion correction: `47f1d974315ec1d487c32589b3f6ce4aa1ac3174`.
+- Runtime behavior unchanged; this adds a deterministic multi-round recovery regression around queue-backed ownership when diagnostic tokens cannot be created.
+- Validation has not run; no test pass is claimed.
+
+
+## P20 — Mixed tracked/tokenless cleanup queue ownership (2026-12-09)
+
+- Added `TestEvaluationContextClosePreservesMixedTrackedAndTokenlessQueueOwnership`: a single Host Lease queue contains one token-backed obligation and one tokenless fallback obligation after registry exhaustion. The token-backed callback fails once; the tokenless callback succeeds. The test verifies the successful fallback is not repeated, the failed token remains registered and visible as the sole phase blocker, and the next Close completes the token exactly once.
+- Added `TestEvaluationContextCloseDoesNotRepeatSuccessfulMixedQueueEntries`: a tracked callback succeeds while a tokenless sibling fails across multiple Close passes. The successful callback must run once; only the failed tokenless callback is retried.
+- Test commit: `bb27d408f28105df76d6d83423ffd2db549c2809`.
+- Runtime behavior unchanged. The batch covers mixed queue ownership, registry exhaustion after initial token allocation, blocker accounting, and no-repeat semantics for successful callbacks.
+- Validation has not run locally; no CI result has yet been returned for these commits.
+
+- Extended the external-resource matrix with `TestEvaluationContextCloseRetriesTrackedExternalQueuesAsOneDependencyMatrix`: Host Lease, Enumerator, and rejected Transaction cleanup each have a live token, each fail once, and each must remain independently pending through the first Close. The second Close must discharge all three exactly once and leave the registry empty.
+- Matrix test commit: `c8358e856d7c947964a278bd83918af861aff9cf`.
+- Next: audit whether teardown diagnostics can report registration degradation alongside active queue blockers without misrepresenting ownership counts; then add race-oriented registry transfer/complete stress coverage.
+
+
+## P21 — Unified cleanup diagnostics and ownership snapshots (2026-12-09)
+
+- Audited the Registry transfer/complete implementation and existing tests. The current suite already includes concurrent completion, concurrent transfer/complete, owner-checked transfer races, concurrent registration/unique IDs, and stable token identity across transfers; P21 therefore avoids duplicating those tests.
+- Added exported `CleanupDiagnostics` and `EvaluationContext.CleanupDiagnostics()`. The detached snapshot separates historical token-registration failures from currently pending dependency tokens and queue entry counts.
+- Queue counts and dependency-token counts intentionally overlap for token-backed entries. The API comment explicitly warns callers not to sum the two views; tokenless queue entries remain visible even when token allocation has been exhausted.
+- Added `TestEvaluationContextCleanupDiagnosticsSeparatesHistoryFromLiveOwnership` to verify mixed tracked/tokenless reporting, historical degradation, and detached map/slice snapshots.
+- Runtime behavior and Close ordering are unchanged; this adds an observability API and regression coverage.
+- Commits: API `a3f3cc2ec3be7fbd1af81ebb4fd0b6ff9beb71f5`; test `6585271877a15afb67f18ab7e27d981473cd44cb`.
+- Validation status: pending GitHub Actions; no local test execution is claimed.
+
+
+## P22 — Phase-level cleanup diagnostics (2026-12-09)
+
+- Extended `CleanupDiagnostics` with ordered `Phases`, each containing a stable phase name, blocked state, and detached blocker entries (`Owner`, `Pending`). The six teardown boundaries are reported in execution order: class termination, clone rollback, variant, procedure frame, persistent LValue, and environment.
+- Phase blockers are sourced from the same `cleanupPhaseBlockers` logic used by Close, so diagnostics reflect transitive prerequisites and distinguish tracked owners from legacy queue labels.
+- Added `TestEvaluationContextCleanupDiagnosticsReportsBlockedTeardownPhases`: a failed Host Lease cleanup must block all downstream phases, identify the Host Lease owner and count, and return a detached snapshot.
+- Commits: API `a5a58e559cac2aef030eb3dad2e6cf99c327604f`; test `17206a1ccb1f6e9e461e200c1e033df64a4ae8fa`.
+- No Close ordering or Reset behavior changes in this batch. Validation pending Actions; no local test run is claimed.
+- Next: inspect ResetModuleStaticLocals / ResetAllModuleStaticLocals against Close-active, execution-active, and pending-cleanup states; add regression coverage for rejected reset attempts and ensure diagnostics remain readable after a failed Close.
+
+
+## P23 — Close / Static Reset mutual exclusion (2026-12-09)
+
+- Audited `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` against Close lifecycle state. Found asymmetric guards: reset did not reject an active/closing context, and Close did not reject an active module-static reset.
+- `beginModuleStaticReset` now returns `ErrEvaluationContextCloseReentrant` while Close is active/closing. `Close` now returns `ErrModuleStaticResetInProgress` while module Static reset is active. Both checks happen before mutating lifecycle state.
+- Added `TestEvaluationContextRejectsStaticResetWhileCloseIsActive` and `TestEvaluationContextRejectsCloseWhileModuleStaticResetIsActive` to verify the mutual exclusion and that rejected operations do not mark the context closed or leave reset active.
+- Commits: phase diagnostics API `a5a58e559cac2aef030eb3dad2e6cf99c327604f`; phase diagnostics test `17206a1ccb1f6e9e461e200c1e033df64a4ae8fa`; reset guard `426e16f17207cb90acccdc02a0b78a0af5ca7e9c`; Close guard `3ef51d9a04fe93b9b236ae8cf5e2ef1a83d1f9b0`; mutual-exclusion tests `a28bb513cf0b94efd19a6573672a5ad745d5a06a`.
+- Validation: no local test run; GitHub Actions run lookup for the latest docs commit is pending.
+- Next: add callback-driven reentrancy tests (a cleanup callback attempts Static reset; a Static environment release callback attempts Close), then inspect the semantics of nested failures and ensure outer operations retain the original cleanup obligation.
+
+
+## P24 — Callback-driven lifecycle reentrancy (2026-12-09)
+
+- Added `TestCloseCallbackCannotReenterStaticReset`: a Host Lease cleanup callback attempts `ResetAllModuleStaticLocals` while the outer Close is active. The nested reset must return `ErrEvaluationContextCloseReentrant`; the outer cleanup still completes and all dependency tokens drain.
+- Added `TestStaticEnvironmentReleaseCannotReenterClose`: a Static-owned object's Release callback attempts `Close` while `ResetModuleStaticLocals` is active. The nested Close must return `ErrModuleStaticResetInProgress`; the outer Static reset still closes the object and removes the Static environment registration.
+- Reinstated the Close-side `moduleStaticResetActive` guard in the live `context_lifecycle.go` (the latest branch version had the reset-side guard but was missing this symmetric check).
+- Commits: callback tests `31aed2407a6206a9f2de5723e469a0301570a230`; Close guard `84d5861218aa6cf568c2341304028daeb1be9b70`; AST test import `602018a5082b4800fd0b0b0615916936e67b3480`.
+- Validation: source and test changes are committed; no local test execution is claimed. Check Actions for a runner result before treating tests as passed.
+- Next: inspect `ResetAllModuleStaticLocals` when a Release callback registers a new Static environment or queues a cleanup dependency; verify the new entry remains registered and that a retry converges without repeating already successful releases.
+
+
+## P25 — Static Reset callback handoff and convergence (2026-12-09)
+
+- Follow-up edge case: strengthened the retry test so the callback replaces the currently visited `staticLocals` key with a different Environment (rather than adding a different key). `removeStaticEnvironmentAliases` must remove only aliases still pointing to the successfully closed old Environment and preserve the replacement under the same key. Test commit `058b882835ac443813795df5d0bae0be14a8b7f4`.
+
+- Added `TestStaticResetRetainsEnvironmentsRegisteredByReleaseCallbacks`, exercising both `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals`. A Release callback registers a new Static Environment after the pass snapshots its keys; the first pass reports `ErrModuleStaticCleanupPending`, retains the new environment, and the retry closes it without releasing the already completed object again.
+- Added `TestStaticResetHandsOffWhenReleaseRegistersContextCleanup`. A Static-owned object's Release callback registers a Host Lease cleanup obligation. Reset stops before releasing later Static environments and returns both `ErrHostCleanupPending` and `ErrModuleStaticCleanupPending`; subsequent Context Close drains the handed-off lease and remaining Static environment.
+- These tests cover the two distinct callback effects: new work in the same Static registry is retryable by another reset pass; new context-level cleanup ownership must be handed to Close before dependent Static teardown continues.
+- Commits: retry/convergence test `4b2119a598024a5802b9fc9d7b4d5d29e963d401`; context-cleanup handoff test `6f766e4a11770ee06f347cb58a1e5d7d5b1d482e`.
+- Validation: no local test run; Actions lookup pending. Source behavior unchanged in this batch; it adds regression coverage for existing snapshot and handoff semantics.
+- Next: run the targeted tests and race suite through CI where available; audit whether module Static aliases in `EvaluationContext.staticLocals` are consistently removed when callbacks register replacement environments, and whether `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` share identical error semantics.
+
+
+## P26 — Module-scoped Static ownership boundaries (2026-12-09)
+
+- Added `TestSharedStaticEnvironmentFailureRetainsAliasesAcrossModules`: an injected first Release failure must preserve both module aliases; retrying through the other module alias closes the shared Environment on the second attempt and removes both aliases. A later global reset must not repeat the successful release. Test commit `a6e08840e6637cae5de3d05e0cc64eef2e2e002c`.
+
+- Added `TestResetModuleStaticLocalsDoesNotReleaseOtherModules`: resetting ModuleA must release only ModuleA's independently owned Static Environment; ModuleB remains registered and live until `ResetAllModuleStaticLocals`. The all-modules reset then releases ModuleB, without repeating ModuleA's successful release.
+- Added `TestResetModuleStaticLocalsRemovesSharedEnvironmentAliases`: when two modules point at the same Environment, a module-scoped reset closes that ownership unit exactly once and removes all aliases across modules. A subsequent global reset must not repeat the release.
+- Audit finding: `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` intentionally have different residual-work scopes. The former checks the selected module's registry; the latter checks all module registries via `hasRegisteredModuleStaticLocals`. Both share the same pending-cleanup handoff sentinels and preserve failed Environment entries.
+- Test commit: `cac690dfd838ad45222f67af4a6e9b45bbde7698`.
+- Validation: source and tests were reread from `main`; no local test run and no Actions run result are available, so test success is not claimed.
+- Next: inspect cleanup-failure behavior when one Environment is aliased by multiple modules, especially whether a failed close retains every alias and whether a retry through either reset entry point converges without duplicate Release.
+
+
+## P27 — Module re-registration and Static ownership (2026-12-09)
+
+- Audited `RegisterModule`: module keys are normalized, duplicate names are rejected before staged declarations or module publication, and there is no public module unregister/replace API. Therefore a replacement cannot currently orphan a registered module's Static registry through the supported API.
+- Added `TestDuplicateModuleRegistrationPreservesExistingStaticOwnership`: after registering a module and attaching a live Static Environment, a case-insensitive duplicate registration must return `ErrDuplicateProcedure`, preserve the original module runtime and procedure declaration, reject the replacement declaration, and leave the Static Environment untouched. The original module's Static reset must still release its object exactly once.
+- Test commit: `0538b64f02ec6bad94c1cfc8414135533e6c8a4d`.
+- Validation: latest source and test files were fetched from `main`; test execution remains unverified because no local checkout/test runner is available in this workflow and Actions lookup has returned no runs for prior pushes. Do not treat source inspection as a passing test.
+- Design note: do not add a module replacement/unregister operation as a side effect of `RegisterModule`. A future explicit unregister API must define procedure ambiguity updates, public UDT identity removal, module-variable teardown, Static cleanup retry semantics, and failure atomicity before implementation.
+- Next: audit failed `RegisterModule` staging for allocated module Environment cleanup and add transactional rollback coverage; separately define the contract for any future explicit module removal API.
+
+
+## P28 — Cleanup error formatter panic containment (2026-12-09)
+
+- Source audit found a concrete panic-boundary defect in `cleanupDependencyErrorMessage`: the deferred fallback updated the named return value but never recovered the panic. The formatter therefore still propagated panics from Host-supplied error values.
+- Fixed the helper to call `recover()` and return `cleanup error formatter panicked` when formatting panics. The existing regression `TestCleanupDependencyRecordFailureContainsPanickingErrorFormatter` covers token retention, fallback event text, registry validation, and later completion.
+- Source commit: `2899ede336617bea300c6e587f3e31f9d53ec35b`.
+- CI: push workflow lookup returned no run for this commit. No local Go execution was performed; all test and race results remain unverified.
+- Next: obtain actionable Linux/Windows runner output, then search the cleanup subsystem for similar deferred panic guards that do not invoke `recover()`.
+
+
+## P29 — Host lease diagnostic panic containment (2026-12-09)
+
+- The cleanup/lease audit found diagnostic formatting was itself capable of panicking: a Host release callback could return an error with a panicking `Error()`, or panic with a value whose `String()` panics. The old `callHostLeaseRelease` recovery branch formatted these values directly.
+- Added `hostLeaseCallbackError`, `safeHostErrorMessage`, and `safeHostPanicMessage`. Release errors are snapshotted into a stable message and retain their original cause via `Unwrap`; panic values are rendered behind a recovery boundary.
+- Hardened both Host lease acquisition error types' `Error()` methods and added two regression tests for hostile formatters and `errors.Is` preservation.
+- Source commit: `c4d37b0fd05d6481f9563fc79fde390c6a5a0812`; test commit: `c7de563da1af3d8a780ef1ecd350532fe870e416`.
+- No local Go test execution was available. Treat tests as committed but unverified until CI provides actionable steps/logs.
+- Next: inspect all other Host callback error formatting boundaries (including transaction Begin/Close and recovery callbacks), then obtain actionable Linux/Windows and race-detector results.
+
+
+## P30 — Host transaction descriptor panic diagnostic hardening (2026-12-09)
+
+- `publicHostArgumentTransactionReferenceAdapter.snapshotDescriptor` already recovered descriptor callback panics, but formatted the recovered value using `%v`; a hostile Stringer could panic again inside the recovery handler.
+- Added `safePublicHostPanicMessage` and routed the recovered value through it before constructing `ErrInvalidHostArgumentTransaction`.
+- Added `host_argument_panic_format_test.go` with ordinary-value and panicking-Stringer coverage.
+- Source commit: `02afb89e4ca523ac8281ac83e592000cd8785fbd`; test commit: `f7222df0fd25a95a31f225ac678435c3ed07bd49`.
+- Tests have not been run locally; CI must provide actionable runner output before this change is marked validated.
+- Next: continue auditing Host transaction callback boundaries and ensure panic/error diagnostics never re-enter hostile Host formatting.
+
+## P31 — Host descriptor callback error formatting (2026-12-09)
+
+- Descriptor callback errors were previously cached raw. A hostile Host error with a panicking `Error()` could therefore panic later when the interpreter or caller formatted the returned error.
+- Added `publicHostCallbackError` and `safePublicHostErrorMessage`; the wrapper exposes a stable message and unwraps to the original cause. The descriptor adapter now caches this safe wrapper.
+- Added tests in `host_argument_panic_format_test.go` for a panicking error formatter and `errors.Is` cause preservation.
+- Source commit: `01de431cb45ee24278adb94f4caacd6fb4511503`; test commit: `c258bae8151aafeec237a9957a8f2d263c6f4f97`.
+- CI run `48280665433`: Go 1.23 Test and Windows native Automation both failed; detailed steps/logs could not be retrieved, so the cause remains undetermined and validation is pending.
+- Next: extend this safe-error snapshot pattern to other public Host callback boundaries, then return to transaction partial-Begin cleanup and terminal Commit/Rollback/Close invariants.
+
+## P32 — transaction terminal callback safety (2026-12-09)
+
+- Added a shared public Host transaction terminal callback wrapper used by adapter `Commit`, `Rollback`, and `Close`.
+- Host-returned errors are represented by a stable message wrapper with original cause unwrapping; panics are recovered using the panic-safe formatter.
+- A panic during Commit is additionally joined with `ErrHostArgumentCommitOutcomeUnknown`; automatic retry or treating it as a definitive non-publication would be unsafe.
+- Added `host_argument_transaction_lifecycle_test.go` with returned hostile-error and panicking-Stringer cases for all three terminal methods.
+- Source commits: `f4ff2b31e70560f921f9a7007651138317295cc9`, `64b7e6b590fb57299f7ea7c7a83c63bc3066bcc6`; test commits: `bc9dc3c5296c75361ff55aa682fdb290fb2cda40`, `ce5b401f104c189b998c66819b45e41ad4f93911`.
+- No local test execution is claimed. Next: inspect transaction Begin and data-path callbacks for the same hostile error/panic behavior, while preserving transaction state semantics.
+
+## P33 — transaction Begin and data-path callback isolation (2026-12-09)
+
+- Shared the generic safe callback boundary across coordinator Begin/BeginOperation and transaction Read/Stage/ReadArray/StageArray.
+- The wrapper converts Host callback panics to safe errors and snapshots Host error text without discarding the original error cause.
+- Partial Begin remains special: a non-nil transaction returned with an error is preserved as an adapted handle, allowing the interpreter to perform its documented one-time Close cleanup; Rollback is not introduced.
+- Added `host_argument_transaction_data_path_test.go` for Begin panic and hostile returned error, partial-handle retention, and scalar/array callback error and panic paths.
+- Source commit: `834d4106b289c6a30639f4bc0d1719a212f88f8d`; test commit: `fee00d27b7b381991a489e492c5463e23878aecd`.
+- CI runs `48281800177` and `48281961808` failed before exposing steps/logs; the cause remains unknown. No local test execution is claimed.
+- Next: audit transaction status lookup, descriptor Identity/Handle callbacks, and non-transaction versioned Host reference callbacks for the same error/panic boundary; then inspect state-machine cleanup and recovery handoff.
+
+## P34 — recovery and status lookup callback hardening (2026-12-09)
+
+- Audited the recovery path after P33 and found a second-order panic: the Lookup/Resolve panic recovery handlers formatted recovered values with `%v`, allowing a hostile Stringer to panic while handling the original panic.
+- Lookup and Resolve now wrap returned errors using the safe Host error formatter, preserve the original error chain, and clear partial resolution values on failure. Panic paths use the safe panic formatter and retain `ErrInvalidHostArgumentTransaction`.
+- The registry-backed read-only status adapter now applies the same protection to `Registry.Get`; neither callback panics nor hostile error formatters can escape as a second panic.
+- Regression coverage added for Lookup, Resolve, and registry Get with hostile panic values and hostile returned errors.
+- Source commits: `d65894b82ad50aecbff80ad37313d4fded4e4eac`, `48301df9b9c3fe4573fabd2f0ac229073ed3d6ab`; test commits: `043e269acad8aff3ae3f4d602349aca3be25ffa0`, `bd299baa813bd5a33ae19e0ef68813e1aff52cc8`.
+- Workflow configuration uses standard Go 1.23 setup, gofmt, tests, race, vet, and diagnostic artifact upload. Recent runs `48282648415`, `48282684776`, `48282757431` report both jobs failed but expose `steps=null`, `logs_url=null`; artifact queries return no artifacts. This is insufficient to diagnose source versus runner failure. No local Go execution was performed and no test pass is claimed.
+- Next: audit direct public Host reference callbacks (Read/Write, scalar and array versioned operations, identity and lease capabilities) and ensure safe error handling does not weaken failure-atomic write contracts; then inspect recovery state transitions and cleanup ownership.
+
+## P35 — public Host reference callback error snapshots (2026-12-09)
+
+- Added a shared stable-error wrapper for public Host reference callbacks. Applied to scalar Read/Write, scalar versioned ReadWithVersion/CompareAndWrite, array metadata, and versioned array read/compare-and-write.
+- Host error text is snapshotted safely so a hostile Error() implementation cannot cause a secondary panic during later error reporting. Original errors remain available through Unwrap, including concurrency/version conflict sentinels.
+- Deliberately left panic propagation unchanged for potentially mutating Write/CompareAndWrite callbacks. The interpreter has an established adapter-panic compensation path; changing a panic into an ordinary returned error at this boundary could erase the distinction between a definite failure and a mutation whose outcome is uncertain.
+- Added `host_argument_reference_callback_error_test.go` for hostile error formatter coverage across six public callback families.
+- Source commits: `e7c6f24dafa970c76d234ecb2aa82f42a72cfe69`, `580d05bf92fa21e8c16727d6653c56cb74bf5487`; test commit: `ea9d5a6986c0b25deaf689ba9f1601367457d016`.
+- Actions runs `48283645600`, `48283694160`, and `48283824266` failed in both Go 1.23 Test and Windows native Automation, but GitHub returned `steps=null` and `logs_url=null`. A local `git clone`/test attempt could not resolve github.com. No local formatting, compile, or test execution is claimed.
+- Next: audit Host lease acquire/release callbacks and array metadata panic diagnostics; then inspect the ordinary non-transactional write/compensation state machine for outcome classification and ensure no callback wrapper weakens retry ownership.
+
+
+## 2026-12-09 — WithEvents re-entrant disposal / CI retry
+
+- Latest `main` commit: `fd43d9fb996018a29782bbe7f554393c276a8ed2`. The newest test integration is `TestWithEventsUnsubscribeReentrantDisposeIsDeferredUntilCommitCompletes` in `internal/interpreter/with_events_test.go`; it performs an actual VBA WithEvents field replacement and re-enters `ReleaseObject` from the old source's unsubscribe callback.
+- Verified the intended behavior asserted by the test: re-entrant disposal sees `ErrClassInstanceDisposalInProgress` during the commit, and explicit disposal retry succeeds after the commit window closes.
+- Actions run `48303863260` failed both Go 1.23 jobs. The job API returned no steps and no log URLs; cause remains unknown. Retried failed jobs; run was queued when checked. No local Go test execution is claimed.
+- Next implementation: join Class Host ByRef invocation lease lifetime, Host argument lease ownership, writeback/cleanup handoff, and `EvaluationContext.Close` retry in one deterministic integration test. Keep lifecycle API serialization constraints explicit.
+
+
+## 2026-12-09 — Class Host invocation Close / Host lease cleanup retry integration
+
+- New test: `internal/interpreter/class_host_close_integration_test.go`, `TestClassHostInvocationCloseRejectionAndLeaseCleanupRetry`.
+- Scenario: Host ByRef Read callback calls `ctx.Close()` during a live class invocation. Close returns both `ErrClassInstanceCleanupPending` and `ErrClassInstanceInvocationsInProgress`; the context remains `closing=true, closed=false` and the instance stays alive. VBA then commits the ByRef writeback. Host lease release fails once and its exact callback is retained in `pendingHostLeaseCleanup`. A later Close retries the release, drains the queue, disposes the class, and finishes context teardown.
+- Commits: `b60e92f`, `b6bfdfc`, `fef1030`. Latest tested commit `fef10304c1f914ee075fe8d7a750374708f8456f`.
+- Actions run `48304812725` failed both jobs with `steps=null`, `logs_url=null`; no actionable diagnostic is available. No local Go test, race, vet, or gofmt result is claimed.
+- Next: solve CI runner observability / execute with a real Go 1.23 toolchain. Then extend coverage to partial Host lease acquisition failure and acquisition rollback with the class invocation lease still active. Keep all lifecycle APIs serialized as documented.
+
+
+## 2026-12-09 — Class Host partial Lease acquisition rollback integration
+
+- New test: `internal/interpreter/class_host_partial_acquire_test.go`, `TestClassHostPartialLeaseAcquisitionRollbackTransfersToContextClose`.
+- Scenario: first ByRef Lease acquired; second adapter requests re-entrant `ctx.Close()` while Class Host invocation is active, then returns a partial release callback plus acquisition error. LIFO rollback successfully releases the partial second Lease but first Lease release fails once.
+- The test checks both causes via errors.Is/errors.As, verifies only the failed cleanup closure remains in `pendingHostLeaseCleanup`, and retries Close. The retry must release the first Lease exactly once, avoid repeating successful partial release, dispose the class, and close the context.
+- Commits: `38dce32`, `03f7018`, `b4b8006`.
+- No local Go toolchain execution is available; validation must remain pending until focused/full tests, race, vet, formatting, and Windows Automation have actionable CI output.
+- Next: execute the new test and previous Close/writeback retry test on a functioning Go 1.23 runner; then extend multi-alias Host Lease negotiation and cleanup ownership if these regressions pass.
+
+
+## 2026-12-09 — Class Host alias Lease negotiation
+
+- New regression: `internal/interpreter/class_host_alias_lease_negotiation_test.go`, test `TestClassHostAliasedByRefNegotiatesOneLeaseFromLaterWrapper`.
+- Two distinct ByRef wrappers share the same stable Host identity; only the second wrapper implements `runtime.ArgumentReferenceLease`. The test checks the interpreter does not lose the optional capability when the first staging wrapper lacks it, and acquires/releases one Lease for the aliased storage location.
+- It also checks one Host read, one Host write, and identical final values in both updated arguments.
+- Commits: `f8cd73c`, `4ae293b`, `85dc1c4`.
+- Validation is pending. Prior Actions run `48305405483` failed without readable steps/logs; direct log retrieval returned BlobNotFound. Do not infer a Go compile failure from this infrastructure result.
+- Next: execute the new alias negotiation test together with partial acquisition rollback and close-retry regressions on Go 1.23; then cover multiple alias providers with deterministic capability selection and versioned-array lease identity alignment.
+
+
+## 2026-12-09 — Class Host split Lease / Versioned Array alias capabilities
+
+- New regression: `internal/interpreter/class_host_array_cross_capability_alias_test.go`, `TestClassHostArrayLeaseAndVersionedCASCanComeFromSeparateAliases`.
+- First wrapper is the canonical staging/array-metadata wrapper and Lease provider; second alias wrapper is the versioned-array snapshot/CAS provider. Both declare the same ByRef identity, ArrayStorageIdentity, and non-empty Host transaction identity.
+- Class method performs ReDim Preserve and writes through both aliases. Assertions: one Lease acquire/release, one versioned snapshot, one CAS, no legacy writes, expected bounds and element 42 visible in both updated argument snapshots.
+- Commits: `d51fc0c`, `42ee39f`.
+- CI run `48306610716` completed in ~3 seconds with both jobs failed, no job steps, no logs, and no artifacts. Treat CI as infrastructure/runner unavailable until actionable diagnostics appear; do not infer source test failure.
+- Next: add the negative cross-capability test for mismatched Host transaction identities and assert rejection happens before lease acquisition or versioned reads. Then exercise the same split-capability contract in ordinary Host Procedure path and add conflict/compensation interaction coverage.
+
+
+## 2026-12-09 — Split Class Host capability mismatch negative test
+
+- Added `TestClassHostArraySplitCapabilitiesRejectDifferentTransactionDomainsBeforeAccess` in `internal/interpreter/class_host_array_cross_capability_alias_test.go`.
+- Same ByRef and array-storage identity is deliberately insufficient: Lease and Versioned Array providers with different Host transaction identities must be rejected before any Host access or lease acquisition.
+- Commit: `a1f556f`.
+- Next: check latest CI diagnostics (recent runs complete in ~3 seconds with empty steps/no artifacts); run local Go formatting and focused tests if a Go toolchain becomes available, then port the positive and negative cross-capability tests to ordinary Host Procedure entry path.
+
+
+## Validation environment update (2026-12-09)
+
+- Go is installed in the current container (`go1.23.2 linux/amd64`), but `git clone https://github.com/jilieryuyi/go-vba.git` failed with DNS resolution error for github.com. Thus the working tree could not be populated and no local Go tests or gofmt were run.
+- GitHub Actions runs (including `48307131547`) complete/fail within seconds with empty steps and no artifacts; diagnostics are not actionable. Do not infer a compile failure or a test failure from these runs.
+- Current source work: split Class Host Lease/Versioned Array capability positive and negative integration tests in `internal/interpreter/class_host_array_cross_capability_alias_test.go`; latest test commit `a1f556f`.
+
+
+## 2026-12-10 — Context.Close concurrent admission stress
+
+- Expanded `internal/interpreter/context_close_concurrent_admission_test.go`:
+  `TestConcurrentContextCloseHasSingleTeardownOwner` now holds the teardown
+  owner inside a Host transaction-cleanup callback while 32 independent
+  goroutines attempt `Close`.
+- Assertions cover one teardown owner, rejection of every contender with
+  `ErrEvaluationContextCloseReentrant`, closing/not-closed publication during
+  cleanup, exactly-once callback execution, completed-state publication, and
+  idempotent Close after completion.
+- Commits: `3bde66f165a9a25c25d9fc97eb2c43af6c1f8e32` (test),
+  `9c28679d49fb9ab6f705cc17d1810f002d7890a3` (devlog),
+  `121b1aafd13e919b926353703d1ac7ea69c0dcba` (README index).
+- No local Go test execution is claimed. The preceding push run for
+  `0d346a25` failed both Linux and Windows jobs with `steps=null` and
+  `logs_url=null`; no actionable source-level diagnostic was available.
+  The new test commit had no workflow run visible at handoff time.
+- Next: run the focused regression with `-race -count=50`, then inspect the
+  Close admission boundary for cleanup producers that could pass a
+  `closeActive` check before a queue is detached. Preserve the documented
+  serialized-lifecycle contract; add a deterministic handoff test before
+  changing synchronization or lock ordering.
+
+
+## 2026-12-10 — Reject late cleanup ownership transfer after failed Close
+
+- Audit found that `RetainHostArgumentTransactionCleanup` rejected a completed
+  context and an actively running Close pass, but did not reject the interval
+  after a failed Close returned. In that interval `closeActive=false` while
+  `closingState=true`; the context is sealed for retry, yet the API could
+  accept a new transaction cleanup obligation.
+- Fixed the admission check to return `ErrEvaluationContextClosed` when
+  `closingState` is already true, while preserving
+  `ErrEvaluationContextCloseReentrant` for callbacks attempting transfer
+  during an active Close.
+- Added
+  `internal/interpreter/context_close_retention_admission_test.go`,
+  `TestContextRejectsCleanupRetentionBetweenFailedCloseAttempts`: the
+  original callback fails once, a late transfer is rejected, and the next
+  Close retries only the original obligation.
+- Commits: `3fc7a5498cc8b5c03564a3cb22de13f851fd58e7` (fix),
+  `fdf8e18260bb9a039e5540daa71a5d4d894c2a7a` (regression),
+  `2d94a89de2b63bd495608af363ac13d9f89f4acb` (devlog),
+  `8477d28b29ce8ec8d8aecc00519e324f1360bf4e` (README index).
+- No local Go tests are claimed. The preceding 32-contender admission stress
+  workflow failed both Linux and Windows jobs with null step/log metadata;
+  this provides no source-level diagnosis. Check the new fix/test commits for
+  usable Actions output.
+- Next: audit the other public cleanup ownership-transfer APIs for the same
+  `closeActive` versus persistent `closingState` distinction, then run both
+  Close admission regressions under `go test -race` and repeated execution.
+  Keep lifecycle APIs' documented serialized-access contract.
+
+
+## 2026-12-10 — Reject Host ByRef compensation retry after teardown admission
+
+- Follow-up audit found `RetryHostByRefCompensations` checked
+  `closedState` and `closeActive` but not persistent `closingState`.
+  Between failed Close attempts it could still run against a context sealed
+  for teardown retry.
+- Added a `closingState` guard after the active-Close check. Active teardown
+  reentrancy still returns `ErrEvaluationContextCloseReentrant`; the
+  post-failure retry interval returns `ErrEvaluationContextClosed`.
+- Added
+  `internal/interpreter/context_close_compensation_admission_test.go`,
+  `TestContextRejectsHostByRefCompensationRetryBetweenCloseAttempts`.
+- Commits: `7ce1857d85c26e6543a2d2040308d679b36f4ffa` (fix),
+  `b7934b98973479e6f71aeac20c6a7c4a4c6f5e29` (test),
+  `197a24401fab6e93b765a87a42d9626bc12c5122` (devlog),
+  `f448ad5c0872b33dfe3740173b4c0f28e71e0396` (README index).
+- Audit of `context_lifecycle.go` found the transaction-cleanup retention
+  and compensation-retry entry points are the two methods explicitly gating
+  on `closeActive`; both now also honor persistent `closingState`. Internal
+  retain helpers remain available to teardown callbacks and must not be
+  blanket-disabled during teardown.
+- No local Go tests are claimed. The earlier CI runs have failed with
+  `steps=null` and `logs_url=null`, which is not actionable source evidence.
+- Next: inspect exported interpreter APIs outside `context_lifecycle.go` for
+  equivalent post-failure teardown admission gaps, then run all admission
+  regressions with `go test -race` and repeated execution.
+
+
+## 2026-12-10 — Environment parent-child teardown regression
+
+- Added `internal/interpreter/environment_parent_lifecycle_regression_test.go`.
+- `TestEnvironmentParentWaitsForLiveChildAndReleasesOwnership` checks that a parent close is blocked while a child is live, then succeeds after the child closes and releases its parent registration.
+- `TestEnvironmentRejectsChildCreationAfterParentClose` checks the checked constructor returns `ErrEnvironmentParentClosed` and no child after parent teardown.
+- Commits: `b19e7707197db31a41459ead32260cf4af194aea` (tests), `5e1f5ecf2c00dd158a2a5e7d1e90630c1edb0d74` (devlog), `90a2e0c5689def74ffea37fd598cb5ea95c0b9e1` (README index).
+- No local Go test execution is claimed. Prior CI runs have returned failed Linux/Windows jobs with null step/log metadata, which is not actionable source evidence.
+- Next: add a child cleanup failure/retry case proving parent remains blocked until the child's actual successful completion; inspect Environment l-value/clone token handoff and preserve exact cleanup batch identity. Then run Environment and Context.Close lifecycle tests under `go test -race` on a usable runner.
+
+
+## 2026-12-10 — Environment child cleanup retry and nested scope coverage
+
+- Extended `internal/interpreter/environment_parent_lifecycle_regression_test.go`.
+- `TestEnvironmentParentRemainsBlockedUntilChildCleanupRetrySucceeds` injects a one-shot Release failure into a child-owned object, verifies parent Close remains blocked, then retries child cleanup and closes the parent.
+- `TestEnvironmentGrandparentWaitsForNestedChildTeardown` verifies a three-level hierarchy cannot close ancestors ahead of a live descendant and then closes leaf-to-root.
+- Commit: `d986879125429f5f56a5a52c7f560a34f88b3c61` (tests); follow-up devlog commit recorded separately.
+- No local Go test execution is claimed. Check Actions output for the test commit; prior workflows did not expose step/log details.
+- Next: audit cleanup token ownership for child Environment l-value and clone rollback queues; add exact token identity assertions across a failed child Close retry. Then run the focused Environment tests with `go test -race -count=50 ./internal/interpreter -run 'Environment(Parent|Grandparent|RejectsChild)'` when a usable runner is available.
+
+
+## 2026-12-10 — Child Environment l-value token identity
+
+- Added `TestEnvironmentChildLValueCleanupKeepsTokenIdentityAcrossRetry` to `internal/interpreter/environment_parent_lifecycle_regression_test.go`.
+- The test captures the original child l-value cleanup token, injects a one-shot Release failure, and verifies pointer/ID/owner stability, registry invariants, parent blocking, and completion of the same token after retry.
+- Test commit: `a13be183c2c13c7a2450ae2a8bd03a1aaa991336`; devlog commit recorded separately.
+- This is test-only; no production behavior changed. No local test execution is claimed.
+- Next: add equivalent token identity coverage for Environment pending clone rollback handoffs, then inspect any callback path that can transfer or re-register a clone cleanup obligation during child Close.
+
+
+
+## 2026-12-10 — Child clone rollback token retry identity
+
+- Added `TestChildEnvironmentCloneRollbackKeepsContextTokenAcrossRetry` in `internal/interpreter/environment_pending_clone_cleanup_test.go`.
+- Exercises a context-owned parent/child Environment chain with partial clone rollback failures; asserts stable child context-token identity, retry-owner transfer, registry invariants, parent blocking, and completion/detachment only after successful retry.
+- Test commit: `f5d8d682e70266cceb118166c2a48aa55fe3726a`; lifecycle devlog update committed separately.
+- Test-only change; no production implementation changed. No local test execution is claimed.
+- Next: audit variable-owned clone rollback cleanup handoff into Environment ownership, especially callback-triggered retries where the same pending handle may be observed by both owners.
+
+
+## 2026-12-10 — Reentrant Variable Clone Cleanup through Context Close
+
+- Added `TestEvaluationContextRetainsVariableCloneCleanupEnqueuedDuringRetry` in `internal/interpreter/environment_reentrant_clone_cleanup_test.go`.
+- Covers reentrant enqueue of a second clone rollback while a Variable-owned rollback is being retried during EvaluationContext.Close; asserts both handles survive, retry ordering, dedup marker retention/removal, child Environment token ownership, context retention, and final empty/valid registry.
+- Test commit: `f3fec1cad87dd08ba567ad177898cf749750b4ee`; lifecycle devlog update committed separately.
+- Test-only change; no production implementation changed. Local Go tests were not run.
+- Next: inspect runtime PendingObjectReferenceCleanup retry semantics and add a runtime-level regression for retry-after-success/idempotence and callback reentrancy, then use that evidence to decide whether an implementation change is required.
+
+
+## 2026-12-10 — Runtime PendingObjectReferenceCleanup concurrent Retry
+
+- Added `internal/runtime/pending_object_reference_cleanup_concurrency_test.go` with `TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce`.
+- Uses a channel-blocked Release callback to deterministically assert that a concurrent Retry is rejected with `ErrObjectReferenceReleaseInProgress`, no second Release runs concurrently, and retry after successful completion is idempotent.
+- Test commit: `a73c1643654261d94b1eee500a324b52831b4715`; lifecycle devlog update committed separately.
+- Test-only; no Runtime implementation changed. Local Go tests were not run.
+- Next: inspect retry-handle observability and panic restoration ordering, then connect Runtime pending handles to interpreter ownership tests without duplicating existing coverage.
+
+
+## 2026-12-10 — Pending object-reference cleanup status
+
+- Runtime change `8c703c8f47180438f6eaf06d4adb8d923234b662` adds `PendingObjectReferenceCleanup.Status()` and tracks the detached in-flight batch so callers can distinguish pending, retrying, and complete states.
+- `Error()` now reports retry-in-progress rather than a misleading empty queue while Release callbacks are active.
+- Regression commits `30ff6eb757e36bbe1db1fafa8efb8ee83f7d9fa4` and `62eb2b852cfa2decbb7a1dc338415616435ea563` verify in-flight count, panic restoration, completion, and idempotent retry.
+- Test-only concurrency coverage remains in `a73c1643654261d94b1eee500a324b52831b4715`.
+- No local Go test execution evidence is available. Next: use Status at Interpreter cleanup boundaries where pending handles are retained, and inspect panic-safe cleanup handoff there.
+
+
+## 2026-12-10 — Interpreter clone-cleanup status diagnostics
+
+- `eb9d7775252431db36892885b7b148721cd0cb31` adds aggregate Runtime pending-handle status to `EvaluationContext.CleanupDiagnostics`: retained handle count, pending reference count, retrying handles, and completed handles.
+- The diagnostic snapshot iterates the deduplication/retention set rather than the queue, so an active batch remains observable while detached for Host callbacks.
+- `3e260483b4cbdbb9daa0686e86866189fbb60a62` adds a reentrant callback regression proving in-flight work remains visible and successful teardown clears the retained handle.
+- The API is diagnostic only; it does not change cleanup ownership or Retry scheduling.
+- Local Go tests were not run. Next: extend the same observability to Environment- and Variable-owned retry queues, then inspect whether their deduplication sets preserve all active handles through reentrant Close.
+
+
+
+## 2026-12-10 — Environment-owned clone cleanup diagnostics
+
+- Added `Environment.cloneCleanupStatus()`, which aggregates Runtime pending clone rollback handles retained by the Environment and its owned Variable cells.
+- The snapshot reads the retained-handle sets rather than retry queues, so detached in-flight batches remain visible during reentrant Host Release callbacks.
+- Handles are deduplicated across Environment and Variable owners; owned variable cells are deduplicated before counting, including cells present in the Environment value map but absent from declaration order.
+- `CleanupEnvironmentDiagnostic` now reports handle count, pending reference count, retrying/completed handle counts, and pending object-cleanup Variant count for each discovered Environment slot.
+- Commits: `51c0978b89b94bdbf817baa796fd871d3f5e1aab`, `ed9eec48cb7a907f293f74eeb30bf737d5d16ea0`, `c2063bd5f7c624c8af07aaff8920ab60d6fd00bd`.
+- This change is diagnostic only; it does not alter cleanup ownership, retry order, or Close semantics.
+- Go tests, race tests, and gofmt have not been run in this environment. The latest push commit did not yet expose a workflow run.
+- Next: add deterministic Environment/Variable reentrant retry coverage that asserts the diagnostic remains stable while a detached batch is in a Host callback, then run focused lifecycle tests and the full suite on a functioning Go 1.23 Linux/Windows runner.
+
+
+### Follow-up: Host procedure entry now participates in Context operation admission
+- `invokePublicProcedureWithHostArgumentsContext` acquires the Context operation lease before touching Host argument identity/capability callbacks, staging, or write-back. This closes the pre-bind gap for the public Host ByRef procedure API.
+- `Close` seals external operation admission before inspecting mutable execution/call state, so an in-flight Host procedure is rejected by the lease count before Close reads its invocation flag. If Close preflight rejects because execution/reset is active, newly introduced admission sealing is rolled back; a Context already in retryable closing state remains sealed.
+- Commits: `994325b6f0e1ba07eee2b092295eecea218056b1`, `92fc276d9d2c9051b20b1bf35777647843f60416`, `0e3cd6f98876d17d2f7a3ec55c05056f6937bdf5`.
+- Direct class-member calls remain protected by class-instance invocation leases; ordinary interpreter execution remains subject to the documented single-threaded Context contract.
+
+
+## 2026-12-10 — External clone Close panic with concurrent waiter
+
+- Added `internal/interpreter/external_interface_clone_panic_concurrency_test.go` with `TestExternalInterfaceCloneLeaseWaiterCanRetryAfterClosePanic`.
+- Deterministic sequence: the first Close blocks inside Host cleanup; a second Close waits on the same lease mutex; the first Host callback then panics; the first caller receives the original panic payload; the waiting caller acquires the mutex, retries the same clone, and succeeds.
+- The test also verifies exactly two Host Close attempts and idempotency after successful retry.
+- Test commit: `fc02b854361c7d98bfbe3616b4091ad6c1f8ce0b`; development-log restoration/update: `fa53dce6143b476b87c60ba361552825fd0018e4`.
+- No local Go test, race, gofmt, or full-suite result is claimed. Run the focused regression repeatedly and under `-race` on a functioning Go 1.23 runner.
+- Next: inspect the cleanup-owner boundary that retains the lease after panic, and prove Context/Environment retry preserves the exact same pending handle without duplicate release.
