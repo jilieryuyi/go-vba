@@ -20,3 +20,6 @@ Date: 2026-12-09
 The callback may enqueue work while the recovery batch is executing, but the batch must process only the work selected at its start. New work must remain owned by the instance, preserve stable task identity and queue ordering, and be retryable on a later pass. No completed task may be replayed, and no new task may be silently dropped.
 
 - [x] Add a real VBA Class_Terminate callback regression proving Context.Close rejects child construction and does not admit a new instance into the disposal registry snapshot.
+
+- [x] Add a disposal-guard regression proving a reentrant ReleaseObject receives ErrClassInstanceDisposalInProgress and leaves the outer disposal retryable.
+- [x] Add nested parent/owned-child lifecycle coverage asserting parent Class_Terminate precedes child Class_Terminate and both instances leave the Context registry.
