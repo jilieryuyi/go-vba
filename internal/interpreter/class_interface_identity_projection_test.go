@@ -268,3 +268,118 @@ func TestEnvironmentStoredClassInterfaceViewOwnsConcreteInstance(t *testing.T) {
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+// Interface-returning Property Get and Function calls must hand off an owned
+// object reference that a different Environment can retain independently.
+func TestInterfaceObjectReturnsCanBeOwnedByAnotherEnvironment(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	childType := &ast.TypeReference{Name: "IInterfaceReturnChild", IsObject: true}
+	childContract := &ast.Module{Name: "IInterfaceReturnChild", Kind: ast.ClassModule}
+	childClass := &ast.Module{
+		Name: "InterfaceReturnChild",
+		Kind: ast.ClassModule,
+		Implements: []string{"IInterfaceReturnChild"},
+	}
+	holderContract := &ast.Module{
+		Name: "IInterfaceReturnHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child", ReturnType: childType},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.FunctionProcedure, Name: "Fetch", ReturnType: childType},
+		},
+	}
+	holderClass := &ast.Module{
+		Name: "InterfaceReturnHolder",
+		Kind: ast.ClassModule,
+		Implements: []string{"IInterfaceReturnHolder"},
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: childType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertyGetProcedure,
+				Name: "_IInterfaceReturnHolder_Child", ReturnType: childType,
+				Body: parseStatementsForContext("Set _IInterfaceReturnHolder_Child = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.FunctionProcedure,
+				Name: "_IInterfaceReturnHolder_Fetch", ReturnType: childType,
+				Body: parseStatementsForContext("Set _IInterfaceReturnHolder_Fetch = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PrivateAccess, Kind: ast.PropertySetProcedure,
+				Name: "_IInterfaceReturnHolder_Child",
+				Parameters: []*ast.Parameter{{Name: "replacement", Type: childType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mChild = replacement"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{holderClass, holderContract, childClass, childContract}); err != nil {
+		t.Fatalf("register interface return fixtures: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(`
+Dim child As IInterfaceReturnChild
+Dim holder As IInterfaceReturnHolder
+Set child = New InterfaceReturnChild
+Set holder = New InterfaceReturnHolder
+Set holder.Child = child
+`)); err != nil {
+		t.Fatalf("initialize interface return fixtures: %v", err)
+	}
+
+	propertyResult, err := ctx.Evaluate(parseExpressionForContext("holder.Child"))
+	if err != nil {
+		t.Fatalf("evaluate interface Property Get: %v", err)
+	}
+	methodResult, err := ctx.Evaluate(parseExpressionForContext("holder.Fetch()"))
+	if err != nil {
+		t.Fatalf("evaluate interface Function: %v", err)
+	}
+	for label, value := range map[string]runtime.Variant{"Property Get": propertyResult, "Function": methodResult} {
+		object, objectErr := value.Object()
+		if objectErr != nil {
+			t.Fatalf("%s result is not an object: %v", label, objectErr)
+		}
+		if _, ok := object.(*classInterfaceView); !ok {
+			t.Fatalf("%s result type = %T, want typed class interface view", label, object)
+		}
+	}
+
+	receiver := NewEnvironment()
+	if err := receiver.Declare("fromProperty", propertyResult, false); err != nil {
+		t.Fatalf("store Property Get result in receiving Environment: %v", err)
+	}
+	if err := receiver.Declare("fromMethod", methodResult, false); err != nil {
+		t.Fatalf("store Function result in receiving Environment: %v", err)
+	}
+	token := receiver.objectReferenceOwnerToken()
+	if closed, active := token.Status(); closed || active != 2 {
+		t.Fatalf("receiving owner status after return handoff = (%v, %d), want (false, 2)", closed, active)
+	}
+	if err := runtime.CloseOwnedObjectReferences(propertyResult); err != nil {
+		t.Fatalf("release Property Get caller temporary: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(methodResult); err != nil {
+		t.Fatalf("release Function caller temporary: %v", err)
+	}
+	for _, name := range []string{"fromProperty", "fromMethod"} {
+		value, getErr := receiver.Get(name)
+		if getErr != nil {
+			t.Fatalf("read %s from receiver: %v", name, getErr)
+		}
+		object, objectErr := value.Object()
+		if objectErr != nil {
+			t.Fatalf("read %s object: %v", name, objectErr)
+		}
+		if _, ok := object.(*classInterfaceView); !ok {
+			t.Fatalf("%s stored object type = %T, want class interface view", name, object)
+		}
+	}
+	if err := receiver.Close(); err != nil {
+		t.Fatalf("close receiving Environment: %v", err)
+	}
+	if closed, active := token.Status(); !closed || active != 0 {
+		t.Fatalf("receiving owner status after Close = (%v, %d), want (true, 0)", closed, active)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
