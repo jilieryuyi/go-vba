@@ -1,3 +1,16 @@
+## P10 definite Coordinator Commit failure lifecycle (2026-12-09)
+
+- Added `TestHostArgumentTransactionDefinitiveCommitFailureClosesWithoutRollback` to `internal/interpreter/host_procedure_transaction_commit_state_test.go`.
+- The regression exercises the complete `commit -> finish` path when the Coordinator returns a definite Commit error (not `ErrHostArgumentCommitOutcomeUnknown`).
+- It asserts the terminal state is `commit-failed`, the original Commit cause remains discoverable, Rollback is never attempted after Commit dispatch, and Close is still attempted and succeeds exactly once.
+- Adapter call counts must be Commit/Rollback/Close = 1/0/1.
+- Commit: `f45f89a7`.
+- CI status: pending lookup; no test pass is claimed.
+- Contract review: `internal/runtime/host_argument_transaction.go` explicitly makes Commit terminal once invoked. A definite Commit error means the adapter contract guarantees no publication; an unknown-outcome error or panic means publication may have occurred. Neither case permits automatic Rollback. Close releases resources but must not alter the established outcome; failed Close retains the same handle for teardown retry.
+- Next: review the EvaluationContext teardown handoff for failed Close callbacks and ensure retry is idempotent, retained, and ordered without masking the original transaction outcome.
+
+---
+
 ## P10 legacy Host Write error after mutation (2026-12-09)
 - CI run `48200943653` (#18052) completed with both Linux and Windows jobs failing. Job records expose no log URL, so the cause is unknown. Do not attribute the failure to this regression or claim the tests passed.
 
