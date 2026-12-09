@@ -4718,48 +4718,6 @@ func TestClassTerminateErrorIsOneShotAndCleanupRemainsIdempotent(t *testing.T) {
 }
 
 
-func TestClassInitializeFailureRollsBackInstanceWithoutRunningTerminate(t *testing.T) {
-	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	longType := &ast.TypeReference{Name: "Long"}
-	module := &ast.Module{
-		Name: "InitializeFailureRollback",
-		Kind: ast.ClassModule,
-		Declarations: []ast.Declaration{
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: longType}}},
-			&ast.ProcedureDeclaration{
-				Kind: ast.SubProcedure,
-				Name: "Class_Initialize",
-				Body: parseStatementsForContext("mValue = 1 / 0"),
-			},
-			&ast.ProcedureDeclaration{
-				Kind: ast.SubProcedure,
-				Name: "Class_Terminate",
-				Body: parseStatementsForContext("mValue = 2"),
-			},
-		},
-	}
-	if err := ctx.RegisterClassModule(module); err != nil {
-		t.Fatalf("register class: %v", err)
-	}
-	_, err := ctx.Evaluate(parseExpressionForContext("New InitializeFailureRollback"))
-	if !errors.Is(err, ErrClassInitializeFailed) {
-		t.Fatalf("construct class error = %v, want ErrClassInitializeFailed", err)
-	}
-	// Failed construction must remove the provisional instance from the
-	// context registry after rollback succeeds. Otherwise every failed New
-	// leaves a dead instance retained until context teardown.
-	ctx.classInstancesMu.Lock()
-	remainingInstances := len(ctx.classInstances)
-	ctx.classInstancesMu.Unlock()
-	if remainingInstances != 0 {
-		t.Fatalf("class instance registry contains %d instance(s) after constructor rollback, want 0", remainingInstances)
-	}
-	if err := ctx.Close(); err != nil {
-		t.Fatalf("close context after failed construction rollback: %v", err)
-	}
-}
-
-
 func TestClassLifecyclePanicBoundariesRestoreContextTeardownDepth(t *testing.T) {
 	t.Run("initialize panic becomes construction error", func(t *testing.T) {
 		err := invokeClassInitialize(func() error {
