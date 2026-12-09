@@ -60,7 +60,7 @@ func TestClassTerminateCanEnterInvocationDuringDisposal(t *testing.T) {
 	if err := instance.beginInvocation(); !errors.Is(err, ErrObjectDisposed) {
 		t.Fatalf("ordinary invocation during disposal = %v, want ErrObjectDisposed", err)
 	}
-	if err := instance.beginInvocation(true); err != nil {
+	if err := instance.beginTerminationInvocation(); err != nil {
 		t.Fatalf("explicit Class_Terminate invocation permit should be allowed: %v", err)
 	}
 	instance.endInvocation()
