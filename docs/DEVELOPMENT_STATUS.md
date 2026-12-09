@@ -19817,3 +19817,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Regression: `automation_owned_reference_stage_batch_mixed_failure_order_test.go` verifies the provider Clone error and transient partial-clone Release error remain observable, cleanup order is partial-clone initial attempt → partial-clone retry → earlier candidate release, and both pending queues drain.
 - Commits: `8cedfba5` (runtime fix), `9326fc39` (regression), `22e1b718` (assertion refinement).
 - GitHub Actions run `48315057362` again terminated Linux and Windows jobs before any steps were reported. No Go compiler/test output is available; validation is still unconfirmed.
+
+
+## 2026-12-09 — Commit/Rollback unified cleanup and acquisition-time snapshot ordering
+
+- Fixed `AutomationOwnedReferenceTransaction.closeOwners`: Commit, Rollback, and coordinated mixed-ByRef completion now transfer owners into the same pending queue as retained partial-clone cleanup scopes, then use `RetryCleanupStatus` for one LIFO drain. Previously `closeOwners` drained only the owner slice and could release older snapshots/staged values while a newer partial-clone rollback remained pending.
+- Fixed snapshot sequence assignment in `BeginAutomationOwnedReferenceTransaction`: each adopted snapshot now receives its cleanup sequence at acquisition time. Delaying sequence assignment until Commit/Rollback detached snapshots made old snapshots appear newer than later Stage/Clone obligations.
+- Added `automation_owned_reference_commit_drains_pending_clone_cleanup_test.go`: a real Begin → Stage → failing StageBatch partial Clone → Commit flow checks that Commit retries the newer partial clone first, then releases the older staged owner and begin snapshots in reverse acquisition order.
+- Commits: `f2934cd1` (unified drain), `9f648e17` (snapshot sequence), `23ae57cb` / `41f5750b` / `d9e1864e` (regression test and fixture refinement).
+- GitHub Actions run `48315736478` terminated both Linux and Windows jobs before any steps were reported. No Go compiler/test output is available; validation remains unconfirmed.
