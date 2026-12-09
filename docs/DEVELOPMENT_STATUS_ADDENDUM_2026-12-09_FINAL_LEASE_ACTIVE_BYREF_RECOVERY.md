@@ -22,7 +22,7 @@ This is a focused regression test, not evidence that all lifecycle interleavings
 
 ## Validation status
 
-The GitHub Actions run for commit `42e1d63d12adbe884ba976956334af59d33912bf` is run `48334438932`. Both Linux and Windows jobs failed before runner allocation: each reports `runner_id: 0` and zero executed steps. Therefore no Go formatting, unit, race, or vet step ran in that workflow. This is an infrastructure/runner-startup blockage; it is not a passing test result or a code-level test failure.
+The GitHub Actions run for the initial test commit `42e1d63d12adbe884ba976956334af59d33912bf` is run `48334438932`. The expanded two-lease test commit `475b39e58cf019178e7cef2c32bf2ecdda6b9e7d` triggered run `48334874794`. Both runs failed before runner allocation: Linux and Windows each report `runner_id: 0` and zero executed steps. Therefore no Go formatting, unit, race, or vet step ran. This is an infrastructure/runner-startup blockage; it is not a passing test result or a code-level test failure.
 
 ## Next work
 
