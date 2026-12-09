@@ -3837,3 +3837,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Source commit: `02afb89e4ca523ac8281ac83e592000cd8785fbd`; test commit: `f7222df0fd25a95a31f225ac678435c3ed07bd49`.
 - Tests have not been run locally; CI must provide actionable runner output before this change is marked validated.
 - Next: continue auditing Host transaction callback boundaries and ensure panic/error diagnostics never re-enter hostile Host formatting.
+
+## P31 — Host descriptor callback error formatting (2026-12-09)
+
+- Descriptor callback errors were previously cached raw. A hostile Host error with a panicking `Error()` could therefore panic later when the interpreter or caller formatted the returned error.
+- Added `publicHostCallbackError` and `safePublicHostErrorMessage`; the wrapper exposes a stable message and unwraps to the original cause. The descriptor adapter now caches this safe wrapper.
+- Added tests in `host_argument_panic_format_test.go` for a panicking error formatter and `errors.Is` cause preservation.
+- Source commit: `01de431cb45ee24278adb94f4caacd6fb4511503`; test commit: `c258bae8151aafeec237a9957a8f2d263c6f4f97`.
+- CI run `48280665433`: Go 1.23 Test and Windows native Automation both failed; detailed steps/logs could not be retrieved, so the cause remains undetermined and validation is pending.
+- Next: extend this safe-error snapshot pattern to other public Host callback boundaries, then return to transaction partial-Begin cleanup and terminal Commit/Rollback/Close invariants.
