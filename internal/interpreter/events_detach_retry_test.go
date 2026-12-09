@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -146,4 +147,48 @@ func TestWithEventsRollbackKeepsCommittedSubscriptionsWhenOldCleanupFails(t *tes
 	if len(instance.withEventsUnsubs) != 0 {
 		t.Fatalf("pending subscriptions after detach = %v, want empty", instance.withEventsUnsubs)
 	}
+}
+
+func TestRollbackFailureAfterDetachSnapshotIsImmediatelyRetried(t *testing.T) {
+	lateCleanupCalls := 0
+	lateCleanup := func() {
+		lateCleanupCalls++
+		if lateCleanupCalls == 1 {
+			panic(errors.New("late rollback cleanup transient failure"))
+		}
+	}
+	var rollbackErr error
+	instance := &classInstance{
+		listeners: make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs: map[string][]func(){
+			"source": {
+				func() {
+					// detachWithEvents has already taken its cleanup snapshot
+					// before invoking this adapter callback.
+					rollbackErr = instanceRollback(instance, lateCleanup)
+				},
+			},
+		},
+		withEventsGeneration: make(map[string]uint64),
+	}
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("detach with reentrant rollback: %v", err)
+	}
+	if rollbackErr == nil || !errors.Is(rollbackErr, ErrObjectDisposed) && !containsErrorText(rollbackErr, "late rollback cleanup transient failure") {
+		t.Fatalf("rollback error = %v, want recorded transient cleanup failure", rollbackErr)
+	}
+	if lateCleanupCalls != 2 {
+		t.Fatalf("late cleanup calls = %d, want immediate retry after disposal snapshot", lateCleanupCalls)
+	}
+	if len(instance.withEventsUnsubs) != 0 {
+		t.Fatalf("late cleanup obligations remained after detach = %v", instance.withEventsUnsubs)
+	}
+}
+
+func instanceRollback(instance *classInstance, cleanup func()) error {
+	return instance.rollbackWithEventsSubscriptions("source", []func(){cleanup})
+}
+
+func containsErrorText(err error, text string) bool {
+	return err != nil && strings.Contains(err.Error(), text)
 }
