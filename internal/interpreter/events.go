@@ -30,7 +30,7 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 	if !ok {
 		return nil, fmt.Errorf("%w: object does not expose event subscriptions", ErrUnsupportedMember)
 	}
-	return eventSource.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
+	unsubscribe, err := eventSource.SubscribeEvent(eventName, func(arguments []runtime.Variant) error {
 		return invokeHostEventCallback(func() error {
 			copied := make([]runtime.Variant, len(arguments))
 			for i := range arguments {
@@ -39,6 +39,13 @@ func (c *EvaluationContext) SubscribeEvent(source runtime.Variant, eventName str
 			return handler(copied)
 		})
 	})
+	if err != nil {
+		return nil, err
+	}
+	if unsubscribe == nil {
+		return nil, errors.New("event source returned a nil unsubscribe function")
+	}
+	return unsubscribe, nil
 }
 
 func (o *classInstance) SubscribeEvent(eventName string, handler func([]runtime.Variant) error) (func(), error) {
