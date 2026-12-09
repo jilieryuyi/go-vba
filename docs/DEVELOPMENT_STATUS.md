@@ -19148,3 +19148,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: `161dd4d31924e7ef7a779f8f752f1fe497d2aa79` (implementation), `6ba42f82dde7404bf360939dafd08870e3e08e6a` (test), `05f743b547e19634606ebb3800b90e2a882c3335` (devlog).
 
 - Follow-up refinement: the Class_Terminate bypass now uses a dedicated `beginTerminationInvocation` entry point and a private explicit permit path; ordinary `beginInvocation` has no bypass parameter. Commits: `e6e056e144a126878f58625a0619a282ed797ba7` and `4a85205765cd99bd44043bbb6e7064bd1bb10a33`; documentation: `bda0fe82f3ff2dcd39417f600a0c64d342c74fcd`.
+
+
+## 2026-12-09 continuation — Host ByRef write-back lifetime barrier
+
+- Extended the active class invocation lease across the full host-facing `invokeNamedProcedure` transaction, not just the nested VBA procedure body.
+- The outer lease covers staged Host ByRef publication, rollback/compensation callbacks, recovery task registration, and updated argument snapshot publication. The inner `invokeBound` lease remains independently scoped to VBA execution and temporary argument cleanup.
+- Added `class_host_byref_writeback_lifecycle_test.go`: a deterministic blocking Host `Write` callback verifies disposal returns `ErrClassInstanceInvocationsInProgress` while write-back is active, preserves fields, and can be retried after the call completes.
+- Implementation: `bab86122a568be63708e1f160d56fa31917215f4`; regression test: `722ed22c7ef77a0b5427f3425a8b25f1dcf57559`; devlog: `e6d8a16a79c4177fcdf708e9318036f4bd77eaec`.
+- Validation remains pending: no local Go test execution was performed, and CI runner allocation must be checked before claiming test results.
