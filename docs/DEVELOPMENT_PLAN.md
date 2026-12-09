@@ -7923,3 +7923,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Preserve the provider's original error while joining rollback failure diagnostics.
 - [x] Add regression coverage for successful immediate rollback and failed rollback followed by Context.Close retry.
 - [ ] Validate focused/full tests, race detector, vet, and Windows Automation when actionable runner logs are available.
+
+
+## 2026-12-10 — Enumerator cleanup reentrancy and panic retry
+- [x] Verify Enumerator.Close cannot recursively start a second Context.Close teardown pass.
+- [x] Verify cleanup registered by Enumerator.Close while a detached cleanup batch is running is preserved for the next Close pass.
+- [x] Verify an Enumerator.Close panic is converted into a retryable cleanup failure.
+- [x] Verify the next Context.Close retries the retained Enumerator cleanup exactly once.
+- [ ] Validate focused/full tests, race detector, vet, and Windows Automation when actionable runner logs are available.
