@@ -1,3 +1,11 @@
+## 2026-12-09 — Clone rollback cleanup handoff
+
+- [x] Deduplicate repeated handoffs of the same pending clone rollback handle.
+- [x] Preserve queue-level deduplication when dependency token registration fails.
+- [x] Test exactly-once retry after duplicate handoff.
+- [ ] Audit deduplication identity and retry semantics for all other cleanup handle queues.
+- [ ] Verify focused tests and full Linux/Windows Go 1.23 CI.
+
 ## 2026-12-09 — Host resource cleanup diagnostics
 
 - [x] Retain Host ByRef lease cleanup failure history across retries.
