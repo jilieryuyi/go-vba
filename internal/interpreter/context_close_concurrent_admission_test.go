@@ -96,3 +96,33 @@ func TestConcurrentContextCloseHasSingleTeardownOwner(t *testing.T) {
 		t.Fatalf("cleanup callback calls after idempotent Close = %d, want exactly 1", cleanupCalls)
 	}
 }
+
+func TestContextRejectsCleanupRetentionFromCloseCallback(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	var lateCleanupCalls int
+	var admissionErr error
+
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		admissionErr = ctx.RetainHostArgumentTransactionCleanup(func() error {
+			lateCleanupCalls++
+			return nil
+		})
+		return nil
+	}); err != nil {
+		t.Fatalf("retain original cleanup: %v", err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close: %v", err)
+	}
+	if !errors.Is(admissionErr, ErrEvaluationContextCloseReentrant) {
+		t.Fatalf("cleanup retention from active Close callback = %v, want ErrEvaluationContextCloseReentrant", admissionErr)
+	}
+	if lateCleanupCalls != 0 {
+		t.Fatalf("late cleanup calls = %d, want 0; rejected work must remain caller-owned", lateCleanupCalls)
+	}
+	if !ctx.closedState.Load() || ctx.closingState.Load() {
+		t.Fatalf("context state after Close: closing=%t closed=%t, want false/true",
+			ctx.closingState.Load(), ctx.closedState.Load())
+	}
+}
