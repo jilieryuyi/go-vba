@@ -2258,3 +2258,46 @@ func TestEvaluationContextSuccessfulEnvironmentCloseDetachesCompletedToken(t *te
 		t.Fatalf("cleanup dependency registry invariant: %v", err)
 	}
 }
+
+
+func TestEnvironmentCleanupRetryRemainsOwnedByOriginalContext(t *testing.T) {
+	state := &environmentOwnedObjectState{failNext: 1}
+	environment := NewEnvironment()
+	if err := environment.Declare("owned", runtime.ObjectValue(&environmentOwnedObject{state: state}), false); err != nil {
+		t.Fatalf("declare owned object: %v", err)
+	}
+	first := NewEvaluationContext(semantic.ModuleOptions{})
+	second := NewEvaluationContext(semantic.ModuleOptions{})
+
+	if err := first.closeTrackedEnvironment(environment); err == nil {
+		t.Fatal("first context close should retain the injected release failure")
+	}
+	firstToken := environment.contextCleanupToken
+	if firstToken == nil || firstToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("first context did not retain retry ownership: token=%v", firstToken)
+	}
+
+	if err := second.closeTrackedEnvironment(environment); !errors.Is(err, ErrCleanupDependencyOwnerMismatch) {
+		t.Fatalf("second context close = %v, want ErrCleanupDependencyOwnerMismatch", err)
+	}
+	if environment.contextCleanupToken != firstToken {
+		t.Fatal("second context replaced the original Environment cleanup token")
+	}
+	if state.releases != 1 {
+		t.Fatalf("second context attempted release despite foreign retry ownership: releases=%d, want 1", state.releases)
+	}
+
+	if err := first.closeTrackedEnvironment(environment); err != nil {
+		t.Fatalf("original context retry: %v", err)
+	}
+	if !environment.closeComplete.Load() || environment.contextCleanupToken != nil ||
+		environment.contextCleanupRegistry != nil {
+		t.Fatal("original context retry did not complete and detach Environment ownership")
+	}
+	if state.releases != 2 {
+		t.Fatalf("release attempts=%d, want failed attempt plus one successful retry", state.releases)
+	}
+	if first.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("original context retained %d pending dependencies", first.cleanupDependencies.Pending())
+	}
+}
