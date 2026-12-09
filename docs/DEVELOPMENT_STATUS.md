@@ -19715,3 +19715,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Asserts one Lease, one versioned snapshot/CAS, zero legacy writes, exact replacement object identity in both elements and both returned aliases, and preservation of project-qualified declared object metadata.
 - Commits: `1ba0720b` (regression test); documentation addendum follows.
 - Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
+
+
+## 2026-12-09 — Class Host typed object-array CAS conflict
+
+- Added `internal/interpreter/class_host_typed_object_array_conflict_test.go` with `TestClassHostTypedObjectArrayConflictPreservesConcurrentHostReplacement`.
+- The Class method stages typed object-reference replacements through two ByRef aliases; the CAS wrapper injects a concurrent Host replacement and returns `ErrHostArrayVersionConflict`.
+- Asserts one Lease acquire/release, one snapshot/CAS, zero legacy writes, preservation of the external Host version and exact external object instances, and continued validation of the declared object/project identity metadata.
+- Commit: `1e2e6b6b` (regression test); documentation addendum follows.
+- Validation pending: no local gofmt/build/test/race/vet or Windows Automation result is claimed.
