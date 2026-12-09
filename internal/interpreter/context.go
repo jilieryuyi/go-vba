@@ -267,6 +267,7 @@ type EvaluationContext struct {
 	closed                   bool
 	closeActive              bool
 	teardownDepth            int
+	classInstancesMu         sync.Mutex
 	classInstances           []*classInstance
 	pendingFrameCleanup      []*Environment
 	pendingVariantCleanup    []trackedVariantCleanup
