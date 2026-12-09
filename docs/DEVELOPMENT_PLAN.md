@@ -7358,3 +7358,12 @@ Correction: the interpreter runtime exposes transaction descriptors through `run
 - [x] Make dependency predicates nil-safe.
 - [ ] Audit CloseAllFiles, Environment.Close, and Class_Terminate error propagation for hidden cleanup handoffs.
 - [ ] Obtain actionable Go 1.23 Linux/Windows test results.
+
+
+## 2026-12-09 — Checked child Environment lifecycle contract
+
+- [x] Verify the checked child-scope constructor rejects a closed parent without returning a partial child.
+- [x] Verify the legacy constructor preserves its non-error-returning signature while returning a rejected scope that cannot be used or closed as a live child.
+- [x] Verify parent teardown remains pending while a child scope is active and succeeds after the child closes.
+- [ ] Add deterministic concurrent child-registration versus parent-close coverage.
+- [ ] Run focused Environment tests, full Go 1.23 Linux/Windows suites, race, and vet with actionable CI logs.
