@@ -1,3 +1,12 @@
+## 2026-12-09 — Shared-identity ByRef compensation
+
+- [x] Cover a shared alias group's failed commit and failed compensation.
+- [x] Assert one recovery task for one physical Host storage identity, not one per VBA parameter.
+- [x] Assert retry restores the original value with one additional Host write and drains the queue.
+- [x] Ensure the test file imports `errors` for error-chain assertions.
+- [ ] Diagnose failed Linux/Windows CI with accessible job logs or a local Go 1.23 runner.
+- [ ] Execute focused alias tests, `go test ./...`, and `go test -race ./...` before marking the work validated.
+
 ## 2026-12-09 — Explicit Host ByRef alias contract
 
 - [x] Test adapter-provided identity shared by separate HostCallArgument wrappers.
