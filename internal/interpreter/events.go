@@ -520,10 +520,11 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	assignErr := storage.assignValue(value, ast.SetAssignment)
 	assignmentCommitted := errors.Is(assignErr, errAssignmentCommitted)
 	if assignErr != nil && !assignmentCommitted {
-		o.endWithEventsCommit()
 		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
+		releaseErr := releasePreviousSourceHold()
+		o.endWithEventsCommit()
 		unlock()
-		return errors.Join(assignErr, releasePreviousSourceHold(), rollbackErr)
+		return errors.Join(assignErr, releaseErr, rollbackErr)
 	}
 	// replaceOwnedValue can report a cleanup error after the new value has
 	// already been installed. In that case rolling back the candidate
@@ -536,11 +537,10 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	o.withEventsGeneration[key] = nextGeneration
 	o.withEventsUnsubs[key] = nextUnsubs
 	o.eventMu.Unlock()
-	if o.withEventsCommits > 0 {
-		o.withEventsCommits--
-	}
 	o.withEventsMu.Unlock()
-	// The new binding and generation are now published atomically. Release the
+	// The new binding and generation are now published atomically. Keep the
+	// commit pin until all adapter cleanup and the previous-source lease release
+	// have completed: either callback may synchronously re-enter disposal.
 	// serialization lock before calling adapter-owned cleanup for the old source:
 	// an unsubscribe callback may synchronously re-enter this instance.
 	unlock()
@@ -548,6 +548,7 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 	// Only now can the old source reach its final release and run
 	// Class_Terminate. Its callbacks have already been rejected by generation.
 	releaseErr := releasePreviousSourceHold()
+	o.endWithEventsCommit()
 	if unsubscribeErr != nil {
 		// The new binding is already committed. Report the old-source cleanup
 		// failure explicitly so callers are not misled into assuming that the
