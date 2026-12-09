@@ -110,3 +110,73 @@ func TestHostProcedureByValObjectCopiesSlotAndPreservesObjectIdentity(t *testing
 		t.Fatalf("Host object identity changed: got %p, want %p", gotObject, object)
 	}
 }
+
+
+type hostByValObjectLeaseState struct {
+	retains int
+	releases int
+}
+
+type hostByValObjectLease struct {
+	state *hostByValObjectLeaseState
+}
+
+func (lease *hostByValObjectLease) Close() error {
+	lease.state.releases++
+	return nil
+}
+
+type hostByValOwnedObject struct {
+	state *hostByValObjectLeaseState
+}
+
+func (object *hostByValOwnedObject) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	object.state.retains++
+	return &hostByValObjectLease{state: object.state}, nil
+}
+
+// A Host ByVal Object read is a borrowed identity snapshot. The procedure
+// activation must acquire its own object-reference lease and release it when
+// the frame closes, even when the callee rebinds its local parameter.
+func TestHostProcedureByValObjectRetainsAndReleasesFrameLease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostByValObjectLease",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("ClearLocal", ast.SubProcedure, []*ast.Parameter{{
+				Name: "item",
+				Type: &ast.TypeReference{Name: "Object", IsObject: true},
+				Passing: ast.ByVal,
+			}}, nil, "Set item = Nothing"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
+	state := &hostByValObjectLeaseState{}
+	object := &hostByValOwnedObject{state: state}
+	reference := &hostByValArraySnapshotReference{value: runtime.ObjectValue(object)}
+	_, _, err := ctx.InvokePublicProcedureWithHostArguments("HostByValObjectLease", "ClearLocal", []HostCallArgument{{
+		Value: runtime.Empty(), Reference: reference,
+	}})
+	if err != nil {
+		t.Fatalf("invoke ByVal Object procedure: %v", err)
+	}
+	if state.retains != 1 || state.releases != 1 {
+		t.Fatalf("object reference retains/releases = %d/%d, want 1/1 after activation cleanup", state.retains, state.releases)
+	}
+	if reference.value.Kind() != runtime.ObjectKind {
+		t.Fatalf("Host slot kind = %s, want Object", reference.value.Kind())
+	}
+	got, err := reference.value.Object()
+	if err != nil {
+		t.Fatalf("read Host object: %v", err)
+	}
+	if got != object {
+		t.Fatalf("Host object identity changed: got %p, want %p", got, object)
+	}
+	if reference.reads != 1 || reference.writes != 0 {
+		t.Fatalf("Host reads/writes = %d/%d, want 1/0", reference.reads, reference.writes)
+	}
+}
