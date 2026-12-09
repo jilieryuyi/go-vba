@@ -513,3 +513,37 @@ func TestAutomationOwnedValueTakeRejectsDuringPendingCleanupRetry(t *testing.T) 
 		t.Fatalf("current owned value Release count = %d, want 1", current.closed)
 	}
 }
+
+
+func TestAutomationOwnedValueRejectsTransfersAfterCloseRequested(t *testing.T) {
+	current := &automationOwnedObjectFixture{}
+	owner, err := AdoptAutomationOwnedValue(AutomationValue{VARTYPE: AutomationVTUnknown, Value: current})
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement := &automationOwnedObjectFixture{}
+
+	owner.mu.Lock()
+	owner.closeRequested = true
+	owner.mu.Unlock()
+
+	if _, err := owner.Replace(AutomationValue{VARTYPE: AutomationVTUnknown, Value: replacement}); err == nil {
+		t.Fatal("Replace succeeded after Close was requested")
+	}
+	if _, err := owner.Take(); err == nil {
+		t.Fatal("Take succeeded after Close was requested")
+	}
+	if replacement.closed != 1 {
+		t.Fatalf("rejected replacement Release count = %d, want 1", replacement.closed)
+	}
+	if current.closed != 0 {
+		t.Fatal("current value was released before Close took over teardown")
+	}
+
+	if err := owner.Close(); err != nil {
+		t.Fatalf("Close after deferred request: %v", err)
+	}
+	if current.closed != 1 {
+		t.Fatalf("current value Release count = %d, want 1", current.closed)
+	}
+}
