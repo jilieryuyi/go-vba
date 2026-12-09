@@ -3609,3 +3609,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `085e34d0f0504a2028327609bfa25f2811e436c5`; retry-timing correction: `3b25297baea475f53dd870116317c53d40042ead`.
 - No runtime behavior changed; this is coverage for the existing detached-batch and phase-order guarantees. CI result must be checked; local Go execution is not available in this session.
 - Next: reverse the direction of reentrant registration (Variant callback adds a new Procedure Frame; frame callback adds a persistent LValue) and verify phase-local snapshots neither skip nor double-drain newly registered work.
+
+
+## P11 — Cross-phase reentrant cleanup registration (2026-12-09)
+
+- Extended `internal/interpreter/context_cleanup_reentrant_registration_test.go` with `TestVariantAndFrameCallbacksRegisterLaterCleanupPhases`.
+- The Variant cleanup callback registers a fresh Procedure Frame; the frame's owned-object Close callback registers a persistent LValue cleanup.
+- The regression asserts the existing phase snapshots drain the chain in order (Variant → Procedure Frame → Persistent LValue), exactly once each, and finish with no pending dependency tokens.
+- Test commit: `9f73568df350464a4b1bb817a072efef00ef6745`.
+- No runtime behavior changed. Local Go tests remain unavailable in this session; check CI before treating the regression as passing.
+- Next: cover same-phase reentrant registration (a Variant callback registers another Variant after the Variant batch has detached). The expected behavior should be explicit: the newly registered same-phase item must remain queued and force a retryable Close result rather than being silently dropped or incorrectly marked closed.
