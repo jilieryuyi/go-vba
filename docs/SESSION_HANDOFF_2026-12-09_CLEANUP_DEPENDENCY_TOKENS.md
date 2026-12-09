@@ -131,3 +131,12 @@ The queue identity audit now has explicit negative coverage for two previously u
 The aggregate queue-count mismatch list is built by the explicit `queueOwners` sequence, and per-entry token diagnostics walk each queue in slice order. This keeps the diagnostic slices stable; the map-valued summary fields remain maps and should be compared by key in tests.
 
 These tests were added through the GitHub contents API. No Go runner output is available yet for the latest commits; formatting, focused tests, full tests, race tests, and vet remain unverified. Next, audit Environment retry and Module Static cleanup ownership instead of broadening queue token checks further.
+
+
+### Valid Environment retry ownership in retained frame queue — 2026-12-10
+
+A lifecycle-state mismatch was found in `CleanupDiagnostics`: a retained procedure-frame Environment remains in `pendingFrameCleanup` after `Environment.Close` fails, while its stable context token is intentionally transferred from `context:procedure-frame` to `context:environment-retry`. The queue entry is still valid and must not be reported as an owner mismatch merely because the token has entered its retry state.
+
+`recordQueueToken` now accepts `context:environment-retry` for the `procedure-frame` queue only. Other queues and unexpected owners remain strict. `TestProcedureFrameCleanupKeepsTokenIdentityAcrossRetry` now checks the diagnostics snapshot after the first failed Close: the original token ID remains attached to the frame queue and `QueueTokenMismatches` stays empty. The existing swapped-owner test continues to cover genuinely invalid queue ownership.
+
+Latest commits: `1d19ccc` (fix) and `cfe1f61` (regression test). No workflow run is currently associated with the latest push; gofmt, focused tests, full tests, race tests, and vet remain unverified. Next audit should extend environment-token diagnostics to Module Static and module/root scopes without treating a retry-owned Environment token as a queue entry or manufacturing a second token.
