@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -329,5 +330,113 @@ func TestContextCloseRetainsConstructedClassUntilRecoveryLeaseReleaseCompletes(t
 	if !ctx.closed || ctx.closing || ctx.classInstanceCount() != 0 || !child.disposed {
 		t.Fatalf("final Close state: closed=%v closing=%v instances=%d disposed=%v, want true/false/0/true",
 			ctx.closed, ctx.closing, ctx.classInstanceCount(), child.disposed)
+	}
+}
+
+
+func TestContextCloseDisposesIndependentClassSiblingsAroundRecoveryBlockedInstance(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var terminationOrder []string
+	for _, name := range []string{"A", "B", "C"} {
+		name := name
+		if err := ctx.RegisterBuiltinFunction("RecordTermination"+name, func([]runtime.Variant) (runtime.Variant, error) {
+			terminationOrder = append(terminationOrder, name)
+			return runtime.Empty(), nil
+		}); err != nil {
+			t.Fatalf("register termination recorder %s: %v", name, err)
+		}
+		if err := ctx.RegisterClassModule(&ast.Module{
+			Name: "CloseSibling" + name,
+			Kind: ast.ClassModule,
+			Declarations: []ast.Declaration{&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("RecordTermination" + name + "()"),
+			}},
+		}); err != nil {
+			t.Fatalf("register class %s: %v", name, err)
+		}
+	}
+	if err := ctx.RegisterModule(&ast.Module{Name: "CloseSiblingDependency", Kind: ast.StandardModule}); err != nil {
+		t.Fatalf("register dependent standard module: %v", err)
+	}
+	dependentModule := ctx.modules["closesiblingdependency"]
+	if dependentModule == nil || dependentModule.variables == nil {
+		t.Fatal("dependent module Environment was not registered")
+	}
+	dependentEnvironment := dependentModule.variables
+
+	instances := make(map[string]*classInstance)
+	for _, name := range []string{"A", "B", "C"} {
+		value, err := ctx.Evaluate(parseExpressionForContext("New CloseSibling" + name))
+		if err != nil {
+			t.Fatalf("construct class %s: %v", name, err)
+		}
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("read class %s object: %v", name, err)
+		}
+		instances[name] = object.(*classInstance)
+	}
+
+	releaseFailure := errors.New("middle instance recovery lease release failed")
+	reference := &releaseRetryRecoveryReference{
+		value: runtime.Long(500),
+		releaseFailure: releaseFailure,
+	}
+	middle := instances["B"]
+	middle.byRefRecoveryMu.Lock()
+	id := middle.nextHostByRefRecoveryIDLocked()
+	middle.pendingByRefRecovery = append(middle.pendingByRefRecovery, &hostByRefRecovery{
+		id: id,
+		argumentIndex: 0,
+		reference: reference,
+		original: runtime.Long(35),
+		status: HostByRefCompensationFailed,
+		failureKind: HostByRefCompensationFailureWriteError,
+		recoveryLease: reference,
+	})
+	middle.byRefRecoveryMu.Unlock()
+
+	firstCloseErr := ctx.Close()
+	if !errors.Is(firstCloseErr, ErrClassInstanceCleanupPending) {
+		t.Fatalf("first Close = %v, want class-instance cleanup barrier", firstCloseErr)
+	}
+	if got, want := terminationOrder, []string{"C", "B", "A"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Class_Terminate order = %#v, want reverse construction order %#v", got, want)
+	}
+	if !instances["A"].isDisposed() || instances["B"].isDisposed() || !instances["C"].isDisposed() {
+		t.Fatalf("sibling disposal states A/B/C = %v/%v/%v, want true/false/true",
+			instances["A"].isDisposed(), instances["B"].isDisposed(), instances["C"].isDisposed())
+	}
+	if ctx.classInstanceCount() != 1 || dependentEnvironment.closed || dependentModule.variables != dependentEnvironment {
+		t.Fatalf("blocked teardown lost ownership: instances=%d environmentClosed=%v environmentRetained=%v",
+			ctx.classInstanceCount(), dependentEnvironment.closed, dependentModule.variables == dependentEnvironment)
+	}
+
+	if err := ctx.RetryHostByRefCompensations(); !errors.Is(err, releaseFailure) {
+		t.Fatalf("first recovery retry = %v, want lease release failure", err)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 1 {
+		t.Fatalf("first recovery counts = acquire/write/release %d/%d/%d, want 1/1/1",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+	if err := ctx.RetryHostByRefCompensations(); err != nil {
+		t.Fatalf("second recovery retry: %v", err)
+	}
+	if reference.acquireCalls != 1 || reference.writeCalls != 1 || reference.releaseCalls != 2 {
+		t.Fatalf("lease-only retry counts = acquire/write/release %d/%d/%d, want 1/1/2",
+			reference.acquireCalls, reference.writeCalls, reference.releaseCalls)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after middle instance recovery: %v", err)
+	}
+	if !ctx.closed || ctx.classInstanceCount() != 0 || !instances["B"].isDisposed() {
+		t.Fatalf("final teardown state: closed=%v instances=%d middleDisposed=%v, want true/0/true",
+			ctx.closed, ctx.classInstanceCount(), instances["B"].isDisposed())
+	}
+	if got, want := terminationOrder, []string{"C", "B", "A"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Class_Terminate replayed during retry: %#v, want %#v", got, want)
 	}
 }
