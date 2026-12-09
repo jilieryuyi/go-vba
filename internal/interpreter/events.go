@@ -466,22 +466,33 @@ func (o *classInstance) bindWithEvents(fieldName string, storage *variable, valu
 		}
 		return closeErr
 	}
+	// Serialize the final storage write and generation publication against
+	// disposal. detachWithEvents takes this same mutex before closing the event
+	// gate. Thus either disposal closes the gate first (and no assignment occurs),
+	// or this commit publishes completely before disposal can snapshot cleanup.
+	// Adapter Subscribe/Unsubscribe callbacks are never invoked in this section.
+	o.withEventsMu.Lock()
+	o.eventMu.RLock()
+	closed := o.eventClosed
+	o.eventMu.RUnlock()
+	if closed {
+		o.withEventsMu.Unlock()
+		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
+		unlock()
+		return errors.Join(ErrObjectDisposed, releasePreviousSourceHold(), rollbackErr)
+	}
 	if err := storage.assignValue(value, ast.SetAssignment); err != nil {
+		o.withEventsMu.Unlock()
 		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
 		unlock()
 		return errors.Join(err, releasePreviousSourceHold(), rollbackErr)
 	}
 	o.eventMu.Lock()
-	if o.eventClosed {
-		o.eventMu.Unlock()
-		rollbackErr := o.rollbackWithEventsSubscriptions(key, nextUnsubs)
-		unlock()
-		return errors.Join(ErrObjectDisposed, releasePreviousSourceHold(), rollbackErr)
-	}
 	oldUnsubs := o.withEventsUnsubs[key]
 	o.withEventsGeneration[key] = nextGeneration
 	o.withEventsUnsubs[key] = nextUnsubs
 	o.eventMu.Unlock()
+	o.withEventsMu.Unlock()
 	// The new binding and generation are now published atomically. Release the
 	// serialization lock before calling adapter-owned cleanup for the old source:
 	// an unsubscribe callback may synchronously re-enter this instance.
