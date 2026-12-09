@@ -11,6 +11,64 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
+func TestEvaluationContextCleanupPhaseGatesFollowDependencyOrder(t *testing.T) {
+	phases := []cleanupPhase{
+		cleanupPhaseClassTermination,
+		cleanupPhaseCloneRollback,
+		cleanupPhaseVariant,
+		cleanupPhaseProcedureFrame,
+		cleanupPhasePersistentLValue,
+		cleanupPhaseEnvironment,
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	for _, phase := range phases {
+		if ctx.cleanupPhaseBlocked(phase) {
+			t.Fatalf("empty context unexpectedly blocks cleanup phase %d", phase)
+		}
+	}
+
+	cases := []struct {
+		owner string
+		first cleanupPhase
+	}{
+		{cleanupOwnerHostLease, cleanupPhaseClassTermination},
+		{cleanupOwnerEnumerator, cleanupPhaseClassTermination},
+		{cleanupOwnerTransaction, cleanupPhaseClassTermination},
+		{cleanupOwnerCloneRollback, cleanupPhaseVariant},
+		{cleanupOwnerVariant, cleanupPhaseProcedureFrame},
+		{cleanupOwnerProcedureFrame, cleanupPhasePersistentLValue},
+		{cleanupOwnerLValue, cleanupPhaseEnvironment},
+		{cleanupOwnerEnvironmentLValue, cleanupPhaseEnvironment},
+		{cleanupOwnerEnvironmentRetry, cleanupPhaseEnvironment},
+	}
+	for _, tc := range cases {
+		t.Run(tc.owner, func(t *testing.T) {
+			token, err := ctx.cleanupDependencies.Register(tc.owner)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, phase := range phases {
+				got := ctx.cleanupPhaseBlocked(phase)
+				want := phase >= tc.first
+				if got != want {
+					t.Errorf("phase %d blocked=%v, want %v while owner %q is pending", phase, got, want, tc.owner)
+				}
+			}
+			if !token.Complete() {
+				t.Fatal("failed to complete phase prerequisite token")
+			}
+			for _, phase := range phases {
+				if ctx.cleanupPhaseBlocked(phase) {
+					t.Errorf("phase %d remains blocked after completing owner %q", phase, tc.owner)
+				}
+			}
+		})
+	}
+	if !ctx.cleanupPhaseBlocked(cleanupPhase(255)) {
+		t.Fatal("unknown cleanup phase must fail closed")
+	}
+}
+
 func TestEvaluationContextAggregatesHostByRefRecoveryQueues(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	first := &classInstance{}
