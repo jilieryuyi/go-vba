@@ -2349,6 +2349,13 @@ func (o *classInstance) bindHostMemberArguments(procedure *ast.ProcedureDeclarat
 }
 
 func (o *classInstance) invoke(procedure *ast.ProcedureDeclaration, values []runtime.Variant) (runtime.Variant, error) {
+	// Host positional calls bind values and evaluate Optional defaults before
+	// invokeBound obtains its procedure-body lease. Cover preparation and
+	// temporary argument cleanup with an outer transaction lease.
+	if err := o.beginInvocation(); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer o.endInvocation()
 	arguments, _, err := o.bindHostMemberArguments(procedure, values)
 	if err != nil {
 		return runtime.Variant{}, err
