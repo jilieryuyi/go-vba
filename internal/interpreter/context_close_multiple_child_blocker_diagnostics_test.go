@@ -131,3 +131,55 @@ func TestEvaluationContextCloseRetriesAllSiblingBlockersAcrossPartialProgress(t 
 			children[2].state.attempts, rootState.attempts, ctx.closed)
 	}
 }
+
+
+func TestEvaluationContextClosePreservesThreeLevelEnvironmentDependencyChain(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	rootState := &teardownParentGateState{}
+	if err := root.Declare("rootResource", runtime.ObjectValue(&teardownParentGateObject{state: rootState}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	moduleEnv := NewChildEnvironment(root)
+	procedureEnv := NewChildEnvironment(moduleEnv)
+	leafState := &teardownParentGateState{failNext: 1}
+	if err := procedureEnv.Declare("procedureResource",
+		runtime.ObjectValue(&teardownParentGateObject{state: leafState}), false); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := root.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("root-first Close = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if err := moduleEnv.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("module Environment Close = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if err := procedureEnv.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first procedure Environment Close = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if root.closed || moduleEnv.closed || procedureEnv.closed || rootState.attempts != 0 {
+		t.Fatalf("ancestor released before leaf cleanup: root=%v module=%v procedure=%v root releases=%d",
+			root.closed, moduleEnv.closed, procedureEnv.closed, rootState.attempts)
+	}
+
+	if err := root.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("root retry while descendants remain blocked = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	if err := procedureEnv.Close(); err != nil {
+		t.Fatalf("procedure Environment retry = %v", err)
+	}
+	if err := moduleEnv.Close(); err != nil {
+		t.Fatalf("module Environment retry = %v", err)
+	}
+	if err := root.Close(); err != nil {
+		t.Fatalf("root retry after descendants complete = %v", err)
+	}
+	if leafState.attempts != 2 || rootState.attempts != 1 ||
+		!procedureEnv.closeComplete.Load() || !moduleEnv.closeComplete.Load() ||
+		!root.closeComplete.Load() {
+		t.Fatalf("final state leaf attempts=%d root releases=%d procedure=%v module=%v root=%v",
+			leafState.attempts, rootState.attempts, procedureEnv.closeComplete.Load(),
+			moduleEnv.closeComplete.Load(), root.closeComplete.Load())
+	}
+}
