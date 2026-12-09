@@ -255,3 +255,9 @@ GoVBA remains a Go interpreter for VBA language semantics. Do not recreate the O
 - The test asserts the Host factory and Child Class_Terminate each execute exactly once, the Parent remains registered after failed rollback, and Class_Terminate is not replayed during Context.Close retry.
 - No production code changed. Not run locally; await actionable Go 1.23 CI logs.
 - Next: add a deeper Parent → Child → Grandchild partial-construction chain with a Host ByRef compensation queued on Grandchild before the later adapter panic. Verify compensation retry and context teardown preserve the entire ownership chain and do not replay any lifecycle callback.
+
+
+## CI update — nested Child cleanup after Host factory panic
+
+- Push run 48321705377 for commit e2dc97e1 reports failure in both Go 1.23 jobs, but each job has steps=null/logs_url=null and the run has no artifacts. Rerun request accepted.
+- No source-level diagnosis is available. The new nested cleanup regression remains unverified until an actionable run or local Go execution is available.
