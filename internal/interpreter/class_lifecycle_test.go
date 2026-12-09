@@ -2236,3 +2236,91 @@ func TestClassInstanceReferenceSurvivesTwoReceivingEnvironmentsInEitherCloseOrde
 		})
 	}
 }
+
+func TestEnvironmentObjectAssignmentReleasesPreviousClassAndRetainsReplacement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("terminationCount", runtime.Long(0)); err != nil {
+		t.Fatalf("declare termination counter: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "ReplaceableEnvironmentLifetimeProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("terminationCount = terminationCount + 1")},
+		},
+	}); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Dim first As ReplaceableEnvironmentLifetimeProbe\nDim second As ReplaceableEnvironmentLifetimeProbe\nSet first = New ReplaceableEnvironmentLifetimeProbe\nSet second = New ReplaceableEnvironmentLifetimeProbe")); err != nil {
+		t.Fatalf("construct source instances: %v", err)
+	}
+	firstValue, err := ctx.Variables.Get("first")
+	if err != nil {
+		t.Fatalf("read first source: %v", err)
+	}
+	secondValue, err := ctx.Variables.Get("second")
+	if err != nil {
+		t.Fatalf("read second source: %v", err)
+	}
+	firstObject, _ := firstValue.Object()
+	secondObject, _ := secondValue.Object()
+	firstInstance, firstOK := firstObject.(*classInstance)
+	secondInstance, secondOK := secondObject.(*classInstance)
+	if !firstOK || !secondOK || firstInstance == secondInstance {
+		t.Fatalf("source instances = (%T, %T), want two distinct class instances", firstObject, secondObject)
+	}
+	if firstInstance.references != 1 || secondInstance.references != 1 {
+		t.Fatalf("initial references = (%d, %d), want (1, 1)", firstInstance.references, secondInstance.references)
+	}
+
+	receiver := NewEnvironment()
+	if err := receiver.Declare("held", firstValue, false); err != nil {
+		t.Fatalf("declare receiver with first instance: %v", err)
+	}
+	if firstInstance.references != 2 {
+		t.Fatalf("first instance references after receiver declare = %d, want 2", firstInstance.references)
+	}
+	if err := receiver.Assign("held", secondValue, ast.SetAssignment); err != nil {
+		t.Fatalf("replace receiver object: %v", err)
+	}
+	if firstInstance.references != 1 {
+		t.Fatalf("old instance references after replacement = %d, want source-only 1", firstInstance.references)
+	}
+	if firstInstance.disposed {
+		t.Fatal("replacing receiver value disposed the old instance still owned by source")
+	}
+	if secondInstance.references != 2 {
+		t.Fatalf("new instance references after replacement = %d, want 2", secondInstance.references)
+	}
+	held, err := receiver.Get("held")
+	if err != nil {
+		t.Fatalf("read replacement value: %v", err)
+	}
+	heldObject, err := held.Object()
+	if err != nil || heldObject != secondObject {
+		t.Fatalf("replacement identity = %p, err=%v; want %p", heldObject, err, secondObject)
+	}
+	if err := receiver.Close(); err != nil {
+		t.Fatalf("close receiver: %v", err)
+	}
+	if secondInstance.references != 1 {
+		t.Fatalf("new instance references after receiver close = %d, want source-only 1", secondInstance.references)
+	}
+	if firstInstance.disposed || secondInstance.disposed {
+		t.Fatal("receiver teardown disposed an instance still owned by source")
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set first = Nothing\nSet second = Nothing")); err != nil {
+		t.Fatalf("release source instances: %v", err)
+	}
+	if !firstInstance.disposed || !secondInstance.disposed {
+		t.Fatalf("final source release disposal states = (%v, %v), want both disposed", firstInstance.disposed, secondInstance.disposed)
+	}
+	if got, err := ctx.Variables.Get("terminationCount"); err != nil {
+		t.Fatalf("read termination count: %v", err)
+	} else if count, _ := got.Int64(); count != 2 {
+		t.Fatalf("Class_Terminate count = %d, want 2", count)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close Context: %v", err)
+	}
+}
