@@ -1,3 +1,11 @@
+## 2026-12-09 — Class-member lease acquisition panic cleanup regression
+
+- Added `TestHostClassInvocationRetainsLeaseCleanupWhenLaterAcquirePanics` to cover the Class Member path independently of the existing Host Procedure regression.
+- The test acquires the first class ByRef lease, injects a panic while acquiring a later lease, forces the first release attempt to fail, and verifies the cleanup closure is retained by EvaluationContext.
+- Context.Close must retry that exact lease release once, clear the pending cleanup queue, and avoid executing the class procedure or touching caller storage after acquisition aborts.
+- Commit: `c74b066e`.
+- Validation has not run locally; CI/Go 1.23 results are still required. Do not mark this regression as passing until a usable runner reports it.
+
 ## 2026-12-09 — Class-member lease positive path and panic cleanup
 
 - Added positive integration coverage for distinct lease/versioned wrappers sharing one storage identity and one transaction domain. The test asserts one acquire/release, one CAS, no legacy array Read/Write, and the resized array contents/metadata.
