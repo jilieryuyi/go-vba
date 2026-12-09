@@ -2803,6 +2803,12 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	referenceSnapshots := make([]runtime.Variant, len(parameters))
 	hasReferenceSnapshot := make([]bool, len(parameters))
 	referenceSnapshotByIdentity := make(map[hostArgumentStorageIdentity]runtime.Variant)
+	type classArrayVersionSnapshot struct {
+		reference runtime.VersionedArrayArgumentReference
+		version string
+		metadata runtime.ArrayArgumentMetadata
+	}
+	arrayVersionSnapshots := make(map[hostArgumentStorageIdentity]classArrayVersionSnapshot)
 	for parameterIndex, inputIndex := range positions {
 		if inputIndex < 0 || parameterIndex >= len(parameters) { continue }
 		parameter := parameters[parameterIndex]
@@ -2814,7 +2820,41 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		current, exists := referenceSnapshotByIdentity[key]
 		if !exists {
 			var readErr error
-			current, readErr = reference.Read()
+			if metadata, isArray := arrayMetadataByParameter[parameterIndex]; isArray {
+				var candidate runtime.VersionedArrayArgumentReference
+				for aliasParameterIndex, aliasInputIndex := range positions {
+					if aliasParameterIndex >= len(referenceKeyByParameter) || referenceKeyByParameter[aliasParameterIndex] != key || aliasInputIndex < 0 || aliasInputIndex >= len(supplied) { continue }
+					if versioned, ok := supplied[aliasInputIndex].Reference.(runtime.VersionedArrayArgumentReference); ok && versioned != nil {
+						candidate = versioned
+						break
+					}
+				}
+				if candidate != nil {
+					var version string
+					var snapshotMetadata runtime.ArrayArgumentMetadata
+					current, snapshotMetadata, version, readErr = candidate.ReadArrayWithMetadataAndVersion()
+					if readErr == nil && version == "" {
+						readErr = runtime.ErrHostArrayVersionTokenInvalid
+					}
+					if readErr == nil {
+						snapshotMetadata = snapshotMetadata.Clone()
+						if !equalHostArrayMetadata(metadata, snapshotMetadata) {
+							readErr = fmt.Errorf("%w: versioned Host array metadata changed after preflight", ErrUnsupportedArgument)
+						} else if metadataErr := o.context.validateHostArrayArgumentMetadata(parameter, snapshotMetadata); metadataErr != nil {
+							readErr = metadataErr
+						} else if snapshotErr := validateHostArrayReadSnapshot(parameter, current, snapshotMetadata); snapshotErr != nil {
+							readErr = snapshotErr
+						}
+					}
+					if readErr == nil {
+						arrayVersionSnapshots[key] = classArrayVersionSnapshot{reference:candidate, version:version, metadata:snapshotMetadata.Clone()}
+					}
+				} else {
+					current, readErr = reference.Read()
+				}
+			} else {
+				current, readErr = reference.Read()
+			}
 			if readErr != nil { return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr) }
 			referenceSnapshotByIdentity[key] = current.Clone()
 		}
@@ -2843,6 +2883,10 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 		value         runtime.Variant
 		cells         []*variable
 		recoveryLease runtime.ArgumentReferenceRecoveryLease
+		arrayVersioned runtime.VersionedArrayArgumentReference
+		arrayVersion string
+		arrayMetadata runtime.ArrayArgumentMetadata
+		originalArrayMetadata runtime.ArrayArgumentMetadata
 	}
 	stagedByIdentity := make(map[hostArgumentStorageIdentity]*stagedReferenceGroup)
 	stagedWrites := make([]*stagedReferenceGroup, 0)
@@ -2863,6 +2907,16 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 				reference:  reference,
 				original:   referenceSnapshots[parameterIndex].Clone(),
 				value:      referenceSnapshots[parameterIndex].Clone(),
+			}
+			if arraySnapshot, ok := arrayVersionSnapshots[key]; ok {
+				group.arrayVersioned = arraySnapshot.reference
+				group.arrayVersion = arraySnapshot.version
+				group.arrayMetadata = arraySnapshot.metadata.Clone()
+				group.originalArrayMetadata = arraySnapshot.metadata.Clone()
+				group.reference = arraySnapshot.reference
+			} else if metadata, ok := arrayMetadataByParameter[parameterIndex]; ok {
+				group.arrayMetadata = metadata.Clone()
+				group.originalArrayMetadata = metadata.Clone()
 			}
 			stagedByIdentity[key] = group
 			stagedWrites = append(stagedWrites, group)
@@ -2919,12 +2973,54 @@ func (o *classInstance) invokeNamedProcedure(procedure *ast.ProcedureDeclaration
 	// Commit once per distinct host location. If a write fails, restore
 	// previously committed locations on a best-effort basis.
 	for i, group := range stagedWrites {
-		if writeErr := group.reference.Write(group.value.Clone()); writeErr != nil {
+		var writeErr error
+		if group.arrayVersioned != nil {
+			metadata := group.arrayMetadata.Clone()
+			bounds, boundsErr := group.value.ArrayBounds()
+			if boundsErr != nil {
+				writeErr = boundsErr
+			} else {
+				metadata.Bounds = append([]runtime.ArrayBound(nil), bounds...)
+				if metadataErr := metadata.Validate(); metadataErr != nil {
+					writeErr = metadataErr
+				} else {
+					var nextVersion string
+					writeErr = callHostAdapterWrite("CompareAndWriteArray", func() error {
+						var err error
+						nextVersion, err = group.arrayVersioned.CompareAndWriteArray(group.arrayVersion, group.value.Clone(), metadata.Clone())
+						return err
+					})
+					if writeErr == nil && nextVersion == "" {
+						writeErr = runtime.ErrHostArrayVersionTokenInvalid
+					}
+					if writeErr == nil {
+						group.arrayVersion = nextVersion
+						group.arrayMetadata = metadata.Clone()
+					}
+				}
+			}
+		} else {
+			writeErr = group.reference.Write(group.value.Clone())
+		}
+		if writeErr != nil {
 			rollbackErrors := make([]error, 0)
 			pending := make([]*hostByRefRecovery, 0)
 			for j := i; j >= 0; j-- {
 				target := stagedWrites[j]
-				if restoreErr := target.reference.Write(target.original.Clone()); restoreErr != nil {
+				var restoreErr error
+				if target.arrayVersioned != nil {
+					var nextVersion string
+					restoreErr = callHostAdapterWrite("CompareAndWriteArray rollback", func() error {
+						var err error
+						nextVersion, err = target.arrayVersioned.CompareAndWriteArray(target.arrayVersion, target.original.Clone(), target.originalArrayMetadata.Clone())
+						return err
+					})
+					if restoreErr == nil && nextVersion == "" { restoreErr = runtime.ErrHostArrayVersionTokenInvalid }
+					if restoreErr == nil { target.arrayVersion = nextVersion }
+				} else {
+					restoreErr = target.reference.Write(target.original.Clone())
+				}
+				if restoreErr != nil {
 					rollbackErrors = append(rollbackErrors, fmt.Errorf("rollback ByRef argument %d: %w", target.inputIndex+1, restoreErr))
 					item := &hostByRefRecovery{
 						argumentIndex: target.inputIndex+1,
