@@ -5,6 +5,7 @@ Date: 2026-12-09
 ## Change
 
 - `bindWithEvents` now rejects a host EventSource that returns `(nil, nil)` from either subscription method.
+- The public `EvaluationContext.SubscribeEvent` API applies the same validation, so callers outside VBA `WithEvents` cannot receive a nil unsubscribe function with a nil error.
 - The failure is reported as an explicit contract error before the nil callback can enter the instance's unsubscribe queue.
 - The existing rollback path is reused, so subscriptions successfully created for earlier event procedures are still removed and failed cleanup remains retryable.
 - Added `TestWithEventsRejectsNilUnsubscribeAndRollsBack` for the legacy EventSource contract and `TestWithEventsRejectsNilAutomationUnsubscribe` for AutomationEventSource. Both verify a clear error, no published generation, and no bogus retained subscription entry.
@@ -15,6 +16,8 @@ Date: 2026-12-09
 - Legacy regression test: `9b8e3372590d38291fec39d70aa5e173543591b9`
 - Automation regression test: `3287cba3869d6f35e5f55d23a4b9010962ca721f`
 - Partial rollback regression test: `33d3fa7de0c27242649a94761641a7542b80882f`
+- Public API guard: `29d1e08c7a90019be9a4f53d052d24033d5e65e0`
+- Public API regression test: `cc0702586bebb98afb9658c57c9f45d892c159f0`
 
 ## Validation
 
