@@ -81,12 +81,12 @@ func (owner *ObjectReferenceOwnerToken) closeDoneIfDrainedLocked() {
 
 // Status reports whether admission is closed and how many owner-aware
 // references remain outstanding, including in-flight retain callbacks.
-func (owner *ObjectReferenceOwnerToken) Status() (closed bool, active int) {
+func (owner *ObjectReferenceOwnerToken) Status() (closed bool, outstanding int) {
 	if owner == nil {
 		return true, 0
 	}
 	owner.mu.Lock()
-	closed, active = owner.closed, owner.active+owner.acquiring
+	closed, outstanding = owner.closed, owner.active+owner.acquiring
 	owner.mu.Unlock()
 	return closed, active
 }
