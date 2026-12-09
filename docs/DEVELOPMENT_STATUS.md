@@ -18862,3 +18862,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `58fe55d5`.
 - Plan update: `02c5a1af`.
 - These are source-level regression additions; they have not been executed locally in this environment.
+
+
+## 2026-12-09 — Class-instance Static teardown ordering
+
+- Corrected class-instance disposal order: procedure Static Environments are children of the instance field Environment, so they are now closed before fields.
+- This avoids a predictable parent-first `ErrEnvironmentCleanupPending` and unnecessary second disposal attempt when Static cleanup succeeds.
+- Static scope iteration is now deterministic (reverse lexical key order).
+- Added `TestClassInstanceClosesProcedureStaticScopesBeforeFieldEnvironment`, checking both owned resources are released once and the instance reaches disposed state in one pass.
+- Implementation commit: `8a68fadb`.
+- Test commit: `da52bce4`.
+- Plan update: `4a7dbc9a`.
+- Tests have not been executed locally; CI verification is pending.
