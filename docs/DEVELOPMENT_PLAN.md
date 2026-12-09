@@ -1,3 +1,11 @@
+## 2026-12-09 — Concurrent ByRef recovery/disposal guard
+
+- [x] Block a Host ByRef restore callback while a recovery pass is active.
+- [x] Verify a concurrent targeted retry is rejected without entering the callback.
+- [x] Verify Class disposal is rejected while recovery owns the lifecycle boundary.
+- [x] Verify the original recovery completes and drains the queue after the Host callback resumes.
+- [ ] Run the focused test, `go test ./...`, `go test -race ./...`, and Go 1.23 Linux/Windows CI.
+
 ## 2026-12-09 — Partial ByRef recovery lease release panic
 
 - [x] Cover a cleanup callback returned alongside a partial acquisition error.
