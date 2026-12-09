@@ -3786,3 +3786,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: retry/convergence test `4b2119a598024a5802b9fc9d7b4d5d29e963d401`; context-cleanup handoff test `6f766e4a11770ee06f347cb58a1e5d7d5b1d482e`.
 - Validation: no local test run; Actions lookup pending. Source behavior unchanged in this batch; it adds regression coverage for existing snapshot and handoff semantics.
 - Next: run the targeted tests and race suite through CI where available; audit whether module Static aliases in `EvaluationContext.staticLocals` are consistently removed when callbacks register replacement environments, and whether `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` share identical error semantics.
+
+
+## P26 — Module-scoped Static ownership boundaries (2026-12-09)
+
+- Added `TestResetModuleStaticLocalsDoesNotReleaseOtherModules`: resetting ModuleA must release only ModuleA's independently owned Static Environment; ModuleB remains registered and live until `ResetAllModuleStaticLocals`. The all-modules reset then releases ModuleB, without repeating ModuleA's successful release.
+- Added `TestResetModuleStaticLocalsRemovesSharedEnvironmentAliases`: when two modules point at the same Environment, a module-scoped reset closes that ownership unit exactly once and removes all aliases across modules. A subsequent global reset must not repeat the release.
+- Audit finding: `ResetModuleStaticLocals` and `ResetAllModuleStaticLocals` intentionally have different residual-work scopes. The former checks the selected module's registry; the latter checks all module registries via `hasRegisteredModuleStaticLocals`. Both share the same pending-cleanup handoff sentinels and preserve failed Environment entries.
+- Test commit: `cac690dfd838ad45222f67af4a6e9b45bbde7698`.
+- Validation: source and tests were reread from `main`; no local test run and no Actions run result are available, so test success is not claimed.
+- Next: inspect cleanup-failure behavior when one Environment is aliased by multiple modules, especially whether a failed close retains every alias and whether a retry through either reset entry point converges without duplicate Release.
