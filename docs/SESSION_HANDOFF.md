@@ -1,3 +1,14 @@
+## P10 Host ByVal / ParamArray preflight expansion (2026-12-09)
+
+- Added explicit ByVal and ParamArray negative tests: a callback-instrumented Host reference must be rejected before identity, lease, or Read callbacks run.
+- Added typed-nil ByRef rejection coverage and verified the ByVal preflight returns the unchanged caller value snapshot.
+- Test commits: `78872227`, `83998c97`; status/handoff commits: `4fca5c4d`, `7ad2d694`.
+- CI run `48199173045` for the first test commit failed both Linux and Windows jobs. Job log retrieval returned BlobNotFound, so the cause is unknown; do not attribute it to a source/test failure or claim success. A later docs-only run also failed/in-progress at observation time; no actionable logs were available.
+- Latest ParamArray test commit `83998c97` had no workflow run returned at the time of this update.
+- Next: check the new commit's CI run and obtain its uploaded diagnostics artifact. Then add a mixed-signature test proving full argument preflight completes before any earlier valid ByRef identity callback is sampled.
+
+---
+
 ## P10 Host argument preflight regressions (2026-12-09)
 
 - Added `internal/interpreter/host_procedure_byval_preflight_test.go`.
