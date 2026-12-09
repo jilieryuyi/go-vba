@@ -102,6 +102,7 @@ func hostByRefPanicValueMessage(value any) (message string) {
 	completed := false
 	defer func() {
 		if !completed {
+			_ = recover()
 			message = "panic value formatting panicked"
 		}
 	}()
@@ -338,12 +339,14 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	o.byRefRecoveryMu.Unlock()
 	currentArgumentIndex := 0
 	currentFailureKind := HostByRefCompensationFailurePanic
+	completedPass := false
 	var currentItem *hostByRefRecovery
 	completed := make(map[*hostByRefRecovery]bool, len(pending))
 	attempted := make(map[*hostByRefRecovery]bool, len(pending))
 	failures := make([]error, 0)
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completedPass {
+			recovered := recover()
 			panicMessage := hostByRefPanicValueMessage(recovered)
 			panicErr := &HostByRefCompensationPanicError{
 				ArgumentIndex: currentArgumentIndex,
@@ -489,6 +492,7 @@ func (o *classInstance) retryHostByRefCompensation(taskID *uint64) (result error
 	}
 	o.pendingByRefRecovery = remaining
 	o.byRefRecoveryMu.Unlock()
+	completedPass = true
 	return errors.Join(failures...)
 }
 
@@ -517,23 +521,31 @@ func (e *hostByRefRecoveryLeasePanicError) Unwrap() error {
 
 func acquireHostByRefRecoveryLease(reference runtime.ArgumentReferenceRecoveryLease) (release func() error, err error) {
 	if reference == nil { return nil, nil }
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			release = nil
 			err = &hostByRefRecoveryLeasePanicError{callback: "acquisition", value: recovered}
 		}
 	}()
-	return reference.AcquireArgumentRecoveryLease()
+	release, err = reference.AcquireArgumentRecoveryLease()
+	completed = true
+	return release, err
 }
 
 func releaseHostByRefRecoveryLease(release func() error) (err error) {
 	if release == nil { return nil }
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			err = &hostByRefRecoveryLeasePanicError{callback: "release", value: recovered}
 		}
 	}()
-	return release()
+	err = release()
+	completed = true
+	return err
 }
 
 func containsHostByRefRecovery(items []*hostByRefRecovery, target *hostByRefRecovery) bool {
