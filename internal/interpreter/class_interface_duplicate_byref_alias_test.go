@@ -698,3 +698,84 @@ func TestHostClassAliasedByRefReadsSharedSnapshotOnlyOnce(t *testing.T) {
 		t.Fatalf("updated argument count = %d, want 2", len(updated))
 	}
 }
+
+
+type classHostArrayArgumentReference struct {
+	identity string
+	value runtime.Variant
+	metadata runtime.ArrayArgumentMetadata
+	reads int
+	writes int
+}
+
+func (r *classHostArrayArgumentReference) Read() (runtime.Variant, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+func (r *classHostArrayArgumentReference) Write(value runtime.Variant) error {
+	r.writes++
+	r.value = value.Clone()
+	bounds, err := value.ArrayBounds()
+	if err != nil { return err }
+	r.metadata.Bounds = append([]runtime.ArrayBound(nil), bounds...)
+	return nil
+}
+func (r *classHostArrayArgumentReference) ArgumentReferenceIdentity() string { return r.identity }
+func (r *classHostArrayArgumentReference) ArrayStorageIdentity() string { return r.identity }
+func (r *classHostArrayArgumentReference) ArrayMetadata() (runtime.ArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+
+func TestHostClassByRefArrayPreservesDeclarationMetadata(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "HostClassByRefArray",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "IncrementArray",
+				Parameters: []*ast.Parameter{{
+					Name: "values",
+					Type: &ast.TypeReference{Name: "Long"},
+					Passing: ast.ByRef,
+					IsArray: true,
+					Dimensions: []*ast.ArrayBound{{Lower: nil, Upper: nil}},
+				}},
+				Body: parseStatementsForContext("values(0) = values(0) + 1"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(module); err != nil { t.Fatal(err) }
+	value, err := ctx.Evaluate(parseExpressionForContext("New HostClassByRefArray"))
+	if err != nil { t.Fatal(err) }
+	object, err := value.Object()
+	if err != nil { t.Fatal(err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("class object = %T, want *classInstance", object) }
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.Long(41)); err != nil { t.Fatal(err) }
+	reference := &classHostArrayArgumentReference{
+		identity: "class-array-storage",
+		value: array,
+		metadata: runtime.ArrayArgumentMetadata{
+			ElementDefault: runtime.Long(0),
+			Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+		},
+	}
+	if _, _, err := instance.InvokeMemberWithNamedArguments("IncrementArray", []HostCallArgument{{
+		Name: "values", Value: array.Clone(), Reference: reference,
+	}}); err != nil {
+		t.Fatalf("invoke class ByRef array member: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host array reads/writes = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	got, err := reference.value.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	if n, _ := got.Int64(); n != 42 {
+		t.Fatalf("Host array element = %v, want 42", got)
+	}
+}
