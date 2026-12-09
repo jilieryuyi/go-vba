@@ -257,6 +257,27 @@ func TestClassAsNewFieldReplacementReleasesOnlyItsOwnedReference(t *testing.T) {
 		t.Fatalf("retain old child alias: %v", err)
 	}
 
+	// Assigning the field's current object back to itself must be a no-op
+	// with respect to identity and lifetime, even though the assignment path
+	// temporarily acquires another owned reference.
+	if err := ctx.Execute(parseStatementsForContext("Set replacementParent.Child = replacementParent.Child")); err != nil {
+		t.Fatalf("self-assign As New child field: %v", err)
+	}
+	selfAssignedValue, err := ctx.Evaluate(parseExpressionForContext("replacementParent.Child"))
+	if err != nil {
+		t.Fatalf("read self-assigned child: %v", err)
+	}
+	selfAssignedObject, err := selfAssignedValue.Object()
+	if err != nil {
+		t.Fatalf("read self-assigned child object: %v", err)
+	}
+	if selfAssignedObject != firstInstance {
+		t.Fatal("self-assignment changed As New field object identity")
+	}
+	if firstInstance.isDisposed() || terminateCalls != 0 {
+		t.Fatalf("self-assignment changed child lifetime: disposed=%v Class_Terminate calls=%d", firstInstance.isDisposed(), terminateCalls)
+	}
+
 	if err := ctx.Execute(parseStatementsForContext("Set replacementParent.Child = New ReplacementAsNewChild")); err != nil {
 		t.Fatalf("replace As New child: %v", err)
 	}
