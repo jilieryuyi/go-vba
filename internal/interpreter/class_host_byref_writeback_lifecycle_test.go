@@ -358,3 +358,63 @@ func TestClassHostByRefDuplicateAliasesRejectIncompatibleDeclarationsBeforeRead(
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+func TestClassHostByRefDuplicateAliasesPublishOneSharedValue(t *testing.T) {
+	state := &sharedIdentityHostByRefState{value: runtime.Long(40)}
+	first := &sharedIdentityHostByRefReference{state: state}
+	second := &sharedIdentityHostByRefReference{state: state}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	procedure := &ast.ProcedureDeclaration{
+		Kind: ast.SubProcedure,
+		Name: "MutateAndPublishAliasedHostArguments",
+		Parameters: []*ast.Parameter{
+			{Name: "first", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+			{Name: "second", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByRef},
+		},
+		Body: parseStatementsForContext("first = first + 1\nsecond = second + 10"),
+	}
+	instance := &classInstance{
+		context: ctx,
+		class: &classDefinition{
+			module: &ast.Module{Name: "ClassHostByRefSharedIdentitySuccess"},
+			procedures: map[string][]*ast.ProcedureDeclaration{
+				normalizeIdentifier(procedure.Name): {procedure},
+			},
+		},
+		fields: NewEnvironment(),
+	}
+
+	_, updated, err := instance.invokeNamedProcedure(procedure, []HostCallArgument{
+		{Name: "first", Value: runtime.Long(40), Reference: first},
+		{Name: "second", Value: runtime.Long(40), Reference: second},
+	})
+	if err != nil {
+		t.Fatalf("invoke aliased Host ByRef procedure: %v", err)
+	}
+	if state.reads != 1 {
+		t.Fatalf("Host reads = %d, want one shared snapshot", state.reads)
+	}
+	if state.writes != 1 {
+		t.Fatalf("Host writes = %d, want one publication for the shared location", state.writes)
+	}
+	if got, _ := state.value.Int64(); got != 51 {
+		t.Fatalf("published shared Host value = %d, want 51 after both alias mutations", got)
+	}
+	if len(updated) != 2 {
+		t.Fatalf("updated Host arguments = %d, want 2", len(updated))
+	}
+	for i, argument := range updated {
+		if got, _ := argument.Value.Int64(); got != 51 {
+			t.Fatalf("updated argument %d = %d, want shared final value 51", i, got)
+		}
+	}
+	if pending := instance.PendingHostByRefCompensations(); pending != 0 {
+		t.Fatalf("pending recoveries after successful publication = %d, want 0", pending)
+	}
+	if err := instance.dispose(); err != nil {
+		t.Fatalf("dispose class instance: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
