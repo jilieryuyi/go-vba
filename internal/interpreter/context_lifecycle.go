@@ -203,7 +203,7 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	if c.closeActive {
 		return ErrEvaluationContextCloseReentrant
 	}
-	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, c.trackCleanupObligation(cleanupOwnerTransaction, cleanup))
+	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, c.trackCleanupObligationEntry(cleanupOwnerTransaction, cleanup))
 	return nil
 }
 
@@ -646,12 +646,18 @@ func (c *EvaluationContext) Close() error {
 	// resources, retaining every failed callback for the next Close attempt.
 	pendingTransactions := c.pendingTransactionCleanup
 	c.pendingTransactionCleanup = nil
-	remainingTransactions, cleanupErr := drainContextCleanupBatch(pendingTransactions, func(cleanup func() error) error {
-		if cleanup == nil {
+	remainingTransactions, cleanupErr := drainContextCleanupBatch(pendingTransactions, func(entry trackedCleanupObligation) error {
+		if entry.cleanup == nil {
+			if entry.token != nil {
+				entry.token.Complete()
+			}
 			return nil
 		}
-		if err := retryContextCleanup(cleanup); err != nil {
+		if err := retryContextCleanup(entry.cleanup); err != nil {
 			return fmt.Errorf("retry rejected Host transaction cleanup: %w", err)
+		}
+		if entry.token != nil {
+			entry.token.Complete()
 		}
 		return nil
 	})
