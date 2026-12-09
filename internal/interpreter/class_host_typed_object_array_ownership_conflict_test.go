@@ -120,6 +120,9 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 	if !errors.Is(invokeErr, runtime.ErrHostArrayVersionConflict) {
 		t.Fatalf("invoke error = %v; want Host array version conflict", invokeErr)
 	}
+	if !errors.Is(invokeErr, errClassHostOwnedCustomerRelease) {
+		t.Fatalf("invoke error = %v; want staged-reference Release failure to remain observable", invokeErr)
+	}
 	if storage.leaseAcquires != 1 || storage.leaseReleases != 1 || storage.snapshots != 1 || storage.compares != 1 || storage.legacyWrites != 0 {
 		t.Fatalf("lease/snapshot/CAS/legacy writes = %d/%d/%d/%d/%d; want 1/1/1/1/0",
 			storage.leaseAcquires, storage.leaseReleases, storage.snapshots, storage.compares, storage.legacyWrites)
@@ -130,6 +133,9 @@ func TestClassHostTypedObjectArrayConflictReleasesStagedObjectReferences(t *test
 	if err := runtime.CloseOwnedObjectReferences(external); err != nil { t.Fatalf("release external Host array: %v", err) }
 	if state.clones == 0 {
 		t.Fatal("test did not acquire any owned object references")
+	}
+	if state.releaseFailures != 0 {
+		t.Fatalf("context teardown did not retry the failed staged-reference Release; remaining injected failures=%d", state.releaseFailures)
 	}
 	if state.releases != state.clones {
 		t.Fatalf("owned object references leaked after CAS conflict: AddRef=%d Release=%d", state.clones, state.releases)
