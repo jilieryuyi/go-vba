@@ -64,3 +64,35 @@ func TestDetachWithEventsRetainsFailedUnsubscribeForRetry(t *testing.T) {
 		t.Fatalf("generation after retry = %d, want stable 8", generation)
 	}
 }
+
+func TestDetachWithEventsCoalescesReentrantDetachRequest(t *testing.T) {
+	instance := &classInstance{
+		withEventsUnsubs: map[string][]func(){},
+		withEventsGeneration: map[string]uint64{"source": 2},
+	}
+	calls := 0
+	instance.withEventsUnsubs["source"] = []func(){
+		func() {
+			calls++
+			if err := instance.detachWithEvents(); err != nil {
+				t.Errorf("reentrant detach: %v", err)
+			}
+		},
+	}
+
+	if err := instance.detachWithEvents(); err != nil {
+		t.Fatalf("outer detach: %v", err)
+	}
+	if calls != 1 {
+		t.Fatalf("unsubscribe calls = %d, want 1", calls)
+	}
+	instance.withEventsMu.Lock()
+	active := instance.withEventsDetachActive
+	retry := instance.withEventsDetachRetry
+	retained := len(instance.withEventsUnsubs["source"])
+	instance.withEventsMu.Unlock()
+	if active || retry || retained != 0 {
+		t.Fatalf("after reentrant detach: active=%v retry=%v retained=%d, want false/false/0",
+			active, retry, retained)
+	}
+}
