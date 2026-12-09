@@ -4238,3 +4238,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `a13be183c2c13c7a2450ae2a8bd03a1aaa991336`; devlog commit recorded separately.
 - This is test-only; no production behavior changed. No local test execution is claimed.
 - Next: add equivalent token identity coverage for Environment pending clone rollback handoffs, then inspect any callback path that can transfer or re-register a clone cleanup obligation during child Close.
+
+
+
+## 2026-12-10 — Child clone rollback token retry identity
+
+- Added `TestChildEnvironmentCloneRollbackKeepsContextTokenAcrossRetry` in `internal/interpreter/environment_pending_clone_cleanup_test.go`.
+- Exercises a context-owned parent/child Environment chain with partial clone rollback failures; asserts stable child context-token identity, retry-owner transfer, registry invariants, parent blocking, and completion/detachment only after successful retry.
+- Test commit: `f5d8d682e70266cceb118166c2a48aa55fe3726a`; lifecycle devlog update committed separately.
+- Test-only change; no production implementation changed. No local test execution is claimed.
+- Next: audit variable-owned clone rollback cleanup handoff into Environment ownership, especially callback-triggered retries where the same pending handle may be observed by both owners.
