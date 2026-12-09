@@ -1480,8 +1480,22 @@ func (e *Environment) retainLValueSnapshots(values []runtime.Variant, registry *
 	// appended Variant/token pair or deadlocking a reentrant Host callback.
 	e.dispatchMu.RLock()
 	defer e.dispatchMu.RUnlock()
+	return e.retainLValueSnapshotsUnderDispatchLease(values, registry)
+}
+
+// retainLValueSnapshotsUnderDispatchLease attaches snapshots while the caller
+// already holds dispatchMu for reading. Keeping this operation separate lets
+// callers retain owner-aware references and publish their cleanup records
+// under one Environment lifecycle lease.
+func (e *Environment) retainLValueSnapshotsUnderDispatchLease(values []runtime.Variant, registry *CleanupDependencyRegistry) error {
+	if e == nil {
+		return ErrEnvironmentClosing
+	}
 	if e.closed || e.closing {
 		return ErrEnvironmentClosing
+	}
+	if len(values) == 0 {
+		return nil
 	}
 	e.lvalueCleanupMu.Lock()
 	defer e.lvalueCleanupMu.Unlock()
