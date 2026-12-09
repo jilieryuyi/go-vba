@@ -4151,3 +4151,33 @@ Review the remaining teardown phases for dependency gates. In particular, failed
   `closeActive` check before a queue is detached. Preserve the documented
   serialized-lifecycle contract; add a deterministic handoff test before
   changing synchronization or lock ordering.
+
+
+## 2026-12-10 — Reject late cleanup ownership transfer after failed Close
+
+- Audit found that `RetainHostArgumentTransactionCleanup` rejected a completed
+  context and an actively running Close pass, but did not reject the interval
+  after a failed Close returned. In that interval `closeActive=false` while
+  `closingState=true`; the context is sealed for retry, yet the API could
+  accept a new transaction cleanup obligation.
+- Fixed the admission check to return `ErrEvaluationContextClosed` when
+  `closingState` is already true, while preserving
+  `ErrEvaluationContextCloseReentrant` for callbacks attempting transfer
+  during an active Close.
+- Added
+  `internal/interpreter/context_close_retention_admission_test.go`,
+  `TestContextRejectsCleanupRetentionBetweenFailedCloseAttempts`: the
+  original callback fails once, a late transfer is rejected, and the next
+  Close retries only the original obligation.
+- Commits: `3fc7a5498cc8b5c03564a3cb22de13f851fd58e7` (fix),
+  `fdf8e18260bb9a039e5540daa71a5d4d894c2a7a` (regression),
+  `2d94a89de2b63bd495608af363ac13d9f89f4acb` (devlog),
+  `8477d28b29ce8ec8d8aecc00519e324f1360bf4e` (README index).
+- No local Go tests are claimed. The preceding 32-contender admission stress
+  workflow failed both Linux and Windows jobs with null step/log metadata;
+  this provides no source-level diagnosis. Check the new fix/test commits for
+  usable Actions output.
+- Next: audit the other public cleanup ownership-transfer APIs for the same
+  `closeActive` versus persistent `closingState` distinction, then run both
+  Close admission regressions under `go test -race` and repeated execution.
+  Keep lifecycle APIs' documented serialized-access contract.
