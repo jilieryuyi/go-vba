@@ -119,3 +119,15 @@ Next batch:
 3. Make the diagnostics report queue-to-token mismatches deterministically (stable queue order and entry order).
 4. Add a compact invariant assertion helper for tests so every teardown regression can verify no queue/token mismatch remains after convergence.
 5. Keep conservative teardown barriers until those owner families have positive, negative, reentrant, failure, and retry coverage.
+
+
+### Missing and duplicate queue-token regressions — 2026-12-10
+
+The queue identity audit now has explicit negative coverage for two previously untested failure shapes:
+
+- A queued cleanup callback with no dependency token is reported as an untracked entry and a `missing token` mismatch, including its queue and entry index.
+- Reusing the same live token in two entries of one queue is reported as a duplicate attachment, including the repeated entry index and stable token ID.
+
+The aggregate queue-count mismatch list is built by the explicit `queueOwners` sequence, and per-entry token diagnostics walk each queue in slice order. This keeps the diagnostic slices stable; the map-valued summary fields remain maps and should be compared by key in tests.
+
+These tests were added through the GitHub contents API. No Go runner output is available yet for the latest commits; formatting, focused tests, full tests, race tests, and vet remain unverified. Next, audit Environment retry and Module Static cleanup ownership instead of broadening queue token checks further.
