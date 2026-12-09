@@ -277,6 +277,8 @@ type EvaluationContext struct {
 	pendingEnumeratorCleanup []func() error
 	pendingTransactionCleanup []func() error
 	transactionCleanupErrors []error
+	hostLeaseCleanupErrors []error
+	hostEnumeratorCleanupErrors []error
 	cleanupDependencies *CleanupDependencyRegistry
 	environmentCleanupTokens map[*Environment]*CleanupDependencyToken
 	hostArgumentInvocationActive bool
