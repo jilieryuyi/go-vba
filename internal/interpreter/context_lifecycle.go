@@ -397,9 +397,7 @@ func (c *EvaluationContext) hasPendingCleanupObligations() bool {
 		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerVariant) > 0) ||
 		len(c.pendingFrameCleanup) > 0 ||
 		len(c.pendingLValueCleanup) > 0 ||
-		(c.cleanupDependencies != nil && (c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0 ||
-			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentLValue) > 0 ||
-			c.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) > 0))
+		(c.cleanupDependencies != nil && c.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback) > 0)
 }
 
 // Cleanup phase predicates encode the teardown dependency order. A later
@@ -782,7 +780,9 @@ func (c *EvaluationContext) Close() error {
 	})
 	c.pendingLValueCleanup = prependContextCleanupRetries(remainingLValues, c.pendingLValueCleanup)
 	result = errors.Join(result, cleanupErr)
-	if c.cleanupPhaseBlocked(cleanupPhaseEnvironment) || c.hasPendingCleanupObligations() {
+	// Environment retry tokens belong to this phase: they must be retried
+	// here rather than preventing the phase from being entered on a later Close.
+	if c.cleanupPhaseBlocked(cleanupPhasePersistentLValue) || c.hasPendingCleanupObligations() {
 		return errors.Join(result, c.cleanupPhaseError(cleanupPhaseEnvironment))
 	}
 
