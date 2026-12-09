@@ -4120,3 +4120,10 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Same ByRef and array-storage identity is deliberately insufficient: Lease and Versioned Array providers with different Host transaction identities must be rejected before any Host access or lease acquisition.
 - Commit: `a1f556f`.
 - Next: check latest CI diagnostics (recent runs complete in ~3 seconds with empty steps/no artifacts); run local Go formatting and focused tests if a Go toolchain becomes available, then port the positive and negative cross-capability tests to ordinary Host Procedure entry path.
+
+
+## Validation environment update (2026-12-09)
+
+- Go is installed in the current container (`go1.23.2 linux/amd64`), but `git clone https://github.com/jilieryuyi/go-vba.git` failed with DNS resolution error for github.com. Thus the working tree could not be populated and no local Go tests or gofmt were run.
+- GitHub Actions runs (including `48307131547`) complete/fail within seconds with empty steps and no artifacts; diagnostics are not actionable. Do not infer a compile failure or a test failure from these runs.
+- Current source work: split Class Host Lease/Versioned Array capability positive and negative integration tests in `internal/interpreter/class_host_array_cross_capability_alias_test.go`; latest test commit `a1f556f`.
