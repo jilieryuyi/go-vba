@@ -200,10 +200,14 @@ func TestAutomationOwnedReferenceStageBatchRetainsCleanupPanicWhilePeerBatchIsIn
 		t.Fatalf("partial clone cleanup calls after Rollback = %d, want 2", partial.calls)
 	}
 	tx.mu.Lock()
-	pendingCloneCleanup = len(tx.pendingCloneCleanup)
+	pendingOwners, pendingCloneCleanup := len(tx.pending), len(tx.pendingCloneCleanup)
+	pendingOrder, pendingCloneOrder := len(tx.pendingOrder), len(tx.pendingCloneOrder)
+	inFlightCloneCleanup := len(tx.inFlightCloneCleanup)
 	tx.mu.Unlock()
-	if pendingCloneCleanup != 0 {
-		t.Fatalf("pending partial-clone cleanup after Rollback = %d, want 0", pendingCloneCleanup)
+	if pendingOwners != 0 || pendingCloneCleanup != 0 || pendingOrder != 0 ||
+		pendingCloneOrder != 0 || inFlightCloneCleanup != 0 {
+		t.Fatalf("transaction cleanup residue after Rollback: pending=%d cloneCleanup=%d ownerOrder=%d cloneOrder=%d cloneInFlight=%d",
+			pendingOwners, pendingCloneCleanup, pendingOrder, pendingCloneOrder, inFlightCloneCleanup)
 	}
 	status, cleanupComplete = tx.LifecycleStatus()
 	if status != AutomationOwnedReferenceTransactionRolledBack || !cleanupComplete {
