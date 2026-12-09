@@ -645,7 +645,21 @@ func (tx *AutomationOwnedReferenceTransaction) Read(cell *AutomationOwnedReferen
 func (tx *AutomationOwnedReferenceTransaction) Stage(cell *AutomationOwnedReferenceCell, value AutomationValue) error {
 	if tx == nil { return fmt.Errorf("owned Automation transaction is nil") }
 	next, err := NewAutomationOwnedValue(value)
-	if err != nil { return err }
+	if err != nil {
+		// A failed Clone can still carry a live rollback scope when a
+		// provider returned a partial native reference whose Release failed.
+		// Stage has no candidate owner to close in that case, so explicitly
+		// transfer the scope to the transaction before returning the error.
+		var cloneErr *AutomationCloneError
+		if errors.As(err, &cloneErr) && cloneErr != nil && cloneErr.Cleanup != nil {
+			tx.mu.Lock()
+			tx.enqueueCloneCleanupLocked(cloneErr)
+			tx.mu.Unlock()
+			_, cleanupErr := tx.RetryCleanupStatus()
+			return errors.Join(err, cleanupErr)
+		}
+		return err
+	}
 	tx.mu.Lock()
 	// Record the candidate's sequence at acquisition, not only if a later
 	// cleanup path happens to run. Rejected candidates and staged replacements
