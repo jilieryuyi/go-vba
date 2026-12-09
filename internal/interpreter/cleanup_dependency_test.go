@@ -1424,3 +1424,42 @@ func TestCleanupDependencySnapshotWithEventsIsAtomicDuringTransfers(t *testing.T
 	}
 	wg.Wait()
 }
+
+
+type panicFormattingCleanupError struct{}
+
+func (panicFormattingCleanupError) Error() string {
+	panic("injected Error formatter panic")
+}
+
+func TestCleanupDependencyRecordFailureContainsPanickingErrorFormatter(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	token, err := registry.Register("host:cleanup")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// RecordFailure is diagnostic bookkeeping and must not let a hostile or
+	// defective Host error formatter interrupt retention of the token.
+	token.RecordFailure(panicFormattingCleanupError{})
+
+	if registry.Pending() != 1 || token.Owner() != "host:cleanup" {
+		t.Fatalf("panicking error formatter changed obligation: pending=%d owner=%q",
+			registry.Pending(), token.Owner())
+	}
+	events := registry.Events()
+	if len(events) != 2 {
+		t.Fatalf("event count=%d, want registration plus failure: %#v", len(events), events)
+	}
+	failure := events[1]
+	if failure.Action != "cleanup-failed" || failure.TokenID != token.ID() ||
+		failure.FromOwner != "host:cleanup" || failure.Error != "cleanup error formatter panicked" {
+		t.Fatalf("failure event=%#v, want stable fallback diagnostic for token %d", failure, token.ID())
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after formatter panic: %v", err)
+	}
+	if !token.Complete() || registry.Pending() != 0 {
+		t.Fatal("token should remain completable after diagnostic formatter panic")
+	}
+}
