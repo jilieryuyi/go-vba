@@ -158,7 +158,8 @@ func TestRollbackFailureAfterDetachSnapshotIsImmediatelyRetried(t *testing.T) {
 		}
 	}
 	var rollbackErr error
-	instance := &classInstance{
+	var instance *classInstance
+	instance = &classInstance{
 		listeners: make(map[string]map[uint64]EventHandler),
 		withEventsUnsubs: map[string][]func(){
 			"source": {
