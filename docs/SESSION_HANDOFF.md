@@ -4275,3 +4275,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Regression commits `30ff6eb757e36bbe1db1fafa8efb8ee83f7d9fa4` and `62eb2b852cfa2decbb7a1dc338415616435ea563` verify in-flight count, panic restoration, completion, and idempotent retry.
 - Test-only concurrency coverage remains in `a73c1643654261d94b1eee500a324b52831b4715`.
 - No local Go test execution evidence is available. Next: use Status at Interpreter cleanup boundaries where pending handles are retained, and inspect panic-safe cleanup handoff there.
+
+
+## 2026-12-10 — Interpreter clone-cleanup status diagnostics
+
+- `eb9d7775252431db36892885b7b148721cd0cb31` adds aggregate Runtime pending-handle status to `EvaluationContext.CleanupDiagnostics`: retained handle count, pending reference count, retrying handles, and completed handles.
+- The diagnostic snapshot iterates the deduplication/retention set rather than the queue, so an active batch remains observable while detached for Host callbacks.
+- `3e260483b4cbdbb9daa0686e86866189fbb60a62` adds a reentrant callback regression proving in-flight work remains visible and successful teardown clears the retained handle.
+- The API is diagnostic only; it does not change cleanup ownership or Retry scheduling.
+- Local Go tests were not run. Next: extend the same observability to Environment- and Variable-owned retry queues, then inspect whether their deduplication sets preserve all active handles through reentrant Close.
