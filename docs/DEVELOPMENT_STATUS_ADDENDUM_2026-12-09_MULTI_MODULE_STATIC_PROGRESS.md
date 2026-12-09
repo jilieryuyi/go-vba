@@ -18,3 +18,11 @@ Date: 2026-12-09
 
 - Add an explicit case with multiple aliases for the earlier successful Environment and the later failed Environment, including a cross-module alias, to verify the partial-progress cleanup removes all aliases globally.
 - Continue investigating unavailable GitHub Actions logs and obtain usable Go 1.23 test output.
+
+## Follow-up — multiple aliases across partial progress
+
+- Added `TestResetAllModuleStaticLocalsRemovesAllAliasesAfterPartialProgress`.
+- The regression registers multiple aliases for both a successful and a later failing Static Environment across three modules, plus context-level procedure Static aliases.
+- It verifies that partial progress removes every alias of the successfully closed Environment, preserves every alias of the failed Environment, and removes all remaining aliases after retry.
+- Test commit: `d4e72c0aa92b5f1a1cc147c3917b7010f0091b9e`.
+- Validation is pending: the GitHub contents API can commit the regression, but this session has not executed Go tests. Do not treat the test as passing until focused, race, and full-suite runs produce actionable results.
