@@ -110,3 +110,105 @@ func TestForEachCloseFailureTransfersEnumeratorCleanupToContextRetry(t *testing.
 		t.Fatalf("context cleanup error history after successful retry = %d, want 0", got)
 	}
 }
+
+
+func TestForEachResumeRetriesOnlyFailedTerminalEnumeratorClose(t *testing.T) {
+	closeErr := errors.New("transient terminal enumerator close failure")
+	enumerator := &lifecycleForEachEnumerator{
+		values:        []runtime.Variant{runtime.Long(7)},
+		closeFailures: 1,
+		closeErr:      closeErr,
+	}
+	collection := &lifecycleForEachCollection{enumerator: enumerator}
+	ctx := newLifecycleForEachContext(t, collection)
+	for name, value := range map[string]runtime.Variant{
+		"bodyCount":   runtime.Long(0),
+		"handlerCount": runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n"+
+			"For Each item In items\n"+
+			"  bodyCount = bodyCount + 1\n"+
+			"Next item\n"+
+			"GoTo Done\n"+
+			"Handler:\n"+
+			"  handlerCount = handlerCount + 1\n"+
+			"  Resume\n"+
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume after terminal enumerator Close failure: %v", err)
+	}
+	if got, _ := ctx.Resolve("bodyCount"); func() bool { n, err := got.Int64(); return err == nil && n == 1 }() == false {
+		t.Fatalf("bodyCount = %v, want 1 (body must not replay)", got)
+	}
+	if got, _ := ctx.Resolve("handlerCount"); func() bool { n, err := got.Int64(); return err == nil && n == 1 }() == false {
+		t.Fatalf("handlerCount = %v, want 1", got)
+	}
+	if enumerator.closeCalls != 2 {
+		t.Fatalf("Close calls = %d, want initial failure plus one Resume retry", enumerator.closeCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close: %v", err)
+	}
+	if enumerator.closeCalls != 2 {
+		t.Fatalf("Context.Close repeated successful Resume release: calls=%d", enumerator.closeCalls)
+	}
+}
+
+func TestForEachResumeNextRetainsFailedTerminalCloseForContextTeardown(t *testing.T) {
+	closeErr := errors.New("transient terminal enumerator close failure")
+	enumerator := &lifecycleForEachEnumerator{
+		values:        []runtime.Variant{runtime.Long(11)},
+		closeFailures: 1,
+		closeErr:      closeErr,
+	}
+	ctx := newLifecycleForEachContext(t, &lifecycleForEachCollection{enumerator: enumerator})
+	for name, value := range map[string]runtime.Variant{
+		"bodyCount": runtime.Long(0),
+		"after":     runtime.Long(0),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+
+	program := parseStatementsForContext(
+		"On Error GoTo Handler\n"+
+			"For Each item In items\n"+
+			"  bodyCount = bodyCount + 1\n"+
+			"Next item\n"+
+			"after = 19\n"+
+			"GoTo Done\n"+
+			"Handler:\n"+
+			"  Resume Next\n"+
+			"Done:",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("Resume Next after terminal enumerator Close failure: %v", err)
+	}
+	for name, want := range map[string]int64{"bodyCount": 1, "after": 19} {
+		value, err := ctx.Resolve(name)
+		if err != nil {
+			t.Fatalf("resolve %s: %v", name, err)
+		}
+		got, err := value.Int64()
+		if err != nil || got != want {
+			t.Errorf("%s = %v, %v; want %d", name, value, err, want)
+		}
+	}
+	if enumerator.closeCalls != 1 {
+		t.Fatalf("Close calls before teardown = %d, want 1 (Resume Next must not retry)", enumerator.closeCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close should retry retained enumerator cleanup: %v", err)
+	}
+	if enumerator.closeCalls != 2 {
+		t.Fatalf("total Close calls = %d, want 2", enumerator.closeCalls)
+	}
+}
