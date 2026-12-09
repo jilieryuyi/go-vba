@@ -207,3 +207,22 @@ Commits:
 - `a902490ff9167647996b132e081277d00912138c` — preserve any tracked queue entry whose token still has dependents.
 
 Validation: GitHub Actions has not yet provided a run for these commits. The new Go tests have been committed but are not claimed as executed or passing.
+
+
+## 2026-12-10 — Dependency graph diagnostics
+
+Added a stable, detached `CleanupDependencyRegistry.DependencyEdges()` snapshot. Each edge reports the dependent and prerequisite token IDs plus their current owners, sorted deterministically by token ID. Owner transfers are reflected in subsequent snapshots without changing edge identity.
+
+Integrated the edge snapshot into `EvaluationContext.CleanupDiagnostics()` as `DependencyEdges`, alongside the existing pending-token and event history. This makes a blocked teardown explainable as a concrete relationship (for example, Enumerator token N must complete before Host Lease token M), rather than only an owner count.
+
+Regression coverage:
+- `TestCleanupDependencyEdgeSnapshotIsStableSortedAndTracksOwnerTransfer`
+- `TestContextCleanupDiagnosticsExposeLiveEnumeratorLeaseEdges`
+
+Commits:
+- `e999a171831a601b62e560aaf375b909fffd95e9` — expose deterministic dependency edge snapshots.
+- `86032d6880f4aafb4007fbaf15a85788b8dcac6c` — include edges in Context diagnostics.
+- `f397c8e3ab64b645af6d20b948932d8af32decd7` — test registry edge snapshots and transfers.
+- `a1881956b5cb88e24ecc709168dabbfe7ecfcf94` — test Context diagnostics across retry and completion.
+
+Validation: Actions status and local Go execution still require confirmation; no test pass is claimed in this log entry.
