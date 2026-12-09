@@ -1,3 +1,11 @@
+## 2026-12-10 — Reject cyclic cross-Environment ByRef ownership
+
+- Added a serialized Environment borrow-dependency graph for cross-Environment `BindReference` operations.
+- Before publishing a borrower → owner edge, the runtime checks whether the owner already depends on the borrower, including transitively. Cycle-forming aliases now fail with `ErrEnvironmentBorrowCycle` rather than leaving mutually dependent Environments that can never complete `Close`.
+- Graph mutation and successful borrower-edge removal share the graph mutex; Environment lifecycle locks still gate admission, and owner borrower membership remains protected by `childrenMu`.
+- Added direct two-Environment and transitive three-Environment cycle regressions. Both verify that the rejected alias is not published and all accepted scopes can close in dependency order.
+- Local Go tests were not run. CI must validate formatting, race behavior, and platform-specific Automation tests.
+
 ## 2026-12-10 — Close/clone admission window closed
 
 - Strengthened the previous reentrant l-value regression after tracing the late-cleanup case: Environment dispatch read admission is now held across owner-aware cloning and cleanup-record attachment. A Host AddRef callback that re-enters Close observes ErrEnvironmentClosing; it cannot publish closeComplete before the acquired lease has an Environment cleanup obligation.
