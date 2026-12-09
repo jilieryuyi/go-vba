@@ -7,12 +7,13 @@ Date: 2026-12-09
 - `bindWithEvents` now rejects a host EventSource that returns `(nil, nil)` from either subscription method.
 - The failure is reported as an explicit contract error before the nil callback can enter the instance's unsubscribe queue.
 - The existing rollback path is reused, so subscriptions successfully created for earlier event procedures are still removed and failed cleanup remains retryable.
-- Added `TestWithEventsRejectsNilUnsubscribeAndRollsBack` for the legacy EventSource contract. It verifies the assignment fails with a clear diagnostic and does not publish a generation or retain a bogus subscription entry.
+- Added `TestWithEventsRejectsNilUnsubscribeAndRollsBack` for the legacy EventSource contract and `TestWithEventsRejectsNilAutomationUnsubscribe` for AutomationEventSource. Both verify a clear error, no published generation, and no bogus retained subscription entry.
 
 ## Commits
 
 - Runtime guard: `7dceec792d73e00b13abcbff89024a7ab3c9704f`
-- Regression test: `9b8e3372590d38291fec39d70aa5e173543591b9`
+- Legacy regression test: `9b8e3372590d38291fec39d70aa5e173543591b9`
+- Automation regression test: `3287cba3869d6f35e5f55d23a4b9010962ca721f`
 
 ## Validation
 
@@ -21,7 +22,7 @@ Date: 2026-12-09
 
 ## Next
 
-- Add equivalent coverage for `AutomationEventSource.SubscribeAutomationEvent` returning a nil unsubscribe function.
+- Extend the regression to cover a multi-event source where an earlier subscription succeeds but a later event returns a nil unsubscribe callback, proving rollback cleans up the earlier subscription.
 - Audit multi-event partial subscription rollback when a later subscription fails or violates the unsubscribe contract.
 - Continue the subscribe-time reentrancy investigation separately. The current lock remains held while the adapter's Subscribe method executes; changing that safely requires an explicit in-progress transition protocol rather than a blind unlock.
 
