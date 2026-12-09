@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -29,6 +30,7 @@ type multiCauseReleaseState struct {
 	attempts map[string]int
 	order []string
 	causes map[string]error
+	panicOnce map[string]bool
 }
 
 type multiCauseReleaseObject struct {
@@ -43,6 +45,10 @@ func (o *multiCauseReleaseObject) CloneAutomationObjectReference() (runtime.Obje
 func (o *multiCauseReleaseObject) Close() error {
 	o.state.attempts[o.name]++
 	o.state.order = append(o.state.order, o.name)
+	if o.state.panicOnce[o.name] {
+		delete(o.state.panicOnce, o.name)
+		panic(o.name + " Release panic")
+	}
 	if cause := o.state.causes[o.name]; cause != nil {
 		delete(o.state.causes, o.name)
 		return cause
@@ -61,8 +67,8 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 			"fieldA": errCleanupFieldA,
 			"fieldB": errCleanupFieldB,
 			"staticA": errCleanupStaticA,
-			"staticB": errCleanupStaticB,
 		},
+		panicOnce: map[string]bool{"staticB": true},
 	}
 	sources := []struct {
 		variable string
@@ -118,6 +124,9 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 	}
 
 	_, constructionErr := ctx.Evaluate(parseExpressionForContext("New MultipleConstructorCleanupFailures"))
+	if !strings.Contains(constructionErr.Error(), "staticB Release panic") {
+		t.Errorf("construction error = %v, want panic detail from Static B Release", constructionErr)
+	}
 	if !errors.Is(constructionErr, ErrClassInitializeFailed) {
 		t.Fatalf("construction error = %v, want ErrClassInitializeFailed", constructionErr)
 	}
@@ -129,8 +138,7 @@ func TestFailedClassInitializeAggregatesMultipleOwnedReferenceCleanupFailures(t 
 		"fieldA": errCleanupFieldA,
 		"fieldB": errCleanupFieldB,
 		"staticA": errCleanupStaticA,
-		"staticB": errCleanupStaticB,
-	} {
+		} {
 		if !errors.Is(constructionErr, cause) {
 			t.Errorf("construction error = %v, want errors.Is for %s cause", constructionErr, name)
 		}
