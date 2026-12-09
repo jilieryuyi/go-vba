@@ -1,3 +1,11 @@
+## 2026-12-10 — Direct cell access admission
+
+- [x] Make direct owned-cell reads acquire the owner Environment lifecycle lease.
+- [x] Make direct owned-cell writes acquire the owner Environment lifecycle lease.
+- [x] Cover direct cell operations during teardown admission and after completed Close.
+- [ ] Audit ownerless temporary proxy cells and their EvaluationContext/class-instance lease coverage.
+- [ ] Run Go 1.23 tests and race detector when CI runner dispatch is available.
+
 ## 2026-12-10 — ByRef binding-path audit
 
 - [x] Confirm procedure activation routes retained ByRef cells through `frame.BindReference`.
