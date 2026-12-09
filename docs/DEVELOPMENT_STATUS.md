@@ -18930,3 +18930,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `da52bce4`.
 - Plan update: `4a7dbc9a`.
 - Tests have not been executed locally; CI verification is pending.
+
+
+## 2026-12-09 — Lazy As New initialization retry
+
+- Added `TestClassAsNewLazyInitializationFailureCanBeRetried`: a failed child `Class_Initialize` must leave no registered partial child, must not run `Class_Terminate`, and must allow the next field read to construct a fresh live child.
+- Parent teardown must dispose the successfully retried child and invoke its `Class_Terminate` exactly once.
+- Test commit: `d85c44c3`.
+- The test file was read back from `main`. GitHub Actions run `48226148102` reports both jobs failed with `steps=null` and no job logs; compilation and test execution remain unverified.
