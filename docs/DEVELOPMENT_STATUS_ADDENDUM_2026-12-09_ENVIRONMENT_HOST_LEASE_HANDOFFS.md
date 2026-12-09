@@ -144,3 +144,18 @@ The three callback queues Host Lease, Enumerator, and Transaction now share one 
 ## CI status for Enumerator queue migration
 
 GitHub Actions run `48260719137` for commit `1ba74d8` ended with both Go 1.23 jobs failing before any workflow steps ran. Both jobs report runner ID `0` and empty step lists. This again provides no compiler or test diagnostics; the Enumerator migration remains unverified by an executing CI runner.
+
+
+## Follow-up — bind Clone Rollback queue entries to their tokens
+
+The interpreter-level Clone Rollback queue now stores `trackedCloneCleanup` entries, pairing each `PendingObjectReferenceCleanup` retry handle with its original `CleanupDependencyToken`.
+
+- The queue no longer relies on a parallel handle-to-token map to recover token identity during draining.
+- A separate retained-handle set remains intentionally in place as a deduplication/in-flight marker. It prevents the same handle from being queued twice, including when a cleanup callback re-enters while the current batch is detached.
+- A failed `Retry` preserves the original queue entry and token.
+- A successful `Retry` completes the attached token and removes the retained-handle marker.
+- If token registration is exhausted, the retry handle is still retained and deduplicated with a nil token, preserving the previous fail-safe cleanup behavior.
+
+Lifecycle tests now exercise duplicate handoff suppression, stable token ID/owner across a failed Close, and token plus marker completion after successful retry. Direct context test fixtures now use the retention helper or an explicit empty tracked entry.
+
+The Environment cleanup path still uses its own environment-to-token map because it supports synchronous close attempts and retry-owner transfers; that lifecycle needs a separate design pass rather than a mechanical queue conversion.
