@@ -4266,3 +4266,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commit: `a73c1643654261d94b1eee500a324b52831b4715`; lifecycle devlog update committed separately.
 - Test-only; no Runtime implementation changed. Local Go tests were not run.
 - Next: inspect retry-handle observability and panic restoration ordering, then connect Runtime pending handles to interpreter ownership tests without duplicating existing coverage.
+
+
+## 2026-12-10 — Pending object-reference cleanup status
+
+- Runtime change `8c703c8f47180438f6eaf06d4adb8d923234b662` adds `PendingObjectReferenceCleanup.Status()` and tracks the detached in-flight batch so callers can distinguish pending, retrying, and complete states.
+- `Error()` now reports retry-in-progress rather than a misleading empty queue while Release callbacks are active.
+- Regression commits `30ff6eb757e36bbe1db1fafa8efb8ee83f7d9fa4` and `62eb2b852cfa2decbb7a1dc338415616435ea563` verify in-flight count, panic restoration, completion, and idempotent retry.
+- Test-only concurrency coverage remains in `a73c1643654261d94b1eee500a324b52831b4715`.
+- No local Go test execution evidence is available. Next: use Status at Interpreter cleanup boundaries where pending handles are retained, and inspect panic-safe cleanup handoff there.
