@@ -184,3 +184,54 @@ func TestEvaluationContextDeduplicatesRepeatedPendingCloneCleanupHandoff(t *test
 			releaseCalls, len(ctx.pendingCloneCleanup), ctx.cleanupDependencies.Pending())
 	}
 }
+
+func TestEnvironmentDeduplicatesRepeatedPendingCloneCleanupHandoff(t *testing.T) {
+	env := NewEnvironment()
+	releaseCalls := 0
+	lease := &reentrantCloneCleanupLease{close: func() error {
+		releaseCalls++
+		if releaseCalls == 1 {
+			return errors.New("initial environment clone rollback failure")
+		}
+		return nil
+	}}
+	pending := pendingCloneCleanupForTest(t, lease)
+
+	env.retainPendingCloneCleanup(pending)
+	env.retainPendingCloneCleanup(pending)
+	if got := len(env.pendingCloneCleanup); got != 1 {
+		t.Fatalf("environment queued %d duplicate handles, want 1", got)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if releaseCalls != 2 || len(env.pendingCloneCleanup) != 0 {
+		t.Fatalf("final state: releases=%d pending=%d, want 2/0", releaseCalls, len(env.pendingCloneCleanup))
+	}
+}
+
+func TestVariableDeduplicatesRepeatedPendingCloneCleanupHandoff(t *testing.T) {
+	cell := &variable{name: "item"}
+	releaseCalls := 0
+	lease := &reentrantCloneCleanupLease{close: func() error {
+		releaseCalls++
+		if releaseCalls == 1 {
+			return errors.New("initial variable clone rollback failure")
+		}
+		return nil
+	}}
+	pending := pendingCloneCleanupForTest(t, lease)
+
+	err := fmt.Errorf("first handoff: %w", pending)
+	cell.retainPendingCloneCleanup(err)
+	cell.retainPendingCloneCleanup(fmt.Errorf("second handoff: %w", pending))
+	if got := len(cell.pendingCloneCleanup); got != 1 {
+		t.Fatalf("variable queued %d duplicate handles, want 1", got)
+	}
+	if err := cell.retryObjectCleanup(); err != nil {
+		t.Fatalf("retryObjectCleanup: %v", err)
+	}
+	if releaseCalls != 2 || len(cell.pendingCloneCleanup) != 0 {
+		t.Fatalf("final state: releases=%d pending=%d, want 2/0", releaseCalls, len(cell.pendingCloneCleanup))
+	}
+}
