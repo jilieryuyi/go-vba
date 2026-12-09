@@ -1,0 +1,40 @@
+package interpreter
+
+import "testing"
+
+func TestCleanupDiagnosticsDetectsSwappedQueueTokenOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(structModuleOptionsForCleanupDiagnosticsTest())
+	hostToken, err := ctx.cleanupDependencies.Register(cleanupOwnerHostLease)
+	if err != nil {
+		t.Fatal(err)
+	}
+	enumeratorToken, err := ctx.cleanupDependencies.Register(cleanupOwnerEnumerator)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Keep aggregate queue and owner counts balanced while deliberately
+	// attaching each obligation to the other queue.
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, trackedCleanupObligation{
+		cleanup: func() error { return nil }, token: enumeratorToken,
+	})
+	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, trackedCleanupObligation{
+		cleanup: func() error { return nil }, token: hostToken,
+	})
+
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.QueueMismatches) != 0 {
+		t.Fatalf("aggregate queue counts unexpectedly mismatch: %+v", diagnostics.QueueMismatches)
+	}
+	if len(diagnostics.QueueTokenMismatches) != 2 {
+		t.Fatalf("queue token mismatches = %d, want 2: %+v", len(diagnostics.QueueTokenMismatches), diagnostics.QueueTokenMismatches)
+	}
+	for _, mismatch := range diagnostics.QueueTokenMismatches {
+		if mismatch.Reason != "token owner does not match queue owner" {
+			t.Fatalf("unexpected mismatch: %+v", mismatch)
+		}
+		if mismatch.TokenID == 0 || mismatch.ExpectedOwner == "" || mismatch.RegisteredOwner == "" {
+			t.Fatalf("mismatch lacks token ownership details: %+v", mismatch)
+		}
+	}
+}
