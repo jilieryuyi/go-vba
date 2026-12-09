@@ -335,7 +335,7 @@ func TestProjectExecutionCoordinatorEnforcesSharedCallDepth(t *testing.T) {
 	}
 	entries := make([]*projectExecutionFrame, 0, maxProcedureCallDepth)
 	for i := 0; i < maxProcedureCallDepth; i++ {
-		entry, err := coordinator.enter(runtime.ErrorFrame{Module: "Caller", Procedure: "Nested"})
+		entry, err := coordinator.enter(runtime.ErrorFrame{Module: "Caller", Procedure: "Nested"}, nil)
 		if err != nil {
 			t.Fatalf("enter frame %d: %v", i, err)
 		}
@@ -822,7 +822,7 @@ func TestCrossProjectErrorFrameSnapshotPreservesNestedCallOrder(t *testing.T) {
 	target := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	var captured []runtime.ErrorFrame
 	if err := target.RegisterBuiltinFunction("CaptureFramesAndFail", func([]runtime.Variant) (runtime.Variant, error) {
-		captured = caller.projectExecution.snapshot()
+		captured = caller.projectExecution.snapshotFor(target.activeProjectFrame)
 		return runtime.Variant{}, errors.New("injected target failure")
 	}); err != nil {
 		t.Fatal(err)
@@ -3893,11 +3893,11 @@ func TestProcedureStaticEnvironmentFailureReleasesCoordinatorReservation(t *test
 
 func TestProjectExecutionCoordinatorRemovesTheExactConcurrentFrame(t *testing.T) {
 	coordinator := NewProjectExecutionCoordinator()
-	first, err := coordinator.enter(runtime.ErrorFrame{Module: "FirstProject", Procedure: "FirstCall"})
+	first, err := coordinator.enter(runtime.ErrorFrame{Module: "FirstProject", Procedure: "FirstCall"}, nil)
 	if err != nil {
 		t.Fatalf("enter first frame: %v", err)
 	}
-	second, err := coordinator.enter(runtime.ErrorFrame{Module: "SecondProject", Procedure: "SecondCall"})
+	second, err := coordinator.enter(runtime.ErrorFrame{Module: "SecondProject", Procedure: "SecondCall"}, nil)
 	if err != nil {
 		t.Fatalf("enter second frame: %v", err)
 	}
@@ -3923,4 +3923,38 @@ func TestProjectExecutionCoordinatorRemovesTheExactConcurrentFrame(t *testing.T)
 	if frames := coordinator.snapshot(); len(frames) != 0 {
 		t.Fatalf("frames after all invocations leave = %#v, want none", frames)
 	}
+}
+
+
+func TestProjectExecutionCoordinatorSnapshotsOnlyTheSelectedLineage(t *testing.T) {
+	coordinator := NewProjectExecutionCoordinator()
+	firstRoot, err := coordinator.enter(runtime.ErrorFrame{Module: "FirstProject", Procedure: "Run"}, nil)
+	if err != nil {
+		t.Fatalf("enter first root: %v", err)
+	}
+	secondRoot, err := coordinator.enter(runtime.ErrorFrame{Module: "SecondProject", Procedure: "Run"}, nil)
+	if err != nil {
+		t.Fatalf("enter second root: %v", err)
+	}
+	firstChild, err := coordinator.enter(runtime.ErrorFrame{Module: "FirstProject", Procedure: "Nested"}, firstRoot)
+	if err != nil {
+		t.Fatalf("enter first child: %v", err)
+	}
+
+	frames := coordinator.snapshotFor(firstChild)
+	if len(frames) != 2 {
+		t.Fatalf("first lineage frame count = %d, want 2: %+v", len(frames), frames)
+	}
+	if frames[0].Module != "FirstProject" || frames[0].Procedure != "Run" ||
+		frames[1].Module != "FirstProject" || frames[1].Procedure != "Nested" {
+		t.Fatalf("first lineage = %+v, want FirstProject.Run -> FirstProject.Nested", frames)
+	}
+	secondFrames := coordinator.snapshotFor(secondRoot)
+	if len(secondFrames) != 1 || secondFrames[0].Module != "SecondProject" {
+		t.Fatalf("second lineage includes unrelated frames: %+v", secondFrames)
+	}
+
+	coordinator.leave(firstChild)
+	coordinator.leave(firstRoot)
+	coordinator.leave(secondRoot)
 }
