@@ -1,3 +1,11 @@
+## 2026-12-09 — Class-member lease acquisition panic cleanup
+
+- [x] Add a class invocation regression for panic during a later lease acquisition.
+- [x] Assert earlier acquired lease cleanup is retained after its first release fails.
+- [x] Assert Context.Close retries the retained release exactly once and drains the queue.
+- [ ] Run the focused class lease panic test, all focused Host lease tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` on Go 1.23.
+- [ ] Refactor Host Procedure and Class Member transaction orchestration into shared helpers after validation.
+
 ## 2026-12-09 — Lease integration follow-up
 
 - [x] Add positive test for matching lease/versioned transaction identities across separate wrappers.
