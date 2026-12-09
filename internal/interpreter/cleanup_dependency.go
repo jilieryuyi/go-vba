@@ -71,6 +71,7 @@ func (r *CleanupDependencyRegistry) Register(owner string) (*CleanupDependencyTo
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.exhausted {
+		r.recordEventLocked(CleanupDependencyEvent{Action: "registration-rejected", ToOwner: owner, Error: ErrCleanupDependencyIDExhausted.Error()})
 		return nil, ErrCleanupDependencyIDExhausted
 	}
 	if r.pending == nil {
