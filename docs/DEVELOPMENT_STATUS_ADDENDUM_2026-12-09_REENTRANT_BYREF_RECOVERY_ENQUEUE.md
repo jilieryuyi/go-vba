@@ -4,6 +4,9 @@ Date: 2026-12-09
 
 ## Delivered
 
+- Added `TestByRefRecoveryPreservesTaskEnqueuedReentrantlyDuringLeaseRelease`: the lease release callback re-enters the same instance, verifies a nested batch retry is rejected while the outer batch is active, and enqueues a new recovery obligation. The outer batch completes only its initial snapshot; the new obligation remains Pending and is drained by the next retry.
+- Lease-release reentrancy regression commit: `28b0151673a746d1239bdf959bd05631da7dcc8d`.
+
 - Added `TestBatchByRefRecoveryPreservesReentrantEnqueueWhenHostCallbackPanics`: a Host `Write` callback enqueues a second obligation and panics. The implementation converts the callback panic into `HostByRefCompensationPanicError`; the test verifies the interrupted original task is retained as Failed/Panic, the new task remains Pending and unattempted, and a subsequent retry drains both obligations.
 - Initial panic regression commit: `5258fb80e0bf9671efab97c21468c0f4c1c38649`. Corrected panic contract and full retry assertions: `a9019bc4b79ccb7b4a91b9e8f4b6261ff92344aa`.
 
