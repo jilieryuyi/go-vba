@@ -3,7 +3,7 @@
 - Replaced coordinator frame values with per-invocation `projectExecutionFrame` tokens. `enter` returns the token and `leave` removes only that exact active entry; out-of-order concurrent completion no longer truncates another invocation's frame or decrements its depth.
 - Updated `invokeProcedureDeclaration` to defer release of the returned token immediately after admission, preserving the earlier fix for Static Environment setup failures.
 - Updated the shared call-depth test and added `TestProjectExecutionCoordinatorRemovesTheExactConcurrentFrame` to exercise first-entered/first-exited interleaving while another frame remains active.
-- Commits: `2f4d32e5` (coordinator token), `bf0dac19` (call-site integration), `16d41c1f` (regression test), `d9c...` (comment cleanup).
+- Commits: `2f4d32e5` (coordinator token), `bf0dac19` (call-site integration), `16d41c1f` (regression test), `c79a1439` (comment cleanup).
 - Tests have not been executed locally. The latest observed GitHub Actions runs remain failed and their logs have not been made available; no test pass is claimed.
 
 ## 2026-12-10 — Coordinator reservation cleanup on activation setup failure
