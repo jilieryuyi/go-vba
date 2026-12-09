@@ -1,3 +1,11 @@
+## P10 Concurrent ByRef recovery test formatting follow-up (2026-12-09)
+
+- Normalized the new concurrency regression to standard gofmt-style layout in commit `34121383`.
+- The prior workflow run `48236098823` failed in both Go 1.23 Linux tests and Windows native Automation; GitHub returned no job steps or downloadable logs, so the cause is not attributable to the new test from available evidence.
+- No workflow run was returned for the formatting commit at the time of inspection. Local Go execution is unavailable in this repository session; test status remains unverified.
+
+---
+
 ## P10 Concurrent ByRef recovery versus disposal (2026-12-09)
 
 - Added `TestByRefRecoveryRejectsConcurrentRetryAndDisposal` using a blocking Host reference callback and goroutines.
