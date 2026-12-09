@@ -1,9 +1,13 @@
 package interpreter
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/semantic"
+)
 
 func TestCleanupDiagnosticsDetectsSwappedQueueTokenOwnership(t *testing.T) {
-	ctx := NewEvaluationContext(structModuleOptionsForCleanupDiagnosticsTest())
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	hostToken, err := ctx.cleanupDependencies.Register(cleanupOwnerHostLease)
 	if err != nil {
 		t.Fatal(err)
