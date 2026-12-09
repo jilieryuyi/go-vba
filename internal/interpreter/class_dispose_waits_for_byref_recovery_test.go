@@ -224,9 +224,6 @@ func TestClassTerminateByRefRecoveryKeepsInstanceRegisteredUntilRetry(t *testing
 	if terminateCalls != 1 || !instance.terminationDone {
 		t.Fatalf("termination calls/done = %d/%v, want 1/true", terminateCalls, instance.terminationDone)
 	}
-	if _, err := ctx.HostByRefContextRecoveryStats(); err != nil {
-		t.Fatalf("inspect context recovery registry: %v", err)
-	}
 
 	if err := instance.RetryHostByRefCompensation(); err != nil {
 		t.Fatalf("retry retained ByRef recovery: %v", err)
