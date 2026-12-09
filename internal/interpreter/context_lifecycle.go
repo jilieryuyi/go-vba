@@ -86,9 +86,7 @@ func (c *EvaluationContext) retainPendingFrameCleanup(frame *Environment) {
 	c.pendingFrameCleanup = append(c.pendingFrameCleanup, frame)
 }
 
-func (c *EvaluationContext) closeTrackedEnvironment(environment *Environment) error {
-	return c.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
-}
+
 
 func (c *EvaluationContext) closeTrackedEnvironmentAs(environment *Environment, owner string) error {
 	if environment == nil {
