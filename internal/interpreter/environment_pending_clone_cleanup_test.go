@@ -238,3 +238,48 @@ func TestEvaluationContextRetainsEnvironmentOwnedCloneCleanupAcrossRetries(t *te
 		t.Fatal("successfully closed module Environment remains attached to the module registry")
 	}
 }
+
+func TestEvaluationContextRetainsVariableOwnedCloneCleanupAcrossRetries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.projectEnvironment()
+	moduleVariables := NewChildEnvironment(root)
+	if err := moduleVariables.Declare("item", runtime.Long(1), false); err != nil {
+		t.Fatal(err)
+	}
+	cell, err := moduleVariables.findVariable("item")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, source := newPartialCloneCleanupSource()
+	state.failures = 2
+	if err := cell.assignValue(source, ast.SetAssignment); !errors.Is(err, errPartialCloneForEnvironment) ||
+		!errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("assignment error = %v, want clone and rollback Release errors", err)
+	}
+	ctx.modules["variable-clone-owner"] = &moduleRuntime{
+		module:       &ast.Module{Name: "VariableCloneOwner"},
+		variables:    moduleVariables,
+		staticLocals: make(map[string]*Environment),
+	}
+
+	if err := ctx.Close(); !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("first context Close error = %v, want pending variable-owned clone cleanup", err)
+	}
+	if state.attempts != 2 || ctx.closed || ctx.modules["variable-clone-owner"].variables != moduleVariables ||
+		ctx.rootVariables != root || root.closed || !moduleVariables.closed {
+		t.Fatalf("first close: releases=%d closed=%v moduleRetained=%v rootRetained=%v",
+			state.attempts, ctx.closed, ctx.modules["variable-clone-owner"].variables == moduleVariables, ctx.rootVariables == root)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironment); got != 1 {
+		t.Fatalf("pending Environment dependency tokens=%d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second context Close: %v", err)
+	}
+	if state.attempts != 3 || !ctx.closed || ctx.cleanupDependencies.Pending() != 0 ||
+		len(cell.pendingCloneCleanup) != 0 {
+		t.Fatalf("final state: releases=%d closed=%v dependencies=%d variableQueue=%d, want 3/true/0/0",
+			state.attempts, ctx.closed, ctx.cleanupDependencies.Pending(), len(cell.pendingCloneCleanup))
+	}
+}
