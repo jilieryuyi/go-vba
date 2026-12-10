@@ -243,3 +243,79 @@ func TestAtomicMutationAdapterConcurrentDuplicateRequestsApplyOnce(t *testing.T)
 		t.Fatalf("Host idempotency key=%q; want %q", host.lastKey, expectedKey)
 	}
 }
+
+
+func TestAtomicMutationAdapterConcurrentSuccessorFencesStaleOwner(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-concurrent-owner-handoff")
+	mutation := newBatchMutation(1, "before", "after")
+	host := &atomicMutationStoreTestHost{
+		state: *mutation.ExpectedBefore,
+		outcomes: make(map[string]error),
+	}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	type result struct {
+		epoch uint64
+		err   error
+	}
+	results := make(chan result, 2)
+	var wg sync.WaitGroup
+	for _, owner := range []struct {
+		token string
+		epoch uint64
+	}{
+		{token: "old-owner", epoch: 1},
+		{token: "new-owner", epoch: 2},
+	} {
+		owner := owner
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			results <- result{
+				epoch: owner.epoch,
+				err: adapter.ApplyMutationWithLease(ctx, request, mutation, owner.token, owner.epoch),
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+
+	var oldErr, newErr error
+	for got := range results {
+		switch got.epoch {
+		case 1:
+			oldErr = got.err
+		case 2:
+			newErr = got.err
+		}
+	}
+	if newErr != nil {
+		t.Fatalf("successor owner apply: %v", newErr)
+	}
+	if oldErr != nil && !errors.Is(oldErr, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("old owner result=%v; want success-before-handoff or stale-fence rejection", oldErr)
+	}
+	if host.epoch != 2 || host.token != "new-owner" {
+		t.Fatalf("final Host owner=(%q,%d); want (new-owner,2)", host.token, host.epoch)
+	}
+	if host.applied != 1 {
+		t.Fatalf("Host side effects=%d; want exactly one", host.applied)
+	}
+	if host.state != *mutation.ExpectedAfter {
+		t.Fatalf("Host state=%+v; want ExpectedAfter", host.state)
+	}
+	expectedKey, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host.lastKey != expectedKey {
+		t.Fatalf("Host idempotency key=%q; want %q", host.lastKey, expectedKey)
+	}
+}
