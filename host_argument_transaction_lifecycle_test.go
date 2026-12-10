@@ -416,3 +416,55 @@ func TestPublicHostTransactionCloseFailureReleasesInProgressState(t *testing.T) 
 		t.Fatalf("Host Close callback calls = %d, want 2", calls)
 	}
 }
+
+
+// Every concurrent Close contender is rejected while one caller owns the
+// close attempt. None may enter the underlying Host callback or steal ownership.
+func TestPublicHostTransactionConcurrentCloseRejectsAllContenders(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	var callbackCalls int
+	fixture := &transactionLifecycleFixture{
+		close: func() error {
+			callbackCalls++
+			close(entered)
+			<-release
+			return errors.New("first close attempt failed")
+		},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+	firstResult := make(chan error, 1)
+	go func() { firstResult <- adapter.Close() }()
+	<-entered
+
+	const contenders = 8
+	start := make(chan struct{})
+	results := make(chan error, contenders)
+	for i := 0; i < contenders; i++ {
+		go func() {
+			<-start
+			results <- adapter.Close()
+		}()
+	}
+	close(start)
+	for i := 0; i < contenders; i++ {
+		err := <-results
+		if err == nil || !strings.Contains(err.Error(), "Close is already in progress") {
+			t.Fatalf("contender %d Close error = %v, want already-in-progress", i, err)
+		}
+	}
+	if callbackCalls != 1 {
+		t.Fatalf("Host Close callback calls while contenders returned = %d, want 1", callbackCalls)
+	}
+
+	close(release)
+	if err := <-firstResult; err == nil || !strings.Contains(err.Error(), "first close attempt failed") {
+		t.Fatalf("owner Close error = %v, want first-attempt failure", err)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("retry after owner failure: %v", err)
+	}
+	if callbackCalls != 2 {
+		t.Fatalf("Host Close callback calls after retry = %d, want 2", callbackCalls)
+	}
+}
