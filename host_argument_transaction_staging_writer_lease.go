@@ -255,6 +255,19 @@ func (l *hostArgumentTransactionStagingWriterLease) release() error {
 // RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease removes a
 // crash-left marker only after the caller verifies no writer can still access
 // the directory. PID liveness is deliberately not inferred.
+
+func isValidHostArgumentTransactionStagingWriterToken(token string) bool {
+	if len(token) != 32 {
+		return false
+	}
+	for _, c := range token {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
 func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verification string) error {
 	if verification == "" {
 		return fmt.Errorf("%w: explicit verification record is required", ErrInvalidHostArgumentTransaction)
@@ -292,10 +305,15 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 		return fmt.Errorf("govba: verify root before stale marker inspection: %w", err)
 	}
 	var marker hostArgumentTransactionStagingWriterMarker
-	if decodeErr := json.Unmarshal(data, &marker); decodeErr == nil {
-		if marker.Version != 1 || marker.Root != absolute || marker.Token == "" {
-			return fmt.Errorf("govba: staging writer marker belongs to a different or unsupported lease; refusing cleanup")
-		}
+	if decodeErr := json.Unmarshal(data, &marker); decodeErr != nil {
+		return fmt.Errorf("govba: decode staging writer marker; refusing stale cleanup: %w", decodeErr)
+	}
+	if marker.Version != 1 || marker.PID <= 0 || marker.Root != absolute ||
+		!isValidHostArgumentTransactionStagingWriterToken(marker.Token) {
+		return fmt.Errorf("govba: staging writer marker is incomplete, foreign, or unsupported; refusing cleanup")
+	}
+	if _, timeErr := time.Parse(time.RFC3339Nano, marker.CreatedAt); timeErr != nil {
+		return fmt.Errorf("govba: staging writer marker has invalid creation time; refusing cleanup: %w", timeErr)
 	}
 	// The stale writer marker remains in place while orphan temp files are
 	// enumerated and removed. A new process therefore cannot acquire the
