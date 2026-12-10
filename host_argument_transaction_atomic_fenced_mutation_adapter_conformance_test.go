@@ -52,6 +52,35 @@ func (h *atomicFencedHostLedgerFixture) seed(request HostArgumentTransactionOper
 	h.states[atomicLedgerLocationKey(request, mutation)] = state
 }
 
+func (h *atomicFencedHostLedgerFixture) AdvanceFencingEpoch(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	epoch uint64,
+) error {
+	if ctx == nil {
+		return fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := request.Validate(); err != nil {
+		return err
+	}
+	if epoch == 0 {
+		return fmt.Errorf("%w: positive fencing epoch is required", ErrInvalidHostArgumentTransaction)
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	scope := atomicLedgerOperationScope(request)
+	if epoch < h.epochs[scope] {
+		return ErrHostArgumentTransactionMutationStaleFencingEpoch
+	}
+	if epoch > h.epochs[scope] {
+		h.epochs[scope] = epoch
+	}
+	return nil
+}
+
 func (h *atomicFencedHostLedgerFixture) ObserveMutation(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
