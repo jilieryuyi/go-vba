@@ -20288,3 +20288,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Important validation result: GitHub Actions run `48450552305` was created for the code commit and completed with failure in both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`. Job log download returned BlobNotFound and step summaries were empty, so the root cause is unknown. Do not claim the test passes or assume the failure is caused by this test until actionable logs are obtained.
 - Current plan checklist before this section: 2370/3762 (63.00%); this section adds three completed implementation/test items and two open validation items. The ratio is task registration progress, not VBA compatibility.
 - Next: obtain actionable diagnostics for run `48450552305`, fix the actual failure, then add the matching ReadArray object-identity/ownership regression and run focused, full, race, and vet checks.
+
+
+## 2026-12-10 — Public Host array ReadArray identity regression
+
+- Added `TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentity` to `host_argument_transaction_adapter_test.go`.
+- It verifies a closeable ordinary Host object inside a Host-owned Variant array retains exact identity in the public ReadArray snapshot; the returned array container is isolated from the Host source; and neither reading nor mutating the snapshot calls the ordinary object's `Close` method.
+- Code commit: `6dee02b315a15583b67b8cecbd9c6ce242bdadde`. Plan commit: `c3ea800242a6fcfc9068f00288572ef063af4ecd`.
+- No workflow run was returned for the new code commit at lookup time. The earlier failed run `48450552305` was explicitly re-run using GitHub Actions; its two failed jobs are currently queued under new job IDs `148826934239` (Go 1.23) and `148826934747` (Windows native Automation). Results and logs are pending.
+- No local Go execution was performed. Do not report this regression as passing until CI completes.
+- Next: inspect the re-run logs and fix any confirmed failure; then test native retained-reference ownership across public ReadArray/StageArray and callback-failure cleanup.
