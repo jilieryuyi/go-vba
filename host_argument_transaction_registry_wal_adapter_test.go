@@ -434,3 +434,76 @@ func TestWALRegistryConcurrentHandlesFenceStaleRecoveryOwner(t *testing.T) {
 		t.Fatalf("old handle refreshed resolution = %+v; want CommitDecided at epoch 2", got)
 	}
 }
+
+
+func TestWALRegistryRepeatedCompactPreservesFencingEpochHighWater(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "repeated-compact-fencing.wal")
+	id := newRegistryTestID(t, "wal-repeated-compact-fencing")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer registry.Close()
+	if _, created, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("reserve created=%v err=%v", created, err)
+	}
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 7); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared,
+		HostArgumentTransactionResolutionCommitDecided, "", 7,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	registry.wal.compactCheckpointEnabled = true
+	if sequence, err := registry.wal.CompactCheckpoint(); err != nil || sequence != 3 {
+		t.Fatalf("first compact sequence=%d err=%v; want 3", sequence, err)
+	}
+	// Epoch 9 is a post-baseline tail event. The next compact must extend the
+	// previous trusted baseline rather than rebuild history that was discarded.
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 9); err != nil {
+		t.Fatal(err)
+	}
+	if sequence, err := registry.wal.CompactCheckpoint(); err != nil || sequence != 4 {
+		t.Fatalf("second compact sequence=%d err=%v; want 4", sequence, err)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatalf("reopen repeated compact: %v", err)
+	}
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != HostArgumentTransactionResolutionCommitDecided ||
+		!got.CommitDecisionRecorded || got.RecoveryFencingEpoch != 9 {
+		t.Fatalf("reopened repeated compact resolution=%+v; want CommitDecided at epoch 9", got)
+	}
+	if _, err := reopened.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "stale-epoch-seven", 7,
+	); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("epoch 7 transition after repeated compact = %v; want stale epoch", err)
+	}
+	committed, err := reopened.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "epoch-nine-commit", 9,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted ||
+		committed.ResultToken != "epoch-nine-commit" || committed.RecoveryFencingEpoch != 9 {
+		t.Fatalf("epoch 9 commit after repeated compact=%+v", committed)
+	}
+}
