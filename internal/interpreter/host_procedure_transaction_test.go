@@ -5471,7 +5471,7 @@ func TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnCon
 	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.Empty(), Bounds:bounds}
 	evaluation, coordinator, reference, owner := newOwnedObjectArrayTransactionFixture(t, metadata)
 	owner.mu.Lock()
-	owner.failNextRelease = true
+	owner.failReleases = 3
 	owner.mu.Unlock()
 	_, _, invokeErr := evaluation.InvokePublicProcedureWithHostArguments("HostOwnedObjectArrayTransaction", "Touch", []HostCallArgument{
 		{Value:runtime.Empty(), Reference:reference},
@@ -5485,8 +5485,8 @@ func TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnCon
 	owner.mu.Lock()
 	active, releases := owner.active, owner.releases
 	owner.mu.Unlock()
-	if active != 1 || releases != 3 {
-		t.Fatalf("leases before context retry = (active=%d, releases=%d), want (1, 3)", active, releases)
+	if active != 2 || releases != 2 {
+		t.Fatalf("leases before context retry = (active=%d, releases=%d), want (2, 2)", active, releases)
 	}
 	if err := evaluation.Close(); err != nil {
 		t.Fatalf("retry pending Host lease cleanup during EvaluationContext.Close: %v", err)
