@@ -132,6 +132,7 @@ type idempotentRequestTrackedTransaction struct {
 	closeCalls int
 	closeErr error
 	closeErrs []error
+	onClose func() error
 }
 
 func (*idempotentRequestTrackedTransaction) Read(context.Context, HostArgumentLocation) (Value, error) {
@@ -144,6 +145,9 @@ func (*idempotentRequestTrackedTransaction) Commit(context.Context) error { retu
 func (*idempotentRequestTrackedTransaction) Rollback(context.Context) error { return nil }
 func (tx *idempotentRequestTrackedTransaction) Close() error {
 	tx.closeCalls++
+	if tx.onClose != nil {
+		if err := tx.onClose(); err != nil { return err }
+	}
 	if len(tx.closeErrs) > 0 {
 		index := tx.closeCalls - 1
 		if index >= len(tx.closeErrs) {
@@ -369,7 +373,7 @@ func TestHostArgumentTransactionRejectedCleanupRetrySerializesConcurrentCallers(
 	wg.Wait()
 	close(errCh)
 	for retryErr := range errCh {
-		if retryErr != nil {
+		if retryErr != nil && !errors.Is(retryErr, ErrHostArgumentTransactionCleanupInProgress) {
 			t.Errorf("concurrent RetryCleanup() error = %v", retryErr)
 		}
 	}
@@ -631,3 +635,105 @@ func TestHostArgumentTransactionRejectedCleanupTransferSerializesWithRetry(t *te
 		t.Fatalf("Close calls before owner callback = %d, want only the initial failed attempt", tx.closeCalls)
 	}
 }
+
+func TestHostArgumentTransactionRejectedCleanupRetryAllowsReentrantCallbackWithoutDeadlock(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	closeFailure := errors.New("initial Close failure")
+	tx := &idempotentRequestTrackedTransaction{closeErrs: []error{closeFailure, nil}}
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Transaction: tx,
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+			},
+		},
+	}
+	_, err := request.Begin(context.Background(), coordinator)
+	var cleanup *HostArgumentTransactionRejectedCleanupError
+	if !errors.As(err, &cleanup) {
+		t.Fatalf("Begin error type = %T, want retryable cleanup error: %v", err, err)
+	}
+	var reentrantErr error
+	tx.onClose = func() error {
+		reentrantErr = cleanup.RetryCleanup()
+		return nil
+	}
+	if err := cleanup.RetryCleanup(); err != nil {
+		t.Fatalf("outer RetryCleanup: %v", err)
+	}
+	if !errors.Is(reentrantErr, ErrHostArgumentTransactionCleanupInProgress) {
+		t.Fatalf("reentrant RetryCleanup = %v, want cleanup-in-progress sentinel", reentrantErr)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls = %d, want initial failure plus one successful retry", tx.closeCalls)
+	}
+	if err := cleanup.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup after successful reentrant-safe cleanup: %v", err)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls after cleanup discharged = %d, want 2", tx.closeCalls)
+	}
+}
+
+func TestHostArgumentTransactionRejectedCleanupTransferDoesNotHoldStateMutexDuringOwnerCallback(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	closeFailure := errors.New("initial Close failure")
+	tx := &idempotentRequestTrackedTransaction{closeErrs: []error{closeFailure, nil}}
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Transaction: tx,
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+			},
+		},
+	}
+	_, err := request.Begin(context.Background(), coordinator)
+	var cleanup *HostArgumentTransactionRejectedCleanupError
+	if !errors.As(err, &cleanup) {
+		t.Fatalf("Begin error type = %T, want retryable cleanup error: %v", err, err)
+	}
+	owner := &reentrantIdempotentCleanupOwner{onRetain: func() error {
+		return cleanup.RetryCleanup()
+	}}
+	if err := cleanup.TransferCleanupTo(owner); err != nil {
+		t.Fatalf("TransferCleanupTo: %v", err)
+	}
+	if !errors.Is(owner.callbackErr, ErrHostArgumentTransactionCleanupInProgress) {
+		t.Fatalf("owner reentrant RetryCleanup = %v, want cleanup-in-progress sentinel", owner.callbackErr)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Close calls during transfer = %d, want only initial failed Close", tx.closeCalls)
+	}
+	if err := owner.cleanup(); err != nil {
+		t.Fatalf("owner cleanup: %v", err)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls after owner cleanup = %d, want 2", tx.closeCalls)
+	}
+}
+
+type reentrantIdempotentCleanupOwner struct {
+	onRetain func() error
+	callback func() error
+	callbackErr error
+}
+
+func (o *reentrantIdempotentCleanupOwner) RetainHostArgumentTransactionCleanup(callback func() error) error {
+	o.callback = callback
+	if o.onRetain != nil {
+		o.callbackErr = o.onRetain()
+	}
+	return nil
+}
+
+func (o *reentrantIdempotentCleanupOwner) cleanup() error {
+	if o.callback == nil { return errors.New("cleanup callback was not registered") }
+	return o.callback()
+}
+
