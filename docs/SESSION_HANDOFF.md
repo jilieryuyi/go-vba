@@ -1,3 +1,15 @@
+## Recovery Gate opened-file identity validation
+
+Date: 2026-12-11
+
+- Added a post-lock identity check: the opened descriptor must still refer to a regular file and `os.Lstat(gatePath)` must identify the same file via `os.SameFile`.
+- If the gate path was replaced between open and successful OS lock acquisition, acquisition now closes the descriptor, releases the in-process semaphore, and fails closed instead of entering the critical section on a detached file object.
+- Added `TestRecoveryGateIdentityRejectsPathReplacement` and `TestRecoveryGateIdentityAcceptsUnchangedPath`.
+- Production commit: 01150d1bc0e6692a16e248b89b720279e1ffe0cf.
+- Test commit: 29582a9de78ff2f705a2b7de1c4ebff9b28548fe.
+- Limitation: this is a post-acquisition pathname identity check, not a complete defense against a hostile writer replacing the path immediately after validation. The backing directory must be protected from untrusted writers; a future directory-handle-relative design is needed to close the remaining TOCTOU window.
+- CI validation pending; no test success is claimed.
+
 # Recovery Gate symlink rejection regression
 
 Date: 2026-12-11
