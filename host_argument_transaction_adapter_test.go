@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jilieryuyi/go-vba/internal/interpreter"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -1893,3 +1894,33 @@ func TestPublicHostTransactionCloseRetainsAllFailedStageCleanupObligations(t *te
 		t.Fatalf("close second caller-owned source: %v", err)
 	}
 }
+
+func TestPublicHostTransactionCleanupLedgerValidatesDependencyEdgeOwnership(t *testing.T) {
+	registry := interpreter.NewCleanupDependencyRegistry()
+	stageToken, err := registry.Register(hostCleanupOwnerStage)
+	if err != nil {
+		t.Fatalf("register Stage token: %v", err)
+	}
+	cloneToken, err := registry.Register(hostCleanupOwnerClone)
+	if err != nil {
+		t.Fatalf("register Clone token: %v", err)
+	}
+	if err := registry.AddCleanupDependency(cloneToken, stageToken); err != nil {
+		t.Fatalf("add Clone-before-Stage cleanup dependency: %v", err)
+	}
+
+	adapter := &publicHostArgumentTransactionAdapter{
+		pendingStageCleanup:       []runtime.Variant{{}},
+		pendingCloneCleanup:       []*runtime.PendingObjectReferenceCleanup{nil},
+		pendingStageCleanupTokens: []*interpreter.CleanupDependencyToken{stageToken},
+		pendingCloneCleanupTokens: []*interpreter.CleanupDependencyToken{cloneToken},
+		cleanupDependencies:       registry,
+	}
+	if err := adapter.validateCleanupQueueLedger(); err != nil {
+		t.Fatalf("valid queue/token/dependency ledger rejected: %v", err)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invalid after ledger validation: %v", err)
+	}
+}
+
