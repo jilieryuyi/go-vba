@@ -976,6 +976,46 @@ func TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback(t *testin
 	}
 }
 
+func TestHostAdapterRetainsDependentStagePayloadWhenDependencyLinkFails(t *testing.T) {
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{
+		transaction: tx,
+		cleanupDependencies: interpreter.NewCleanupDependencyRegistry(),
+	}
+	prerequisite, err := adapter.cleanupDependencies.Register(hostCleanupOwnerClone)
+	if err != nil {
+		t.Fatalf("register prerequisite token: %v", err)
+	}
+	if !prerequisite.Complete() {
+		t.Fatal("complete prerequisite token: want successful completion")
+	}
+
+	// A completed prerequisite is stale and cannot be linked. The Stage
+	// snapshot still owns resources, so registration failure must not discard
+	// its payload or silently permit the Host Close barrier.
+	adapter.retainPendingDependentStageCleanup(runtime.Nothing(), prerequisite)
+	if got := len(adapter.pendingDependentStageCleanup); got != 1 {
+		t.Fatalf("dependent Stage payload count = %d, want 1", got)
+	}
+	if got := len(adapter.pendingDependentStageCleanupTokens); got != 1 {
+		t.Fatalf("dependent Stage token count = %d, want 1", got)
+	}
+	token := adapter.pendingDependentStageCleanupTokens[0]
+	if token == nil || token.Owner() != hostCleanupOwnerDependentStage {
+		t.Fatalf("dependent Stage token = %#v, want registered dependent Stage owner", token)
+	}
+	if adapter.cleanupDependencyErr == nil {
+		t.Fatal("cleanupDependencyErr is nil, want failed dependency link recorded")
+	}
+
+	if err := adapter.Close(); err == nil {
+		t.Fatal("Close succeeded, want dependency-link invariant failure")
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("underlying Host Close calls = %d, want 0 after failed dependency link", tx.closeCalls)
+	}
+}
+
 type blockingHostCleanupLease struct {
 	entered chan struct{}
 	release chan struct{}
