@@ -824,3 +824,31 @@ func TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication(t *testing.
 		t.Fatalf("release after verified cleanup: %v", err)
 	}
 }
+
+
+func TestFileMutationBatchRecoveryLeaseReleaseRetriesDirectorySyncFailure(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-release-directory-sync-retry")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+
+	calls := 0
+	store.syncDir = func(path string) error {
+		calls++
+		if calls == 1 { return errors.New("injected directory sync failure") }
+		return syncWALSnapshotDirectory(path)
+	}
+	if err := lease.Release(); err == nil || !strings.Contains(err.Error(), "injected directory sync failure") {
+		t.Fatalf("first Release error=%v; want injected sync failure", err)
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker should be unlinked before sync failure: %v", err)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry should sync already-absent marker: %v", err)
+	}
+	if calls != 2 { t.Fatalf("directory sync calls=%d; want 2", calls) }
+	if err := lease.Release(); err != nil { t.Fatalf("Release after durable retry: %v", err) }
+	if calls != 2 { t.Fatalf("released lease performed unexpected sync: calls=%d", calls) }
+}
