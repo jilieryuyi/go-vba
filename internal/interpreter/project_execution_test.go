@@ -4202,3 +4202,168 @@ func TestReferencedClassInterfaceConstructionRetainsCallerAndOwnerContexts(t *te
 		t.Fatalf("owner Close after construction: %v", err)
 	}
 }
+
+
+func TestProjectReferenceCallUsesTargetModuleOptionCompareAndRestoresCaller(t *testing.T) {
+	booleanType := &ast.TypeReference{Name: "Boolean"}
+
+	library := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	if err := library.RegisterModule(&ast.Module{
+		Name: "TextApi",
+		Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{
+			Name: "Compare", Value: &ast.IdentifierExpression{Name: "Text"},
+		}},
+		Declarations: []ast.Declaration{
+			procedure("LikeText", ast.FunctionProcedure, nil, booleanType,
+				`LikeText = "Alpha" Like "a*"`),
+			procedure("EqualText", ast.FunctionProcedure, nil, booleanType,
+				`EqualText = "Alpha" = "alpha"`),
+		},
+	}); err != nil {
+		t.Fatalf("register library module: %v", err)
+	}
+
+	consumer := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	if err := consumer.RegisterProjectReference("Lib", library); err != nil {
+		t.Fatalf("register project reference: %v", err)
+	}
+	if err := consumer.RegisterModule(&ast.Module{
+		Name: "Client",
+		Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{
+			Name: "Compare", Value: &ast.IdentifierExpression{Name: "Binary"},
+		}},
+		Declarations: []ast.Declaration{
+			procedure("CallTextLike", ast.FunctionProcedure, nil, booleanType,
+				"CallTextLike = Lib.TextApi.LikeText()"),
+			procedure("CallTextEqual", ast.FunctionProcedure, nil, booleanType,
+				"CallTextEqual = Lib.TextApi.EqualText()"),
+			procedure("BinaryLike", ast.FunctionProcedure, nil, booleanType,
+				`BinaryLike = "Alpha" Like "a*"`),
+		},
+	}); err != nil {
+		t.Fatalf("register consumer module: %v", err)
+	}
+
+	for _, tc := range []struct {
+		expression string
+		want       bool
+	}{
+		{"Client.CallTextLike()", true},
+		{"Client.CallTextEqual()", true},
+		{"Client.BinaryLike()", false},
+		{"Client.CallTextLike()", true},
+		{"Client.BinaryLike()", false},
+	} {
+		value, err := consumer.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", tc.expression, err)
+		}
+		got, err := value.Bool()
+		if err != nil || got != tc.want {
+			t.Fatalf("%s = %v (%v), want %v", tc.expression, got, err, tc.want)
+		}
+	}
+
+	// A direct expression on the consumer context must use its own default,
+	// not the referenced project's module option.
+	value, err := consumer.Evaluate(parseExpressionForContext(`"Alpha" Like "a*"`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := value.Bool(); got {
+		t.Fatal("referenced project's Option Compare Text leaked into consumer context")
+	}
+	if consumer.Options.Compare != semantic.CompareBinary {
+		t.Fatalf("consumer context Compare = %v, want Binary", consumer.Options.Compare)
+	}
+	if library.Options.Compare != semantic.CompareBinary {
+		t.Fatalf("library context default Compare = %v, want Binary", library.Options.Compare)
+	}
+}
+
+func TestTransitiveProjectReferenceCallsRestoreEachModuleCompareMode(t *testing.T) {
+	booleanType := &ast.TypeReference{Name: "Boolean"}
+	leaf := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	if err := leaf.RegisterModule(&ast.Module{
+		Name: "LeafApi",
+		Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{
+			Name: "Compare", Value: &ast.IdentifierExpression{Name: "Text"},
+		}},
+		Declarations: []ast.Declaration{
+			procedure("TextMatch", ast.FunctionProcedure, nil, booleanType,
+				`TextMatch = "Bravo" Like "b*"`),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	middle := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	if err := middle.RegisterProjectReference("Leaf", leaf); err != nil {
+		t.Fatal(err)
+	}
+	if err := middle.RegisterModule(&ast.Module{
+		Name: "MiddleApi",
+		Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{
+			Name: "Compare", Value: &ast.IdentifierExpression{Name: "Binary"},
+		}},
+		Declarations: []ast.Declaration{
+			procedure("Forward", ast.FunctionProcedure, nil, booleanType,
+				"Forward = Leaf.LeafApi.TextMatch()"),
+			procedure("LocalBinary", ast.FunctionProcedure, nil, booleanType,
+				`LocalBinary = "Bravo" Like "b*"`),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	root := NewEvaluationContext(semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	if err := root.RegisterProjectReference("Middle", middle); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.RegisterModule(&ast.Module{
+		Name: "RootApi",
+		Kind: ast.StandardModule,
+		Options: []*ast.OptionStatement{{
+			Name: "Compare", Value: &ast.IdentifierExpression{Name: "Binary"},
+		}},
+		Declarations: []ast.Declaration{
+			procedure("CallForward", ast.FunctionProcedure, nil, booleanType,
+				"CallForward = Middle.MiddleApi.Forward()"),
+			procedure("LocalBinary", ast.FunctionProcedure, nil, booleanType,
+				`LocalBinary = "Bravo" Like "b*"`),
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		expression string
+		want       bool
+	}{
+		{"RootApi.CallForward()", true},
+		{"RootApi.LocalBinary()", false},
+		{"RootApi.CallForward()", true},
+		{"RootApi.LocalBinary()", false},
+	} {
+		value, err := root.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", tc.expression, err)
+		}
+		got, err := value.Bool()
+		if err != nil || got != tc.want {
+			t.Fatalf("%s = %v (%v), want %v", tc.expression, got, err, tc.want)
+		}
+	}
+	if root.Options.Compare != semantic.CompareBinary ||
+		middle.Options.Compare != semantic.CompareBinary ||
+		leaf.Options.Compare != semantic.CompareBinary {
+		t.Fatal("module-scoped comparison mode mutated a project context default")
+	}
+	if root.projectExecution.depth() != 0 {
+		t.Fatalf("shared project execution depth = %d, want 0", root.projectExecution.depth())
+	}
+}
