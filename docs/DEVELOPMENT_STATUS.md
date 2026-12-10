@@ -1,3 +1,11 @@
+## 2026-12-10 — Rejected cleanup ownership-transfer race coverage
+
+- Added a deterministic concurrency regression test for the boundary between `TransferCleanupTo` and a concurrent `RetryCleanup`.
+- The test blocks the cleanup owner's registration callback while transfer holds the ownership mutex, races a manual retry, then verifies that ownership transfer wins atomically: exactly one callback is retained, manual retry reports `ErrHostArgumentTransactionCleanupTransferred`, and no second Close occurs before owner teardown.
+- Preserved the existing idempotent Begin and cleanup regression suite; the new test is appended to the existing test file.
+- Commit: `12d4580`.
+- Validation: not executed locally. Prior Actions runs have failed before runner allocation (`runner_id=0`, zero steps), so test success is not claimed.
+
 ## 2026-12-10 — Rejected Host transaction cleanup error zero-value safety
 
 - Hardened the exported `HostArgumentTransactionRejectedCleanupError` so its zero value is safe to format and unwrap. `Error()` now returns a stable fallback message when both causes are absent, and `Unwrap()` exposes only non-nil causes.
