@@ -21175,3 +21175,10 @@ Date: 2026-12-10
 - This protects path-based operations after a detected removal/replacement; it does not eliminate a hostile race between identity validation and later path-based filesystem operations. Directory-handle-relative I/O remains a separate hardening requirement.
 - CI: run `48603455597` for test commit `eebe9821575a68b1cc5dd3ad756e5e9c2f71bc45` ended with both Go 1.23 and Windows native Automation jobs failed before exposing any steps or logs (`steps=null`, `logs_url=null`). This is not evidence of a source-level test failure, and it is not a pass. No local Go test, race, vet, or platform pass is claimed.
 - Current plan checklist snapshot before this entry: 2,414 / 3,835 (62.96%). After adding one completed regression item and one open directory-handle follow-up: 2,415 / 3,837 (62.94%). This is checklist completion only, not VBA or Office compatibility.
+
+
+## 2026-12-11 — WAL append-path replacement regression
+
+- Added a direct mutation-path regression: Append is exercised after WAL pathname removal and replacement, rather than relying only on the read-side Entries check.
+- The test requires ErrHostArgumentTransactionWALPathReplaced, a poisoned stale handle, and byte-for-byte preservation of a replacement WAL file.
+- Validation remains blocked by the latest Actions run's runner/log infrastructure failure; no local test result is claimed.
