@@ -6709,3 +6709,11 @@ Date: 2026-12-11
 - Added tests for simultaneous unlink/close errors, nil-file no-op, missing unlink with close still attempted, and missing close diagnostics.
 - Commits: production and tests are recorded in the adjacent commit history. Validation remains pending on a functioning Windows runner; do not infer success from the commit.
 - Next: test crash-recovery boundaries after temp creation, file sync, target link, and staging unlink; distinguish orphan-temp cleanup from an already-published immutable target.
+
+
+## Windows orphan staging recovery slice — 2026-12-11
+
+- Implemented `cleanupHostArgumentTransactionStoreOrphanTemps`: it removes only exact `.govba-txn-<32 lowercase hex>.tmp` entries, resolves children relative to the pinned directory handle, opens with DELETE and OPEN_REPARSE_POINT, rejects directories/reparse points, and unlinks using the opened handle.
+- Missing entries during recovery are tolerated as idempotent concurrent cleanup. Unrelated files and published immutable targets are not selected by the name predicate.
+- Added strict name-validation tests and a filesystem regression showing orphan removal while preserving committed data and a user-created lookalike file.
+- Tests are Windows-build-tagged and not yet run. Next: review race/error semantics and ensure the helper is invoked at the correct transaction-store recovery boundary, not merely exposed as an unused utility.
