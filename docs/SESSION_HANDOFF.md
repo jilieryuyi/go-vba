@@ -1,3 +1,13 @@
+## Windows Recovery Gate regression coverage
+
+Date: 2026-12-11
+
+- Added Windows-only `TestWindowsRecoveryGateLockFileExAcquisitionAndRelease`, which exercises the native `LockFileEx` path and confirms a second handle can acquire the gate after the first handle is closed. Cross-process contention remains covered by the existing subprocess test; the Windows-only test deliberately avoids assuming same-process overlapping-lock semantics.
+- Added Windows-only `TestWindowsRecoveryGateOpenRejectsReparsePoint`, which creates a file symlink where permitted, verifies Acquire rejects it, and confirms the target bytes and reparse entry remain unchanged. It skips only when Windows symlink creation is unavailable.
+- Windows test commits: `20be6adfb80eb753fe1a9496710d0d3fa3e3700e`, `0e9f2c11b4309b90dbb59e272a6e2bd279df205b`, `f14f9fbd5c9bfb14f99f92fa72eb74c08991d3e8`.
+- CI validation pending. The previous run's job-log download endpoint returned 404 and no diagnostic artifacts were listed, so the root cause of the prior failures remains unknown.
+- Note: Windows continues to use the portable `Lstat` / `OpenFile` / `SameFile` opener. The post-lock identity check narrows replacement races but does not eliminate a hostile path swap immediately after validation; the store directory must remain trusted.
+
 ## Recovery Gate opened-file identity validation
 
 Date: 2026-12-11
