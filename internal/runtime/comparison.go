@@ -1,6 +1,10 @@
 package runtime
 
-import "math/big"
+import (
+	"math/big"
+	"unicode"
+	"unicode/utf16"
+)
 
 // ComparisonOperator identifies a VBA relational operator.
 type ComparisonOperator uint8
@@ -35,16 +39,18 @@ func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode)
 
 	var ordering int
 	if left.kind == StringKind && right.kind == StringKind {
-		a, b := left.text, right.text
+		a, err := left.TextUTF16()
+		if err != nil {
+			return Variant{}, err
+		}
+		b, err := right.TextUTF16()
+		if err != nil {
+			return Variant{}, err
+		}
 		if mode == CompareText {
-			a, b = unicodeFoldKey(a), unicodeFoldKey(b)
+			a, b = foldUTF16ForCompare(a), foldUTF16ForCompare(b)
 		}
-		switch {
-		case a < b:
-			ordering = -1
-		case a > b:
-			ordering = 1
-		}
+		ordering = compareUTF16ForCompare(a, b)
 	} else if left.kind == DateKind && right.kind == DateKind {
 		switch {
 		case left.date.Before(right.date):
@@ -77,6 +83,57 @@ func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode)
 		result = ordering >= 0
 	}
 	return Boolean(result), nil
+}
+
+func compareUTF16ForCompare(left, right []uint16) int {
+	limit := len(left)
+	if len(right) < limit {
+		limit = len(right)
+	}
+	for i := 0; i < limit; i++ {
+		if left[i] < right[i] {
+			return -1
+		}
+		if left[i] > right[i] {
+			return 1
+		}
+	}
+	if len(left) < len(right) {
+		return -1
+	}
+	if len(left) > len(right) {
+		return 1
+	}
+	return 0
+}
+
+// foldUTF16ForCompare applies Unicode simple-fold equivalence to scalar values
+// while leaving unpaired UTF-16 surrogates untouched.
+func foldUTF16ForCompare(units []uint16) []uint16 {
+	result := make([]uint16, 0, len(units))
+	for i := 0; i < len(units); {
+		var r rune
+		width := 1
+		if units[i] >= 0xD800 && units[i] <= 0xDBFF && i+1 < len(units) && units[i+1] >= 0xDC00 && units[i+1] <= 0xDFFF {
+			r = utf16.DecodeRune(rune(units[i]), rune(units[i+1]))
+			width = 2
+		} else if units[i] >= 0xD800 && units[i] <= 0xDFFF {
+			result = append(result, units[i])
+			i++
+			continue
+		} else {
+			r = rune(units[i])
+		}
+		minimum := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			if next < minimum {
+				minimum = next
+			}
+		}
+		result = append(result, utf16.Encode([]rune{minimum})...)
+		i += width
+	}
+	return result
 }
 
 func comparisonNumber(value Variant) (*big.Rat, error) {
