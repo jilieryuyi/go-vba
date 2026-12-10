@@ -9,3 +9,14 @@
 - [ ] Run full Go tests, race detector, vet, gofmt verification, and Windows Automation with actual step logs.
 - [ ] Add failure injection for partial recursive retain (a later nested leaf fails to retain) and verify all earlier leaves are rolled back without losing retry obligations.
 - [ ] Exercise the same nested graph through transactional ReadArray -> interpreter stage -> StageArray -> Commit/Rollback teardown.
+
+## Additional failure-injection work
+
+- [x] Inject failure on the second nested object Retain during recursive UDT cloning.
+- [x] Inject failure when rollback releases the first acquired lease.
+- [x] Assert the joined clone error exposes `PendingObjectReferenceCleanup`.
+- [x] Assert pending cleanup remains visible and can be retried successfully.
+- [x] Assert source values created with `ObjectValue` remain non-owning and do not release clone leases.
+- [ ] Run focused and full tests on a functioning runner.
+- [ ] Extend the same failure path to nested arrays and adapter StageArray cleanup.
+- [ ] Verify teardown integrates pending cleanup with EvaluationContext lifecycle.
