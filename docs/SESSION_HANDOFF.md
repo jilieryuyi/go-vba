@@ -6723,3 +6723,9 @@ Date: 2026-12-11
 
 - Fixed successful-unlink accounting in the orphan recovery loop: only a successful unlink increments the removed count; close failures are still reported independently.
 - The code remains unvalidated on Windows. Inspect the final source and run gofmt, Windows cross-compilation, and the Windows test suite before treating the recovery path as complete.
+
+
+## Follow-up: enforce requested access on recovery handle — 2026-12-11
+
+- Source review caught that the new parameterized relative-open helper still passed the read-only access mask to NtCreateFile. Fixed it to pass `desiredAccess`, so recovery can actually request DELETE while ordinary reads stay least-privileged.
+- Must verify Windows compile and runtime behavior; no test pass is claimed.
