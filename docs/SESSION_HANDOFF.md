@@ -1,5 +1,13 @@
 ## 2026-12-10 — Host ByRef alias writer lock fix and multi-hop borrower test
 
+- Fixed `publishStagedAliasGroup`: skip the writer cell during sibling snapshot publication. `variable.assignValue` invokes its `writeValue` callback while holding the writer's `accessMu`, and the writer's `stage.value` is already updated; attempting to `TryLock` the writer again would self-conflict with `ErrVariableBusy`. Only sibling alias cells need snapshot publication/revision advancement.
+- Added `TestPublishStagedAliasGroupSkipsWriterAlreadyLockedByAssignValue`, which holds the writer lock during publication and verifies the sibling receives the staged value and exactly one revision increment, while the writer's already-advanced revision is not incremented twice.
+- Added `TestMultiHopByRefBorrowersKeepOriginalStorageOwnerAlive`: a second borrower binds through the first borrower's alias and registers directly against the original storage Environment. The intermediate borrower can close independently, while the original owner remains blocked until the second borrower closes.
+- Commits: fix `3aadd8e`, regression `3655825`, multi-hop regression `b2503f1`.
+- Actions runs 48439603829, 48439644177, and 48439687093 all failed with both Go 1.23 jobs reporting `steps: null` and no logs. No local tests or race detector have run; do not claim test success.
+- Next: inspect real Host procedure invocation tests exercising single and duplicate aliases to ensure the lock fix is covered end-to-end; inspect assignment callback error propagation and alias publication partial failure when one sibling is busy.
+## 2026-12-10 — Host ByRef alias writer lock fix and multi-hop borrower test
+
 - Fixed `publishStagedAliasGroup`: the writer cell is now skipped during sibling snapshot publication. `variable.assignValue` invokes its `writeValue` callback while holding the writer's `accessMu`, and the writer's `stage.value` is already updated; attempting to `TryLock` the writer again would self-conflict with `ErrVariableBusy`. Only sibling alias cells need snapshot publication/revision advancement.
 - Added `TestPublishStagedAliasGroupSkipsWriterAlreadyLockedByAssignValue`, which deliberately holds the writer lock while publishing and verifies the sibling receives the staged value and exactly one revision increment, while the writer's already-advanced revision is not incremented twice.
 - Added `TestMultiHopByRefBorrowersKeepOriginalStorageOwnerAlive`: a second borrower binds through the first borrower's alias; it must register directly against the original storage Environment. The intermediate borrower can close independently, while the original owner remains blocked until the second borrower closes.
