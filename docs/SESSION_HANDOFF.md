@@ -6027,3 +6027,14 @@ Date: 2026-12-10
 - This is in-process contract-model concurrency coverage only. It does not prove process restart durability or a production Office Host transaction.
 - Validation remains pending; do not claim test, race, vet, or Windows Automation success without runner evidence.
 - Next: add concurrent stale-owner versus successor-owner races, then inject the Host-commit/receipt-publication crash window and verify recovery against a persistent Host idempotency outcome.
+
+
+# Concurrent successor/stale-owner Host mutation race
+
+Date: 2026-12-10
+
+- Added `TestAtomicMutationAdapterConcurrentSuccessorFencesStaleOwner`: epoch-1 and epoch-2 owners race at the same serialized Host transaction boundary using the same idempotency key.
+- Allowed schedules: old owner applies first and successor adopts the idempotent outcome, or successor applies first and stale owner is rejected before deduplication. Both require final ownership at epoch 2 and exactly one Host side effect.
+- Test commit: `39ce3f1`; detailed record: `docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_OWNER_HANDOFF_RACE.md`.
+- This is an in-process transaction-contract race test, not production Host durability or cross-process proof. CI/race validation remains pending.
+- Next: exercise lease expiry/revocation between Observe and Apply, then simulate Host commit success with receipt publication failure and recovery from the durable Host idempotency outcome.
