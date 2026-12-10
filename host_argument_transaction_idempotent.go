@@ -167,9 +167,12 @@ type HostArgumentTransactionCleanupOwner interface {
 // failed. It retains the exact handle so the caller can retry cleanup instead
 // of losing the remaining resource obligation with the rejected Begin result.
 //
-// RetryCleanup is safe for concurrent callers. The adapter's Close contract
-// must guarantee that a non-nil error leaves unreleased resources owned by the
-// handle and permits the same Close operation to be retried.
+// RetryCleanup is safe for concurrent callers. A concurrent or reentrant
+// attempt while Close/ownership transfer is in progress returns
+// ErrHostArgumentTransactionCleanupInProgress. Adapter Close and cleanup-owner
+// callbacks are never invoked while the error's state mutex is held. The
+// adapter's Close contract must guarantee that a non-nil error leaves
+// unreleased resources owned by the handle and permits the same Close retry.
 type HostArgumentTransactionRejectedCleanupError struct {
 	mu          sync.Mutex
 	transaction HostArgumentTransaction
