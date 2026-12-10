@@ -1,3 +1,20 @@
+# Owner clone rollback drain boundary
+
+Date: 2026-12-11
+
+Latest runtime ownership regression:
+- `internal/runtime/object_reference_owner_clone_rollback_admission_test.go` — verifies that `AcquisitionsDone` and `Done` remain open while a nested clone panic is rolling back a previously acquired owner lease, even after admission closes.
+- `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_OWNER_CLONE_ROLLBACK_DRAIN.md` — test scenario, commits, and validation status.
+
+Commits:
+- `12477ee8e45b8e81d9570d22be86c30518bc6b72` — add rollback drain regression.
+- `db362cf5ef27a87315dfe52142b30e25da1a00f4` — avoid helper-name collision.
+- `2003d353ddf75b848fa8233e39da70c28451ab65` — development record.
+
+Validation: not run locally. GitHub Actions failures still expose no execution steps or logs; do not infer test success.
+
+---
+
 # Environment reentrant declaration admission
 
 Date: 2026-12-11
