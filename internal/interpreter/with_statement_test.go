@@ -1506,3 +1506,89 @@ func TestWithIndexedPropertyReceiverEvaluatesIndexAndGetterExactlyOnce(t *testin
 			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth)
 	}
 }
+
+
+func TestWithIndexedPropertyGetterFailureDoesNotLeakReceiverScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	indexCalls, getterCalls := 0, 0
+	getterFailure := errors.New("indexed Property Get failed")
+	if err := ctx.RegisterBuiltinFunction("NextFailingWithIndex", func([]runtime.Variant) (runtime.Variant, error) {
+		indexCalls++
+		return runtime.Long(1), nil
+	}); err != nil {
+		t.Fatalf("register index function: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("FailWithIndexedGetter", func([]runtime.Variant) (runtime.Variant, error) {
+		getterCalls++
+		return runtime.Variant{}, getterFailure
+	}); err != nil {
+		t.Fatalf("register failing getter probe: %v", err)
+	}
+
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+	childModule := &ast.Module{
+		Name: "WithFailingIndexedChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Value", Type: longType}}},
+		},
+	}
+	holderModule := &ast.Module{
+		Name: "WithFailingIndexedHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body: parseStatementsForContext("FailWithIndexedGetter()\nSet Item = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "value", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set mChild = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{childModule, holderModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+	child, err := ctx.Evaluate(parseExpressionForContext("New WithFailingIndexedChild"))
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New WithFailingIndexedHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Item(1) = child")); err != nil {
+		t.Fatalf("initialize indexed property: %v", err)
+	}
+
+	err = ctx.Execute(parseStatementsForContext(
+		"With holder.Item(NextFailingWithIndex())\n" +
+			"  .Value = 42\n" +
+			"End With",
+	))
+	if !errors.Is(err, getterFailure) {
+		t.Fatalf("With execution error = %v, want indexed getter failure", err)
+	}
+	if indexCalls != 1 || getterCalls != 1 {
+		t.Fatalf("receiver side effects: index=%d getter=%d, want exactly 1/1", indexCalls, getterCalls)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 || ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("failed receiver evaluation leaked scopes: with=%d cells=%d execute=%d call=%d stack=%#v",
+			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
