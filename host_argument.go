@@ -785,7 +785,9 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// Do not close the underlying Host transaction while callback-snapshot
 	// leases remain unreleased. The adapter remains terminal to new operations,
 	// and a later Close call retries the pending cleanup.
-	// Retry both ownership domains in the same Close pass. Returning after
+	// Retry independent cleanup domains in the same Close pass. Dependent array
+	// snapshots are retried only after their later-acquired clone rollback has
+	// completed. Returning after
 	// the first queue fails would starve the other queue indefinitely when
 	// callers stop retrying after observing the first error. Each helper
 	// preserves only its failed entries, so joining both errors is safe.
@@ -808,7 +810,7 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// A Release callback may re-enter adapter-owned cleanup registration.
 	// The retry helpers detach their current batches, so a newly registered
 	// obligation is intentionally left for a later Close pass. Never cross
-	// the Host Close boundary while either queue has gained new work.
+	// the Host Close boundary while any cleanup queue has gained new work.
 	t.mu.Lock()
 	pendingCloneCleanup := len(t.pendingCloneCleanup)
 	pendingStageCleanup := len(t.pendingStageCleanup)
