@@ -3,9 +3,9 @@ package govba
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -47,15 +47,15 @@ type HostArgumentTransactionMutationBatchRecoveryLeaseStore interface {
 }
 
 type hostArgumentTransactionMutationBatchRecoveryLeaseRecord struct {
-	Version int    `json:"version"`
-	Domain string `json:"domain"`
+	Version     int    `json:"version"`
+	Domain      string `json:"domain"`
 	OperationID string `json:"operation_id"`
 	Fingerprint string `json:"fingerprint"`
-	PID int `json:"pid"`
-	Hostname string `json:"hostname"`
-	Token string `json:"token"`
-	Epoch uint64 `json:"epoch"`
-	CreatedAt string `json:"created_at"`
+	PID         int    `json:"pid"`
+	Hostname    string `json:"hostname"`
+	Token       string `json:"token"`
+	Epoch       uint64 `json:"epoch"`
+	CreatedAt   string `json:"created_at"`
 }
 
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
