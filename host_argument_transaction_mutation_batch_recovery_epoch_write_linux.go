@@ -34,7 +34,7 @@ func openVerifiedRecoveryRoot(root string, expected os.FileInfo) (*os.File, erro
 // incrementRecoveryEpochAtRoot publishes the high-water mark using only
 // directory-descriptor-relative operations. The temporary file, replacement,
 // cleanup, and directory sync all remain anchored to one opened root inode.
-func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, _ func(string) error) (uint64, error) {
+func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request HostArgumentTransactionOperationRequest, syncDirectory func(string) error) (uint64, error) {
 	key := sha256RecoveryEpochKey(request)
 	name := hex.EncodeToString(key[:]) + ".recovery-epoch"
 	dir, err := openVerifiedRecoveryRoot(root, expected)
@@ -93,7 +93,11 @@ func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request Hos
 		return 0, fmt.Errorf("govba: publish recovery fencing epoch: %w", err)
 	}
 	published = true
-	if err := dir.Sync(); err != nil {
+	if syncDirectory != nil {
+		if err := syncDirectory(root); err != nil {
+			return 0, fmt.Errorf("govba: persist recovery fencing epoch directory entry: %w", err)
+		}
+	} else if err := dir.Sync(); err != nil {
 		return 0, fmt.Errorf("govba: persist recovery fencing epoch directory entry: %w", err)
 	}
 	return next, nil
