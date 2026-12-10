@@ -25,6 +25,7 @@ type durableAtomicMutationTestStore struct {
 	applied int
 	persistErr error
 	persistFailAt string
+	directorySyncErr error
 }
 
 type durableAtomicMutationTestSnapshot struct {
@@ -78,7 +79,9 @@ func (s *durableAtomicMutationTestStore) persistLocked() error {
 	syncErr := dir.Sync()
 	closeErr := dir.Close()
 	if syncErr != nil { return syncErr }
-	return closeErr
+	if closeErr != nil { return closeErr }
+	if s.directorySyncErr != nil { return s.directorySyncErr }
+	return nil
 }
 
 // commitLocked models a Host transaction: an unsuccessful durable commit
@@ -293,4 +296,58 @@ func TestAtomicMutationTestStoreRollsBackBeforeRenameFailure(t *testing.T) {
 		t.Fatalf("retry after pre-rename rollback: %v", err)
 	}
 	if store.applied != 1 { t.Fatalf("retry side effects=%d; want 1", store.applied) }
+}
+
+
+func TestAtomicMutationTestStoreRollsBackBeforePublicationFailures(t *testing.T) {
+	for _, stage := range []string{"after-write", "after-file-sync", "before-rename"} {
+		t.Run(stage, func(t *testing.T) {
+			ctx := context.Background()
+			request := newCoordinatorTestRequest(t, "atomic-adapter-prepublish-"+stage)
+			mutation := newBatchMutation(1, "before", "after")
+			path := filepath.Join(t.TempDir(), "host-state.json")
+			store, err := openDurableAtomicMutationTestStore(path, *mutation.ExpectedBefore)
+			if err != nil { t.Fatal(err) }
+			adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+			if err != nil { t.Fatal(err) }
+			store.persistFailAt = stage
+			if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); err == nil {
+				t.Fatal("Apply succeeded; want injected pre-publication failure")
+			}
+			if store.state != *mutation.ExpectedBefore || store.token != "" || store.epoch != 0 || store.applied != 0 || len(store.outcomes) != 0 {
+				t.Fatalf("stage %s leaked transaction state: state=%+v token=%q epoch=%d applied=%d outcomes=%d",
+					stage, store.state, store.token, store.epoch, store.applied, len(store.outcomes))
+			}
+			if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("stage %s unexpectedly published snapshot: stat err=%v", stage, err)
+			}
+		})
+	}
+}
+
+func TestAtomicMutationTestStoreReconcilesDirectorySyncError(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("directory sync is not used by this fixture on Windows")
+	}
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-directory-sync-error")
+	mutation := newBatchMutation(1, "before", "after")
+	path := filepath.Join(t.TempDir(), "host-state.json")
+	store, err := openDurableAtomicMutationTestStore(path, *mutation.ExpectedBefore)
+	if err != nil { t.Fatal(err) }
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+	store.directorySyncErr = errors.New("injected directory sync error")
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); !errors.Is(err, store.directorySyncErr) {
+		t.Fatalf("Apply error=%v; want directory sync error", err)
+	}
+	if store.state != *mutation.ExpectedAfter || store.applied != 1 || len(store.outcomes) != 1 {
+		t.Fatalf("directory-sync reconciliation state=%+v applied=%d outcomes=%d; want visible committed snapshot",
+			store.state, store.applied, len(store.outcomes))
+	}
+	store.directorySyncErr = nil
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); err != nil {
+		t.Fatalf("retry after directory-sync uncertainty: %v", err)
+	}
+	if store.applied != 1 { t.Fatalf("directory-sync retry duplicated side effect: %d", store.applied) }
 }
