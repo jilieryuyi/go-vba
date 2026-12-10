@@ -88,6 +88,9 @@ func (tx *contractTransaction) ReadArray(_ context.Context, location HostArgumen
 func (tx *contractTransaction) StageArray(_ context.Context, location HostArgumentTransactionLocation, value Variant, metadata ArrayArgumentMetadata) error {
 	if tx.terminal || tx.closed || !tx.allowed[location.Identity] { return errors.New("invalid array transaction stage") }
 	identity := location.Identity
+	if _, exists := tx.staged[identity]; exists {
+		return errors.New("transaction location already staged as a scalar")
+	}
 	if err := metadata.ValidateValue(value); err != nil {
 		return fmt.Errorf("invalid atomic array replacement: %w", err)
 	}
@@ -755,4 +758,51 @@ func TestHostTransactionContractRejectsScalarArrayDoubleStage(t *testing.T) {
 	bounds, err := coordinator.arrays["shared"].ArrayBounds()
 	if err != nil { t.Fatal(err) }
 	if fmt.Sprint(bounds) != fmt.Sprint([]ArrayBound{{Lower: 0, Upper: 1}}) { t.Fatalf("array bounds changed: %v", bounds) }
+}
+
+
+func TestHostTransactionContractRejectsMixedScalarAndArrayStaging(t *testing.T) {
+	coordinator := newContractCoordinator()
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity: "A"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	location := HostArgumentTransactionLocation{Identity: "A"}
+	if err := tx.Stage(context.Background(), location, Long(7)); err != nil {
+		t.Fatalf("initial scalar Stage: %v", err)
+	}
+	arrayValue := ArrayValue(Array{Bounds: []ArrayBound{{Lower: 0, Upper: 0}}, Elements: []Variant{Long(1)}})
+	metadata := ArrayArgumentMetadata{}
+	if err := tx.StageArray(context.Background(), location, arrayValue, metadata); err == nil {
+		t.Fatal("StageArray succeeded after scalar Stage; mixed storage shapes must be rejected")
+	}
+	if err := tx.Rollback(context.Background()); err != nil {
+		t.Fatalf("Rollback after rejected mixed StageArray: %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("Close after rejected mixed StageArray: %v", err)
+	}
+}
+
+func TestHostTransactionContractRejectsMixedArrayAndScalarStaging(t *testing.T) {
+	coordinator := newContractCoordinator()
+	tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity: "A"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	location := HostArgumentTransactionLocation{Identity: "A"}
+	arrayValue := ArrayValue(Array{Bounds: []ArrayBound{{Lower: 0, Upper: 0}}, Elements: []Variant{Long(1)}})
+	metadata := ArrayArgumentMetadata{}
+	if err := tx.StageArray(context.Background(), location, arrayValue, metadata); err != nil {
+		t.Fatalf("initial StageArray: %v", err)
+	}
+	if err := tx.Stage(context.Background(), location, Long(7)); err == nil {
+		t.Fatal("scalar Stage succeeded after StageArray; mixed storage shapes must be rejected")
+	}
+	if err := tx.Rollback(context.Background()); err != nil {
+		t.Fatalf("Rollback after rejected mixed Stage: %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("Close after rejected mixed Stage: %v", err)
+	}
 }
