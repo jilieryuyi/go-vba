@@ -1,3 +1,11 @@
+## 2026-12-10 — Child retry dependency gates managed parent teardown
+
+- Added `TestTrackedChildEnvironmentRetryBlocksManagedParentUntilTokenCompletes`.
+- The test uses an EvaluationContext-managed root Environment and a child Environment whose first Host object Release fails. It verifies the child token is transferred to the retry owner while the child→parent dependency edge remains represented.
+- An attempted parent teardown must remain blocked and must not complete or replace either token. After the child retry succeeds, the original child token is completed, the dependency graph validates, and the parent can close successfully.
+- Commit: `4ea48b0`.
+- Validation: regression test committed; local Go execution is unavailable in this workflow. CI status is checked separately.
+
 ## 2026-12-10 — Tracked Environment retry-owner handoff
 
 - Added `TestTrackedEnvironmentCleanupTransfersSameTokenToRetryOwnerAfterReleaseFailure`.
