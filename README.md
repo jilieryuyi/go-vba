@@ -482,3 +482,5 @@ Every implementation task should have an ID from the development plan. A change 
 - [Close waits for active StageArray](host_argument_stage_array_ownership_test.go) | Blocks the Host staging callback and proves Close waits for the active operation before invoking Host cleanup.
 
 - [Reentrant cleanup registration barrier](host_argument_stage_array_ownership_test.go) | Ensures a cleanup task registered during a detached Release retry is drained on a later Close pass before Host Close can run.
+
+- [VBA String UTF-16 storage and indexing design](docs/DEVLOG_2026-12-10_BSTR_STRING_INDEXING_DESIGN.md) | Lossless BSTR representation, code-unit indexing, and migration acceptance criteria
