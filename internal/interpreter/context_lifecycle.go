@@ -1537,6 +1537,7 @@ type CleanupDiagnostics struct {
 	CloneCleanupQueueUnretainedEntries []int
 	CloneCleanupQueueDuplicateEntries  []int
 	CloneCleanupNilRetainedHandles     int
+	CloneCleanupRetainedWithoutQueue int
 }
 
 // CleanupDiagnostics returns a point-in-time view of cleanup obligations.
@@ -1581,6 +1582,14 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 			result.CloneCleanupQueueDuplicateEntries = append(result.CloneCleanupQueueDuplicateEntries, index)
 		} else {
 			seenCloneQueueHandles[entry.cleanup] = index
+		}
+	}
+	for cleanup := range c.cloneCleanupRetained {
+		if cleanup == nil {
+			continue
+		}
+		if _, queued := seenCloneQueueHandles[cleanup]; !queued {
+			result.CloneCleanupRetainedWithoutQueue++
 		}
 	}
 	if c.cleanupDependencies != nil {
