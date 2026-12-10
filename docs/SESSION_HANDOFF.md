@@ -6830,3 +6830,13 @@ Date: 2026-12-11
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_MODULE_OPTION_COMPARE_INTEGRATION.md`.
 - Actions run `48635333241` failed before job steps were initialized (`steps=null`); no local Go test execution is available in this session.
 - Next: expand module compare integration across project-reference contexts and investigate the Actions runner initialization failures; then return to runtime semantics such as Select Case / With rather than over-investing in one operator.
+
+
+## Option Compare across project references — 2026-12-11
+
+- Added source-level integration tests in `internal/interpreter/project_execution_test.go` for a consumer calling a referenced library module with Option Compare Text, plus a three-project root → middle → leaf chain.
+- Verifies callee module mode, caller/middle restoration, unchanged project default options, repeated calls, and shared coordinator depth returning to zero.
+- Commit: `6c9c28057a160a5d295df4f9483bd95a53c22819`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_PROJECT_REFERENCE_OPTION_COMPARE.md`.
+- Actions run `48635708144` failed before steps initialized (`steps=null`); no local test execution was available.
+- Next: extend comparison semantics to `Select Case` / `Case Is` / ranges using each executing module's comparison mode, then audit `With` and object/member evaluation scopes.
