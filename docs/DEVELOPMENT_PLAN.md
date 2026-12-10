@@ -8133,3 +8133,15 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Implement directory-relative temp creation, no-replace publication, cleanup, and handle-based directory sync.
 - [ ] Implement equivalent Windows handle-relative file access; do not claim parity from the pathname fallback.
 - [ ] Run gofmt, focused tests, go test ./..., go test -race ./..., go vet ./..., and obtain actionable Linux/Windows CI logs.
+
+
+## 2026-12-11 — Linux directory-relative publication
+
+- [x] Stage immutable transaction records with openat(O_CREAT|O_EXCL|O_NOFOLLOW) relative to the verified directory descriptor.
+- [x] Publish with linkat no-replace semantics and remove staging entries with unlinkat relative to the same descriptor.
+- [x] Sync the Linux store directory through the verified directory handle.
+- [x] Route Receipt Journal, Manifest, and Commit Evidence Save operations through the Linux helper while preserving fault-injection seams.
+- [x] Add regression coverage for no-replace publication, original-byte preservation, temp cleanup, and directory sync.
+- [ ] Implement equivalent Windows handle-relative operations; the current non-Linux fallback is weaker and path-based.
+- [ ] Add fault-injection and crash/reopen tests for write, file sync, linkat, unlinkat, and directory sync boundaries.
+- [ ] Run gofmt, focused tests, go test ./..., go test -race ./..., go vet ./..., and obtain actionable Linux/Windows CI logs.
