@@ -388,3 +388,45 @@ func TestPublishStagedAliasGroupSkipsWriterAlreadyLockedByAssignValue(t *testing
 		t.Fatalf("writer revision = %d, want 1 (already advanced by assignValue)", got)
 	}
 }
+
+func TestPublishStagedAliasGroupDoesNotPartiallyUpdateWhenSiblingIsBusy(t *testing.T) {
+	writer := &variable{name: "writer", value: runtime.Long(1)}
+	first := &variable{name: "first", value: runtime.Long(1)}
+	second := &variable{name: "second", value: runtime.Long(1)}
+	writer.revisionCounter().Add(1) // assignValue already advanced the writer.
+	firstRevision := first.revisionCounter().Load()
+	secondRevision := second.revisionCounter().Load()
+
+	writer.accessMu.Lock()
+	second.accessMu.Lock()
+	err := publishStagedAliasGroup([]*variable{writer, first, second}, writer, runtime.Long(9))
+	if !errors.Is(err, ErrVariableBusy) {
+		t.Fatalf("publish with a busy sibling = %v, want ErrVariableBusy", err)
+	}
+	if got, _ := first.value.Int64(); got != 1 {
+		t.Fatalf("first sibling changed before group admission: %d, want 1", got)
+	}
+	if got := first.revisionCounter().Load(); got != firstRevision {
+		t.Fatalf("first sibling revision = %d, want unchanged %d", got, firstRevision)
+	}
+	second.accessMu.Unlock()
+	writer.accessMu.Unlock()
+
+	if err := publishStagedAliasGroup([]*variable{writer, first, second}, writer, runtime.Long(9)); err != nil {
+		t.Fatalf("retry group publication: %v", err)
+	}
+	for name, cell := range map[string]*variable{"first": first, "second": second} {
+		if got, _ := cell.value.Int64(); got != 9 {
+			t.Errorf("%s sibling value = %d, want 9", name, got)
+		}
+	}
+	if got := first.revisionCounter().Load(); got != firstRevision+1 {
+		t.Errorf("first sibling revision = %d, want %d", got, firstRevision+1)
+	}
+	if got := second.revisionCounter().Load(); got != secondRevision+1 {
+		t.Errorf("second sibling revision = %d, want %d", got, secondRevision+1)
+	}
+	if got := writer.revisionCounter().Load(); got != 1 {
+		t.Errorf("writer revision = %d, want 1", got)
+	}
+}
