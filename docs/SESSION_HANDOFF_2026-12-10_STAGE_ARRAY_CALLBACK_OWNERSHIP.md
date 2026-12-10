@@ -115,3 +115,20 @@ Commits:
 - `6615e97a` — ReadArray metadata-default ownership regression test.
 
 The new regression test is committed but not yet executed.
+
+## Scalar transaction Read/Stage ownership parity
+
+A follow-up audit found the same semantic-clone ownership gap in scalar transaction operations:
+
+- `Read` returned `value.inner.Clone()`, which strips native object leases. It now returns an independent `CloneOwnedObjectReferences` snapshot, matching `ReadArray`.
+- `Stage` passed a semantic clone to the Host callback. It now creates an independently owned callback-scoped snapshot, invokes the callback, then releases that snapshot. Failed/panicking callback cleanup is retained in the adapter's pending cleanup queue and retried during Close. Hosts retaining the value beyond the callback must acquire their own lease, matching StageArray's contract.
+
+Regression tests cover scalar Read's independent native lease and scalar Stage's callback-only lease lifetime.
+
+Commits:
+- `f64d3204` — scalar Read native lease retention.
+- `abe83e93` — scalar Read ownership regression test.
+- `17df1b29` — scalar Stage callback-scoped native lease.
+- `9a1e4946` — scalar Stage ownership regression test.
+
+These commits have not yet been validated by an executing CI runner. Review of the broader non-transactional public Host reference adapters (including versioned Read) remains outstanding.
