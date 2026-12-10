@@ -73,7 +73,7 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	// The nested scalar object is retained first; retaining the nested array
 	// element fails. Rollback fails, and the first Close retry fails again.
 	owner.failAt = owner.retainCalls + 2
-	owner.releaseFailures = 2
+	owner.releaseFailures = 3
 	stageErr := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1", Handle: &struct{}{},
 	}, source, metadataToRuntimeForStageTest(metadata))
@@ -229,7 +229,8 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 
 	// The array snapshot has two nested object references. Let both Retains
 	// succeed, then fail the second Retain in the metadata-default clone.
-	// Its rollback Release and the subsequent snapshot cleanup each fail once.
+	// Its rollback Release, snapshot cleanup, and first adapter retry fail once.
+// The earlier array snapshot must wait for the later metadata clone rollback.
 	owner.failAt = owner.retainCalls + 4
 	owner.releaseFailures = 2
 	stageErr := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
@@ -244,18 +245,30 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 	if got := len(adapter.pendingCloneCleanup); got != 1 {
 		t.Fatalf("pending clone cleanup handles = %d, want 1", got)
 	}
-	if got := len(adapter.pendingStageCleanup); got != 1 {
-		t.Fatalf("pending stage snapshot cleanup values = %d, want 1", got)
+	if got := len(adapter.pendingStageCleanup); got != 0 {
+		t.Fatalf("independent pending stage snapshot cleanup values = %d, want 0", got)
+	}
+	if got := len(adapter.pendingDependentStageCleanup); got != 1 {
+		t.Fatalf("dependency-blocked stage snapshot cleanup values = %d, want 1", got)
 	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls before cleanup = %d, want 0", tx.closeCalls)
 	}
 
-	if err := adapter.Close(); err != nil {
-		t.Fatalf("adapter Close after draining both cleanup queues: %v", err)
+	if err := adapter.Close(); err == nil {
+		t.Fatal("first adapter Close succeeded; want metadata clone rollback retry failure")
 	}
-	if len(adapter.pendingCloneCleanup) != 0 || len(adapter.pendingStageCleanup) != 0 {
-		t.Fatalf("cleanup queues remain populated after Close: clone=%d stage=%d", len(adapter.pendingCloneCleanup), len(adapter.pendingStageCleanup))
+	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 1 {
+		t.Fatalf("dependent cleanup was not retained: clone=%d dependent stage=%d", len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup))
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close crossed a pending dependency: calls=%d, want 0", tx.closeCalls)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second adapter Close after prerequisite retry: %v", err)
+	}
+	if len(adapter.pendingCloneCleanup) != 0 || len(adapter.pendingStageCleanup) != 0 || len(adapter.pendingDependentStageCleanup) != 0 {
+		t.Fatalf("cleanup queues remain populated after Close: clone=%d stage=%d dependent=%d", len(adapter.pendingCloneCleanup), len(adapter.pendingStageCleanup), len(adapter.pendingDependentStageCleanup))
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after cleanup = %d, want 1", tx.closeCalls)
