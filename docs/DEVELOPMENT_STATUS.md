@@ -21122,3 +21122,12 @@ Date: 2026-12-10
 - Added `TestAbortStagingWriterMarkerPreservesCauseAndPersistsRemoval` to verify original-cause identity and marker removal.
 - Commits: `b1a95a696d05cd0be8c4e084c37b607ce8814710`, `07b2b68c6bb5581299531c3668e3b518fc73085d`.
 - Validation: source and regression committed. No local Go toolchain execution is available in this session; check Actions for actual runner allocation before claiming tests pass.
+
+
+## 2026-12-10 — Verify writer marker ownership during acquisition rollback
+
+- Hardened failed Writer Lease acquisition cleanup: before deleting a partially-created marker, rollback now reads it and compares its bytes with the exact marker payload created by that acquisition.
+- If the marker disappeared, cleanup still syncs the directory. If it changed or cannot be inspected, rollback preserves the foreign marker and joins the ownership/inspection failure with the original acquisition error. This avoids deleting a replacement marker owned by another writer.
+- Added `TestAbortStagingWriterMarkerDoesNotRemoveReplacement`; updated the existing rollback test for the expected marker payload.
+- Commits: `278870f72a320f9d8eb226df9ed11dc105a54f13`, `8e7475c8d6c713f4772bd5922dc17edec5c5c059`.
+- Validation: CI runner allocation remains unavailable; no claim of passing Go tests is made.
