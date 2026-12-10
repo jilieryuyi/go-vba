@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -132,20 +133,38 @@ func acquireHostArgumentLeases(requests []hostArgumentLeaseRequest) (releaseResu
 	acquiringKey := ""
 	// A failed release remains an owned obligation. Successful releases are
 	// detached immediately; subsequent calls retry only the failed suffix.
-	// Keep the retained slice in acquisition order so every retry remains LIFO.
+// Keep the retained slice in acquisition order so every retry remains LIFO.
+// The callback itself is not invoked while holding releaseMu: Host adapters
+// may re-enter cleanup. A concurrent/re-entrant caller observes an explicit
+// in-progress error instead of racing the ownership queue or double-releasing.
+	var releaseMu sync.Mutex
+	releasing := false
 	releaseAll := func() error {
-		failed := make([]acquiredLease, 0, len(acquired))
+		releaseMu.Lock()
+		if releasing {
+			releaseMu.Unlock()
+			return errors.New("Host ByRef lease release is already in progress")
+		}
+		releasing = true
+		pending := append([]acquiredLease(nil), acquired...)
+		releaseMu.Unlock()
+
+		failed := make([]acquiredLease, 0, len(pending))
 		var releaseErrors []error
-		for i := len(acquired) - 1; i >= 0; i-- {
-			if err := callHostLeaseRelease(acquired[i].release); err != nil {
-				releaseErrors = append(releaseErrors, fmt.Errorf("release Host ByRef lease %q: %w", acquired[i].key, err))
-				failed = append(failed, acquired[i])
+		for i := len(pending) - 1; i >= 0; i-- {
+			if err := callHostLeaseRelease(pending[i].release); err != nil {
+				releaseErrors = append(releaseErrors, fmt.Errorf("release Host ByRef lease %q: %w", pending[i].key, err))
+				failed = append(failed, pending[i])
 			}
 		}
 		for left, right := 0, len(failed)-1; left < right; left, right = left+1, right-1 {
 			failed[left], failed[right] = failed[right], failed[left]
 		}
+
+		releaseMu.Lock()
 		acquired = failed
+		releasing = false
+		releaseMu.Unlock()
 		return errors.Join(releaseErrors...)
 	}
 	// A buggy adapter may panic while acquiring a later location. Do not leak
