@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
