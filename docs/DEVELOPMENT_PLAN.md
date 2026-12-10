@@ -8026,3 +8026,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Cover successful payload loading/delegation, repeated reload behavior, missing-payload propagation, and invalid constructor dependencies.
 - [ ] Execute focused tests, `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` on Go 1.23 with actionable runner logs.
 - [ ] Implement a production Office/COM adapter that atomically deduplicates the Host mutation and receipt by the operation identity; the generic bridge does not provide exactly-once external effects.
+
+
+## 2026-12-10 — Explicit idempotency key at the fenced Host mutation boundary
+
+- [x] Define a stronger Host adapter contract that receives the stable DomainIdentity, OperationID, Fingerprint, and Sequence idempotency key plus the recovery fencing epoch explicitly.
+- [x] Add a compatibility bridge to the existing lease-backed coordinator interface so existing coordinator orchestration can use the stronger Host contract.
+- [x] Cover exact key/epoch forwarding, invalid sequence/epoch rejection before Host mutation, nil adapter rejection, and Host receipt error propagation.
+- [ ] Implement a concrete Office/COM or database Host adapter whose own transaction atomically validates epoch, deduplicates the key, compares state, applies the mutation, and persists its receipt.
+- [ ] Run focused tests, gofmt, go test ./..., race, vet, and Windows Automation validation with actionable CI logs.
