@@ -115,13 +115,13 @@ func TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClo
 		t.Fatalf("native retain/release after callback = %d/%d, want 4/0 after two injected failures", owner.retains, owner.releases)
 	}
 	if tx.closeCalls.Load() != 0 {
-		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", tx.closeCalls)
+		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", tx.closeCalls.Load())
 	}
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("Close after pending StageArray cleanup: %v", err)
 	}
 	if owner.releases != 2 || tx.closeCalls.Load() != 1 {
-		t.Fatalf("after cleanup retry releases/Host Close = %d/%d, want 2/1", owner.releases, tx.closeCalls)
+		t.Fatalf("after cleanup retry releases/Host Close = %d/%d, want 2/1", owner.releases, tx.closeCalls.Load())
 	}
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
@@ -425,7 +425,7 @@ func TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases(t *testing.T) {
 		t.Fatalf("after StageArray retain/release = %d/%d, want 12/4 (source, callback, and persistent Host leases)", owner.retains, owner.releases)
 	}
 	if err := adapter.Close(); err != nil { t.Fatalf("adapter Close: %v", err) }
-	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls) }
+	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls.Load()) }
 	if owner.releases != 4 { t.Fatalf("adapter Close released Host-owned leases: releases = %d, want 4", owner.releases) }
 	arrayElement, err := tx.storedArray.ArrayAt([]int64{0})
 	if err != nil { t.Fatal(err) }
@@ -471,7 +471,7 @@ func (tx *commitFailureNestedArrayHostTransaction) StageArray(_ context.Context,
 func (tx *commitFailureNestedArrayHostTransaction) Commit(context.Context) error { return tx.commitErr }
 
 func (tx *commitFailureNestedArrayHostTransaction) Close() error {
-	tx.closeCalls++
+	tx.closeCalls.Add(1)
 	if tx.storedArray.Kind() != runtime.NothingKind {
 		if err := runtime.CloseOwnedObjectReferences(tx.storedArray); err != nil { return err }
 		tx.storedArray = runtime.Nothing()
@@ -516,13 +516,13 @@ func TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCom
 	if firstCloseErr == nil || !strings.Contains(firstCloseErr.Error(), "injected native lease release failure") {
 		t.Fatalf("first Close error = %v, want retryable Host-owned Release failure", firstCloseErr)
 	}
-	if tx.closeCalls != 1 { t.Fatalf("Host Close attempts after first failure = %d, want 1", tx.closeCalls) }
+	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close attempts after first failure = %d, want 1", tx.closeCalls.Load()) }
 	if owner.releases >= 12 { t.Fatalf("all native leases released despite injected failure: releases=%d", owner.releases) }
 	if err := adapter.Close(); err != nil { t.Fatalf("retry adapter/Host Close: %v", err) }
-	if tx.closeCalls != 2 { t.Fatalf("Host Close attempts after retry = %d, want 2", tx.closeCalls) }
+	if tx.closeCalls != 2 { t.Fatalf("Host Close attempts after retry = %d, want 2", tx.closeCalls.Load()) }
 	if owner.releases != 8 { t.Fatalf("releases after Host-owned graph retry = %d, want 8", owner.releases) }
 	if err := adapter.Close(); err != nil { t.Fatalf("idempotent Close after success: %v", err) }
-	if tx.closeCalls != 2 { t.Fatalf("Host Close attempts after idempotent Close = %d, want 2", tx.closeCalls) }
+	if tx.closeCalls != 2 { t.Fatalf("Host Close attempts after idempotent Close = %d, want 2", tx.closeCalls.Load()) }
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil { t.Fatalf("close source metadata default: %v", err) }
 	if owner.releases != 12 { t.Fatalf("final native releases = %d, want 12", owner.releases) }
@@ -640,7 +640,7 @@ type blockingHostCloseTransaction struct {
 }
 
 func (tx *blockingHostCloseTransaction) Close() error {
-	tx.closeCalls++
+	tx.closeCalls.Add(1)
 	tx.once.Do(func() { close(tx.entered) })
 	<-tx.release
 	return nil
@@ -656,10 +656,10 @@ func TestPublicHostTransactionAdapterRejectsConcurrentCloseAndPreservesIdempoten
 	close(tx.release)
 	firstErr := <-firstClose
 	if !errors.Is(concurrentErr, ErrInvalidHostArgumentTransaction) { t.Fatalf("concurrent Close error = %v, want ErrInvalidHostArgumentTransaction", concurrentErr) }
-	if tx.closeCalls != 1 { t.Fatalf("Host Close calls while first Close is blocked = %d, want 1", tx.closeCalls) }
+	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close calls while first Close is blocked = %d, want 1", tx.closeCalls.Load()) }
 	if firstErr != nil { t.Fatalf("first Close: %v", firstErr) }
 	if err := adapter.Close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
-	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls) }
+	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls.Load()) }
 }
 
 type blockingArrayStageTransaction struct {
@@ -703,11 +703,11 @@ func TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray(t *testing.T)
 		t.Fatalf("Close returned while StageArray callback was active: %v", err)
 	case <-time.After(25 * time.Millisecond):
 	}
-	if tx.closeCalls.Load() != 0 { t.Fatalf("Host Close calls before StageArray exits = %d, want 0", tx.closeCalls) }
+	if tx.closeCalls.Load() != 0 { t.Fatalf("Host Close calls before StageArray exits = %d, want 0", tx.closeCalls.Load()) }
 	close(tx.release)
 	if err := <-stageDone; err != nil { t.Fatalf("StageArray: %v", err) }
 	if err := <-closeDone; err != nil { t.Fatalf("Close after StageArray: %v", err) }
-	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after StageArray exits = %d, want 1", tx.closeCalls) }
+	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close calls after StageArray exits = %d, want 1", tx.closeCalls.Load()) }
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(metadata.ElementDefault.inner); err != nil { t.Fatalf("close source metadata default: %v", err) }
 	if owner.releases != 4 { t.Fatalf("final native releases = %d, want 4", owner.releases) }
@@ -750,16 +750,16 @@ func TestPublicHostTransactionAdapterCloseDefersReentrantCleanupUntilNextPass(t 
 
 	firstErr := adapter.Close()
 	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup registered during Close") { t.Fatalf("first Close error = %v, want reentrant cleanup barrier error", firstErr) }
-	if tx.closeCalls != 0 { t.Fatalf("Host Close calls after first cleanup pass = %d, want 0", tx.closeCalls) }
+	if tx.closeCalls.Load() != 0 { t.Fatalf("Host Close calls after first cleanup pass = %d, want 0", tx.closeCalls.Load()) }
 	adapter.mu.Lock()
 	pending := len(adapter.pendingStageCleanup)
 	adapter.mu.Unlock()
 	if pending != 1 { t.Fatalf("pending stage cleanup after reentrant registration = %d, want 1", pending) }
 
 	if err := adapter.Close(); err != nil { t.Fatalf("second Close: %v", err) }
-	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after second cleanup pass = %d, want 1", tx.closeCalls) }
+	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close calls after second cleanup pass = %d, want 1", tx.closeCalls.Load()) }
 	if err := adapter.Close(); err != nil { t.Fatalf("idempotent third Close: %v", err) }
-	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls) }
+	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls.Load()) }
 }
 
 
@@ -773,7 +773,7 @@ func (tx *partialCloneRollbackHostTransaction) StageArray(context.Context, HostA
 }
 
 func (tx *partialCloneRollbackHostTransaction) Close() error {
-	tx.closeCalls++
+	tx.closeCalls.Add(1)
 	return nil
 }
 
@@ -819,8 +819,8 @@ func TestStageArrayPartialRetainRollbackFailureIsRetriedByAdapterClose(t *testin
 	if queued != 1 {
 		t.Fatalf("adapter pending clone cleanup = %d, want 1", queued)
 	}
-	if tx.closeCalls != 0 {
-		t.Fatalf("Host Close calls before rollback retry = %d, want 0", tx.closeCalls)
+	if tx.closeCalls.Load() != 0 {
+		t.Fatalf("Host Close calls before rollback retry = %d, want 0", tx.closeCalls.Load())
 	}
 
 	if err := adapter.Close(); err != nil {
@@ -829,8 +829,8 @@ func TestStageArrayPartialRetainRollbackFailureIsRetriedByAdapterClose(t *testin
 	if got, retrying, complete := pending.Status(); got != 0 || retrying || !complete {
 		t.Fatalf("pending rollback status after adapter Close = (%d, %v, %v), want (0, false, true)", got, retrying, complete)
 	}
-	if tx.closeCalls != 1 {
-		t.Fatalf("Host Close calls after rollback retry = %d, want 1", tx.closeCalls)
+	if tx.closeCalls.Load() != 1 {
+		t.Fatalf("Host Close calls after rollback retry = %d, want 1", tx.closeCalls.Load())
 	}
 	if owner.releases != 1 {
 		t.Fatalf("rollback lease releases after adapter Close = %d, want 1", owner.releases)
@@ -874,7 +874,7 @@ func (tx *blockingTerminalHostTransaction) Rollback(context.Context) error {
 }
 
 func (tx *blockingTerminalHostTransaction) Close() error {
-	tx.closeCalls++
+	tx.closeCalls.Add(1)
 	return nil
 }
 
@@ -925,7 +925,7 @@ func TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback(t *testing.T
 				t.Fatalf("Close returned while %s callback was active: %v", operation, err)
 			case <-time.After(25 * time.Millisecond):
 			}
-			if tx.closeCalls != 0 {
+			if tx.closeCalls.Load() != 0 {
 				t.Fatalf("Host Close calls before %s exits = %d, want 0", operation, tx.closeCalls.Load())
 			}
 			close(tx.release)
@@ -935,8 +935,8 @@ func TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback(t *testing.T
 			if err := <-closeDone; err != nil {
 				t.Fatalf("Close after %s: %v", operation, err)
 			}
-			if tx.closeCalls != 1 {
-				t.Fatalf("Host Close calls after %s exits = %d, want 1", operation, tx.closeCalls)
+			if tx.closeCalls.Load() != 1 {
+				t.Fatalf("Host Close calls after %s exits = %d, want 1", operation, tx.closeCalls.Load())
 			}
 			if operation == "Commit" && tx.commitCalls.Load() != 1 {
 				t.Fatalf("Commit calls = %d, want 1", tx.commitCalls)
@@ -947,8 +947,8 @@ func TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback(t *testing.T
 			if err := adapter.Close(); err != nil {
 				t.Fatalf("idempotent Close: %v", err)
 			}
-			if tx.closeCalls != 1 {
-				t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
+			if tx.closeCalls.Load() != 1 {
+				t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls.Load())
 			}
 		})
 	}
