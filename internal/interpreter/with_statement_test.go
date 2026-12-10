@@ -1195,3 +1195,65 @@ func TestWithReceiverLeaseReleaseFailureIsRetainedForContextRetry(t *testing.T) 
 		t.Fatalf("object references unbalanced after retry: AddRef=%d Release=%d", state.retains, state.releases)
 	}
 }
+
+
+func TestNestedWithPropertyGetReceiversReleaseAtTheirOwnScopeExit(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	holderModule := &ast.Module{
+		Name: "NestedWithLeaseHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set mValue = newValue")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &withLeaseProbeState{value: 1}
+	probe := runtime.ObjectValue(&withLeaseProbeObject{state: state})
+	holder, err := ctx.Evaluate(parseExpressionForContext("New NestedWithLeaseHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("probe", probe); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = probe")); err != nil {
+		t.Fatalf("store probe: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"With holder.Value\n" +
+			"  With holder.Value\n" +
+			"    .Value = .Value + 1\n" +
+			"  End With\n" +
+			"  .Value = .Value + 2\n" +
+			"End With",
+	)); err != nil {
+		t.Fatalf("execute nested With over Property Get results: %v", err)
+	}
+	state.mu.Lock()
+	gotValue := state.value
+	liveAfterNestedWith := state.retains - state.releases
+	retainsAfterNestedWith, releasesAfterNestedWith := state.retains, state.releases
+	state.mu.Unlock()
+	if gotValue != 4 {
+		t.Fatalf("probe.Value = %d, want 4", gotValue)
+	}
+	if liveAfterNestedWith != 2 {
+		t.Fatalf("live references after nested With = %d (AddRef=%d Release=%d), want 2", liveAfterNestedWith, retainsAfterNestedWith, releasesAfterNestedWith)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.retains != state.releases {
+		t.Fatalf("object references unbalanced after context close: AddRef=%d Release=%d", state.retains, state.releases)
+	}
+}
