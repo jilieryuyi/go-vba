@@ -1,3 +1,13 @@
+## 2026-12-10 — Owner-token clone transaction drain and Environment teardown boundary
+
+- Added `ObjectReferenceOwnerToken.AcquisitionsDone()`, distinct from `Done()`: it closes after admission closes and the full owner-aware Variant clone transaction finishes, including rollback and registration of any pending cleanup handle. It does not wait for active leases.
+- The first implementation counted only Retain callbacks. A race audit corrected this: after the final Retain returns, recursive clone traversal or rollback can still be running. The token now tracks whole clone transactions, and `RetryPendingCleanups` rejects until both in-flight Retain reservations and clone transactions have drained.
+- `Environment.Close` now explicitly checks the acquisition/clone-transaction drain before invoking ordered cleanup queues. After those queues retry their handles, it prunes completed handles from the token registry without issuing duplicate Release callbacks in the same Close pass.
+- Added runtime tests for: acquisition drain versus full lease drain; blocked Retain and early-retry rejection; clone transaction drain after Retain callbacks; owner-managed cleanup retry; pruning a cleanup completed by an external Environment queue.
+- Commits: `3688043` (AcquisitionsDone), `929382d` (retry precondition), `2db6b6c` (clone transaction accounting), `735483c` (clone boundary), `97e2331` (transaction drain test), `ba61ff3` (Environment.Close integration), `b3a4fa2` (completed-handle pruning), `e1d689b` (pruning regression).
+- No workflow run was returned for the latest commit. Local clone/test attempt was blocked because the execution environment could not resolve github.com. Do not claim gofmt, focused tests, full tests, race detector, or vet passed.
+- Next: audit the interaction between Environment-owned pending clone handles and EvaluationContext's separate `pendingCloneCleanup` queue. Verify no handle can be registered in both ownership domains and retried twice in one teardown pass. Then add a regression that exercises Environment.Close with a pending recursive clone rollback handle, followed by Context.Close dependency ordering. Office document-engine work remains out of scope; GoVBA stays a VBA runtime with a future adapter to the user's existing Go Office kernel.
+
 ## 2026-12-10 — Roll back Host ByRef staged value on alias publication failure
 
 - Extracted the per-location staged state into `hostProcedureStage`, with a mutex serializing reads and writes forwarded through aliases.
