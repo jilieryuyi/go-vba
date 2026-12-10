@@ -107,3 +107,84 @@ func TestCompactWALReplayRejectsDuplicateJSONKeysInChecksummedFrame(t *testing.T
 		t.Fatalf("compact replay error = %v, want WAL corruption", err)
 	}
 }
+
+
+func writeCompactReplayTestFrame(t *testing.T, path string, event hostArgumentTransactionRegistryWALEvent, corruptChecksum bool) {
+	t.Helper()
+	payload, err := json.Marshal(event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame := make([]byte, 4+len(payload)+4)
+	binary.BigEndian.PutUint32(frame[:4], uint32(len(payload)))
+	copy(frame[4:], payload)
+	checksum := crc32.ChecksumIEEE(payload)
+	if corruptChecksum {
+		checksum ^= 0xffffffff
+	}
+	binary.BigEndian.PutUint32(frame[4+len(payload):], checksum)
+	if err := os.WriteFile(path, frame, 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCompactWALReplayRejectsChangedRecordAtMatchingOverlapSequence(t *testing.T) {
+	expected := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-overlap-expected")
+	snapshot, err := BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(
+		[]HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: expected}}, 0, "",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the frame sequence and checksum valid, but substitute a different
+	// operation record. Sequence continuity alone must not authenticate overlap.
+	changed := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-overlap-substituted")
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	writeCompactReplayTestFrame(t, path, hostArgumentTransactionRegistryWALEvent{
+		Version: hostArgumentTransactionRegistryWALVersion,
+		Sequence: 1,
+		Record: changed,
+	}, false)
+	file, err := os.OpenFile(path, os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	wal := &HostArgumentTransactionRegistryWAL{
+		file: file,
+		snapshotV2: true,
+		snapshotV2Payload: snapshot,
+	}
+	if err := wal.replayCompactSnapshotTail(); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("compact replay error = %v, want corruption for divergent overlap", err)
+	}
+}
+
+func TestCompactWALReplayRejectsChecksumCorruptionInTruncatedOverlapFrame(t *testing.T) {
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "compact-overlap-truncated-checksum")
+	snapshot, err := BuildHostArgumentTransactionRegistryWALSnapshotV2Payload(
+		[]HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: record}}, 0, "",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	writeCompactReplayTestFrame(t, path, hostArgumentTransactionRegistryWALEvent{
+		Version: hostArgumentTransactionRegistryWALVersion,
+		Sequence: 1,
+		Record: record,
+	}, true)
+	file, err := os.OpenFile(path, os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	wal := &HostArgumentTransactionRegistryWAL{
+		file: file,
+		snapshotV2: true,
+		snapshotV2Payload: snapshot,
+	}
+	if err := wal.replayCompactSnapshotTail(); !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
+		t.Fatalf("compact replay error = %v, want corruption for bad overlap checksum", err)
+	}
+}
