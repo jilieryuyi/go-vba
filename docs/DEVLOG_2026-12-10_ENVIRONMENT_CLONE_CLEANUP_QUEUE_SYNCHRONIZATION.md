@@ -54,3 +54,12 @@ Test commit: `bee28643ce1ee236ab14954413fe072faeb53183`. GitHub Actions run `484
 Added `TestCleanupDependencyTransferFromRacesWithCompletionAtomically`, running 64 barrier-synchronized races between `TransferFrom` and `Complete` on the same token. Completion must always discharge the obligation; the transfer may either linearize first (and then completion follows it) or lose and report `ErrCleanupDependencyCompleted`. Every round checks the source/destination owner counts, empty pending ledger, empty completed-token owner, event ordering, and `Validate()` invariants. This directly covers the handoff/teardown boundary where a stale queue transfer can race with final resource release.
 
 Test commit: `38ce007070000aa7c863f4430ae2e52ac4006d90`. CI status was not yet queried when this entry was written; no local Go test result is claimed.
+
+
+## Follow-up: stale completed-handle handoff
+
+A further audit found that per-Environment deduplication alone did not prevent a completed `PendingObjectReferenceCleanup` from being re-enqueued when an older propagated error was observed again after its original queue had drained. `Environment.retainPendingCloneCleanup` now checks the handle's synchronized status and ignores a completed handle before queue insertion. In-flight handles are deliberately not filtered: their active retry may still fail and must remain eligible for ownership transfer.
+
+Added `TestEnvironmentDoesNotRequeueCompletedCloneCleanupFromStaleError`. It captures the original propagated error, lets `Environment.Close` complete the pending handle, then feeds the stale error back into the same Environment. The test checks that neither queue nor deduplication set is resurrected and that a second Close does not invoke Release again.
+
+Code commits: `dcf42fa31abcaa9dceb9c4ab13c7accbc218af27`, `51bb7315f91e53eb64990a8b6b4a801013318449`; regression test: `88353fba5ec3c85fa950f6a9fff02267a2535a9f`. CI run was not returned for the test commit; no local Go test or race result is claimed.
