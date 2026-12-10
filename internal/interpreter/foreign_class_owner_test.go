@@ -1008,3 +1008,115 @@ func TestForeignClassOwnerPinSurvivesFieldCleanupPanicAndRetry(t *testing.T) {
 		t.Fatalf("Class_Terminate calls after declaring retry = %d, want exactly 1", terminationCalls)
 	}
 }
+
+
+func TestConcurrentForeignReceiversKeepOnlyFailedOwnerPinnedAfterCleanupPanic(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminationCalls := 0
+	if err := declaring.RegisterBuiltinFunction("RecordConcurrentPanicTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+		terminationCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register Class_Terminate marker: %v", err)
+	}
+	if err := declaring.RegisterClassModule(&ast.Module{
+		Name: "ConcurrentForeignPanicProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mResource", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+			}},
+			&ast.ProcedureDeclaration{
+				Kind: ast.SubProcedure,
+				Name: "Class_Terminate",
+				Body: parseStatementsForContext("RecordConcurrentPanicTerminate()"),
+			},
+		},
+	}); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := declaring.Evaluate(parseExpressionForContext("New ConcurrentForeignPanicProbe"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
+	instance := object.(*classInstance)
+	state := &panicOnceForeignFieldReleaseState{}
+	if err := instance.fields.Assign("mResource", runtime.ObjectValue(&panicOnceForeignFieldReleaseObject{state: state}), ast.SetAssignment); err != nil {
+		t.Fatalf("assign panic-once owned field: %v", err)
+	}
+
+	receivers := []*EvaluationContext{
+		NewEvaluationContext(semantic.ModuleOptions{}),
+		NewEvaluationContext(semantic.ModuleOptions{}),
+	}
+	for i, receiver := range receivers {
+		if err := receiver.Variables.Declare("shared", value, false); err != nil {
+			t.Fatalf("receiver %d stores foreign Class reference: %v", i, err)
+		}
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 2 {
+		t.Fatalf("initial foreign ownership = %d/%d, want 1/2", owners, references)
+	}
+
+	type closeResult struct {
+		receiver *EvaluationContext
+		err      error
+	}
+	results := make(chan closeResult, len(receivers))
+	var start sync.WaitGroup
+	start.Add(1)
+	for _, receiver := range receivers {
+		receiver := receiver
+		go func() {
+			start.Wait()
+			results <- closeResult{receiver: receiver, err: receiver.Close()}
+		}()
+	}
+	start.Done()
+
+	var failed *EvaluationContext
+	successes := 0
+	for range receivers {
+		result := <-results
+		if result.err != nil {
+			if failed != nil {
+				t.Fatalf("multiple receiver Close calls failed; first=%v second=%v", failed, result.err)
+			}
+			failed = result.receiver
+		} else {
+			successes++
+		}
+	}
+	if failed == nil || successes != 1 {
+		t.Fatalf("concurrent receiver Close results: successes=%d failed=%v; want one success and one retryable failure", successes, failed != nil)
+	}
+	if state.calls != 1 {
+		t.Fatalf("field Close calls after concurrent teardown = %d, want 1", state.calls)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after concurrent teardown = %d, want 1", terminationCalls)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("foreign ownership after one concurrent cleanup panic = %d/%d, want 1/1", owners, references)
+	}
+
+	if err := failed.Close(); err != nil {
+		t.Fatalf("retry failed receiver Close: %v", err)
+	}
+	if state.calls != 2 {
+		t.Fatalf("field Close calls after retry = %d, want 2", state.calls)
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls after retry = %d, want exactly 1", terminationCalls)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("foreign ownership after all receivers close = %d/%d, want 0/0", owners, references)
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("close declaring Context after receiver retries: %v", err)
+	}
+}
