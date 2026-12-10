@@ -405,3 +405,29 @@ func TestFileMutationReceiptStoreRejectsBackingPathReplacedByFile(t *testing.T) 
 		t.Fatalf("backing path was unexpectedly recreated or changed: info=%v err=%v", info, err)
 	}
 }
+
+func TestFileMutationReceiptStoreRejectsBackingDirectoryReplacedByDirectory(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "receipt-directory-replaced-by-directory")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	const sentinel = "replacement receipt directory"
+	if err := os.WriteFile(filepath.Join(root, "sentinel"), []byte(sentinel), 0600); err != nil { t.Fatal(err) }
+	if _, err := store.Load(context.Background(), request, 1); err == nil || errors.Is(err, ErrHostArgumentTransactionMutationReceiptNotFound) {
+		t.Fatalf("Load accepted replacement directory: %v", err)
+	}
+	if err := store.Save(context.Background(), request, receipt); err == nil {
+		t.Fatal("Save accepted replacement directory")
+	}
+	data, err := os.ReadFile(filepath.Join(root, "sentinel"))
+	if err != nil || string(data) != sentinel { t.Fatalf("replacement sentinel changed: %q err=%v", data, err) }
+	entries, err := os.ReadDir(root)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 1 || entries[0].Name() != "sentinel" { t.Fatalf("replacement entries=%v; want only sentinel", entries) }
+}
