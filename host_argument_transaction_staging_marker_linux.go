@@ -27,7 +27,9 @@ func readHostArgumentTransactionStagingFileAtRoot(root, name string, expectedRoo
 	if expectedRoot == nil || !rootInfo.IsDir() || !os.SameFile(expectedRoot, rootInfo) {
 		return nil, fmt.Errorf("govba: staging store root identity changed; refusing read")
 	}
-	fileFD, err := syscall.Openat(fd, name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	// O_NONBLOCK prevents a malicious FIFO at the deterministic payload name
+	// from hanging recovery before we can inspect and reject its file type.
+	fileFD, err := syscall.Openat(fd, name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
 	}
