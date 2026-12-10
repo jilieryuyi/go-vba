@@ -1058,3 +1058,31 @@ func TestFileRecoveryLeaseValidatorRejectsMarkerBehindFencingHighWater(t *testin
 		t.Fatalf("validator accepted marker epoch %d behind durable high-water %d: %v", epoch, epoch+1, err)
 	}
 }
+
+
+func TestPublishReceiptWithActiveRecoveryLeaseRejectsMarkerBehindFencingHighWater(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "receipt-high-water-mismatch")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	defer lease.Release()
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	advanced := make([]byte, 8)
+	binary.BigEndian.PutUint64(advanced, epoch+1)
+	if err := os.WriteFile(hostArgumentTransactionMutationBatchRecoveryEpochPath(store.root, request), advanced, 0600); err != nil {
+		t.Fatal(err)
+	}
+	published := false
+	err = store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+		published = true
+		return nil
+	})
+	if !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("receipt publication error=%v; want stale epoch", err)
+	}
+	if published {
+		t.Fatal("receipt publisher ran for an owner behind the durable fencing high-water")
+	}
+}
