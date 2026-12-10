@@ -36,3 +36,12 @@ The change and regression are committed to the work branch. They have not been e
 ## Conflicting concurrent recovery results
 
 `TestRecoveryCoordinatorRejectsConflictingConcurrentPublicationTokens` places two recovery workers behind the same publication barrier after both have observed the durable CommitDecided state. The workers then report different result tokens for one OperationID. Exactly one token may become the durable Committed result; the other worker must receive `ErrHostArgumentTransactionStateConflict`. This makes the idempotent-publisher contract observable and prevents conflicting publication receipts from being silently accepted.
+
+
+## Fencing epoch atomicity and test compile repair
+
+A compile-time defect in `TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner` was found during review: the first acquired lease was stored in `first`, but the epoch assertion referenced an undefined `lease` identifier. The assertion now reads the epoch from `first`, validates both lease epoch-provider interfaces explicitly, and checks epochs 1 then 2.
+
+Added `TestMemoryOperationRegistryFencingEpochRejectsStaleMutationsAtomically`. It advances an operation to epoch 4, verifies same-epoch replay is idempotent and lower-epoch advancement is rejected, then proves a stale epoch cannot publish a Committed result or alter the decision/state/token. The current epoch can still complete the transition, and a stale terminal replay cannot replace the committed result.
+
+The existing cross-WAL delayed-owner test remains the integration-level check: owner 1 is delayed, owner 2 publishes epoch 2, and owner 1 must fail active-lease validation before it can mutate Host state. The fencing epoch is a registry guard; the publisher must still enforce the token and epoch atomically at the Host mutation boundary.
