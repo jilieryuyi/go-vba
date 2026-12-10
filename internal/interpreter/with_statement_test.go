@@ -1326,13 +1326,33 @@ func TestWithPropertyGetReceiverRemainsOwnedAcrossResumeNextContinuation(t *test
 	if len(ctx.pendingVariantCleanup) == 0 {
 		t.Fatal("suspended With receiver owner was not retained for context cleanup")
 	}
+	// The continuation owner is deliberately held until context teardown.
+	// Make its first Release fail to verify that teardown preserves the exact
+	// cleanup obligation and a subsequent Close retries it rather than losing it.
+	state.mu.Lock()
+	state.releaseFailures = 1
+	state.mu.Unlock()
+	if err := ctx.Close(); err == nil || !strings.Contains(err.Error(), "simulated Host Release failure") {
+		t.Fatalf("first Close should report the transferred receiver lease failure, got %v", err)
+	}
+	state.mu.Lock()
+	attemptsAfterFailure, releasesAfterFailure := state.releaseAttempts, state.releases
+	liveAfterFailure := state.retains - state.releases
+	state.mu.Unlock()
+	if attemptsAfterFailure != 1 || releasesAfterFailure != 0 || liveAfterFailure != liveAfterResume {
+		t.Fatalf("lease after failed context cleanup: attempts=%d releases=%d live=%d, want 1/0/%d",
+			attemptsAfterFailure, releasesAfterFailure, liveAfterFailure, liveAfterResume)
+	}
 	if err := ctx.Close(); err != nil {
-		t.Fatalf("close context: %v", err)
+		t.Fatalf("second Close should retry transferred receiver lease: %v", err)
 	}
 	state.mu.Lock()
 	defer state.mu.Unlock()
 	if state.retains != state.releases {
-		t.Fatalf("object references unbalanced after context close: AddRef=%d Release=%d", state.retains, state.releases)
+		t.Fatalf("object references unbalanced after context cleanup retry: AddRef=%d Release=%d", state.retains, state.releases)
+	}
+	if state.releaseAttempts != 2 {
+		t.Fatalf("receiver lease release attempts = %d, want 2 after one injected failure", state.releaseAttempts)
 	}
 }
 
