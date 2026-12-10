@@ -122,6 +122,28 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 	return wal, nil
 }
 
+// HostArgumentTransactionRegistryWALDurability describes implementation-level
+// persistence capabilities of the append-only registry WAL. The directory
+// sync flag applies to checkpoint publication/removal, not ordinary appends.
+type HostArgumentTransactionRegistryWALDurability struct {
+	AppendOnlyJournal bool
+	FileContentSync bool
+	DirectoryEntrySync bool
+}
+
+// DurabilityCapabilities reports the WAL's implementation capabilities.
+// A nil or unopened WAL reports no capabilities.
+func (w *HostArgumentTransactionRegistryWAL) DurabilityCapabilities() HostArgumentTransactionRegistryWALDurability {
+	if w == nil || w.path == "" || w.file == nil {
+		return HostArgumentTransactionRegistryWALDurability{}
+	}
+	return HostArgumentTransactionRegistryWALDurability{
+		AppendOnlyJournal: true,
+		FileContentSync: true,
+		DirectoryEntrySync: walSnapshotDirectorySyncSupported(),
+	}
+}
+
 // Append validates and durably appends one complete record. Sequence numbers
 // are assigned by the journal and increase monotonically from one.
 func (w *HostArgumentTransactionRegistryWAL) Append(record HostArgumentTransactionRegistryRecord) (uint64, error) {
