@@ -160,7 +160,8 @@ func TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation(t
 	before := transactionErr.Outcome
 	if before.State != HostArgumentTransactionStateRollbackFailed ||
 		!before.RollbackAttempted || before.RollbackSucceeded ||
-		!before.CloseAttempted || before.CloseSucceeded {
+		!before.CloseAttempted || before.CloseSucceeded ||
+		!errors.Is(before.CloseError, firstCloseFailure) {
 		t.Fatalf("initial outcome = %#v; want rollback-failed with pending Close", before)
 	}
 	retry := scope.retryCloseAfterFailure()
@@ -176,6 +177,10 @@ func TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation(t
 	if scope.state != hostArgumentTransactionRollbackFailed ||
 		!errors.Is(scope.rollbackErr, rollbackFailure) {
 		t.Fatalf("Close retry changed Rollback outcome: state=%d rollbackErr=%v", scope.state, scope.rollbackErr)
+	}
+	if !errors.Is(transactionErr.Outcome.CloseError, firstCloseFailure) ||
+		transactionErr.Outcome.CloseSucceeded {
+		t.Fatalf("published transaction outcome changed after resource retry: %#v", transactionErr.Outcome)
 	}
 	if coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 2 {
 		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 0/1/2",
@@ -368,5 +373,43 @@ func TestHostArgumentTransactionClosePanicCanBeRetriedExactlyOnce(t *testing.T) 
 	}
 	if !scope.closeSucceeded || scope.closeErr != nil {
 		t.Fatalf("final Close state: succeeded=%v err=%v", scope.closeSucceeded, scope.closeErr)
+	}
+}
+
+
+func TestHostArgumentTransactionRetryCallbackAcquisitionWaitsForInFlightRetry(t *testing.T) {
+	tx := &concurrentTransactionClose{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx:         context.Background(),
+		transaction: tx,
+		state:       hostArgumentTransactionActive,
+	}
+	if err := scope.close(); err == nil {
+		t.Fatal("initial Close should fail")
+	}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("expected retry callback")
+	}
+
+	retryResult := make(chan error, 1)
+	go func() { retryResult <- retry() }()
+	<-tx.entered
+
+	acquired := make(chan func() error, 1)
+	go func() { acquired <- scope.retryCloseAfterFailure() }()
+	close(tx.release)
+
+	if err := <-retryResult; err != nil {
+		t.Fatalf("in-flight retry: %v", err)
+	}
+	if next := <-acquired; next != nil {
+		t.Fatal("retry callback was reissued after the in-flight retry completed successfully")
+	}
+	if got := tx.calls.Load(); got != 2 {
+		t.Fatalf("underlying Close calls = %d, want initial failure plus one retry", got)
 	}
 }
