@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"strings"
 	"path/filepath"
 	"testing"
 )
@@ -197,6 +198,8 @@ func TestRemoveVerifiedStaleRecoveryLeaseRejectsMalformedMarkers(t *testing.T) {
 		{name: "truncated JSON", data: `{"version":2`},
 		{name: "unknown field", data: valid[:len(valid)-1] + `,"unexpected":true}`},
 		{name: "trailing JSON value", data: valid + ` {}`},
+		{name: "duplicate version", data: strings.Replace(valid, `"version":2`, `"version":1,"version":2`, 1)},
+		{name: "duplicate owner token", data: strings.Replace(valid, `"token":"owner-token"`, `"token":"attacker-token","token":"owner-token"`, 1)},
 		{name: "trailing garbage", data: valid + ` garbage`},
 		{name: "foreign operation", data: `{"version":2,"domain":"other","operation_id":"other","fingerprint":"other","token":"owner-token","epoch":7}`},
 		{name: "unsupported version", data: `{"version":99,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","token":"owner-token","epoch":7}`},
@@ -232,4 +235,24 @@ func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T
 		t.Fatalf("strictly valid stale marker cleanup: %v", err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) { t.Fatalf("valid stale marker remains: %v", err) }
+}
+
+
+func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-validator-duplicate-fields")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	path := store.leasePath(request)
+	data, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
+	duplicated := strings.Replace(string(data), `"epoch":1`, `"epoch":0,"epoch":1`, 1)
+	if duplicated == string(data) { t.Fatal("test fixture did not find epoch field") }
+	if err := os.WriteFile(path, []byte(duplicated), 0600); err != nil { t.Fatal(err) }
+	if err := store.ValidateActiveRecoveryLease(context.Background(), request,
+		lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken(),
+		lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("validator accepted duplicate epoch field: %v", err)
+	}
 }
