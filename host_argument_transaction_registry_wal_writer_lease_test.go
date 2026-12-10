@@ -151,3 +151,54 @@ func TestWALWriterLeaseReopenFinishesPendingCleanup(t *testing.T) {
 		t.Fatalf("close reopened WAL: %v", err)
 	}
 }
+
+
+func TestWALWriterLeaseProcessCrashPreservesAcknowledgedAppend(t *testing.T) {
+	if path := os.Getenv("GOVBA_WAL_LEASE_APPEND_CRASH_PATH"); path != "" {
+		wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+		if err != nil {
+			os.Exit(2)
+		}
+		record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "subprocess-crash-after-append")
+		sequence, err := wal.Append(record)
+		if err != nil || sequence != 1 {
+			os.Exit(3)
+		}
+		// Exit without Close to model abrupt process termination after the
+		// append acknowledgement. The durable writer lease must remain stale.
+		os.Exit(73)
+	}
+
+	path := filepath.Join(t.TempDir(), "append-crash.wal")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestWALWriterLeaseProcessCrashPreservesAcknowledgedAppend$")
+	cmd.Env = append(os.Environ(), "GOVBA_WAL_LEASE_APPEND_CRASH_PATH="+path)
+	runErr := cmd.Run()
+	exitErr, ok := runErr.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 73 {
+		t.Fatalf("append crash helper error = %v, want exit 73", runErr)
+	}
+
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); !errors.Is(err, ErrHostArgumentTransactionWALWriterOwned) {
+		t.Fatalf("open with crashed writer lease = %v, want writer-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(
+		path,
+		"test harness waited for child process exit after acknowledged append",
+	); err != nil {
+		t.Fatalf("remove verified stale writer lease: %v", err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after verified stale lease cleanup: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 ||
+		entries[0].Record.Resolution.OperationID != "subprocess-crash-after-append" {
+		t.Fatalf("recovered entries = %+v, want acknowledged sequence-1 append", entries)
+	}
+}
