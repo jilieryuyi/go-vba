@@ -359,7 +359,7 @@ func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime
 	current, err := runtime.CloneOwnedObjectReferencesFor(value, s.owner)
 	if err != nil {
 		s.owner.CloseAdmission()
-		if closeErr := runtime.CloseOwnedObjectReferences(original); closeErr != nil {
+		if closeErr := safeCloseHostStageValue(original); closeErr != nil {
 			c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(original) })
 		}
 		var pending *runtime.PendingObjectReferenceCleanup
@@ -405,6 +405,16 @@ func (s *hostProcedureStage) closeOwned(c *EvaluationContext) error {
 		})
 	}
 	return result
+}
+
+func wrapHostArgumentCleanupError(err error, writesCommitted bool) error {
+	if err == nil { return nil }
+	return fmt.Errorf("release Host ByRef staged object references (writes committed=%t): %w", writesCommitted, err)
+}
+
+func wrapHostArgumentLeaseReleaseError(err error, writesCommitted bool) error {
+	if err == nil { return nil }
+	return &HostArgumentLeaseReleaseError{Cause: err, WritesCommitted: writesCommitted}
 }
 
 func (s *hostProcedureStage) assignAndPublish(writer *variable, value runtime.Variant) error {
@@ -621,18 +631,18 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			if cleanupErr != nil {
 				panic(&HostArgumentInvocationPanicError{
 					Value: recovered,
-					CleanupError: &HostArgumentLeaseReleaseError{
-						Cause: cleanupErr, WritesCommitted: hostWritesCommitted,
-					},
+					CleanupError: errors.Join(
+						wrapHostArgumentCleanupError(stageCleanupErr, hostWritesCommitted),
+						wrapHostArgumentLeaseReleaseError(releaseErr, hostWritesCommitted),
+					),
 				})
 			}
 			panic(recovered)
 		}
-		if cleanupErr != nil {
-			err = errors.Join(err, &HostArgumentLeaseReleaseError{
-				Cause: cleanupErr, WritesCommitted: hostWritesCommitted,
-			})
-		}
+		err = errors.Join(err,
+			wrapHostArgumentCleanupError(stageCleanupErr, hostWritesCommitted),
+			wrapHostArgumentLeaseReleaseError(releaseErr, hostWritesCommitted),
+		)
 	}()
 
 	previousModule := c.currentModule
