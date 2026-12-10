@@ -8,6 +8,52 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+
+func makePartialCloneNestedOwnedUDT(owner *partialCloneFailureOwner) runtime.Variant {
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayDefault, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		panic(err)
+	}
+	innerTemplate := runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+		"Reference": runtime.Nothing(),
+		"References": arrayDefault,
+	})
+	innerValue := runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+		"Reference": runtime.Nothing(),
+		"References": arrayDefault,
+	})
+	if err := innerValue.SetField("Reference", runtime.ObjectValue(owner)); err != nil {
+		panic(err)
+	}
+	nestedArray, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		panic(err)
+	}
+	if err := nestedArray.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil {
+		panic(err)
+	}
+	if err := innerValue.SetField("References", nestedArray); err != nil {
+		panic(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(nestedArray); err != nil {
+		panic(err)
+	}
+	outerValue := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": innerTemplate,
+	})
+	if err := outerValue.SetField("Nested", innerValue); err != nil {
+		panic(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(innerValue); err != nil {
+		panic(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(arrayDefault); err != nil {
+		panic(err)
+	}
+	return outerValue
+}
+
 type panicReleaseStageArrayTransaction struct {
 	*bridgeTestTransaction
 	closeCalls int
@@ -40,7 +86,7 @@ func TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable(t *test
 	if err != nil {
 		t.Fatalf("construct source array: %v", err)
 	}
-	element := makeNestedOwnedUDT(owner)
+	element := makePartialCloneNestedOwnedUDT(owner)
 	if err := source.SetArrayAt([]int64{0}, element); err != nil {
 		t.Fatalf("set nested source element: %v", err)
 	}
@@ -48,7 +94,7 @@ func TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable(t *test
 		t.Fatalf("close temporary nested element: %v", err)
 	}
 
-	metadataDefault := makeNestedOwnedUDT(owner)
+	metadataDefault := makePartialCloneNestedOwnedUDT(owner)
 	metadata := runtime.ArrayArgumentMetadata{
 		ElementDefault: metadataDefault,
 		Bounds:         bounds,
