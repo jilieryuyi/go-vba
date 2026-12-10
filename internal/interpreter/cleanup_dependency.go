@@ -387,6 +387,9 @@ func (r *CleanupDependencyRegistry) validateLocked() error {
 	}
 
 	for dependent, prerequisites := range r.mustCompleteBefore {
+		if len(prerequisites) == 0 {
+			return fmt.Errorf("%w: dependency source %d has an empty prerequisite bucket", ErrCleanupDependencyInvariant, dependent)
+		}
 		if r.pending[dependent] == nil { return fmt.Errorf("%w: dependency source %d is not pending", ErrCleanupDependencyInvariant, dependent) }
 		for prerequisite := range prerequisites {
 			if r.pending[prerequisite] == nil { return fmt.Errorf("%w: prerequisite %d is not pending", ErrCleanupDependencyInvariant, prerequisite) }
@@ -394,6 +397,9 @@ func (r *CleanupDependencyRegistry) validateLocked() error {
 		}
 	}
 	for prerequisite, dependents := range r.dependentsByPrerequisite {
+		if len(dependents) == 0 {
+			return fmt.Errorf("%w: dependency target %d has an empty dependent bucket", ErrCleanupDependencyInvariant, prerequisite)
+		}
 		if r.pending[prerequisite] == nil { return fmt.Errorf("%w: dependency target %d is not pending", ErrCleanupDependencyInvariant, prerequisite) }
 		for dependent := range dependents {
 			if _, ok := r.mustCompleteBefore[dependent][prerequisite]; !ok { return fmt.Errorf("%w: forward dependency %d -> %d is missing", ErrCleanupDependencyInvariant, dependent, prerequisite) }
