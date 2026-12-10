@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+- [Durable staging recovery publisher adapter](host_argument_transaction_staging_recovery_publisher.go) | Reload staged bytes by stable operation identity and delegate idempotent Host apply to the adapter.
+
 | [ByRef storage mutation inventory](docs/BYREF_STORAGE_MUTATION_INVENTORY.md) | Confirmed variable, proxy, array, class ByRef, and cleanup mutation paths before synchronization design |
 
 | [ByRef write preflight status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_BYREF_WRITE_PREFLIGHT.md) | Reject known non-writable destinations before publishing ByRef results |
