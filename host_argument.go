@@ -828,7 +828,30 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 		t.mu.Unlock()
 		return fmt.Errorf("%w: transaction adapter has cleanup registered during Close (clone=%d, stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup+pendingDependentStageCleanup)
 	}
+	dependencyErr := t.cleanupDependencyErr
+	registry := t.cleanupDependencies
 	t.mu.Unlock()
+
+	if dependencyErr != nil {
+		t.mu.Lock()
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return fmt.Errorf("%w: Host cleanup dependency registration failed: %w", ErrInvalidHostArgumentTransaction, dependencyErr)
+	}
+	if registry != nil {
+		if err := registry.Validate(); err != nil {
+			t.mu.Lock()
+			t.closeInProgress = false
+			t.mu.Unlock()
+			return fmt.Errorf("%w: Host cleanup dependency registry is inconsistent: %w", ErrInvalidHostArgumentTransaction, err)
+		}
+		if pending := registry.Pending(); pending != 0 {
+			t.mu.Lock()
+			t.closeInProgress = false
+			t.mu.Unlock()
+			return fmt.Errorf("%w: Host cleanup dependency registry still has %d pending obligation(s)", ErrInvalidHostArgumentTransaction, pending)
+		}
+	}
 
 	closeErr := callPublicHostTransactionCallback("Close", func() error {
 		return t.transaction.Close()
@@ -937,7 +960,8 @@ func reversePendingStageCleanup(values []runtime.Variant, tokens []*interpreter.
 func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error {
 	t.mu.Lock()
 	pending := t.pendingCloneCleanup
-	tokens := t.pendingCloneCleanupTokens
+	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingCloneCleanupTokens...)
+	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
 	t.pendingCloneCleanup = nil
 	t.pendingCloneCleanupTokens = nil
 	t.mu.Unlock()
@@ -974,7 +998,8 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error {
 	t.mu.Lock()
 	pending := t.pendingStageCleanup
-	tokens := t.pendingStageCleanupTokens
+	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingStageCleanupTokens...)
+	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
 	t.pendingStageCleanup = nil
 	t.pendingStageCleanupTokens = nil
 	t.mu.Unlock()
@@ -1010,7 +1035,8 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup() error {
 	t.mu.Lock()
 	pending := t.pendingDependentStageCleanup
-	tokens := t.pendingDependentStageCleanupTokens
+	tokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingDependentStageCleanupTokens...)
+	for len(tokens) < len(pending) { tokens = append(tokens, nil) }
 	t.pendingDependentStageCleanup = nil
 	t.pendingDependentStageCleanupTokens = nil
 	t.mu.Unlock()
