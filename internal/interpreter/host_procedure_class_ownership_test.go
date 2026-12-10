@@ -305,6 +305,8 @@ func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *tes
 type classHostTransactionCoordinator struct {
 	storage       *classHostArgumentReference
 	beginCalls    int
+	beginErr      error
+	beginRetainsStorage bool
 	commitCalls   int
 	rollbackCalls int
 	closeCalls    int
@@ -322,7 +324,23 @@ func (c *classHostTransactionCoordinator) Identity() string {
 
 func (c *classHostTransactionCoordinator) Begin(_ context.Context, _ string, _ []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
 	c.beginCalls++
-	return &classHostTransaction{coordinator: c, owner: runtime.NewObjectReferenceOwnerToken()}, nil
+	tx := &classHostTransaction{coordinator: c, owner: runtime.NewObjectReferenceOwnerToken()}
+	if c.beginRetainsStorage {
+		value, err := c.storage.Read()
+		if err != nil {
+			return tx, err
+		}
+		object, err := value.Object()
+		if err == nil {
+			tx.coordinator.stagedClass, _ = object.(*classInstance)
+		}
+		tx.staged, err = runtime.CloneOwnedObjectReferencesFor(value, tx.owner)
+		if err != nil {
+			return tx, err
+		}
+		tx.hasStaged = true
+	}
+	return tx, c.beginErr
 }
 
 type classHostTransaction struct {
@@ -889,5 +907,97 @@ func TestHostTransactionUnknownCommitOutcomeRetainsPublishedClass(t *testing.T) 
 	}
 	if !instance.disposed {
 		t.Fatal("published Class was not disposed after persistent Host storage released it")
+	}
+}
+
+
+// Begin can fail after partially acquiring resources. A returned transaction
+// handle must be closed even though VBA execution never starts; if that Close
+// fails, the exact handle must survive in the Context cleanup registry.
+func TestHostTransactionPartialBeginRetainsRealClassUntilCloseRetry(t *testing.T) {
+	beginFailure := errors.New("adapter Begin failed after acquiring Class lease")
+	closeFailure := errors.New("partial transaction Close failed")
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "PartialBeginClass", Kind: ast.ClassModule}); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	module := &ast.Module{
+		Name: "HostClassPartialBegin",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Noop",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("item = item"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register partial-Begin module: %v", err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("New PartialBeginClass"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	object, err := initial.Object()
+	if err != nil {
+		t.Fatalf("read initial Class: %v", err)
+	}
+	initialInstance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("initial object type = %T, want *classInstance", object)
+	}
+	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:G7")
+	if err != nil {
+		t.Fatalf("initialize Host storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release initial caller reference: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{
+		storage: storage,
+		beginErr: beginFailure,
+		beginRetainsStorage: true,
+		closeErrors: []error{closeFailure, nil},
+	}
+	reference := &classHostTransactionalReference{
+		storage: storage,
+		coordinator: coordinator,
+		location: runtime.HostArgumentTransactionLocation{Identity: "sheet1:G7", Handle: "opaque:G7"},
+	}
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(
+		"HostClassPartialBegin",
+		"Noop",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if !errors.Is(invokeErr, beginFailure) || !errors.Is(invokeErr, closeFailure) {
+		t.Fatalf("invocation error = %v, want partial Begin and Close failures", invokeErr)
+	}
+	if coordinator.stagedClass != initialInstance {
+		t.Fatal("partial Begin did not retain the real Host Class instance")
+	}
+	if initialInstance.disposed {
+		t.Fatal("Class was disposed while partial Begin cleanup remained pending")
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("partial Begin lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release persistent Host storage: %v", err)
+	}
+	if initialInstance.disposed {
+		t.Fatal("Class was disposed before partial transaction cleanup retry")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retrying partial transaction cleanup: %v", err)
+	}
+	if coordinator.closeCalls != 2 {
+		t.Fatalf("partial transaction Close calls after retry = %d, want 2", coordinator.closeCalls)
+	}
+	if !initialInstance.disposed {
+		t.Fatal("Class was not disposed after partial transaction cleanup retry")
 	}
 }
