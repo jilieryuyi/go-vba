@@ -18,3 +18,12 @@
 ## Validation
 
 Tests were added but not executed in this environment. Run `go test ./internal/runtime ./internal/interpreter` and then the full suite before release.
+
+
+## Follow-up hardening
+
+- Like operands now use the runtime's shared `Convert(..., StringKind)` path, covering supported scalar Variant-to-String conversions and preserving Null/Nothing/Error conversion behavior.
+- Malformed character classes and invalid ranges now surface VBA runtime error 93 (`Invalid pattern string`) rather than generic Type Mismatch.
+- `*` and `?` now match line breaks as characters in a VBA string.
+- Fixed interpreter dispatch so Like actually receives the module's `Option Compare` mode; Database mode correctly requires a host collation provider.
+- Added tests for scalar coercion, Empty, error 93, line breaks, and Database-mode rejection.
