@@ -223,3 +223,35 @@ func TestFileCommitEvidenceStoreReportsRemovedBackingDirectory(t *testing.T) {
 		t.Fatalf("backing directory was unexpectedly recreated: stat error=%v", err)
 	}
 }
+
+func TestFileCommitEvidenceStoreRejectsBackingDirectoryReplacedByDirectory(t *testing.T) {
+	ctx := context.Background()
+	parent := t.TempDir()
+	root := filepath.Join(parent, "evidence")
+	store, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "commit-evidence-directory-replaced-by-directory")
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
+	if err != nil { t.Fatal(err) }
+	evidence := HostArgumentTransactionCommitEvidence{
+		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint, ManifestDigest: manifest.MutationDigest,
+		RecoveryFencingEpoch: 17, Outcome: HostArgumentTransactionCommitOutcomeCommitted,
+		Authority: "host-primary", Reference: "commit-log/1700",
+	}
+	if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	const sentinel = "replacement evidence directory"
+	if err := os.WriteFile(filepath.Join(root, "sentinel"), []byte(sentinel), 0600); err != nil { t.Fatal(err) }
+	if _, err := store.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, 17); err == nil || errors.Is(err, ErrHostArgumentTransactionCommitEvidenceNotFound) {
+		t.Fatalf("Load accepted replacement directory: %v", err)
+	}
+	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err == nil {
+		t.Fatal("Save accepted replacement directory")
+	}
+	data, err := os.ReadFile(filepath.Join(root, "sentinel"))
+	if err != nil || string(data) != sentinel { t.Fatalf("replacement sentinel changed: %q err=%v", data, err) }
+	entries, err := os.ReadDir(root)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 1 || entries[0].Name() != "sentinel" { t.Fatalf("replacement entries=%v; want only sentinel", entries) }
+}
