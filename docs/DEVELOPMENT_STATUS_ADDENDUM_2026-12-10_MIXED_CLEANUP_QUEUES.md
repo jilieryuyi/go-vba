@@ -122,3 +122,10 @@ The validation is performed after retry callbacks have completed and immediately
 Regression coverage: `TestHostCleanupLedgerRejectsMissingQueueTokenAndRecovers`. It deliberately detaches a Stage token, verifies that the ledger detects the mismatch, restores the exact token, then exercises a one-shot Release panic and successful subsequent Close retry.
 
 Implementation commits: `b4cee86`, `5802f1e`, `5453b31`, `6d75f42`.
+
+CI for the queue/token ledger regression commit `6d75f42`:
+- Workflow run: `48504432239`.
+- Go 1.23 and Windows native Automation jobs both report failure.
+- Both jobs again expose `steps: null` and `logs_url: null`; there is no diagnostic output establishing a source or test failure.
+- Failed jobs were re-run once; no successful test result has been observed at the time of this note.
+- Local `go test` was not executed in this session. The ledger reconciliation and new regression test remain unverified by an executable test result.
