@@ -41,6 +41,9 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 The authoritative progress record is [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md). Nested `Resume Next` continuation is implemented for covered block paths; exact nested-statement retry for plain `Resume` remains an explicit compatibility gap. Recent Go 1.23 Actions runs have failed without job steps or downloadable logs, so recent changes must not be described as test-verified until a usable runner completes the suite. See [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+
+| [Root-relative Recovery Gate cross-process regression](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ROOT_RELATIVE_GATE_PROCESS.md) | Cross-process contention coverage for the captured-root acquisition path |
+
 ## Engineering principles
 
 1. Treat VBA behavior, not superficial syntax similarity, as the compatibility target.
