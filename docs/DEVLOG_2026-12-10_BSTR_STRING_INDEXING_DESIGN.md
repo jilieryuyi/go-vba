@@ -67,12 +67,16 @@ The first implementation slice is now committed:
 - `Trim`, `LTrim`, and `RTrim` trim their existing whitespace set without converting through Go strings.
 - `Filter` searches UTF-16 payloads and clones matching values without losing isolated surrogates.
 - `String(number, character)` now constructs repeated UTF-16 code units directly.
-- Added regression tests for search positions, split/join, trim/filter, byte and wide-character intrinsics, replacement, and surrogate preservation.
+- `Variant.Equal` compares exact UTF-16 code units instead of the lossy Go string view.
+- `LCase` and `UCase` map valid Unicode scalars while preserving unpaired surrogate code units.
+- `StrComp` binary ordering and text folding operate on UTF-16 units; text folding uses Unicode simple-fold equivalence without merging distinct unpaired surrogates.
+- Fixed-length String normalization now pads/truncates the UTF-16 payload directly, preserving isolated surrogates through assignment and ByRef/ByVal normalization.
+- Added regression tests for search positions, split/join, trim/filter, case conversion, StrComp, Variant equality, fixed-length strings, byte and wide-character intrinsics, replacement, and surrogate preservation.
 
 The legacy `Text()` accessor remains source-compatible and returns a Go UTF-8 view. It cannot represent an isolated surrogate and therefore displays U+FFFD for that code unit; callers requiring exact fidelity must use `TextUTF16()`.
 
 ## Remaining work
 
-- Audit `StrComp`, `LCase`/`UCase`, concatenation, coercion, and string conversions for lossy Go-string round trips.
+- Audit concatenation, coercion, and remaining string conversions for lossy Go-string round trips.
 - Audit all direct Variant string construction and text access paths, especially assignment, ByRef/ByVal, arrays, and collections.
 - Obtain actionable GitHub Actions diagnostics and run the full Go test suite, race detector, vet, and Windows Automation tests. Recent workflow runs report failure but expose no steps or downloadable logs through the current GitHub connection, so runtime verification remains outstanding.
