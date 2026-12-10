@@ -1,3 +1,6 @@
+
+
+- CI update: Actions run `48546183666` completed with both Go 1.23 jobs failing. GitHub returned `steps: null` and `logs_url: null` for both jobs, so the failure cannot be attributed to compilation or tests. Execution remains unverified; do not report a pass.
 ## 2026-12-10 — Public object-bearing Variant Commit outcome coverage
 
 - Extended the external public Session integration fixture with deterministic Commit failure injection. Definitive errors leave the backing store unchanged; unknown-outcome errors can simulate publication having occurred before the adapter loses confirmation.
