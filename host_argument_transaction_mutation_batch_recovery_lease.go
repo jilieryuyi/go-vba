@@ -381,7 +381,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 	if err := os.Remove(l.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove recovery lease: %w", err)
 	}
-	if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
+	if err := l.syncDir(filepath.Dir(l.path)); err != nil {
 		return fmt.Errorf("govba: persist recovery lease removal: %w", err)
 	}
 	l.released = true
