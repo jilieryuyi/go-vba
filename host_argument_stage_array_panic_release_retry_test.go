@@ -397,3 +397,88 @@ func TestCloneRollbackTokenCompletionBlockRetainsRetryQueueEntry(t *testing.T) {
 	}
 }
 
+func TestDependentStageSiblingCleanupFailureDoesNotRepeatSuccessfulRelease(t *testing.T) {
+	registry := interpreter.NewCleanupDependencyRegistry()
+	cloneRollback, err := registry.Register(hostCleanupOwnerClone)
+	if err != nil {
+		t.Fatalf("register Clone Rollback prerequisite: %v", err)
+	}
+	failingOwner := &completionRaceStageOwner{failFirst: true}
+	successOwner := &completionRaceStageOwner{}
+	failingSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(failingOwner))
+	if err != nil {
+		t.Fatalf("clone failing dependent snapshot: %v", err)
+	}
+	successSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(successOwner))
+	if err != nil {
+		t.Fatalf("clone successful dependent snapshot: %v", err)
+	}
+	failingToken, err := registry.Register(hostCleanupOwnerDependentStage)
+	if err != nil {
+		t.Fatalf("register failing dependent token: %v", err)
+	}
+	successToken, err := registry.Register(hostCleanupOwnerDependentStage)
+	if err != nil {
+		t.Fatalf("register successful dependent token: %v", err)
+	}
+	if err := registry.AddCleanupDependency(failingToken, cloneRollback); err != nil {
+		t.Fatalf("link failing dependent to Clone Rollback: %v", err)
+	}
+	if err := registry.AddCleanupDependency(successToken, cloneRollback); err != nil {
+		t.Fatalf("link successful dependent to Clone Rollback: %v", err)
+	}
+	adapter := &publicHostArgumentTransactionAdapter{
+		pendingDependentStageCleanup: []runtime.Variant{failingSnapshot, successSnapshot},
+		pendingDependentStageCleanupTokens: []*interpreter.CleanupDependencyToken{failingToken, successToken},
+		cleanupDependencies: registry,
+	}
+
+	firstErr := adapter.retryPendingDependentStageCleanup()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "injected initial clone rollback release failure") {
+		t.Fatalf("first sibling cleanup error = %v, want injected failure from one sibling", firstErr)
+	}
+	if len(adapter.pendingDependentStageCleanup) != 1 || len(adapter.pendingDependentStageCleanupTokens) != 1 {
+		t.Fatalf("remaining sibling queue/token lengths = %d/%d, want 1/1", len(adapter.pendingDependentStageCleanup), len(adapter.pendingDependentStageCleanupTokens))
+	}
+	if failingToken.Owner() != hostCleanupOwnerDependentStage || successToken.Owner() != "" {
+		t.Fatalf("sibling token owners after partial pass = failing:%q successful:%q", failingToken.Owner(), successToken.Owner())
+	}
+	if failingOwner.calls != 1 || successOwner.calls != 1 {
+		t.Fatalf("native Release calls after partial pass = failing:%d successful:%d, want 1/1", failingOwner.calls, successOwner.calls)
+	}
+	if cloneRollback.CanComplete() {
+		t.Fatal("Clone Rollback became completable while one dependent sibling remains")
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after partial sibling failure: %v", err)
+	}
+
+	if err := adapter.retryPendingDependentStageCleanup(); err != nil {
+		t.Fatalf("retry remaining sibling: %v", err)
+	}
+	if failingOwner.calls != 2 || successOwner.calls != 1 {
+		t.Fatalf("native Release calls after retry = failing:%d successful:%d, want 2/1", failingOwner.calls, successOwner.calls)
+	}
+	if registry.Pending() != 1 || !cloneRollback.CanComplete() {
+		t.Fatalf("registry after sibling drain = pending %d, Clone Rollback ready=%v; want 1/true", registry.Pending(), cloneRollback.CanComplete())
+	}
+	if !cloneRollback.Complete() {
+		t.Fatal("complete Clone Rollback after all dependent siblings drained")
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after final drain: %v", err)
+	}
+	if registry.Pending() != 0 {
+		t.Fatalf("pending obligations after final drain = %d, want 0", registry.Pending())
+	}
+	if err := runtime.CloseOwnedObjectReferences(failingSnapshot); err != nil {
+		t.Fatalf("idempotently close failed snapshot after retry: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(successSnapshot); err != nil {
+		t.Fatalf("idempotently close successful snapshot: %v", err)
+	}
+	if failingOwner.calls != 2 || successOwner.calls != 1 {
+		t.Fatalf("final native Release calls = failing:%d successful:%d, want exactly 2/1", failingOwner.calls, successOwner.calls)
+	}
+}
+
