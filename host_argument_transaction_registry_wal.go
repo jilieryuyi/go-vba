@@ -52,6 +52,7 @@ type HostArgumentTransactionRegistryWAL struct {
 	mu sync.Mutex
 	path string
 	file *os.File
+	directory *os.File
 	lock *sync.Mutex
 	sequence uint64
 	closed bool
@@ -105,17 +106,19 @@ func OpenHostArgumentTransactionRegistryWAL(path string) (*HostArgumentTransacti
 	lock := hostArgumentTransactionFileLock(absolute)
 	lock.Lock()
 	defer lock.Unlock()
-	file, err := os.OpenFile(absolute, os.O_CREATE|os.O_RDWR, 0600)
+	directory, file, err := openHostArgumentTransactionWALFiles(absolute)
 	if err != nil {
 		return nil, fmt.Errorf("govba: open transaction WAL: %w", err)
 	}
 	if err := file.Chmod(0600); err != nil {
 		_ = file.Close()
+		_ = directory.Close()
 		return nil, fmt.Errorf("govba: set transaction WAL permissions: %w", err)
 	}
-	wal := &HostArgumentTransactionRegistryWAL{path:absolute, file:file, lock:lock, writerLease:lease}
+	wal := &HostArgumentTransactionRegistryWAL{path:absolute, file:file, directory:directory, lock:lock, writerLease:lease}
 	if err := wal.refreshFromDiskIfChanged(); err != nil {
 		_ = file.Close()
+		_ = directory.Close()
 		return nil, err
 	}
 	leaseOwned = false
@@ -282,10 +285,14 @@ func (w *HostArgumentTransactionRegistryWAL) Close() error {
 	}
 	w.closed = true
 	fileErr := w.file.Close()
+	directoryErr := w.directory.Close()
 	leaseErr := releaseHostArgumentTransactionWALWriterLease(w.path, w.writerLease)
 	w.writerLease = nil
 	if fileErr != nil {
 		return fileErr
+	}
+	if directoryErr != nil {
+		return directoryErr
 	}
 	return leaseErr
 }
@@ -298,17 +305,10 @@ func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
 	if err != nil {
 		return fmt.Errorf("govba: stat transaction WAL: %w", err)
 	}
-	pathInfo, pathErr := os.Stat(w.path)
-	if pathErr != nil {
-		if errors.Is(pathErr, os.ErrNotExist) {
-			return fmt.Errorf("%w: WAL path is missing: %v", ErrHostArgumentTransactionWALPathReplaced, pathErr)
-		}
-		return fmt.Errorf("govba: stat transaction WAL path: %w", pathErr)
+	if err := verifyHostArgumentTransactionWALAtDirectory(w.directory, w.path, w.file, walInfo); err != nil {
+		return err
 	}
-	if !os.SameFile(walInfo, pathInfo) {
-		return ErrHostArgumentTransactionWALPathReplaced
-	}
-	snapshotInfo, snapshotErr := os.Stat(w.path + ".snapshot")
+	snapshotInfo, snapshotErr := statHostArgumentTransactionWALSnapshot(w.directory, w.path)
 	if snapshotErr != nil && !errors.Is(snapshotErr, os.ErrNotExist) {
 		return fmt.Errorf("govba: stat WAL snapshot: %w", snapshotErr)
 	}
@@ -328,6 +328,7 @@ func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
 	staged := &HostArgumentTransactionRegistryWAL{
 		path: w.path,
 		file: w.file,
+		directory: w.directory,
 		lock: w.lock,
 		currentRecords: make(map[hostArgumentTransactionRegistryWALBaselineKey]HostArgumentTransactionRegistryRecord),
 	}
@@ -370,7 +371,7 @@ func (w *HostArgumentTransactionRegistryWAL) rememberDiskState() error {
 		w.loaded = false
 		return fmt.Errorf("govba: stat transaction WAL after update: %w", err)
 	}
-	snapshotInfo, err := os.Stat(w.path + ".snapshot")
+	snapshotInfo, err := statHostArgumentTransactionWALSnapshot(w.directory, w.path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		w.loaded = false
 		return fmt.Errorf("govba: stat WAL snapshot after update: %w", err)
