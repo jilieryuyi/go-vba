@@ -215,3 +215,72 @@ func TestWALRegistryFencingEpochIsDurableAndMonotonic(t *testing.T) {
 		t.Fatalf("reopened resolution=%+v; want commit_decided at epoch 12", got)
 	}
 }
+
+
+func TestWALRegistryCompactCheckpointPreservesFencingEpochHighWater(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fencing-compact.wal")
+	id := newRegistryTestID(t, "wal-fencing-compact-reopen")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 7); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared,
+		HostArgumentTransactionResolutionCommitDecided, "", 7,
+	); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate a successor taking ownership before compaction. The compact
+	// snapshot must retain this high-water mark, not merely the transaction state.
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 9); err != nil {
+		t.Fatal(err)
+	}
+	registry.wal.compactCheckpointEnabled = true
+	if sequence, err := registry.wal.CompactCheckpoint(); err != nil || sequence != 4 {
+		t.Fatalf("compact checkpoint sequence=%d err=%v, want sequence 4", sequence, err)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatalf("reopen compacted registry: %v", err)
+	}
+	defer reopened.Close()
+
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != HostArgumentTransactionResolutionCommitDecided ||
+		!got.CommitDecisionRecorded || got.RecoveryFencingEpoch != 9 {
+		t.Fatalf("reopened compacted resolution = %+v; want CommitDecided at epoch 9", got)
+	}
+	if _, err := reopened.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "stale-result", 7,
+	); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("pre-compaction owner transition error = %v; want stale epoch", err)
+	}
+	committed, err := reopened.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "epoch-nine-result", 9,
+	)
+	if err != nil {
+		t.Fatalf("current owner transition after compact/reopen: %v", err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted ||
+		committed.ResultToken != "epoch-nine-result" || committed.RecoveryFencingEpoch != 9 {
+		t.Fatalf("committed compact/reopen resolution = %+v", committed)
+	}
+}
