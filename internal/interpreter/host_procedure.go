@@ -317,10 +317,8 @@ func (r *hostArgumentLocationRegistry) forInput(inputIndex int) *hostArgumentLoc
 	return r.byInput[inputIndex]
 }
 
-// InvokePublicProcedureWithHostArguments invokes a public standard-module
-// procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
-// accepts host-owned ByRef locations and applies their updates transactionally.
-// Stable ArgumentReferenceIdentity values preserve aliasing between parameters.
+// hostProcedureStage owns one canonical staged value for a Host ByRef
+// storage location. Its mutex serializes writes forwarded through aliases.
 type hostProcedureStage struct {
 	mu sync.Mutex
 	reference runtime.ArgumentReference
@@ -358,6 +356,10 @@ func (s *hostProcedureStage) assignAndPublish(writer *variable, value runtime.Va
 	return nil
 }
 
+// InvokePublicProcedureWithHostArguments invokes a public standard-module
+// procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
+// accepts host-owned ByRef locations and applies their updates transactionally.
+// Stable ArgumentReferenceIdentity values preserve aliasing between parameters.
 func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, procedureName string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
 	return c.InvokePublicProcedureWithHostArgumentsContext(context.Background(), moduleName, procedureName, supplied)
 }
