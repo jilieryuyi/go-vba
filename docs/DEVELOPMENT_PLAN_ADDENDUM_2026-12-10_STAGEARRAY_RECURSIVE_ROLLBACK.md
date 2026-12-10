@@ -81,3 +81,11 @@ The temporary test file `host_argument_stage_array_partial_clone_cleanup_test.go
 - [x] Corrected the panic/Release regression fixture to use a nested UDT builder backed by `partialCloneFailureOwner`, matching the ownership counter used by the failure injection. The earlier draft passed that owner to a helper whose parameter was a different owner type.
 - [x] Added an explicit assertion that the Host `StageArray` callback was entered exactly once before the injected panic.
 - [ ] Compilation and execution still pending. Latest Actions run for `e34d529e4be3c00e79cf53e7d754d6c92dbdd09b` is `48481920488`; both Go 1.23 jobs report failure with no step summaries. The failed jobs have been re-run to request fresh logs, but no successful validation is available yet.
+
+
+## P10-SA-3 — Interpreter failure after local array mutation
+
+- [x] Added `TestExternalHostAdapterSessionRollsBackInterpreterArrayMutationBeforeStage` to `host_argument_transaction_external_conformance_test.go`.
+- [x] The VBA procedure mutates an array element, changes its bounds with `ReDim Preserve`, writes a new element, and then raises a VBA runtime error.
+- [x] The regression asserts the Host array contents, original bounds, and metadata remain unchanged; transaction lifecycle is Begin/Commit/Rollback/Close = 1/0/1/1.
+- [ ] Run focused test, full Go suite, race suite, vet, and Windows Automation. The test commit's Actions run is pending at the time this entry was authored.
