@@ -415,3 +415,36 @@ func TestRecoveryGateAcquisitionFailsClosedOnEmptyInterruptedGate(t *testing.T) 
 	}
 }
 
+
+
+func TestRecoveryTransitionGateReleaseCanRetryAfterOwnerValidationFailure(t *testing.T) {
+	leasePath := filepath.Join(t.TempDir(), "operation.recovery-lock")
+	release, err := acquireFileHostArgumentTransactionRecoveryGate(leasePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gatePath := leasePath + ".gate"
+	ownerPath := filepath.Join(gatePath, "owner.json")
+	original, err := os.ReadFile(ownerPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ownerPath, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := release(); err == nil {
+		t.Fatal("release with changed owner metadata unexpectedly succeeded")
+	}
+	if _, err := os.Stat(gatePath); err != nil {
+		t.Fatalf("failed release removed the active gate: %v", err)
+	}
+	if err := os.WriteFile(ownerPath, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := release(); err != nil {
+		t.Fatalf("release retry after restoring verified owner metadata: %v", err)
+	}
+	if _, err := os.Stat(gatePath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("gate remains after successful retry: stat err=%v", err)
+	}
+}
