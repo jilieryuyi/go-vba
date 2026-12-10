@@ -125,3 +125,12 @@ Test commit: `0a54971`.
 Added `TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures`. Three Stage snapshots form a strict chain (A before B before C), while the retry queue is scanned in reverse. Each native Release fails once when its node first becomes eligible. Six retry passes verify that blocked prerequisites are not released early, each level retains its token owner until successful completion, only the currently eligible level is retried, and completed levels are never released again. The registry validates after every pass and reaches zero pending obligations at the end.
 
 Test commits: `0a3f649`, `3002698`, `8c1c664`.
+
+## Fork-join cleanup DAG and native Release panic recovery
+
+Added two regression tests:
+
+- `TestStageCleanupRetriesForkJoinDependencyDAGAcrossFailures` builds a diamond dependency graph: one root prerequisite waits for two sibling branches, and both branches wait for a shared leaf. Each eligible node fails on its first native Release attempt. The retry pass assertions verify that the leaf and branches discharge in dependency order, the root remains blocked until both branches complete, the queue shrinks monotonically, and the registry reaches zero pending obligations.
+- `TestStageSnapshotReleasePanicRetainsQueueAndRetries` injects a panic from the native Release callback. It verifies panic-to-error recovery, preservation of the Stage queue entry and token owner, registry validity, successful retry, and final convergence without losing the cleanup obligation.
+
+Test commits: `1c5de20`, `000493c`.
