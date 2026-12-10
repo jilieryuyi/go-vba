@@ -5426,3 +5426,15 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Test commits: `28af3382ecb37c4f962b7fa4f50572e35bdc6a95`, `6b53642e316b23a02495082cf39ba6ac468f759a`, `64e7faa8be6145f4a261b384a63c6404b7a1683a`.
 - No workflow run was visible immediately after the final commit. Go tests, race, vet, and Windows Automation remain unverified; do not claim success.
 - Next: validate when a runner executes, then test mixed native and ordinary Host objects through public Host ByRef arrays/UDTs and StageArray callback success/failure cleanup.
+
+
+
+## 2026-12-10 — Host transaction Read snapshot ownership fix
+
+- Root cause: `publicHostArgumentTransactionAdapter.Read` and `ReadArray` return independently retained snapshots. The interpreter scope previously called `Variant.Clone()`, which deliberately strips native leases. The owned source was neither closed nor tracked, creating a native-reference leak.
+- `hostArgumentTransactionScope.read/readArray` now preserve the transferred ownership values. `hostProcedureStage.initializeOwned` acquires its original/current copies, then tracks the transferred source and (for transactional arrays) the metadata element default in a source-snapshot list. Teardown releases stage generations first and the transferred source last.
+- Initialization failure paths release the transferred source/default and queue failed cleanup. The invocation-level `transactionReadSnapshots` guard records values immediately after successful transaction reads, covering validation failures before the stage is registered. The guard runs after stage cleanup and relies on shared close states for idempotence; failed cleanup is retained for EvaluationContext retry.
+- Regression: `TestHostProcedureStageClosesTransferredOwnedReadSnapshot` in `internal/interpreter/host_procedure_transaction_alias_test.go`. It checks 3 acquired leases (source + original/current stage copies) all close exactly once.
+- Commits: implementation `81dbfa897ba267e9be6e5a6f88e0d0eb13525034`, `e135d877a8a3e470c5414f0512e9b3f572fd4f75`, `d6375188021b1412ce2ec4fd824db3d09a88d1c3`, `3e36d58c563d43bb4f44e2ca5414de59d0c8305a`, `4ada3650cd2d5e836b018a754e68e1a918b1da42`, `9a2b392c668cf0419778823b379b2fd21e6bd1d8`; test `b4a718101f553e435ff3250742663244bd9f71fa`.
+- Workflow `48458934036` again has no executed steps or logs for Go 1.23/Windows jobs. Do not claim compile, test, race, or vet success.
+- Next: test real Host transaction ReadArray values with native object elements and metadata defaults, especially validation failures and Release retry; then validate on an assigned runner.
