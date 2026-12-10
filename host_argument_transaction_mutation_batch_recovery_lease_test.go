@@ -951,3 +951,52 @@ func TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary(t *testing.T) {
 		t.Fatalf("verified cleanup after ambiguous publication: %v", err)
 	}
 }
+
+
+func TestRecoveryLeaseEpochSyncFailureConsumesEpochWithoutPublishingLease(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "epoch-sync-failure-no-reuse")
+
+	calls := 0
+	store.syncDir = func(dir string) error {
+		calls++
+		if calls == 2 {
+			return errors.New("injected fencing epoch directory sync failure")
+		}
+		return syncWALSnapshotDirectory(dir)
+	}
+	if lease, err := store.Acquire(context.Background(), request); err == nil || lease != nil ||
+		!strings.Contains(err.Error(), "injected fencing epoch directory sync failure") {
+		t.Fatalf("Acquire=(%v,%v); want epoch durability failure and no lease", lease, err)
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("epoch sync failure published an ownership marker: %v", err)
+	}
+	epoch, err := store.CurrentFencingEpoch(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if epoch != 1 {
+		t.Fatalf("persisted epoch after ambiguous sync=%d; want consumed epoch 1", epoch)
+	}
+
+	// The next successful acquisition must advance from the observed high-water
+	// mark. It must not reuse the epoch whose directory sync result was ambiguous.
+	store.syncDir = syncWALSnapshotDirectory
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Acquire after epoch sync failure: %v", err)
+	}
+	defer lease.Release()
+	provider, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+	if !ok {
+		t.Fatal("lease does not expose fencing epoch")
+	}
+	if got := provider.FencingEpoch(); got != 2 {
+		t.Fatalf("recovered acquisition epoch=%d; want 2 (no reuse)", got)
+	}
+}
