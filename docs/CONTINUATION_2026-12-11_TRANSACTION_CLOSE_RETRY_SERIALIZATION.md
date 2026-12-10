@@ -16,3 +16,7 @@ Regression:
 Validation:
 - Changes committed directly to `main`.
 - No local Go tests were executed in this session. GitHub Actions must validate focused interpreter tests, the full Go test suite, and race tests.
+
+Additional regression:
+- `TestHostArgumentTransactionClosePanicCanBeRetriedExactlyOnce` verifies a panic from the adapter's initial Close is converted into a retained cleanup failure, the same handle can be retried successfully, and later callbacks do not call Close again.
+- Together with the concurrent retry test, this covers both returned-error and panic failure paths for the retained Close obligation.
