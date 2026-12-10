@@ -132,6 +132,9 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	defer lock.Unlock()
 	lease, err := acquireHostArgumentTransactionStagingWriterLease(s.root)
 	if err != nil { return err }
+	// The directory may have been replaced between the initial check and
+	// lease acquisition. Revalidate against the identity captured at Open.
+	if err := s.verifyRootIdentity(); err != nil { return err }
 	defer func() {
 		if releaseErr := lease.release(); releaseErr != nil {
 			saveErr = errors.Join(saveErr, fmt.Errorf("govba: release staging writer lease: %w", releaseErr))
@@ -172,6 +175,9 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	if err := temp.Close(); err != nil { return fmt.Errorf("govba: close staging payload: %w", err) }
 	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterFileClose)
 	if err := ctx.Err(); err != nil { return err }
+	// Do not publish through a path whose directory identity changed while
+	// the temporary payload was being written and synced.
+	if err := s.verifyRootIdentity(); err != nil { return err }
 
 	// Link is an atomic no-replace publication: concurrent processes cannot
 	// overwrite a different payload for the same operation.
@@ -238,6 +244,9 @@ func (s *FileHostArgumentTransactionStagingStore) Load(ctx context.Context, requ
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) { return nil, ErrHostArgumentTransactionStagingNotFound }
 	if err != nil { return nil, fmt.Errorf("govba: read staging payload: %w", err) }
+	// A replacement during ReadFile must not be accepted as data from the
+	// directory identity that was originally opened.
+	if err := s.verifyRootIdentity(); err != nil { return nil, err }
 	envelope, err := decodeHostArgumentTransactionStaging(data, request)
 	if err != nil { return nil, err }
 	if err := ctx.Err(); err != nil { return nil, err }
