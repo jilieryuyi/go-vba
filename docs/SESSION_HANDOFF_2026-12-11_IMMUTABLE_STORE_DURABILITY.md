@@ -84,3 +84,12 @@ Date: 2026-12-11
 - Commit: `ddc1518ce224946bb1005beda20feaff52c9f96f`.
 - Latest branch commit at the time of this note: `ddc1518ce224946bb1005beda20feaff52c9f96f`.
 - CI caveat: the earlier Actions retry (run 21970, attempt 2) completed as failure with job metadata still lacking steps and per-job log URLs. No workflow run was returned for the subsequent commits, and the latest commit status endpoint reports pending with no status entries. Do not interpret this as a passing test run.
+
+
+## Cross-instance Append/Checkpoint race
+
+- Added `TestHostArgumentTransactionRegistryWALConcurrentInstancesAppendAndCheckpointPreservesHistory`.
+- Unlike the same-handle race, this uses two independently opened WAL handles sharing one canonical path lock and writer lease. One handle appends sequence 2 while the other checkpoints.
+- The checkpoint may capture sequence 1 or 2 depending on lock order. The pre-existing checkpointer must subsequently refresh and expose both records in order; no acknowledged append may disappear behind a checkpoint from another handle.
+- Commit: `5fa617d258225a0952375b53a3dbdb38c42a1820`.
+- Validation: no local Go test or race run performed. Prior CI retry on run 21970 ended in failure; the available job metadata did not include usable step/log details. The latest commit's CI state must be checked separately.
