@@ -2341,3 +2341,29 @@ func TestEvaluationContextCloseOrdersContextStaticEnvironmentsByProcedure(t *tes
 		t.Fatalf("Context Static entries after Close = %d, want 0", len(ctx.staticLocals))
 	}
 }
+
+
+func TestEvaluationContextTransactionCleanupAdmissionSerializesWithCloseSeal(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.operationMu.Lock()
+	result := make(chan error, 1)
+	go func() {
+		result <- ctx.RetainHostArgumentTransactionCleanup(func() error { return nil })
+	}()
+
+	// Model Close winning the admission lock first. A transfer that was
+	// waiting to append must observe the sealed state after acquiring it.
+	ctx.closing = true
+	ctx.closingState.Store(true)
+	ctx.operationMu.Unlock()
+
+	if err := <-result; !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("late transaction cleanup transfer = %v, want ErrEvaluationContextClosed", err)
+	}
+	if len(ctx.pendingTransactionCleanup) != 0 {
+		t.Fatalf("pending transaction cleanup entries = %d, want 0", len(ctx.pendingTransactionCleanup))
+	}
+	if ctx.cleanupDependencies != nil && ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup dependency tokens = %d, want 0", ctx.cleanupDependencies.Pending())
+	}
+}
