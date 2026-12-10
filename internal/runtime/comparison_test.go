@@ -250,3 +250,54 @@ func TestLikeInvalidCharacterRangeUsesVBAError93(t *testing.T) {
 		t.Fatalf("invalid range error = %v, want VBA error 93", err)
 	}
 }
+
+
+func TestCompareValuesUsesExactUTF16Payload(t *testing.T) {
+	left := StringFromUTF16([]uint16{0xD800})
+	right := StringFromUTF16([]uint16{0xD801})
+	got, err := CompareValues(left, right, CompareNotEqual, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := got.Bool()
+	if err != nil || !value {
+		t.Fatalf("distinct surrogate strings compare not-equal = %v, %v; want true", value, err)
+	}
+}
+
+func TestCompareValuesTextModeUsesUnicodeSimpleFold(t *testing.T) {
+	tests := []struct {
+		name  string
+		left  Variant
+		right Variant
+	}{
+		{name: "ASCII case", left: String("Alpha"), right: String("alpha")},
+		{name: "Greek sigma", left: String("Σ"), right: String("ς")},
+		{name: "supplementary scalar", left: StringFromUTF16([]uint16{0xD83D, 0xDE00}), right: StringFromUTF16([]uint16{0xD83D, 0xDE00})},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := CompareValues(tc.left, tc.right, CompareEqual, CompareText)
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := got.Bool()
+			if err != nil || !value {
+				t.Fatalf("text comparison = %v, %v; want true", value, err)
+			}
+		})
+	}
+}
+
+func TestCompareValuesTextModeDoesNotMergeDifferentLoneSurrogates(t *testing.T) {
+	left := StringFromUTF16([]uint16{'x', 0xD800})
+	right := StringFromUTF16([]uint16{'x', 0xD801})
+	got, err := CompareValues(left, right, CompareEqual, CompareText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := got.Bool()
+	if err != nil || value {
+		t.Fatalf("different lone surrogates compare equal = %v, %v; want false", value, err)
+	}
+}
