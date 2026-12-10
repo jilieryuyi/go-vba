@@ -550,9 +550,21 @@ func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, locati
 	if err := t.claimStageShape(location.Identity, false); err != nil {
 		return err
 	}
-	return callPublicHostTransactionCallback("Stage", func() error {
-		return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()})
+	// Stage receives a callback-scoped snapshot with an independent native
+	// object lease. A semantic Variant.Clone would strip that lease. A Host
+	// retaining the value after this callback must acquire its own lease.
+	staged, cloneErr := runtime.CloneOwnedObjectReferences(value)
+	if cloneErr != nil {
+		return fmt.Errorf("clone Host scalar stage snapshot ownership: %w", cloneErr)
+	}
+	stageErr := callPublicHostTransactionCallback("Stage", func() error {
+		return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged})
 	})
+	if closeErr := closeHostStageSnapshot(staged); closeErr != nil {
+		t.retainPendingStageCleanup(staged)
+		return errors.Join(stageErr, fmt.Errorf("release Host scalar stage callback snapshot: %w", closeErr))
+	}
+	return stageErr
 }
 
 func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
