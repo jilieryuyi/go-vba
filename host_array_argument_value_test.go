@@ -129,3 +129,94 @@ func TestHostArrayArgumentMetadataValidateValueIsReadOnly(t *testing.T) {
 		t.Fatal("ValidateValue mutated the supplied metadata")
 	}
 }
+
+
+type publicSessionArrayReference struct {
+	value    govba.Value
+	metadata govba.HostArrayArgumentMetadata
+	reads    int
+	writes   int
+}
+
+func (r *publicSessionArrayReference) Read() (govba.Value, error) {
+	r.reads++
+	return r.value.Clone(), nil
+}
+
+func (r *publicSessionArrayReference) Write(value govba.Value) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func (r *publicSessionArrayReference) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) {
+	return r.metadata.Clone(), nil
+}
+
+var _ govba.HostArrayArgumentReference = (*publicSessionArrayReference)(nil)
+
+// This exercises the exported Session entry point, not just the internal
+// array evaluator: declaration metadata, array value, VBA mutation and
+// Host write-back must all describe the same allocated array.
+func TestExternalSessionByRefArrayMutationWritesBackValueAndMetadataShape(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: -1, Upper: 1}}
+	value, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatalf("create Host array: %v", err)
+	}
+	if err := value.SetArrayAt([]int64{-1}, govba.Long(4)); err != nil {
+		t.Fatalf("set first element: %v", err)
+	}
+	if err := value.SetArrayAt([]int64{0}, govba.Long(8)); err != nil {
+		t.Fatalf("set second element: %v", err)
+	}
+	if err := value.SetArrayAt([]int64{1}, govba.Long(12)); err != nil {
+		t.Fatalf("set third element: %v", err)
+	}
+	reference := &publicSessionArrayReference{
+		value: value,
+		metadata: govba.HostArrayArgumentMetadata{
+			ElementDefault: govba.Long(0),
+			Bounds: bounds,
+		},
+	}
+
+	session := govba.NewSession()
+	source := `Public Sub UpdateValues(ByRef values() As Long)
+    values(-1) = values(-1) + 10
+    values(0) = values(0) + 20
+    values(1) = values(1) + 30
+End Sub`
+	if err := session.RegisterModule("PublicArrayByRef", source); err != nil {
+		t.Fatalf("register array procedure: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"PublicArrayByRef", "UpdateValues",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("invoke public array ByRef procedure: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host Read/Write calls = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatalf("read written array bounds: %v", err)
+	}
+	if len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("written array bounds = %#v, want %#v", gotBounds, bounds)
+	}
+	for index, want := range map[int64]int64{-1: 14, 0: 28, 1: 42} {
+		got, err := reference.value.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatalf("read written element %d: %v", index, err)
+		}
+		if number, err := got.Int64(); err != nil || number != want {
+			t.Fatalf("written element %d = %d, err=%v; want %d", index, number, err, want)
+		}
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
