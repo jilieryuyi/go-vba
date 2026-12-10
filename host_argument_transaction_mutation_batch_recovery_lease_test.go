@@ -446,3 +446,61 @@ func TestFileMutationBatchRecoveryLeasePublishesCompleteMarkerAndReapsOrphanTemp
 	if err != nil { t.Fatal(err) }
 	if len(leftovers) != 0 { t.Fatalf("successful Acquire left temp files: %v", leftovers) }
 }
+
+
+// observedDoneContext exposes when Acquire has reached its cancellable wait
+// for the operation gate. It lets the test cancel after queueing rather than
+// merely passing an already-canceled context.
+type observedDoneContext struct {
+	context.Context
+	done chan struct{}
+	entered chan struct{}
+	once sync.Once
+}
+
+func (c *observedDoneContext) Done() <-chan struct{} {
+	c.once.Do(func() { close(c.entered) })
+	return c.done
+}
+
+func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWaiter(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-cancel-while-waiting")
+	owner, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := &observedDoneContext{
+		Context: context.Background(),
+		done: make(chan struct{}),
+		entered: make(chan struct{}),
+	}
+	result := make(chan error, 1)
+	go func() {
+		_, acquireErr := store.Acquire(ctx, request)
+		result <- acquireErr
+	}()
+
+	<-ctx.entered
+	close(ctx.done)
+	if err := <-result; !errors.Is(err, context.Canceled) {
+		t.Fatalf("queued Acquire error=%v; want context.Canceled", err)
+	}
+	if err := owner.Release(); err != nil {
+		t.Fatalf("release original owner: %v", err)
+	}
+
+	// A canceled waiter must drop its local gate reference and semaphore
+	// participation so a later caller can acquire and release normally.
+	next, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Acquire after canceled waiter: %v", err)
+	}
+	if err := next.Release(); err != nil {
+		t.Fatalf("Release after canceled waiter: %v", err)
+	}
+}
