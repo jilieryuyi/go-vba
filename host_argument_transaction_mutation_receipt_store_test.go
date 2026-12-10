@@ -349,3 +349,28 @@ func TestFileMutationReceiptStoreDurabilityCapabilities(t *testing.T) {
 		t.Fatalf("nil store capabilities=%+v; want zero capabilities", got)
 	}
 }
+
+
+func TestFileMutationReceiptStoreReportsRemovedDirectory(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-directory-removed-after-open")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Load(context.Background(), request, 1); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Load after directory removal error = %v, want wrapped os.ErrNotExist", err)
+	}
+	if err := store.Save(context.Background(), request, receipt); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Save after directory removal error = %v, want wrapped os.ErrNotExist", err)
+	}
+}
