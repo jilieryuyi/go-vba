@@ -20390,3 +20390,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Added `TestCleanupDependencyTransferFromConcurrentStaleHandoffsHasSingleWinner`: 64 goroutines race `TransferFrom` with one expected source owner; exactly one transfer may win, stale callbacks must receive `ErrCleanupDependencyOwnerMismatch`, and the token owner ledger plus registry invariants must remain valid. Test commit: `bee28643ce1ee236ab14954413fe072faeb53183`; devlog: `df7b841eeb77c0abeaf786a6cc622910e72c9c5f`. Actions run `48468888738` was queued at the time of recording; validation is pending.
+
+
+- Added `TestCleanupDependencyTransferFromRacesWithCompletionAtomically`: 64 synchronized races between token owner transfer and final completion. The test verifies the only valid linearizations, owner-ledger drainage, event ordering, and registry invariants. Test commit: `38ce007070000aa7c863f4430ae2e52ac4006d90`; devlog: `12e4c5354da2fad2648adf93cbe70bf043b187de`. Actions run `48469076410` reports both jobs failed but exposes no steps or logs; direct log retrieval returned `BlobNotFound`. No test pass is claimed; local Go/race validation remains outstanding.
