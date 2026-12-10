@@ -436,3 +436,59 @@ func TestMapExecutionErrorPreservesAutomationExceptionInfo(t *testing.T) {
 		})
 	}
 }
+
+
+// A cleanup HostError in a later errors.Join branch must not override the
+// primary VBA error. The full joined tree remains available for diagnostics.
+func TestMapExecutionErrorKeepsPrimaryVBAErrorAheadOfCleanupHostError(t *testing.T) {
+	cleanupCause := errors.New("cleanup close failed")
+	cleanupErr := runtime.NewHostError(
+		440,
+		"cleanup automation failure",
+		"Office.Document.Close",
+		"office-help.chm",
+		91,
+		cleanupCause,
+	)
+	joined := errors.Join(
+		fmt.Errorf("procedure dispatch: %w", ErrUnknownProcedure),
+		fmt.Errorf("deferred cleanup: %w", cleanupErr),
+	)
+
+	mapped := MapExecutionError(joined)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 35 || mapped.Description != "Sub or Function not defined" {
+		t.Fatalf("primary VBA error = (%d, %q), want (35, Sub or Function not defined)", mapped.Number, mapped.Description)
+	}
+	if !errors.Is(mapped, ErrUnknownProcedure) || !errors.Is(mapped, cleanupCause) {
+		t.Fatalf("mapped error chain lost primary or cleanup cause: %v", mapped)
+	}
+	var retainedHost *runtime.HostError
+	if !errors.As(mapped, &retainedHost) {
+		t.Fatal("mapped error chain lost cleanup HostError metadata")
+	}
+	if retainedHost.Number != 440 || retainedHost.Source != "Office.Document.Close" {
+		t.Fatalf("cleanup HostError changed in error chain: %#v", retainedHost)
+	}
+}
+
+// Wrapping the join in operation context must preserve the same primary-error
+// ordering; adapters commonly add fmt.Errorf context around joined failures.
+func TestMapExecutionErrorKeepsPrimaryErrorThroughWrappedJoin(t *testing.T) {
+	cleanupErr := runtime.NewHostError(440, "cleanup failed", "Office.Close", "", 0, errors.New("close"))
+	joined := fmt.Errorf("transaction failed: %w", errors.Join(ErrReturnWithoutGoSub, cleanupErr))
+
+	mapped := MapExecutionError(joined)
+	if mapped == nil {
+		t.Fatal("MapExecutionError returned nil")
+	}
+	if mapped.Number != 3 || mapped.Description != "Return without GoSub" {
+		t.Fatalf("mapped primary error = (%d, %q), want (3, Return without GoSub)", mapped.Number, mapped.Description)
+	}
+	var retainedHost *runtime.HostError
+	if !errors.As(mapped, &retainedHost) || retainedHost.Number != 440 {
+		t.Fatal("wrapped join lost secondary cleanup HostError")
+	}
+}
