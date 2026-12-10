@@ -400,6 +400,7 @@ Every implementation task should have an ID from the development plan. A change 
 - [Nested constructor rollback ownership](docs/DEVELOPMENT_STATUS.md) | Child cleanup retained after later Host adapter panic
 
 ## Latest development addenda
+- [Host commit rollback regression](docs/DEVLOG_2026-12-10_HOST_COMMIT_ROLLBACK.md) | Verify failed durable commits do not leak in-memory Host mutations or idempotency outcomes
 - [Receipt directory-sync failure recovery](docs/DEVLOG_2026-12-10_RECEIPT_DIRECTORY_SYNC_REOPEN.md) | Reopen a published receipt after sync failure and retry directory durability confirmation
 - [Host idempotency ledger reopen regression](docs/DEVLOG_2026-12-10_HOST_LEDGER_REOPEN.md) | Fresh Host-store/adapter reconstruction restores durable mutation outcome without replaying the side effect
 - [Host mutation failure-window regressions](docs/DEVLOG_2026-12-10_HOST_MUTATION_FAILURE_WINDOWS.md) | Lease revoked between Observe/Apply and Host-commit/receipt-publication recovery
