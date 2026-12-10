@@ -114,6 +114,33 @@ type hostArgumentTransactionMutationBatchRecoveryGate struct {
 	closeErr error
 }
 
+// validateHostArgumentTransactionMutationBatchRecoveryGateIdentity verifies that
+// the path still names the exact regular file held open by this process. It is
+// checked after the OS lock is acquired so a replacement during open/lock
+// cannot silently split cooperating processes across different file objects.
+// The directory must still be protected from untrusted concurrent writers:
+// pathname validation cannot eliminate a replacement immediately after check.
+func validateHostArgumentTransactionMutationBatchRecoveryGateIdentity(path string, file *os.File) error {
+	if file == nil {
+		return fmt.Errorf("govba: recovery gate file is required")
+	}
+	opened, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("govba: inspect opened recovery gate: %w", err)
+	}
+	if !opened.Mode().IsRegular() {
+		return fmt.Errorf("govba: opened recovery gate is not a regular file")
+	}
+	current, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("govba: inspect recovery gate path: %w", err)
+	}
+	if !current.Mode().IsRegular() || !os.SameFile(opened, current) {
+		return fmt.Errorf("govba: recovery gate path no longer identifies the opened file")
+	}
+	return nil
+}
+
 func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context, path string) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
 	if ctx == nil { return nil, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
 	if err := ctx.Err(); err != nil { return nil, err }
@@ -160,6 +187,11 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context
 			return nil, fmt.Errorf("govba: lock recovery lease gate: %w", lockErr)
 		}
 		if locked {
+			if identityErr := validateHostArgumentTransactionMutationBatchRecoveryGateIdentity(path, file); identityErr != nil {
+				_ = file.Close()
+				releaseLocal()
+				return nil, identityErr
+			}
 			return &hostArgumentTransactionMutationBatchRecoveryGate{path:path, file:file, entry:entry}, nil
 		}
 		select {
