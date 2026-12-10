@@ -50,3 +50,13 @@ Recent Actions attempts have returned failed jobs with `steps: null` and no down
 ## Scope boundary
 
 This work remains in the VBA runtime and host-neutral transaction adapter. It does not implement Excel/Word/PowerPoint document behavior. The user's existing Go Office kernel remains the future integration target behind an adapter.
+
+## Implementation update — 2026-12-10
+
+- [x] Adapter retains `PendingObjectReferenceCleanup` returned by failed recursive clones.
+- [x] Adapter Close retries clone rollback handles before callback-snapshot Variant cleanup and before Host transaction Close.
+- [x] Applied the shared cleanup path to scalar Read/Stage and array ReadArray/StageArray clone failures, not only StageArray.
+- [x] Added StageArray and ReadArray regressions with a later nested Retain failure and an injected rollback Release failure.
+- [ ] Execute focused tests and full validation on a runner with accessible logs.
+
+The latest Actions run failed for both Go 1.23 and Windows Automation jobs, but the job payload has `steps: null`, `logs_url: null`, and fetching logs returns `BlobNotFound`. No compile or test result can be inferred. The new tests and implementation are committed, but validation remains open.
