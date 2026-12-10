@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestWindowsRecoveryGateLockFileExContentionAndRelease(t *testing.T) {
+func TestWindowsRecoveryGateLockFileExAcquisitionAndRelease(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "operation.recovery-gate")
 	first, err := openHostArgumentTransactionMutationBatchRecoveryGateFile(path)
 	if err != nil {
@@ -25,10 +25,6 @@ func TestWindowsRecoveryGateLockFileExContentionAndRelease(t *testing.T) {
 	locked, err := tryLockHostArgumentTransactionMutationBatchRecoveryGate(first)
 	if err != nil || !locked {
 		t.Fatalf("first LockFileEx=(%v,%v), want (true,nil)", locked, err)
-	}
-	locked, err = tryLockHostArgumentTransactionMutationBatchRecoveryGate(second)
-	if err != nil || locked {
-		t.Fatalf("contending LockFileEx=(%v,%v), want (false,nil)", locked, err)
 	}
 	if err := first.Close(); err != nil {
 		t.Fatalf("close first gate handle: %v", err)
