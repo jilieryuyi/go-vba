@@ -78,3 +78,18 @@ Each case asserts that adapter reconciliation rejects the state with `ErrCleanup
 
 - Regression test commit: `07194bf`.
 - The test is committed but has not been executed locally. GitHub Actions runs in this repository continue to terminate before runner allocation; the job-log endpoint currently returns 404 because no runner log artifact exists.
+
+## Dependent Stage snapshot panic/retry ordering
+
+Added `TestDependentStageSnapshotReleasePanicPreservesDependencyAndRetries`.
+
+The regression constructs a real owned object-reference snapshot and a Clone Rollback → dependent Stage Snapshot cleanup edge. It verifies:
+
+1. The dependent Stage snapshot cannot be released while Clone Rollback remains pending.
+2. Once the prerequisite completes, a panic from the snapshot's native Release callback is recovered and the dependent cleanup obligation remains in its retry queue.
+3. The Token returns to its retryable owner after the panic.
+4. A later retry releases the lease exactly once, removes the queue entry, and discharges the final registry obligation.
+5. An additional close of the already released snapshot does not double-release the native lease.
+
+- Test commits: `8236748` and `7e23ed9` (the latter adds the required `errors` import).
+- The test has not been run locally; GitHub Actions runner allocation remains unavailable. No passing test result is claimed.
