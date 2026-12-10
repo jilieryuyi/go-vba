@@ -20323,3 +20323,12 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Code commits: `f2ca068f27ecae35b73f04e96ddf76b26e0648d6` (implementation), `367c66046ea9bcccd33d354e002df064e67acdf7` (regression test).
 - CI runs `48451964253` and `48452011798` again failed with `runner_id: 0`, empty runner name, zero steps, and ~2-second duration. No compile/test step ran; no test pass is claimed.
 - Local Go tests were not run. Next: inspect StageArray callback ownership/retention semantics and add failure-path coverage only after clarifying which side owns the callback value; continue monitoring for an actionable runner.
+
+
+## 2026-12-10 — Rejected Host Stage candidate cleanup remains retryable
+
+- Added `TestHostProcedureStageRetainsRejectedCandidateUntilReleaseRetry` in `internal/interpreter/host_procedure_transaction_alias_test.go`.
+- The regression injects two consecutive native Release failures for a candidate whose alias publication is rejected because a sibling alias is busy. It verifies the canonical staged object remains unchanged, the failed candidate lease stays owned by the stage, cleanup of the original snapshots succeeds independently, and the outstanding candidate lease is transferred to EvaluationContext cleanup and released exactly once on retry.
+- Test commits: `02337965f337bb5b77284697df91f781fe92a4a5` (test) and `a2fbc59ee79e591f5ac2bd675c95e5c3b16b5d93` (import correction).
+- Push workflow `48457412175` produced Go 1.23 and Windows Automation jobs that failed with `steps: null` and no logs. No runner steps executed; compilation and tests remain unverified. Do not report a pass.
+- Next: validate on an assigned runner, then add equivalent failure/retry coverage for successful candidate publication followed by cleanup, and object-bearing arrays/UDT values through the complete public Host ByRef path.
