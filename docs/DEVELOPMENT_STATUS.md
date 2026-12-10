@@ -21149,3 +21149,11 @@ Date: 2026-12-10
 - Corrected all failed-acquisition rollback call sites to pass the exact marker bytes expected by the ownership-checking cleanup helper.
 - Commits: `5c24257da6aaeb602f2dfca22146f4222aa59c10`, `fea5213d45044abc56c8934849bb140ea30de2ba`.
 - Limitation: path-based checks narrow replacement hazards but do not provide an OS-level directory-handle-relative unlink primitive; concurrent hostile directory replacement between the final identity check and unlink remains a platform-specific hardening target.
+
+
+## 2026-12-10 — Revalidate directory identity after lease publication
+
+- Writer lease acquisition now captures the root directory identity before creating the marker and rechecks the canonical root after marker file and directory synchronization. If the root was replaced during acquisition, it aborts rather than registering a lease against a different directory object.
+- A proposed path-only identity check immediately before staging payload publication was not retained: when a directory is renamed, the existing temp-file cleanup path may no longer address the moved temp file. Correct end-to-end protection requires directory-handle-relative temp creation, publication, and cleanup rather than adding a check that can leave an orphaned temp file.
+- Commits: `9d39861fc5f34ce362aefb384da569bbc7330146`; the temporary payload-path guard was reverted in `ce52561c9ed2f0c177f2f537f38395c58448f259`.
+- Remaining limitation: hostile concurrent directory replacement after lease acquisition requires an OS-specific directory-handle implementation; current portable path-based store does not claim to eliminate that race.
