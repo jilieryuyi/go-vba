@@ -577,3 +577,113 @@ func TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRel
 			ctx.closed, root.closeComplete.Load())
 	}
 }
+
+
+type childSharedCloneRollbackState struct {
+	context  *EvaluationContext
+	pending  *runtime.PendingObjectReferenceCleanup
+	attempts int
+}
+
+type childSharedCloneRollbackLease struct {
+	state *childSharedCloneRollbackState
+}
+
+func (lease *childSharedCloneRollbackLease) Close() error {
+	lease.state.attempts++
+	if lease.state.attempts == 2 {
+		// Re-enter the Context queue while its detached batch is active.
+		// The exact handle must be deduplicated and retain its original token.
+		lease.state.context.retainPendingCloneCleanup(lease.state.pending)
+		return errPartialCloneRelease
+	}
+	if lease.state.attempts == 1 {
+		return errPartialCloneRelease
+	}
+	return nil
+}
+
+type childSharedCloneRollbackObject struct {
+	state *childSharedCloneRollbackState
+}
+
+func (object *childSharedCloneRollbackObject) RetainObjectReferenceFor(*runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	return &childSharedCloneRollbackLease{state: object.state}, errPartialCloneForEnvironment
+}
+
+func TestChildEnvironmentSharedCloneRollbackHandleSurvivesContextRetryAndReentrantHandoff(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	parent := ctx.projectEnvironment()
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child Environment: %v", err)
+	}
+	state := &childSharedCloneRollbackState{context: ctx}
+	value := runtime.Array([]runtime.Variant{runtime.ObjectValue(&childSharedCloneRollbackObject{state: state})})
+	if err := child.Declare("nested", value, false); !errors.Is(err, errPartialCloneForEnvironment) ||
+		!errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("child Declare error = %v, want retain and rollback Release errors", err)
+	}
+	if len(child.pendingCloneCleanup) != 1 {
+		t.Fatalf("child pending clone handles = %d, want 1", len(child.pendingCloneCleanup))
+	}
+	state.pending = child.pendingCloneCleanup[0]
+	ctx.retainPendingCloneCleanup(state.pending)
+	if len(ctx.pendingCloneCleanup) != 1 || ctx.pendingCloneCleanup[0].cleanup != state.pending {
+		t.Fatal("Context did not retain the child's exact rollback handle")
+	}
+	contextToken := ctx.pendingCloneCleanup[0].token
+	if contextToken == nil || contextToken.Owner() != cleanupOwnerCloneRollback {
+		t.Fatalf("Context clone cleanup token = %#v, want %q", contextToken, cleanupOwnerCloneRollback)
+	}
+	contextTokenID := contextToken.ID()
+	childOwner := child.objectReferenceOwnerToken()
+	if handles, references := childOwner.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("child Owner Token registry = (%d, %d), want (1, 1)", handles, references)
+	}
+
+	ctx.modules["sharedclonechild"] = &moduleRuntime{
+		module:       &ast.Module{Name: "SharedCloneChild"},
+		variables:    child,
+		staticLocals: make(map[string]*Environment),
+	}
+	if err := ctx.Close(); !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("first Context Close = %v, want transient clone rollback failure", err)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("Release attempts after first Context Close = %d, want 2", state.attempts)
+	}
+	if len(ctx.pendingCloneCleanup) != 1 || ctx.pendingCloneCleanup[0].cleanup != state.pending {
+		t.Fatal("reentrant callback duplicated, lost, or replaced the shared cleanup handle")
+	}
+	if ctx.pendingCloneCleanup[0].token != contextToken || contextToken.ID() != contextTokenID ||
+		contextToken.Owner() != cleanupOwnerCloneRollback {
+		t.Fatal("reentrant callback changed Context cleanup token identity or owner")
+	}
+	if child.closeComplete.Load() || parent.closeComplete.Load() || ctx.closed {
+		t.Fatal("child/parent/context teardown advanced while shared clone rollback remained pending")
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback); got != 1 {
+		t.Fatalf("Context clone rollback dependency count = %d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Context Close should retry rollback then close child and parent: %v", err)
+	}
+	if state.attempts != 3 {
+		t.Fatalf("final Host Release attempts = %d, want 3 (initial, failed retry, successful retry)", state.attempts)
+	}
+	if len(ctx.pendingCloneCleanup) != 0 || len(child.pendingCloneCleanup) != 0 {
+		t.Fatalf("final queues: Context=%d child=%d, want 0/0", len(ctx.pendingCloneCleanup), len(child.pendingCloneCleanup))
+	}
+	if handles, references := childOwner.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("child Owner Token registry after teardown = (%d, %d), want (0, 0)", handles, references)
+	}
+	if !child.closeComplete.Load() || !parent.closeComplete.Load() || !ctx.closed {
+		t.Fatalf("final lifecycle: child=%v parent=%v context=%v, want true/true/true",
+			child.closeComplete.Load(), parent.closeComplete.Load(), ctx.closed)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback); got != 0 {
+		t.Fatalf("Context clone rollback dependencies after completion = %d, want 0", got)
+	}
+}
