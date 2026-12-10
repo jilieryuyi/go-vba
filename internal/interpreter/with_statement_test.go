@@ -670,3 +670,64 @@ func TestWithReceiverMemberFailureDoesNotEnterScope(t *testing.T) {
 		t.Fatalf("failed receiver lookup leaked With scope: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+func TestWithIndexedArrayElementReceiverMutatesReferencedObject(t *testing.T) {
+	target := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(11)}}
+	targets, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 1, Upper: 2}}, runtime.Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := targets.SetArrayAt([]int64{2}, runtime.ObjectValue(target)); err != nil {
+		t.Fatal(err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("targets", targets); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"With targets(2)\n" +
+			"  .Value = .Value + 5\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute With over indexed object array element: %v", err)
+	}
+	value, err := target.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 16 {
+		t.Fatalf("targets(2).Value = %v, %v; want 16", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
+
+func TestWithNestedMemberReceiverUsesLeafObject(t *testing.T) {
+	leaf := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(6)}}
+	parent := &withTestObject{values: map[string]runtime.Variant{"child": runtime.ObjectValue(leaf)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("parent", runtime.ObjectValue(parent)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"With parent.Child\n" +
+			"  .Value = .Value * 2\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute With over nested member receiver: %v", err)
+	}
+	value, err := leaf.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 12 {
+		t.Fatalf("parent.Child.Value = %v, %v; want 12", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
