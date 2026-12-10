@@ -1376,6 +1376,12 @@ func CloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerTok
 }
 
 func cloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerToken) (cloned Variant, resultErr error) {
+	if owner != nil && variantContainsObjectReference(value) {
+		if err := owner.beginClone(); err != nil {
+			return Variant{}, err
+		}
+		defer owner.endClone()
+	}
 	tx := &objectReferenceTransaction{}
 	completed := false
 	defer func() {
@@ -1564,6 +1570,27 @@ func cloneOwnedObjectReferences(value Variant, tx *objectReferenceTransaction, o
 	default:
 		return value.Clone(), nil
 	}
+}
+
+func variantContainsObjectReference(value Variant) bool {
+	switch value.Kind() {
+	case ObjectKind:
+		return true
+	case ArrayKind:
+		for _, element := range value.array {
+			if variantContainsObjectReference(element) {
+				return true
+			}
+		}
+		return value.arrayDefault != nil && variantContainsObjectReference(*value.arrayDefault)
+	case UserDefinedKind:
+		for _, field := range value.fields {
+			if variantContainsObjectReference(field) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func variantHasOwnedObjectReferences(value Variant) bool {
