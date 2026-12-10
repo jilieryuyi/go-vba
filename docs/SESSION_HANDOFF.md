@@ -5248,3 +5248,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Runtime contract audit confirmed the interface comments already require Commit to be terminal, forbid implicit Rollback after Commit invocation, require unknown-outcome errors when publication may have happened, and require a failed Close handle to remain valid for retry. No contract change was necessary in this batch.
 - Code commit: `0d85055`. CI and local Go validation have not yet produced actionable results; no test pass is claimed.
 - Next: extend real-Class ownership coverage to nested Array/UDT values through the Host transaction adapter, then validate the full package and race suite when a functioning runner is available.
+
+## 2026-12-10 — Host transaction ownership for nested Array/UDT Class graphs
+
+- Added `TestHostTransactionRollbackReleasesNestedArrayUDTClassOwnership`: two real interpreter Class instances are placed in a UDT, with one leaf nested through multiple Array levels. Host transaction Stage retains the complete graph; after caller references are released, both instances remain alive until Rollback and Close release the staged graph.
+- Added `TestHostTransactionCommitRetainsNestedArrayUDTClassOwnership`: the same nested shape is staged and committed to persistent Host storage. Transaction Close must not dispose either Class while Host storage owns the committed graph; releasing Host storage then disposes both.
+- These are adapter-boundary integration regressions, complementing existing runtime-only nested Array/UDT clone rollback tests. The interpreter Host ownership suite now contains fifteen tests.
+- Code commit: `0fc6a2a`. Workflow `48446890794` completed Failed; job logs/steps still need inspection and no local test pass is claimed.
+- Next: add failure-injection coverage for partial recursive retention and cleanup retry through the Host transaction fixture, then verify array metadata/array transaction paths preserve the same ownership invariants.
