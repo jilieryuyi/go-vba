@@ -15,6 +15,8 @@ A substituted gate path could therefore redirect the lock to an unrelated file, 
 - Other platforms compare the pre-open `Lstat` identity with the opened descriptor and reject non-regular entries.
 - The lock algorithm, per-process semaphore, cross-process advisory lock, cancellation polling, and descriptor lifetime remain unchanged.
 
+- Portable first-time gate creation now uses `O_EXCL`; if another entry wins the path race, the opener retries inspection rather than following it.
+
 ## Regression tests
 
 - Linux rejects a symlink gate and does not modify its target.
@@ -28,6 +30,7 @@ A substituted gate path could therefore redirect the lock to an unrelated file, 
 - `1c266c2` — portable gate opener.
 - `fe137e4` — Linux symlink/FIFO tests.
 - `4d2735a` — portable symlink test.
+- `8a91972` — make portable first-time gate creation exclusive.
 
 ## Validation
 
