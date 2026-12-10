@@ -56,3 +56,51 @@ func TestVariantCleanupStateRestoresDetachedBatchAfterReleasePanic(t *testing.T)
 		t.Fatalf("Release attempts after completed retry = %d, want 2", cloned.attempts)
 	}
 }
+
+
+func TestObjectReferenceCloseStateRestoresRetryAfterPanicNil(t *testing.T) {
+	state := &objectReferenceCloseState{}
+	calls := 0
+	didPanic := false
+	func() {
+		completed := false
+		defer func() {
+			if !completed {
+				didPanic = true
+				_ = recover()
+			}
+		}()
+		_ = state.close(func() error {
+			calls++
+			if calls == 1 {
+				panic(nil)
+			}
+			return nil
+		})
+		completed = true
+	}()
+	if !didPanic {
+		t.Fatal("object reference close did not propagate panic(nil)")
+	}
+	state.mu.Lock()
+	closing, closed := state.closing, state.closed
+	state.mu.Unlock()
+	if closing || closed {
+		t.Fatalf("close state after panic(nil) = (closing %t, closed %t), want (false, false)", closing, closed)
+	}
+	if err := state.close(func() error {
+		calls++
+		return nil
+	}); err != nil {
+		t.Fatalf("close retry: %v", err)
+	}
+	state.mu.Lock()
+	closing, closed = state.closing, state.closed
+	state.mu.Unlock()
+	if closing || !closed {
+		t.Fatalf("close state after retry = (closing %t, closed %t), want (false, true)", closing, closed)
+	}
+	if calls != 2 {
+		t.Fatalf("release callback calls = %d, want 2", calls)
+	}
+}
