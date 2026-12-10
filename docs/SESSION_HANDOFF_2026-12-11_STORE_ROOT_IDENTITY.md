@@ -10,7 +10,7 @@ Continue hardening durable Host argument transaction storage while preserving th
 - Receipt, recovery-lease, mutation-batch manifest, and commit-evidence stores now capture root os.FileInfo at open time.
 - All four stores expose VerifyRootIdentity().
 - Root identity checks use os.Stat and os.SameFile. Missing root returns ErrHostArgumentTransactionStoreRootUnavailable; changed or non-directory root returns ErrHostArgumentTransactionStoreRootReplaced.
-- Primary entry points preflight root identity: receipt journalPrefix, recovery lease Acquire, manifest path, and commit-evidence path.
+- Primary entry points preflight root identity: receipt journalPrefix, recovery lease Acquire and CurrentFencingEpoch, manifest path, and commit-evidence path.
 - Regression tests cover replacement of each store root and a missing receipt root.
 
 ## Security boundary

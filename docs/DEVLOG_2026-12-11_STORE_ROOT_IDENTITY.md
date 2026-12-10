@@ -6,7 +6,7 @@ Date: 2026-12-11
 - Captured the directory identity with os.Stat when opening the receipt, recovery-lease, mutation-batch manifest, and commit-evidence file stores.
 - Added shared root verification using os.Stat and os.SameFile.
 - Added exported VerifyRootIdentity methods on all four file-backed stores.
-- Added fail-closed preflight checks to receipt journal-prefix resolution, recovery-lease acquisition, manifest path resolution, and commit-evidence path resolution.
+- Added fail-closed preflight checks to receipt journal-prefix resolution, recovery-lease acquisition and fencing-epoch reads, manifest path resolution, and commit-evidence path resolution.
 - Added regression tests for directory replacement across all four stores and for a missing receipt root.
 
 ## Semantics and limitations

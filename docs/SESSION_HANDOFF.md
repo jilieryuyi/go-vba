@@ -6391,3 +6391,10 @@ No local Go execution was available. Formatting, compilation, unit tests, race t
 2. Inspect current CI workflow and run results.
 3. Consider a directory-handle abstraction if the security model requires resistance to concurrent path replacement.
 4. Keep capability snapshots no-I/O and separate from filesystem-backed health checks.
+
+
+## PR and latest validation snapshot
+- Pull request: https://github.com/jilieryuyi/go-vba/pull/9 (open; not merged).
+- Latest branch commit at handoff: c35e8609c325a0103217422fca5d7bc2e74cb382.
+- No workflow runs or commit check-runs were returned for the PR head at the time of inspection. Do not claim CI passed.
+- The CI workflow is configured for pull_request and runs gofmt, unit tests, race tests (Linux), and vet, with Windows unit tests and vet.
