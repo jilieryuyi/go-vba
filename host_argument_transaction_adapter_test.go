@@ -1284,3 +1284,40 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault(t *t
 	if owner.releases != 1 { t.Fatalf("metadata default releases = %d, want 1 after callback", owner.releases) }
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
 }
+
+type retainingNativeStageTransaction struct {
+	*bridgeTestTransaction
+	staged runtime.Variant
+	owner *bridgeNativeReferenceOwner
+	retainsDuringCallback int
+}
+
+func (transaction *retainingNativeStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, _ HostArrayArgumentMetadata) error {
+	transaction.retainsDuringCallback = transaction.owner.retains
+	staged, err := runtime.CloneOwnedObjectReferences(value.inner)
+	if err != nil { return err }
+	transaction.staged = staged
+	return nil
+}
+
+func (transaction *retainingNativeStageTransaction) Close() error {
+	return runtime.CloseOwnedObjectReferences(transaction.staged)
+}
+
+func TestPublicHostTransactionAdapterHostMayRetainStageArrayWithIndependentLease(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &bridgeNativeReferenceOwner{}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil { t.Fatal(err) }
+	underlying := &retainingNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Nothing(), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+	if err := adapter.StageArray(context.Background(), location, source, metadata); err != nil { t.Fatalf("StageArray: %v", err) }
+	if underlying.retainsDuringCallback != 3 { t.Fatalf("retains during callback = %d, want source, callback and transaction leases (3)", underlying.retainsDuringCallback) }
+	if owner.releases != 1 { t.Fatalf("releases after callback = %d, want callback lease released once", owner.releases) }
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
+	if owner.releases != 2 { t.Fatalf("releases after source close = %d, want transaction lease still active", owner.releases) }
+	if err := adapter.Close(); err != nil { t.Fatalf("close transaction: %v", err) }
+	if owner.releases != 3 { t.Fatalf("final releases = %d, want transaction-owned lease released", owner.releases) }
+}
