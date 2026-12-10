@@ -8102,3 +8102,6 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add Linux tests for directory rename/replacement during snapshot read/publication and snapshot symlink rejection.
 - [ ] Convert append, incomplete-tail repair, truncate, and snapshot/temp cleanup to directory-relative operations.
 - [ ] Add initialized Linux/Windows CI validation, race tests, and crash-boundary tests for directory replacement.
+
+
+- [ ] Pin writer-lease marker creation and release to the retained WAL directory so a directory rename cannot split lease coordination from the journal inode.
