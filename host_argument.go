@@ -611,7 +611,14 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	if defaultCloneErr != nil {
 		t.retainPendingCloneCleanup(defaultCloneErr)
 		if cleanupErr := closeHostStageSnapshot(owned); cleanupErr != nil {
-			t.retainPendingStageCleanup(owned)
+			var pending *runtime.PendingObjectReferenceCleanup
+			if errors.As(defaultCloneErr, &pending) && pending != nil {
+				// Metadata default cloning follows the array snapshot clone;
+				// rollback must complete before releasing the earlier snapshot.
+				t.retainPendingDependentStageCleanup(owned)
+			} else {
+				t.retainPendingStageCleanup(owned)
+			}
 			return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(
 				fmt.Errorf("clone Host array metadata default ownership: %w", defaultCloneErr),
 				fmt.Errorf("cleanup Host array snapshot after metadata clone failure: %w", cleanupErr),
@@ -785,7 +792,10 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	cloneCleanupErr := t.retryPendingCloneCleanup()
 	stageCleanupErr := t.retryPendingStageCleanup()
 	var dependentStageCleanupErr error
-	if cloneCleanupErr == nil {
+	t.mu.Lock()
+	cloneQueueEmpty := len(t.pendingCloneCleanup) == 0
+	t.mu.Unlock()
+	if cloneCleanupErr == nil && cloneQueueEmpty {
 		dependentStageCleanupErr = t.retryPendingDependentStageCleanup()
 	}
 	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr, dependentStageCleanupErr); cleanupErr != nil {
