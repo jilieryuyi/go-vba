@@ -348,3 +348,68 @@ func TestEnvironmentCloseWaitsForOwnerTokenRetainInFlight(t *testing.T) {
 		t.Fatalf("Host lease Close calls = %d, want 2", state.closes)
 	}
 }
+
+
+var errEnvironmentOwnerRetainAfterLease = errors.New("injected owner-aware retain failure after lease acquisition")
+
+type environmentOwnerRollbackObject struct {
+	state *environmentOwnerLeaseState
+}
+
+func (o *environmentOwnerRollbackObject) RetainObjectReferenceFor(owner *runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	if owner == nil {
+		return nil, runtime.ErrObjectReferenceOwnerClosed
+	}
+	o.state.retains++
+	o.state.retainedOwner = owner
+	return &environmentOwnerLease{state: o.state}, errEnvironmentOwnerRetainAfterLease
+}
+
+func TestEnvironmentCloseRetriesOwnerRegisteredRollbackAndPrunesRegistry(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentOwnerLeaseState{fail: true}
+	token := env.objectReferenceOwnerToken()
+
+	_, cloneErr := runtime.CloneOwnedObjectReferencesFor(
+		runtime.ObjectValue(&environmentOwnerRollbackObject{state: state}),
+		token,
+	)
+	if !errors.Is(cloneErr, errEnvironmentOwnerRetainAfterLease) ||
+		!errors.Is(cloneErr, errEnvironmentOwnerLeaseRelease) {
+		t.Fatalf("owner-aware clone error = %v, want retain and rollback Release errors", cloneErr)
+	}
+	if state.retainedOwner != token {
+		t.Fatalf("RetainObjectReferenceFor owner = %p, want Environment token %p", state.retainedOwner, token)
+	}
+	if handles, refs := token.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("token pending registry after rollback = (%d,%d), want (1,1)", handles, refs)
+	}
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("Environment cleanup queue before handoff = %d, want 0", got)
+	}
+
+	// Transfer the exact rollback handle to Environment's ordered queue. Close
+	// owns the retry; the token registry is only a parallel diagnostic index.
+	env.retainPendingCloneCleanup(cloneErr)
+	if got := env.pendingCloneCleanupCount(); got != 1 {
+		t.Fatalf("Environment cleanup queue after handoff = %d, want 1", got)
+	}
+	done := token.Done()
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close: %v", err)
+	}
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("Environment cleanup queue after Close = %d, want 0", got)
+	}
+	if handles, refs := token.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("token registry after Environment Close = (%d,%d), want (0,0)", handles, refs)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("owner token Done remained open after Environment discharged rollback cleanup")
+	}
+	if state.retains != 1 || state.closes != 2 {
+		t.Fatalf("Host retain/release calls = %d/%d, want 1/2", state.retains, state.closes)
+	}
+}
