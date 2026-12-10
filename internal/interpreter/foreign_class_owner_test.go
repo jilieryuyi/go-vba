@@ -261,3 +261,45 @@ func TestContextManagedModuleAndStaticEnvironmentsCarryOwnerIdentity(t *testing.
 		t.Fatalf("close context: %v", err)
 	}
 }
+
+type foreignOwnerBlockingLease struct {
+	started chan struct{}
+	release chan struct{}
+	calls   int
+}
+
+func (l *foreignOwnerBlockingLease) Close() error {
+	l.calls++
+	close(l.started)
+	<-l.release
+	return nil
+}
+
+func TestForeignClassOwnerLeaseSerializesConcurrentRelease(t *testing.T) {
+	context := &EvaluationContext{}
+	owner := runtime.NewObjectReferenceOwnerToken()
+	underlying := &foreignOwnerBlockingLease{
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	context.addForeignClassOwner(owner)
+	lease := &foreignClassOwnerLease{context: context, owner: owner, lease: underlying}
+
+	firstResult := make(chan error, 1)
+	go func() { firstResult <- lease.Close() }()
+	<-underlying.started
+
+	if err := lease.Close(); !errors.Is(err, ErrClassInstanceReleaseInProgress) {
+		t.Fatalf("concurrent Close = %v, want release-in-progress", err)
+	}
+	close(underlying.release)
+	if err := <-firstResult; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if underlying.calls != 1 {
+		t.Fatalf("underlying Release called %d times, want 1", underlying.calls)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("concurrent release left foreign pin: owners=%d references=%d", owners, references)
+	}
+}
