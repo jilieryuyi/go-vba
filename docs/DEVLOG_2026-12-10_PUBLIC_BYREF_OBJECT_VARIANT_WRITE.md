@@ -25,3 +25,6 @@ Committed but not executed. Current CI failures do not provide actionable job st
 ## Next
 
 Add a public Session ByRef end-to-end test with object-bearing Variant write-back, then inject Stage and Commit failures and assert transaction outcome, compensation, and reference lifetime.
+
+
+- Follow-up correction: the test inspects both nested object paths from the outer UDT value (the helper traverses the `Nested` field itself), avoiding an incorrect extra level of traversal. Commit: `d2ac63a`.
