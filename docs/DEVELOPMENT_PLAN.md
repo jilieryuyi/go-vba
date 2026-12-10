@@ -8261,3 +8261,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add a Resume Next integration test that faults inside a Property Get-backed With, resumes into the remaining leading-dot statement, and verifies the receiver owner remains tracked until Context.Close.
 - [ ] Run the focused tests and full interpreter suite; CI job logs are currently unavailable, so no passing result is claimed.
 - [ ] Refine the conservative lifetime so the continuation owner can be released immediately when recovery is consumed or abandoned, rather than at context teardown.
+
+
+## 2026-12-11 — Abandoned Resume continuation cleanup coverage
+
+- [x] Add an integration test for a Property Get-backed With whose nested error continuation is abandoned by an error handler jump rather than consumed by Resume.
+- [x] Verify the skipped continuation tail does not execute, the original receiver remains owned while continuation snapshots may still exist, and Context.Close balances all Host leases.
+- [ ] Replace context-teardown retention with a reference-counted continuation owner only after all continuation clone/transfer/drop paths have explicit ownership semantics.
+- [ ] Execute focused With/Resume tests and the full suite; no passing test result is claimed yet.
