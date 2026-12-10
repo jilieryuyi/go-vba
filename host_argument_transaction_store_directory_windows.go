@@ -21,8 +21,13 @@ const (
 	transactionStoreStatusAccessDenied = 0xC0000022
 	transactionStoreStatusNotSupported = 0xC00000BB
 	
+	transactionStoreFileListDirectory = 0x0001
+	transactionStoreFileAddFile        = 0x0002
 	transactionStoreFileReadData       = 0x0001
 	transactionStoreFileReadAttributes = 0x0080
+	transactionStoreFileWriteData      = 0x0002
+	transactionStoreFileWriteAttributes = 0x0100
+	transactionStoreDelete             = 0x00010000
 	transactionStoreSynchronize        = 0x00100000
 	transactionStoreShareRead          = 0x00000001
 	transactionStoreShareWrite         = 0x00000002
@@ -109,7 +114,7 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 	name, err := syscall.UTF16PtrFromString(root)
 	if err != nil { return nil, err }
 	h, err := syscall.CreateFile(name,
-		transactionStoreFileReadAttributes|transactionStoreSynchronize|1|2,
+		transactionStoreFileReadAttributes|transactionStoreSynchronize|transactionStoreFileListDirectory|transactionStoreFileAddFile,
 		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
 		nil, transactionStoreOpenExisting,
 		transactionStoreBackupSemantics|transactionStoreOpenReparsePoint, 0)
@@ -195,7 +200,7 @@ func createHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.F
 	var iosb transactionStoreIOStatusBlock
 	status, _, _ := transactionStoreNtCreateFile.Call(
 		uintptr(unsafe.Pointer(&handle)),
-		0x00110182, // DELETE | FILE_WRITE_DATA | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | SYNCHRONIZE
+		transactionStoreDelete|transactionStoreFileWriteData|transactionStoreFileReadAttributes|transactionStoreFileWriteAttributes|transactionStoreSynchronize,
 		uintptr(unsafe.Pointer(&oa)), uintptr(unsafe.Pointer(&iosb)), 0,
 		transactionStoreFileAttributeNormal,
 		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
