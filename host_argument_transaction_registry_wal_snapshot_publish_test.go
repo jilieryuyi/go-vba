@@ -51,7 +51,7 @@ func TestWriteAtomicWALSnapshotFailureBoundaries(t *testing.T) {
 			} else if string(got) != string(old) {
 				t.Fatalf("snapshot before successful rename = %q, want old snapshot", got)
 			}
-			temps, globErr := filepath.Glob(filepath.Join(dir, ".wal-snapshot-*.tmp"))
+			temps, globErr := filepath.Glob(filepath.Join(dir, ".registry.wal.snapshot-*.tmp"))
 			if globErr != nil {
 				t.Fatal(globErr)
 			}
