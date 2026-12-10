@@ -6132,3 +6132,13 @@ Date: 2026-12-11
 - Commit: `a1313d6`.
 - Validation remains pending; no test or race pass is claimed.
 - Next: exercise persistence-image rollback/replacement and reconcile the limits of file-local monotonic counters with the WAL/receipt durability model. A restored old nonzero snapshot cannot be detected by this counter alone; any stronger guarantee needs an independent monotonic authority or authenticated external checkpoint.
+
+# Recovery epoch ambiguous directory-sync failure
+
+Date: 2026-12-11
+
+- Added `host_argument_transaction_mutation_batch_recovery_epoch_sync_failure_test.go` (commit `9843aac`).
+- Injects failure on the directory sync immediately after epoch counter Rename. Acquire must fail without publishing a lease marker; the retry must allocate epoch 2 rather than reuse the possibly-visible epoch 1.
+- Detailed record: `docs/DEVLOG_2026-12-11_RECOVERY_EPOCH_SYNC_FAILURE.md`.
+- Validation remains pending; no Go test/race/vet/Windows pass is claimed.
+- This covers ambiguous local durability errors, not restoration of an older nonzero snapshot. Strong rollback detection still needs an independent monotonic authority or authenticated external checkpoint.
