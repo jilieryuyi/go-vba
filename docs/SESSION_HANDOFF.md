@@ -1,3 +1,15 @@
+# Fenced receipt journal reopen integration
+
+Date: 2026-12-11
+
+- Added `TestFileRecoveryLeaseFencedReceiptJournalSurvivesReopen` to `host_argument_transaction_mutation_batch_recovery_receipt_publication_test.go`.
+- The test combines the concrete file-backed recovery lease store, the epoch-guarded receipt adapter, and the append-only file receipt journal. It persists Applying → Applied, reopens a fresh journal handle, and verifies the terminal receipt and fencing epoch.
+- Code commit: `b1289ccae2f965faa0479b8c3872475a1b1d9cc0`.
+- Devlog: `docs/DEVLOG_2026-12-11_FENCED_RECEIPT_JOURNAL_REOPEN.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_FENCED_RECEIPT_JOURNAL_REOPEN.md`.
+- Validation is pending. No compile, test, race, vet, or platform pass is claimed.
+- Next: inject a receipt-journal directory-sync failure after successful no-replace publication; reopen and validate the frame; retry the same fenced Save; assert no duplicate version is appended and directory durability is retried.
+
 # Mutation receipt epoch guard coverage
 
 Date: 2026-12-10
