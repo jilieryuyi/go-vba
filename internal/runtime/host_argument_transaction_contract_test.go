@@ -772,7 +772,7 @@ func TestHostTransactionContractRejectsMixedScalarAndArrayStaging(t *testing.T) 
 		t.Fatalf("initial scalar Stage: %v", err)
 	}
 	arrayValue := Array([]Variant{Long(1)})
-	metadata := ArrayArgumentMetadata{}
+	metadata := ArrayArgumentMetadata{Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}
 	if err := tx.StageArray(context.Background(), location, arrayValue, metadata); err == nil {
 		t.Fatal("StageArray succeeded after scalar Stage; mixed storage shapes must be rejected")
 	}
@@ -792,7 +792,7 @@ func TestHostTransactionContractRejectsMixedArrayAndScalarStaging(t *testing.T) 
 	}
 	location := HostArgumentTransactionLocation{Identity: "A"}
 	arrayValue := Array([]Variant{Long(1)})
-	metadata := ArrayArgumentMetadata{}
+	metadata := ArrayArgumentMetadata{Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}
 	if err := tx.StageArray(context.Background(), location, arrayValue, metadata); err != nil {
 		t.Fatalf("initial StageArray: %v", err)
 	}
