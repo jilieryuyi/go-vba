@@ -1,3 +1,12 @@
+## 2026-12-10 — Roll back Host ByRef staged value on alias publication failure
+
+- Extracted the per-location staged state into `hostProcedureStage`, with a mutex serializing reads and writes forwarded through aliases.
+- Added `assignAndPublish`: it snapshots the previous staged Variant, tentatively assigns the next value, and invokes atomic alias snapshot publication. If any sibling cannot be admitted, it restores the previous staged value before returning the error. This prevents later non-transactional write-back or transaction staging from committing a value that was not published consistently to VBA aliases.
+- `cell.readValue` now reads through `stage.snapshot`; write callbacks use `stage.assignAndPublish`. Post-invocation transactional staging, adapter write-back, and returned updated arguments also read snapshots under the stage mutex.
+- Added `TestHostProcedureStageRestoresValueWhenAliasPublicationFails`, covering a busy sibling, unchanged stage/sibling values on failure, and successful retry after the lock is released.
+- Commits: `82a5b46` (extract stage and route callbacks), `b3709dc` (rollback-safe synchronized stage), `c1cbd75` (regression test), `83c57c4` (clarify ownership comment), `39ef95f` (locked snapshots at write-back).
+- Actions: runs 48440394972, 48440454179, 48440497714, and 48440660195 failed; their Go 1.23 jobs returned `steps: null` and no logs. No local Go tests, race detector, or vet run is available; do not claim success.
+- Next: review Variant/object-reference ownership when replacing `hostProcedureStage.value` and restoring the prior Variant. The mutex protects data races, but staged Variant clones and discarded tentative values may require explicit ownership/cleanup handling for object-bearing Variants. Add Host ByRef tests using Class references, arrays of objects, and UDTs before treating this path as lifecycle-complete.
 ## 2026-12-10 — Atomic Host ByRef alias snapshot publication
 
 - Further audit found that publishing sibling aliases one at a time could partially mutate a staged alias group: an early sibling might receive the new value before a later busy sibling returned `ErrVariableBusy`.
