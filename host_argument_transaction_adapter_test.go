@@ -1409,3 +1409,49 @@ func TestPublicHostTransactionAdapterDoesNotCloseHostWhileSnapshotCleanupFails(t
 	if transaction.closeCalls != 1 { t.Fatalf("underlying Close calls after successful retry = %d, want 1", transaction.closeCalls) }
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
 }
+
+type panicOnceBridgeNativeOwner struct {
+	retainCalls int
+	releaseCalls int
+	panicsRemaining int
+}
+
+type panicOnceBridgeNativeLease struct {
+	owner *panicOnceBridgeNativeOwner
+	closed bool
+}
+
+func (owner *panicOnceBridgeNativeOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	owner.retainCalls++
+	return &panicOnceBridgeNativeLease{owner: owner}, nil
+}
+
+func (lease *panicOnceBridgeNativeLease) Close() error {
+	if lease.closed { return nil }
+	lease.owner.releaseCalls++
+	if lease.owner.panicsRemaining > 0 {
+		lease.owner.panicsRemaining--
+		panic(errors.New("injected native Release panic"))
+	}
+	lease.closed = true
+	return nil
+}
+
+func TestPublicHostTransactionAdapterRetriesStageSnapshotAfterReleasePanic(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &panicOnceBridgeNativeOwner{panicsRemaining: 1}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil { t.Fatal(err) }
+	transaction := &noOpNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: transaction}
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Nothing(), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+	if err := adapter.StageArray(context.Background(), location, source, metadata); err == nil { t.Fatal("StageArray returned nil after native Release panic") }
+	if owner.retainCalls != 2 { t.Fatalf("Retain calls = %d, want 2", owner.retainCalls) }
+	if owner.releaseCalls != 1 { t.Fatalf("Release calls after StageArray = %d, want 1", owner.releaseCalls) }
+	if len(adapter.pendingStageCleanup) != 1 { t.Fatalf("pending cleanup count = %d, want 1", len(adapter.pendingStageCleanup)) }
+	if err := adapter.Close(); err != nil { t.Fatalf("Close retry after Release panic: %v", err) }
+	if owner.releaseCalls != 2 { t.Fatalf("Release calls after Close retry = %d, want 2", owner.releaseCalls) }
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
+	if owner.releaseCalls != 3 { t.Fatalf("final Release calls = %d, want 3", owner.releaseCalls) }
+}
