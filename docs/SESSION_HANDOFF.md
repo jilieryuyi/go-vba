@@ -7076,3 +7076,12 @@ Date: 2026-12-11
 
 - Added `TestValidateCleanupAcceptsQueuedRetainedCloneHandle` to guard against false positives for the valid queue-plus-retained-marker state. The diagnostic struct was gofmt-aligned after adding the new field.
 - Follow-up commits: `f88e13ea86e9e419590e1985ebe7e63a193fd6ba` (formatting) and `86e43d2f5ac422213ca9830fc89ea66c019c2c03` (valid-state regression test).
+
+ 
+## Enumerator / Host lease reverse acquisition-order regression — 2026-12-11
+
+- Audited the two dependency-linking paths: when a Host lease is retained after an Enumerator, `retainPendingHostLeaseCleanup` must add the Enumerator-before-lease edge; when the lease is retained first, `linkEnumeratorAndHostLeaseDependencies` adds the same edge as the Enumerator arrives.
+- Added `TestContextCloseLinksEnumeratorAndLaterHostLease` to exercise the previously uncovered Enumerator-first order. It verifies the dependency edge, failed Enumerator close retaining the backing lease, successful retry order, and empty/valid registry after completion.
+- Existing `TestContextCloseRetriesEnumeratorBeforeReleasingDependentHostLease` continues to cover lease-first acquisition. Both paths now have direct regression coverage.
+- Test commit: `e7a701c02f42df482c4b7640a8146f43dcf77f8c`.
+- Validation: source was pushed and retrieved from GitHub. Full Go tests and gofmt remain unexecuted in this environment; do not claim a test pass. Recent CI jobs still return no runner steps or logs, so their failure cannot be attributed to this change.
