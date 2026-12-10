@@ -108,3 +108,46 @@ func TestDecimalArithmeticKeepsDecimalSubtype(t *testing.T) {
 		t.Fatalf("sum = %s", value.RatString())
 	}
 }
+
+
+func TestConcatPreservesExactUTF16Payload(t *testing.T) {
+	left := StringFromUTF16([]uint16{'A', 0xD800})
+	right := StringFromUTF16([]uint16{0xDC00, 'B'})
+	got, err := Concat(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	units, err := got.TextUTF16()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []uint16{'A', 0xD800, 0xDC00, 'B'}
+	if len(units) != len(want) {
+		t.Fatalf("Concat units=%#v want %#v", units, want)
+	}
+	for i := range want {
+		if units[i] != want[i] {
+			t.Fatalf("Concat units=%#v want %#v", units, want)
+		}
+	}
+}
+
+func TestConcatPreservesEmbeddedNUL(t *testing.T) {
+	got, err := Concat(StringFromUTF16([]uint16{'A', 0}), StringFromUTF16([]uint16{0, 'B'}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	units, err := got.TextUTF16()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []uint16{'A', 0, 0, 'B'}
+	if len(units) != len(want) {
+		t.Fatalf("Concat units=%#v want %#v", units, want)
+	}
+	for i := range want {
+		if units[i] != want[i] {
+			t.Fatalf("Concat units=%#v want %#v", units, want)
+		}
+	}
+}
