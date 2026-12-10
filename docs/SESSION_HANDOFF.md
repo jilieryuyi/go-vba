@@ -1,3 +1,10 @@
+## 2026-12-10 — Shared Context/Environment clone rollback handle regression
+
+- Added `TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRelease` to `internal/interpreter/environment_pending_clone_cleanup_test.go`.
+- The test creates one failed owner-aware clone rollback handle in the root Environment queue, explicitly transfers the exact pointer into the EvaluationContext clone rollback queue, and verifies the Owner Token registry initially reports one handle/one outstanding reference.
+- Context.Close drains its clone rollback phase before the root Environment teardown. The Environment still retains the same completed handle in its local queue; its later Retry must be idempotent and must not invoke Host Release again. The test expects exactly two Release calls total (one initial rollback failure and one successful Context retry), both queues empty, Owner Token registry empty, Owner Token Done closed, and both Context/Environment complete.
+- Test is committed but not executed. Check CI for the latest main commit; do not claim tests pass without a successful run.
+- Next: expand this scenario to a child Environment with an explicit Context cleanup dependency, and exercise first-pass Release failure plus callback re-entry that attempts to hand the same handle to both queues. Verify parent Environment remains blocked until child completion, token identity is preserved, and Host Release attempts remain exactly-once per successful leaf.
 ## 2026-12-10 — Environment Close owner-token registry integration regression
 
 - Extended `TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries` in `internal/interpreter/environment_pending_clone_cleanup_test.go`.
