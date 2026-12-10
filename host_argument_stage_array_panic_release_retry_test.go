@@ -547,18 +547,6 @@ func TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures(t *test
 		if err := registry.Validate(); err != nil {
 			t.Fatalf("pass %d: dependency registry invariant: %v", pass+1, err)
 		}
-		if pass < 5 {
-			for i := 0; i < 3; i++ {
-				if (i <= pass/2) == tokens[i].CanComplete() {
-					// A node becomes complete only after its successful pass; nodes
-					// not yet reached remain pending. The prerequisite itself may
-					// still be blocked by an unfinished dependent.
-					if i <= pass/2 && registry.PendingFor(hostCleanupOwnerStage) == 3-(pass/2+1) {
-						continue
-					}
-				}
-			}
-		}
 	}
 	if registry.Pending() != 0 {
 		t.Fatalf("pending dependency tokens after DAG drain = %d, want 0", registry.Pending())
