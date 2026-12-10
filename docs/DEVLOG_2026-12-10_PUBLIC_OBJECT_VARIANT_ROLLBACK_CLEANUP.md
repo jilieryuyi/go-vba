@@ -119,3 +119,9 @@ Added `TestDependentStageSiblingCleanupFailureDoesNotRepeatSuccessfulRelease`.
 The test creates two dependent Stage snapshots sharing one Clone Rollback prerequisite. One native Release callback fails on its first attempt while the sibling succeeds. It verifies that the successful sibling is removed and its Token completed, the failed sibling alone remains queued with its original owner, and the shared Clone Rollback prerequisite remains blocked. A later retry releases only the failed sibling; the successful sibling's native Release is not repeated. The dependency registry validates after both the partial and final drain.
 
 Test commit: `0a54971`.
+
+## Multi-layer dependency DAG with failure at every cleanup level
+
+Added `TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures`. Three Stage snapshots form a strict chain (A before B before C), while the retry queue is scanned in reverse. Each native Release fails once when its node first becomes eligible. Six retry passes verify that blocked prerequisites are not released early, each level retains its token owner until successful completion, only the currently eligible level is retried, and completed levels are never released again. The registry validates after every pass and reaches zero pending obligations at the end.
+
+Test commits: `0a3f649`, `3002698`, `8c1c664`.
