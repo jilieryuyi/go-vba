@@ -299,3 +299,34 @@ func TestFileTransactionStagingStorePreservesCancellationAndLeaseReleaseErrors(t
 		t.Fatalf("Save after lease cleanup retry: %v", err)
 	}
 }
+
+
+func TestFileTransactionStagingStoreRejectsReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	store, err := OpenFileHostArgumentTransactionStagingStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "staging-root-replaced")
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(context.Background(), request, []byte("must-not-write")); err == nil || !strings.Contains(err.Error(), "root directory changed") {
+		t.Fatalf("Save after root replacement = %v, want root identity error", err)
+	}
+	if _, err := store.Load(context.Background(), request); err == nil || !strings.Contains(err.Error(), "root directory changed") {
+		t.Fatalf("Load after root replacement = %v, want root identity error", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("replacement root unexpectedly modified: %v", entries)
+	}
+}
