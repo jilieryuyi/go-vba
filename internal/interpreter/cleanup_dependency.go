@@ -512,6 +512,43 @@ func (r *CleanupDependencyRegistry) PendingTokens() []CleanupDependencyInfo {
 	return r.pendingTokensLocked()
 }
 
+// SnapshotWithDependencies returns outstanding obligations, dependency edges, and
+// lifecycle events from one registry critical section. The returned slices are
+// detached and deterministically ordered, so callers can reconcile external
+// retry queues without mixing observations from different registry states.
+func (r *CleanupDependencyRegistry) SnapshotWithDependencies() ([]CleanupDependencyInfo, []CleanupDependencyEdge, []CleanupDependencyEvent, error) {
+	if r == nil {
+		return nil, nil, nil, nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	tokens := r.pendingTokensLocked()
+	byID := make(map[uint64]string, len(tokens))
+	for _, token := range tokens {
+		byID[token.ID] = token.Owner
+	}
+	edges := make([]CleanupDependencyEdge, 0)
+	for dependent, prerequisites := range r.mustCompleteBefore {
+		for prerequisite := range prerequisites {
+			edges = append(edges, CleanupDependencyEdge{
+				DependentID: dependent,
+				DependentOwner: byID[dependent],
+				PrerequisiteID: prerequisite,
+				PrerequisiteOwner: byID[prerequisite],
+			})
+		}
+	}
+	sort.Slice(edges, func(i, j int) bool {
+		if edges[i].DependentID != edges[j].DependentID {
+			return edges[i].DependentID < edges[j].DependentID
+		}
+		return edges[i].PrerequisiteID < edges[j].PrerequisiteID
+	})
+	events := append([]CleanupDependencyEvent(nil), r.events...)
+	return tokens, edges, events, r.validateLocked()
+}
+
 func (r *CleanupDependencyRegistry) pendingTokensLocked() []CleanupDependencyInfo {
 	result := make([]CleanupDependencyInfo, 0, len(r.pending))
 	for _, token := range r.pending {
