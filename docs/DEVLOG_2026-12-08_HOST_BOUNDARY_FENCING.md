@@ -25,3 +25,21 @@ Changes are committed, but formatting and test execution remain unverified while
 ## Stronger handoff race coverage
 
 The WAL handoff regression now resumes owner 1 while owner 2 is still blocked inside its Host publisher and still owns the active epoch-2 lease. It asserts owner 1's token is rejected while the successor marker is present, that owner 1 cannot remove or invalidate the successor's marker, and that owner 2 can then finish the durable commit. This is stronger than checking stale rejection only after the successor has already completed and released its lease.
+
+## Lease token propagation correction (2026-12-10)
+
+A follow-up end-to-end API audit found that the mutation-batch fenced adapter received only the monotonic epoch. Although the lease token was validated by GoVBA before recovery, that check was a preflight operation and could not by itself close the validation-to-write race.
+
+The strict lease-backed path now requires `HostArgumentTransactionLeaseFencedMutationAdapter`. Its `ApplyMutationWithLease` receives both the opaque ownership token and fencing epoch. The Host implementation must validate the token as the current owner, reject lower epochs, and perform compare-and-apply in the same Host transaction. The older epoch-only interface remains available for non-lease integrations, but it no longer satisfies the lease-backed batch coordinator constructor.
+
+The lease-bound adapter now carries the token and epoch from the acquired lease through to the Host mutation call. The regression fake models token binding as well as epoch monotonicity, and a new test verifies that a former owner's token is rejected even when it presents the current epoch.
+
+This closes a contract omission in the GoVBA API. It does not implement the Host's storage transaction: every real Office/Host adapter must implement the new strict interface using its own atomic transaction, compare-and-swap, or equivalent serialized mutation boundary.
+
+Commits:
+- `cba3d14`: define strict token-plus-epoch Host interface.
+- `e4d925c`: require it in lease-backed batch recovery and propagate lease token.
+- `754dea7`: extend test Host with token binding.
+- `65bf6f2`: add same-epoch wrong-token rejection coverage.
+
+Validation remains pending because GitHub Actions job logs are unavailable; compile, race, and Windows-native execution have not been confirmed.
