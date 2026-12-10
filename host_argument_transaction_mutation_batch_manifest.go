@@ -94,6 +94,7 @@ type HostArgumentTransactionMutationBatchManifestDurability struct {
 	AtomicNoReplacePublication bool
 	FileContentSync bool
 	DirectoryEntrySync bool
+	DirectorySyncMode HostArgumentTransactionDirectorySyncMode
 }
 
 // DurabilityCapabilities reports implementation capabilities, not a
@@ -106,6 +107,7 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) DurabilityCapabi
 		AtomicNoReplacePublication: true,
 		FileContentSync: true,
 		DirectoryEntrySync: hostArgumentTransactionReceiptDirectorySyncSupported(),
+		DirectorySyncMode: hostArgumentTransactionDirectorySyncMode(hostArgumentTransactionReceiptDirectorySyncSupported()),
 	}
 }
 
