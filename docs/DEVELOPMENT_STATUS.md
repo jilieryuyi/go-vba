@@ -21217,3 +21217,26 @@ Date: 2026-12-10
 - Linux snapshot opens use `openat` with `O_NOFOLLOW|O_NONBLOCK`, reject non-regular files, and read from the opened descriptor. Tests cover a directory pathname replacement for both snapshot read and publication, plus symlink rejection.
 - CI run `48605832469` for test commit `3def68d9369cc1f4b98c23e4f6417ed6e326705b` again reported both Go 1.23 and Windows native Automation jobs failed with `steps=null` and `logs_url=null`. This provides no actionable compile/test output; no pass is claimed.
 - Plan checklist after this batch: 2,426 / 3,852 (62.98%); checklist completion only, not language compatibility.
+
+# Recovery Lease backing-directory identity pinning
+
+Date: 2026-12-11
+
+## Implementation
+
+- FileHostArgumentTransactionMutationBatchRecoveryLeaseStore now captures the canonical backing directory's os.FileInfo identity when opened.
+- Acquire, CurrentFencingEpoch, ValidateActiveRecoveryLease, verified stale cleanup, and lease Release compare the current path against that captured identity before operating.
+- A replacement directory is rejected just like a missing or non-directory root. This prevents an already-open store or lease object from silently switching to a newly created directory at the same pathname.
+- Lease objects retain the original root identity so Release cannot accidentally act on a replacement directory after the store path is swapped.
+- Added TestRecoveryLeaseStoreRejectsBackingDirectoryReplacedByDirectory covering Acquire, CurrentFencingEpoch, active-lease validation, stale cleanup, and Release. The replacement directory's sentinel and entry set must remain unchanged.
+
+## Commits
+
+- 2fd0f1b25a244dc633b9a156271b0eeb539bfcf4 — pin recovery lease root identity and enforce it across operations.
+- c1ff2183adf535c766fbe7458c799a88cbdbb01d — add replacement-directory regression.
+
+## Validation
+
+- GitHub Actions run 48617476725 (Go 1.23 Linux and Windows jobs) completed as failure before useful job-step output was available. Both jobs expose steps: null; log downloads return BlobNotFound; no artifacts were produced.
+- No Go formatting, compilation, test, race, vet, or platform pass is claimed. The failure is not diagnostic evidence of a source-code failure.
+- Remaining boundary: identity comparison is a fail-fast pathname check; it does not eliminate an attacker-controlled concurrent swap between validation and subsequent filesystem operations. The backing parent directory must remain protected from untrusted writers.
