@@ -8039,3 +8039,5 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Add separate-process stale-owner tests against the real persistent Host adapter and run the Windows Automation matrix.
 
 - [x] Add current-owner success and repeated-reconciliation coverage proving ExpectedAfter is idempotent and Host Apply runs exactly once.
+
+- [x] Derive the Host mutation fence from the acquired lease object and reject leases that do not expose both token and epoch.
