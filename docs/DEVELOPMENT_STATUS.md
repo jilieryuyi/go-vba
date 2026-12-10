@@ -20709,3 +20709,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Every invalid ledger must fail with `ErrCleanupDependencyInvariant`; the positive dependency-edge consistency test remains in place.
 - Test commit: `07194bf`.
 - Validation limitation: not run locally. GitHub Actions jobs fail before runner allocation; the job-log endpoint returns 404, so there is no Go test output to interpret. Do not treat this as a code test pass.
+
+## 2026-12-10 — Dependent Stage snapshot panic retry
+
+- Added a native object-reference regression for the Clone Rollback → dependent Stage Snapshot dependency.
+- Confirms dependency blocking, panic recovery, retry-owner restoration, eventual exactly-once Release, queue drain, and zero remaining registry obligations.
+- Test commits: `8236748`, `7e23ed9`.
+- Validation remains pending: no local Go execution; Actions jobs fail before runner allocation.
