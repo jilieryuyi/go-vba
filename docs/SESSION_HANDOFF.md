@@ -1,3 +1,17 @@
+# Structured receipt durability capabilities
+
+Date: 2026-12-11
+
+- Added `HostArgumentTransactionMutationReceiptDurability` and `FileHostArgumentTransactionMutationReceiptStore.DurabilityCapabilities()`.
+- Reports separate implementation capabilities: atomic no-replace publication, staged file-content sync, and directory-entry sync. Nil/uninitialized stores report zero capabilities.
+- Added tests for populated and nil stores.
+- Commits: API `dbbf6f815dd3ac6337bd3885381103ca6a6774d1`; tests `9f3ad7b165a213bdb55f39ee400b958d4223d30d`.
+- Devlog: `docs/DEVLOG_2026-12-11_RECEIPT_DURABILITY_CAPABILITIES.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_RECEIPT_DURABILITY_CAPABILITIES.md`.
+- Dedicated handoff: `docs/SESSION_HANDOFF_2026-12-11_RECEIPT_DURABILITY_CAPABILITIES.md`.
+- Validation remains pending. These fields report implementation capabilities, not guarantees about storage hardware or power-loss behavior.
+- Next: expose the capability snapshot at the adapter diagnostics boundary, align recovery-lease reporting, and investigate native Windows directory flush while keeping the current Windows capability false until verified.
+
 # Receipt journal directory-sync capability
 
 Date: 2026-12-11
