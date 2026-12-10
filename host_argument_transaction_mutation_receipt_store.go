@@ -359,10 +359,9 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) DirectorySyncSupported
 }
 
 func (s *FileHostArgumentTransactionMutationReceiptStore) syncRoot() error {
-	syncDirectory := s.syncDirectory
-	if syncDirectory == nil {
-		syncDirectory = syncHostArgumentTransactionReceiptDirectory
+	if s.syncDirectory == nil {
+		return syncHostArgumentTransactionStoreDirectory(s.root, s.rootIdentity)
 	}
 	if err := s.validateRoot(); err != nil { return err }
-	return syncDirectory(s.root)
+	return s.syncDirectory(s.root)
 }
