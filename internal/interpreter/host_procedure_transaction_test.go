@@ -5422,17 +5422,46 @@ func newOwnedObjectArrayTransactionFixture(t *testing.T, readMetadata runtime.Ar
 
 func TestHostProcedureTransactionalReadArrayReleasesOwnedElementAndDefaultSnapshots(t *testing.T) {
 	bounds := []runtime.ArrayBound{{Lower:0, Upper:0}}
-	object := &hostStageReferenceOwner{}
-	value, err := runtime.ArrayWithBounds(bounds, runtime.ObjectValue(object))
-	if err != nil { t.Fatal(err) }
-	if err := value.SetArrayAt([]int64{0}, runtime.ObjectValue(object)); err != nil { t.Fatal(err) }
-	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.ObjectValue(object), Bounds:bounds}
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.Empty(), Bounds:bounds}
 	evaluation, coordinator, reference, owner := newOwnedObjectArrayTransactionFixture(t, metadata)
-	// The fixture uses one object identity for the array element and metadata
-	// default; use the returned owner's counters as the exact lease ledger.
-	_ = value
-	_ = coordinator
-	_ = reference
-	_ = evaluation
-	_ = owner
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments("HostOwnedObjectArrayTransaction", "Touch", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if err != nil { t.Fatalf("invoke object array transaction: %v", err) }
+	if coordinator.base.beginCalls != 1 || coordinator.base.commitCalls != 1 || coordinator.base.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle begin/commit/close = %d/%d/%d, want 1/1/1", coordinator.base.beginCalls, coordinator.base.commitCalls, coordinator.base.closeCalls)
+	}
+	owner.mu.Lock()
+	active, releases := owner.active, owner.releases
+	owner.mu.Unlock()
+	// ReadArray transfers one element lease and one metadata-default lease;
+	// the stage retains two independent copies of the array element.
+	if active != 0 || releases != 4 {
+		t.Fatalf("object leases after successful array invocation = (active=%d, releases=%d), want (0, 4)", active, releases)
+	}
+}
+
+func TestHostProcedureTransactionalReadArrayReleasesSnapshotsWhenMetadataValidationFails(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower:0, Upper:0}}
+	// The Host's preflight declaration is valid, but the atomic ReadArray
+	// snapshot returns different bounds. Both owned outputs must be released
+	// even though the interpreter rejects the snapshot before creating a stage.
+	malformed := runtime.ArrayArgumentMetadata{ElementDefault:runtime.Empty(), Bounds:[]runtime.ArrayBound{{Lower:1, Upper:1}}}
+	evaluation, coordinator, reference, owner := newOwnedObjectArrayTransactionFixture(t, malformed)
+	_, _, err := evaluation.InvokePublicProcedureWithHostArguments("HostOwnedObjectArrayTransaction", "Touch", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if err == nil || !strings.Contains(err.Error(), "metadata changed") {
+		t.Fatalf("invoke error = %v, want transactional array metadata mismatch", err)
+	}
+	if coordinator.base.beginCalls != 1 || coordinator.base.commitCalls != 0 || coordinator.base.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle begin/commit/close = %d/%d/%d, want 1/0/1", coordinator.base.beginCalls, coordinator.base.commitCalls, coordinator.base.closeCalls)
+	}
+	owner.mu.Lock()
+	active, releases := owner.active, owner.releases
+	owner.mu.Unlock()
+	if active != 0 || releases != 2 {
+		t.Fatalf("object leases after rejected ReadArray snapshot = (active=%d, releases=%d), want (0, 2)", active, releases)
+	}
+	_ = bounds
 }
