@@ -35,8 +35,12 @@ func TestAutomationBSTRAutomationValueRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	decoded := BSTRToAutomationValue(encoded)
-	if decoded.VARTYPE != AutomationVTBSTR || decoded.Value != input {
+	if decoded.VARTYPE != AutomationVTBSTR {
 		t.Fatalf("decoded=%#v", decoded)
+	}
+	decodedBSTR, ok := decoded.Value.(AutomationBSTR)
+	if !ok || decodedBSTR.String() != input {
+		t.Fatalf("decoded BSTR=%#v", decoded.Value)
 	}
 	if _, err := AutomationValueToBSTR(AutomationValue{VARTYPE: AutomationVTI4, Value: int32(1)}); err == nil {
 		t.Fatal("expected non-BSTR VARTYPE rejection")
@@ -99,4 +103,46 @@ func TestVariantPreservesIsolatedSurrogatesAcrossCloneAndBSTR(t *testing.T) {
 	roundTripUnits, err := roundTrip.TextUTF16()
 	if err != nil { t.Fatal(err) }
 	if !reflect.DeepEqual(roundTripUnits, []uint16{0xD83D}) { t.Fatalf("round-trip units=%#v", roundTripUnits) }
+}
+
+
+func TestAutomationValueBSTRPreservesUnpairedSurrogateUnits(t *testing.T) {
+	units := []uint16{'A', 0xD800, 0, 'Z'}
+	value := StringFromUTF16(units)
+	encoded, err := VariantToAutomationValue(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, ok := encoded.Value.(AutomationBSTR)
+	if !ok {
+		t.Fatalf("VT_BSTR payload type=%T, want AutomationBSTR", encoded.Value)
+	}
+	if !reflect.DeepEqual(payload.Units, units) {
+		t.Fatalf("encoded UTF-16=%#v want %#v", payload.Units, units)
+	}
+
+	clone, err := CloneOwnedAutomationValue(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clonedPayload, ok := clone.Value.(AutomationBSTR)
+	if !ok {
+		t.Fatalf("cloned VT_BSTR payload type=%T", clone.Value)
+	}
+	clonedPayload.Units[0] = 'B'
+	if payload.Units[0] != 'A' {
+		t.Fatal("cloning AutomationValue did not copy BSTR storage")
+	}
+
+	decoded, err := AutomationValueToVariant(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := decoded.TextUTF16()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, units) {
+		t.Fatalf("decoded UTF-16=%#v want %#v", got, units)
+	}
 }
