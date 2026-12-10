@@ -1107,3 +1107,107 @@ func TestEnvironmentRejectsCompletedCloneCleanupTransferredAcrossOwners(t *testi
 		t.Fatalf("shared cleanup Release attempts = %d, want exactly 2", state.attempts)
 	}
 }
+
+
+func TestEvaluationContextMultipleChildCloneRollbacksGateSharedParentAcrossRetries(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
+	if root == nil {
+		t.Fatal("EvaluationContext root Environment is nil")
+	}
+
+	firstEnvironment := NewChildEnvironment(root)
+	secondEnvironment := NewChildEnvironment(root)
+	firstState, firstSource := newPartialCloneCleanupSource()
+	secondState, secondSource := newPartialCloneCleanupSource()
+	firstState.failures = 2
+	secondState.failures = 3
+
+	if err := firstEnvironment.Declare("partial", firstSource, false); !errors.Is(err, errPartialCloneForEnvironment) ||
+		!errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("first child Declare error = %v, want clone and rollback Release errors", err)
+	}
+	if err := secondEnvironment.Declare("partial", secondSource, false); !errors.Is(err, errPartialCloneForEnvironment) ||
+		!errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("second child Declare error = %v, want clone and rollback Release errors", err)
+	}
+
+	ctx.modules["clone-child-first"] = &moduleRuntime{
+		module: &ast.Module{Name: "CloneChildFirst"}, variables: firstEnvironment,
+		staticLocals: make(map[string]*Environment),
+	}
+	ctx.modules["clone-child-second"] = &moduleRuntime{
+		module: &ast.Module{Name: "CloneChildSecond"}, variables: secondEnvironment,
+		staticLocals: make(map[string]*Environment),
+	}
+
+	if err := ctx.Close(); err == nil {
+		t.Fatal("first context Close should retain both child Clone Rollback failures")
+	}
+	firstToken := firstEnvironment.contextCleanupToken
+	secondToken := secondEnvironment.contextCleanupToken
+	rootToken := root.contextCleanupToken
+	if firstToken == nil || secondToken == nil || rootToken == nil {
+		t.Fatalf("cleanup tokens missing after first Close: first=%v second=%v root=%v",
+			firstToken != nil, secondToken != nil, rootToken != nil)
+	}
+	if firstToken.Owner() != cleanupOwnerEnvironmentRetry || secondToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("child retry owners = %q/%q, want both retry owner", firstToken.Owner(), secondToken.Owner())
+	}
+	if ctx.cleanupDependencies.Pending() != 3 ||
+		ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) != 2 {
+		t.Fatalf("first-pass dependency ledger: pending=%d retry=%d, want 3/2",
+			ctx.cleanupDependencies.Pending(), ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry))
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("dependency ledger after first Close: %v", err)
+	}
+
+	// On the next pass, the first child succeeds while the second still fails.
+	// The shared root must remain alive until the slower sibling is discharged.
+	if err := ctx.Close(); !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("second context Close error = %v, want remaining second-child rollback failure", err)
+	}
+	if firstState.attempts != 3 || secondState.attempts != 3 {
+		t.Fatalf("second-pass Release attempts = %d/%d, want 3/3", firstState.attempts, secondState.attempts)
+	}
+	if firstEnvironment.contextCleanupToken != nil || firstToken.Owner() != "" {
+		t.Fatal("successfully closed first child retained its cleanup token")
+	}
+	if secondEnvironment.contextCleanupToken != secondToken || secondToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatal("still-failing second child lost or changed its retry token")
+	}
+	if firstEnvironment.closeComplete.Load() == false || secondEnvironment.closeComplete.Load() {
+		t.Fatalf("child completion after mixed retry: first=%v second=%v, want true/false",
+			firstEnvironment.closeComplete.Load(), secondEnvironment.closeComplete.Load())
+	}
+	if root.closeComplete.Load() || root.contextCleanupToken != rootToken {
+		t.Fatal("shared parent completed or lost its token while second child remained pending")
+	}
+	if ctx.cleanupDependencies.Pending() != 2 ||
+		ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) != 1 {
+		t.Fatalf("mixed-retry dependency ledger: pending=%d retry=%d, want 2/1",
+			ctx.cleanupDependencies.Pending(), ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry))
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("dependency ledger after mixed retry: %v", err)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("final context Close after both child retries: %v", err)
+	}
+	if secondState.attempts != 4 || !secondEnvironment.closeComplete.Load() ||
+		!root.closeComplete.Load() || !ctx.closed {
+		t.Fatalf("final teardown: second Releases=%d child=%v root=%v context=%v, want 4/true/true/true",
+			secondState.attempts, secondEnvironment.closeComplete.Load(), root.closeComplete.Load(), ctx.closed)
+	}
+	if secondEnvironment.contextCleanupToken != nil || secondToken.Owner() != "" ||
+		root.contextCleanupToken != nil || rootToken.Owner() != "" ||
+		ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("final cleanup ledger: child=%q root=%q pending=%d, want empty/empty/0",
+			secondToken.Owner(), rootToken.Owner(), ctx.cleanupDependencies.Pending())
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("final dependency ledger: %v", err)
+	}
+}
