@@ -5974,3 +5974,5 @@ Date: 2026-12-10
 - Next: wire the production Host adapter to the strict lease-fenced interface; persist accepted epoch/token and mutation result atomically with the Host side effect; test crash after Host commit but before receipt publication; then run subprocess and Windows Automation tests.
 
 - Added `TestFencedMutationAppliesOnceForCurrentHostOwner` to cover successful epoch-current compare/apply and same-owner retry without a duplicate write.
+
+- Added `NewHostArgumentTransactionMutationFence` to derive the token/epoch pair from one acquired lease and fail closed when either provider is absent; both fencing tests now use this constructor.
