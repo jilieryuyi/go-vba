@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -29,7 +30,7 @@ func TestRecoveryEpochIncrementPublishesMonotonicValuesAtPinnedRoot(t *testing.T
 		t.Fatalf("unexpected fencing epochs: first=%d second=%d", first, second)
 	}
 	store := &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: root, rootIdentity: info}
-	got, err := store.CurrentFencingEpoch(t.Context(), request)
+	got, err := store.CurrentFencingEpoch(context.Background(), request)
 	if err != nil {
 		t.Fatal(err)
 	}
