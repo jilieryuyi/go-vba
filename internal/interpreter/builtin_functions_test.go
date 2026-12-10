@@ -1257,3 +1257,45 @@ func TestVBAAscWChrWPreserveSurrogateCodeUnits(t *testing.T) {
 	got, err := asc.Int64()
 	if err != nil || got != int64(int16(0xD83D)) { t.Fatalf("AscW(high) = %d (err %v)", got, err) }
 }
+
+
+func TestVBAInStrUsesUTF16Positions(t *testing.T) {
+	haystack := runtime.String("A😀B")
+	got, err := builtinInStr([]runtime.Variant{haystack, runtime.String("B")}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	position, err := got.Int64()
+	if err != nil || position != 4 { t.Fatalf("InStr position=%d err=%v, want 4", position, err) }
+
+	got, err = builtinInStr([]runtime.Variant{haystack, runtime.String("😀")}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	position, err = got.Int64()
+	if err != nil || position != 2 { t.Fatalf("InStr emoji position=%d err=%v, want 2", position, err) }
+}
+
+func TestVBAInStrRevUsesUTF16Positions(t *testing.T) {
+	haystack := runtime.String("A😀B😀")
+	got, err := builtinInStrRev([]runtime.Variant{haystack, runtime.String("😀")}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	position, err := got.Int64()
+	if err != nil || position != 5 { t.Fatalf("InStrRev position=%d err=%v, want 5", position, err) }
+}
+
+func TestVBAStrReverseAndByteFunctionsPreserveUTF16(t *testing.T) {
+	reversed, err := builtinStrReverse([]runtime.Variant{runtime.String("A😀")})
+	if err != nil { t.Fatal(err) }
+	units, err := reversed.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	want := []uint16{0xDE00, 0xD83D, 'A'}
+	if !reflect.DeepEqual(units, want) { t.Fatalf("StrReverse units=%#v want %#v", units, want) }
+
+	char, err := builtinChrB([]runtime.Variant{runtime.Long(0x3D)})
+	if err != nil { t.Fatal(err) }
+	charUnits, err := char.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(charUnits, []uint16{0x003D}) { t.Fatalf("ChrB units=%#v", charUnits) }
+
+	byteValue, err := builtinAscB([]runtime.Variant{runtime.StringFromUTF16([]uint16{0xD83D})})
+	if err != nil { t.Fatal(err) }
+	got, err := byteValue.Int64()
+	if err != nil || got != 0x3D { t.Fatalf("AscB=%d err=%v want 61", got, err) }
+}
