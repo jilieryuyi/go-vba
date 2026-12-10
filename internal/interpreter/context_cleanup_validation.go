@@ -31,6 +31,12 @@ func (c *EvaluationContext) ValidateCleanup() error {
 			ErrCleanupDiagnosticsInvalid, diagnostics.DependencyInvariantError,
 		))
 	}
+	if diagnostics.CloneCleanupCompletedHandles > 0 {
+		result = errors.Join(result, fmt.Errorf(
+			"%w: clone cleanup retained set contains %d completed handles",
+			ErrCleanupDiagnosticsInvalid, diagnostics.CloneCleanupCompletedHandles,
+		))
+	}
 	if diagnostics.CloneCleanupNilRetainedHandles > 0 {
 		result = errors.Join(result, fmt.Errorf(
 			"%w: clone cleanup retained set contains %d nil handles",
