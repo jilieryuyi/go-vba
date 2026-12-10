@@ -188,7 +188,7 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) SaveHostArgumentTransac
 		publishErr = s.publishLink(tempName, path)
 	}
 	if publishErr != nil {
-		if errors.Is(err, os.ErrExist) {
+		if errors.Is(publishErr, os.ErrExist) {
 			existing, loadErr := s.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence.RecoveryFencingEpoch)
 			if loadErr != nil {
 				return loadErr
@@ -198,7 +198,7 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) SaveHostArgumentTransac
 			}
 			return ErrHostArgumentTransactionCommitEvidenceConflict
 		}
-		return err
+		return publishErr
 	}
 	return s.syncRoot(ctx)
 }
