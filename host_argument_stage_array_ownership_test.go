@@ -849,3 +849,77 @@ func TestPublicHostTransactionAdapterCloseDefersReentrantCloneRollbackUntilNextP
 		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
 	}
 }
+
+
+type panicOnceStageReleaseOwner struct {
+    panicRemaining int
+    releases int
+}
+
+type panicOnceStageReleaseLease struct {
+    owner *panicOnceStageReleaseOwner
+    closed bool
+}
+
+func (owner *panicOnceStageReleaseOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+    return &panicOnceStageReleaseLease{owner: owner}, nil
+}
+
+func (lease *panicOnceStageReleaseLease) Close() error {
+    if lease.closed {
+        return nil
+    }
+    if lease.owner.panicRemaining > 0 {
+        lease.owner.panicRemaining--
+        panic("injected stage snapshot Release panic")
+    }
+    lease.closed = true
+    lease.owner.releases++
+    return nil
+}
+
+func TestPublicHostTransactionAdapterRetriesStageCleanupAfterReleasePanic(t *testing.T) {
+    owner := &panicOnceStageReleaseOwner{panicRemaining: 1}
+    snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+    if err != nil {
+        t.Fatalf("clone stage cleanup snapshot: %v", err)
+    }
+
+    tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+    adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+    adapter.retainPendingStageCleanup(snapshot)
+
+    firstErr := adapter.Close()
+    if firstErr == nil || !strings.Contains(firstErr.Error(), "Release panicked") {
+        t.Fatalf("first Close error = %v, want recovered Release panic", firstErr)
+    }
+    if owner.releases != 0 {
+        t.Fatalf("successful releases after panic = %d, want 0", owner.releases)
+    }
+    if tx.closeCalls != 0 {
+        t.Fatalf("Host Close calls after Release panic = %d, want 0", tx.closeCalls)
+    }
+
+    adapter.mu.Lock()
+    pending := len(adapter.pendingStageCleanup)
+    adapter.mu.Unlock()
+    if pending != 1 {
+        t.Fatalf("pending stage cleanup after Release panic = %d, want 1", pending)
+    }
+
+    if err := adapter.Close(); err != nil {
+        t.Fatalf("second Close after Release panic: %v", err)
+    }
+    if owner.releases != 1 {
+        t.Fatalf("successful releases after retry = %d, want 1", owner.releases)
+    }
+    if tx.closeCalls != 1 {
+        t.Fatalf("Host Close calls after successful cleanup retry = %d, want 1", tx.closeCalls)
+    }
+    if err := adapter.Close(); err != nil {
+        t.Fatalf("idempotent third Close: %v", err)
+    }
+    if tx.closeCalls != 1 {
+        t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
+    }
+}
