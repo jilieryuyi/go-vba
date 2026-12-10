@@ -429,3 +429,39 @@ func TestAbortStagingWriterMarkerRefusesReplacedRoot(t *testing.T) {
 		t.Fatalf("replacement marker = %q, want %q", got, owned)
 	}
 }
+
+
+// Same-process lease reuse must reject a path that now names another directory.
+func TestStagingWriterLeaseReuseRejectsReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	first, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if second, err := acquireHostArgumentTransactionStagingWriterLease(root); err == nil {
+		_ = second.release()
+		t.Fatal("lease reuse unexpectedly accepted a replacement root")
+	} else if !strings.Contains(err.Error(), "root directory changed") {
+		t.Fatalf("lease reuse error = %v, want root identity error", err)
+	}
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(displaced, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.release(); err != nil {
+		t.Fatalf("release original lease after restoring root: %v", err)
+	}
+}
