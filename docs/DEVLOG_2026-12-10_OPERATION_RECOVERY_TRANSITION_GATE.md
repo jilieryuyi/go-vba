@@ -48,3 +48,5 @@ Tests now inspect the crash-left owner record and verify that a modified owner r
 ## Gate retirement ordering correction
 
 A follow-up review identified that renaming the active gate directory to a tombstone frees the active pathname before tombstone cleanup finishes. The release protocol was corrected: verify owner bytes, unlink `owner.json`, sync the gate directory, then remove the empty gate directory and sync its parent. The active pathname therefore remains occupied throughout cleanup; interruption leaves an empty gate that fails closed. The `.released-*` scan remains as compatibility protection for tombstones created by earlier revisions.
+
+Additional regression coverage verifies that an abandoned `.released-*` tombstone and an empty `.gate` directory left between owner unlink and directory removal both block acquisition without modifying the recovery evidence.
