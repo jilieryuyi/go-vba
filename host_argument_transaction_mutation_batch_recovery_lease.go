@@ -253,10 +253,11 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) gatePath(re
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) cleanupOrphanRecoveryLeaseTemps(request HostArgumentTransactionOperationRequest) error {
 	entries, err := os.ReadDir(s.root)
 	if err != nil { return fmt.Errorf("govba: list recovery lease directory: %w", err) }
-	prefix := ".recovery-lease-" + s.operationKey(request) + "-"
+	leaseTempPrefix := ".recovery-lease-" + s.operationKey(request) + "-"
+	epochTempPrefix := ".recovery-epoch-" + s.operationKey(request) + "-"
 	for _, entry := range entries {
 		name := entry.Name()
-		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") { continue }
+		if (!strings.HasPrefix(name, leaseTempPrefix) && !strings.HasPrefix(name, epochTempPrefix)) || !strings.HasSuffix(name, ".tmp") { continue }
 		path := filepath.Join(s.root, name)
 		info, err := os.Lstat(path)
 		if err != nil {
@@ -512,7 +513,8 @@ func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, req
 	next := current + 1
 	encoded := make([]byte, 8)
 	binary.BigEndian.PutUint64(encoded, next)
-	tmp, err := os.CreateTemp(root, ".recovery-epoch-*")
+	epochKey := sha256.Sum256([]byte(request.DomainIdentity + "\\x00" + string(request.OperationID)))
+	tmp, err := os.CreateTemp(root, ".recovery-epoch-"+hex.EncodeToString(epochKey[:])+"-*.tmp")
 	if err != nil { return 0, fmt.Errorf("govba: create recovery fencing epoch temp file: %w", err) }
 	tmpPath := tmp.Name()
 	cleanup := func() { _ = tmp.Close(); _ = os.Remove(tmpPath) }
