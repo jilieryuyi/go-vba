@@ -343,3 +343,24 @@ func TestWindowsTransactionStagingStoreOpenReclaimsOrphanTemps(t *testing.T) {
 		t.Fatal("staging store was not returned")
 	}
 }
+
+func TestWindowsTransactionStagingRecoveryDoesNotDeleteTempsWhileWriterLeaseExists(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.WriteFile(marker, []byte("active writer marker"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	temp := filepath.Join(root, ".govba-stage-0123456789abcdef0123456789abcdef.tmp")
+	if err := os.WriteFile(temp, []byte("writer is still using this temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenFileHostArgumentTransactionStagingStore(root); !errors.Is(err, ErrHostArgumentTransactionStagingWriterOwned) {
+		t.Fatalf("open with existing writer marker error = %v, want writer-owned", err)
+	}
+	if got, err := os.ReadFile(temp); err != nil || string(got) != "writer is still using this temp" {
+		t.Fatalf("live temp was modified or removed: data=%q err=%v", got, err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("writer marker was removed: %v", err)
+	}
+}
