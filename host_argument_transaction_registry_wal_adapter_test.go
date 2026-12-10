@@ -284,3 +284,79 @@ func TestWALRegistryCompactCheckpointPreservesFencingEpochHighWater(t *testing.T
 		t.Fatalf("committed compact/reopen resolution = %+v", committed)
 	}
 }
+
+
+func TestWALRegistryCompactPartialTruncateFailurePreservesFencingEpoch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fencing-partial-truncate.wal")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := newRegistryTestID(t, "wal-fencing-partial-truncate")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 7); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared,
+		HostArgumentTransactionResolutionCommitDecided, "", 7,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 9); err != nil {
+		t.Fatal(err)
+	}
+
+	registry.wal.compactCheckpointEnabled = true
+	registry.wal.truncateFile = func(int64) error {
+		// Leave one complete frame behind to model a crash during truncation.
+		// The already-published snapshot must remain authoritative.
+		if err := registry.wal.file.Truncate(1); err != nil {
+			return err
+		}
+		return errors.New("injected partial truncate failure")
+	}
+	if _, err := registry.wal.CompactCheckpoint(); err == nil {
+		t.Fatal("expected injected partial truncate failure")
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatalf("reopen after partial truncate: %v", err)
+	}
+	defer reopened.Close()
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != HostArgumentTransactionResolutionCommitDecided ||
+		!got.CommitDecisionRecorded || got.RecoveryFencingEpoch != 9 {
+		t.Fatalf("reopened partial-truncate resolution = %+v; want CommitDecided at epoch 9", got)
+	}
+	if _, err := reopened.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "stale-after-crash", 7,
+	); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("stale owner after partial-truncate recovery error = %v; want stale epoch", err)
+	}
+	committed, err := reopened.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "epoch-nine-after-crash", 9,
+	)
+	if err != nil {
+		t.Fatalf("current owner after partial-truncate recovery: %v", err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted ||
+		committed.ResultToken != "epoch-nine-after-crash" ||
+		committed.RecoveryFencingEpoch != 9 {
+		t.Fatalf("committed partial-truncate resolution = %+v", committed)
+	}
+}
