@@ -44,7 +44,12 @@ func openHostArgumentTransactionMutationBatchRecoveryGateFile(path string) (*os.
 		_ = syscall.CloseHandle(handle)
 		return nil, fmt.Errorf("govba: inspect Windows recovery gate handle: %w", err)
 	}
-	if info.FileAttributes&(recoveryGateFileAttributeReparse|recoveryGateFileAttributeDir) != 0 || syscall.GetFileType(handle) != recoveryGateFileTypeDisk {
+	fileType, typeErr := syscall.GetFileType(handle)
+	if typeErr != nil {
+		_ = syscall.CloseHandle(handle)
+		return nil, fmt.Errorf("govba: inspect Windows recovery gate type: %w", typeErr)
+	}
+	if info.FileAttributes&(recoveryGateFileAttributeReparse|recoveryGateFileAttributeDir) != 0 || fileType != recoveryGateFileTypeDisk {
 		_ = syscall.CloseHandle(handle)
 		return nil, fmt.Errorf("govba: Windows recovery gate is not a regular non-reparse disk file")
 	}
