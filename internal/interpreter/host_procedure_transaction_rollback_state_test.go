@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestHostArgumentTransactionRollbackFailureHasDistinctTerminalState(t *testing.T) {
@@ -180,5 +181,86 @@ func TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation(t
 	}
 	if len(tx.staged) != 1 {
 		t.Fatalf("Close retry altered unresolved adapter staging: %d entries, want 1", len(tx.staged))
+	}
+}
+
+
+// Rollback failure is a terminal transaction outcome, but a failed Close is
+// still a separately retryable resource obligation owned by EvaluationContext.
+func TestRollbackAndCloseFailuresAreRetainedByEvaluationContext(t *testing.T) {
+	rollbackFailure := errors.New("rollback could not discard private staging")
+	firstCloseFailure := errors.New("transaction Close temporarily unavailable")
+	coordinator := &atomicHostTransactionCoordinator{
+		rollbackErr: rollbackFailure,
+		rollbackPreserveStagingOnFailure: true,
+		closeErrs: []error{firstCloseFailure, nil},
+	}
+	tx := &atomicHostTransaction{
+		owner: coordinator,
+		staged: map[string]runtime.Variant{"cell-A1": runtime.Long(42)},
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: tx,
+		state: hostArgumentTransactionActive,
+	}
+	primaryFailure := errors.New("procedure execution aborted")
+	finishErr := scope.finish(primaryFailure)
+	if !errors.Is(finishErr, rollbackFailure) || !errors.Is(finishErr, firstCloseFailure) ||
+		!errors.Is(finishErr, primaryFailure) {
+		t.Fatalf("finish error = %v; want primary, Rollback, and Close failures", finishErr)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(finishErr, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError", finishErr)
+	}
+	initial := transactionErr.Outcome
+	if initial.State != HostArgumentTransactionStateRollbackFailed ||
+		!errors.Is(initial.RollbackError, rollbackFailure) ||
+		initial.RollbackSucceeded || !initial.CloseAttempted || initial.CloseSucceeded {
+		t.Fatalf("initial transaction outcome = %#v, want failed Rollback and pending Close", initial)
+	}
+	if len(tx.staged) != 1 {
+		t.Fatalf("failed Rollback unexpectedly discarded private staging: %d entries", len(tx.staged))
+	}
+
+	cleanup := scope.retryCloseAfterFailure()
+	if cleanup == nil {
+		t.Fatal("failed Close did not produce retry callback")
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RetainHostArgumentTransactionCleanup(cleanup); err != nil {
+		t.Fatalf("retain transaction cleanup: %v", err)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerTransaction); got != 1 {
+		t.Fatalf("pending transaction cleanup tokens = %d, want 1", got)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("EvaluationContext Close should retry only resource Close: %v", err)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerTransaction); got != 0 {
+		t.Fatalf("pending transaction cleanup tokens after retry = %d, want 0", got)
+	}
+	if !ctx.closed || !scope.closeSucceeded || scope.closeErr != nil {
+		t.Fatalf("final context/scope state = closed:%v closeSucceeded:%v closeErr:%v",
+			ctx.closed, scope.closeSucceeded, scope.closeErr)
+	}
+	if scope.state != hostArgumentTransactionRollbackFailed ||
+		!errors.Is(scope.rollbackErr, rollbackFailure) {
+		t.Fatalf("Close retry changed terminal Rollback outcome: state=%d rollbackErr=%v",
+			scope.state, scope.rollbackErr)
+	}
+	if coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 2 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 0/1/2",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if len(tx.staged) != 1 {
+		t.Fatalf("Close retry altered unresolved private staging: %d entries", len(tx.staged))
+	}
+	if err := cleanup(); err != nil {
+		t.Fatalf("completed cleanup callback should be idempotent: %v", err)
+	}
+	if coordinator.closeCalls != 2 {
+		t.Fatalf("completed cleanup callback repeated Close: calls=%d, want 2", coordinator.closeCalls)
 	}
 }
