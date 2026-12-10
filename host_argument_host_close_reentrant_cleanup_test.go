@@ -152,3 +152,49 @@ func TestPublicHostTransactionAdapterRetriesFailedReentrantHostCloseCleanup(t *t
 		t.Fatalf("final counts: close=%d releases=%d, want 1/1", tx.closeCalls, owner.releases)
 	}
 }
+
+
+type panicOnceHostCloseTransaction struct {
+	*bridgeTestTransaction
+	closeCalls int
+}
+
+func (tx *panicOnceHostCloseTransaction) Close() error {
+	tx.closeCalls++
+	if tx.closeCalls == 1 {
+		panic("injected Host Close panic")
+	}
+	return nil
+}
+
+func TestPublicHostTransactionAdapterRetriesHostCloseAfterCallbackPanic(t *testing.T) {
+	tx := &panicOnceHostCloseTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "injected Host Close panic") {
+		t.Fatalf("first Close error = %v, want recovered Host Close panic", firstErr)
+	}
+	adapter.mu.Lock()
+	firstClosed := adapter.closed
+	firstHostCloseComplete := adapter.hostCloseComplete
+	firstCloseInProgress := adapter.closeInProgress
+	adapter.mu.Unlock()
+	if firstClosed || firstHostCloseComplete || firstCloseInProgress {
+		t.Fatalf("state after Host Close panic = (closed=%v, hostCloseComplete=%v, closeInProgress=%v), want (false, false, false)", firstClosed, firstHostCloseComplete, firstCloseInProgress)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close should retry Host callback after panic: %v", err)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Host Close calls = %d, want 2 (one panic and one successful retry)", tx.closeCalls)
+	}
+	adapter.mu.Lock()
+	closed := adapter.closed
+	hostCloseComplete := adapter.hostCloseComplete
+	adapter.mu.Unlock()
+	if !closed || !hostCloseComplete {
+		t.Fatalf("final state = (closed=%v, hostCloseComplete=%v), want (true, true)", closed, hostCloseComplete)
+	}
+}
