@@ -5291,3 +5291,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `53c1a9e` (contract regression) and `61700ff` (runtime contract documentation).
 - No Go test result is claimed; CI has not exposed actionable job steps/logs in recent runs.
 - Next: inspect real transaction adapters and ensure they enforce this invariant at the public boundary, then add commit/rollback cleanup coverage for rejected mixed-shape staging.
+
+## 2026-12-10 — Enforce staging-shape exclusivity at the public Host adapter
+
+- Implemented the invariant in `publicHostArgumentTransactionAdapter`, not only in the Runtime contract test fixture. The adapter now tracks the first staging shape by canonical Host location identity and rejects a later scalar/array cross-shape write before calling the underlying Host adapter.
+- Same-shape repeated staging remains supported for read-your-writes/update semantics. Once a shape is claimed, a failed staging callback does not permit switching shape; the transaction must be terminated through its normal rollback/close path.
+- Added `TestPublicHostTransactionAdapterRejectsMixedStageShapes` for both scalar→array and array→scalar, asserting the rejected second write never reaches the underlying adapter.
+- Public `HostArgumentTransaction` documentation now states the invariant. Commits: `02623fb` (adapter enforcement), `efdf031` (public contract), `3b2cea5` and `2234cb7` (adapter regression test and assertion correction).
+- No test pass is claimed until Go 1.23 validation produces actionable runner output.
+- Next: run the public bridge tests and full Go suite; then examine staging failures and adapter cleanup ownership, especially array values/metadata and nested object references.
