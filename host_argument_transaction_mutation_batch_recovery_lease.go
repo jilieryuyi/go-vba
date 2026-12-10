@@ -141,6 +141,19 @@ func validateHostArgumentTransactionMutationBatchRecoveryGateIdentity(path strin
 }
 
 func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context, path string) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
+	return acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx, path, func() (*os.File, error) {
+		return openHostArgumentTransactionMutationBatchRecoveryGateFile(path)
+	})
+}
+
+func acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx context.Context, root string, expected os.FileInfo, name string) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
+	path := filepath.Join(root, name)
+	return acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx, path, func() (*os.File, error) {
+		return openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root, expected, name)
+	})
+}
+
+func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx context.Context, path string, open func() (*os.File, error)) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
 	if ctx == nil { return nil, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
 	if err := ctx.Err(); err != nil { return nil, err }
 	registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
@@ -171,7 +184,7 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context
 	case <-entry.semaphore:
 	}
 
-	file, err := openHostArgumentTransactionMutationBatchRecoveryGateFile(path)
+	file, err := open()
 	if err != nil {
 		releaseLocal()
 		return nil, fmt.Errorf("govba: open recovery lease gate: %w", err)
@@ -360,7 +373,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err := ctx.Err(); err != nil { return nil, err }
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, s.rootIdentity); err != nil { return nil, err }
 
-	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, s.root, s.rootIdentity, filepath.Base(s.gatePath(request)))
 	if err != nil { return nil, err }
 	defer gate.Close()
 
