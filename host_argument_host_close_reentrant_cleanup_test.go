@@ -1,0 +1,66 @@
+package govba
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+type reentrantHostCloseCleanupTransaction struct {
+	*bridgeTestTransaction
+	adapter    *publicHostArgumentTransactionAdapter
+	pending    runtime.Variant
+	closeCalls int
+}
+
+func (tx *reentrantHostCloseCleanupTransaction) Close() error {
+	tx.closeCalls++
+	tx.adapter.retainPendingStageCleanup(tx.pending)
+	return nil
+}
+
+func TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose(t *testing.T) {
+	tx := &reentrantHostCloseCleanupTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		pending: runtime.Variant{},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	tx.adapter = adapter
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup registered during Host Close") {
+		t.Fatalf("first Close error = %v, want Host Close cleanup barrier error", firstErr)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after first pass = %d, want 1", tx.closeCalls)
+	}
+	adapter.mu.Lock()
+	pending := len(adapter.pendingStageCleanup)
+	hostCloseComplete := adapter.hostCloseComplete
+	closed := adapter.closed
+	adapter.mu.Unlock()
+	if pending != 1 || !hostCloseComplete || closed {
+		t.Fatalf("state after Host Close callback = (pending=%d, hostCloseComplete=%v, closed=%v), want (1, true, false)", pending, hostCloseComplete, closed)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close should drain callback-registered cleanup: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after cleanup retry = %d, want 1 (do not repeat successful Host Close)", tx.closeCalls)
+	}
+	adapter.mu.Lock()
+	pending = len(adapter.pendingStageCleanup)
+	closed = adapter.closed
+	adapter.mu.Unlock()
+	if pending != 0 || !closed {
+		t.Fatalf("final state = (pending=%d, closed=%v), want (0, true)", pending, closed)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("idempotent Close: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
+	}
+}
