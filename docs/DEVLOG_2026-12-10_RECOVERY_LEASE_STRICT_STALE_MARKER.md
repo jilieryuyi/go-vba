@@ -29,3 +29,11 @@ This change does not close the read-then-remove time-of-check/time-of-use race. 
 GitHub Actions was triggered for these commits, but the observed runs completed without starting a runner: both jobs report `runner_id: 0` and an empty `steps` array. The same runner-start pattern is present in earlier runs on this branch. Therefore this increment is committed but **not yet validated by a successful Go test run**. Do not interpret the Actions conclusion as a code-test failure or as a passing test result; runner-level execution did not begin.
 
 Next validation: rerun `go test ./...` in a functioning Go 1.23 environment, then run the Windows native Automation suite. Separately, resolve the cross-process read/validate/remove race before describing administrative stale cleanup as atomic.
+
+## Follow-up test-fixture correction
+
+A follow-up review found two defects in the newly added test code: the epoch assertion referenced the wrong variable, and the "valid stale marker" test acquired a live lease before invoking an API whose precondition is that the owner has already stopped. The test now asserts epochs from the actual first and second lease values and writes a synthetic, structurally valid former-owner marker directly. This keeps the test aligned with the API contract.
+
+Commit: `48ed3e3`.
+
+The push-triggered Actions run for this commit (`48517277875`) also ended in failure, but GitHub returned no job steps for either runner. There is no usable Go compiler/test output in the available run metadata, so the repository still needs an actual local or hosted Go 1.23 execution. The test correction is committed; it is not represented as verified.
