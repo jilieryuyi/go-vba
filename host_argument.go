@@ -770,6 +770,72 @@ func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) err
 	})
 }
 
+// validateCleanupQueueLedger cross-checks queue entries, token ownership, and
+// the registry's owner index. Queue slices are the retry payload store; the
+// registry is the authoritative lifecycle ledger. Both representations must
+// agree before the underlying Host transaction may be closed.
+func (t *publicHostArgumentTransactionAdapter) validateCleanupQueueLedger() error {
+	t.mu.Lock()
+	cloneCount, stageCount, dependentStageCount := len(t.pendingCloneCleanup), len(t.pendingStageCleanup), len(t.pendingDependentStageCleanup)
+	cloneTokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingCloneCleanupTokens...)
+	stageTokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingStageCleanupTokens...)
+	dependentStageTokens := append([]*interpreter.CleanupDependencyToken(nil), t.pendingDependentStageCleanupTokens...)
+	registry := t.cleanupDependencies
+	dependencyErr := t.cleanupDependencyErr
+	t.mu.Unlock()
+
+	if dependencyErr != nil {
+		return fmt.Errorf("cleanup dependency registration failed: %w", dependencyErr)
+	}
+	check := func(queueName, owner string, want int, tokens []*interpreter.CleanupDependencyToken) error {
+		if len(tokens) != want {
+			return fmt.Errorf("%w: %s queue has %d payload(s) but %d token(s)", interpreter.ErrCleanupDependencyInvariant, queueName, want, len(tokens))
+		}
+		for i, token := range tokens {
+			if token == nil || token.Owner() != owner {
+				return fmt.Errorf("%w: %s queue token %d has owner %q, want %q", interpreter.ErrCleanupDependencyInvariant, queueName, i, token.Owner(), owner)
+			}
+		}
+		return nil
+	}
+	if err := check("Clone Rollback", hostCleanupOwnerClone, cloneCount, cloneTokens); err != nil {
+		return err
+	}
+	if err := check("Stage snapshot", hostCleanupOwnerStage, stageCount, stageTokens); err != nil {
+		return err
+	}
+	if err := check("dependent Stage snapshot", hostCleanupOwnerDependentStage, dependentStageCount, dependentStageTokens); err != nil {
+		return err
+	}
+	if registry == nil {
+		if cloneCount+stageCount+dependentStageCount != 0 {
+			return fmt.Errorf("%w: cleanup payloads exist without a dependency registry", interpreter.ErrCleanupDependencyInvariant)
+		}
+		return nil
+	}
+	if err := registry.Validate(); err != nil {
+		return err
+	}
+	owners := registry.PendingOwners()
+	for owner, want := range map[string]int{
+		hostCleanupOwnerClone: cloneCount,
+		hostCleanupOwnerStage: stageCount,
+		hostCleanupOwnerDependentStage: dependentStageCount,
+		hostCleanupOwnerCloneInFlight: 0,
+		hostCleanupOwnerStageInFlight: 0,
+		hostCleanupOwnerDependentStageInFlight: 0,
+	} {
+		if got := owners[owner]; got != want {
+			return fmt.Errorf("%w: registry owner %q has %d obligation(s), queue ledger has %d", interpreter.ErrCleanupDependencyInvariant, owner, got, want)
+		}
+		delete(owners, owner)
+	}
+	if len(owners) != 0 {
+		return fmt.Errorf("%w: registry contains unrecognized Host cleanup owners: %v", interpreter.ErrCleanupDependencyInvariant, owners)
+	}
+	return nil
+}
+
 func (t *publicHostArgumentTransactionAdapter) Close() error {
 	t.mu.Lock()
 	if t.closed {
@@ -828,29 +894,19 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 		t.mu.Unlock()
 		return fmt.Errorf("%w: transaction adapter has cleanup registered during Close (clone=%d, stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup+pendingDependentStageCleanup)
 	}
-	dependencyErr := t.cleanupDependencyErr
-	registry := t.cleanupDependencies
 	t.mu.Unlock()
 
-	if dependencyErr != nil {
+	if err := t.validateCleanupQueueLedger(); err != nil {
 		t.mu.Lock()
 		t.closeInProgress = false
 		t.mu.Unlock()
-		return fmt.Errorf("%w: Host cleanup dependency registration failed: %w", ErrInvalidHostArgumentTransaction, dependencyErr)
+		return fmt.Errorf("%w: Host cleanup queue/registry ledger is inconsistent: %w", ErrInvalidHostArgumentTransaction, err)
 	}
-	if registry != nil {
-		if err := registry.Validate(); err != nil {
-			t.mu.Lock()
-			t.closeInProgress = false
-			t.mu.Unlock()
-			return fmt.Errorf("%w: Host cleanup dependency registry is inconsistent: %w", ErrInvalidHostArgumentTransaction, err)
-		}
-		if pending := registry.Pending(); pending != 0 {
-			t.mu.Lock()
-			t.closeInProgress = false
-			t.mu.Unlock()
-			return fmt.Errorf("%w: Host cleanup dependency registry still has %d pending obligation(s)", ErrInvalidHostArgumentTransaction, pending)
-		}
+	if registry := t.cleanupDependencies; registry != nil && registry.Pending() != 0 {
+		t.mu.Lock()
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return fmt.Errorf("%w: Host cleanup dependency registry still has %d pending obligation(s)", ErrInvalidHostArgumentTransaction, registry.Pending())
 	}
 
 	closeErr := callPublicHostTransactionCallback("Close", func() error {
