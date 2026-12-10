@@ -6959,3 +6959,5 @@ Date: 2026-12-11
 - This locks down the conservative ownership rule for both continuation outcomes: resumed continuations retain the receiver through replay; abandoned continuations retain it until context teardown. Early release at recovery consumption remains deferred because continuation snapshots are cloned and can be copied through multiple error-handling layers without an explicit disposal protocol.
 - Test commit: 08123e27c41c30e54ded6fafdec33f696d68a7c1.
 - No test pass is claimed; run CI and inspect logs when the Actions API exposes them.
+
+- CI for test commit 08123e27c41c30e54ded6fafdec33f696d68a7c1: workflow run 48658561984 completed with both Go 1.23 and Windows Native Automation jobs failing. The jobs endpoint again returned steps=null and logs_url=null, so failure causes remain unknown; do not attribute them to the new test without logs.
