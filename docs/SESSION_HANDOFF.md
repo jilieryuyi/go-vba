@@ -6185,3 +6185,16 @@ Date: 2026-12-11
 - Commits: `a6c4660` (fix), `c6c9798` (regression test).
 - Detailed record: `docs/DEVLOG_2026-12-11_COMMIT_DECISION_CONFLICT_AUDIT_FIX.md`.
 - Validation pending; no Go test/race/vet/platform pass is claimed.
+
+# Host commit evidence envelope
+
+Date: 2026-12-11
+
+- Added `HostArgumentTransactionCommitEvidence` with committed/not_committed/indeterminate outcomes, bound to operation identity, manifest digest, and positive fencing epoch.
+- Added structural validation plus the Host-specific read-only `HostArgumentTransactionCommitEvidenceVerifier` contract. Strings identifying authority/reference are not treated as cryptographic proof.
+- Added tests for manifest/epoch binding, invalid outcomes, and Host verifier rejection.
+- Clarified that registry durability is not atomic with external Host publication.
+- Commits: `bab2f93`, `0448429`, `e270103`.
+- Important limitation: WAL persistence and verified Unknown -> Committed transition are not implemented yet; no automatic retry is authorized by Indeterminate.
+- Detailed record: `docs/DEVLOG_2026-12-11_HOST_COMMIT_EVIDENCE_ENVELOPE.md`.
+- Validation pending; no Go test/race/vet/platform pass is claimed.
