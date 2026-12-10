@@ -20354,3 +20354,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Code commits: `81dbfa897ba267e9be6e5a6f88e0d0eb13525034`, `e135d877a8a3e470c5414f0512e9b3f572fd4f75`, `d6375188021b1412ce2ec4fd824db3d09a88d1c3`, `3e36d58c563d43bb4f44e2ca5414de59d0c8305a`, `4ada3650cd2d5e836b018a754e68e1a918b1da42`, `9a2b392c668cf0419778823b379b2fd21e6bd1d8`; regression test `b4a718101f553e435ff3250742663244bd9f71fa`.
 - Workflow `48458934036`: Go 1.23 and Windows Automation jobs failed with `steps: null` and no logs. No source-level test/compile result is available; validation remains unverified.
 - Next: add end-to-end Host transaction ReadArray tests with native object references in both elements and metadata defaults, including metadata-validation failure and Release-retry paths; then run focused/full/race/vet/Windows validation when runners execute.
+
+
+
+## 2026-12-10 — Host transactional ReadArray object leases
+
+- Added end-to-end tests in `internal/interpreter/host_procedure_transaction_test.go` using a transaction adapter that returns independently owned object-reference snapshots from `ReadArray`.
+- `TestHostProcedureTransactionalReadArrayReleasesOwnedElementAndDefaultSnapshots` covers an object-bearing Variant array and an object-bearing `ArrayArgumentMetadata.ElementDefault`. It verifies the source array/default leases and both stage-owned array generations are all released exactly once after a successful transaction.
+- `TestHostProcedureTransactionalReadArrayReleasesSnapshotsWhenMetadataValidationFails` returns a ReadArray metadata snapshot whose bounds disagree with the preflight declaration. It verifies the interpreter rejects it before Commit and still releases both transferred object leases.
+- Test commits: `1843442f17ad62e587c71cf44cfa416e98e16028`, `fde16ff4152ce5aa8d12e26a6fa940f73bcb6155`, `c4bccc0bbf6e0f76e6941a00428e2b569c7a9d70`.
+- Workflow `48459609458`: Go 1.23 and Windows Automation jobs failed before exposing any steps/logs (`steps: null`, `logs_url: null`). Tests remain unverified; no local execution is claimed.
+- Next: cover ReadArray element/default Release failures and retry; then cover StageArray failure/partial callback ownership and nested UDT/object-array snapshots.
