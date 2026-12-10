@@ -45,3 +45,8 @@ A compile-time defect in `TestFileMutationBatchRecoveryLeaseExcludesCompetingOwn
 Added `TestMemoryOperationRegistryFencingEpochRejectsStaleMutationsAtomically`. It advances an operation to epoch 4, verifies same-epoch replay is idempotent and lower-epoch advancement is rejected, then proves a stale epoch cannot publish a Committed result or alter the decision/state/token. The current epoch can still complete the transition, and a stale terminal replay cannot replace the committed result.
 
 The existing cross-WAL delayed-owner test remains the integration-level check: owner 1 is delayed, owner 2 publishes epoch 2, and owner 1 must fail active-lease validation before it can mutate Host state. The fencing epoch is a registry guard; the publisher must still enforce the token and epoch atomically at the Host mutation boundary.
+
+
+## WAL fencing epoch durability
+
+Added `TestWALOperationRegistryPersistsFencingEpochAndRejectsUnfencedMutation`. It reserves and decides an operation, advances its durable recovery epoch to 7, and verifies the legacy unfenced transition API cannot publish a terminal result after fencing has been activated. After closing and reopening the WAL, the test checks that the CommitDecided state, decision marker, and epoch 7 all replay intact; epoch 6 is still rejected, while epoch 7 can complete the commit. This complements the in-memory atomicity test with a persistence/reopen boundary.
