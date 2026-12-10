@@ -2215,3 +2215,15 @@ func TestCloneOwnedObjectReferencesRetriesPartialCloneReturnedWithError(t *testi
 		t.Fatalf("successfully released partial clone was released again: attempts = %d", state.attempts)
 	}
 }
+
+func TestVariantStringEqualUsesExactUTF16CodeUnits(t *testing.T) {
+	left := StringFromUTF16([]uint16{0xD800})
+	same := StringFromUTF16([]uint16{0xD800})
+	different := StringFromUTF16([]uint16{0xD801})
+	if equal, err := left.Equal(same); err != nil || !equal {
+		t.Fatalf("equal identical surrogate payloads = %v, %v; want true, nil", equal, err)
+	}
+	if equal, err := left.Equal(different); err != nil || equal {
+		t.Fatalf("equal distinct surrogate payloads = %v, %v; want false, nil", equal, err)
+	}
+}
