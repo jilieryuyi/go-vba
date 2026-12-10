@@ -66,3 +66,15 @@ This regression has been added to the repository but has not yet been confirmed 
 Important nuance: the runtime's rollback boundary catches Release panics and returns them as errors. Therefore this regression correctly asserts the runtime's panic-to-error behavior rather than expecting the adapter's outer panic guard to fire. The adapter-level panic guard remains defensive protection for an unexpected panic escaping `PendingObjectReferenceCleanup.Retry`.
 
 These regressions are committed but remain unverified until a functioning CI run or local Go test execution is available.
+
+
+## Multiple cleanup-handle retry ordering regression
+
+Commit `c790649` adds `TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure`. It creates two independent partial-clone rollback handles, registers them in acquisition order, and injects a retry failure into the earlier handle. The test asserts:
+
+- Adapter retry visits handles in reverse registration order.
+- A failure in the earlier handle does not prevent the later handle from being attempted.
+- Only the failed handle remains queued after the pass.
+- A subsequent pass completes that handle without replaying the already-completed handle.
+
+The regression is committed but has not yet been confirmed by a successful test run.
