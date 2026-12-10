@@ -30,3 +30,10 @@ Added `TestAtomicFencedAdapterBridgeRejectsUnfencedApply` to prove the ordinary 
 The integration uses production file-backed GoVBA stores and a test-only in-memory Host adapter. It validates cross-component recovery and lease handoff, but it does not prove a production database's transaction durability or Office/COM atomicity.
 
 The current GitHub Actions jobs have been failing before runner assignment (empty runner name, no steps). A local clone/test attempt could not reach GitHub because this execution environment has no DNS/network access. Formatting, Go tests, race, vet, and Windows Automation therefore remain unverified.
+
+
+## Additional fencing correction
+
+The integration scenario exposed another important boundary condition: a successor may observe `ExpectedAfter` and therefore skip the Host Apply call. If it does so, the Host never learns the successor's newer epoch; a delayed request from the previous owner could still carry an epoch the Host has not yet been taught to reject.
+
+For lease-backed recovery, the executor now performs the fenced Host Apply even when the observed state is already `ExpectedAfter`. The Host transaction must treat this as a business no-op while advancing its fencing high-water and reconciling the idempotency receipt atomically. The integration test now asserts that successor recovery advances the Host ledger epoch to 2 while keeping the effect count at one.
