@@ -787,36 +787,49 @@ func (t *publicHostArgumentTransactionAdapter) validateCleanupQueueLedger() erro
 	if dependencyErr != nil {
 		return fmt.Errorf("cleanup dependency registration failed: %w", dependencyErr)
 	}
-	check := func(queueName, owner string, want int, tokens []*interpreter.CleanupDependencyToken) error {
-		if len(tokens) != want {
-			return fmt.Errorf("%w: %s queue has %d payload(s) but %d token(s)", interpreter.ErrCleanupDependencyInvariant, queueName, want, len(tokens))
-		}
-		for i, token := range tokens {
-			if token == nil || token.Owner() != owner {
-				return fmt.Errorf("%w: %s queue token %d has owner %q, want %q", interpreter.ErrCleanupDependencyInvariant, queueName, i, token.Owner(), owner)
-			}
-		}
-		return nil
-	}
-	if err := check("Clone Rollback", hostCleanupOwnerClone, cloneCount, cloneTokens); err != nil {
-		return err
-	}
-	if err := check("Stage snapshot", hostCleanupOwnerStage, stageCount, stageTokens); err != nil {
-		return err
-	}
-	if err := check("dependent Stage snapshot", hostCleanupOwnerDependentStage, dependentStageCount, dependentStageTokens); err != nil {
-		return err
-	}
 	if registry == nil {
 		if cloneCount+stageCount+dependentStageCount != 0 {
 			return fmt.Errorf("%w: cleanup payloads exist without a dependency registry", interpreter.ErrCleanupDependencyInvariant)
 		}
 		return nil
 	}
-	if err := registry.Validate(); err != nil {
+
+	// Capture tokens, edges, and events atomically. Separate PendingOwners and
+	// Validate calls could otherwise observe different states if a callback
+	// transfers an obligation while diagnostics are being assembled.
+	pending, edges, _, err := registry.SnapshotWithDependencies()
+	if err != nil {
 		return err
 	}
-	owners := registry.PendingOwners()
+	byID := make(map[uint64]string, len(pending))
+	owners := make(map[string]int)
+	for _, token := range pending {
+		byID[token.ID] = token.Owner
+		owners[token.Owner]++
+	}
+	check := func(queueName, owner string, want int, tokens []*interpreter.CleanupDependencyToken) error {
+		if len(tokens) != want {
+			return fmt.Errorf("%w: %s queue has %d payload(s) but %d token(s)", interpreter.ErrCleanupDependencyInvariant, queueName, want, len(tokens))
+		}
+		for i, token := range tokens {
+			if token == nil {
+				return fmt.Errorf("%w: %s queue token %d is nil", interpreter.ErrCleanupDependencyInvariant, queueName, i)
+			}
+			if got := byID[token.ID()]; got != owner {
+				return fmt.Errorf("%w: %s queue token %d has registry owner %q, want %q", interpreter.ErrCleanupDependencyInvariant, queueName, i, got, owner)
+			}
+		}
+		return nil
+	}
+	if err := check("Clone Rollback", hostCleanupOwnerClone, cloneCount, cloneTokens); err != nil { return err }
+	if err := check("Stage snapshot", hostCleanupOwnerStage, stageCount, stageTokens); err != nil { return err }
+	if err := check("dependent Stage snapshot", hostCleanupOwnerDependentStage, dependentStageCount, dependentStageTokens); err != nil { return err }
+
+	for _, edge := range edges {
+		if edge.DependentOwner == "" || edge.PrerequisiteOwner == "" {
+			return fmt.Errorf("%w: Host cleanup dependency edge references a missing token: %+v", interpreter.ErrCleanupDependencyInvariant, edge)
+		}
+	}
 	for owner, want := range map[string]int{
 		hostCleanupOwnerClone: cloneCount,
 		hostCleanupOwnerStage: stageCount,
