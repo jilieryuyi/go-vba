@@ -1086,3 +1086,32 @@ func TestPublishReceiptWithActiveRecoveryLeaseRejectsMarkerBehindFencingHighWate
 		t.Fatal("receipt publisher ran for an owner behind the durable fencing high-water")
 	}
 }
+
+
+func TestRecoveryEpochRejectsNonRegularCounterPath(t *testing.T) {
+	t.Run("read", func(t *testing.T) {
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+		if err != nil { t.Fatal(err) }
+		request := newCoordinatorTestRequest(t, "epoch-non-regular-read")
+		if err := os.Mkdir(hostArgumentTransactionMutationBatchRecoveryEpochPath(store.root, request), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.CurrentFencingEpoch(context.Background(), request); err == nil {
+			t.Fatal("CurrentFencingEpoch accepted a directory as its counter file")
+		}
+	})
+	t.Run("acquire", func(t *testing.T) {
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+		if err != nil { t.Fatal(err) }
+		request := newCoordinatorTestRequest(t, "epoch-non-regular-acquire")
+		if err := os.Mkdir(hostArgumentTransactionMutationBatchRecoveryEpochPath(store.root, request), 0700); err != nil {
+			t.Fatal(err)
+		}
+		lease, err := store.Acquire(context.Background(), request)
+		if err == nil {
+			if lease != nil { _ = lease.Release() }
+			t.Fatal("Acquire accepted a directory as its epoch counter file")
+		}
+		if lease != nil { t.Fatal("Acquire returned a lease after rejecting its epoch counter") }
+	})
+}
