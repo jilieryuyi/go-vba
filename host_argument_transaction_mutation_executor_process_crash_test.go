@@ -174,7 +174,7 @@ func TestApplyingReceiptProcessCrashBeforeHostCommitRetriesFromExpectedBefore(t 
 		os.Exit(73)
 	}
 
-	if err := os.WriteFile(hostPath, []byte("before"), 0600); err != nil { t.Fatal(err) }
+	if err := writeAndSyncMutationCrashHostState(hostPath, []byte("before")); err != nil { t.Fatal(err) }
 	cmd := exec.Command(os.Args[0], "-test.run=^TestApplyingReceiptProcessCrashBeforeHostCommitRetriesFromExpectedBefore$")
 	cmd.Env = append(os.Environ(),
 		applyingCrashChildEnv+"=1",
