@@ -97,6 +97,9 @@ func OpenFileHostArgumentTransactionStagingStore(root string) (*FileHostArgument
 	rootInfo, err := os.Stat(absolute)
 	if err != nil { return nil, fmt.Errorf("govba: inspect staging directory: %w", err) }
 	if !rootInfo.IsDir() { return nil, fmt.Errorf("%w: staging root is not a directory", ErrInvalidHostArgumentTransaction) }
+	if err := recoverHostArgumentTransactionStagingTemps(absolute, rootInfo); err != nil {
+		return nil, fmt.Errorf("govba: recover orphan staging temporary files: %w", err)
+	}
 	return &FileHostArgumentTransactionStagingStore{root: absolute, rootInfo: rootInfo}, nil
 }
 
