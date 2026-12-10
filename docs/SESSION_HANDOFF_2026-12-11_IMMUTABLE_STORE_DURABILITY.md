@@ -36,3 +36,13 @@ Date: 2026-12-11
 - Commits: Unix test `565c65f241e32442f3ef081682e4685049b92a2d`; !unix test `a25885a2c8fafb3d82a0b6bb772afcd0f6e09820`.
 - Validation: workflow run status is checked separately; no passing test is claimed while jobs expose no steps or logs.
 - Next: inspect whether receipt, lease, manifest, and evidence capability helpers use the same platform predicate on every supported GOOS; retain separate flags if their actual OS operations differ.
+
+
+## Unified directory-sync capability implementation
+
+- Confirmed the previous mismatch: Receipt Journal advertised directory sync for every non-Windows GOOS using `runtime.GOOS != "windows"`, while WAL and Recovery Lease used the `unix` build-tag implementation. On non-Unix, non-Windows targets this could report a capability that the shared WAL helper does not provide.
+- Changed `syncHostArgumentTransactionReceiptDirectory` to delegate to `syncWALSnapshotDirectory`, and changed `hostArgumentTransactionReceiptDirectorySyncSupported` to use `walSnapshotDirectorySyncSupported`. The Receipt Journal, Manifest, Commit Evidence, Recovery Lease, and WAL now derive their advertised directory-sync support from the same build-specific implementation.
+- Expanded `TestDirectorySyncModeIsExplicitAcrossDurableStores` to assert cross-store equality against the WAL predicate, not merely bool/mode self-consistency.
+- Commits: implementation `83f5265956a7c2456ef38abb46ac304d554216cf`; cross-store regression `ee464b4a61119901491b0d19ed78e3f8adbd51e1`.
+- Validation: no Actions run was visible immediately after the latest test commit; compilation and tests remain unverified. No pass is claimed.
+- Next: inspect Windows and non-Unix build-tag coverage for all directory-sync callers, then obtain actual runner output for Linux and Windows before claiming validation.
