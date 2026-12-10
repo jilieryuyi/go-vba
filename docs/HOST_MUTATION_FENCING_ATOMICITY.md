@@ -57,3 +57,26 @@ This contract applies to Host interop and durable recovery. It does not move Off
 ## Validation status
 
 This document records a required correctness boundary, not a claim that the current adapter already provides atomic cross-resource fencing. The latest recorded Actions run for commit `7960ba0dc2b2906e1b3149e25c2247bf23064d7a` completed with failure, and GitHub returned no job steps or downloadable logs for the run. No passing test result is claimed here.
+
+
+## Reusable GoVBA atomic Host adapter contract
+
+The runtime now exposes `HostArgumentTransactionAtomicMutationStore` and `HostArgumentTransactionAtomicMutationAdapter` in `host_argument_transaction_mutation_fencing.go`.
+
+The adapter derives the stable `HostArgumentTransactionMutationIdempotencyKey` from the operation identity and mutation sequence, validates the lease token/epoch pair, and calls `ApplyMutationAtomically`. The store is the resource-owner boundary and must commit, as one durable transaction:
+
+1. Current ownership-token validation.
+2. Monotonic durable fencing-epoch validation/update.
+3. Idempotency-key lookup/recording and prior-outcome return.
+4. Expected-before/expected-after comparison.
+5. Host side effect or durable conflict outcome.
+
+The adapter does not pretend to provide atomicity itself. A concrete Office Host implementation must map this contract to its own transaction/serialization primitive. The in-memory test implementation only validates the API contract and cannot prove cross-process durability.
+
+New regression coverage:
+- Stable key generation and exactly-once effect across a successor lease retry.
+- Stale epoch rejection before idempotency replay.
+- Invalid fence and mutation rejection before reaching the Host store.
+- End-to-end use by the lease-backed batch recovery coordinator.
+
+Validation remains pending until a runner executes the Go suite and Windows Automation jobs.
