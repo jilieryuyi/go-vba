@@ -17,6 +17,7 @@ type atomicMutationStoreTestHost struct {
 	epoch uint64
 	outcomes map[string]error
 	applied int
+	calls int
 	lastKey string
 	validator HostArgumentTransactionMutationRecoveryLeaseValidator
 }
@@ -30,6 +31,7 @@ func (h *atomicMutationStoreTestHost) ObserveMutation(_ context.Context, _ HostA
 func (h *atomicMutationStoreTestHost) ApplyMutationAtomically(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, key string, fence HostArgumentTransactionMutationFence) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.calls++
 
 	// This critical section represents the Host resource owner's transaction.
 	if h.validator != nil {
@@ -137,6 +139,14 @@ func TestAtomicMutationAdapterRejectsInvalidFenceAndMutation(t *testing.T) {
 		t.Fatalf("invalid mutation error=%v; want invalid payload", err)
 	}
 	if host.applied != 0 { t.Fatalf("Host apply count=%d; invalid inputs must not reach mutation", host.applied) }
+	if host.calls != 0 { t.Fatalf("Host transaction calls=%d; invalid inputs must not reach the store", host.calls) }
+
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := adapter.ApplyMutationWithLease(canceled, request, mutation, "owner", 1); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled request error=%v; want context canceled", err)
+	}
+	if host.calls != 0 { t.Fatalf("Host transaction calls after cancellation=%d; want 0", host.calls) }
 }
 
 
