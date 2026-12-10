@@ -6153,3 +6153,14 @@ Date: 2026-12-11
 - Detailed record: `docs/DEVLOG_2026-12-11_FILE_LEASE_RECEIPT_PUBLICATION.md`.
 - Validation remains pending; no Go test/race/vet/platform pass is claimed.
 - Host-side mutations still require enforcement at the Host adapter boundary; the file lease store only fences the guarded receipt callback.
+
+# Concurrent competing terminal receipt transitions
+
+Date: 2026-12-11
+
+- Added `TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions` in `host_argument_transaction_mutation_receipt_store_test.go` (commit `64711ac`).
+- Two independent file-store handles race to advance one Applying receipt to mutually exclusive Applied and Conflict outcomes. Exactly one must publish; the loser must receive `ErrHostArgumentTransactionMutationReceiptConflict`.
+- Reopen verifies one durable terminal state and a contiguous two-version journal.
+- Detailed record: `docs/DEVLOG_2026-12-11_COMPETING_RECEIPT_TERMINAL_TRANSITIONS.md`.
+- Validation pending; no Go test/race/vet/platform pass is claimed.
+- Remaining architecture gap: Receipt journal and registry WAL are separate durable stores; this regression verifies receipt-store arbitration only, not cross-store atomicity or Host mutation atomicity.
