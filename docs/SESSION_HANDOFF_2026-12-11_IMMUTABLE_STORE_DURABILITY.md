@@ -54,3 +54,13 @@ Date: 2026-12-11
 - This preserves error visibility now that Receipt Journal delegates to the shared WAL directory-sync helper; previously the receipt-specific implementation also surfaced directory Close errors.
 - Commit: `ca8ec531d29a48626b3129335a39077b288b901c`.
 - Validation remains unverified: Actions jobs complete as failures with `steps=null` and no job log URL, so the failure stage cannot be attributed to source or runner setup.
+
+
+## Concurrent WAL Close regression
+
+- Added `TestHostArgumentTransactionRegistryWALConcurrentEntriesAndClose` to the lifecycle suite.
+- Sixteen readers race `Entries` against `Close`. Each read must either return the complete validated prefix or the documented closed error; unexpected I/O/state errors and partial prefixes fail the test.
+- The test then verifies the terminal state snapshot (`Configured=true`, `Closed=true`, `Open=false`) and that subsequent reads return `ErrHostArgumentTransactionWALClosed`.
+- Commit: `d67600f6975bb6d531c76317b18ef540747ad478`.
+- Validation: not run locally in this session. Previous GitHub Actions runs returned failed jobs with `steps=null` and no job log URL, so no source-level diagnosis is available yet.
+- Next: run the focused lifecycle test under `-race` and the full suite once a runner with usable logs is available; then extend the same race matrix to Append/Checkpoint/Close and verify path replacement behavior on Windows.
