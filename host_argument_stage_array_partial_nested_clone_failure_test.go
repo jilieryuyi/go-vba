@@ -837,6 +837,82 @@ func TestHostAdapterCloseWaitsForActiveOperationAndRejectsNewOnes(t *testing.T) 
 	}
 }
 
+type reentrantHostCleanupLease struct {
+	onClose func() error
+	closes int
+}
+
+func (lease *reentrantHostCleanupLease) Close() error {
+	lease.closes++
+	if lease.onClose != nil {
+		return lease.onClose()
+	}
+	return nil
+}
+
+type reentrantHostCleanupOwner struct {
+	lease runtime.ObjectReferenceLease
+}
+
+func (owner *reentrantHostCleanupOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return owner.lease, nil
+}
+
+func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) {
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+
+	deferredLease := &countingHostCleanupLease{}
+	deferredErr := makePendingCloneCleanupForTest(t, &panicOnceObjectReferenceOwner{
+		lease: &panicOnceObjectReferenceLease{onClose: func() error {
+			return nil
+		}},
+	})
+	// Use a distinct, observable lease for the callback-registered obligation.
+	deferredErr = makePendingCloneCleanupForTest(t, &orderedRetryOwner{
+		lease: &orderedRetryLease{id: "callback-registered", calls: new([]string)},
+	})
+	_ = deferredLease
+
+	callbackLease := &reentrantHostCleanupLease{}
+	callbackLease.onClose = func() error {
+		adapter.retainPendingCloneCleanup(deferredErr)
+		return nil
+	}
+	initialErr := makePendingCloneCleanupForTest(t, &reentrantHostCleanupOwner{lease: callbackLease})
+	adapter.retainPendingCloneCleanup(initialErr)
+
+	firstErr := adapter.Close()
+	if !errors.Is(firstErr, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("first Close error = %v, want cleanup registered during Close rejection", firstErr)
+	}
+	if callbackLease.closes != 1 {
+		t.Fatalf("Release callback calls = %d, want 1", callbackLease.closes)
+	}
+	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingCloneCleanupTokens) != 1 {
+		t.Fatalf("callback-registered clone obligations = %d/%d, want 1/1", len(adapter.pendingCloneCleanup), len(adapter.pendingCloneCleanupTokens))
+	}
+	if adapter.pendingCloneCleanupTokens[0] == nil || adapter.pendingCloneCleanupTokens[0].Owner() != hostCleanupOwnerClone {
+		t.Fatalf("callback-registered token owner = %q, want %q", adapter.pendingCloneCleanupTokens[0].Owner(), hostCleanupOwnerClone)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("underlying Host Close calls after callback registration = %d, want 0", tx.closeCalls)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after draining callback-registered obligation: %v", err)
+	}
+	if callbackLease.closes != 1 {
+		t.Fatalf("initial Release callback repeated = %d, want 1", callbackLease.closes)
+	}
+	if len(adapter.pendingCloneCleanup) != 0 || len(adapter.pendingCloneCleanupTokens) != 0 {
+		t.Fatalf("pending clone cleanup after retry = %d/%d, want 0/0", len(adapter.pendingCloneCleanup), len(adapter.pendingCloneCleanupTokens))
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("underlying Host Close calls = %d, want 1", tx.closeCalls)
+	}
+}
+
 type blockingHostCleanupLease struct {
 	entered chan struct{}
 	release chan struct{}
