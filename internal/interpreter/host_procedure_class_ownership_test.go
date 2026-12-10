@@ -50,7 +50,7 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 
 	hostContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	writer := &variable{name: "hostByRefWriter"}
-	busySibling := &variable{name: "hostByRefBusySibling", value: value.Clone()}
+	busySibling := &variable{name: "hostByRefBusySibling"}
 	stage := &hostProcedureStage{cells: []*variable{writer, busySibling}}
 	if err := stage.initializeOwned(hostContext, value); err != nil {
 		t.Fatalf("initialize Host ByRef stage: %v", err)
