@@ -13,10 +13,10 @@ The handler checks:
 - `Err.Erl` remains 100, rather than becoming the caller's numbered call line 200.
 - `Err.Number` remains 751.
 - The handling activation is depth 2.
-- `Resume Next` continues the caller after the failed GoSub call without executing the worker tail or leaking its return frame.
-- All recursive activations complete and procedure/recovery frames are restored.
+- `Resume Next` continues with the statement after the failing nested call inside the GoSub worker, executes the worker tail and `Return`, then continues after the GoSub call; no return frame is leaked.
+- The two receiving/outer activations complete, the deepest unhandled activation unwinds, and all procedure/recovery frames are restored.
 
-The caller then executes its own leaf call, exercising a second failure after the first recovery and ensuring the active handler can process it.
+The assertions distinguish the deepest failing activation from the two activations that resume and complete.
 
 ## Commit
 
