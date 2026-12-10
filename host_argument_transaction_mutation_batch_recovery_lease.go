@@ -241,7 +241,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
-			existing, readErr := os.ReadFile(path)
+			existing, readErr := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
 			if readErr != nil { return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, readErr) }
 			return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, string(existing))
 		}
@@ -275,7 +275,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), l.gatePath)
 		if err != nil { l.releaseErr = err; return }
 		defer gate.Close()
-		current, err := os.ReadFile(l.path)
+		current, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(l.path)
 		if errors.Is(err, os.ErrNotExist) {
 			l.releaseErr = syncWALSnapshotDirectory(filepath.Dir(l.path))
 			return
@@ -309,7 +309,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	if err != nil { return err }
 	defer gate.Close()
 	path := store.leasePath(request)
-	data, err := os.ReadFile(path)
+	data, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
 	if err != nil { return err }
 	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
 	if err != nil {
@@ -357,7 +357,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
 	if err != nil { return err }
 	defer gate.Close()
-	data, err := os.ReadFile(s.leasePath(request))
+	data, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(s.leasePath(request))
 	if err != nil { return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
 	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
 	if err != nil { return fmt.Errorf("%w: invalid active recovery lease record: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
