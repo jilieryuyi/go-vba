@@ -802,3 +802,27 @@ func TestRemoveVerifiedStaleStagingWriterLeaseRejectsDuplicateJSONKeys(t *testin
 		})
 	}
 }
+
+
+func TestRejectDuplicateHostArgumentTransactionJSONKeys(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+		wantErr bool
+	}{
+		{name: "unique keys", data: `{"outer":{"left":1,"right":2},"items":[{"id":1},{"id":2}]}`},
+		{name: "duplicate root key", data: `{"version":1,"version":2}`, wantErr: true},
+		{name: "duplicate nested key", data: `{"outer":{"id":1,"id":2}}`, wantErr: true},
+		{name: "duplicate key in array object", data: `{"items":[{"id":1,"id":2}]}`, wantErr: true},
+		{name: "malformed object", data: `{"outer":}`, wantErr: true},
+		{name: "multiple values", data: `{} {}`, wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := rejectDuplicateHostArgumentTransactionJSONKeys([]byte(test.data))
+			if (err != nil) != test.wantErr {
+				t.Fatalf("validation error = %v, wantErr %v", err, test.wantErr)
+			}
+		})
+	}
+}
