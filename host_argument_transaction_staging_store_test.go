@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sync"
 	"sync/atomic"
+	"strings"
 	"testing"
 )
 
@@ -173,5 +174,48 @@ func TestFileTransactionStagingStoreHonorsCanceledContext(t *testing.T) {
 	}
 	if _, err := store.Load(ctx, request); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Load error = %v, want context canceled", err)
+	}
+}
+
+
+func TestFileTransactionStagingStoreCancellationBeforePublishLeavesNoPayload(t *testing.T) {
+	boundaries := []string{
+		hostArgumentTransactionStagingAfterWrite,
+		hostArgumentTransactionStagingAfterFileSync,
+		hostArgumentTransactionStagingAfterFileClose,
+	}
+	for _, boundary := range boundaries {
+		t.Run(boundary, func(t *testing.T) {
+			store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(t.TempDir(), "staging"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			request := newCoordinatorTestRequest(t, "staging-cancel-"+boundary)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			store.crashHook = func(reached string) {
+				if reached == boundary {
+					cancel()
+				}
+			}
+
+			err = store.Save(ctx, request, []byte("must-not-publish"))
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("Save error = %v, want context canceled", err)
+			}
+			store.crashHook = nil
+			if _, err := store.Load(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionStagingNotFound) {
+				t.Fatalf("Load after canceled Save = %v, want staging not found", err)
+			}
+			entries, err := os.ReadDir(store.root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, entry := range entries {
+				if strings.HasSuffix(entry.Name(), ".tmp") {
+					t.Fatalf("temporary staging file leaked after cancellation: %s", entry.Name())
+				}
+			}
+		})
 	}
 }
