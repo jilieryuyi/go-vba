@@ -20,8 +20,7 @@ const (
 	transactionStoreStatusObjectPathNotFound = 0xC000003A
 	transactionStoreStatusAccessDenied = 0xC0000022
 	transactionStoreStatusNotSupported = 0xC00000BB
-	transactionStoreStatusFileIsDirectory = 0xC00000BA
-
+	
 	transactionStoreFileReadData       = 0x0001
 	transactionStoreFileReadAttributes = 0x0080
 	transactionStoreSynchronize        = 0x00100000
@@ -339,7 +338,7 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 
 // publishHostArgumentTransactionStoreFileWithHook supplies deterministic
 // subprocess crash boundaries without introducing process-global test hooks.
-func publishHostArgumentTransactionStoreFileWithHook(root string, expected os.FileInfo, targetName string, data []byte, crashHook func(string)) error {
+func publishHostArgumentTransactionStoreFileWithHook(root string, expected os.FileInfo, targetName string, data []byte, crashHook func(string)) (retErr error) {
 	reached := func(boundary string) {
 		if crashHook != nil {
 			crashHook(boundary)
@@ -352,7 +351,11 @@ func publishHostArgumentTransactionStoreFileWithHook(root string, expected os.Fi
 	if err != nil {
 		return err
 	}
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close Windows transaction store directory: %w", closeErr))
+		}
+	}()
 
 	var tempName string
 	var temp *os.File
