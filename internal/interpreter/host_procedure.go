@@ -321,6 +321,43 @@ func (r *hostArgumentLocationRegistry) forInput(inputIndex int) *hostArgumentLoc
 // procedure from a host adapter. Unlike InvokePublicProcedure, this entry point
 // accepts host-owned ByRef locations and applies their updates transactionally.
 // Stable ArgumentReferenceIdentity values preserve aliasing between parameters.
+type hostProcedureStage struct {
+	mu sync.Mutex
+	reference runtime.ArgumentReference
+	original runtime.Variant
+	value runtime.Variant
+	cells []*variable
+	inputIndex int
+	versioned runtime.VersionedArgumentReference
+	version string
+	arrayVersioned runtime.VersionedArrayArgumentReference
+	arrayVersion string
+	arrayMetadata runtime.ArrayArgumentMetadata
+	originalArrayMetadata runtime.ArrayArgumentMetadata
+	transactionalArray bool
+}
+
+func (s *hostProcedureStage) snapshot() runtime.Variant {
+	if s == nil { return runtime.Variant{} }
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.value.Clone()
+}
+
+func (s *hostProcedureStage) assignAndPublish(writer *variable, value runtime.Variant) error {
+	if s == nil { return ErrUnknownVariable }
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	previous := s.value
+	next := value.Clone()
+	s.value = next
+	if err := publishStagedAliasGroup(s.cells, writer, next); err != nil {
+		s.value = previous
+		return err
+	}
+	return nil
+}
+
 func (c *EvaluationContext) InvokePublicProcedureWithHostArguments(moduleName, procedureName string, supplied []HostCallArgument) (runtime.Variant, []HostCallArgument, error) {
 	return c.InvokePublicProcedureWithHostArgumentsContext(context.Background(), moduleName, procedureName, supplied)
 }
