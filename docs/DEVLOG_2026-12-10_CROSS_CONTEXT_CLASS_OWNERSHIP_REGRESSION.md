@@ -33,3 +33,9 @@ The receiving-Context regression also exercises the opposite teardown ordering: 
 Added `TestDeclaringContextCloseCannotPassForeignLeaseWhileReceiverReleaseIsInFlight`. The receiving Context releases its final foreign Class reference. The Class_Terminate callback completes, but an owned field object's Close is deliberately blocked. While the underlying Class disposal is still in flight, the declaring Context attempts Close and must still observe the foreign owner at 1/1. Only after field cleanup completes may the receiving lease close, drop the foreign pin to 0/0, and allow the declaring Context's retry to finish. The test also asserts Class_Terminate is not replayed.
 
 This exercises the precise interval between the underlying lease's start and the foreign wrapper's successful completion; the owner pin must cover the entire disposal, not merely the reference-count decrement or Class_Terminate callback.
+
+## Panic-safe foreign lease retry
+
+Added `TestForeignClassOwnerPinSurvivesFieldCleanupPanicAndRetry`. A receiving Context owns the final foreign Class reference, whose Class instance contains an owned field object that panics on its first `Close` and succeeds on retry. The first receiving Context teardown must retain the foreign owner pin (1 owner / 1 reference); the declaring Context must remain blocked. Retrying the receiver cleanup must finish the field release, leave `Class_Terminate` at exactly one invocation, release the foreign pin (0/0), and permit the declaring Context to close.
+
+This complements the existing synthetic foreign-lease panic test by exercising the complete path through Class field Environment cleanup, Context.Close retry queues, and the foreign owner wrapper.
