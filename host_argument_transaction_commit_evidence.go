@@ -104,3 +104,27 @@ func VerifyHostArgumentTransactionCommitEvidence(
 	if err := verifier.VerifyHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil { return err }
 	return ctx.Err()
 }
+
+
+// LoadAndVerifyHostArgumentTransactionCommitEvidence loads the immutable
+// evidence for the current fencing epoch and authenticates it with the Host
+// authority. Persistence/checksum validation alone is not authority proof.
+func LoadAndVerifyHostArgumentTransactionCommitEvidence(
+	ctx context.Context,
+	store HostArgumentTransactionCommitEvidenceStore,
+	verifier HostArgumentTransactionCommitEvidenceVerifier,
+	request HostArgumentTransactionOperationRequest,
+	manifest HostArgumentTransactionMutationBatchManifest,
+	expectedFencingEpoch uint64,
+) (HostArgumentTransactionCommitEvidence, error) {
+	if ctx == nil || isNilInterface(store) || isNilInterface(verifier) {
+		return HostArgumentTransactionCommitEvidence{}, fmt.Errorf("%w: context, evidence store, and Host verifier are required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	evidence, err := store.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, expectedFencingEpoch)
+	if err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	if err := VerifyHostArgumentTransactionCommitEvidence(ctx, verifier, request, manifest, evidence, expectedFencingEpoch); err != nil {
+		return HostArgumentTransactionCommitEvidence{}, err
+	}
+	return evidence, nil
+}
