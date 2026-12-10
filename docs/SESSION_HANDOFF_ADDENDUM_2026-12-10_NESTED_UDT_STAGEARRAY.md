@@ -15,3 +15,7 @@ A new test injects a second-leaf Retain failure in a nested UDT and a first-leaf
 
 Latest test commit: `3dae5e2c93135558a1f1fad5f5da5dd69959ff78`.
 The initial workflow for the preceding commit was queued; check the workflow associated with the latest commit before drawing CI conclusions. No local compile/test execution is claimed.
+
+## Owner-token shutdown regression
+
+Added `TestOwnerTokenWaitsForPendingRecursiveCloneRollbackCleanup`. The test performs an owner-aware recursive clone, injects a later Retain failure and a rollback Release failure, closes owner admission, and asserts the owner token's Done channel remains open while the pending lease exists. After `PendingObjectReferenceCleanup.Retry` succeeds, Done closes and outstanding ownership reaches zero. This establishes the contract between retryable clone rollback and owner-token teardown; it does not yet prove every EvaluationContext path registers and retries pending cleanup automatically.
