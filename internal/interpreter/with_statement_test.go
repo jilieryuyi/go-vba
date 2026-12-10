@@ -2,7 +2,7 @@ package interpreter
 
 import (
 	"errors"
-	"strings"
+	"strings"\n\t"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -988,5 +988,133 @@ func TestWithIndexedPropertyGetReceiverKeepsOriginalInstanceAfterIndexedProperty
 	}
 	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
 		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
+
+
+type withLeaseProbeState struct {
+	mu sync.Mutex
+	retains int
+	releases int
+	value int64
+}
+
+type withLeaseProbeObject struct { state *withLeaseProbeState }
+type withLeaseProbe struct { state *withLeaseProbeState }
+
+func (o *withLeaseProbeObject) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	o.state.mu.Lock()
+	o.state.retains++
+	o.state.mu.Unlock()
+	return &withLeaseProbe{state: o.state}, nil
+}
+
+func (l *withLeaseProbe) Close() error {
+	l.state.mu.Lock()
+	l.state.releases++
+	l.state.mu.Unlock()
+	return nil
+}
+
+func (o *withLeaseProbeObject) ReadMember(name string) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Value") {
+		return runtime.Variant{}, ErrUnknownIdentifier
+	}
+	o.state.mu.Lock()
+	defer o.state.mu.Unlock()
+	return runtime.Long(o.state.value), nil
+}
+
+func (o *withLeaseProbeObject) LetMember(name string, value runtime.Variant) error {
+	if !strings.EqualFold(name, "Value") {
+		return ErrUnknownIdentifier
+	}
+	number, err := value.Int64()
+	if err != nil {
+		return err
+	}
+	o.state.mu.Lock()
+	o.state.value = number
+	o.state.mu.Unlock()
+	return nil
+}
+
+func (o *withLeaseProbeObject) SetMember(name string, value runtime.Variant) error {
+	return o.LetMember(name, value)
+}
+
+func TestWithPropertyGetReceiverReleasesTemporaryObjectLeaseAfterBody(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	holderModule := &ast.Module{
+		Name: "WithLeaseProbeHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Value",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &withLeaseProbeState{value: 5}
+	probe := runtime.ObjectValue(&withLeaseProbeObject{state: state})
+	holder, err := ctx.Evaluate(parseExpressionForContext("New WithLeaseProbeHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("probe", probe); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = probe")); err != nil {
+		t.Fatalf("store probe in holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"With holder.Value\n" +
+			"  .Value = .Value + 7\n" +
+			"End With",
+	)); err != nil {
+		t.Fatalf("execute With over Property Get result: %v", err)
+	}
+	state.mu.Lock()
+	gotValue := state.value
+	liveAfterWith := state.retains - state.releases
+	retainsAfterWith, releasesAfterWith := state.retains, state.releases
+	state.mu.Unlock()
+	if gotValue != 12 {
+		t.Fatalf("probe.Value = %d, want 12", gotValue)
+	}
+	// The source variable and holder field own the only references after the
+	// With statement. The temporary reference returned by Property Get must
+	// be released when the With scope ends.
+	if liveAfterWith != 2 {
+		t.Fatalf("live references after With = %d (AddRef=%d Release=%d), want 2", liveAfterWith, retainsAfterWith, releasesAfterWith)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.retains != state.releases {
+		t.Fatalf("object references unbalanced after context close: AddRef=%d Release=%d", state.retains, state.releases)
 	}
 }
