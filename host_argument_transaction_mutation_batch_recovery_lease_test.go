@@ -22,8 +22,12 @@ func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
 	if err := first.Release(); err != nil { t.Fatal(err) }
 	second, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatalf("acquire after release: %v", err) }
-	if firstEpoch, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || firstEpoch.FencingEpoch() != 1 { t.Fatalf("first fencing epoch provider=%v epoch=%d; want 1", ok, firstEpoch.FencingEpoch()) }
-	if secondEpoch, ok := second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || secondEpoch.FencingEpoch() != 2 { t.Fatalf("second fencing epoch provider=%v epoch=%d; want 2", ok, secondEpoch.FencingEpoch()) }
+	firstEpoch, firstOK := first.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+	if !firstOK { t.Fatal("first lease does not expose fencing epoch") }
+	if got := firstEpoch.FencingEpoch(); got != 1 { t.Fatalf("first fencing epoch=%d; want 1", got) }
+	secondEpoch, secondOK := second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+	if !secondOK { t.Fatal("second lease does not expose fencing epoch") }
+	if got := secondEpoch.FencingEpoch(); got != 2 { t.Fatalf("second fencing epoch=%d; want 2", got) }
 	if err := second.Release(); err != nil { t.Fatal(err) }
 }
 
@@ -219,14 +223,13 @@ func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T
 	request := newCoordinatorTestRequest(t, "lease-strict-valid-marker")
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
-	lease, err := store.Acquire(context.Background(), request)
-	if err != nil { t.Fatal(err) }
-	// Simulate a dead owner by retaining the valid marker and explicitly
-	// confirming out-of-band that the original process is no longer active.
 	path := store.leasePath(request)
-	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "operator verified former owner stopped"); err != nil {
+	marker := `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","pid":123,"hostname":"former-owner","token":"former-owner-token","epoch":7,"created_at":"2026-12-10T00:00:00Z"}`
+	if err := os.WriteFile(path, []byte(marker), 0600); err != nil { t.Fatal(err) }
+	// The marker represents a former owner whose termination was verified
+	// out-of-band; do not acquire a live lease in this cleanup test.
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor confirmed former owner stopped"); err != nil {
 		t.Fatalf("strictly valid stale marker cleanup: %v", err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) { t.Fatalf("valid stale marker remains: %v", err) }
-	_ = lease
 }
