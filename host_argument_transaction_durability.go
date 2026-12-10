@@ -9,6 +9,8 @@ type HostArgumentTransactionDurabilityCapabilities struct {
 	ReceiptJournal HostArgumentTransactionMutationReceiptDurability
 	RecoveryLeaseConfigured bool
 	RecoveryLease HostArgumentTransactionMutationBatchRecoveryLeaseDurability
+	WALRegistryConfigured bool
+	WALRegistry HostArgumentTransactionRegistryWALDurability
 }
 
 // InspectHostArgumentTransactionDurability captures both stores' current
@@ -17,6 +19,7 @@ type HostArgumentTransactionDurabilityCapabilities struct {
 func InspectHostArgumentTransactionDurability(
 	receiptStore *FileHostArgumentTransactionMutationReceiptStore,
 	leaseStore *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore,
+	walRegistries ...*WALHostArgumentTransactionOperationRegistry,
 ) HostArgumentTransactionDurabilityCapabilities {
 	var snapshot HostArgumentTransactionDurabilityCapabilities
 	if receiptStore != nil && receiptStore.root != "" {
@@ -26,6 +29,13 @@ func InspectHostArgumentTransactionDurability(
 	if leaseStore != nil && leaseStore.root != "" {
 		snapshot.RecoveryLeaseConfigured = true
 		snapshot.RecoveryLease = leaseStore.DurabilityCapabilities()
+	}
+	if len(walRegistries) > 0 && walRegistries[0] != nil && walRegistries[0].wal != nil {
+		capabilities := walRegistries[0].wal.DurabilityCapabilities()
+		if capabilities.AppendOnlyJournal {
+			snapshot.WALRegistryConfigured = true
+			snapshot.WALRegistry = capabilities
+		}
 	}
 	return snapshot
 }
