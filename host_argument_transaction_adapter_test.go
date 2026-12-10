@@ -727,3 +727,48 @@ func TestPublicHostTransactionAdapterRejectsArrayStageMetadataMismatch(t *testin
 		t.Fatalf("valid scalar stage after rejected invalid array = %v", err)
 	}
 }
+
+type failingBridgeArrayStageTransaction struct {
+	*bridgeTestTransaction
+	err error
+	calls int
+}
+
+func (t *failingBridgeArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, _ Value, _ HostArrayArgumentMetadata) error {
+	t.calls++
+	return t.err
+}
+
+func TestPublicHostTransactionAdapterKeepsArrayShapeAfterStageFailure(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	stageErr := errors.New("temporary Host array staging failure")
+	underlying := &failingBridgeArrayStageTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		err: stageErr,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	if err := adapter.StageArray(context.Background(), location, array, metadata); !errors.Is(err, stageErr) {
+		t.Fatalf("first StageArray error = %v, want wrapped staging error", err)
+	}
+	if err := adapter.Stage(context.Background(), location, runtime.Long(7)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("cross-shape Stage after failed StageArray = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+	if underlying.calls != 1 {
+		t.Fatalf("underlying StageArray calls = %d, want 1", underlying.calls)
+	}
+	// The original shape remains retryable: retrying StageArray does not
+	// conflict with the transaction's own first-stage shape reservation.
+	if err := adapter.StageArray(context.Background(), location, array, metadata); !errors.Is(err, stageErr) {
+		t.Fatalf("same-shape StageArray retry error = %v, want wrapped staging error", err)
+	}
+	if underlying.calls != 2 {
+		t.Fatalf("underlying StageArray calls after retry = %d, want 2", underlying.calls)
+	}
+}
