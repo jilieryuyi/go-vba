@@ -1,0 +1,79 @@
+package govba
+
+import (
+	"context"
+	"fmt"
+)
+
+// HostArgumentTransactionAtomicFencedMutationAdapter is the preferred Host
+// contract for durable mutation recovery. The Host must atomically:
+//   - reject a fencing epoch below the operation's accepted high-water mark;
+//   - deduplicate the supplied idempotency key;
+//   - compare the authoritative state with ExpectedBefore/ExpectedAfter;
+//   - apply the mutation and persist its idempotency receipt in one Host-side
+//     transaction (or an equivalent atomic primitive).
+//
+// A repeated key with the same operation must return the prior successful
+// outcome without repeating the external effect. Reuse of a key for different
+// mutation content must be rejected. The key is derived by GoVBA from
+// DomainIdentity, OperationID, Fingerprint, and Sequence.
+type HostArgumentTransactionAtomicFencedMutationAdapter interface {
+	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
+	ApplyMutationWithIdempotencyKeyAndFencingEpoch(
+		context.Context,
+		HostArgumentTransactionOperationRequest,
+		HostArgumentTransactionMutation,
+		string,
+		uint64,
+	) error
+}
+
+// hostArgumentTransactionAtomicFencedMutationAdapterBridge adapts the stronger
+// explicit-key contract to the existing fenced coordinator interface.
+type hostArgumentTransactionAtomicFencedMutationAdapterBridge struct {
+	adapter HostArgumentTransactionAtomicFencedMutationAdapter
+}
+
+// NewHostArgumentTransactionAtomicFencedMutationAdapterBridge validates and
+// wraps a Host adapter that accepts an explicit stable idempotency key. Use
+// the returned adapter with the lease-backed mutation batch coordinator.
+// This bridge does not implement atomicity itself; those guarantees belong to
+// the Host implementation behind the interface.
+func NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(
+	adapter HostArgumentTransactionAtomicFencedMutationAdapter,
+) (HostArgumentTransactionFencedMutationAdapter, error) {
+	if isNilInterface(adapter) {
+		return nil, fmt.Errorf("%w: atomic fenced Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
+	}
+	return hostArgumentTransactionAtomicFencedMutationAdapterBridge{adapter: adapter}, nil
+}
+
+func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ObserveMutation(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+) (HostArgumentTransactionStateCondition, error) {
+	if isNilInterface(a.adapter) {
+		return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: atomic fenced Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
+	}
+	return a.adapter.ObserveMutation(ctx, request, mutation)
+}
+
+func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutationWithFencingEpoch(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+	epoch uint64,
+) error {
+	if isNilInterface(a.adapter) {
+		return fmt.Errorf("%w: atomic fenced Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
+	}
+	if epoch == 0 {
+		return fmt.Errorf("%w: positive Host mutation fencing epoch is required", ErrInvalidHostArgumentTransaction)
+	}
+	key, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+	if err != nil {
+		return err
+	}
+	return a.adapter.ApplyMutationWithIdempotencyKeyAndFencingEpoch(ctx, request, mutation, key, epoch)
+}
