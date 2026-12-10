@@ -172,35 +172,22 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) SaveHostArgumentTransac
 	if err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(s.root, ".govba-commit-evidence-*.tmp")
-	if err != nil {
-		return err
+	if err := ctx.Err(); err != nil { return err }
+	var publishErr error
+	if s.publishLink == nil {
+		publishErr = publishHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(path), encoded)
+	} else {
+		temp, createErr := os.CreateTemp(s.root, ".govba-commit-evidence-*.tmp")
+		if createErr != nil { return createErr }
+		tempName := temp.Name()
+		defer os.Remove(tempName)
+		if err := temp.Chmod(0600); err != nil { _ = temp.Close(); return err }
+		if _, err := temp.Write(encoded); err != nil { _ = temp.Close(); return err }
+		if err := temp.Sync(); err != nil { _ = temp.Close(); return err }
+		if err := temp.Close(); err != nil { return err }
+		publishErr = s.publishLink(tempName, path)
 	}
-	tempName := temp.Name()
-	defer os.Remove(tempName)
-	if err := temp.Chmod(0600); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if _, err := temp.Write(encoded); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Sync(); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	publish := s.publishLink
-	if publish == nil {
-		publish = os.Link
-	}
-	if err := publish(tempName, path); err != nil {
+	if publishErr != nil {
 		if errors.Is(err, os.ErrExist) {
 			existing, loadErr := s.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence.RecoveryFencingEpoch)
 			if loadErr != nil {
