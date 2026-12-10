@@ -6850,3 +6850,13 @@ Date: 2026-12-11
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_SELECT_CASE_EXECUTION.md`.
 - Actions run `48636133809` was queued at handoff; local Go tests were not run.
 - Next: inspect Select Case semantics for invalid/reversed ranges, Null/Error/Empty coercion and selector evaluation count; add conformance tests and fix any semantic gaps. Then continue With receiver and control-flow interactions.
+
+
+## Select Case evaluation-order regressions — 2026-12-11
+
+- Added `TestSelectCaseEvaluatesSelectorOnceAndStopsEvaluatingLaterClauses`: the selector side effect must occur once, and a later Case expression must remain unevaluated after the first matching clause.
+- Added `TestSelectCaseReversedRangeDoesNotMatch` for `Case 10 To 1`.
+- Test commit: `93a31758fe311314481ef9faadf8a466a46f33e1`.
+- No production semantics were changed: the current execution path already appears to evaluate the selector once and stop after the first matching clause; these tests make those guarantees explicit.
+- Validation is pending. No local Go execution or successful CI result is claimed.
+- Next: investigate Null/Empty/Error and mixed-subtype range behavior against VBA reference behavior; do not change coercion based on assumptions. Then run focused/full/race/vet and obtain actionable platform CI logs.
