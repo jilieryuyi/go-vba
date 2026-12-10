@@ -531,19 +531,20 @@ func TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries(t 
 
 func TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRelease(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	root := ctx.rootVariables
 	state, source := newPartialCloneCleanupSource()
 
 	// The Environment is the operation owner, so its queue must retain the
 	// failed rollback handle. The Context also retains the same handle to keep
 	// its cross-phase dependency graph aware of the outstanding cleanup.
-	err := ctx.rootVariables.Declare("shared", source, false)
+	err := root.Declare("shared", source, false)
 	if !errors.Is(err, errPartialCloneForEnvironment) || !errors.Is(err, errPartialCloneRelease) {
 		t.Fatalf("Environment Declare error = %v, want clone and rollback Release errors", err)
 	}
-	if len(ctx.rootVariables.pendingCloneCleanup) != 1 {
-		t.Fatalf("Environment pending handles = %d, want 1", len(ctx.rootVariables.pendingCloneCleanup))
+	if len(root.pendingCloneCleanup) != 1 {
+		t.Fatalf("Environment pending handles = %d, want 1", len(root.pendingCloneCleanup))
 	}
-	pending := ctx.rootVariables.pendingCloneCleanup[0]
+	pending := root.pendingCloneCleanup[0]
 	ctx.retainPendingCloneCleanup(pending)
 	if len(ctx.pendingCloneCleanup) != 1 || ctx.pendingCloneCleanup[0].cleanup != pending {
 		t.Fatal("Context did not retain the exact Environment rollback handle")
@@ -555,12 +556,12 @@ func TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRel
 	if state.attempts != 2 {
 		t.Fatalf("Host Release attempts = %d, want 2 (initial rollback plus one successful retry)", state.attempts)
 	}
-	if len(ctx.pendingCloneCleanup) != 0 || len(ctx.rootVariables.pendingCloneCleanup) != 0 {
+	if len(ctx.pendingCloneCleanup) != 0 || len(root.pendingCloneCleanup) != 0 {
 		t.Fatalf("pending queues after Close: Context=%d Environment=%d, want 0/0",
 			len(ctx.pendingCloneCleanup), len(ctx.rootVariables.pendingCloneCleanup))
 	}
-	if !ctx.closed || !ctx.rootVariables.closeComplete.Load() {
+	if !ctx.closed || !root.closeComplete.Load() {
 		t.Fatalf("final lifecycle state: Context closed=%v Environment complete=%v, want true/true",
-			ctx.closed, ctx.rootVariables.closeComplete.Load())
+			ctx.closed, root.closeComplete.Load())
 	}
 }
