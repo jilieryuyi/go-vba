@@ -105,7 +105,7 @@ func TestWALCheckpointDirectorySyncFailureDoesNotTruncateJournal(t *testing.T) {
 
 func TestCleanupStaleWALSnapshotTempsIsScopedToSnapshotPath(t *testing.T) {
 	dir := t.TempDir()
-	firstSnapshot := filepath.Join(dir, "first.wal.snapshot")
+	firstSnapshot := filepath.Join(dir, "first[1].wal.snapshot")
 	secondSnapshot := filepath.Join(dir, "second.wal.snapshot")
 	firstTemp := filepath.Join(dir, walSnapshotTempPatternPrefix(firstSnapshot)+"orphan.tmp")
 	secondTemp := filepath.Join(dir, walSnapshotTempPatternPrefix(secondSnapshot)+"active.tmp")
