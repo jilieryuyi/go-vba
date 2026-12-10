@@ -1,0 +1,112 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+type scalarNestedUDTStageTransaction struct {
+	*bridgeTestTransaction
+	owner                 *retryScalarStageNativeOwner
+	retainsDuringCallback int
+	referenceObject       any
+	arrayObject           any
+	stageErr              error
+	panicCallback         bool
+	closeCalls            int
+}
+
+func (tx *scalarNestedUDTStageTransaction) Stage(_ context.Context, _ HostArgumentLocation, value Value) error {
+	tx.retainsDuringCallback = tx.owner.retains
+	var err error
+	tx.referenceObject, err = nestedUDTObject(value.inner)
+	if err != nil {
+		return err
+	}
+	tx.arrayObject, err = nestedUDTArrayObject(value.inner)
+	if err != nil {
+		return err
+	}
+	if tx.panicCallback {
+		panic("injected scalar Stage panic")
+	}
+	return tx.stageErr
+}
+
+func (tx *scalarNestedUDTStageTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+func TestPublicHostTransactionAdapterStageScalarNestedUDTUsesCallbackScopedNativeLeases(t *testing.T) {
+	callbackErr := errors.New("injected scalar Stage callback error")
+	for _, panicCallback := range []bool{false, true} {
+		name := "callback error"
+		if panicCallback {
+			name = "callback panic"
+		}
+		t.Run(name, func(t *testing.T) {
+			owner := &retryScalarStageNativeOwner{}
+			source := makeNestedOwnedUDT(owner)
+			baselineRetains, baselineReleases := owner.retains, owner.releases
+			tx := &scalarNestedUDTStageTransaction{
+				bridgeTestTransaction: &bridgeTestTransaction{},
+				owner:                 owner,
+				stageErr:              callbackErr,
+				panicCallback:         panicCallback,
+			}
+			adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+			location := runtime.HostArgumentTransactionLocation{
+				Identity: "sheet1!A1",
+				Handle:   &struct{}{},
+			}
+
+			err := adapter.Stage(context.Background(), location, source)
+			if err == nil {
+				t.Fatal("Stage succeeded, want callback error")
+			}
+			if panicCallback {
+				if !errors.Is(err, ErrHostArgumentAdapterPanic) {
+					t.Fatalf("Stage panic error = %v, want ErrHostArgumentAdapterPanic", err)
+				}
+			} else if !errors.Is(err, callbackErr) {
+				t.Fatalf("Stage error = %v, want callback error", err)
+			}
+			if tx.retainsDuringCallback-baselineRetains != 2 {
+				t.Fatalf("callback snapshot Retain delta = %d, want 2 nested object edges",
+					tx.retainsDuringCallback-baselineRetains)
+			}
+			if tx.referenceObject != owner || tx.arrayObject != owner {
+				t.Fatal("scalar Stage callback did not preserve nested UDT object identity")
+			}
+			if owner.releases-baselineReleases != 2 {
+				t.Fatalf("callback snapshot Release delta = %d, want 2",
+					owner.releases-baselineReleases)
+			}
+			if len(adapter.pendingStageCleanup) != 0 || len(adapter.pendingCloneCleanup) != 0 {
+				t.Fatalf("unexpected pending cleanup queues: stage=%d clone=%d",
+					len(adapter.pendingStageCleanup), len(adapter.pendingCloneCleanup))
+			}
+			if tx.closeCalls != 0 {
+				t.Fatalf("Host Close calls before explicit teardown = %d, want 0", tx.closeCalls)
+			}
+
+			if err := adapter.Close(); err != nil {
+				t.Fatalf("adapter Close: %v", err)
+			}
+			if tx.closeCalls != 1 {
+				t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
+			}
+			if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+				t.Fatalf("close caller-owned nested UDT: %v", err)
+			}
+			if owner.releases != owner.retains {
+				t.Fatalf("final native Retain/Release counts = %d/%d, want balanced",
+					owner.retains, owner.releases)
+			}
+		})
+	}
+}
