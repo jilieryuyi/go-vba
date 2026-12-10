@@ -386,7 +386,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	// Check the existing owner before allocating an epoch. A rejected contender
 	// must never advance the high-water mark and fence the currently active owner.
 	if _, statErr := os.Lstat(path); statErr == nil {
-		existing, readErr := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
+		existing, readErr := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(path))
 		if readErr != nil { return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, readErr) }
 		return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, string(existing))
 	} else if !errors.Is(statErr, os.ErrNotExist) {
@@ -469,7 +469,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 	}
 	defer gate.Close()
 
-	current, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(l.path)
+	current, err := readRecoveryLeaseMarkerAtRoot(filepath.Dir(l.path), l.rootIdentity, filepath.Base(l.path))
 	if errors.Is(err, os.ErrNotExist) {
 		if !l.removalPending {
 			return fmt.Errorf("%w: recovery lease marker disappeared before this owner began releasing it", ErrHostArgumentTransactionMutationReceiptStaleEpoch)
@@ -579,7 +579,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
 	if err != nil { return err }
 	defer gate.Close()
-	data, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(s.leasePath(request))
+	data, err := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(s.leasePath(request)))
 	if err != nil { return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
 	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
 	if err != nil { return fmt.Errorf("%w: invalid active recovery lease record: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
