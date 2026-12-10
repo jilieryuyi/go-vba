@@ -821,6 +821,11 @@ func builtinReplace(arguments []runtime.Variant, moduleMode semantic.CompareMode
 		return runtime.String(expression), nil
 	}
 	prefix, suffix := string(runes[:start-1]), string(runes[start-1:])
+	// VBA Replace treats a zero-length find string as a no-op. In particular,
+	// do not let a text-mode search loop repeatedly match an empty delimiter.
+	if find == "" || count == 0 {
+		return runtime.String(expression), nil
+	}
 	if compare == 1 {
 		var b strings.Builder
 		replaced := int64(0)
