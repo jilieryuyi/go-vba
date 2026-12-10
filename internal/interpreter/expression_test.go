@@ -302,3 +302,11 @@ func TestEvaluateExpressionLikeUsesModuleCompareOption(t *testing.T) {
 	textMatch, err := text.Bool()
 	if err != nil || !textMatch { t.Fatalf("Text Like result = %v, %v; want true", textMatch, err) }
 }
+
+
+func TestEvaluateExpressionLikeRejectsDatabaseCompareWithoutHostProvider(t *testing.T) {
+	_, err := EvaluateExpression(parseExpression(t, `"abc" Like "a*"`), nil, semantic.ModuleOptions{Compare: semantic.CompareDatabase})
+	if !errors.Is(err, ErrUnsupportedCompare) {
+		t.Fatalf("Database Like comparison error = %v, want ErrUnsupportedCompare", err)
+	}
+}
