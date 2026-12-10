@@ -110,3 +110,17 @@ The follow-up import correction is in `be560ae`. The test has not yet been execu
 ## CI follow-up for committed transaction Close-retry regression
 
 The test commit `be560ae` triggered workflow run `48479944292`; the documentation follow-up `33febf0` triggered run `48479968310`. Both runs report the Linux Go 1.23 and Windows Automation jobs as failed, but the Jobs API returns empty step lists and null log URLs, and both runs have no artifacts. Direct job-log retrieval also returns GitHub's `BlobNotFound`. These results do not expose a Go compiler or test failure and must not be interpreted as proof that the new regression passed or failed at the source level.
+
+
+## Transaction Close retry outcome synchronization
+
+Commits `013d4c2`, `1799677`, and `dfcf3d9` strengthen the transaction Close retry contract.
+
+Previously, the retained retry callback could successfully close the underlying transaction while leaving `hostArgumentTransactionScope.closeErr` populated and `closeSucceeded` false. That made the live scope diagnostics disagree with the actual resource state after context-level cleanup.
+
+The retry callback now updates the owning scope on every attempt:
+- A failed retry stores the latest retry error in `closeErr`.
+- A successful retry sets `closeSucceeded` and clears `closeErr`.
+- A completed callback is idempotent and does not call Host Close again.
+
+Regression coverage asserts successful context-retained cleanup updates the original scope and that repeated retry failures are reflected until a later successful Close. The transaction's Commit/Rollback terminal state remains unchanged.
