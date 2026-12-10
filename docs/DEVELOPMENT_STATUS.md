@@ -1,3 +1,11 @@
+## 2026-12-10 — Host Close waits for active adapter operations
+
+- Added `TestHostAdapterCloseWaitsForActiveOperationAndRejectsNewOnes` with a Host transaction whose scalar Read callback can be held open deterministically.
+- The test confirms Close requests shutdown but does not call the underlying Host Close while an admitted Read remains active.
+- Once shutdown is requested, a second Read is rejected; releasing the first callback allows its operation lease to drain and Close to proceed exactly once.
+- Test commit: `9ff1404`.
+- Validation: source and test were committed through GitHub; the repository Actions jobs have repeatedly reported failures with empty step summaries and expired/unavailable log blobs. No passing test result is claimed.
+
 ## 2026-12-10 — Reject new Host operations while Close is active
 
 - Extended `TestHostAdapterConcurrentCloseIsRejectedDuringCleanup` to attempt a public `Read` while the first Close is blocked inside a cleanup callback.
