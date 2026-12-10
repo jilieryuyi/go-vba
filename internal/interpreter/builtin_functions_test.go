@@ -1314,3 +1314,35 @@ func TestVBAReplacePreservesUTF16CodeUnits(t *testing.T) {
 	want := []uint16{'A', 0xD83D, 'X', 'B'}
 	if !reflect.DeepEqual(units, want) { t.Fatalf("Replace units=%#v want %#v", units, want) }
 }
+
+
+func TestVBASplitJoinPreserveExactUTF16Payload(t *testing.T) {
+	source := runtime.StringFromUTF16([]uint16{'A', 0xD83D, 0xDE00, ',', 0xD800, 'B'})
+	parts, err := builtinSplit([]runtime.Variant{source, runtime.String(",")})
+	if err != nil { t.Fatal(err) }
+	values, err := parts.Elements()
+	if err != nil { t.Fatal(err) }
+	if len(values) != 2 { t.Fatalf("Split produced %d elements, want 2", len(values)) }
+	first, err := values[0].TextUTF16()
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(first, []uint16{'A', 0xD83D, 0xDE00}) { t.Fatalf("first split part=%#v", first) }
+	second, err := values[1].TextUTF16()
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(second, []uint16{0xD800, 'B'}) { t.Fatalf("second split part=%#v", second) }
+
+	joined, err := builtinJoin([]runtime.Variant{parts, runtime.String("|")})
+	if err != nil { t.Fatal(err) }
+	joinedUnits, err := joined.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	want := []uint16{'A', 0xD83D, 0xDE00, '|', 0xD800, 'B'}
+	if !reflect.DeepEqual(joinedUnits, want) { t.Fatalf("Join units=%#v want %#v", joinedUnits, want) }
+}
+
+func TestVBAStringFunctionPreservesNumericSurrogateUnit(t *testing.T) {
+	got, err := builtinStringRepeat([]runtime.Variant{runtime.Long(3), runtime.Long(0xD800)})
+	if err != nil { t.Fatal(err) }
+	units, err := got.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	want := []uint16{0xD800, 0xD800, 0xD800}
+	if !reflect.DeepEqual(units, want) { t.Fatalf("String units=%#v want %#v", units, want) }
+}
