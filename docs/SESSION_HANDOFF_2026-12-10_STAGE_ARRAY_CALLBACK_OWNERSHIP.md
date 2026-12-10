@@ -49,3 +49,25 @@ Follow-up commits:
 - `28278380` — transaction-owned staged snapshot lifetime regression.
 
 Actions runs `48453812097`, `48453846583`, and `48453938096` still fail before runner allocation (`runner_id=0`, zero steps) for both Go 1.23 and Windows Automation. Compilation and test execution remain unverified.
+## Adapter transaction lifecycle barrier
+
+Added a terminal lifecycle barrier to `publicHostArgumentTransactionAdapter`:
+
+- Read, Stage, ReadArray, StageArray, Commit, and Rollback register as active operations before touching the underlying Host transaction and deregister on return.
+- Close marks the adapter terminal to new operations, waits for all active callbacks/operations to finish, and only then retries callback-snapshot cleanup.
+- The underlying Host transaction is not closed while callback-snapshot cleanup still fails. A later Close call retries cleanup and then retries the Host Close callback.
+- Concurrent Close calls are rejected while one Close is in progress. A successful Close is idempotent.
+- A failed Close leaves the adapter terminal (no new operations) but permits a later Close retry.
+
+Regression coverage added:
+
+- A blocked StageArray callback prevents underlying Close from running; Close proceeds after the callback exits, and new operations are rejected after Close is requested.
+- A failing callback-snapshot release prevents underlying Host Close; a later Close retry completes cleanup before closing the Host transaction.
+
+Commits:
+
+- `4822aace` — transaction operation/Close lifecycle barrier.
+- `c2bd31d5` — concurrent StageArray/Close barrier regression.
+- `971ed6ff` — cleanup-before-underlying-Close retry regression.
+
+Validation note: GitHub Actions has repeatedly failed before runner allocation. No Go test, race, vet, or Windows Automation result is claimed until jobs execute.
