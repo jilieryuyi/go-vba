@@ -1,3 +1,9 @@
+## 2026-12-10 — Blocking Read fixture validity
+
+- Hardened the active-operation lifecycle test fixture to return an explicit `runtime.Nothing()` Variant after the blocked Host Read is released, ensuring the adapter exercises its normal owned-value clone path rather than an invalid zero-value Variant.
+- Follow-up test commit: `3c5654e`.
+- Validation remains pending because the GitHub Actions job summaries are empty and their log blobs are unavailable through the Actions API.
+
 ## 2026-12-10 — Host Close waits for active adapter operations
 
 - Added `TestHostAdapterCloseWaitsForActiveOperationAndRejectsNewOnes` with a Host transaction whose scalar Read callback can be held open deterministically.
