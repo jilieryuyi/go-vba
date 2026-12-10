@@ -862,3 +862,13 @@ func TestFileMutationBatchRecoveryLeaseReleaseRetriesDirectorySyncFailure(t *tes
 	if err := lease.Release(); err != nil { t.Fatalf("Release after durable retry: %v", err) }
 	if calls != 2 { t.Fatalf("released lease performed unexpected sync: calls=%d", calls) }
 }
+
+func TestFileRecoveryLeaseStoreDirectorySyncCapability(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	if got, want := store.DirectorySyncSupported(), walSnapshotDirectorySyncSupported(); got != want {
+		t.Fatalf("DirectorySyncSupported()=%v, platform capability=%v", got, want)
+	}
+	var nilStore *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore
+	if nilStore.DirectorySyncSupported() { t.Fatal("nil store must not report directory sync support") }
+}
