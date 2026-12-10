@@ -223,3 +223,25 @@ func TestValidateCleanupReportsMissingTokensAcrossEveryQueue(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateCleanupRejectsCompletedRetainedCloneHandle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	lease := &validationCloneLease{fail: true}
+	_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&validationCloneOwner{lease: lease}))
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) {
+		t.Fatalf("clone error = %v, want pending rollback handle", cloneErr)
+	}
+	lease.fail = false
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("complete Runtime rollback handle: %v", err)
+	}
+	ctx.cloneCleanupRetained = map[*runtime.PendingObjectReferenceCleanup]struct{}{pending: {}}
+
+	err := ctx.ValidateCleanup()
+	if !errors.Is(err, ErrCleanupDiagnosticsInvalid) ||
+		!strings.Contains(err.Error(), "completed handles") {
+		t.Fatalf("ValidateCleanup error = %v, want completed retained handle diagnostic", err)
+	}
+	delete(ctx.cloneCleanupRetained, pending)
+}
