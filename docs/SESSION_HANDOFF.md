@@ -6791,3 +6791,13 @@ Date: 2026-12-11
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_DUPLICATE_STAGING_MARKER_KEYS.md`.
 - No local Go test execution or successful CI result is claimed.
 - Next: exercise crash/recovery lifecycle boundaries and move the main implementation effort back toward VBA language/runtime compatibility.
+
+
+## VBA Like literal closing bracket — 2026-12-11
+
+- `internal/runtime/like.go` now treats `]` as a literal when it is the first character in a Like character class, supporting forms such as `[]]` and `[!]]`.
+- Added runtime tests for literal, negated, extended, ranged, and unterminated classes.
+- Implementation: `362b7c91f90403673553c4244b7cbeb6b6cd46fa`.
+- Tests: `aab78e659f68347de40ef619e8812c9a73e27fae`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_LIKE_LITERAL_CLOSING_BRACKET.md`.
+- Validation has not yet been run; do not claim CI or local test success.
