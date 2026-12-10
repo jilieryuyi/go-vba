@@ -8016,3 +8016,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 
 
 - [x] Inject repeated Release failures across Stage copies and the transferred ReadArray metadata default; verify context-close retry reaches zero outstanding leases.
+
+
+## 2026-12-10 — Concurrent multi-child dependency admission
+
+- [x] Add a high-contention regression racing 48 dependent registrations against shared prerequisite completion.
+- [x] Assert the only valid outcomes and drain every admitted dependency before completing the prerequisite.
+- [x] Validate the dependency registry and zero-pending invariant after every iteration.
+- [ ] Run focused test, full Go 1.23 suite, `go test -race ./...`, and `go vet ./...` on an initialized runner.
