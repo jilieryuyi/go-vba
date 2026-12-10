@@ -753,6 +753,90 @@ func TestHostCleanupCloseDrainsTransitiveDependenciesAcrossQueues(t *testing.T) 
 	}
 }
 
+type blockingHostReadTransaction struct {
+	*partialNestedStageArrayTransaction
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (tx *blockingHostReadTransaction) Read(context.Context, HostArgumentLocation) (Value, error) {
+	close(tx.entered)
+	<-tx.release
+	return Value{}, nil
+}
+
+func TestHostAdapterCloseWaitsForActiveOperationAndRejectsNewOnes(t *testing.T) {
+	tx := &blockingHostReadTransaction{
+		partialNestedStageArrayTransaction: &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}},
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+
+	readResult := make(chan error, 1)
+	go func() {
+		_, err := adapter.Read(context.Background(), location)
+		readResult <- err
+	}()
+	select {
+	case <-tx.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Read did not enter the underlying Host transaction")
+	}
+
+	closeResult := make(chan error, 1)
+	go func() { closeResult <- adapter.Close() }()
+
+	deadline := time.After(5 * time.Second)
+	for {
+		adapter.mu.Lock()
+		requested := adapter.closeRequested
+		inProgress := adapter.closeInProgress
+		active := adapter.activeOperations
+		adapter.mu.Unlock()
+		if requested && inProgress {
+			if active != 1 {
+				t.Fatalf("active operations while Read is blocked = %d, want 1", active)
+			}
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatal("Close did not request shutdown while Read was active")
+		case <-time.After(time.Millisecond):
+		}
+	}
+
+	if _, err := adapter.Read(context.Background(), location); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Read admitted after Close request: error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("underlying Host Close ran while Read was active: calls=%d", tx.closeCalls)
+	}
+
+	close(tx.release)
+	select {
+	case err := <-readResult:
+		if err != nil {
+			t.Fatalf("active Read failed after release: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("active Read did not finish after release")
+	}
+	select {
+	case err := <-closeResult:
+		if err != nil {
+			t.Fatalf("Close after active Read completed: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close did not resume after active Read completed")
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("underlying Host Close calls = %d, want 1", tx.closeCalls)
+	}
+}
+
 type blockingHostCleanupLease struct {
 	entered chan struct{}
 	release chan struct{}
