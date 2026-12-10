@@ -1,3 +1,12 @@
+## 2026-12-10 — Public object Variant Rollback failure and Close retry
+
+- Extended the external public Session transaction fixture with injected Rollback failures and a retryable sequence of Close outcomes.
+- Added `TestExternalSessionObjectVariantRollbackFailureRetainsCloseRetry`: a nested object-bearing UDT is mutated by VBA, Stage fails, Rollback fails, and the first Close fails. The invocation error must preserve all three causes. The test checks that the staged object graph remains intact for adapter-owned cleanup and that Session.Close retries only the pending Close.
+- The test asserts Commit remains uncalled and Rollback is not repeated during cleanup retry; the second Close succeeds.
+- Commit: `7c70b9e`.
+- Validation: pending CI; no local Go test execution was available for this turn.
+- Next: verify that Session.Close failure itself remains retryable across repeated Session.Close calls, and audit object snapshot release responsibility when Rollback cannot discard private staging.
+
 
 
 - CI update: Actions run `48546183666` completed with both Go 1.23 jobs failing. GitHub returned `steps: null` and `logs_url: null` for both jobs, so the failure cannot be attributed to compilation or tests. Execution remains unverified; do not report a pass.
