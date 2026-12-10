@@ -454,3 +454,8 @@ Every implementation task should have an ID from the development plan. A change 
 - [Nested UDT StageArray status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-10_NESTED_UDT_STAGEARRAY.md) | Recursive UDT/object-array object-reference ownership coverage
 - [Nested UDT StageArray plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-10_NESTED_UDT_STAGEARRAY.md) | Partial-retain failure and end-to-end validation tasks
 - [Nested UDT StageArray handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-10_NESTED_UDT_STAGEARRAY.md) | Current coverage and next implementation boundary
+
+
+### Latest StageArray transaction follow-up
+
+- [StageArray partial nested clone cleanup regression](host_argument_stage_array_partial_clone_cleanup_test.go) | Verifies that a nested recursive clone rollback failure remains owned and retryable, and that Host transaction Close stays behind the cleanup barrier. Validation is pending because the associated Actions jobs expose no step or log details.
