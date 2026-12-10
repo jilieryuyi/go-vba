@@ -7018,3 +7018,13 @@ Date: 2026-12-11
 - CI run `48663253406` failed both Go 1.23 jobs. Job records contain no steps/log URLs; fetching the Linux job log returned `BlobNotFound` 404. The workflow `.github/workflows/ci.yml` already uploads test/runner logs as 14-day artifacts, but this pass did not retrieve those artifacts. Failure cause remains unknown; do not attribute it to the changes.
 - Validation pending: no local Go toolchain available in this pass. Run gofmt, focused tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` before treating the API as verified.
 - Next: expose validator coverage through public package tests where appropriate, then review whether `CleanupDiagnostics` itself can take a consistent snapshot during concurrent Host callback registration; do not add locking across callbacks or turn diagnostics into a teardown admission barrier.
+
+
+## Cleanup validator clone-rollback fallback coverage — 2026-12-11
+
+- Extended `internal/interpreter/context_cleanup_validation_test.go` with `TestValidateCleanupReportsUntrackedCloneRollbackHandle`.
+- The test creates a real `runtime.PendingObjectReferenceCleanup` by injecting a partial object-reference clone failure and a rollback Release failure, then models the Context's registration-failure fallback by placing the still-live handle in `pendingCloneCleanup` without a dependency token.
+- `ValidateCleanup` must report `ErrCleanupDiagnosticsInvalid` and identify the `clone-rollback` queue plus the missing token. The test then retries the handle successfully so it does not leave its fake lease pending.
+- Commits: `2e48abc634264b5a451d32e765921a1775a228a3` (coverage) and `cd22132a47eeeffeb1b15adab8d845e62d90fcf0` (import/format cleanup and explicit test-handle release).
+- Validation remains pending: no local Go toolchain execution is available through the current repository connector. CI run `48663253406` exposed no step logs and no downloadable artifacts; failure cause remains unknown.
+- Next: expand validator tests to cover every tracked cleanup queue's missing/foreign/duplicate token paths, then decide whether Context diagnostics need a dedicated ledger lock or explicit quiescent-only contract. Do not introduce a lock across Host callbacks.
