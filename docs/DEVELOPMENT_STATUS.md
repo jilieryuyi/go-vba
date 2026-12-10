@@ -1,3 +1,13 @@
+## 2026-12-10 — Scalar Stage nested UDT object ownership
+
+- Added `host_argument_stage_scalar_nested_ownership_test.go` with `TestPublicHostTransactionAdapterStageScalarNestedUDTUsesCallbackScopedNativeLeases`.
+- The regression stages a nested UDT containing both a direct object field and an object-bearing nested array. It checks that the synchronous Host callback observes the original object identity at both depths and that the callback snapshot has independently retained both native object edges.
+- Both callback-returned-error and callback-panic paths are covered. In either case the two callback-scoped leases must be released before Stage returns, no cleanup queue may retain phantom work, and the caller-owned source must remain independently releasable.
+- Final Retain/Release totals must balance after adapter and source teardown.
+- Commits: `76a1ed6` (initial test), `30391fc` (panic assertion aligned with callback error contract).
+- Validation: not executed. Do not claim this test or the full suite passes until a Go 1.23 runner produces actionable job logs.
+- Next: extend the same scalar path to partial nested clone failure and failed rollback handoff, then run the focused scalar/array ownership tests and full suite when runner capacity is available.
+
 ## 2026-12-10 — Sibling Clone Rollback retries preserve shared-parent dependency
 
 - Added `TestEvaluationContextMultipleChildCloneRollbacksGateSharedParentAcrossRetries`.
