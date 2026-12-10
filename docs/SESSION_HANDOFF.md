@@ -6574,3 +6574,15 @@ Date: 2026-12-11
 - Next: review the Windows FILE_LINK_INFORMATION buffer layout and access rights against the SDK/NT definitions, add a platform-independent crash/reopen test around the immutable publication contract, and obtain actionable Windows/Linux CI logs. Preserve the rule that a returned post-link error must be reconciled before any Host mutation retry.
 
 - CI for test commit `d576b72`: run `48624549890` completed as failure for both Linux Go 1.23 and Windows native Automation jobs, but both jobs expose `steps: null` and `logs_url: null`; log retrieval returns `BlobNotFound`. This is non-diagnostic and establishes neither a source failure nor a test pass.
+
+
+## Linux transaction staging cleanup parity — 2026-12-11
+
+- Audited the Linux directory-relative publication path after adding Windows cleanup reporting. Linux previously ignored both staging unlink and file-close failures in deferred cleanup, so the two platform implementations had materially different error visibility.
+- Changed Linux publication to use a named return error, preserve directory-handle close failures, and aggregate staging file close/unlink errors with `errors.Join`. Cleanup runs relative to the pinned directory descriptor; a post-link unlink error remains visible even if the deferred retry removes the staging name.
+- Added `cleanupHostArgumentTransactionStoreEntryAt` and a Linux injected-unlink test proving the handle is closed and the cleanup failure is returned while the orphan remains available for recovery inspection.
+- Strengthened the Windows post-Link fault test: its fake Link now creates an actual hard link, and the test verifies the immutable target still contains the published payload even though the call returns the injected staging-unlink error.
+- Commits: Linux production `801b03100d77790f60fbc0b71f90c86e8e7c14b3`, Linux cleanup helper `11f236c13820babbbddec1ac4d7d314c33abdf66`, Linux test `521c9ff0ab1c8b78c22f3d1dd5abf3274bf68fb5`, Windows ambiguous-outcome test `3ae0efc48ecbb59c9654de155c691832d481489c`.
+- Crash/reopen coverage is already present for the higher-level staging store and WAL (`host_argument_transaction_staging_crash_boundaries_test.go`, `host_argument_transaction_staging_recovery_reopen_test.go`). Do not duplicate those tests blindly; the remaining gap is a crash boundary specifically around the lower-level directory-relative immutable publication primitive.
+- No actionable CI run was returned for the Linux cleanup test commit. No test pass is claimed.
+- Next: add low-level subprocess crash/reopen coverage for directory publication itself (staging-created, file-synced, target-linked, staging-unlinked), then audit/verify Windows native layouts and access masks with real Windows amd64 and arm64 builds. Keep recovery semantics explicit when a target exists but the API returned a cleanup error.
