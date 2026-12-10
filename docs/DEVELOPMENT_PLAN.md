@@ -8156,3 +8156,16 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Implement Windows handle-relative temporary creation, no-replace publication, and cleanup.
 - [ ] Keep Windows directory-entry sync explicitly unsupported until a verified native durability mechanism exists.
 - [ ] Obtain actionable Windows CI logs and run Go 1.23 cross-platform compile/tests plus Linux full/race/vet validation.
+
+
+## 2026-12-11 — Windows handle-relative publication
+
+- [x] Create staging entries with NtCreateFile / FILE_CREATE relative to the verified directory handle.
+- [x] Flush staging file contents before publication.
+- [x] Publish immutable record names with NtSetInformationFile / FileLinkInformation and ReplaceIfExists=false.
+- [x] Remove staging links through FileDispositionInformation on the opened staging handle.
+- [x] Add Windows regression coverage for no-replace behavior, record preservation, and temp cleanup.
+- [ ] Validate NT structure layouts and native calls on an actionable Windows amd64 runner.
+- [ ] Add failure injection and crash/reopen tests around write, file flush, hard-link publication, and disposition.
+- [ ] Establish a verified Windows directory-entry durability strategy, or retain the explicit unsupported capability.
+- [ ] Run Linux full/race/vet and Windows compile/test suites with useful logs.
