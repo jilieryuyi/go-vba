@@ -1292,3 +1292,59 @@ func TestRecoveryLeaseLifecycleRejectsUnavailableBackingRoot(t *testing.T) {
 		}
 	})
 }
+
+
+func TestRecoveryLeaseStoreRejectsBackingDirectoryReplacedByDirectory(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "leases")
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-root-directory-replaced")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const sentinel = "replacement directory must remain untouched"
+	if err := os.WriteFile(filepath.Join(root, "sentinel"), []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.CurrentFencingEpoch(context.Background(), request); err == nil {
+		t.Fatal("CurrentFencingEpoch accepted a replacement directory")
+	}
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire accepted a replacement directory")
+	}
+	if err := store.ValidateActiveRecoveryLease(context.Background(), request, token, epoch); err == nil {
+		t.Fatal("ValidateActiveRecoveryLease accepted a replacement directory")
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor-confirmed-owner-stopped"); err == nil {
+		t.Fatal("verified stale cleanup accepted a replacement directory")
+	}
+	if err := lease.Release(); err == nil {
+		t.Fatal("Release accepted a replacement directory")
+	}
+
+	got, err := os.ReadFile(filepath.Join(root, "sentinel"))
+	if err != nil || string(got) != sentinel {
+		t.Fatalf("replacement directory was modified: data=%q err=%v", got, err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name() != "sentinel" {
+		t.Fatalf("replacement directory entries=%v; want only sentinel", entries)
+	}
+}
