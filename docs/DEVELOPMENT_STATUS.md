@@ -10,6 +10,8 @@ Commits:
 - `bebe1cbf5a0fbb7f700913db33ddba1df580c15e` — add pending rollback registration regression.
 - `8cd5a84d153f7130f4a98805d3ff266e0aede3ca` — correct test lease source type.
 - `f188578b11989146f09df0e5dff8954558cbbb9a` — development record.
+- `d4db990b6ce7816ab0adea3fa0188874554fe5f4` — normalize regression fixture formatting.
+- `b4c4a741aeaaef66da709498ad98e1f58dded32e` — update addendum commit list.
 
 Validation: not run locally. Recent Actions runs report failure without job steps or artifacts; do not treat the test as verified.
 
