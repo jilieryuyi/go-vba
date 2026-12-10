@@ -1,3 +1,20 @@
+# Owner pending rollback registration boundary
+
+Date: 2026-12-11
+
+Latest runtime ownership regression:
+- `internal/runtime/object_reference_owner_pending_rollback_registration_test.go` — verifies that a failed clone rollback is registered with the owner before `AcquisitionsDone` closes; `Done` remains open until the registered Release succeeds on retry.
+- `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_OWNER_PENDING_ROLLBACK_REGISTRATION.md` — scenario and validation status.
+
+Commits:
+- `bebe1cbf5a0fbb7f700913db33ddba1df580c15e` — add pending rollback registration regression.
+- `8cd5a84d153f7130f4a98805d3ff266e0aede3ca` — correct test lease source type.
+- `f188578b11989146f09df0e5dff8954558cbbb9a` — development record.
+
+Validation: not run locally. Recent Actions runs report failure without job steps or artifacts; do not treat the test as verified.
+
+---
+
 # Owner clone rollback drain boundary
 
 Date: 2026-12-11
