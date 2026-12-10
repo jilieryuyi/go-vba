@@ -46,3 +46,11 @@ Date: 2026-12-11
 - Commits: implementation `83f5265956a7c2456ef38abb46ac304d554216cf`; cross-store regression `ee464b4a61119901491b0d19ed78e3f8adbd51e1`.
 - Validation: no Actions run was visible immediately after the latest test commit; compilation and tests remain unverified. No pass is claimed.
 - Next: inspect Windows and non-Unix build-tag coverage for all directory-sync callers, then obtain actual runner output for Linux and Windows before claiming validation.
+
+
+## Directory handle close-error propagation
+
+- Updated the Unix implementation of `syncWALSnapshotDirectory` to close the directory handle explicitly and propagate a close error after a successful Sync. Sync errors remain primary if both operations fail.
+- This preserves error visibility now that Receipt Journal delegates to the shared WAL directory-sync helper; previously the receipt-specific implementation also surfaced directory Close errors.
+- Commit: `ca8ec531d29a48626b3129335a39077b288b901c`.
+- Validation remains unverified: Actions jobs complete as failures with `steps=null` and no job log URL, so the failure stage cannot be attributed to source or runner setup.
