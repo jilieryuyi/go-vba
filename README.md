@@ -474,3 +474,5 @@ Every implementation task should have an ID from the development plan. A change 
 - [Staged array Commit failure](host_argument_transaction_external_conformance_test.go) | VBA mutates and resizes a ByRef array; a definitive Host Commit error must leave Host values and metadata unchanged without issuing Rollback.
 
 - [Nested array Host ownership](host_argument_stage_array_ownership_test.go) | Host clones staged nested UDT/object references into persistent storage; adapter callback cleanup must not invalidate Host-owned leases.
+
+- [Commit failure + Host-owned nested cleanup retry](host_argument_stage_array_ownership_test.go) | Verifies a definitive Commit error followed by a retryable Release failure in the Host's persistent nested UDT/object-array graph; adapter Close must remain retryable and idempotent.
