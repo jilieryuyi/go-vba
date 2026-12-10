@@ -144,7 +144,7 @@ func TestFencingRejectsResumedOldProcessAtHostWriteBoundary(t *testing.T) {
 	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
 	if err != nil { t.Fatal(err) }
 	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
-		leases, request, "test supervisor transfers ownership while old process is paused",
+		leases, request, "test simulates lease reclamation while a delayed stale Host request is still pending",
 	); err != nil { t.Fatal(err) }
 	successor, err := leases.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
