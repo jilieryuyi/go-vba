@@ -6907,3 +6907,12 @@ Date: 2026-12-11
 - Test commit: `d4a6966609b7cce71f92604c2af0d0a5c462fb2b`.
 - This is a test-only change. It has not been executed in this session; no pass/CI claim is made.
 - Next: run the focused test, then investigate object lease retention and cleanup on normal/error exits; expand indexed Property Get receiver coverage.
+
+
+## Indexed Property Get/Set With receiver — 2026-12-11
+
+- Added `TestWithIndexedPropertyGetReceiverKeepsOriginalInstanceAfterIndexedPropertySet`: a real class-module indexed Property Get returns an object; the body replaces that indexed property through Property Set; subsequent leading-dot access must mutate the originally captured object.
+- The test checks the original object, replacement object, and holder's current indexed property independently, plus With/call/execution stack cleanup.
+- Test commit: `c86f95eea5bdde45ab80125d9b58f326b58a84ef`.
+- CI for the prior Property Get integration test commit `d4a6966609b7cce71f92604c2af0d0a5c462fb2b` reports failure in both Windows Native Automation and Go 1.23 jobs; job details are unavailable (`steps=null`). The new indexed-property test has not been executed here.
+- No production code changed. Next: recover usable CI diagnostics or run locally, then test lease/retention cleanup and error-unwind behavior.
