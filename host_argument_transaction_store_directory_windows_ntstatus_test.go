@@ -1,0 +1,76 @@
+//go:build windows
+
+package govba
+
+import (
+	"errors"
+	"os"
+	"testing"
+)
+
+func TestWindowsTransactionStoreNTStatusErrorMapping(t *testing.T) {
+	tests := []struct {
+		name string
+		status uint32
+		want error
+	}{
+		{name: "name collision", status: transactionStoreStatusObjectNameCollision, want: os.ErrExist},
+		{name: "name missing", status: transactionStoreStatusObjectNameNotFound, want: os.ErrNotExist},
+		{name: "path missing", status: transactionStoreStatusObjectPathNotFound, want: os.ErrNotExist},
+		{name: "access denied", status: transactionStoreStatusAccessDenied, want: os.ErrPermission},
+		{name: "unsupported", status: transactionStoreStatusNotSupported, want: errors.ErrUnsupported},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := windowsTransactionStoreNTStatusError("test operation", "entry", uintptr(tt.status))
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("error=%v, want errors.Is(_, %v)", err, tt.want)
+			}
+			if got := err.Error(); got == "" || !containsNTStatus(got, tt.status) {
+				t.Fatalf("error %q does not retain NTSTATUS 0x%08x", got, tt.status)
+			}
+		})
+	}
+}
+
+func TestWindowsTransactionStoreUnknownNTStatusIsNotMisclassified(t *testing.T) {
+	const unknown = uint32(0xC00000FF)
+	err := windowsTransactionStoreNTStatusError("test operation", "entry", uintptr(unknown))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	for _, sentinel := range []error{os.ErrExist, os.ErrNotExist, os.ErrPermission, errors.ErrUnsupported} {
+		if errors.Is(err, sentinel) {
+			t.Fatalf("unknown NTSTATUS was misclassified as %v: %v", sentinel, err)
+		}
+	}
+	if !containsNTStatus(err.Error(), unknown) {
+		t.Fatalf("error %q does not retain unknown status", err)
+	}
+}
+
+func containsNTStatus(message string, status uint32) bool {
+	const digits = "0123456789abcdef"
+	var encoded [8]byte
+	for i := 7; i >= 0; i-- {
+		encoded[i] = digits[status&0xf]
+		status >>= 4
+	}
+	for i := 0; i+len(encoded) <= len(message); i++ {
+		match := true
+		for j := range encoded {
+			b := message[i+j]
+			if b >= 'A' && b <= 'F' {
+				b += 'a' - 'A'
+			}
+			if b != encoded[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
+}
