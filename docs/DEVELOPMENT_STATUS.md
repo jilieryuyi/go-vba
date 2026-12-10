@@ -20396,3 +20396,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Fixed stale Environment clone-cleanup handoff: `retainPendingCloneCleanup` now refuses to requeue a handle whose synchronized `PendingObjectReferenceCleanup.Status()` reports completion. In-flight handles remain eligible for transfer because their active retry can still fail. Added `TestEnvironmentDoesNotRequeueCompletedCloneCleanupFromStaleError`, which replays the original propagated error after successful Close and verifies the queue/set remain empty and Release is not repeated. Code: `dcf42fa`, `51bb731`; test: `88353fb`; devlog: `57e344e`. No CI run was returned for the test commit; local Go/race validation remains outstanding.
+
+
+- Added `TestEnvironmentRejectsCompletedCloneCleanupTransferredAcrossOwners`: after the originating Environment completes a failed partial-clone rollback, replaying the original propagated error into a second Environment must not populate that owner's retry queue or deduplication set, and must not repeat Host Release. Test: `8218b67c0b99d6b049758cf94c18389676d42c6e`; devlog: `172d382fe3dec17c769a73220b2f705d1980bf5f`. No CI run or local Go test/race result is available for this commit.
