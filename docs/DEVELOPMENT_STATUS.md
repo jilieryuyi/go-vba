@@ -1,3 +1,19 @@
+# Environment reentrant declaration admission
+
+Date: 2026-12-11
+
+Latest lifecycle regression:
+- `internal/interpreter/environment_close_rejects_reentrant_declare_test.go` — a Host Release callback attempting to declare into its closing Environment is rejected, and no late variable is published.
+- `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_REENTRANT_DECLARE.md` — test scope and validation status.
+
+Commit:
+- `cd16a5dc4ed04f363f8fee875f78f0165d89ab76` — reentrant declaration rejection regression.
+- `8c227e6fb8837319b97d33c8e9d2bf41886e669f` — development record.
+
+Validation: the preceding failed Actions jobs were re-run on GitHub; inspect the latest run before treating any test as verified. This new regression has not been run locally.
+
+---
+
 # Environment Close admission and concurrent clone cleanup
 
 Date: 2026-12-11
