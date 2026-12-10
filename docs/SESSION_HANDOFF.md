@@ -5557,3 +5557,12 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - This covers Registry fencing only; Host mutation/publication still requires atomic token+epoch validation at the Host boundary.
 - CI has not been verified green; inspect diagnostics before claiming success.
 - Next: exercise real concurrent epoch-1 and epoch-2 transition attempts, then inspect WAL/file-backed registry implementations for exact parity with the in-memory fenced state machine.
+
+
+## 2026-12-10 — WAL compact/reopen fencing high-water
+
+- Added `TestWALRegistryCompactCheckpointPreservesFencingEpochHighWater` in `host_argument_transaction_registry_wal_adapter_test.go`.
+- The test records CommitDecided at epoch 7, advances the owner high-water mark to epoch 9, compacts to Snapshot v2, closes/reopens, rejects the epoch-7 commit, and permits epoch 9 to publish the result.
+- Commit: `84d28ff`. Detailed record: `docs/DEVLOG_2026-12-10_WAL_COMPACT_FENCING.md`.
+- This verifies Registry snapshot durability; it does not substitute for atomic token+epoch enforcement at the Host side-effect boundary.
+- Next: add crash-window coverage for compact snapshot publication/truncation while a fenced transition exists, then verify standard checkpoint and snapshot-v2 baseline extension preserve the epoch high-water marker.
