@@ -40,3 +40,9 @@ A follow-up race audit found that counting only active Retain callbacks was insu
 Added a deterministic runtime test that holds a clone transaction open after admission closes, verifies that the drain signal stays open and cleanup retry is rejected, then completes the transaction and verifies both drain signals. The Environment teardown integration checks the acquisition/transaction drain before invoking its ordered cleanup queues. Local execution is still unavailable; no formatting or test pass is claimed.
 
 CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: Go workflow run `48463723800` completed with failure for both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`. Both jobs again expose `steps: null` and `logs_url: null`; fetching job logs returns `BlobNotFound`. This is not actionable evidence of a source-code test failure or a passing test. Local clone/test remains blocked by DNS resolution failure for github.com.
+
+## Environment-level owner registry integration regression
+
+Extended the Environment composite partial-Retain rollback regression to assert the complete lifecycle across the actual `Environment.Close` retry path. After recursive clone rollback fails, the Environment queue and Owner Token diagnostic registry both report the same pending cleanup handle/reference and the token retains the outstanding owner lease. After Environment.Close retries the Environment-owned ordered queue, the token prunes the now-completed handle, active leases reach zero, and both `AcquisitionsDone` and `Done` are closed. This explicitly verifies the intended split of responsibility: Environment queue performs the Host Release retry; Owner Token registry tracks and diagnoses the obligation but does not issue a duplicate retry.
+
+The regression is authored but has not been run locally or confirmed by CI.
