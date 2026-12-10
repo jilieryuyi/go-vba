@@ -3,17 +3,15 @@ package govba
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
 type failingHostEpochBarrierAdapter struct {
-	*atomicFencedHostLedgerFixture
+	*explicitIdempotencyFencedMutationAdapterFixture
 	err error
 	advanceCalls int
-	observeCalls int
-	applyCalls int
 }
 
 func (a *failingHostEpochBarrierAdapter) AdvanceFencingEpoch(
@@ -25,26 +23,6 @@ func (a *failingHostEpochBarrierAdapter) AdvanceFencingEpoch(
 	return a.err
 }
 
-func (a *failingHostEpochBarrierAdapter) ObserveMutation(
-	ctx context.Context,
-	request HostArgumentTransactionOperationRequest,
-	mutation HostArgumentTransactionMutation,
-) (HostArgumentTransactionStateCondition, error) {
-	a.observeCalls++
-	return a.atomicFencedHostLedgerFixture.ObserveMutation(ctx, request, mutation)
-}
-
-func (a *failingHostEpochBarrierAdapter) ApplyMutationWithIdempotencyKeyAndFencingEpoch(
-	ctx context.Context,
-	request HostArgumentTransactionOperationRequest,
-	mutation HostArgumentTransactionMutation,
-	key string,
-	epoch uint64,
-) error {
-	a.applyCalls++
-	return a.atomicFencedHostLedgerFixture.ApplyMutationWithIdempotencyKeyAndFencingEpoch(ctx, request, mutation, key, epoch)
-}
-
 func TestLeaseBackedRecoveryFailsClosedWhenHostEpochBarrierFails(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
@@ -54,36 +32,25 @@ func TestLeaseBackedRecoveryFailsClosedWhenHostEpochBarrierFails(t *testing.T) {
 		t.Fatalf("Reserve created=%v err=%v", created, err)
 	}
 	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 
 	barrierErr := errors.New("Host epoch store unavailable")
 	host := &failingHostEpochBarrierAdapter{
-		atomicFencedHostLedgerFixture: newAtomicFencedHostLedgerFixture(),
+		explicitIdempotencyFencedMutationAdapterFixture: &explicitIdempotencyFencedMutationAdapterFixture{},
 		err: barrierErr,
 	}
-	mutation := newBatchMutation(1, "before", "after")
-	host.seed(request, mutation, *mutation.ExpectedBefore)
 	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(host)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 		registry, manifestStore, receiptStore, bridge, leaseStore,
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	if err != nil { t.Fatal(err) }
 
+	mutation := newBatchMutation(1, "before", "after")
 	_, _, err = coordinator.RecoverPreparedBatch(ctx, request, []HostArgumentTransactionMutation{mutation})
 	if !errors.Is(err, barrierErr) {
 		t.Fatalf("recovery error=%v; want Host barrier error", err)
