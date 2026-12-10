@@ -21240,3 +21240,18 @@ Date: 2026-12-11
 - GitHub Actions run 48617476725 (Go 1.23 Linux and Windows jobs) completed as failure before useful job-step output was available. Both jobs expose steps: null; log downloads return BlobNotFound; no artifacts were produced.
 - No Go formatting, compilation, test, race, vet, or platform pass is claimed. The failure is not diagnostic evidence of a source-code failure.
 - Remaining boundary: identity comparison is a fail-fast pathname check; it does not eliminate an attacker-controlled concurrent swap between validation and subsequent filesystem operations. The backing parent directory must remain protected from untrusted writers.
+
+
+# Transaction storage backing-directory identity pinning
+
+Date: 2026-12-11
+
+Extended the Recovery Lease root-identity invariant to Receipt Journal, Mutation Batch Manifest, and Commit Evidence stores. All three now capture their backing directory identity at open and reject a different directory later installed at the same path using os.SameFile.
+
+Added replacement-by-directory regressions for Load and Save in all three stores. Each test verifies that a sentinel and the replacement directory's entry set remain untouched. Existing removed-directory and replacement-by-file coverage is retained.
+
+Production commits: 8d744a933702c8dbd185024f280e028c91cacddc, dd5616dfa631daed39070cee9133c929592d501d, 0bbb8607b49abeba86d3ce15d625dad58d50d2ed.
+Test commits: efae0e4dab51de986e8c01e5907e9a7bb771d37f, 1a3121e0dfda8f7f1e40998f7973bc1018497e83, c2b6c1e9cc240ab1b2d886b41d74202675617a57.
+Detailed record: docs/DEVLOG_2026-12-11_TRANSACTION_STORAGE_DIRECTORY_IDENTITY.md.
+
+Validation: Actions run 48618146563 failed with steps:null for both Linux and Windows jobs; logs and artifacts are unavailable. This is non-diagnostic and no test pass is claimed. Identity validation does not eliminate hostile concurrent pathname swaps between check and use; trusted parent directories remain required.
