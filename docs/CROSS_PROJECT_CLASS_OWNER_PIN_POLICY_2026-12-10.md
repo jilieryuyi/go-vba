@@ -100,3 +100,8 @@ Not yet verified or complete:
 - Tests now exercise a real two-Context Environment.Declare path, assert that the declaring Class stays alive while foreign-owned, and retry declaring Close after receiver Environment.Close. Additional tests cover Release panic retry and non-comparable owner identity.
 - The interface implementation path inspected in class_runtime.go uses the concrete classInstance for Implements; no separate interface projection wrapper is present in that file.
 - These tests are committed but not yet validated by Go execution. Actions currently exposes no job steps/logs for the relevant failed runs; do not treat this as a pass.
+## Latest regression addition — 2026-12-10
+
+- Added a deterministic concurrent-release test: while one foreign lease Release callback is blocked, a second Close is rejected as in-progress; the underlying Release executes exactly once and the foreign pin clears after successful completion.
+- Test commit: 9fe888c.
+- CI run 48437616279 again exposed no job steps or logs. Tests remain unverified; no pass is claimed.
