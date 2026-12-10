@@ -26,3 +26,8 @@ The change and regression are committed to the work branch. They have not been e
 ## Additional transaction-terminal synchronization coverage
 
 `TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback` exercises both terminal operations through the public adapter. Each callback blocks after entry while another goroutine calls Close. The test observes the adapter's close-request and active-operation state, verifies Host Close has not started, releases the callback, and then verifies Close completes exactly once and remains idempotent. This protects the same lifecycle barrier already exercised for StageArray across Commit and Rollback.
+
+
+## Terminal callback outcome semantics
+
+`TestPublicHostTransactionAdapterPreservesTerminalCallbackOutcome` now covers three terminal failure modes: a Commit panic must carry `ErrHostArgumentCommitOutcomeUnknown`; a returned Commit error must preserve its cause without being mislabeled as an unknown outcome; and a Rollback panic must be converted to a callback error rather than escaping. All three paths then close the underlying Host transaction once. The concurrent Commit/Rollback close test uses atomic callback counters so its assertions do not introduce a race while checking that Host Close remains blocked.
