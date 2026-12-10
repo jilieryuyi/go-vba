@@ -84,10 +84,7 @@ func (s *durableAtomicMutationTestStore) persistLocked() error {
 // commitLocked models a Host transaction: an unsuccessful durable commit
 // restores every in-memory field so a failed transaction cannot leak a
 // partially-applied mutation to subsequent observers in this fixture.
-func (s *durableAtomicMutationTestStore) commitLocked() error {
-	previousState, previousToken, previousEpoch, previousApplied := s.state, s.token, s.epoch, s.applied
-	previousOutcomes := make(map[string]bool, len(s.outcomes))
-	for key, value := range s.outcomes { previousOutcomes[key] = value }
+func (s *durableAtomicMutationTestStore) commitLocked(previousState HostArgumentTransactionStateCondition, previousToken string, previousEpoch uint64, previousApplied int, previousOutcomes map[string]bool) error {
 	if err := s.persistLocked(); err != nil {
 		// A post-rename failure is an ambiguous commit: the new snapshot is
 		// visible even though directory durability was not confirmed. Re-read
@@ -119,6 +116,9 @@ func (s *durableAtomicMutationTestStore) ApplyMutationAtomically(ctx context.Con
 	if err := fence.Validate(); err != nil { return err }
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	previousState, previousToken, previousEpoch, previousApplied := s.state, s.token, s.epoch, s.applied
+	previousOutcomes := make(map[string]bool, len(s.outcomes))
+	for key, value := range s.outcomes { previousOutcomes[key] = value }
 	if fence.FencingEpoch < s.epoch || (fence.FencingEpoch == s.epoch && s.token != fence.OwnershipToken) {
 		return ErrHostArgumentTransactionMutationStaleFencingEpoch
 	}
@@ -128,13 +128,13 @@ func (s *durableAtomicMutationTestStore) ApplyMutationAtomically(ctx context.Con
 	}
 	if s.outcomes[key] {
 		if epochAdvanced {
-			return s.commitLocked()
+			return s.commitLocked(previousState, previousToken, previousEpoch, previousApplied, previousOutcomes)
 		}
 		return nil
 	}
 	if s.state == *mutation.ExpectedAfter {
 		s.outcomes[key] = true
-		return s.commitLocked()
+		return s.commitLocked(previousState, previousToken, previousEpoch, previousApplied, previousOutcomes)
 	}
 	if s.state != *mutation.ExpectedBefore {
 		return ErrHostArgumentTransactionMutationReceiptConflict
@@ -142,7 +142,7 @@ func (s *durableAtomicMutationTestStore) ApplyMutationAtomically(ctx context.Con
 	s.state = *mutation.ExpectedAfter
 	s.applied++
 	s.outcomes[key] = true
-	return s.commitLocked()
+	return s.commitLocked(previousState, previousToken, previousEpoch, previousApplied, previousOutcomes)
 }
 
 type durableAtomicMutationTestAdapter struct {
