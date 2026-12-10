@@ -552,6 +552,13 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFenc
 	if s == nil || s.root == "" || ctx == nil { return 0, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction) }
 	if err := request.Validate(); err != nil { return 0, err }
 	if err := ctx.Err(); err != nil { return 0, err }
+	info, err := os.Stat(s.root)
+	if err != nil {
+		return 0, fmt.Errorf("govba: inspect recovery lease directory %q: %w", s.root, err)
+	}
+	if !info.IsDir() {
+		return 0, fmt.Errorf("govba: recovery lease path %q is not a directory", s.root)
+	}
 	data, err := readRecoveryEpochFile(hostArgumentTransactionMutationBatchRecoveryEpochPath(s.root, request))
 	if errors.Is(err, os.ErrNotExist) { return 0, nil }
 	if err != nil { return 0, fmt.Errorf("govba: read current recovery fencing epoch: %w", err) }
