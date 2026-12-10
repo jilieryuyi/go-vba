@@ -50,12 +50,14 @@ func (h *atomicFenceTestHost) ObserveMutation(
 	return state, nil
 }
 
-func (h *atomicFenceTestHost) ApplyMutationFenced(
+func (h *atomicFenceTestHost) ApplyMutationWithLease(
 	ctx context.Context,
 	_ HostArgumentTransactionOperationRequest,
 	mutation HostArgumentTransactionMutation,
-	fence HostArgumentTransactionMutationFence,
+	token string,
+	epoch uint64,
 ) error {
+	fence := HostArgumentTransactionMutationFence{OwnershipToken: token, FencingEpoch: epoch}
 	if err := ctx.Err(); err != nil { return err }
 	if err := fence.Validate(); err != nil { return err }
 
