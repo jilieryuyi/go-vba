@@ -169,4 +169,14 @@ func TestCommittedTransactionCloseRetryIsRetainedByEvaluationContext(t *testing.
 	if !ctx.closed {
 		t.Fatal("EvaluationContext did not finish Close after transaction cleanup")
 	}
+	if !scope.closeSucceeded || scope.closeErr != nil {
+		t.Fatalf("scope Close outcome after retained retry = succeeded:%v err:%v, want true/nil",
+			scope.closeSucceeded, scope.closeErr)
+	}
+	if err := cleanup(); err != nil {
+		t.Fatalf("completed cleanup callback must be idempotent: %v", err)
+	}
+	if coordinator.closeCalls != 2 {
+		t.Fatalf("idempotent cleanup callback repeated Host Close: calls=%d, want 2", coordinator.closeCalls)
+	}
 }
