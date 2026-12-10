@@ -5566,3 +5566,12 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Commit: `84d28ff`. Detailed record: `docs/DEVLOG_2026-12-10_WAL_COMPACT_FENCING.md`.
 - This verifies Registry snapshot durability; it does not substitute for atomic token+epoch enforcement at the Host side-effect boundary.
 - Next: add crash-window coverage for compact snapshot publication/truncation while a fenced transition exists, then verify standard checkpoint and snapshot-v2 baseline extension preserve the epoch high-water marker.
+
+
+## 2026-12-10 — WAL partial-truncation fencing recovery
+
+- Added `TestWALRegistryCompactPartialTruncateFailurePreservesFencingEpoch` in `host_argument_transaction_registry_wal_adapter_test.go`.
+- The test persists CommitDecided at epoch 7, advances to epoch 9, publishes a compact snapshot, then injects a truncate failure leaving a one-byte WAL residue. After close/reopen, epoch 9 remains authoritative, epoch 7 is rejected, and epoch 9 completes the commit.
+- Test commit: `e2a825c`. Detailed record: `docs/DEVLOG_2026-12-10_WAL_PARTIAL_TRUNCATE_FENCING.md`.
+- This is Registry crash-replay coverage, not proof of atomic Host-side token+epoch validation.
+- Next: add a concurrent fenced transition race against a WAL-backed Registry using independent handles, then verify standard Checkpoint's fencing persistence semantics and run diagnostics when CI exposes logs.
