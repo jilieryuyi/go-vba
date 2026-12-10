@@ -6,21 +6,22 @@ Date: 2026-12-11
 
 Added `internal/interpreter/recursive_callee_err_erl_propagation_test.go`.
 
-The regression test creates three recursive activations. The deepest activation disables its local error handler and invokes a leaf procedure that raises error 751 on numbered line 100. The error must cross the procedure boundary and be observed by the next activation's handler.
+The regression test creates three recursive activations. The deepest activation disables its local error handler, enters a GoSub worker, and invokes a leaf procedure that raises error 751 on numbered line 100. The error crosses both the GoSub execution path and the procedure boundary before the next activation's handler observes it.
 
 The handler checks:
 
 - `Err.Erl` remains 100, rather than becoming the caller's numbered call line 200.
 - `Err.Number` remains 751.
 - The handling activation is depth 2.
-- `Resume Next` continues the caller after the failed recursive call.
+- `Resume Next` continues the caller after the failed GoSub call without executing the worker tail or leaking its return frame.
 - All recursive activations complete and procedure/recovery frames are restored.
 
 The caller then executes its own leaf call, exercising a second failure after the first recovery and ensuring the active handler can process it.
 
 ## Commit
 
-- `25379830912ab1574745f8bacdebd6019ea30f28` — recursive callee Err.Erl propagation regression test.
+- `25379830912ab1574745f8bacdebd6019ea30f28` — initial recursive callee Err.Erl regression test.
+- `e988de23b086fc2c0cc3583e83b5b3381ad14dcf` — extend the regression through a GoSub worker and its suspended return frame.
 
 ## Validation
 
