@@ -39,3 +39,38 @@ func InspectHostArgumentTransactionDurability(
 	}
 	return snapshot
 }
+
+ 
+// HostArgumentTransactionExtendedDurabilityCapabilities adds the immutable
+// manifest and Host commit-evidence stores to the core transaction snapshot.
+type HostArgumentTransactionExtendedDurabilityCapabilities struct {
+	Core HostArgumentTransactionDurabilityCapabilities
+	ManifestConfigured bool
+	Manifest HostArgumentTransactionMutationBatchManifestDurability
+	CommitEvidenceConfigured bool
+	CommitEvidence HostArgumentTransactionCommitEvidenceDurability
+}
+
+// InspectHostArgumentTransactionDurabilityWithStores captures the durability
+// capabilities of the core stores plus immutable manifest and commit-evidence
+// stores. It performs no filesystem I/O.
+func InspectHostArgumentTransactionDurabilityWithStores(
+	receiptStore *FileHostArgumentTransactionMutationReceiptStore,
+	leaseStore *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore,
+	walRegistry *WALHostArgumentTransactionOperationRegistry,
+	manifestStore *FileHostArgumentTransactionMutationBatchManifestStore,
+	evidenceStore *FileHostArgumentTransactionCommitEvidenceStore,
+) HostArgumentTransactionExtendedDurabilityCapabilities {
+	core := InspectHostArgumentTransactionDurability(receiptStore, leaseStore, walRegistry)
+	var snapshot HostArgumentTransactionExtendedDurabilityCapabilities
+	snapshot.Core = core
+	if manifestStore != nil && manifestStore.root != "" {
+		snapshot.ManifestConfigured = true
+		snapshot.Manifest = manifestStore.DurabilityCapabilities()
+	}
+	if evidenceStore != nil && evidenceStore.root != "" {
+		snapshot.CommitEvidenceConfigured = true
+		snapshot.CommitEvidence = evidenceStore.DurabilityCapabilities()
+	}
+	return snapshot
+}
