@@ -77,3 +77,10 @@ Test commit: `8218b67c0b99d6b049758cf94c18389676d42c6e`. No CI run or local Go t
 The same stale-handle issue also existed at the EvaluationContext queue boundary. `retainPendingCloneCleanup` now checks the synchronized `PendingObjectReferenceCleanup.Status()` before creating a queue entry or cleanup-dependency token. It filters only completed handles; retrying/in-flight handles remain eligible for ownership transfer. Added `TestEvaluationContextDoesNotRequeueCompletedCloneCleanupFromStaleError`, which completes a partial-clone rollback through an external owner and then replays its old handle into a context, asserting that neither the clone queue, retained-set, nor dependency registry gains a phantom obligation.
 
 Implementation commit: `545d6ea907de9a3a1e88f706b8ac7e3f9b88512b`; test commits: `35677fdd8da81437eca8f305d511d102a8b96f3a`, `18f0f918240b6e4356743deea16d54688276ff4b`. Local Go validation remains unavailable.
+
+
+## Follow-up: preserve an in-flight cleanup handoff
+
+Added `TestEvaluationContextRetainsInFlightCloneCleanupHandoff`. The test blocks a concurrent `PendingObjectReferenceCleanup.Retry()` inside the acquired lease's Release callback, transfers the still-retrying handle to an EvaluationContext, and verifies the queue, retained set, and dependency token are all created. After the external retry completes, Context.Close must drain the transferred handle and complete the token without invoking Release a third time. This explicitly protects the distinction between `retrying` and `complete`: only completed handles are rejected at admission.
+
+Test commit: `b88ea245fa0ae7f9ea813b11d3eaf925272511e8`. Local Go validation remains unavailable.
