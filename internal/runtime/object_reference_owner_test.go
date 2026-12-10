@@ -574,3 +574,33 @@ func TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue(t *testing.T) {
 		t.Fatalf("Host Release calls = %d, want 1", state.closes)
 	}
 }
+
+
+func TestObjectReferenceOwnerAcquisitionsDoneWaitsForWholeCloneTransaction(t *testing.T) {
+	token := NewObjectReferenceOwnerToken()
+	if err := token.beginClone(); err != nil {
+		t.Fatalf("begin clone transaction: %v", err)
+	}
+	acquisitionsDone := token.AcquisitionsDone()
+	token.CloseAdmission()
+	select {
+	case <-acquisitionsDone:
+		t.Fatal("AcquisitionsDone closed before the clone transaction registered its rollback outcome")
+	default:
+	}
+	if err := token.RetryPendingCleanups(); !errors.Is(err, ErrObjectReferenceAcquisitionsInProgress) {
+		t.Fatalf("RetryPendingCleanups during clone transaction = %v, want acquisitions-in-progress error", err)
+	}
+
+	token.endClone()
+	select {
+	case <-acquisitionsDone:
+	default:
+		t.Fatal("AcquisitionsDone remained open after clone transaction completed")
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("Done remained open after transaction and lease counts drained")
+	}
+}
