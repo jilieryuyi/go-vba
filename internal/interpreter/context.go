@@ -1124,7 +1124,7 @@ func (c *EvaluationContext) moduleMemberCell(module *moduleRuntime, name string)
 	return cell, nil
 }
 
-func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
+func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr error) {
 	if statement == nil || statement.Receiver == nil {
 		return ErrUnsupportedStatement
 	}
@@ -1135,13 +1135,24 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
 	if receiver.Kind() != runtime.ObjectKind && receiver.Kind() != runtime.UserDefinedKind {
 		return fmt.Errorf("%w: With expression must evaluate to an object", ErrUnsupportedExpression)
 	}
+	// Evaluate returns an owned temporary graph when a receiver expression
+	// invokes Property Get or another object-producing expression. The stack
+	// needs only a borrowed snapshot: Clone deliberately drops ownership
+	// metadata, so keep the original value here and release it at scope exit.
+	// If Release fails, transfer the exact graph to the context retry queue.
+	defer func() {
+		if cleanupErr := closeOwnedObjectReferencesSafely(receiver); cleanupErr != nil {
+			c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(receiver))
+			resultErr = errors.Join(resultErr, fmt.Errorf("release With receiver temporary: %w", cleanupErr))
+		}
+	}()
 	var receiverCell *variable
 	if receiver.Kind() == runtime.UserDefinedKind {
 		// UDT With receivers must retain their original storage cell so leading-dot
 		// assignments mutate the declared value instead of a detached Variant copy.
 		receiverCell, _ = c.resolveLValue(statement.Receiver)
 	}
-	err = c.withWithContext([]runtime.Variant{receiver.Clone()}, []*variable{receiverCell}, func() error {
+	resultErr = c.withWithContext([]runtime.Variant{receiver.Clone()}, []*variable{receiverCell}, func() error {
 		bodyErr := c.Execute(statement.Body)
 		var continuation *resumeContinuationError
 		if errors.As(bodyErr, &continuation) {
@@ -1150,7 +1161,7 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) error {
 		}
 		return bodyErr
 	})
-	return err
+	return resultErr
 }
 
 func (c *EvaluationContext) evaluateModuleMember(member *ast.MemberExpression) (runtime.Variant, bool, error) {
