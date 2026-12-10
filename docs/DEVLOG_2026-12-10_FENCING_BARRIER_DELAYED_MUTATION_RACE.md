@@ -39,3 +39,9 @@ This proves the contract's critical ordering in the executable fixture without r
 
 Added `TestAtomicFencedHostLedgerRejectsIdempotencyKeyReuseAcrossMutationSemantics`.
 The stable key intentionally identifies an operation sequence rather than embedding mutable payload bytes. Therefore the Host receipt must additionally compare a canonical digest of the complete mutation semantics. The regression changes the target identity and ExpectedBefore independently while retaining the same operation/sequence key; both reuses must be rejected without advancing the fence, changing state, or adding another effect/receipt.
+
+
+## Ambiguous commit-response cancellation regression
+
+Added `TestAtomicFencedHostLedgerReplaysAfterCommitResponseCancellation`.
+The adapter commits the state change and durable receipt, then cancels the caller context before returning. The bridge must report cancellation (the caller did not observe a definitive success); a retry with a fresh context and the exact same idempotency key must resolve the outcome from the Host receipt and must not repeat the effect. This models the important commit-success/response-lost window. As with the other fixture tests, it verifies protocol behavior, not actual storage crash durability.
