@@ -121,6 +121,16 @@ func decodeHostArgumentTransactionMutationReceipt(data []byte, request HostArgum
 }
 
 func (s *FileHostArgumentTransactionMutationReceiptStore) versions(prefix string) ([]uint64, error) {
+	if s == nil || strings.TrimSpace(s.root) == "" {
+		return nil, fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction)
+	}
+	info, err := os.Stat(s.root)
+	if err != nil {
+		return nil, fmt.Errorf("govba: inspect receipt directory: %w", err)
+	}
+	if !info.IsDir() {
+		return nil, fmt.Errorf("govba: receipt path is not a directory: %s", s.root)
+	}
 	matches, err := filepath.Glob(prefix + ".*.receipt")
 	if err != nil {
 		return nil, fmt.Errorf("govba: list receipt journal: %w", err)
