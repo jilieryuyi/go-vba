@@ -1,3 +1,13 @@
+## 2026-12-10 — Scalar Stage nested UDT partial clone rollback
+
+- Extended `host_argument_stage_scalar_nested_ownership_test.go` with `TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRollback`.
+- The scalar snapshot clone acquires the first nested native object edge, fails Retain on the second, and also encounters a transient rollback Release failure.
+- The test verifies the Host Stage callback is never entered for an incomplete snapshot, the pending clone rollback handle is retained by the adapter, Host Close is blocked until retry succeeds, and the original caller-owned nested UDT remains releasable afterward.
+- Final Retain/Release counts must balance.
+- Commit: `bac0bc8`.
+- Validation: not executed. Latest available CI for the preceding test commit (`48543525234`) failed both Go 1.23 jobs with no step details or logs. This does not establish a source-level failure or a passing test.
+- Next: run both scalar nested UDT tests and the array ownership regressions in a working Go 1.23 environment; then continue ByRef write-back/compensation coverage for object-bearing Variants.
+
 ## 2026-12-10 — Scalar Stage nested UDT object ownership
 
 - Added `host_argument_stage_scalar_nested_ownership_test.go` with `TestPublicHostTransactionAdapterStageScalarNestedUDTUsesCallbackScopedNativeLeases`.
