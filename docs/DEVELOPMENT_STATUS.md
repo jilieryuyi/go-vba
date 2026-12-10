@@ -21097,3 +21097,11 @@ Date: 2026-12-10
 - Commits: `6074c1b61ce7f9c3ecbe131874a68a5aa9c8717f`, `8b34182c1759dbd6c86446a2e793a3380c8c065a`, `5568dd39418131c730fb19e589551936dddb4796`, `51210c5ec65c1da658a22d157e44acf6e82f6bf0`.
 - Validation: source and regression are committed; Actions execution status must be checked separately. No local Go test execution is available in this session.
 - Semantics: cancellation racing after the final context check may still race with the atomic link. Once publication wins that race, Save may have published the payload; callers must use the operation ledger/receipt protocol to resolve outcomes rather than interpreting cancellation as proof that no durable write occurred.
+
+
+## 2026-12-10 — Staging publication wins cancellation race
+
+- Added `TestFileTransactionStagingStorePublicationWinsCancellationRace`: the fault-injection seam cancels the caller context immediately after the atomic no-replace link. Save must still finish the publication durability path and return success; a subsequent Load must return the exact payload.
+- This codifies the linearization point: before publication, observed cancellation prevents publication; after publication, the durable write has won and cancellation is not reported as proof of rollback.
+- Commit: `ea42eefb651d83fca2291bba114fb0d631e1d835`.
+- Validation remains pending because GitHub-hosted jobs are failing before runner allocation; no Go test output has been produced.
