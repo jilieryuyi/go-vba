@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -606,24 +607,10 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		}()
 	}
 
-	type hostStage struct {
-		reference runtime.ArgumentReference
-		original runtime.Variant
-		value runtime.Variant
-		cells []*variable
-		inputIndex int
-		versioned runtime.VersionedArgumentReference
-		version string
-		arrayVersioned runtime.VersionedArrayArgumentReference
-		arrayVersion string
-		arrayMetadata runtime.ArrayArgumentMetadata
-		originalArrayMetadata runtime.ArrayArgumentMetadata
-		transactionalArray bool
-	}
-	stages := make([]*hostStage, 0)
-	stageByKey := make(map[string]*hostStage)
+	stages := make([]*hostProcedureStage, 0)
+	stageByKey := make(map[string]*hostProcedureStage)
 	projectArguments := make([]ProjectProcedureArgument, 0, len(supplied))
-	inputStage := make(map[int]*hostStage)
+	inputStage := make(map[int]*hostProcedureStage)
 
 	for inputIndex, input := range supplied {
 		parameterIndex := positions[inputIndex]
@@ -672,7 +659,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					if snapshotErr := validateHostArrayReadSnapshot(parameter, value, transactionalMetadata); snapshotErr != nil {
 						return runtime.Variant{}, updated, snapshotErr
 					}
-					stage = &hostStage{
+					stage = &hostProcedureStage{
 						reference: input.Reference, original: value.Clone(), value: value.Clone(),
 						inputIndex: inputIndex, arrayMetadata: transactionalMetadata.Clone(),
 						originalArrayMetadata: transactionalMetadata.Clone(), transactionalArray: true,
@@ -757,7 +744,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					if candidate != nil {
 						stageReference = candidate
 					}
-					stage = &hostStage{
+					stage = &hostProcedureStage{
 						reference: stageReference, original: value.Clone(), value: value.Clone(),
 						inputIndex: inputIndex, arrayVersioned: candidate, arrayVersion: arrayVersion,
 						arrayMetadata: arrayMetadata.Clone(), originalArrayMetadata: arrayMetadata.Clone(),
@@ -771,7 +758,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					if readErr != nil {
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot transactional ByRef argument %s: %w", parameter.Name, readErr)
 					}
-					stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
+					stage = &hostProcedureStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
 				} else {
 				candidate, hasVersionedReference := input.Reference.(runtime.VersionedArgumentReference)
 				identity := argumentIdentity[inputIndex]
@@ -830,7 +817,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
 					}
 				}
-					stage = &hostStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
+					stage = &hostProcedureStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
 				}
 			}
 			stageByKey[key] = stage
@@ -848,10 +835,9 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		}
 		cell.proxyContext = c
 		stage.cells = append(stage.cells, cell)
-		cell.readValue = func() (runtime.Variant, error) { return stage.value.Clone(), nil }
+		cell.readValue = func() (runtime.Variant, error) { return stage.snapshot(), nil }
 		cell.writeValue = func(value runtime.Variant, _ ast.AssignmentKind) error {
-			stage.value = value.Clone()
-			return publishStagedAliasGroup(stage.cells, cell, stage.value)
+			return stage.assignAndPublish(cell, value)
 		}
 		ref := &VariableReference{owner: c, cell: cell}
 		projectArguments = append(projectArguments, ProjectProcedureArgument{Name: parameter.Name, Reference: ref})
