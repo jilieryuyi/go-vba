@@ -202,11 +202,19 @@ func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
 // cleanupHostArgumentTransactionStoreEntry always closes the staging handle
 // and preserves unlink/close failures for the caller.
 func cleanupHostArgumentTransactionStoreEntry(file *os.File, unlink func(*os.File) error) error {
+	return cleanupHostArgumentTransactionStoreEntryWithOps(file, unlink, func(file *os.File) error {
+		return file.Close()
+	})
+}
+
+// The close callback keeps cleanup error aggregation independently testable
+// without relying on platform-specific repeated-close error values.
+func cleanupHostArgumentTransactionStoreEntryWithOps(file *os.File, unlink func(*os.File) error, closeFile func(*os.File) error) error {
 	var cleanupErr error
 	if err := unlink(file); err != nil {
 		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("unlink staging entry: %w", err))
 	}
-	if err := file.Close(); err != nil {
+	if err := closeFile(file); err != nil {
 		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("close staging handle: %w", err))
 	}
 	return cleanupErr
