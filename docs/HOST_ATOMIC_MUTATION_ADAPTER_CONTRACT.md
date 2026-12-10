@@ -33,7 +33,7 @@ For a relational database adapter, use one transaction with a uniqueness constra
 4. Look up the idempotency receipt by key under the transaction.
 5. If found, compare the stored mutation digest. Reject a mismatch; otherwise return the previously committed result without repeating the mutation.
 6. Lock/read the target state and compare it with ExpectedBefore / ExpectedAfter.
-7. If it equals ExpectedAfter, record a reconciled receipt without repeating the side effect.
+7. If it equals ExpectedAfter, still execute the fenced Host transaction: advance the Host epoch high-water and record/reconcile the idempotency receipt atomically, but do not repeat the business side effect.
 8. If it equals ExpectedBefore, apply the mutation and insert the receipt in the same transaction.
 9. If it equals neither, abort the mutation and return a conflict. Do not publish a success receipt.
 10. Commit. Only after commit may the adapter report success.
@@ -70,7 +70,7 @@ The uniqueness constraint is essential. An application-level SELECT followed by 
 - Stale epoch: reject without changing target state.
 - Same key + same digest: return the committed outcome; never repeat the effect.
 - Same key + different digest: reject as an idempotency conflict.
-- ExpectedAfter already observed: reconcile as applied without repeating the effect.
+- ExpectedAfter already observed: execute an atomic no-op reconciliation that advances the Host fencing high-water and records the idempotency receipt, without repeating the business effect.
 - Third state: fail closed; do not overwrite it and do not create a success receipt.
 - Context cancellation or transport loss around commit: outcome is ambiguous to the caller. The next recovery pass must use a fresh context, re-observe authoritative state, and retry with the exact same key. The Host receipt resolves the ambiguity.
 - Receipt lookup and mutation must be scoped to the same Host domain as the target. A receipt in a separate unrelated database does not provide atomicity.
