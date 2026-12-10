@@ -21189,3 +21189,12 @@ Date: 2026-12-10
 - Added direct Append coverage for both a removed WAL pathname and a same-name replacement. The mutation attempt must return ErrHostArgumentTransactionWALPathReplaced, poison the stale handle, and preserve replacement bytes.
 - CI run `48604069514` for test commit `fb53b8534eabe6f90c55969b049cdf25615c7778` again ended with both Go 1.23 and Windows native Automation jobs failing without steps or log URLs (`steps=null`, `logs_url=null`). This remains an infrastructure/runner diagnosis gap, not a verified source-level failure or pass.
 - Plan checklist after this item: 2,416 / 3,838 (62.95%). This measures checklist items only.
+
+
+## 2026-12-11 — Linux WAL checkpoint publication pinned to directory handle
+
+- The default Linux checkpoint path now opens the WAL's parent directory with `O_DIRECTORY|O_NOFOLLOW`, reopens the WAL entry with `openat`, and verifies that it is the same regular file as the active WAL descriptor before creating a snapshot temp file.
+- Snapshot temp creation, atomic rename, cleanup, and directory sync use the pinned directory descriptor (`openat`, `renameat`, `unlinkat`, `fsync`). A pathname swap after the directory is opened cannot redirect publication into a replacement directory.
+- Non-Linux builds retain the existing portable atomic temp/rename implementation and are explicitly not claimed to have the Linux directory-handle race guarantees.
+- Added a Linux regression test that replaces the WAL directory and WAL entry, then verifies checkpoint publication refuses the replacement and leaves a replacement snapshot untouched.
+- The existing injectable `publishSnapshot` seam remains intact for fault-injection tests. CI and local toolchain results must be checked separately; this entry records implementation, not a test pass.
