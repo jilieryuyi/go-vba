@@ -40,8 +40,8 @@ type HostArgumentTransactionFencedMutationAdapter interface {
 	ApplyMutationWithFencingEpoch(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, uint64) error
 }
 
-// HostArgumentTransactionFencingEpochAdvancer optionally exposes an explicit
-// Host-side fencing barrier. Lease-backed recovery should use it before
+// HostArgumentTransactionFencingEpochAdvancer exposes the explicit
+// Host-side fencing barrier required by lease-backed recovery. The coordinator uses it before
 // inspecting receipts, including when every mutation is already terminal.
 // The Host must serialize epoch advancement with fenced mutation application.
 type HostArgumentTransactionFencingEpochAdvancer interface {
