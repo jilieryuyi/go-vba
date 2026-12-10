@@ -163,14 +163,22 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	data, err := os.ReadFile(path)
 	if err != nil { return err }
 	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
-	if err := json.Unmarshal(data, &record); err == nil {
-		if (record.Version != 1 && record.Version != 2) || record.Domain != request.DomainIdentity ||
-			record.OperationID != string(request.OperationID) || record.Fingerprint != request.Fingerprint || record.Token == "" || (record.Version == 2 && record.Epoch == 0) {
-			return fmt.Errorf("govba: recovery lease marker identity mismatch; refusing stale cleanup")
-		}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&record); err != nil {
+		return fmt.Errorf("govba: invalid recovery lease marker; refusing stale cleanup: %w", err)
 	}
-	// A truncated marker can result from process death during initial write.
-	// Explicit external verification remains the authority for its removal.
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		return fmt.Errorf("govba: trailing recovery lease marker data; refusing stale cleanup")
+	}
+	if (record.Version != 1 && record.Version != 2) || record.Domain != request.DomainIdentity ||
+		record.OperationID != string(request.OperationID) || record.Fingerprint != request.Fingerprint ||
+		record.Token == "" || (record.Version == 2 && record.Epoch == 0) {
+		return fmt.Errorf("govba: recovery lease marker identity mismatch; refusing stale cleanup")
+	}
+	// Malformed or truncated markers are deliberately not auto-reclaimed:
+	// without a verifiable identity, cleanup cannot prove which owner is fenced.
 	// Persist an audit record before deleting the marker, so even a crash
 	// between verification and cleanup leaves an attributable record.
 	if err := persistVerifiedStaleRecoveryLeaseAudit(store.root, request, data, verification); err != nil {
