@@ -31,3 +31,6 @@ Code and docs are committed. CI result is pending; no passing test claim is made
 ## Next
 
 Add object-bearing Variant Stage failure tests for Rollback and Close errors, verify cleanup ownership is retained for retry, and run the focused tests plus full Go 1.23 suite when actionable runner logs are available.
+
+
+- CI update: Actions run `48546183666` completed with both Go 1.23 jobs failing. GitHub returned `steps: null` and `logs_url: null` for both jobs, so the failure cannot be attributed to compilation or tests. Execution remains unverified; do not report a pass.
