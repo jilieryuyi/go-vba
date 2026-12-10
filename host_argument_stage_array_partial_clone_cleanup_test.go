@@ -2,7 +2,7 @@ package govba
 
 import (
 	"context"
-	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -49,7 +49,7 @@ func partialNestedUDT(owner *partialCloneFailureOwner) runtime.Variant {
 
 func TestStageArrayPartialNestedCloneRollbackKeepsHostTransactionOpenUntilRetry(t *testing.T) {
 	owner := &partialCloneFailureOwner{
-		failAt:          4, // two leaves in the source array, then two in metadata.
+		failAt:          4,
 		releaseFailures: 1,
 	}
 	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
@@ -75,13 +75,10 @@ func TestStageArrayPartialNestedCloneRollbackKeepsHostTransactionOpenUntilRetry(
 
 	err = adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1",
-		Handle:   &struct{}{},
+			Handle:   &struct{}{},
 	}, source, metadata)
-	if err == nil {
-		t.Fatal("StageArray succeeded, want injected nested Retain failure")
-	}
-	if !errors.Is(err, err) {
-		t.Fatalf("unexpected StageArray error: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "injected nested Retain failure") {
+		t.Fatalf("StageArray error = %v, want injected nested Retain failure", err)
 	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", tx.closeCalls)
@@ -94,7 +91,7 @@ func TestStageArrayPartialNestedCloneRollbackKeepsHostTransactionOpenUntilRetry(
 		t.Fatalf("Host Close calls after cleanup retry = %d, want 1", tx.closeCalls)
 	}
 	if owner.releases != 3 {
-		t.Fatalf("successful native releases after retry = %d, want 3 (two rollback/source-independent leases plus pending retry)", owner.releases)
+		t.Fatalf("successful native releases after retry = %d, want 3 (two immediate rollback releases plus one pending retry)", owner.releases)
 	}
 
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
