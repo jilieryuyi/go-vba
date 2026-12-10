@@ -407,18 +407,14 @@ func cleanupHostArgumentTransactionStoreOrphanTemps(root string, expected os.Fil
 			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject non-regular orphan staging entry", fmt.Errorf("govba: orphan transaction entry %q is not a regular file", name)))
 			continue
 		}
-		if unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(file); unlinkErr != nil {
+		unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(file)
+		if unlinkErr != nil {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: unlink orphan Windows transaction temp %q: %w", name, unlinkErr))
+		} else {
+			removed++
 		}
 		if closeErr := file.Close(); closeErr != nil {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: close orphan Windows transaction temp %q: %w", name, closeErr))
-		}
-		if retErr == nil || !errors.Is(retErr, err) {
-			// Count successful unlink operations only; an unlink failure is
-			// retained in retErr and does not count as reclaimed storage.
-			if unlinkErr == nil {
-				removed++
-			}
 		}
 	}
 	return removed, retErr
