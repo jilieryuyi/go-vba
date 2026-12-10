@@ -173,7 +173,12 @@ type HostArgumentTransaction interface {
 // HostArgumentArrayTransaction extends a transaction with atomic array value
 // and declaration-metadata operations. Implementations must read the value and
 // metadata from one snapshot and stage them as one indivisible replacement.
-// Scalar-only transactions need not implement this optional capability.
+// A location has exactly one storage shape in a transaction: implementations
+// must reject Stage when that location has already been staged with StageArray,
+// and reject StageArray when it has already been staged with Stage. This avoids
+// order-dependent publication when one Host ByRef identity is presented
+// through incompatible scalar and array capabilities. Scalar-only transactions
+// need not implement this optional capability.
 type HostArgumentArrayTransaction interface {
 	ReadArray(context.Context, HostArgumentTransactionLocation) (Variant, ArrayArgumentMetadata, error)
 	StageArray(context.Context, HostArgumentTransactionLocation, Variant, ArrayArgumentMetadata) error
