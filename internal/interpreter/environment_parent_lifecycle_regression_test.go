@@ -685,3 +685,64 @@ func TestEnvironmentHostReleaseCanReenterAncestorClose(t *testing.T) {
 		t.Fatal("ancestor hierarchy did not complete after descendant teardown")
 	}
 }
+
+
+type concurrentEnvironmentCloseObject struct {
+	calls   atomic.Int32
+	entered chan struct{}
+	resume  chan struct{}
+}
+
+func (object *concurrentEnvironmentCloseObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return object, nil
+}
+
+func (object *concurrentEnvironmentCloseObject) Close() error {
+	if object.calls.Add(1) == 1 {
+		close(object.entered)
+		<-object.resume
+	}
+	return nil
+}
+
+func TestEnvironmentConcurrentCloseDoesNotDuplicateReleaseOrCompleteEarly(t *testing.T) {
+	env := NewEnvironment()
+	object := &concurrentEnvironmentCloseObject{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	if err := env.Declare("blocking", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("declare blocking object: %v", err)
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- env.Close() }()
+	<-object.entered
+
+	if err := env.Close(); !errors.Is(err, ErrEnvironmentClosing) {
+		t.Fatalf("overlapping Environment.Close error = %v, want ErrEnvironmentClosing", err)
+	}
+	if env.closeComplete.Load() {
+		t.Fatal("Environment published close completion while the first Release callback was blocked")
+	}
+	if got := object.calls.Load(); got != 1 {
+		t.Fatalf("Release calls while first Close is blocked = %d, want exactly 1", got)
+	}
+
+	close(object.resume)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first Environment.Close: %v", err)
+	}
+	if !env.closeComplete.Load() {
+		t.Fatal("Environment did not publish close completion after Release returned")
+	}
+	if got := object.calls.Load(); got != 1 {
+		t.Fatalf("final Release calls = %d, want exactly 1", got)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("idempotent Environment.Close after completion: %v", err)
+	}
+	if got := object.calls.Load(); got != 1 {
+		t.Fatalf("Release calls after idempotent Close = %d, want exactly 1", got)
+	}
+}
