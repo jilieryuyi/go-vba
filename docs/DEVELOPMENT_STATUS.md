@@ -21255,3 +21255,16 @@ Test commits: efae0e4dab51de986e8c01e5907e9a7bb771d37f, 1a3121e0dfda8f7f1e40998f
 Detailed record: docs/DEVLOG_2026-12-11_TRANSACTION_STORAGE_DIRECTORY_IDENTITY.md.
 
 Validation: Actions run 48618146563 failed with steps:null for both Linux and Windows jobs; logs and artifacts are unavailable. This is non-diagnostic and no test pass is claimed. Identity validation does not eliminate hostile concurrent pathname swaps between check and use; trusted parent directories remain required.
+
+
+# Directory-relative reads for Host transaction stores
+
+Date: 2026-12-11
+
+Added a shared directory-handle access layer for Receipt Journal, Commit Evidence, and Mutation Batch Manifest. Linux now opens the canonical root with O_DIRECTORY|O_NOFOLLOW and reads child files using openat relative to the verified descriptor with O_NOFOLLOW|O_NONBLOCK, followed by regular-file validation. Receipt Journal version enumeration uses ReadDir on the opened directory handle rather than filepath.Glob. All three store constructors canonicalize their root before capturing its identity.
+
+Added Linux regressions for normal reads, symlink rejection, FIFO rejection without blocking, replacement-directory rejection, and directory-handle enumeration.
+
+Detailed record: docs/DEVLOG_2026-12-11_DIRECTORY_RELATIVE_TRANSACTION_READS.md.
+
+Important boundary: non-Linux final file reads remain pathname-based under a validated directory-handle fallback. Save staging/publication/cleanup and directory sync are still path-based on all targets. No complete write-side TOCTOU fix is claimed. GitHub Actions run 48619429148 failed with steps:null on both Linux and Windows; no actionable logs or test success are available.
