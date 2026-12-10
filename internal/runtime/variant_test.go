@@ -2227,3 +2227,19 @@ func TestVariantStringEqualUsesExactUTF16CodeUnits(t *testing.T) {
 		t.Fatalf("equal distinct surrogate payloads = %v, %v; want false, nil", equal, err)
 	}
 }
+
+
+func TestVariantClonePreservesAllocatedEmptyUTF16String(t *testing.T) {
+	original := StringFromUTF16(make([]uint16, 0))
+	cloned := original.Clone()
+	units, err := cloned.TextUTF16()
+	if err != nil {
+		t.Fatalf("TextUTF16() error = %v", err)
+	}
+	if units == nil {
+		t.Fatal("Clone converted an allocated empty UTF-16 payload into nil")
+	}
+	if len(units) != 0 {
+		t.Fatalf("cloned UTF-16 length = %d, want 0", len(units))
+	}
+}
