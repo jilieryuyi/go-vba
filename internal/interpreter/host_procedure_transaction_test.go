@@ -5464,3 +5464,37 @@ func TestHostProcedureTransactionalReadArrayReleasesSnapshotsWhenMetadataValidat
 		t.Fatalf("object leases after rejected ReadArray snapshot = (active=%d, releases=%d), want (0, 2)", active, releases)
 	}
 }
+
+
+func TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnContextClose(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower:0, Upper:0}}
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.Empty(), Bounds:bounds}
+	evaluation, coordinator, reference, owner := newOwnedObjectArrayTransactionFixture(t, metadata)
+	owner.mu.Lock()
+	owner.failNextRelease = true
+	owner.mu.Unlock()
+	_, _, invokeErr := evaluation.InvokePublicProcedureWithHostArguments("HostOwnedObjectArrayTransaction", "Touch", []HostCallArgument{
+		{Value:runtime.Empty(), Reference:reference},
+	})
+	if invokeErr == nil || !strings.Contains(invokeErr.Error(), "release Host ByRef staged object references") {
+		t.Fatalf("invoke error = %v, want staged object cleanup failure", invokeErr)
+	}
+	if len(evaluation.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending Host lease cleanup = %d, want one retry obligation", len(evaluation.pendingHostLeaseCleanup))
+	}
+	owner.mu.Lock()
+	active, releases := owner.active, owner.releases
+	owner.mu.Unlock()
+	if active != 1 || releases != 3 {
+		t.Fatalf("leases before context retry = (active=%d, releases=%d), want (1, 3)", active, releases)
+	}
+	if err := evaluation.Close(); err != nil {
+		t.Fatalf("retry pending Host lease cleanup during EvaluationContext.Close: %v", err)
+	}
+	owner.mu.Lock()
+	active, releases = owner.active, owner.releases
+	owner.mu.Unlock()
+	if active != 0 || releases != 4 {
+		t.Fatalf("leases after context retry = (active=%d, releases=%d), want (0, 4)", active, releases)
+	}
+}
