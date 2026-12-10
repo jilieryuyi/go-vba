@@ -16,10 +16,10 @@ type ObjectReferenceOwnerToken struct {
 	mu            sync.Mutex
 	ownerIdentity any
 	closed        bool
-	active     int
-	acquiring  int
-	done       chan struct{}
-	doneClosed bool
+	active        int
+	acquiring     int
+	done          chan struct{}
+	doneClosed    bool
 }
 
 // NewObjectReferenceOwnerToken creates an open owner identity.
