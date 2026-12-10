@@ -1066,3 +1066,81 @@ func TestPublicHostTransactionAdapterReadArrayRetainsNativeObjectReferences(t *t
 		t.Fatalf("native releases after closing both arrays = %d, want 2", owner.releases)
 	}
 }
+
+
+type nativeLeaseObservingStageTransaction struct {
+	*bridgeTestTransaction
+	owner *bridgeNativeReferenceOwner
+	mode string
+	stageErr error
+	retainsDuringCallback int
+	observedObject runtime.Object
+}
+
+func (transaction *nativeLeaseObservingStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, _ HostArrayArgumentMetadata) error {
+	transaction.retainsDuringCallback = transaction.owner.retains
+	element, err := value.inner.ArrayAt([]int64{0})
+	if err != nil { return err }
+	transaction.observedObject, err = element.Object()
+	if err != nil { return err }
+	switch transaction.mode {
+	case "error":
+		return transaction.stageErr
+	case "panic":
+		panic(transaction.stageErr)
+	default:
+		return nil
+	}
+}
+
+func TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesForCallbackOnly(t *testing.T) {
+	stageErr := errors.New("injected StageArray failure")
+	for _, mode := range []string{"success", "error", "panic"} {
+		t.Run(mode, func(t *testing.T) {
+			location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+			owner := &bridgeNativeReferenceOwner{}
+			source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+			if err != nil { t.Fatal(err) }
+			if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil { t.Fatal(err) }
+			if owner.retains != 1 { t.Fatalf("source retains = %d, want 1", owner.retains) }
+
+			underlying := &nativeLeaseObservingStageTransaction{
+				bridgeTestTransaction: &bridgeTestTransaction{},
+				owner: owner,
+				mode: mode,
+				stageErr: stageErr,
+			}
+			adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+			metadata := runtime.ArrayArgumentMetadata{
+				ElementDefault: runtime.Nothing(),
+				Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}},
+			}
+			gotErr := adapter.StageArray(context.Background(), location, source, metadata)
+
+			if mode == "success" && gotErr != nil {
+				t.Fatalf("StageArray error = %v, want nil", gotErr)
+			}
+			if mode == "error" && !errors.Is(gotErr, stageErr) {
+				t.Fatalf("StageArray error = %v, want injected callback error", gotErr)
+			}
+			if mode == "panic" && gotErr == nil {
+				t.Fatal("StageArray error = nil, want recovered callback panic")
+			}
+			if underlying.retainsDuringCallback != 2 {
+				t.Fatalf("native retains during callback = %d, want source plus callback snapshot (2)", underlying.retainsDuringCallback)
+			}
+			if underlying.observedObject != owner {
+				t.Fatal("StageArray callback did not observe the original native object identity")
+			}
+			if owner.releases != 1 {
+				t.Fatalf("native releases after callback = %d, want callback snapshot released once", owner.releases)
+			}
+			if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+				t.Fatalf("close source array: %v", err)
+			}
+			if owner.releases != 2 {
+				t.Fatalf("native releases after source close = %d, want 2 total", owner.releases)
+			}
+		})
+	}
+}
