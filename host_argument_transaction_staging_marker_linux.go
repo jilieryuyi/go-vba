@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 )
 
@@ -134,4 +135,44 @@ func createHostArgumentTransactionStagingTempAtRoot(root string, expectedRoot os
 		return os.NewFile(uintptr(fileFD), name), name, nil
 	}
 	return nil, "", fmt.Errorf("govba: could not allocate unique staging temp name")
+}
+
+ 
+// removeOrphanHostArgumentTransactionStagingTempsAtRoot removes only private
+// temp entries left by a writer that has been externally verified dead. The
+// caller must retain the writer marker until this function has completed.
+func removeOrphanHostArgumentTransactionStagingTempsAtRoot(root string, expectedRoot os.FileInfo) error {
+	fd, err := syscall.Open(root, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	if err != nil { return fmt.Errorf("govba: open staging root for orphan cleanup: %w", err) }
+	dir := os.NewFile(uintptr(fd), root)
+	defer dir.Close()
+	info, err := dir.Stat()
+	if err != nil { return err }
+	if expectedRoot == nil || !info.IsDir() || !os.SameFile(expectedRoot, info) {
+		return fmt.Errorf("govba: staging root identity changed; refusing orphan cleanup")
+	}
+	names, err := dir.Readdirnames(-1)
+	if err != nil { return fmt.Errorf("govba: enumerate staging temp entries: %w", err) }
+	removed := false
+	for _, name := range names {
+		if !strings.HasPrefix(name, ".govba-stage-") || !strings.HasSuffix(name, ".tmp") { continue }
+		if filepath.Base(name) != name { return fmt.Errorf("govba: invalid staging temp entry %q", name) }
+		fileFD, openErr := syscall.Openat(fd, name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+		if openErr != nil { return fmt.Errorf("govba: inspect orphan staging temp %q: %w", name, openErr) }
+		file := os.NewFile(uintptr(fileFD), name)
+		fileInfo, statErr := file.Stat()
+		closeErr := file.Close()
+		if statErr != nil { return fmt.Errorf("govba: stat orphan staging temp %q: %w", name, statErr) }
+		if closeErr != nil { return fmt.Errorf("govba: close orphan staging temp %q: %w", name, closeErr) }
+		if !fileInfo.Mode().IsRegular() { return fmt.Errorf("govba: orphan staging temp %q is not a regular file", name) }
+		entryInfo, statErr := os.Lstat(filepath.Join(root, name))
+		if statErr != nil { return fmt.Errorf("govba: recheck orphan staging temp %q: %w", name, statErr) }
+		if !os.SameFile(fileInfo, entryInfo) { return fmt.Errorf("govba: orphan staging temp %q changed during cleanup", name) }
+		if err := syscall.Unlinkat(fd, name); err != nil { return fmt.Errorf("govba: remove orphan staging temp %q: %w", name, err) }
+		removed = true
+	}
+	if removed {
+		if err := syscall.Fsync(fd); err != nil { return fmt.Errorf("govba: sync staging root after orphan cleanup: %w", err) }
+	}
+	return nil
 }
