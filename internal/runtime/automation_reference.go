@@ -364,10 +364,15 @@ func cloneAutomationValue(value AutomationValue) AutomationValue {
 		Bounds: append([]ArrayBound(nil), value.Bounds...),
 		Reference: value.Reference,
 	}
-	if items, ok := value.Value.([]AutomationValue); ok {
-		cloned := make([]AutomationValue, len(items))
-		for i := range items {
-			cloned[i] = cloneAutomationValue(items[i])
+	switch payload := value.Value.(type) {
+	case AutomationBSTR:
+		out.Value = payload.Clone()
+	case []uint16:
+		out.Value = append([]uint16(nil), payload...)
+	case []AutomationValue:
+		cloned := make([]AutomationValue, len(payload))
+		for i := range payload {
+			cloned[i] = cloneAutomationValue(payload[i])
 		}
 		out.Value = cloned
 	}
