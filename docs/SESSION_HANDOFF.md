@@ -7054,3 +7054,12 @@ Date: 2026-12-11
 - The regression requires `ValidateCleanup` to identify every queue rather than silently accepting missing dependency tokens in less frequently exercised queues.
 - Commit: `bffedafa9d4eca538c4310fec369ccdb0d6d7c52`.
 - Validation remains pending; CI job logs and artifacts are still unavailable, and the local environment cannot retrieve the full repository from GitHub.
+
+
+## Completed Clone rollback handle retained-state validation — 2026-12-11
+
+- `CleanupDiagnostics` already counted completed handles in `cloneCleanupRetained`, but `ValidateCleanup` previously ignored that count. A completed Runtime rollback handle must be removed from the retained set after successful retry; keeping it is stale ownership bookkeeping.
+- `ValidateCleanup` now reports `ErrCleanupDiagnosticsInvalid` when the retained set contains completed handles. The check is scoped to the quiescent lifecycle boundary documented above; do not use it as a concurrent synchronization barrier.
+- Added `TestValidateCleanupRejectsCompletedRetainedCloneHandle`, which obtains a real `PendingObjectReferenceCleanup` through a partial clone rollback failure, successfully retries it, deliberately leaves it in the retained set, and verifies the validator rejects the stale marker.
+- Commits: `0d94689920cd1650d0a158a503a1c4d2b1971049` (validator) and `011d060d56ea083168864f985d84a67386a3e3aa` (regression test). An intermediate diagnostic-field experiment was reverted and leaves no code change.
+- Validation: source was reviewed through GitHub file retrieval. No local Go test run is available because the complete repository cannot be fetched into the current container. Latest workflow failures still have `runner_id: 0`, no executed steps, no logs, and no artifacts, consistent with runner provisioning/dispatch failure rather than an identified code failure.
