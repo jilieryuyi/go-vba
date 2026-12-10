@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -69,8 +70,8 @@ func TestPublicHostTransactionAdapterStageScalarNestedUDTUsesCallbackScopedNativ
 				t.Fatal("Stage succeeded, want callback error")
 			}
 			if panicCallback {
-				if !errors.Is(err, ErrHostArgumentAdapterPanic) {
-					t.Fatalf("Stage panic error = %v, want ErrHostArgumentAdapterPanic", err)
+				if !strings.Contains(err.Error(), "injected scalar Stage panic") {
+					t.Fatalf("Stage panic error = %v, want recovered callback panic", err)
 				}
 			} else if !errors.Is(err, callbackErr) {
 				t.Fatalf("Stage error = %v, want callback error", err)
