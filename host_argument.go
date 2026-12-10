@@ -549,8 +549,8 @@ func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, locatio
 	// which intentionally strips native ownership metadata.
 	owned, cloneErr := runtime.CloneOwnedObjectReferences(value.inner)
 	if cloneErr != nil {
-		t.retainPendingCloneCleanup(cloneErr)
-		return runtime.Variant{}, fmt.Errorf("clone Host scalar read ownership: %w", cloneErr)
+		_, retainErr := t.retainPendingCloneCleanup(cloneErr)
+		return runtime.Variant{}, errors.Join(fmt.Errorf("clone Host scalar read ownership: %w", cloneErr), retainErr)
 	}
 	return owned, nil
 }
@@ -568,15 +568,15 @@ func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, locati
 	// retaining the value after this callback must acquire its own lease.
 	staged, cloneErr := runtime.CloneOwnedObjectReferences(value)
 	if cloneErr != nil {
-		t.retainPendingCloneCleanup(cloneErr)
-		return fmt.Errorf("clone Host scalar stage snapshot ownership: %w", cloneErr)
+		_, retainErr := t.retainPendingCloneCleanup(cloneErr)
+		return errors.Join(fmt.Errorf("clone Host scalar stage snapshot ownership: %w", cloneErr), retainErr)
 	}
 	stageErr := callPublicHostTransactionCallback("Stage", func() error {
 		return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged})
 	})
 	if closeErr := closeHostStageSnapshot(staged); closeErr != nil {
-		t.retainPendingStageCleanup(staged)
-		return errors.Join(stageErr, fmt.Errorf("release Host scalar stage callback snapshot: %w", closeErr))
+		retainErr := t.retainPendingStageCleanup(staged)
+		return errors.Join(stageErr, fmt.Errorf("release Host scalar stage callback snapshot: %w", closeErr), retainErr)
 	}
 	return stageErr
 }
@@ -609,8 +609,8 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	// native owners and preserves ordinary Host object identity.
 	owned, cloneErr := runtime.CloneOwnedObjectReferences(value.inner)
 	if cloneErr != nil {
-		t.retainPendingCloneCleanup(cloneErr)
-		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("clone Host array snapshot ownership: %w", cloneErr)
+		_, retainErr := t.retainPendingCloneCleanup(cloneErr)
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(fmt.Errorf("clone Host array snapshot ownership: %w", cloneErr), retainErr)
 	}
 	// Array metadata is part of the returned value's ownership graph too.
 	// In particular, ElementDefault may contain a native object reference even
@@ -664,8 +664,8 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	// execution without transferring the interpreter's ownership to the Host.
 	staged, cloneErr := runtime.CloneOwnedObjectReferences(value)
 	if cloneErr != nil {
-		t.retainPendingCloneCleanup(cloneErr)
-		return fmt.Errorf("clone Host array stage snapshot ownership: %w", cloneErr)
+		_, retainErr := t.retainPendingCloneCleanup(cloneErr)
+		return errors.Join(fmt.Errorf("clone Host array stage snapshot ownership: %w", cloneErr), retainErr)
 	}
 	stagedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
 	if defaultCloneErr != nil {
@@ -699,12 +699,12 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	// second); Close retries them in reverse acquisition/release order.
 	if arrayCloseErr != nil {
 		// Successful sibling releases are already marked in the Variant tree.
-		t.retainPendingStageCleanup(staged)
-		arrayCloseErr = fmt.Errorf("release Host array stage callback snapshot: %w", arrayCloseErr)
+		retainErr := t.retainPendingStageCleanup(staged)
+		arrayCloseErr = errors.Join(fmt.Errorf("release Host array stage callback snapshot: %w", arrayCloseErr), retainErr)
 	}
 	if defaultCloseErr != nil {
-		t.retainPendingStageCleanup(stagedDefault)
-		defaultCloseErr = fmt.Errorf("release Host array stage metadata snapshot: %w", defaultCloseErr)
+		retainErr := t.retainPendingStageCleanup(stagedDefault)
+		defaultCloseErr = errors.Join(fmt.Errorf("release Host array stage metadata snapshot: %w", defaultCloseErr), retainErr)
 	}
 	return errors.Join(stageErr, defaultCloseErr, arrayCloseErr)
 }
