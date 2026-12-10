@@ -2191,3 +2191,39 @@ func TestCleanupDependencyCycleDetectionHandlesDeepChains(t *testing.T) {
 		t.Fatalf("pending tokens after ordered completion = %d, want 0", got)
 	}
 }
+
+
+func TestCleanupDependencyValidateRejectsConsistentCycle(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	first, err := registry.Register("owner:first")
+	if err != nil { t.Fatal(err) }
+	second, err := registry.Register("owner:second")
+	if err != nil { t.Fatal(err) }
+	third, err := registry.Register("owner:third")
+	if err != nil { t.Fatal(err) }
+
+	if err := registry.AddCleanupDependency(first, second); err != nil { t.Fatal(err) }
+	if err := registry.AddCleanupDependency(second, third); err != nil { t.Fatal(err) }
+
+	// Simulate an internal bookkeeping defect that bypassed AddCleanupDependency:
+	// both indexes agree, but the graph is cyclic.
+	registry.mustCompleteBefore[third.id] = map[uint64]struct{}{first.id: {}}
+	registry.dependentsByPrerequisite[first.id] = map[uint64]struct{}{third.id: {}}
+
+	if err := registry.Validate(); !errors.Is(err, ErrCleanupDependencyInvariant) || !strings.Contains(err.Error(), "contains a cycle") {
+		t.Fatalf("Validate error = %v, want cycle invariant violation", err)
+	}
+	tokens, edges, _, snapshotErr := registry.SnapshotWithDependencies()
+	if !errors.Is(snapshotErr, ErrCleanupDependencyInvariant) || len(tokens) != 3 || len(edges) != 3 {
+		t.Fatalf("cycle snapshot tokens=%d edges=%d error=%v, want 3/3/invariant error", len(tokens), len(edges), snapshotErr)
+	}
+
+	// Repair the deliberately corrupted fixture so all registered obligations
+	// are discharged and no test-owned dependency remains pending.
+	registry.mustCompleteBefore = nil
+	registry.dependentsByPrerequisite = nil
+	if !first.Complete() || !second.Complete() || !third.Complete() {
+		t.Fatal("complete tokens after removing injected cycle")
+	}
+	if err := registry.Validate(); err != nil { t.Fatalf("Validate after fixture repair: %v", err) }
+}
