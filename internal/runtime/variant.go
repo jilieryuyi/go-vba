@@ -1382,6 +1382,12 @@ func cloneOwnedObjectReferencesFor(value Variant, owner *ObjectReferenceOwnerTok
 		if !completed {
 			recovered := recover()
 			rollbackErr := tx.rollback()
+			if owner != nil {
+				var pending *PendingObjectReferenceCleanup
+				if errors.As(rollbackErr, &pending) {
+					owner.registerPendingCleanup(pending)
+				}
+			}
 			if rollbackErr != nil {
 				if cause, ok := recovered.(error); ok {
 					panic(errors.Join(cause, rollbackErr))
