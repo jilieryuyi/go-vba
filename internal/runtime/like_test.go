@@ -154,3 +154,60 @@ func referenceMatchLikeUTF16(value []uint16, tokens []likeToken, mode CompareMod
 	}
 	return match(0, 0)
 }
+
+
+func TestLikeCompareModeAndSpecialValues(t *testing.T) {
+	textMatch, err := Like(String("AbC"), String("a*c"), CompareText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if matched, _ := textMatch.Bool(); !matched {
+		t.Fatal("CompareText Like should ignore case")
+	}
+	binaryMatch, err := Like(String("AbC"), String("a*c"), CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if matched, _ := binaryMatch.Bool(); matched {
+		t.Fatal("CompareBinary Like must remain case-sensitive")
+	}
+
+	nullResult, err := Like(Null(), String("*"), CompareBinary)
+	if err != nil || nullResult.Kind() != NullKind {
+		t.Fatalf("Null propagation = %v, %v", nullResult.Kind(), err)
+	}
+	errorResult, err := Like(String("x"), ErrorValue(2042), CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := errorResult.ErrorCode(); errorResult.Kind() != ErrorKind || code != 2042 {
+		t.Fatalf("Error propagation = %v, %d", errorResult.Kind(), code)
+	}
+	if _, err := Like(Nothing(), String("*"), CompareBinary); err == nil {
+		t.Fatal("Nothing must raise an object-not-set error")
+	}
+	if _, err := Like(String("x"), String("*"), CompareMode(255)); err == nil {
+		t.Fatal("invalid comparison mode must be rejected")
+	}
+}
+
+func TestLikePreservesUTF16CodeUnits(t *testing.T) {
+	value := StringFromUTF16([]uint16{'A', 0xD800, 0xDC00})
+	pattern := StringFromUTF16([]uint16{'A', 0xD800, 0xDC00})
+	got, err := Like(value, pattern, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if matched, _ := got.Bool(); !matched {
+		t.Fatal("Like must preserve an exact supplementary UTF-16 sequence")
+	}
+
+	unpaired := StringFromUTF16([]uint16{0xD800})
+	got, err = Like(unpaired, unpaired, CompareText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if matched, _ := got.Bool(); !matched {
+		t.Fatal("Like must preserve an isolated surrogate code unit")
+	}
+}
