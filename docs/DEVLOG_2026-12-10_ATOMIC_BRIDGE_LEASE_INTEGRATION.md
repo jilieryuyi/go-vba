@@ -41,6 +41,9 @@ For lease-backed recovery, the executor now performs the fenced Host Apply even 
 
 ## Explicit Host fencing barrier
 
-A no-op mutation call is not sufficient to fence every recovery path: a successor can encounter only terminal Applied receipts and return before visiting any mutation. Added the optional `HostArgumentTransactionFencingEpochAdvancer` capability and exposed it through the atomic bridge. The lease-backed batch coordinator invokes it immediately after validating and advancing the GoVBA lease epoch, both during prepared-batch recovery and before commit-decision auditing.
+A no-op mutation call is not sufficient to fence every recovery path: a successor can encounter only terminal Applied receipts and return before visiting any mutation. Added the `HostArgumentTransactionFencingEpochAdvancer` capability and exposed it through the atomic bridge. The lease-backed batch coordinator invokes it immediately after validating and advancing the GoVBA lease epoch, both during prepared-batch recovery and before commit-decision auditing.
 
 The Host must serialize this barrier with its fenced mutation method. Once the barrier returns, any delayed lower-epoch mutation must be rejected even if the successor performs no business mutation. The conformance fixture implements a monotonic barrier, and `TestAtomicFencedHostLedgerEpochBarrierIsMonotonic` covers equal-epoch retry and stale-epoch rejection. The end-to-end test now performs a third recovery with an already Applied receipt and verifies the Host high-water still advances to epoch 3 without another effect.
+
+
+Lease-backed coordinator construction now requires this capability in addition to the fenced mutation interface. This prevents an adapter from silently entering the lease-backed path without a way to publish the new epoch before terminal-receipt short-circuits. The batch test adapter was updated to model the same barrier.
