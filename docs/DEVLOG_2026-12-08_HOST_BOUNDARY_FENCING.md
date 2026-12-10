@@ -111,3 +111,19 @@ an existing Host commit only when the receipt matches the exact payload.
 Tests cover successful receipt reconciliation, payload tampering, and
 operation identity mismatch. The older tuple lookup remains available for
 compatibility; the typed receipt API is preferred for new Host adapters.
+
+
+## Atomic Host publish-or-load boundary (2026-12-10)
+
+Added `HostArgumentTransactionStagedPayloadAtomicPublisher` and
+`RecoverStagedHostArgumentTransactionCommitWithAtomicPublisher`. This
+combines durable receipt lookup and create-if-absent publication in one Host
+operation. Existing receipts are returned without replaying effects; absent
+receipts require current owner token + fencing epoch validation and atomic
+business-write/receipt creation.
+
+Added a concurrent 16-caller test double test asserting one receipt creation,
+plus a recovery integration test. The test double demonstrates the contract
+shape but is not evidence of a real Host adapter's transactional guarantees.
+Those guarantees must be implemented using the Host's durable transaction or
+uniqueness mechanism. CI remains unverified due unavailable logs.
