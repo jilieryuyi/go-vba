@@ -1,7 +1,6 @@
 package runtime
 
 import (
-	
 	"regexp"
 	"strings"
 )
@@ -56,7 +55,7 @@ func compileLikePattern(pattern string, mode CompareMode) (*regexp.Regexp, error
 			class := string(runes[i+1:end])
 			negated := strings.HasPrefix(class, "!")
 			if negated { class = class[1:] }
-			if class == "" { return nil, fmt.Errorf("%w: invalid Like pattern", ErrTypeMismatch) }
+			if class == "" { return nil, conversionError(ErrNumberInvalidPatternString, "Invalid pattern string", ErrInvalidPatternString) }
 			b.WriteByte('[')
 			if negated { b.WriteByte('^') }
 			for _, cr := range class {
