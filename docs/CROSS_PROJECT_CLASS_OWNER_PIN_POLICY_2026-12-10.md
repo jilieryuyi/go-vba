@@ -137,3 +137,9 @@ Not yet verified or complete:
 - Regression test covers the locked-writer callback case and checks sibling snapshot/revision behavior.
 - Multi-hop ByRef regression verifies the second borrower registers against the original storage Environment rather than depending on the intermediate alias Environment; original storage remains alive until all borrowers release.
 - Commits `3aadd8e`, `3655825`, `b2503f1`. Runs 48439603829 and 48439644177 failed with null steps/no logs; run 48439687093 was queued. No test pass is claimed.
+## Atomic Host ByRef alias snapshot publication — 2026-12-10
+
+- Sibling alias snapshots are now published as a group: acquire all sibling lifecycle leases and non-blocking cell locks first, then mutate all values/revisions. The writer is skipped because its `assignValue` callback already holds its lock and advanced its revision.
+- If any sibling cannot be admitted, all previously acquired sibling locks/leases are released and no sibling snapshot is changed. Duplicate cell pointers are de-duplicated.
+- Added a regression test for a busy later sibling, asserting no partial value/revision change and successful retry.
+- Commits `6e0a1e6` and `9cf70cf`. Actions run 48440068321 failed with null steps/no logs; run 48440104090 was queued at inspection. No test pass is claimed.
