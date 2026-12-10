@@ -5183,3 +5183,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Go workflow run `48443607517` was queued at inspection. No test result is claimed until the job completes and its logs are inspected.
 - Next: add a full `InvokePublicProcedureWithHostArguments` path using a real Class value, then test adapter transaction commit/rollback ownership. Do not infer successful Host persistence from stage ownership alone.
 - CI result recheck: Go workflow run `48443607517` completed with both Go 1.23 and Windows native Automation jobs marked failed, but each job returned `steps: null` and `logs_url: null`. This provides no actionable compiler or test failure detail; do not claim tests passed or attribute the failure to this test.
+
+## 2026-12-10 — end-to-end Host ByRef Class commit
+
+- Added `TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue` to exercise the public Host invocation entry point with a real VBA `classInstance`, rather than directly constructing a stage.
+- The fixture's Host adapter owns object-bearing storage through a long-lived `ObjectReferenceOwnerToken`. Its `Write` clones the incoming Variant into adapter ownership before releasing the prior stored value, modeling the ownership obligation of a persistent Host destination.
+- A public Standard Module procedure replaces a Variant ByRef argument with `New HostClassAfter`. The test verifies the prior Class is released, the committed replacement remains alive after invocation-stage cleanup, Context.Close is blocked while Host storage owns it, and final Host release allows Context.Close to dispose it.
+- Code commits: `0217ef4`, `889f1ac`, `e4c4506`, `98ccb2f`, `7ffb77d`.
+- No workflow run was returned for the latest test commit at inspection. No local Go test, race, vet, or formatting result is claimed.
+- Next: add a real Class-valued Host transaction coordinator fixture to cover Begin/Read/Stage/Commit/Close and Rollback, including retention of committed values beyond invocation cleanup and release of uncommitted staged values. The legacy adapter fixture is a model of the Host ownership contract, not proof that every external adapter follows it.
