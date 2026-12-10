@@ -350,3 +350,91 @@ func TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic(t *testing.T) {
 		t.Fatalf("pending cleanup status after success = (%d, %t, %t), want (0, false, true)", count, retrying, complete)
 	}
 }
+
+
+type orderedRetryLease struct {
+	id                string
+	failuresRemaining int
+	calls             *[]string
+}
+
+func (lease *orderedRetryLease) Close() error {
+	*lease.calls = append(*lease.calls, lease.id)
+	if lease.failuresRemaining > 0 {
+		lease.failuresRemaining--
+		return errors.New("injected ordered Release failure")
+	}
+	return nil
+}
+
+type orderedRetryOwner struct {
+	lease runtime.ObjectReferenceLease
+}
+
+func (owner *orderedRetryOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return owner.lease, nil
+}
+
+func makePendingCloneCleanupForTest(t *testing.T, owner runtime.ObjectReferenceOwner) error {
+	t.Helper()
+	value := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(owner),
+		runtime.ObjectValue(&failingObjectReferenceOwner{}),
+	})
+	_, err := runtime.CloneOwnedObjectReferences(value)
+	if err == nil {
+		t.Fatal("CloneOwnedObjectReferences succeeded, want injected later Retain failure")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want retryable pending cleanup", err)
+	}
+	return err
+}
+
+// Cleanup handles are retried in reverse registration order. A failed handle
+// must not prevent later handles in the pass from being attempted, and only
+// failed handles remain queued for the next Close/retry pass.
+func TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure(t *testing.T) {
+	var calls []string
+	first := &orderedRetryLease{id: "first", failuresRemaining: 2, calls: &calls}
+	second := &orderedRetryLease{id: "second", failuresRemaining: 1, calls: &calls}
+
+	firstErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: first})
+	secondErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: second})
+
+	adapter := &publicHostArgumentTransactionAdapter{}
+	adapter.retainPendingCloneCleanup(firstErr)
+	adapter.retainPendingCloneCleanup(secondErr)
+
+	if err := adapter.retryPendingCloneCleanup(); err == nil {
+		t.Fatal("first cleanup pass succeeded, want first handle's injected retry failure")
+	}
+	if got, want := strings.Join(calls, ","), "second,first"; got != want {
+		t.Fatalf("first retry order = %q, want %q", got, want)
+	}
+	if got := len(adapter.pendingCloneCleanup); got != 1 {
+		t.Fatalf("pending handles after partial retry = %d, want 1", got)
+	}
+	if pending, retrying, complete := mustPendingStatus(t, adapter.pendingCloneCleanup[0]); pending != 1 || retrying || complete {
+		t.Fatalf("remaining handle status = (%d, %t, %t), want (1, false, false)", pending, retrying, complete)
+	}
+
+	if err := adapter.retryPendingCloneCleanup(); err != nil {
+		t.Fatalf("second cleanup pass: %v", err)
+	}
+	if got, want := strings.Join(calls, ","), "second,first,first"; got != want {
+		t.Fatalf("all retry calls = %q, want %q", got, want)
+	}
+	if len(adapter.pendingCloneCleanup) != 0 {
+		t.Fatalf("pending handles after successful retry = %d, want 0", len(adapter.pendingCloneCleanup))
+	}
+}
+
+func mustPendingStatus(t *testing.T, handle *runtime.PendingObjectReferenceCleanup) (int, bool, bool) {
+	t.Helper()
+	if handle == nil {
+		t.Fatal("pending cleanup handle is nil")
+	}
+	return handle.Status()
+}
