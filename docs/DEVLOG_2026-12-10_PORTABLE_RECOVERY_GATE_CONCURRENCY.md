@@ -15,3 +15,7 @@ This is an in-process concurrent-open regression. It does not prove cross-proces
 ## Validation
 
 The test and source are committed, but no local Go toolchain execution was available in this session. GitHub Actions has recently failed before exposing job steps/logs; do not claim the test passed until a runner produces actionable output.
+
+## Follow-up review
+
+A follow-up build-constraint audit found that the earlier portable symlink test used `!linux`, while the corresponding implementation intentionally excludes Linux, Darwin, and the BSD family. The test constraint has been aligned with the implementation so unsupported platform combinations do not compile a test against a missing helper.
