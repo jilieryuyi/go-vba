@@ -95,3 +95,68 @@ func TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry(t *testing.T) {
 		t.Fatalf("final Release calls = %d, want exactly 2", got)
 	}
 }
+
+func TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry(t *testing.T) {
+	lease := &ownerRegistryRetryLease{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryRetrySource{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want pending cleanup", cloneErr)
+	}
+
+	owner := NewObjectReferenceOwnerToken()
+	owner.registerPendingCleanup(pending)
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- pending.Retry() }()
+	<-lease.entered
+
+	const workers = 16
+	const observations = 64
+	var wait sync.WaitGroup
+	errs := make(chan error, workers)
+	wait.Add(workers)
+	for worker := 0; worker < workers; worker++ {
+		go func() {
+			defer wait.Done()
+			for i := 0; i < observations; i++ {
+				handles, refs := owner.PendingCleanupStatus()
+				if handles != 1 || refs != 1 {
+					errs <- errors.New("in-flight cleanup disappeared from registry diagnostics")
+					return
+				}
+				if removed := owner.PruneCompletedPendingCleanups(); removed != 0 {
+					errs <- errors.New("pruning removed an in-flight cleanup handle")
+					return
+				}
+			}
+		}()
+	}
+	wait.Wait()
+	close(errs)
+	for err := range errs {
+		t.Error(err)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("Release calls while concurrent observations ran = %d, want 2", got)
+	}
+
+	close(lease.resume)
+	if err := <-retryDone; err != nil {
+		t.Fatalf("pending retry: %v", err)
+	}
+	if removed := owner.PruneCompletedPendingCleanups(); removed != 1 {
+		t.Fatalf("completed prune removed %d handles, want 1", removed)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("final pending status = (%d,%d), want (0,0)", handles, refs)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("final Release calls = %d, want exactly 2", got)
+	}
+}
