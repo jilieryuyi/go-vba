@@ -12,23 +12,44 @@ func TestFileCommitEvidenceStorePersistsImmutableEvidenceAcrossReopen(t *testing
 	ctx := context.Background()
 	root := t.TempDir()
 	request := newCoordinatorTestRequest(t, "commit-evidence-store-reopen")
-	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
-	if err != nil { t.Fatal(err) }
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before", "after"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	evidence := HostArgumentTransactionCommitEvidence{
-		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
-		Fingerprint: request.Fingerprint, ManifestDigest: manifest.MutationDigest,
-		RecoveryFencingEpoch: 9, Outcome: HostArgumentTransactionCommitOutcomeCommitted,
-		Authority: "host-primary", Reference: "commit-log/9001", ResultToken: "result-9001",
+		DomainIdentity:       request.DomainIdentity,
+		OperationID:          string(request.OperationID),
+		Fingerprint:          request.Fingerprint,
+		ManifestDigest:       manifest.MutationDigest,
+		RecoveryFencingEpoch: 9,
+		Outcome:              HostArgumentTransactionCommitOutcomeCommitted,
+		Authority:            "host-primary",
+		Reference:            "commit-log/9001",
+		ResultToken:          "result-9001",
 	}
 	store, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
-	if err != nil { t.Fatal(err) }
-	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil { t.Fatal(err) }
-	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil { t.Fatalf("idempotent save: %v", err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil {
+		t.Fatalf("idempotent save: %v", err)
+	}
 	reopened, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := reopened.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, 9)
-	if err != nil { t.Fatal(err) }
-	if got != evidence { t.Fatalf("loaded evidence=%+v want %+v", got, evidence) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != evidence {
+		t.Fatalf("loaded evidence=%+v want %+v", got, evidence)
+	}
 	conflict := evidence
 	conflict.Reference = "different-host-record"
 	if err := reopened.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, conflict); !errors.Is(err, ErrHostArgumentTransactionCommitEvidenceConflict) {
@@ -40,48 +61,79 @@ func TestFileCommitEvidenceStoreRejectsCorruptEnvelopeAndWrongEpoch(t *testing.T
 	ctx := context.Background()
 	root := t.TempDir()
 	request := newCoordinatorTestRequest(t, "commit-evidence-store-corrupt")
-	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
-	if err != nil { t.Fatal(err) }
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before", "after"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	evidence := HostArgumentTransactionCommitEvidence{
-		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
-		Fingerprint: request.Fingerprint, ManifestDigest: manifest.MutationDigest,
-		RecoveryFencingEpoch: 4, Outcome: HostArgumentTransactionCommitOutcomeIndeterminate,
-		Authority: "host-primary", Reference: "status-query/4",
+		DomainIdentity:       request.DomainIdentity,
+		OperationID:          string(request.OperationID),
+		Fingerprint:          request.Fingerprint,
+		ManifestDigest:       manifest.MutationDigest,
+		RecoveryFencingEpoch: 4,
+		Outcome:              HostArgumentTransactionCommitOutcomeIndeterminate,
+		Authority:            "host-primary",
+		Reference:            "status-query/4",
 	}
 	store, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
-	if err != nil { t.Fatal(err) }
-	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := store.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, 5); !errors.Is(err, ErrHostArgumentTransactionCommitEvidenceNotFound) {
 		t.Fatalf("wrong epoch lookup error=%v", err)
 	}
 	path, err := store.path(request, 4)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	data, err := os.ReadFile(path)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	data[len(data)/2] ^= 0x01
-	if err := os.WriteFile(path, data, 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := store.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, 4); err == nil {
 		t.Fatal("corrupt evidence envelope accepted")
 	}
-	if _, err := os.Stat(filepath.Dir(path)); err != nil { t.Fatal(err) }
+	if _, err := os.Stat(filepath.Dir(path)); err != nil {
+		t.Fatal(err)
+	}
 }
-
 
 func TestLoadAndVerifyCommitEvidenceRequiresAuthorityApproval(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
 	request := newCoordinatorTestRequest(t, "commit-evidence-verified-load")
-	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
-	if err != nil { t.Fatal(err) }
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before", "after"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	evidence := HostArgumentTransactionCommitEvidence{
-		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
-		Fingerprint: request.Fingerprint, ManifestDigest: manifest.MutationDigest,
-		RecoveryFencingEpoch: 6, Outcome: HostArgumentTransactionCommitOutcomeNotCommitted,
-		Authority: "host-primary", Reference: "query/600",
+		DomainIdentity:       request.DomainIdentity,
+		OperationID:          string(request.OperationID),
+		Fingerprint:          request.Fingerprint,
+		ManifestDigest:       manifest.MutationDigest,
+		RecoveryFencingEpoch: 6,
+		Outcome:              HostArgumentTransactionCommitOutcomeNotCommitted,
+		Authority:            "host-primary",
+		Reference:            "query/600",
 	}
 	store, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
-	if err != nil { t.Fatal(err) }
-	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil {
+		t.Fatal(err)
+	}
 	authorityErr := errors.New("Host rejected evidence reference")
 	verifier := commitEvidenceVerifierFunc(func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutationBatchManifest, HostArgumentTransactionCommitEvidence) error {
 		return authorityErr
