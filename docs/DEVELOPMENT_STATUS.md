@@ -1,3 +1,11 @@
+## 2026-12-10 — Host cleanup readiness enforced through adapter Close
+
+- Strengthened `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites` to exercise the public `publicHostArgumentTransactionAdapter.Close` lifecycle instead of invoking the internal Stage retry helper directly.
+- The first Close must run the dependency-ready cleanup, preserve the blocked prerequisite payload/token pair, return `ErrCleanupDependencyBlocked`, and leave the underlying Host transaction open.
+- The second Close must retry the now-ready prerequisite and invoke the underlying Host transaction Close exactly once. This covers the scheduler, queue retention, and terminal Close barrier as one observable contract.
+- Implementation/test commit: `02c2fcf`.
+- Validation: no local Go execution is available. Check Actions for this commit; do not claim gofmt, focused tests, full tests, race, vet, or Windows Automation passed without actionable runner output.
+
 ## 2026-12-10 — Assert receiving Owner Token identity during Variant clone
 
 - Strengthened `TestCloneOwnedObjectReferencesForTracksOwnerLeases` so the test owner records the token passed to `RetainObjectReferenceFor`.
