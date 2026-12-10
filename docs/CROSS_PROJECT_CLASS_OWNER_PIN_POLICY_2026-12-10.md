@@ -126,3 +126,8 @@ Not yet verified or complete:
 - Added replacement coverage proving Environment.Assign acquires a foreign Class pin and replacing the value with Nothing releases it.
 - Added Environment.Declare coverage for both classInterfaceView and externalInterfaceView, proving their token-aware forwarding participates in generic owner-aware Variant cloning.
 - Latest commit `0fea2a2`; no Actions run was returned for it. Prior run `48438536123` failed without job steps/logs. No test pass is claimed.
+## ByRef and array mutation lifecycle — 2026-12-10
+
+- ByRef storage aliasing does not create a second owner: writes reach the original variable cell and its `ownerEnvironment`; a regression test now checks that the receiving storage Context, not the borrowing Context, owns the foreign pin.
+- ReDim Preserve and dynamic Erase produce temporary Variant trees; persistent writeback passes through Environment.Assign and the receiving Environment's owner-aware clone. Added a regression test that checks pin balance across snapshot, resize, replacement, and erase.
+- Commit `c51c58c`. No Actions run was returned for this commit. The previous `c80f917` run was still in progress at inspection; no test pass is claimed.
