@@ -2296,3 +2296,54 @@ func TestCleanupDependencyValidateRejectsEmptyIndexBuckets(t *testing.T) {
 		})
 	}
 }
+
+
+func TestCleanupDependencyValidateHandlesLargeSparseGraph(t *testing.T) {
+	const tokenCount = 20000
+	registry := NewCleanupDependencyRegistry()
+	tokens := make([]*CleanupDependencyToken, tokenCount)
+	for i := range tokens {
+		token, err := registry.Register(fmt.Sprintf("sparse-owner:%d", i))
+		if err != nil {
+			t.Fatalf("register token %d: %v", i, err)
+		}
+		tokens[i] = token
+	}
+
+	// Keep most vertices isolated and add a small set of disjoint edges.
+	// Validation must cover the complete vertex set without assuming every
+	// pending token has an adjacency bucket.
+	for i := 0; i+1 < tokenCount; i += 10 {
+		if err := registry.AddCleanupDependency(tokens[i], tokens[i+1]); err != nil {
+			t.Fatalf("add sparse edge %d -> %d: %v", i, i+1, err)
+		}
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("Validate() rejected large sparse graph: %v", err)
+	}
+
+	// Complete each dependent before its prerequisite, then drain isolated
+	// vertices. This also verifies the sparse adjacency indexes are removed.
+	for i := 0; i+1 < tokenCount; i += 10 {
+		if !tokens[i].Complete() {
+			t.Fatalf("complete dependent token %d", i)
+		}
+		if !tokens[i+1].Complete() {
+			t.Fatalf("complete prerequisite token %d", i+1)
+		}
+	}
+	for i := 0; i < tokenCount; i++ {
+		if i%10 == 0 || i%10 == 1 {
+			continue
+		}
+		if !tokens[i].Complete() {
+			t.Fatalf("complete isolated token %d", i)
+		}
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("final Validate() after sparse graph drain: %v", err)
+	}
+	if pending := registry.Pending(); pending != 0 {
+		t.Fatalf("pending tokens after sparse graph drain = %d, want 0", pending)
+	}
+}
