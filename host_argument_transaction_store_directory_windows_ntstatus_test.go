@@ -20,6 +20,8 @@ func TestWindowsTransactionStoreNTStatusErrorMapping(t *testing.T) {
 		{name: "path missing", status: transactionStoreStatusObjectPathNotFound, want: os.ErrNotExist},
 		{name: "access denied", status: transactionStoreStatusAccessDenied, want: os.ErrPermission},
 		{name: "unsupported", status: transactionStoreStatusNotSupported, want: errors.ErrUnsupported},
+		{name: "invalid device request", status: transactionStoreStatusInvalidDeviceRequest, want: errors.ErrUnsupported},
+		{name: "not implemented", status: transactionStoreStatusNotImplemented, want: errors.ErrUnsupported},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
