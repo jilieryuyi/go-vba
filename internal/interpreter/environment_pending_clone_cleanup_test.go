@@ -1069,3 +1069,41 @@ func TestEnvironmentDoesNotRequeueCompletedCloneCleanupFromStaleError(t *testing
 		t.Fatalf("stale handoff repeated Release: attempts=%d, want 2", state.attempts)
 	}
 }
+
+
+func TestEnvironmentRejectsCompletedCloneCleanupTransferredAcrossOwners(t *testing.T) {
+	firstOwner := NewEnvironment()
+	secondOwner := NewEnvironment()
+	state, source := newPartialCloneCleanupSource()
+	cloneErr := firstOwner.Declare("item", source, false)
+	if !errors.Is(cloneErr, errPartialCloneForEnvironment) || !errors.Is(cloneErr, errPartialCloneRelease) {
+		t.Fatalf("Declare error = %v, want clone and rollback Release errors", cloneErr)
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("Declare error %T (%v) does not contain pending cleanup", cloneErr, cloneErr)
+	}
+
+	if err := firstOwner.Close(); err != nil {
+		t.Fatalf("first owner Close: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("pending status after first owner Close = (%d, %t, %t), want (0, false, true)", count, retrying, complete)
+	}
+
+	// A propagated error can be observed by a different lifecycle owner after
+	// the original owner has already discharged the shared cleanup handle.
+	secondOwner.retainPendingCloneCleanup(cloneErr)
+	if got := secondOwner.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("second owner accepted completed cleanup: pending=%d, want 0", got)
+	}
+	if len(secondOwner.pendingCloneCleanupSet) != 0 {
+		t.Fatalf("second owner recorded completed cleanup in deduplication set: %d", len(secondOwner.pendingCloneCleanupSet))
+	}
+	if err := secondOwner.Close(); err != nil {
+		t.Fatalf("second owner Close: %v", err)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("shared cleanup Release attempts = %d, want exactly 2", state.attempts)
+	}
+}
