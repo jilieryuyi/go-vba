@@ -58,3 +58,20 @@ Validation update:
 - Latest test commit: `e4a8cd6`.
 - GitHub Actions run `48501409376`: Go 1.23 and Windows native Automation jobs both report failure.
 - Job metadata again has `steps: null` and `logs_url: null`. No actionable logs are available, so the source-level cause remains unknown. No passing test result is claimed.
+
+## Host Array metadata clone dependency ordering
+
+The public Host transaction adapter now preserves reverse-acquisition cleanup order for array snapshots:
+
+- `ReadArray` and `StageArray` first acquire an independently owned array snapshot, then acquire the metadata `ElementDefault` clone.
+- If the later metadata-default clone partially fails and its rollback Release also fails, cleanup of the earlier array snapshot is retained in a dedicated dependent queue.
+- Adapter `Close` retries Clone Rollback first. The dependent snapshot queue is retried only after the Clone queue has completed without error and remains empty, including after the independent Stage queue has run.
+- If the prerequisite rollback still fails, the earlier snapshot remains untouched and Host `Close` is not called. A later `Close` retries the prerequisite and then the dependent snapshot.
+- Independent Stage snapshot obligations continue to be attempted even when Clone Rollback fails; only explicitly dependent snapshots are blocked.
+
+Regression coverage:
+- `TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues` now asserts that a failed later metadata clone blocks release of the earlier array snapshot until retry succeeds.
+- `TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup` covers the equivalent ReadArray ownership path.
+- The final Close barrier includes the dependent snapshot queue.
+
+Latest implementation commits: `e659a6b`, `de9836b`, `124aee7`, `1b95243`, `fcdae2d`.
