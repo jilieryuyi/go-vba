@@ -95,27 +95,91 @@ func decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data []byte) 
 	return record, nil
 }
 
-// acquireHostArgumentTransactionMutationBatchRecoveryGate serializes every
-// marker/epoch transition for one operation across cooperating processes.
-// The gate file is deliberately persistent: the OS lock, not file existence,
-// represents ownership and is released automatically when a process exits.
-func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context, path string) (*os.File, error) {
+type hostArgumentTransactionMutationBatchRecoveryGateEntry struct {
+	semaphore chan struct{}
+	refs int
+}
+
+var hostArgumentTransactionMutationBatchRecoveryGateRegistry = struct {
+	sync.Mutex
+	entries map[string]*hostArgumentTransactionMutationBatchRecoveryGateEntry
+}{entries: make(map[string]*hostArgumentTransactionMutationBatchRecoveryGateEntry)}
+
+type hostArgumentTransactionMutationBatchRecoveryGate struct {
+	path string
+	file *os.File
+	entry *hostArgumentTransactionMutationBatchRecoveryGateEntry
+	once sync.Once
+	closeErr error
+}
+
+func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context, path string) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
 	if ctx == nil { return nil, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
+	registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
+	registry.Lock()
+	entry := registry.entries[path]
+	if entry == nil {
+		entry = &hostArgumentTransactionMutationBatchRecoveryGateEntry{semaphore: make(chan struct{}, 1)}
+		entry.semaphore <- struct{}{}
+		registry.entries[path] = entry
+	}
+	entry.refs++
+	registry.Unlock()
+
+	releaseLocal := func() {
+		entry.semaphore <- struct{}{}
+		registry.Lock()
+		entry.refs--
+		if entry.refs == 0 { delete(registry.entries, path) }
+		registry.Unlock()
+	}
+	select {
+	case <-ctx.Done():
+		releaseLocal()
+		return nil, ctx.Err()
+	case <-entry.semaphore:
+	}
+
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
-	if err != nil { return nil, fmt.Errorf("govba: open recovery lease gate: %w", err) }
+	if err != nil {
+		releaseLocal()
+		return nil, fmt.Errorf("govba: open recovery lease gate: %w", err)
+	}
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 	for {
 		locked, lockErr := tryLockHostArgumentTransactionMutationBatchRecoveryGate(file)
-		if lockErr != nil { _ = file.Close(); return nil, fmt.Errorf("govba: lock recovery lease gate: %w", lockErr) }
-		if locked { return file, nil }
+		if lockErr != nil {
+			_ = file.Close()
+			releaseLocal()
+			return nil, fmt.Errorf("govba: lock recovery lease gate: %w", lockErr)
+		}
+		if locked {
+			return &hostArgumentTransactionMutationBatchRecoveryGate{path:path, file:file, entry:entry}, nil
+		}
 		select {
 		case <-ctx.Done():
 			_ = file.Close()
+			releaseLocal()
 			return nil, ctx.Err()
 		case <-ticker.C:
 		}
 	}
+}
+
+func (g *hostArgumentTransactionMutationBatchRecoveryGate) Close() error {
+	if g == nil { return nil }
+	g.once.Do(func() {
+		if g.file != nil { g.closeErr = g.file.Close() }
+		entry := g.entry
+		entry.semaphore <- struct{}{}
+		registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
+		registry.Lock()
+		entry.refs--
+		if entry.refs == 0 { delete(registry.entries, g.path) }
+		registry.Unlock()
+	})
+	return g.closeErr
 }
 
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
