@@ -27,3 +27,11 @@ The receiving `ObjectReferenceOwnerToken` now registers a `PendingObjectReferenc
 The regression test now exercises the owner-managed path rather than manually retrying the error handle: it checks registry counts, invokes `RetryPendingCleanups`, and verifies the owner token drains. This is a runtime-level lifecycle primitive. It is not yet wired into the concrete EvaluationContext/Environment teardown path; next identify that owner and call the sequence `CloseAdmission -> wait in-flight acquisitions -> RetryPendingCleanups`, preserving failed cleanup handles for another retry.
 
 Panic-path follow-up: the owner-aware clone panic-recovery branch now also extracts and registers a `PendingObjectReferenceCleanup` returned by rollback before re-panicking. This closes the same cleanup-ownership gap for rollback failures triggered while unwinding a Host Retain panic.
+
+## Retain-drain boundary and Environment integration
+
+Added `ObjectReferenceOwnerToken.AcquisitionsDone()`, a separate notification that closes when admission is closed and all in-flight Retain callbacks have completed; unlike `Done()`, it does not wait for active leases to be released. `RetryPendingCleanups` now rejects calls until admission is closed and acquisition count reaches zero, preventing a retry pass from racing a late rollback registration.
+
+Integrated the boundary into `Environment.Close`: after closing owner admission, teardown verifies acquisition drain before invoking ordered cleanup callbacks. The Environment continues to own the ordered per-cell and Environment-level retry queues; after those queues run, it calls `PruneCompletedPendingCleanups` to remove handles completed by that existing queue without issuing a second Host Release attempt in the same Close pass. This avoids duplicate retries and keeps the token registry from retaining completed handles indefinitely.
+
+Added tests for the distinction between acquisition drain and full lease drain, rejection of early cleanup retries, and pruning a handle completed by an external ordered cleanup queue. The concrete EvaluationContext still coordinates its own separate clone-rollback queue; the next audit must verify that Environment-owned and Context-owned handles are not double-registered or double-retried across teardown phases.
