@@ -6701,3 +6701,11 @@ Date: 2026-12-11
 - Added a focused native-call status matrix to pin NT_SUCCESS semantics and completion-status handling. It covers success, informational status, both error channels independently and together, pending status rejection, sentinel mapping, and preservation of unknown NTSTATUS text.
 - Tests are guarded by the Windows build tag and still require a Windows runner or cross-compilation for validation.
 - Formatting and test execution remain outstanding. Do not report these tests as passing until Actions diagnostics are available.
+
+
+## Windows staging cleanup callback hardening — 2026-12-11
+
+- Production change: `cleanupHostArgumentTransactionStoreEntryWithOps` now handles nil file and nil callbacks without panicking. It always attempts close when a file exists, even if unlink is unavailable or fails, and aggregates both failures.
+- Added tests for simultaneous unlink/close errors, nil-file no-op, missing unlink with close still attempted, and missing close diagnostics.
+- Commits: production and tests are recorded in the adjacent commit history. Validation remains pending on a functioning Windows runner; do not infer success from the commit.
+- Next: test crash-recovery boundaries after temp creation, file sync, target link, and staging unlink; distinguish orphan-temp cleanup from an already-published immutable target.
