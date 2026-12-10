@@ -8214,3 +8214,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Verify the expected behavior against a VBA reference host, especially object-valued property replacement and Set semantics.
 - [ ] Add default/parameterized property receiver tests once the host-member invocation fixture is identified.
 - [ ] Obtain actionable CI job output; current workflow log endpoint returned BlobNotFound rather than test diagnostics.
+
+
+## 2026-12-11 — With over real Property Get/Set class members
+
+- [x] Add a class-module integration regression test for `With holder.Child` where `Child` is implemented by Property Get.
+- [x] Replace the holder's child through Property Set inside the With body and assert subsequent leading-dot access still mutates the originally captured instance.
+- [x] Assert the replacement instance remains unchanged, the holder now exposes the replacement, and With/call/execution stacks are balanced.
+- [ ] Execute this focused test and the interpreter suite; no execution result is claimed in this change.
+- [ ] Confirm object-retention/lease cleanup semantics for the captured receiver under Property Get/Set replacement and error unwinding.
