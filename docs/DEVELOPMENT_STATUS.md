@@ -21357,3 +21357,9 @@ Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and
 
 - Corrected the recovery loop to keep the unlink result in scope and increment the reclaimed-entry count only when the unlink operation itself succeeds. Close failures remain separately aggregated.
 - This follow-up corrects the initial recovery implementation before validation; no test pass is claimed.
+
+
+## Windows orphan cleanup handle-access correction — 2026-12-11
+
+- Corrected the relative-open helper to pass its requested access mask through to NtCreateFile. Normal reads retain read-only access; orphan recovery explicitly requests DELETE access before calling the handle-based disposition operation.
+- This correction was identified during source review. Windows compilation and runtime tests remain outstanding.
