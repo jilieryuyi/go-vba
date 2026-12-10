@@ -1299,3 +1299,18 @@ func TestVBAStrReverseAndByteFunctionsPreserveUTF16(t *testing.T) {
 	got, err := byteValue.Int64()
 	if err != nil || got != 0x3D { t.Fatalf("AscB=%d err=%v want 61", got, err) }
 }
+
+
+func TestVBAReplacePreservesUTF16CodeUnits(t *testing.T) {
+	source := runtime.StringFromUTF16([]uint16{'A', 0xD83D, 0xDE00, 'B'})
+	got, err := builtinReplace([]runtime.Variant{
+		source,
+		runtime.StringFromUTF16([]uint16{0xDE00}),
+		runtime.String("X"),
+	}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	units, err := got.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	want := []uint16{'A', 0xD83D, 'X', 'B'}
+	if !reflect.DeepEqual(units, want) { t.Fatalf("Replace units=%#v want %#v", units, want) }
+}
