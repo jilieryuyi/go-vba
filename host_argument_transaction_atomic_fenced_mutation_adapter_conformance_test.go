@@ -388,43 +388,39 @@ func TestAtomicFencedHostLedgerBarrierSerializesWithConcurrentDelayedMutation(t 
 			t.Fatal(err)
 		}
 
+		type operationResult struct {
+			name string
+			err  error
+		}
 		start := make(chan struct{})
-		results := make(chan error, 2)
+		results := make(chan operationResult, 2)
 		go func() {
 			<-start
-			results <- bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 1)
+			results <- operationResult{name: "mutation", err: bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 1)}
 		}()
 		go func() {
 			<-start
-			results <- bridge.AdvanceFencingEpoch(context.Background(), request, 2)
+			results <- operationResult{name: "barrier", err: bridge.AdvanceFencingEpoch(context.Background(), request, 2)}
 		}()
 		close(start)
 
-		first, second := <-results, <-results
-		barrierErr := first
-		if errors.Is(first, ErrHostArgumentTransactionMutationStaleFencingEpoch) || first == nil {
-			// Identify the barrier result by checking whether it is an error:
-			// the stale result can only belong to Apply; a successful result
-			// may belong to either operation, so inspect the ledger high-water.
-			ledger.mu.Lock()
-			epoch := ledger.epochs[atomicLedgerOperationScope(request)]
-			ledger.mu.Unlock()
-			if epoch != 2 {
-				t.Fatalf("round %d: Host epoch=%d, want barrier epoch 2", round, epoch)
+		var mutationErr, barrierErr error
+		for i := 0; i < 2; i++ {
+			result := <-results
+			switch result.name {
+			case "mutation":
+				mutationErr = result.err
+			case "barrier":
+				barrierErr = result.err
+			default:
+				t.Fatalf("round %d: unknown concurrent operation %q", round, result.name)
 			}
-			barrierErr = nil
-		}
-		if barrierErr != nil && second == nil {
-			barrierErr = nil
 		}
 		if barrierErr != nil {
-			t.Fatalf("round %d: concurrent barrier did not succeed: results=(%v, %v)", round, first, second)
+			t.Fatalf("round %d: concurrent barrier failed: %v", round, barrierErr)
 		}
-		if first != nil && !errors.Is(first, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
-			t.Fatalf("round %d: unexpected first result: %v", round, first)
-		}
-		if second != nil && !errors.Is(second, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
-			t.Fatalf("round %d: unexpected second result: %v", round, second)
+		if mutationErr != nil && !errors.Is(mutationErr, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+			t.Fatalf("round %d: unexpected mutation result: %v", round, mutationErr)
 		}
 
 		// Regardless of which operation won the race, the completed barrier
