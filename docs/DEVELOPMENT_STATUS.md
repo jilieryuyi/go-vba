@@ -20723,3 +20723,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added re-entrant dependency regressions for Clone Rollback and both Stage cleanup queues. The tests verify later convergence and exactly-once native Release.
 - Commits: `80f5952` (implementation), `38adcc2` and `43c145e` (tests).
 - Validation is pending: Actions run `48550764133` had empty job steps and no assigned runner; no local Go test execution is available in this session.
+
+## 2026-12-10 — Partial sibling cleanup recovery
+
+- Added an integration regression for two dependent Stage snapshots sharing a Clone Rollback prerequisite, with one native Release failing and the other succeeding.
+- Confirms successful siblings are discharged exactly once, only the failed sibling remains queued, the shared prerequisite stays blocked until all siblings finish, and the registry remains valid throughout.
+- Test commit: `0a54971`.
+- CI has not yet produced Go test output; prior attempts terminated with no assigned runner.
