@@ -711,3 +711,79 @@ func TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally(t *
 		t.Fatal("Done remained open after externally retried cleanup completed")
 	}
 }
+
+
+func TestPendingCleanupCompletionNotifiesEveryRegisteredOwner(t *testing.T) {
+	partial := &partialAutomationCloneResult{failFirst: true}
+	firstOwner := NewObjectReferenceOwnerToken()
+	_, cloneErr := CloneOwnedObjectReferencesFor(
+		ObjectValue(&partialAutomationCloneObject{clone: partial}),
+		firstOwner,
+	)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferencesFor error = nil, want partial rollback failure")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error %v does not expose pending cleanup", cloneErr)
+	}
+
+	secondOwner := NewObjectReferenceOwnerToken()
+	secondOwner.registerPendingCleanup(pending)
+	firstOwner.CloseAdmission()
+	secondOwner.CloseAdmission()
+	firstDone, secondDone := firstOwner.Done(), secondOwner.Done()
+	for name, done := range map[string]<-chan struct{}{
+		"first": firstDone,
+		"second": secondDone,
+	} {
+		select {
+		case <-done:
+			t.Fatalf("%s Owner Token Done closed before shared cleanup", name)
+		default:
+		}
+	}
+
+	if err := pending.Retry(); err == nil {
+		t.Fatal("first shared cleanup retry succeeded; want injected release failure")
+	}
+	for name, done := range map[string]<-chan struct{}{
+		"first": firstDone,
+		"second": secondDone,
+	} {
+		select {
+		case <-done:
+			t.Fatalf("%s Owner Token Done closed after failed shared cleanup retry", name)
+		default:
+		}
+	}
+	if handles, refs := firstOwner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("first owner pending status = (%d,%d), want (1,1)", handles, refs)
+	}
+	if handles, refs := secondOwner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("second owner pending status = (%d,%d), want (1,1)", handles, refs)
+	}
+
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("second shared cleanup retry: %v", err)
+	}
+	for name, done := range map[string]<-chan struct{}{
+		"first": firstDone,
+		"second": secondDone,
+	} {
+		select {
+		case <-done:
+		default:
+			t.Fatalf("%s Owner Token Done remained open after shared cleanup completed", name)
+		}
+	}
+	if handles, refs := firstOwner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("first owner final pending status = (%d,%d), want (0,0)", handles, refs)
+	}
+	if handles, refs := secondOwner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("second owner final pending status = (%d,%d), want (0,0)", handles, refs)
+	}
+	if partial.closeCalls != 3 {
+		t.Fatalf("partial clone Close calls = %d, want 3", partial.closeCalls)
+	}
+}
