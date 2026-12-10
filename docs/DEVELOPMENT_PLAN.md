@@ -8232,3 +8232,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Assert original/replacement/current-property values and execution-scope cleanup.
 - [ ] Execute the two new class-module integration tests in a working Go 1.23 environment; current GitHub Actions run fails but exposes no step/log detail.
 - [ ] Verify object retention and release behavior for indexed Property Get receivers during normal exit and error unwinding.
+
+
+## 2026-12-11 — With Property Get temporary lease lifetime
+
+- [x] Add an owner-aware Host object probe whose `RetainObjectReference` and lease `Close` calls are counted.
+- [x] Exercise a real class Property Get as the With receiver, mutate the returned Host object, and assert only the source variable and holder field remain owners after `End With`.
+- [x] Assert all acquired object references are released after `EvaluationContext.Close`.
+- [ ] Run the focused test and confirm the expected lease counts; this session cannot execute Go tests.
+- [ ] If the test exposes a leak, repair receiver ownership with the existing cleanup-dependency and retry queues rather than adding a finalizer or silently discarding a failed Release.
