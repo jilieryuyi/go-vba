@@ -114,8 +114,8 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	lease, err := acquireHostArgumentTransactionStagingWriterLease(s.root)
 	if err != nil { return err }
 	defer func() {
-		if releaseErr := lease.release(); saveErr == nil && releaseErr != nil {
-			saveErr = releaseErr
+		if releaseErr := lease.release(); releaseErr != nil {
+			saveErr = errors.Join(saveErr, fmt.Errorf("govba: release staging writer lease: %w", releaseErr))
 		}
 	}()
 
