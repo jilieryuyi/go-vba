@@ -74,3 +74,10 @@ The temporary test file `host_argument_stage_array_partial_clone_cleanup_test.go
 - Both Go 1.23 jobs failed, but their step summaries are empty and log downloads return `BlobNotFound`.
 - A local clone/test attempt could not start because this execution environment cannot resolve `github.com`.
 - Consequently, neither the new focused test nor the full suite is verified. Do not interpret the missing logs as proof of a code failure or as a pass.
+
+
+## Panic + Release test fixture correction
+
+- [x] Corrected the panic/Release regression fixture to use a nested UDT builder backed by `partialCloneFailureOwner`, matching the ownership counter used by the failure injection. The earlier draft passed that owner to a helper whose parameter was a different owner type.
+- [x] Added an explicit assertion that the Host `StageArray` callback was entered exactly once before the injected panic.
+- [ ] Compilation and execution still pending. Latest Actions run for `e34d529e4be3c00e79cf53e7d754d6c92dbdd09b` is `48481920488`; both Go 1.23 jobs report failure with no step summaries. The failed jobs have been re-run to request fresh logs, but no successful validation is available yet.
