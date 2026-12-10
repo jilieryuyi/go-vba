@@ -432,3 +432,9 @@ Every implementation task should have an ID from the development plan. A change 
 - [StageArray native lease plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-10_STAGEARRAY_NATIVE_LEASE.md) | Regression completion and outstanding validation gates
 - [StageArray ownership handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-10_STAGEARRAY_NATIVE_LEASE.md) | Next implementation boundary and CI evidence status
 - [StageArray ownership devlog](docs/DEVLOG_2026-12-10_STAGEARRAY_NATIVE_LEASE_OWNERSHIP.md) | Contract and callback lifecycle details
+
+## 2026-12-10 Nested UDT and object-array ownership follow-up
+
+- [Nested UDT StageArray status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-10_NESTED_UDT_STAGEARRAY.md) | Recursive UDT/object-array object-reference ownership coverage
+- [Nested UDT StageArray plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-10_NESTED_UDT_STAGEARRAY.md) | Partial-retain failure and end-to-end validation tasks
+- [Nested UDT StageArray handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-10_NESTED_UDT_STAGEARRAY.md) | Current coverage and next implementation boundary
