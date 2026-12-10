@@ -68,11 +68,9 @@ func BSTRToAutomationValue(value AutomationBSTR) AutomationValue {
 
 // VariantToAutomationBSTR converts a VBA String Variant to counted UTF-16.
 func VariantToAutomationBSTR(value Variant) (AutomationBSTR, error) {
-	text, err := value.Text()
-	if err != nil {
-		return AutomationBSTR{}, err
-	}
-	result := NewAutomationBSTR(text)
+	units, err := value.TextUTF16()
+	if err != nil { return AutomationBSTR{}, err }
+	result := AutomationBSTR{Units: units}
 	if err := result.ValidateLength(); err != nil {
 		return AutomationBSTR{}, err
 	}
@@ -81,5 +79,5 @@ func VariantToAutomationBSTR(value Variant) (AutomationBSTR, error) {
 
 // AutomationBSTRToVariant decodes a counted UTF-16 BSTR into a VBA String.
 func AutomationBSTRToVariant(value AutomationBSTR) Variant {
-	return String(value.String())
+	return StringFromUTF16(value.Units)
 }
