@@ -7184,3 +7184,13 @@ Date: 2026-12-11
 - Commits: `d0120b4bd897f01e0da50020ccf673356c9ff97f` (queue handling) and `1488096649a206f74d6eb57e1a75c72019b08551` (regression coverage).
 - Validation: no local Go test/race/vet/gofmt execution is available. CI run results must be checked for actual steps and logs; a job failure with null steps/logs is inconclusive.
 - Remaining audit: Environment/procedure-frame token detachment, Clone rollback retry-handle identity, and whether diagnostics should report stale completed queue entries distinctly instead of treating them as valid pending queue ownership.
+
+
+## 2026-12-11 — Environment indexed LValue stale-token cleanup
+
+- Extended the stale-completion audit into Environment-owned indexed LValue snapshots. These entries carry acquisition-time dependency tokens, but a borrower/proxy owner can discharge the shared snapshot before Environment.Close reaches its fallback queue.
+- Environment.Close now checks the entry token's completed state before invoking object-reference release. Completed entries are discarded; live entries retain the existing retry behavior and exact token identity.
+- Added `TestEnvironmentCloseSkipsExternallyCompletedLValueSnapshot`: an external owner releases the snapshot and completes its token before Environment.Close. The regression requires exactly one release, an empty LValue queue, completed Environment teardown, and zero pending cleanup tokens.
+- Commits: `250b27641d7f3390d23c06e39428c362e01b7246` (production fix), `ace5289e3469c6e6153562441b2f7a43545ce669` (regression test).
+- Validation remains pending CI; no local Go test/race/vet/gofmt execution is available.
+- Follow-up: inspect Environment-owned Clone rollback queue for equivalent completed-handle stale entries and strengthen its diagnostics/identity invariants without changing retry semantics.
