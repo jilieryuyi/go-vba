@@ -180,3 +180,48 @@ func TestCommittedTransactionCloseRetryIsRetainedByEvaluationContext(t *testing.
 		t.Fatalf("idempotent cleanup callback repeated Host Close: calls=%d, want 2", coordinator.closeCalls)
 	}
 }
+
+
+func TestCommittedTransactionCloseRetryTracksLatestFailureUntilSuccess(t *testing.T) {
+	firstCloseFailure := errors.New("initial Close failure")
+	secondCloseFailure := errors.New("first retry Close failure")
+	coordinator := &atomicHostTransactionCoordinator{
+		closeErrs: []error{firstCloseFailure, secondCloseFailure, nil},
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: &atomicHostTransaction{owner: coordinator},
+		state: hostArgumentTransactionActive,
+	}
+	if err := scope.commit(); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if err := scope.finish(nil); !errors.Is(err, firstCloseFailure) {
+		t.Fatalf("finish error = %v, want initial Close failure", err)
+	}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("expected retry callback")
+	}
+	if err := retry(); !errors.Is(err, secondCloseFailure) {
+		t.Fatalf("first retry error = %v, want second Close failure", err)
+	}
+	if scope.closeSucceeded || !errors.Is(scope.closeErr, secondCloseFailure) {
+		t.Fatalf("scope after failed retry = succeeded:%v err:%v, want false/second failure",
+			scope.closeSucceeded, scope.closeErr)
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("second retry should succeed: %v", err)
+	}
+	if !scope.closeSucceeded || scope.closeErr != nil {
+		t.Fatalf("scope after successful retry = succeeded:%v err:%v, want true/nil",
+			scope.closeSucceeded, scope.closeErr)
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("completed retry callback should be idempotent: %v", err)
+	}
+	if coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 3 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 1/0/3",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+}
