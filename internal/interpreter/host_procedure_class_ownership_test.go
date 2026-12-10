@@ -6,6 +6,7 @@ import (
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 // This test uses a real classInstance rather than a synthetic
@@ -144,5 +145,142 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 	}
 	if !instance.disposed || !secondInstance.disposed {
 		t.Fatalf("Class disposal after final Host lease release = old:%t new:%t, want both disposed", instance.disposed, secondInstance.disposed)
+	}
+}
+
+
+// classHostArgumentReference models Host-owned object storage. Its owner token
+// deliberately outlives one VBA invocation: a successful Host Write must keep
+// the committed Class instance alive after the invocation stage is drained.
+type classHostArgumentReference struct {
+	value    runtime.Variant
+	owner    *runtime.ObjectReferenceOwnerToken
+	identity string
+}
+
+func newClassHostArgumentReference(value runtime.Variant, identity string) (*classHostArgumentReference, error) {
+	owner := runtime.NewObjectReferenceOwnerToken()
+	owned, err := runtime.CloneOwnedObjectReferencesFor(value, owner)
+	if err != nil {
+		owner.CloseAdmission()
+		return nil, err
+	}
+	return &classHostArgumentReference{value: owned, owner: owner, identity: identity}, nil
+}
+
+func (r *classHostArgumentReference) Read() (runtime.Variant, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *classHostArgumentReference) Write(value runtime.Variant) error {
+	next, err := runtime.CloneOwnedObjectReferencesFor(value, r.owner)
+	if err != nil {
+		return err
+	}
+	if err := runtime.CloseOwnedObjectReferences(r.value); err != nil {
+		_ = runtime.CloseOwnedObjectReferences(next)
+		return err
+	}
+	r.value = next
+	return nil
+}
+
+func (r *classHostArgumentReference) ArgumentReferenceIdentity() string {
+	return r.identity
+}
+
+func (r *classHostArgumentReference) Close() error {
+	if r == nil || r.owner == nil {
+		return nil
+	}
+	r.owner.CloseAdmission()
+	if err := runtime.CloseOwnedObjectReferences(r.value); err != nil {
+		return err
+	}
+	r.value = runtime.Empty()
+	if closed, outstanding := r.owner.Status(); !closed || outstanding != 0 {
+		return fmt.Errorf("Host object owner status after close = closed:%t outstanding:%d", closed, outstanding)
+	}
+	return nil
+}
+
+func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"HostClassBefore", "HostClassAfter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	module := &ast.Module{
+		Name: "HostClassCommit",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Replace",
+				Parameters: []*ast.Parameter{{
+					Name: "item", Type: &ast.TypeReference{Name: "HostClassBefore"}, Passing: ast.ByRef,
+				}},
+				Body: parseStatementsForContext("Set item = New HostClassAfter"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register Host procedure module: %v", err)
+	}
+
+	initial, err := ctx.Evaluate(parseExpressionForContext("New HostClassBefore"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	hostReference, err := newClassHostArgumentReference(initial, "workbook:sheet1:A1")
+	if err != nil {
+		t.Fatalf("initialize Host object storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release caller's initial Class reference: %v", err)
+	}
+
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(
+		"HostClassCommit",
+		"Replace",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: hostReference}},
+	)
+	if err != nil {
+		t.Fatalf("invoke Host ByRef Class replacement: %v", err)
+	}
+
+	committedObject, err := hostReference.value.Object()
+	if err != nil {
+		t.Fatalf("read committed Host object: %v", err)
+	}
+	committedInstance, ok := committedObject.(*classInstance)
+	if !ok {
+		t.Fatalf("committed Host object type = %T, want *classInstance", committedObject)
+	}
+	if committedInstance.className != "HostClassAfter" {
+		t.Fatalf("committed Host class = %q, want HostClassAfter", committedInstance.className)
+	}
+	if closed, outstanding := hostReference.owner.Status(); closed || outstanding != 1 {
+		t.Fatalf("Host storage owner after invocation = closed:%t outstanding:%d, want false/1", closed, outstanding)
+	}
+
+	// The invocation stage has already been cleaned up. The remaining owner
+	// lease belongs to the Host adapter and must keep the committed object alive.
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Context.Close succeeded while Host storage retained the committed Class")
+	}
+	if committedInstance.disposed {
+		t.Fatal("committed Class was disposed while Host storage still owned it")
+	}
+	if err := hostReference.Close(); err != nil {
+		t.Fatalf("release Host-owned committed Class: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close Context after Host storage release: %v", err)
+	}
+	if !committedInstance.disposed {
+		t.Fatal("committed Class was not disposed after Host storage released its final lease")
 	}
 }
