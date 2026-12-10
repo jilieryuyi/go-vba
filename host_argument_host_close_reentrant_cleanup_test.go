@@ -7,23 +7,52 @@ import (
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
+type hostCloseReentrantCleanupOwner struct {
+	retains  int
+	releases int
+}
+
+type hostCloseReentrantCleanupLease struct {
+	owner  *hostCloseReentrantCleanupOwner
+	closed bool
+}
+
+func (owner *hostCloseReentrantCleanupOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	owner.retains++
+	return &hostCloseReentrantCleanupLease{owner: owner}, nil
+}
+
+func (lease *hostCloseReentrantCleanupLease) Close() error {
+	if lease.closed {
+		return nil
+	}
+	lease.closed = true
+	lease.owner.releases++
+	return nil
+}
+
 type reentrantHostCloseCleanupTransaction struct {
 	*bridgeTestTransaction
 	adapter    *publicHostArgumentTransactionAdapter
-	pending    runtime.Variant
+	owner      *hostCloseReentrantCleanupOwner
 	closeCalls int
 }
 
 func (tx *reentrantHostCloseCleanupTransaction) Close() error {
 	tx.closeCalls++
-	tx.adapter.retainPendingStageCleanup(tx.pending)
+	pending, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(tx.owner))
+	if err != nil {
+		return err
+	}
+	tx.adapter.retainPendingStageCleanup(pending)
 	return nil
 }
 
 func TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose(t *testing.T) {
+	owner := &hostCloseReentrantCleanupOwner{}
 	tx := &reentrantHostCloseCleanupTransaction{
 		bridgeTestTransaction: &bridgeTestTransaction{},
-		pending: runtime.Variant{},
+		owner: owner,
 	}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 	tx.adapter = adapter
@@ -34,6 +63,9 @@ func TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose(t *test
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after first pass = %d, want 1", tx.closeCalls)
+	}
+	if owner.retains != 1 || owner.releases != 0 {
+		t.Fatalf("native lease after Host Close callback = (retains=%d, releases=%d), want (1, 0)", owner.retains, owner.releases)
 	}
 	adapter.mu.Lock()
 	pending := len(adapter.pendingStageCleanup)
@@ -56,6 +88,9 @@ func TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose(t *test
 	adapter.mu.Unlock()
 	if pending != 0 || !closed {
 		t.Fatalf("final state = (pending=%d, closed=%v), want (0, true)", pending, closed)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("native lease releases after retry = %d, want 1", owner.releases)
 	}
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("idempotent Close: %v", err)
