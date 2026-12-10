@@ -20694,3 +20694,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commits: `d7e8f22`; callback sequence correction: `12715b7`.
 - CI run `48548199206` was queued when this status was prepared. Earlier runs fail within seconds without useful step/runner diagnostics; validation remains pending.
 - Next: diagnose the Actions failure boundary, then add a public native-lease balance regression for nested scalar/array object graphs across repeated cleanup failures.
+
+## 2026-12-10 — Cleanup dependency edge ledger validation
+
+- Hardened Host transaction cleanup reconciliation: dependency edge endpoint IDs and both owner labels must match the same atomic pending-token snapshot. A stale/missing endpoint or owner mismatch prevents Host Close.
+- Added `TestPublicHostTransactionCleanupLedgerValidatesDependencyEdgeOwnership` covering a Clone Rollback obligation dependent on a Stage snapshot obligation, with queue/token/registry reconciliation.
+- Commits: implementation `34b6cd5`; regression `c9028be`.
+- CI run `48548723287` failed before runner allocation: both jobs report no runner and zero steps. Treat as CI infrastructure/repository Actions availability failure, not as a passing or failing Go test result. Local Go execution was not available.
+- Next: add adversarial cleanup dependency handoff/reconciliation tests and resolve Actions runner availability.
