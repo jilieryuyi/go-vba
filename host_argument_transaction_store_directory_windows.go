@@ -131,27 +131,45 @@ var transactionStoreNTDLL = syscall.NewLazyDLL("ntdll.dll")
 var transactionStoreNtCreateFile = transactionStoreNTDLL.NewProc("NtCreateFile")
 var transactionStoreNtSetInformationFile = transactionStoreNTDLL.NewProc("NtSetInformationFile")
 
+func closeWindowsTransactionStoreFileOnError(file *os.File, operation string, primary error) error {
+	if file == nil {
+		return primary
+	}
+	if closeErr := file.Close(); closeErr != nil {
+		return errors.Join(primary, fmt.Errorf("govba: close Windows transaction store handle after %s: %w", operation, closeErr))
+	}
+	return primary
+}
+
 func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.FileInfo) (*os.File, error) {
 	name, err := syscall.UTF16PtrFromString(root)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	h, err := syscall.CreateFile(name,
 		transactionStoreFileReadAttributes|transactionStoreSynchronize|transactionStoreFileListDirectory|transactionStoreFileAddFile,
 		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
 		nil, transactionStoreOpenExisting,
 		transactionStoreBackupSemantics|transactionStoreOpenReparsePoint, 0)
-	if err != nil { return nil, fmt.Errorf("govba: open Windows transaction store directory handle: %w", err) }
+	if err != nil {
+		return nil, fmt.Errorf("govba: open Windows transaction store directory handle: %w", err)
+	}
 	file := os.NewFile(uintptr(h), root)
 	info, err := file.Stat()
-	if err != nil { _ = file.Close(); return nil, err }
+	if err != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(file, "stat directory", err)
+	}
 	if !info.IsDir() || (expected != nil && !os.SameFile(expected, info)) {
-		_ = file.Close()
-		return nil, fmt.Errorf("govba: Windows transaction store directory identity changed")
+		err := fmt.Errorf("govba: Windows transaction store directory identity changed")
+		return nil, closeWindowsTransactionStoreFileOnError(file, "validate directory identity", err)
 	}
 	var native syscall.ByHandleFileInformation
-	if err := syscall.GetFileInformationByHandle(h, &native); err != nil { _ = file.Close(); return nil, err }
+	if err := syscall.GetFileInformationByHandle(h, &native); err != nil {
+		return nil, closeWindowsTransactionStoreFileOnError(file, "read directory metadata", err)
+	}
 	if native.FileAttributes&transactionStoreFileAttributeReparse != 0 {
-		_ = file.Close()
-		return nil, fmt.Errorf("govba: Windows transaction store root is a reparse point")
+		err := fmt.Errorf("govba: Windows transaction store root is a reparse point")
+		return nil, closeWindowsTransactionStoreFileOnError(file, "reject reparse point", err)
 	}
 	return file, nil
 }
