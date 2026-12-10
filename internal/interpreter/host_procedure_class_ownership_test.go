@@ -713,8 +713,8 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 	if !initialInstance.disposed {
 		t.Fatal("original Host Class was not released after persistent storage closed")
 	}
-	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
-		t.Fatalf("first Context.Close retry error = %v, want ErrHostCleanupPending", err)
+	if err := ctx.Close(); !errors.Is(err, closeFailureAgain) {
+		t.Fatalf("first Context.Close retry error = %v, want second Close failure", err)
 	}
 	if coordinator.closeCalls != 2 {
 		t.Fatalf("transaction Close calls after first Context retry = %d, want 2", coordinator.closeCalls)
