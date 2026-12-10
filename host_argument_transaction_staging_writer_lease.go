@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -305,8 +306,19 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 		return fmt.Errorf("govba: verify root before stale marker inspection: %w", err)
 	}
 	var marker hostArgumentTransactionStagingWriterMarker
-	if decodeErr := json.Unmarshal(data, &marker); decodeErr != nil {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if decodeErr := decoder.Decode(&marker); decodeErr != nil {
 		return fmt.Errorf("govba: decode staging writer marker; refusing stale cleanup: %w", decodeErr)
+	}
+	// A marker is exactly one JSON object. Reject concatenated values rather
+	// than silently accepting a valid prefix followed by another payload.
+	var trailing any
+	if decodeErr := decoder.Decode(&trailing); decodeErr != io.EOF {
+		if decodeErr == nil {
+			return fmt.Errorf("govba: staging writer marker contains multiple JSON values; refusing stale cleanup")
+		}
+		return fmt.Errorf("govba: decode trailing staging writer marker data; refusing stale cleanup: %w", decodeErr)
 	}
 	if marker.Version != 1 || marker.PID <= 0 || marker.Root != absolute ||
 		!isValidHostArgumentTransactionStagingWriterToken(marker.Token) {
