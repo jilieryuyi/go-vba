@@ -318,3 +318,15 @@ func TestCollectionPublicOperationsOnNilReceiverAreSafe(t *testing.T) {
 	}
 }
 
+
+
+func TestCollectionRemoveClearsVacatedBackingArraySlot(t *testing.T) {
+	c := NewCollection()
+	if err := c.Add(String("keep"), "", Missing(), Missing()); err != nil { t.Fatal(err) }
+	if err := c.Add(String("release"), "", Missing(), Missing()); err != nil { t.Fatal(err) }
+	if err := c.Remove(Long(2)); err != nil { t.Fatal(err) }
+	if len(c.items) != 1 || cap(c.items) < 2 { t.Fatalf("unexpected storage len/cap = %d/%d", len(c.items), cap(c.items)) }
+	if got := c.items[:cap(c.items)][1]; got.value.Kind() != EmptyKind || got.key != "" {
+		t.Fatalf("vacated slot retained removed item: %#v", got)
+	}
+}
