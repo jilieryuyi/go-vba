@@ -64,24 +64,13 @@ This work remains in the VBA runtime and host-neutral transaction adapter. It do
 The latest Actions run failed for both Go 1.23 and Windows Automation jobs, but the job payload has `steps: null`, `logs_url: null`, and fetching logs returns `BlobNotFound`. No compile or test result can be inferred. The new tests and implementation are committed, but validation remains open.
 
 
-## Follow-up test — StageArray cleanup barrier
+## Correction to the previous follow-up entry
 
-- [x] Added `TestStageArrayPartialNestedCloneRollbackKeepsHostTransactionOpenUntilRetry` covering a nested UDT scalar reference plus nested object-array reference in both the array element and metadata default.
-- [x] Injected a later Retain failure and a rollback Release failure; assert the Host transaction is not closed before adapter cleanup retry.
-- [ ] Confirm focused test, full suite, race suite, vet, and Windows native Automation on a runner with accessible logs.
+The temporary test file `host_argument_stage_array_partial_clone_cleanup_test.go` and its dedicated test were removed because the existing `host_argument_stage_array_partial_nested_clone_failure_test.go` already covers the same adapter cleanup barrier with broader ReadArray/StageArray cases and explicit retry failures. The earlier README link was also removed. The relevant coverage remains in the existing regression file; no test coverage is being claimed from the removed file.
 
-The test commit is `fd03d938ce6f4f8b8e9b777d8f8dad0bad13f807`. Its Go Actions run `48480824573` failed for both Go 1.23 jobs, but the job payload again contains `steps: null` and `logs_url: null`; this does not establish whether the source compiled or which assertion failed. Do not mark validation complete.
+## Validation note — 2026-12-10
 
-
-## P10-SA-2 follow-up — callback panic plus snapshot Release failure
-
-- [x] Added `host_argument_stage_array_panic_release_retry_test.go`.
-- [x] The fixture contains an outer UDT, nested UDT, scalar native reference, and nested object array.
-- [x] Injected a StageArray callback panic and one callback-snapshot Release failure in the same invocation.
-- [x] Asserted four callback leases are acquired, three are released immediately, one remains queued, and Host Close is blocked until Adapter.Close retries it.
-- [x] Asserted source array and metadata-default leases remain independently owned and can be released after transaction close.
-- [ ] Focused tests, full suite, race suite, vet, and Windows native Automation remain unverified.
-
-The test was committed as `160e9f48e7b2e83cb5d93085c7d587c729c3f0f9`. Its Actions run `48481212598` failed in both Go 1.23 jobs. GitHub reports no job steps, and downloading either job log returns `BlobNotFound`; no source-level failure can be diagnosed from that response. Do not mark validation complete.
-
-A temporary redundant test file from the preceding iteration was removed in commit `adf428026a1b5c2ed737e0ff682835778c159a46`; the existing recursive-clone regression suite already covers that scenario more thoroughly.
+- The latest Actions run for test commit `160e9f48e7b2e83cb5d93085c7d587c729c3f0f9` is `48481212598`, conclusion `failure`.
+- Both Go 1.23 jobs failed, but their step summaries are empty and log downloads return `BlobNotFound`.
+- A local clone/test attempt could not start because this execution environment cannot resolve `github.com`.
+- Consequently, neither the new focused test nor the full suite is verified. Do not interpret the missing logs as proof of a code failure or as a pass.
