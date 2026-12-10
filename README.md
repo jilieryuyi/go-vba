@@ -8,6 +8,10 @@ The project is developed from the language specification upward. It is not a mac
 
 The development workflow, progress-reporting rules, and compatibility evidence policy are documented in [`docs/DEVELOPMENT_RULES.md`](docs/DEVELOPMENT_RULES.md). Current implementation status and the task plan are maintained in [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) and [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md), with dated status addenda linked below. The latest cross-session handoff is recorded in [`docs/SESSION_HANDOFF.md`](docs/SESSION_HANDOFF.md), with focused handoffs for active workstreams.
 
+## Recent development notes
+
+- [Cleanup dependency graph cycle validation (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_GRAPH_VALIDATION.md)
+
 ## Project scope
 
 - VBA source loading and project/module representation
