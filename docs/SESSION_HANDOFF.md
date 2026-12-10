@@ -5164,3 +5164,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Latest code/test commit `a4e75ee` triggered run `48442307868`; latest documentation commit `946c517` triggered run `48442452188`.
 - Run `48442452188` reports both Go 1.23 and Windows native Automation jobs failed, but both return `steps: null` and `logs_url: null`. This does not identify a compile/test failure or a successful test execution.
 - Do not mark the new ownership tests as passing. Next step remains a real `classInstance` Host ByRef integration test plus adapter write ownership audit.
+
+## 2026-12-10 — real Class instance in Host ByRef stage
+
+- Added `TestHostProcedureStagePinsRealClassInstanceUntilCleanup` in `internal/interpreter/host_procedure_class_ownership_test.go`.
+- Unlike the existing synthetic object-owner tests, this fixture constructs an actual VBA `classInstance`, initializes a Host ByRef stage in a separate receiving Context, and checks that the stage's original/current snapshots create two foreign-owner leases.
+- The test releases the caller's original object reference while both stage leases remain, verifies the source Context refuses teardown with `ForeignClassOwnerReferencesError`, then drains the stage and retries source teardown.
+- Code/test commit: `fc8c06c35200165891da9850c78582c356f97fbf`.
+- No CI run was returned for this commit at inspection. No local Go test, race, vet, or formatting result is claimed.
+- Next: inspect and strengthen the real-Class integration around replacement/rollback and full `InvokePublicProcedureWithHostArguments` rather than stopping at direct stage construction. Then audit whether legacy `ArgumentReference.Write` and transaction `Commit` retain committed object-bearing Variants independently of the invocation stage.
