@@ -356,7 +356,7 @@ func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *t
 		t.Fatalf("first recovery error=%v, want context.Canceled after Host commit", firstErr)
 	}
 	if ledger.effects != 1 { t.Fatalf("Host effects after ambiguous commit=%d, want one", ledger.effects) }
-	pending, err := receiptStore.Load(ctx, request, mutation.Sequence)
+	pending, err := receiptStore.Load(context.Background(), request, mutation.Sequence)
 	if err != nil { t.Fatal(err) }
 	if pending.State != HostArgumentTransactionMutationReceiptApplying || pending.RecoveryFencingEpoch != 1 {
 		t.Fatalf("receipt after ambiguous commit=%+v, want Applying at epoch 1", pending)
