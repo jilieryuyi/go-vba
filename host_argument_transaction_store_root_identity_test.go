@@ -41,6 +41,9 @@ func TestFileTransactionStoresDetectRootDirectoryReplacement(t *testing.T) {
 		if _, err := store.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionStoreRootReplaced) {
 			t.Fatalf("acquire error=%v, want replaced", err)
 		}
+		if _, err := store.CurrentFencingEpoch(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionStoreRootReplaced) {
+			t.Fatalf("current epoch error=%v, want replaced", err)
+		}
 	})
 	t.Run("manifest", func(t *testing.T) {
 		root := filepath.Join(t.TempDir(), "manifests")
