@@ -118,3 +118,45 @@ func TestHostArgumentTransactionRegistryRecordRejectsUnknownCommitDecisionWithAb
 		t.Fatalf("unmarshal error = %v, want corrupt record", err)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryRecordPersistsCommitEvidenceBinding(t *testing.T) {
+	id := newRegistryTestID(t, "persisted-commit-evidence")
+	resolution := HostArgumentTransactionResolution{
+		State:                        HostArgumentTransactionResolutionCommitted,
+		OperationID:                  id,
+		Fingerprint:                  registryTestFingerprint,
+		ResultToken:                  "committed-result",
+		CommitDecisionRecorded:       true,
+		RecoveryFencingEpoch:         17,
+		CommitEvidenceAuthority:      "host-commit-log",
+		CommitEvidenceReference:      "commit/17",
+		CommitEvidenceManifestDigest: strings.Repeat("a", 64),
+		CommitEvidenceFencingEpoch:   17,
+	}
+	record, err := NewHostArgumentTransactionRegistryRecord("workbook-1", resolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := MarshalHostArgumentTransactionRegistryRecord(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := UnmarshalHostArgumentTransactionRegistryRecord(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decoded != record {
+		t.Fatalf("decoded=%+v want=%+v", decoded, record)
+	}
+
+	invalid := resolution
+	invalid.CommitEvidenceFencingEpoch = 16
+	if err := ValidateHostArgumentTransactionRegistryRecord(HostArgumentTransactionRegistryRecord{
+		Version: HostArgumentTransactionRegistryRecordVersion,
+		DomainIdentity: "workbook-1",
+		Resolution: invalid,
+	}); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
+		t.Fatalf("mismatched evidence epoch error=%v", err)
+	}
+}
