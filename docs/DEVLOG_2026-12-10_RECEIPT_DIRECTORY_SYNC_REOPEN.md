@@ -15,3 +15,8 @@ The test covers the ambiguous outcome where publication succeeded but directory 
 ## Validation
 
 No Go test, race-detector, or CI pass is claimed without an actual runner result.
+
+
+## CI status at inspection
+
+The push workflow for commit `a5f4933` was created, but both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` initially completed as failures. GitHub returned `BlobNotFound` when fetching the job logs, so the failure cause could not be diagnosed from logs. A rerun of the failed jobs was successfully requested; the run was queued at the latest status check. No test pass is claimed.
