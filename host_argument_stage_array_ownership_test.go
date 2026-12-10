@@ -334,3 +334,84 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 		t.Fatalf("final native releases = %d, want 8", owner.releases)
 	}
 }
+
+type partialCloneFailureOwner struct {
+	retainCalls int
+	failAt int
+	releaseFailures int
+	releases int
+}
+
+type partialCloneFailureLease struct {
+	owner *partialCloneFailureOwner
+	closed bool
+}
+
+func (owner *partialCloneFailureOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	owner.retainCalls++
+	if owner.failAt > 0 && owner.retainCalls == owner.failAt {
+		return nil, errors.New("injected nested Retain failure")
+	}
+	return &partialCloneFailureLease{owner: owner}, nil
+}
+
+func (lease *partialCloneFailureLease) Close() error {
+	if lease.closed {
+		return nil
+	}
+	if lease.owner.releaseFailures > 0 {
+		lease.owner.releaseFailures--
+		return errors.New("injected rollback Release failure")
+	}
+	lease.closed = true
+	lease.owner.releases++
+	return nil
+}
+
+func TestCloneOwnedObjectReferencesPreservesPartialNestedRollbackCleanup(t *testing.T) {
+	owner := &partialCloneFailureOwner{}
+	source := runtime.UserDefinedValueWithIdentity("NestedRecord", "module.NestedRecord", map[string]runtime.Variant{
+		"AReference": runtime.ObjectValue(owner),
+		"BReference": runtime.ObjectValue(owner),
+	})
+	if owner.retainCalls != 2 {
+		t.Fatalf("source Retain calls = %d, want 2", owner.retainCalls)
+	}
+
+	// The clone acquires AReference, then fails while acquiring BReference.
+	// Its reverse-order rollback also fails once, so the pending lease must
+	// remain reachable through the returned error for an explicit retry.
+	owner.failAt = owner.retainCalls + 2
+	owner.releaseFailures = 1
+	_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+	if cloneErr == nil || !strings.Contains(cloneErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("clone error = %v, want nested Retain failure", cloneErr)
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) {
+		t.Fatalf("clone error %v does not expose PendingObjectReferenceCleanup", cloneErr)
+	}
+	if got, retrying, complete := pending.Status(); got != 1 || retrying || complete {
+		t.Fatalf("pending cleanup status = (%d, %v, %v), want (1, false, false)", got, retrying, complete)
+	}
+	if owner.releases != 0 {
+		t.Fatalf("releases after failed rollback = %d, want 0", owner.releases)
+	}
+
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry partial clone rollback: %v", err)
+	}
+	if got, retrying, complete := pending.Status(); got != 0 || retrying || !complete {
+		t.Fatalf("pending cleanup status after retry = (%d, %v, %v), want (0, false, true)", got, retrying, complete)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("releases after rollback retry = %d, want 1", owner.releases)
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close source nested UDT: %v", err)
+	}
+	if owner.releases != 3 {
+		t.Fatalf("final releases = %d, want 3 (two source leases and one rolled-back clone lease)", owner.releases)
+	}
+}
