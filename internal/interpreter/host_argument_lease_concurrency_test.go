@@ -48,6 +48,7 @@ func TestHostArgumentLeaseReleaseRejectsConcurrentAndReentrantAttempt(t *testing
 		t.Fatalf("acquire lease: %v", err)
 	}
 
+	reference.reenter = release
 	firstResult := make(chan error, 1)
 	go func() { firstResult <- release() }()
 
@@ -57,7 +58,6 @@ func TestHostArgumentLeaseReleaseRejectsConcurrentAndReentrantAttempt(t *testing
 		t.Fatal("first release callback did not start")
 	}
 
-	reference.reenter = release
 	if err := release(); err == nil {
 		t.Fatal("concurrent release unexpectedly succeeded while first release was in progress")
 	}
