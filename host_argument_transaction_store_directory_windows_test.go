@@ -98,3 +98,55 @@ func TestWindowsTransactionStoreCloseOnErrorUsesInjectedCloseAndJoinsErrors(t *t
 		t.Fatalf("error=%v, want injected close failure preserved", got)
 	}
 }
+
+func TestWindowsTransactionStoreCloseOnErrorEdgeCases(t *testing.T) {
+	file, err := os.CreateTemp(t.TempDir(), "close-edge-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+
+	primary := errors.New("primary failure")
+	closeFailure := errors.New("close failure")
+
+	t.Run("nil file does not invoke callback", func(t *testing.T) {
+		called := false
+		got := closeWindowsTransactionStoreFileOnErrorWith(nil, "nil file", primary, func(*os.File) error {
+			called = true
+			return closeFailure
+		})
+		if called {
+			t.Fatal("close callback called for nil file")
+		}
+		if got != primary {
+			t.Fatalf("error=%v, want original primary error", got)
+		}
+	})
+
+	t.Run("nil callback preserves primary and reports misuse", func(t *testing.T) {
+		got := closeWindowsTransactionStoreFileOnErrorWith(file, "nil callback", primary, nil)
+		if !errors.Is(got, primary) {
+			t.Fatalf("error=%v, want primary error preserved", got)
+		}
+		if got == primary {
+			t.Fatal("missing close callback was not reported")
+		}
+	})
+
+	t.Run("successful close returns primary unchanged", func(t *testing.T) {
+		called := false
+		got := closeWindowsTransactionStoreFileOnErrorWith(file, "successful close", primary, func(gotFile *os.File) error {
+			called = true
+			if gotFile != file {
+				t.Fatal("close callback received a different file")
+			}
+			return nil
+		})
+		if !called {
+			t.Fatal("close callback was not called")
+		}
+		if got != primary {
+			t.Fatalf("error=%v, want original primary error unchanged", got)
+		}
+	})
+}
