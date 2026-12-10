@@ -93,3 +93,10 @@ Not yet verified or complete:
 - An audit of every module/static Environment creation path and any distinct interface projection/adapter wrapper.
 - Concurrency and panic injection tests for retain-versus-Close and release callbacks.
 - gofmt, go test, go test -race, and go vet results. Current GitHub Actions attempts still fail before exposing job steps; no passing test result is claimed.
+## Follow-up implementation — 2026-12-10
+
+- Owner identity comparison now uses a typed *EvaluationContext assertion to avoid panics from non-comparable dynamic interface values.
+- Module, module Static, context procedure Static, and Class procedure Static Environments are bound to their owning EvaluationContext at creation, before their first owner-aware clone.
+- Tests now exercise a real two-Context Environment.Declare path, assert that the declaring Class stays alive while foreign-owned, and retry declaring Close after receiver Environment.Close. Additional tests cover Release panic retry and non-comparable owner identity.
+- The interface implementation path inspected in class_runtime.go uses the concrete classInstance for Implements; no separate interface projection wrapper is present in that file.
+- These tests are committed but not yet validated by Go execution. Actions currently exposes no job steps/logs for the relevant failed runs; do not treat this as a pass.
