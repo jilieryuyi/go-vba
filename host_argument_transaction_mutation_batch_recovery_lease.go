@@ -272,8 +272,11 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) cleanupOrph
 		}
 		removed = true
 	}
-	if removed {
-		if err := syncWALSnapshotDirectory(s.root); err != nil {
+	// Always sync after the scan, even when no temp remains. A previous
+	// attempt may have unlinked an orphan and then failed to sync the directory;
+	// retrying must re-establish durability rather than forgetting that failure.
+	{
+		if err := s.syncDirectory(s.root); err != nil {
 			return fmt.Errorf("govba: persist orphan recovery lease temp cleanup: %w", err)
 		}
 	}
@@ -352,7 +355,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	// Once the link succeeds the marker is complete and must not be removed
 	// merely because a later durability operation reports an ambiguous error.
 	_ = os.Remove(tmpPath)
-	if err := syncWALSnapshotDirectory(s.root); err != nil {
+	if err := s.syncDirectory(s.root); err != nil {
 		return nil, fmt.Errorf("govba: persist recovery lease publication: %w", err)
 	}
 	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, gatePath:s.gatePath(request), data:data, token:hex.EncodeToString(token), epoch:epoch, syncDir:s.syncDirectory}
