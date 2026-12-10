@@ -77,7 +77,7 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) DurabilityCapabilities(
 	return HostArgumentTransactionCommitEvidenceDurability{
 		AtomicNoReplacePublication: true,
 		FileContentSync: true,
-		DirectoryEntrySync: syncHostArgumentTransactionReceiptDirectorySupported(),
+		DirectoryEntrySync: hostArgumentTransactionReceiptDirectorySyncSupported(),
 	}
 }
 
