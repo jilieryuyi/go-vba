@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/interpreter"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -562,4 +563,54 @@ func TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup(t *tes
 	}
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil { t.Fatalf("close metadata default: %v", err) }
+}
+
+
+func TestHostCleanupLedgerRejectsMissingQueueTokenAndRecovers(t *testing.T) {
+	lease := &panicOnceObjectReferenceLease{}
+	owner := &panicOnceObjectReferenceOwner{lease: lease}
+	snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("prepare Stage snapshot: %v", err)
+	}
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	adapter.retainPendingStageCleanup(snapshot)
+	if len(adapter.pendingStageCleanupTokens) != 1 {
+		t.Fatalf("Stage cleanup token count = %d, want 1", len(adapter.pendingStageCleanupTokens))
+	}
+	token := adapter.pendingStageCleanupTokens[0]
+
+	// Simulate a bookkeeping defect: the retry payload survives, but its
+	// registry token is accidentally detached. The Host Close barrier must
+	// detect the mismatch rather than silently accepting an untracked lease.
+	adapter.pendingStageCleanupTokens = nil
+	if err := adapter.validateCleanupQueueLedger(); !errors.Is(err, interpreter.ErrCleanupDependencyInvariant) {
+		t.Fatalf("ledger validation error = %v, want cleanup dependency invariant", err)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after ledger mismatch = %d, want 0", tx.closeCalls)
+	}
+
+	// Restoring the exact token repairs bookkeeping without creating a new
+	// obligation or changing the lease's ownership.
+	adapter.pendingStageCleanupTokens = []*interpreter.CleanupDependencyToken{token}
+	if err := adapter.validateCleanupQueueLedger(); err != nil {
+		t.Fatalf("ledger validation after restoring token: %v", err)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("Close after repairing cleanup ledger: %v", err)
+	}
+	if lease.closes != 2 {
+		t.Fatalf("lease Close calls = %d, want 2 (panic then retry)", lease.closes)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry after Close: %v", err)
+	}
+	if pending := adapter.cleanupDependencies.Pending(); pending != 0 {
+		t.Fatalf("pending cleanup tokens = %d, want 0", pending)
+	}
 }
