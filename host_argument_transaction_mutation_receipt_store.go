@@ -349,8 +349,12 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) DurabilityCapabilities
 // the underlying filesystem may still reject it at runtime. A false result
 // means this build uses the portable best-effort no-op fallback, so successful
 // Save calls do not establish power-loss durability for directory entries.
+func hostArgumentTransactionReceiptDirectorySyncSupported() bool {
+	return runtime.GOOS != "windows"
+}
+
 func (s *FileHostArgumentTransactionMutationReceiptStore) DirectorySyncSupported() bool {
-	return s != nil && runtime.GOOS != "windows"
+	return s != nil && s.root != "" && hostArgumentTransactionReceiptDirectorySyncSupported()
 }
 
 func (s *FileHostArgumentTransactionMutationReceiptStore) syncRoot() error {
