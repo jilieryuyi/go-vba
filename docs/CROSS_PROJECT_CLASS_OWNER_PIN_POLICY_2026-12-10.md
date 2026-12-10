@@ -158,3 +158,8 @@ Not yet verified or complete:
 - Commits: `2437679`, `e8c0065`, `c2257ba`, `58c6cc9`, `59b4fcc`, `c74fe3c`, `7f234ba`, `a4e75ee`.
 - Actions run `48442209512` failed with both jobs returning null steps/no logs. The latest test commit had no run returned at inspection. No Go test, race, or vet pass is claimed.
 - Follow-up gate: add end-to-end tests with a real VBA `classInstance` passed through Host ByRef, and verify Host transaction/legacy adapter commit ownership contracts before considering this lifecycle path complete.
+
+### CI recheck — 2026-12-10
+
+- Code/test commit `a4e75ee` run `48442307868` failed; documentation commit `946c517` run `48442452188` also failed. The latter's Go 1.23 and Windows jobs both expose null steps and no logs.
+- No test execution or pass is established. Real Class-instance Host ByRef integration and adapter ownership conformance remain required.
