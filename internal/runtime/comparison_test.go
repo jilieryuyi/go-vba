@@ -169,3 +169,12 @@ func TestCompareValuesTextModeUsesUnicodeSimpleFold(t *testing.T) {
 		})
 	}
 }
+
+
+func TestCompareValuesRejectsUnknownComparisonMode(t *testing.T) {
+	for _, mode := range []CompareMode{CompareMode(2), CompareMode(255)} {
+		if _, err := CompareValues(String("a"), String("A"), CompareEqual, mode); !errors.Is(err, ErrTypeMismatch) {
+			t.Errorf("CompareValues with mode %d error = %v, want ErrTypeMismatch", mode, err)
+		}
+	}
+}
