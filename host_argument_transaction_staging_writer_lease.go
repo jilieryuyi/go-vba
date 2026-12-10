@@ -297,6 +297,12 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 			return fmt.Errorf("govba: staging writer marker belongs to a different or unsupported lease; refusing cleanup")
 		}
 	}
+	// The stale writer marker remains in place while orphan temp files are
+	// enumerated and removed. A new process therefore cannot acquire the
+	// writer lease between recovery cleanup and marker removal.
+	if err := removeOrphanHostArgumentTransactionStagingTempsAtRoot(absolute, rootInfo); err != nil {
+		return fmt.Errorf("govba: recover orphan staging temp files: %w", err)
+	}
 	if err := verifyHostArgumentTransactionStagingRootIdentity(absolute, rootInfo); err != nil {
 		return fmt.Errorf("govba: verify root before stale marker removal: %w", err)
 	}
