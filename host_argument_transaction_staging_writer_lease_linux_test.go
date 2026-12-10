@@ -5,6 +5,7 @@ package govba
 import (
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"syscall"
 )
