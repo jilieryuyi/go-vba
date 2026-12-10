@@ -255,3 +255,51 @@ func TestStaleRecoveryLeaseQuarantineRestoreWhenPathVacant(t *testing.T) {
 	if _, err := os.Stat(quarantine); !errors.Is(err, os.ErrNotExist) { t.Fatalf("quarantine still exists: %v", err) }
 }
 
+func TestFileMutationBatchRecoveryLeaseGateSerializesTransitions(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-gate-serializes")
+	path := store.leasePath(request)
+	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(path)
+	if err != nil { t.Fatal(err) }
+	if _, err := store.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+		t.Fatalf("Acquire while transition gate held=%v; want recovery-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "verified"); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+		t.Fatalf("cleanup while transition gate held=%v; want recovery-owned", err)
+	}
+	if err := releaseGate(); err != nil { t.Fatal(err) }
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatalf("Acquire after gate release: %v", err) }
+	if err := lease.Release(); err != nil { t.Fatal(err) }
+}
+
+func TestFileMutationBatchRecoveryLeaseGateCrashFailsClosedAcrossProcesses(t *testing.T) {
+	if root := os.Getenv("GOVBA_BATCH_RECOVERY_GATE_CRASH_ROOT"); root != "" {
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+		if err != nil { os.Exit(2) }
+		request := newCoordinatorTestRequest(t, "lease-gate-crash")
+		if _, err := acquireFileHostArgumentTransactionRecoveryGate(store.leasePath(request)); err != nil { os.Exit(3) }
+		os.Exit(73) // Deliberately bypass the gate release closure.
+	}
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "lease-gate-crash")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestFileMutationBatchRecoveryLeaseGateCrashFailsClosedAcrossProcesses$")
+	cmd.Env = append(os.Environ(), "GOVBA_BATCH_RECOVERY_GATE_CRASH_ROOT="+root)
+	runErr := cmd.Run()
+	exitErr, ok := runErr.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 73 { t.Fatalf("gate crash helper error=%v; want exit 73", runErr) }
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	if _, err := store.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+		t.Fatalf("Acquire with abandoned gate=%v; want recovery-owned", err)
+	}
+	gatePath := store.leasePath(request) + ".gate"
+	if err := os.Remove(gatePath); err != nil { t.Fatalf("operator-verified gate cleanup: %v", err) }
+	if err := syncWALSnapshotDirectory(root); err != nil { t.Fatal(err) }
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatalf("Acquire after verified gate cleanup: %v", err) }
+	if err := lease.Release(); err != nil { t.Fatal(err) }
+}
+
