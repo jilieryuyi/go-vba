@@ -424,3 +424,11 @@ Every implementation task should have an ID from the development plan. A change 
 
 - [Owner-aware Variant clone implementation](docs/OWNER_AWARE_VARIANT_CLONE_IMPLEMENTATION_2026-12-10.md) | Runtime owner-token primitive, opt-in clone API, and retryable lease tests.
 - [Cross-project Class owner pin policy](docs/CROSS_PROJECT_CLASS_OWNER_PIN_POLICY_2026-12-10.md) | Defines how foreign Environment references pin the declaring Context and the required retryable Close barrier.
+
+
+## 2026-12-10 Host array ownership follow-up
+
+- [StageArray native lease status](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-10_STAGEARRAY_NATIVE_LEASE.md) | Callback-scoped array and metadata-default lease ownership, failure retry, and panic coverage
+- [StageArray native lease plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-10_STAGEARRAY_NATIVE_LEASE.md) | Regression completion and outstanding validation gates
+- [StageArray ownership handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-10_STAGEARRAY_NATIVE_LEASE.md) | Next implementation boundary and CI evidence status
+- [StageArray ownership devlog](docs/DEVLOG_2026-12-10_STAGEARRAY_NATIVE_LEASE_OWNERSHIP.md) | Contract and callback lifecycle details
