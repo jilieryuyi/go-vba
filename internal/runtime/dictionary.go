@@ -284,6 +284,9 @@ func (d *Dictionary) Remove(key Variant) error {
 	}
 	delete(d.values, normalized)
 	d.keys = append(d.keys[:position], d.keys[position+1:]...)
+	// The shortened slice still shares its old backing array. Zero the
+	// vacated key slot so removed Variant payloads are not retained by it.
+	d.keys[len(d.keys)] = Variant{}
 	return nil
 }
 
