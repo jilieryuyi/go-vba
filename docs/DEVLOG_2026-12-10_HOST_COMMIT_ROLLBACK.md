@@ -43,3 +43,14 @@ These remain deterministic test-fixture scenarios. The post-rename test establis
 A review of the expanded fixture found that rollback snapshots must be captured before any mutation, not inside the commit helper after state has already been changed. The fixture now captures state, ownership token, fencing epoch, applied count, and a copy of the idempotency map immediately after acquiring the transaction mutex; the commit helper receives that pre-mutation snapshot. On persistence error it either restores that snapshot (pre-publication failure) or reloads the visible new snapshot (post-rename ambiguity). This correction is included in commit `7af4b3f`.
 
 The workflow for the snapshot-timing correction commit `7af4b3f` ran as `48570260346`; both Go 1.23 (`149236049730`) and Windows native Automation (`149236048960`) failed. Job logs again returned `BlobNotFound`, and step summaries were empty. The failure remains unexplained; no successful test run is available.
+
+
+## Staging and directory-sync failure coverage
+
+Added table-driven pre-publication checks for failures after temp-file write, after temp-file sync, and immediately before rename. Each verifies that the in-memory transaction fields return to their pre-mutation values and that no snapshot is published.
+
+Added `TestAtomicMutationTestStoreReconcilesDirectorySyncError` on non-Windows platforms. It injects an error after the directory sync operation has been invoked, checks that the already-renamed snapshot is reconciled into memory, and verifies an idempotent retry does not duplicate the side effect.
+
+The directory-sync error is injected after the real directory Sync call in this fixture. It exercises the ambiguous-error handling path, but is not a faithful simulation of every filesystem's failure semantics. There is still no injected OS-level Close failure, nor a process-crash/power-loss test.
+
+Implementation commit: `ea9b9d7`.
