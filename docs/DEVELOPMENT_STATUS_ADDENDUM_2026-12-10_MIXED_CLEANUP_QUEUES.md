@@ -183,3 +183,9 @@ New regression:
 - `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites` creates two Stage obligations with a dependency, verifies the ready task is released while the prerequisite remains queued, then verifies the prerequisite becomes eligible and is released on the next pass.
 
 Implementation commits: `07c3a53`, `42d85c4`, `b489c07`.
+
+CI diagnostics for the Host readiness-dispatch changes:
+- Initial scheduler regression commit `b489c07` triggered workflow run `48506016782`.
+- Both Go 1.23 and Windows native Automation jobs reported failure, but the job response again contained `steps: null` and `logs_url: null`; failed jobs were re-run without obtaining diagnostic output.
+- The scheduler test was then corrected to use a non-panicking counting lease, so the test specifically measures dependency readiness rather than one-shot Release panic behavior. This follow-up commit is `4e6958f`; no workflow run was returned for that commit at the time of this note.
+- No local Go test execution was available. These changes must be treated as unverified until a CI run exposes executable test results.
