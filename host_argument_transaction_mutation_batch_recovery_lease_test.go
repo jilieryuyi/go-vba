@@ -1,7 +1,7 @@
 package govba
 
 import (
-	"context"
+	"context"\n\t"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -72,7 +72,19 @@ func TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup(t *testing.T
 	if _, err := store.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
 		t.Fatalf("acquire with stale marker=%v; want recovery-owned", err)
 	}
-	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "test harness confirmed child process exited"); err != nil { t.Fatal(err) }
+	verification := "test harness confirmed child process exited"
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, verification); err != nil { t.Fatal(err) }
+	audits, err := filepath.Glob(filepath.Join(root, "stale-lease-cleanup-*.json"))
+	if err != nil { t.Fatal(err) }
+	if len(audits) != 1 { t.Fatalf("cleanup audit files=%d; want exactly one", len(audits)) }
+	auditData, err := os.ReadFile(audits[0])
+	if err != nil { t.Fatal(err) }
+	var audit hostArgumentTransactionStaleRecoveryLeaseAudit
+	if err := json.Unmarshal(auditData, &audit); err != nil { t.Fatalf("decode cleanup audit: %v", err) }
+	if audit.Domain != request.DomainIdentity || audit.OperationID != string(request.OperationID) ||
+		audit.Fingerprint != request.Fingerprint || audit.Verification != verification || audit.MarkerSHA256 == "" {
+		t.Fatalf("cleanup audit does not bind verified operation and marker: %+v", audit)
+	}
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatalf("acquire after verified cleanup: %v", err) }
 	if err := lease.Release(); err != nil { t.Fatal(err) }
