@@ -106,7 +106,11 @@ type HostArgumentOperationCoordinator interface {
 
 // HostArgumentTransaction stages updates to a declared set of Host locations.
 // Read must provide snapshot isolation plus read-your-writes. Stage must reject
-// locations not included in Begin. A Commit error that does not wrap
+// locations not included in Begin. A location may be staged in exactly one
+// shape per transaction: Stage and HostArgumentArrayTransaction.StageArray
+// cannot both target the same location, regardless of call order. GoVBA's
+// public adapter enforces this rule and rejects the second, conflicting shape.
+// A Commit error that does not wrap
 // ErrHostArgumentCommitOutcomeUnknown is a definitive failure and must leave
 // storage unchanged. If the adapter cannot determine whether publication
 // occurred (for example, a transport interruption after dispatch), it must
