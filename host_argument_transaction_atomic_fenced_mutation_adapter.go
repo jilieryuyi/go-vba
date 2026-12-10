@@ -26,6 +26,10 @@ type HostArgumentTransactionAtomicFencedMutationAdapter interface {
 		string,
 		uint64,
 	) error
+	// AdvanceFencingEpoch durably publishes the lease epoch even when recovery
+	// has no business mutation to apply (for example, all receipts are Applied).
+	// It must serialize with ApplyMutationWithIdempotencyKeyAndFencingEpoch.
+	AdvanceFencingEpoch(context.Context, HostArgumentTransactionOperationRequest, uint64) error
 }
 
 // HostArgumentTransactionAtomicFencedMutationAdapterBridge is both a
@@ -113,6 +117,35 @@ func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutation(
 		return err
 	}
 	return fmt.Errorf("%w: atomic fenced Host adapter requires lease-backed recovery and a fencing epoch", ErrInvalidHostArgumentTransaction)
+}
+
+// AdvanceFencingEpoch publishes the active lease epoch at the Host
+// boundary. The Host implementation must serialize this with mutation apply
+// so requests from a delayed former owner are rejected after this returns.
+func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) AdvanceFencingEpoch(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	epoch uint64,
+) error {
+	if isNilInterface(a.adapter) {
+		return fmt.Errorf("%w: atomic fenced Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
+	}
+	if ctx == nil {
+		return fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := request.Validate(); err != nil {
+		return err
+	}
+	if epoch == 0 {
+		return fmt.Errorf("%w: positive Host mutation fencing epoch is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := a.adapter.AdvanceFencingEpoch(ctx, request, epoch); err != nil {
+		return err
+	}
+	return ctx.Err()
 }
 
 func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutationWithFencingEpoch(
