@@ -105,6 +105,11 @@ type hostArgumentTransactionRecoveryGateOwner struct {
 // automatic expiry or stale-owner reclamation.
 func acquireFileHostArgumentTransactionRecoveryGate(leasePath string) (func() error, error) {
 	gatePath := leasePath + ".gate"
+	retiredGates, err := filepath.Glob(gatePath + ".released-*")
+	if err != nil { return nil, fmt.Errorf("govba: inspect retired recovery gates: %w", err) }
+	if len(retiredGates) != 0 {
+		return nil, fmt.Errorf("%w: incomplete retired recovery gate requires operator inspection: %s", ErrHostArgumentTransactionMutationBatchRecoveryOwned, retiredGates[0])
+	}
 	if err := os.Mkdir(gatePath, 0700); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return nil, fmt.Errorf("%w: recovery transition gate is already held: %s", ErrHostArgumentTransactionMutationBatchRecoveryOwned, gatePath)
