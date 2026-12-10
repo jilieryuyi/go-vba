@@ -553,6 +553,7 @@ func readRecoveryEpochFile(path string) ([]byte, error) {
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest) (uint64, error) {
 	if s == nil || s.root == "" || ctx == nil { return 0, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction) }
+	if err := verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo); err != nil { return 0, err }
 	if err := request.Validate(); err != nil { return 0, err }
 	if err := ctx.Err(); err != nil { return 0, err }
 	data, err := readRecoveryEpochFile(hostArgumentTransactionMutationBatchRecoveryEpochPath(s.root, request))
