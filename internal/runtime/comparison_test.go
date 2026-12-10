@@ -241,3 +241,12 @@ func TestLikeWildcardMatchesLineBreaks(t *testing.T) {
 	matched, _ := got.Bool()
 	if !matched { t.Fatal("asterisk should match line breaks within a VBA string") }
 }
+
+
+func TestLikeInvalidCharacterRangeUsesVBAError93(t *testing.T) {
+	_, err := Like(String("m"), String("[z-a]"), CompareBinary)
+	var runtimeErr *RuntimeError
+	if !errors.As(err, &runtimeErr) || runtimeErr.Number != ErrNumberInvalidPatternString {
+		t.Fatalf("invalid range error = %v, want VBA error 93", err)
+	}
+}
