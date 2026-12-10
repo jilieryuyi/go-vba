@@ -6937,3 +6937,6 @@ Date: 2026-12-11
 - Test import correction commit: c113adc810d824d9ee6697628292df1124998b37.
 - Retry regression test commit: 90275f9b06c04f2a32b4851545e223aff3c2e2d2.
 - Tests have not been executed locally in this session. Do not claim passing until CI or a local Go run confirms it.
+
+- Follow-up hardening commit: dd6a7a9dae82686b30a9c57a1b6b3ced42e6a4b2 moves the receiver cleanup defer ahead of receiver-kind validation, so an evaluated but unsupported receiver (including a composite value containing object references) is also released or queued for retry.
+- Re-ran failed jobs for workflow run 48657110093; both jobs failed again and their log blobs remain unavailable (BlobNotFound). The follow-up hardening commit has not yet been validated by CI.
