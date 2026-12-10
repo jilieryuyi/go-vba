@@ -124,3 +124,17 @@ The retry callback now updates the owning scope on every attempt:
 - A completed callback is idempotent and does not call Host Close again.
 
 Regression coverage asserts successful context-retained cleanup updates the original scope and that repeated retry failures are reflected until a later successful Close. The transaction's Commit/Rollback terminal state remains unchanged.
+
+
+## Rollback failure + Close failure context integration
+
+Commit `3d91c75` adds `TestRollbackAndCloseFailuresAreRetainedByEvaluationContext`.
+
+The regression drives one transaction through all three relevant error layers:
+- Procedure execution has a primary failure.
+- Rollback fails and preserves adapter-private staging; the transaction remains in the explicit rollback-failed terminal state.
+- The initial resource Close also fails, so only that Close obligation is transferred to `EvaluationContext`.
+
+The Context Close retry must release the transaction handle without repeating Commit or Rollback, without erasing the unresolved private staging state, and without changing the Rollback failure outcome. It also checks that the transaction cleanup dependency token is completed and that the retained callback is idempotent after success.
+
+Concurrency review: `EvaluationContext.Close` uses `closeActive.CompareAndSwap(false, true)` to reject overlapping or reentrant teardown passes with `ErrEvaluationContextCloseReentrant`. The retained transaction callback therefore runs in a serialized Context teardown pass. The callback and Scope lifecycle remain subject to the existing EvaluationContext contract that callers serialize lifecycle operations; no unsupported claim of arbitrary concurrent callback safety is made.
