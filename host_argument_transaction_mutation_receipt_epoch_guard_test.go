@@ -58,7 +58,7 @@ func TestEpochGuardedReceiptStoreRejectsStaleHighWaterBeforeSave(t *testing.T) {
 	receipt.RecoveryFencingEpoch = 4
 
 	underlying := &mutationReceiptTestStore{}
-	validator := &mutationReceiptTestLeaseValidator{}
+	validator := &mutationReceiptTestLeaseValidator{highWater: 5}
 	guarded := hostArgumentTransactionEpochGuardedReceiptStore{
 		store: underlying,
 		highWater: mutationReceiptTestEpochHighWater(5),
