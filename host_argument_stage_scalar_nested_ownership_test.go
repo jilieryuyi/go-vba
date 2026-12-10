@@ -175,3 +175,99 @@ func TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRoll
 			owner.retainCalls, owner.releases)
 	}
 }
+
+
+// retainingScalarStageTransaction models a Host adapter that keeps staged
+// object-bearing values after Stage returns. It must acquire its own native
+// references rather than retaining the callback-scoped snapshot.
+type retainingScalarStageTransaction struct {
+	*bridgeTestTransaction
+	owner    *retryScalarStageNativeOwner
+	retained runtime.Variant
+	stageErr error
+	closeCalls int
+	rollbackCalls int
+}
+
+func (tx *retainingScalarStageTransaction) Stage(_ context.Context, _ HostArgumentLocation, value Value) error {
+	owned, err := runtime.CloneOwnedObjectReferences(value.inner)
+	if err != nil {
+		return err
+	}
+	tx.retained = owned
+	return tx.stageErr
+}
+
+func (tx *retainingScalarStageTransaction) Rollback(context.Context) error {
+	tx.rollbackCalls++
+	if tx.retained.Kind() == runtime.VariantEmpty {
+		return nil
+	}
+	err := runtime.CloseOwnedObjectReferences(tx.retained)
+	tx.retained = runtime.Variant{}
+	return err
+}
+
+func (tx *retainingScalarStageTransaction) Close() error {
+	tx.closeCalls++
+	if tx.retained.Kind() == runtime.VariantEmpty {
+		return nil
+	}
+	err := runtime.CloseOwnedObjectReferences(tx.retained)
+	tx.retained = runtime.Variant{}
+	return err
+}
+
+func TestPublicHostTransactionScalarStageHostRetentionOutlivesCallbackSnapshot(t *testing.T) {
+	owner := &retryScalarStageNativeOwner{}
+	source := makeNestedOwnedUDT(owner)
+	baselineRetains, baselineReleases := owner.retains, owner.releases
+	tx := &retainingScalarStageTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		owner: owner,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	location := runtime.HostArgumentTransactionLocation{
+		Identity: "sheet1!A1",
+		Handle: &struct{}{},
+	}
+
+	if err := adapter.Stage(context.Background(), location, source); err != nil {
+		t.Fatalf("Stage: %v", err)
+	}
+	// Two leases belong to the callback-scoped GoVBA snapshot and two belong
+	// to the Host transaction's independently retained staging copy.
+	if got := owner.retains-baselineRetains; got != 4 {
+		t.Fatalf("native Retain delta after Stage = %d, want 4", got)
+	}
+	if got := owner.releases-baselineReleases; got != 2 {
+		t.Fatalf("native Release delta after Stage = %d, want callback snapshot's 2", got)
+	}
+	if len(adapter.pendingStageCleanup) != 0 || len(adapter.pendingCloneCleanup) != 0 {
+		t.Fatalf("unexpected adapter cleanup queues: stage=%d clone=%d",
+			len(adapter.pendingStageCleanup), len(adapter.pendingCloneCleanup))
+	}
+
+	if err := adapter.Rollback(context.Background()); err != nil {
+		t.Fatalf("Rollback: %v", err)
+	}
+	if tx.rollbackCalls != 1 {
+		t.Fatalf("Host Rollback calls = %d, want 1", tx.rollbackCalls)
+	}
+	if got := owner.releases-baselineReleases; got != 4 {
+		t.Fatalf("native Release delta after Rollback = %d, want 4", got)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("adapter Close: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close caller-owned source: %v", err)
+	}
+	if owner.releases != owner.retains {
+		t.Fatalf("final native Retain/Release counts = %d/%d, want balanced",
+			owner.retains, owner.releases)
+	}
+}
