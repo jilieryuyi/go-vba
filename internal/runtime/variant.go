@@ -1789,7 +1789,13 @@ func (v Variant) Equal(other Variant) (bool, error) {
 	case DateKind:
 		return v.date.Equal(other.date), nil
 	case StringKind:
-		return v.text == other.text, nil
+		left, leftErr := v.TextUTF16()
+		if leftErr != nil { return false, leftErr }
+		right, rightErr := other.TextUTF16()
+		if rightErr != nil { return false, rightErr }
+		if len(left) != len(right) { return false, nil }
+		for i := range left { if left[i] != right[i] { return false, nil } }
+		return true, nil
 	default:
 		return false, ErrNotComparable
 	}
