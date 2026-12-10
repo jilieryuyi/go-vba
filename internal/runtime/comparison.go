@@ -1,8 +1,6 @@
 package runtime
 
-import (
-	"math/big"
-)
+import "math/big"
 
 // ComparisonOperator identifies a VBA relational operator.
 type ComparisonOperator uint8
