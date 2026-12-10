@@ -1,3 +1,22 @@
+# Pending cleanup panic(nil) recovery
+
+Date: 2026-12-11
+
+A runtime audit found that `PendingObjectReferenceCleanup.Retry` detected panics using `recover() != nil`. That is not sufficient under `GODEBUG=panicnil=1`: `panic(nil)` can produce a nil recovery value and strand the cleanup handle in its retrying state.
+
+- `internal/runtime/variant.go` — use explicit completion state so every panic restores the detached cleanup batch and retry reservation.
+- `internal/runtime/pending_object_reference_cleanup_panic_test.go` — add a `panic(nil)` regression and verify a later retry completes.
+- `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_OWNER_PENDING_ROLLBACK_REGISTRATION.md` — detailed rationale and commits.
+
+Commits:
+- `2ce8e2895efa622cab77bc525587609f8d1b27a5` — fix cleanup retry panic recovery.
+- `89bbbcf424ccb079af99918c311346bedcfb5e9f` — add regression.
+- `a0c4db0ceac3280b8f540dad4dd847dcf4bd1468` — update addendum.
+
+Validation: not run locally; Actions logs remain unavailable.
+
+---
+
 # Owner pending rollback registration boundary
 
 Date: 2026-12-11
