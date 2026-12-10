@@ -517,3 +517,68 @@ func TestCloneOwnedObjectReferencesPartialAutomationCloneClosePanicRemainsRetrya
 		t.Fatalf("partial clone Close calls after Retry = %d, want 2", clone.closeCalls)
 	}
 }
+
+
+type panicNilRetryCleanupLease struct {
+	calls int
+}
+
+func (lease *panicNilRetryCleanupLease) Close() error {
+	lease.calls++
+	switch lease.calls {
+	case 1:
+		return errors.New("initial rollback release failure")
+	case 2:
+		panic(nil)
+	default:
+		return nil
+	}
+}
+
+type panicNilRetryCleanupOwner struct {
+	lease *panicNilRetryCleanupLease
+}
+
+func (owner *panicNilRetryCleanupOwner) RetainObjectReference() (ObjectReferenceLease, error) {
+	return owner.lease, errors.New("injected retain failure")
+}
+
+func TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil(t *testing.T) {
+	lease := &panicNilRetryCleanupLease{}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&panicNilRetryCleanupOwner{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("CloneOwnedObjectReferences error = %v, want pending cleanup", cloneErr)
+	}
+
+	didPanic := false
+	func() {
+		completed := false
+		defer func() {
+			if !completed {
+				didPanic = true
+				_ = recover()
+			}
+		}()
+		_ = pending.Retry()
+		completed = true
+	}()
+	if !didPanic {
+		t.Fatal("Retry did not propagate panic(nil)")
+	}
+	if count, retrying, complete := pending.Status(); count != 1 || retrying || complete {
+		t.Fatalf("Status after panic(nil) = (%d,%t,%t), want (1,false,false)", count, retrying, complete)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("Retry after panic(nil): %v", err)
+	}
+	if lease.calls != 3 {
+		t.Fatalf("Release calls = %d, want 3 (initial failure, panic(nil), successful retry)", lease.calls)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("completed Status = (%d,%t,%t), want (0,false,true)", count, retrying, complete)
+	}
+}
