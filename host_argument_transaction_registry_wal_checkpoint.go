@@ -175,7 +175,7 @@ func (w *HostArgumentTransactionRegistryWAL) loadWALSnapshot() error {
 	w.snapshotV2Payload = hostArgumentTransactionRegistryWALSnapshotV2Payload{}
 	w.historyAvailable = true
 
-	data, err := os.ReadFile(w.path + ".snapshot")
+	data, err := readHostArgumentTransactionWALSnapshot(w.directory, w.path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
