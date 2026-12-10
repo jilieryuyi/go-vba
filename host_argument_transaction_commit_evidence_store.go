@@ -87,6 +87,13 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) path(request HostArgume
 	if s == nil || s.root == "" || epoch == 0 {
 		return "", fmt.Errorf("%w: evidence store and positive epoch are required", ErrInvalidHostArgumentTransaction)
 	}
+	info, err := os.Stat(s.root)
+	if err != nil {
+		return "", fmt.Errorf("govba: inspect commit evidence directory %q: %w", s.root, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("govba: commit evidence path %q is not a directory", s.root)
+	}
 	if err := request.Validate(); err != nil {
 		return "", err
 	}
