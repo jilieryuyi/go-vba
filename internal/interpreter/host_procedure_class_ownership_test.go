@@ -490,3 +490,84 @@ func TestInvokePublicProcedureWithHostTransactionCommitsClassOwnership(t *testin
 		t.Fatal("transactionally committed Class was not disposed after Host storage release")
 	}
 }
+
+
+func TestInvokePublicProcedureWithHostTransactionRollsBackClassReplacement(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"RollbackClassBefore", "RollbackClassAfter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	module := &ast.Module{
+		Name: "HostClassTransactionRollback",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "ReplaceThenFail",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set item = New RollbackClassAfter\nNoSuchProcedure"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register rollback module: %v", err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("New RollbackClassBefore"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:C3")
+	if err != nil {
+		t.Fatalf("initialize rollback Host storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release initial caller reference: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{storage: storage}
+	reference := &classHostTransactionalReference{
+		storage: storage,
+		coordinator: coordinator,
+		location: runtime.HostArgumentTransactionLocation{Identity: "sheet1:C3", Handle: "opaque:C3"},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(
+		"HostClassTransactionRollback",
+		"ReplaceThenFail",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err == nil {
+		t.Fatal("invocation unexpectedly succeeded after unknown procedure call")
+	}
+	object, readErr := storage.value.Object()
+	if readErr != nil {
+		t.Fatalf("read Host value after rollback: %v", readErr)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok || instance.className() != "RollbackClassBefore" {
+		t.Fatalf("Host value after rollback = %T (%v), want original RollbackClassBefore", object, ok)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if closed, outstanding := storage.owner.Status(); closed || outstanding != 1 {
+		t.Fatalf("persistent Host owner after rollback = closed:%t outstanding:%d, want false/1", closed, outstanding)
+	}
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Context.Close succeeded while original Host storage still retained its Class")
+	}
+	if instance.disposed {
+		t.Fatal("original Host Class was disposed during rollback")
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release original Host Class after rollback: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close Context after rollback storage release: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("original Host Class was not disposed after storage release")
+	}
+}
