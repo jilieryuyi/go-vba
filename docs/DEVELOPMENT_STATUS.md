@@ -20716,3 +20716,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Confirms dependency blocking, panic recovery, retry-owner restoration, eventual exactly-once Release, queue drain, and zero remaining registry obligations.
 - Test commits: `8236748`, `7e23ed9`.
 - Validation remains pending: no local Go execution; Actions jobs fail before runner allocation.
+
+## 2026-12-10 — Retryable Host cleanup-token completion
+
+- Fixed Clone Rollback, Stage snapshot, and dependent Stage snapshot retry helpers: if a Release callback adds a dependent obligation after `CanComplete`, a blocked `Complete` now restores queue ownership and retains the payload instead of orphaning the token.
+- Added re-entrant dependency regressions for Clone Rollback and both Stage cleanup queues. The tests verify later convergence and exactly-once native Release.
+- Commits: `80f5952` (implementation), `38adcc2` and `43c145e` (tests).
+- Validation is pending: Actions run `48550764133` had empty job steps and no assigned runner; no local Go test execution is available in this session.
