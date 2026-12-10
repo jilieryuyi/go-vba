@@ -110,3 +110,8 @@ Not yet verified or complete:
 - Added deterministic admission-race coverage: Retain holds the Class reference mutex after entering the declaring Context operation gate; concurrent Context.Close must refuse teardown, after which Retain completes and its foreign pin is released before Close retry.
 - The test also verifies new Retain calls are rejected after Context teardown.
 - CI run 48437931172 returned both Go 1.23 jobs as failures with null steps/no logs. Test execution is unverified.
+## Concurrent retain/release stress test — 2026-12-10
+
+- Added a 64-goroutine test that concurrently retains one Class instance under distinct foreign owner tokens, checks the exact registry counts, releases every lease concurrently, and confirms all foreign pins are cleared before Context.Close.
+- Commits: `dcd7738` plus import-order cleanup `fa3a011`.
+- No Actions run was returned for the latest commit; execution and race validation remain outstanding.
