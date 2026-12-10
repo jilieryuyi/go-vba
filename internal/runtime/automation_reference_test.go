@@ -564,3 +564,45 @@ func TestAutomationByRefBSTRSnapshotsAndWritebackOwnUTF16Storage(t *testing.T) {
 		t.Fatalf("written UTF-16=%#v want %#v", units, replacementUnits)
 	}
 }
+
+
+func TestAutomationByRefTransactionStagesIndependentBSTRStorage(t *testing.T) {
+	cell, err := NewAutomationReferenceCell("bstr/transaction", AutomationValue{
+		VARTYPE: AutomationVTBSTR,
+		Value: AutomationBSTR{Units: []uint16{'O', 'L', 'D'}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := BeginAutomationReferenceTransaction(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stagedUnits := []uint16{'N', 0xD800, 0, 'W'}
+	staged := AutomationValue{
+		VARTYPE: AutomationVTBSTR,
+		Value: AutomationBSTR{Units: append([]uint16(nil), stagedUnits...)},
+	}
+	if err := tx.Stage(cell, staged); err != nil {
+		t.Fatal(err)
+	}
+	staged.Value.(AutomationBSTR).Units[0] = 'X'
+
+	readStaged, err := tx.Read(cell)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if units := readStaged.Value.(AutomationBSTR).Units; !reflect.DeepEqual(units, stagedUnits) {
+		t.Fatalf("staged UTF-16=%#v want %#v", units, stagedUnits)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	committed, _, err := cell.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if units := committed.Value.(AutomationBSTR).Units; !reflect.DeepEqual(units, stagedUnits) {
+		t.Fatalf("committed UTF-16=%#v want %#v", units, stagedUnits)
+	}
+}
