@@ -62,3 +62,78 @@ func TestContextCloseCallbackReentryDoesNotStealRetryOwnership(t *testing.T) {
 		t.Fatalf("pending cleanup tokens after retry = %d, want 0", pending)
 	}
 }
+
+
+func TestContextCloseReentrantQueueHandoffRetainsNewObligation(t *testing.T) {
+	tests := []struct {
+		name string
+		enqueue func(*EvaluationContext, func() error)
+		pendingCount func(*EvaluationContext) int
+	}{
+		{
+			name: "enumerator",
+			enqueue: func(ctx *EvaluationContext, cleanup func() error) {
+				ctx.retainPendingEnumeratorCleanup(cleanup)
+			},
+			pendingCount: func(ctx *EvaluationContext) int { return len(ctx.pendingEnumeratorCleanup) },
+		},
+		{
+			name: "Host lease",
+			enqueue: func(ctx *EvaluationContext, cleanup func() error) {
+				ctx.retainPendingHostLeaseCleanup(cleanup)
+			},
+			pendingCount: func(ctx *EvaluationContext) int { return len(ctx.pendingHostLeaseCleanup) },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			calls := 0
+			var nestedCloseErr error
+			var cleanup func() error
+			cleanup = func() error {
+				calls++
+				if calls == 1 {
+					nestedCloseErr = ctx.Close()
+					// Model a callback that hands a fresh retry obligation back
+					// to the same lifecycle owner while the current batch is
+					// detached and executing.
+					tt.enqueue(ctx, cleanup)
+				}
+				return nil
+			}
+			tt.enqueue(ctx, cleanup)
+
+			firstErr := ctx.Close()
+			if !errors.Is(nestedCloseErr, ErrEvaluationContextCloseReentrant) {
+				t.Fatalf("nested Close error = %v, want ErrEvaluationContextCloseReentrant", nestedCloseErr)
+			}
+			if !errors.Is(firstErr, ErrHostCleanupPending) {
+				t.Fatalf("first Close error = %v, want ErrHostCleanupPending", firstErr)
+			}
+			if calls != 1 || tt.pendingCount(ctx) != 1 {
+				t.Fatalf("after first Close: callback calls=%d pending entries=%d, want 1/1", calls, tt.pendingCount(ctx))
+			}
+			if ctx.closed || !ctx.closing {
+				t.Fatalf("context after first Close: closed=%v closing=%v, want false/true", ctx.closed, ctx.closing)
+			}
+			if err := ctx.ValidateCleanup(); err != nil {
+				t.Fatalf("cleanup ledger after reentrant queue handoff: %v", err)
+			}
+
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("retry Close: %v", err)
+			}
+			if calls != 2 || tt.pendingCount(ctx) != 0 {
+				t.Fatalf("after retry: callback calls=%d pending entries=%d, want 2/0", calls, tt.pendingCount(ctx))
+			}
+			if !ctx.closed || ctx.closing {
+				t.Fatalf("final context state: closed=%v closing=%v, want true/false", ctx.closed, ctx.closing)
+			}
+			if err := ctx.ValidateCleanup(); err != nil {
+				t.Fatalf("final cleanup ledger: %v", err)
+			}
+		})
+	}
+}
