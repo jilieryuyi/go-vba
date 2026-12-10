@@ -1319,43 +1319,73 @@ func TestVBAReplacePreservesUTF16CodeUnits(t *testing.T) {
 func TestVBASplitJoinPreserveExactUTF16Payload(t *testing.T) {
 	source := runtime.StringFromUTF16([]uint16{'A', 0xD83D, 0xDE00, ',', 0xD800, 'B'})
 	parts, err := builtinSplit([]runtime.Variant{source, runtime.String(",")})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	values, err := parts.Elements()
-	if err != nil { t.Fatal(err) }
-	if len(values) != 2 { t.Fatalf("Split produced %d elements, want 2", len(values)) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(values) != 2 {
+		t.Fatalf("Split produced %d elements, want 2", len(values))
+	}
 	first, err := values[0].TextUTF16()
-	if err != nil { t.Fatal(err) }
-	if !reflect.DeepEqual(first, []uint16{'A', 0xD83D, 0xDE00}) { t.Fatalf("first split part=%#v", first) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first, []uint16{'A', 0xD83D, 0xDE00}) {
+		t.Fatalf("first split part=%#v", first)
+	}
 	second, err := values[1].TextUTF16()
-	if err != nil { t.Fatal(err) }
-	if !reflect.DeepEqual(second, []uint16{0xD800, 'B'}) { t.Fatalf("second split part=%#v", second) }
-
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(second, []uint16{0xD800, 'B'}) {
+		t.Fatalf("second split part=%#v", second)
+	}
 	joined, err := builtinJoin([]runtime.Variant{parts, runtime.String("|")})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	joinedUnits, err := joined.TextUTF16()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := []uint16{'A', 0xD83D, 0xDE00, '|', 0xD800, 'B'}
-	if !reflect.DeepEqual(joinedUnits, want) { t.Fatalf("Join units=%#v want %#v", joinedUnits, want) }
+	if !reflect.DeepEqual(joinedUnits, want) {
+		t.Fatalf("Join units=%#v want %#v", joinedUnits, want)
+	}
 }
 
 func TestVBAStringFunctionPreservesNumericSurrogateUnit(t *testing.T) {
 	got, err := builtinStringRepeat([]runtime.Variant{runtime.Long(3), runtime.Long(0xD800)})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	units, err := got.TextUTF16()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := []uint16{0xD800, 0xD800, 0xD800}
-	if !reflect.DeepEqual(units, want) { t.Fatalf("String units=%#v want %#v", units, want) }
+	if !reflect.DeepEqual(units, want) {
+		t.Fatalf("String units=%#v want %#v", units, want)
+	}
 }
-
 
 func TestVBATrimPreservesIsolatedSurrogates(t *testing.T) {
 	source := runtime.StringFromUTF16([]uint16{' ', '\t', 0xD800, 'X', 0xDC00, '\n'})
 	got, err := builtinTrim(0)([]runtime.Variant{source})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	units, err := got.TextUTF16()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := []uint16{0xD800, 'X', 0xDC00}
-	if !reflect.DeepEqual(units, want) { t.Fatalf("Trim units=%#v want %#v", units, want) }
+	if !reflect.DeepEqual(units, want) {
+		t.Fatalf("Trim units=%#v want %#v", units, want)
+	}
 }
 
 func TestVBAFilterPreservesOriginalStringPayload(t *testing.T) {
@@ -1364,21 +1394,31 @@ func TestVBAFilterPreservesOriginalStringPayload(t *testing.T) {
 		runtime.StringFromUTF16([]uint16{'C', 0xDC00, 'D'}),
 	})
 	filtered, err := builtinFilter([]runtime.Variant{source, runtime.String("B")}, semantic.CompareBinary)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	values, err := filtered.Elements()
-	if err != nil { t.Fatal(err) }
-	if len(values) != 1 { t.Fatalf("Filter returned %d values, want 1", len(values)) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(values) != 1 {
+		t.Fatalf("Filter returned %d values, want 1", len(values))
+	}
 	units, err := values[0].TextUTF16()
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := []uint16{'A', 0xD800, 'B'}
-	if !reflect.DeepEqual(units, want) { t.Fatalf("Filter payload=%#v want %#v", units, want) }
+	if !reflect.DeepEqual(units, want) {
+		t.Fatalf("Filter payload=%#v want %#v", units, want)
+	}
 }
 
 func TestVBACaseFunctionsPreserveUnpairedSurrogates(t *testing.T) {
 	source := runtime.StringFromUTF16([]uint16{'a', 0xD800, 'Z', 0xDC00})
 	for _, tc := range []struct {
 		name string
-		fn BuiltinFunction
+		fn   BuiltinFunction
 		want []uint16
 	}{
 		{name: "LCase", fn: builtinCase(false), want: []uint16{'a', 0xD800, 'z', 0xDC00}},
@@ -1386,10 +1426,16 @@ func TestVBACaseFunctionsPreserveUnpairedSurrogates(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := tc.fn([]runtime.Variant{source})
-			if err != nil { t.Fatal(err) }
+			if err != nil {
+				t.Fatal(err)
+			}
 			units, err := got.TextUTF16()
-			if err != nil { t.Fatal(err) }
-			if !reflect.DeepEqual(units, tc.want) { t.Fatalf("units=%#v want %#v", units, tc.want) }
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(units, tc.want) {
+				t.Fatalf("units=%#v want %#v", units, tc.want)
+			}
 		})
 	}
 }
@@ -1398,39 +1444,62 @@ func TestVBAStrCompUsesUTF16BinaryOrdering(t *testing.T) {
 	left := runtime.StringFromUTF16([]uint16{0xD800})
 	right := runtime.StringFromUTF16([]uint16{0xD801})
 	got, err := builtinStrComp([]runtime.Variant{left, right, runtime.Long(0)}, semantic.CompareBinary)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	value, err := got.Int64()
-	if err != nil { t.Fatal(err) }
-	if value >= 0 { t.Fatalf("StrComp result=%d, want negative ordering", value) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value >= 0 {
+		t.Fatalf("StrComp result=%d, want negative ordering", value)
+	}
 }
 
 func TestVBAStrCompTextModeCaseFoldPreservesSurrogates(t *testing.T) {
 	left := runtime.StringFromUTF16([]uint16{'A', 0xD800})
 	right := runtime.StringFromUTF16([]uint16{'a', 0xD800})
 	got, err := builtinStrComp([]runtime.Variant{left, right, runtime.Long(1)}, semantic.CompareBinary)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	value, err := got.Int64()
-	if err != nil { t.Fatal(err) }
-	if value != 0 { t.Fatalf("text StrComp result=%d, want 0", value) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != 0 {
+		t.Fatalf("text StrComp result=%d, want 0", value)
+	}
 }
-
 
 func TestVBAUTF16TextSearchDoesNotMergeDifferentLoneSurrogates(t *testing.T) {
 	haystack := runtime.StringFromUTF16([]uint16{'x', 0xD800, 'y'})
 	needle := runtime.StringFromUTF16([]uint16{0xD801})
 	got, err := builtinInStr([]runtime.Variant{runtime.Long(1), haystack, needle, runtime.Long(1)}, semantic.CompareBinary)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	position, err := got.Int64()
-	if err != nil { t.Fatal(err) }
-	if position != 0 { t.Fatalf("InStr text comparison returned %d, want 0", position) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if position != 0 {
+		t.Fatalf("InStr text comparison returned %d, want 0", position)
+	}
 }
 
 func TestVBAStrCompTextModeUsesUnicodeSimpleFold(t *testing.T) {
 	left := runtime.String("Σ")
 	right := runtime.String("ς")
 	got, err := builtinStrComp([]runtime.Variant{left, right, runtime.Long(1)}, semantic.CompareBinary)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	value, err := got.Int64()
-	if err != nil { t.Fatal(err) }
-	if value != 0 { t.Fatalf("StrComp(Σ, ς, vbTextCompare)=%d, want 0", value) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value != 0 {
+		t.Fatalf("StrComp(Σ, ς, vbTextCompare)=%d, want 0", value)
+	}
 }
