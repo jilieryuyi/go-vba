@@ -935,6 +935,9 @@ func (c *EvaluationContext) Close() error {
 	pendingEnumerators := c.pendingEnumeratorCleanup
 	c.pendingEnumeratorCleanup = nil
 	remainingEnumerators, cleanupErr := drainContextCleanupBatch(pendingEnumerators, func(entry trackedCleanupObligation) error {
+		// Another owner may have completed this shared obligation after it was
+		// queued. Drop the stale entry without invoking its release callback again.
+		if entry.token != nil && entry.token.IsCompleted() { return nil }
 		if entry.token != nil && !entry.token.CanComplete() {
 			return fmt.Errorf("%w: For Each enumerator token %d still has dependent cleanup obligations", ErrCleanupDependencyBlocked, entry.token.ID())
 		}
@@ -969,6 +972,9 @@ func (c *EvaluationContext) Close() error {
 	pendingHostLeases := c.pendingHostLeaseCleanup
 	c.pendingHostLeaseCleanup = nil
 	remainingHostLeases, cleanupErr := drainContextCleanupBatch(pendingHostLeases, func(entry trackedCleanupObligation) error {
+		// A completed token means the lease was released by another owner;
+		// the context queue must not issue a second Release.
+		if entry.token != nil && entry.token.IsCompleted() { return nil }
 		if entry.token != nil && !entry.token.CanComplete() {
 			return fmt.Errorf("%w: Host ByRef lease token %d still has dependent cleanup obligations", ErrCleanupDependencyBlocked, entry.token.ID())
 		}
@@ -999,6 +1005,9 @@ func (c *EvaluationContext) Close() error {
 	pendingTransactions := c.pendingTransactionCleanup
 	c.pendingTransactionCleanup = nil
 	remainingTransactions, cleanupErr := drainContextCleanupBatch(pendingTransactions, func(entry trackedCleanupObligation) error {
+		// Rejected-Begin cleanup may have been completed by the adapter before
+		// the original error path reaches Context.Close.
+		if entry.token != nil && entry.token.IsCompleted() { return nil }
 		if err := requireCleanupTokenReady(entry.token, "Host transaction"); err != nil {
 			return err
 		}
