@@ -95,3 +95,19 @@ idempotency in the lookup-to-publish crash window.
 Tests cover found (no duplicate publish), not-found (publish once), and
 inconsistent lookup output (reject without publishing). CI status remains
 unverified until logs are available.
+
+
+## Typed Host publication receipt (2026-12-10)
+
+Added a versioned durable receipt contract binding the Host commit to
+DomainIdentity, OperationID, request fingerprint, SHA-256 of the exact staged
+payload, committed state, and stable ResultToken. The constructor produces
+the canonical receipt; validation recomputes the staged payload digest and
+rejects identity or payload mismatches.
+
+Added the strongly typed recovery entry point
+`RecoverStagedHostArgumentTransactionCommitWithLeaseAndReceipt`. It accepts
+an existing Host commit only when the receipt matches the exact payload.
+Tests cover successful receipt reconciliation, payload tampering, and
+operation identity mismatch. The older tuple lookup remains available for
+compatibility; the typed receipt API is preferred for new Host adapters.
