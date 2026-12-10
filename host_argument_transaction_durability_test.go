@@ -65,3 +65,44 @@ func TestRegistryWALDurabilityCapabilities(t *testing.T) {
 		t.Fatalf("unopened WAL capabilities=%+v; want zero", got)
 	}
 }
+
+
+func TestInspectHostArgumentTransactionDurabilityWithImmutableStores(t *testing.T) {
+	root := t.TempDir()
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidenceStore, err := OpenFileHostArgumentTransactionCommitEvidenceStore(filepath.Join(root, "evidence"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := InspectHostArgumentTransactionDurabilityWithStores(nil, nil, nil, manifestStore, evidenceStore)
+	if !got.ManifestConfigured || !got.CommitEvidenceConfigured {
+		t.Fatalf("immutable store configured flags: manifest=%v evidence=%v", got.ManifestConfigured, got.CommitEvidenceConfigured)
+	}
+	if !got.Manifest.AtomicNoReplacePublication || !got.Manifest.FileContentSync {
+		t.Fatalf("manifest capabilities incomplete: %+v", got.Manifest)
+	}
+	if !got.CommitEvidence.AtomicNoReplacePublication || !got.CommitEvidence.FileContentSync {
+		t.Fatalf("commit evidence capabilities incomplete: %+v", got.CommitEvidence)
+	}
+	if got.Manifest.DirectoryEntrySync != hostArgumentTransactionReceiptDirectorySyncSupported() {
+		t.Fatalf("manifest directory sync=%v", got.Manifest.DirectoryEntrySync)
+	}
+	if got.CommitEvidence.DirectoryEntrySync != hostArgumentTransactionReceiptDirectorySyncSupported() {
+		t.Fatalf("commit evidence directory sync=%v", got.CommitEvidence.DirectoryEntrySync)
+	}
+
+	empty := InspectHostArgumentTransactionDurabilityWithStores(nil, nil, nil, nil, nil)
+	if empty.ManifestConfigured || empty.CommitEvidenceConfigured {
+		t.Fatalf("nil immutable stores marked configured: %+v", empty)
+	}
+	if empty.Manifest != (HostArgumentTransactionMutationBatchManifestDurability{}) {
+		t.Fatalf("nil manifest capabilities=%+v", empty.Manifest)
+	}
+	if empty.CommitEvidence != (HostArgumentTransactionCommitEvidenceDurability{}) {
+		t.Fatalf("nil evidence capabilities=%+v", empty.CommitEvidence)
+	}
+}
