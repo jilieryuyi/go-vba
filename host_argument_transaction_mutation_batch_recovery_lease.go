@@ -428,7 +428,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	// Explicit external verification remains the authority for removal, but
 	// it never overrides structural or operation-identity validation.
 	if err := os.Remove(path); err != nil { return fmt.Errorf("govba: remove verified stale recovery lease: %w", err) }
-	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil { return fmt.Errorf("govba: persist stale recovery lease removal: %w", err) }
+	if err := store.syncDirectory(filepath.Dir(path)); err != nil { return fmt.Errorf("govba: persist stale recovery lease removal: %w", err) }
 	return nil
 }
 
