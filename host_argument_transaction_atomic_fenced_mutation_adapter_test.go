@@ -81,6 +81,12 @@ func TestAtomicFencedMutationBridgePassesStableIdempotencyKeyAndEpoch(t *testing
 	if fixture.gotEpoch != 17 || fixture.applyCalls != 1 {
 		t.Fatalf("Host apply epoch=%d calls=%d; want epoch 17 and one call", fixture.gotEpoch, fixture.applyCalls)
 	}
+	if err := bridge.AdvanceFencingEpoch(context.Background(), request, 18); err != nil {
+		t.Fatalf("advance Host fencing epoch: %v", err)
+	}
+	if fixture.advanceEpoch != 18 {
+		t.Fatalf("Host fencing advance epoch=%d, want 18", fixture.advanceEpoch)
+	}
 	if fixture.gotRequest.OperationID != request.OperationID ||
 		fixture.gotRequest.Fingerprint != request.Fingerprint ||
 		fixture.gotMutation.Sequence != mutation.Sequence {
