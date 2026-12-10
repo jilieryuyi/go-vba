@@ -81,27 +81,27 @@ const (
 // Unknown means the adapter cannot prove a terminal outcome; callers must not
 // infer that the operation did not commit.
 type HostArgumentTransactionResolution struct {
-	State       HostArgumentTransactionResolutionState
-	OperationID HostArgumentTransactionOperationID
-	Fingerprint string
-	ResultToken string
+	State                        HostArgumentTransactionResolutionState
+	OperationID                  HostArgumentTransactionOperationID
+	Fingerprint                  string
+	ResultToken                  string
 	// CommitDecisionRecorded is monotonic. Once true, an operation can never
 	// be resolved as Aborted, even if its current state becomes Unknown.
-	CommitDecisionRecorded bool
+	CommitDecisionRecorded       bool
 	// AbortEvidenceAuthority and AbortEvidenceReference retain the external
 	// proof used to reconcile an Unknown operation as Aborted.
-	AbortEvidenceAuthority string
-	AbortEvidenceReference string
+	AbortEvidenceAuthority       string
+	AbortEvidenceReference       string
 	// RecoveryFencingEpoch is the monotonic recovery owner epoch that last
 	// advanced this durable operation record. Zero denotes a legacy/non-fenced
 	// transition and must never replace a positive persisted epoch.
-	RecoveryFencingEpoch uint64
+	RecoveryFencingEpoch         uint64
 	// Commit evidence fields are persisted in the same registry record as the
 	// Committed state. They are empty for legacy/coordinator-decided commits.
-	CommitEvidenceAuthority string
-	CommitEvidenceReference string
+	CommitEvidenceAuthority      string
+	CommitEvidenceReference      string
 	CommitEvidenceManifestDigest string
-	CommitEvidenceFencingEpoch uint64
+	CommitEvidenceFencingEpoch   uint64
 }
 
 // HostArgumentTransactionRecovery is an optional coordinator capability.
