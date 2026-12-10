@@ -20,3 +20,9 @@ Validation:
 Additional regression:
 - `TestHostArgumentTransactionClosePanicCanBeRetriedExactlyOnce` verifies a panic from the adapter's initial Close is converted into a retained cleanup failure, the same handle can be retried successfully, and later callbacks do not call Close again.
 - Together with the concurrent retry test, this covers both returned-error and panic failure paths for the retained Close obligation.
+
+## Retry-handoff and immutable outcome snapshot regressions
+
+Additional coverage:
+- `TestHostArgumentTransactionRetryCallbackAcquisitionWaitsForInFlightRetry` starts a retry that blocks inside the adapter, concurrently requests another retry callback, then lets the first retry succeed. The second request must observe completion and return no callback; the adapter Close count remains exactly two including the initial failure.
+- `TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation` now explicitly asserts that the already-published `HostArgumentTransactionError.Outcome` remains an immutable snapshot of the original failed Close, even after the separately owned cleanup callback succeeds. The live scope may clear its pending Close error, but it must not rewrite the caller's historical transaction outcome.
