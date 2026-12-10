@@ -20,6 +20,7 @@ type ObjectReferenceOwnerToken struct {
 	acquiring     int
 	done          chan struct{}
 	doneClosed    bool
+	pending       []*PendingObjectReferenceCleanup
 }
 
 // NewObjectReferenceOwnerToken creates an open owner identity.
@@ -111,6 +112,80 @@ func (owner *ObjectReferenceOwnerToken) Status() (closed bool, outstanding int) 
 	closed, outstanding = owner.closed, owner.active+owner.acquiring
 	owner.mu.Unlock()
 	return closed, outstanding
+}
+
+// registerPendingCleanup transfers retry responsibility for a failed clone
+// rollback to the receiving owner. It is intentionally safe after admission
+// closes: an acquisition that began before shutdown may finish its rollback
+// afterward, and its lease keeps Done open until cleanup succeeds.
+func (owner *ObjectReferenceOwnerToken) registerPendingCleanup(pending *PendingObjectReferenceCleanup) {
+	if owner == nil || pending == nil {
+		return
+	}
+	count, _, complete := pending.Status()
+	if complete || count == 0 {
+		return
+	}
+	owner.mu.Lock()
+	for _, existing := range owner.pending {
+		if existing == pending {
+			owner.mu.Unlock()
+			return
+		}
+	}
+	owner.pending = append(owner.pending, pending)
+	owner.mu.Unlock()
+}
+
+// PendingCleanupStatus reports registered cleanup handles and outstanding
+// object-reference values. It is intended for teardown diagnostics.
+func (owner *ObjectReferenceOwnerToken) PendingCleanupStatus() (handles, references int) {
+	if owner == nil {
+		return 0, 0
+	}
+	owner.mu.Lock()
+	pending := append([]*PendingObjectReferenceCleanup(nil), owner.pending...)
+	owner.mu.Unlock()
+	for _, cleanup := range pending {
+		count, _, complete := cleanup.Status()
+		if !complete {
+			handles++
+			references += count
+		}
+	}
+	return handles, references
+}
+
+// RetryPendingCleanups retries every rollback cleanup registered with this
+// owner. Failed handles remain registered for a later shutdown retry. The
+// caller should close admission and wait for in-flight acquisitions first.
+func (owner *ObjectReferenceOwnerToken) RetryPendingCleanups() error {
+	if owner == nil {
+		return nil
+	}
+	owner.mu.Lock()
+	pending := append([]*PendingObjectReferenceCleanup(nil), owner.pending...)
+	owner.mu.Unlock()
+
+	var result error
+	for _, cleanup := range pending {
+		if err := cleanup.Retry(); err != nil {
+			result = errors.Join(result, err)
+		}
+	}
+
+	owner.mu.Lock()
+	remaining := owner.pending[:0]
+	for _, cleanup := range owner.pending {
+		_, _, complete := cleanup.Status()
+		if !complete {
+			remaining = append(remaining, cleanup)
+		}
+	}
+	owner.pending = remaining
+	owner.closeDoneIfDrainedLocked()
+	owner.mu.Unlock()
+	return result
 }
 
 // ObjectReferenceOwnerWithToken is an optional extension. Existing object
