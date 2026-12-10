@@ -7154,3 +7154,13 @@ Date: 2026-12-11
 - Commit: `50e477c5e01db37737a92f7e822b138ae3df06bc`.
 - No production code change was needed: the existing detached-batch and retry-queue handoff protocol is the behavior under test. No local Go test/race/vet/gofmt run is available; CI status is recorded separately and is not treated as a pass without executable job steps/logs.
 - Next: test cross-queue handoff in both directions while nested Close is attempted, especially Enumerator -> Host Lease and Host Lease -> Enumerator; then inspect ownership/token identity under a callback that completes an obligation through a second owner.
+
+
+## 2026-12-11 — Cross-queue handoff under reentrant Close
+
+- Added `TestContextCloseReentrantCrossQueueHandoffRespectsPhaseOrder` to `context_close_reentrant_callback_test.go`.
+- Enumerator -> Host Lease: the callback attempts nested Close and registers a lease. Because Host Lease is a later phase, the outer Close must safely drain it in the same pass.
+- Host Lease -> Enumerator: the callback attempts nested Close and registers an enumerator after the Enumerator phase has passed. The outer Close must stop with `ErrHostCleanupPending`; the next Close drains the enumerator.
+- Both paths assert nested Close rejection, exact callback counts, final closed state, and `ValidateCleanup` at stable boundaries.
+- Commit: `37c6b92e28a1a9387dbc95a5215154105190baa5`.
+- No production change. No local Go test/race/vet/gofmt run is available; inspect CI execution evidence before treating the test as verified.
