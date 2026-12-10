@@ -245,3 +245,43 @@ func TestMapErrorNestedJoinKeepsPrimaryRuntimeErrorAndAllCleanupCauses(t *testin
 		t.Fatal("mapped CallStack aliases the original RuntimeError")
 	}
 }
+
+
+func TestMapErrorPrimaryHostErrorWinsOverLaterRuntimeCleanupError(t *testing.T) {
+	operationCause := errors.New("Office document save failed")
+	cleanupCause := errors.New("VBA teardown failed")
+	primary := NewHostError(4605, "Document is locked", "Office.Document.Save", "office-help.chm", 88, operationCause)
+	cleanup := &RuntimeError{
+		Number:      91,
+		Description: "Object variable or With block variable not set",
+		Source:      "Module1.Cleanup",
+		Cause:       cleanupCause,
+	}
+	joined := fmt.Errorf("evaluation boundary: %w", errors.Join(
+		fmt.Errorf("host operation: %w", primary),
+		fmt.Errorf("deferred cleanup: %w", cleanup),
+	))
+
+	mapped := MapError(joined)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 4605 || mapped.Description != "Document is locked" ||
+		mapped.Source != "Office.Document.Save" || mapped.HelpFile != "office-help.chm" ||
+		mapped.HelpContext != 88 {
+		t.Fatalf("primary HostError metadata = %#v, want operation error 4605", mapped)
+	}
+	for _, cause := range []error{operationCause, cleanupCause} {
+		if !errors.Is(mapped, cause) {
+			t.Errorf("mapped error chain lost %v", cause)
+		}
+	}
+	var gotPrimary *HostError
+	if !errors.As(mapped, &gotPrimary) || gotPrimary.Number != 4605 {
+		t.Fatalf("primary HostError not discoverable: %#v", gotPrimary)
+	}
+	var gotCleanup *RuntimeError
+	if !errors.As(mapped, &gotCleanup) || gotCleanup.Number != 91 {
+		t.Fatalf("cleanup RuntimeError not discoverable: %#v", gotCleanup)
+	}
+}
