@@ -319,3 +319,94 @@ func TestAtomicMutationAdapterConcurrentSuccessorFencesStaleOwner(t *testing.T) 
 		t.Fatalf("Host idempotency key=%q; want %q", host.lastKey, expectedKey)
 	}
 }
+
+
+type releaseRecoveryLeaseOnObserveAdapter struct {
+	inner *HostArgumentTransactionAtomicMutationAdapter
+	lease HostArgumentTransactionMutationBatchRecoveryLease
+}
+
+func (a *releaseRecoveryLeaseOnObserveAdapter) ObserveMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
+	if a.lease != nil {
+		if err := a.lease.Release(); err != nil {
+			return HostArgumentTransactionStateCondition{}, err
+		}
+	}
+	return a.inner.ObserveMutation(ctx, request, mutation)
+}
+
+func (a *releaseRecoveryLeaseOnObserveAdapter) ApplyMutationWithLease(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, token string, epoch uint64) error {
+	return a.inner.ApplyMutationWithLease(ctx, request, mutation, token, epoch)
+}
+
+type captureRecoveryLeaseStore struct {
+	*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore
+	lease HostArgumentTransactionMutationBatchRecoveryLease
+}
+
+func (s *captureRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
+	lease, err := s.FileHostArgumentTransactionMutationBatchRecoveryLeaseStore.Acquire(ctx, request)
+	if err == nil {
+		s.lease = lease
+	}
+	return lease, err
+}
+
+func TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-lease-revoked-after-observe")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, _, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	capturingLeases := &captureRecoveryLeaseStore{FileHostArgumentTransactionMutationBatchRecoveryLeaseStore: leaseStore}
+
+	mutation := newBatchMutation(1, "before", "after")
+	host := &atomicMutationStoreTestHost{
+		state: *mutation.ExpectedBefore,
+		outcomes: make(map[string]error),
+		validator: leaseStore,
+	}
+	atomicAdapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revokingAdapter := &releaseRecoveryLeaseOnObserveAdapter{inner: atomicAdapter}
+	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
+		registry, manifestStore, receiptStore, revokingAdapter, capturingLeases,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err = coordinator.RecoverPreparedBatch(ctx, request, []HostArgumentTransactionMutation{mutation})
+	if !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("recovery error=%v; want stale/revoked lease rejection", err)
+	}
+	if capturingLeases.lease == nil {
+		t.Fatal("coordinator did not acquire a recovery lease")
+	}
+	if host.applied != 0 || host.state != *mutation.ExpectedBefore {
+		t.Fatalf("Host applied=%d state=%+v; revoked owner must not mutate", host.applied, host.state)
+	}
+	receipt, loadErr := receiptStore.Load(ctx, request, mutation.Sequence)
+	if loadErr != nil {
+		t.Fatalf("load Applying receipt after rejected mutation: %v", loadErr)
+	}
+	if receipt.State != HostArgumentTransactionMutationReceiptApplying {
+		t.Fatalf("receipt=%+v; want Applying for later recovery", receipt)
+	}
+}
