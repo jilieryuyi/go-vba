@@ -8090,3 +8090,15 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add a Linux test proving a replaced WAL directory/entry is rejected without modifying a replacement snapshot.
 - [ ] Extend the same directory-handle discipline to snapshot loading/removal and WAL open/recovery paths.
 - [ ] Add Linux adversarial race tests around directory rename during publication and verify crash consistency on an initialized CI runner.
+
+
+## 2026-12-11 — Retained WAL directory handle and snapshot reads
+
+- [x] Open and retain the WAL parent directory descriptor for the lifetime of a Linux WAL handle.
+- [x] Open/create the WAL entry relative to that descriptor and reject symlink/non-regular WAL entries.
+- [x] Verify the active WAL entry relative to the retained directory before refresh and checkpoint publication.
+- [x] Read and stat snapshots relative to the retained directory; reject snapshot symlinks and non-regular entries on Linux.
+- [x] Route compact checkpoint publication through the same retained-directory implementation.
+- [x] Add Linux tests for directory rename/replacement during snapshot read/publication and snapshot symlink rejection.
+- [ ] Convert append, incomplete-tail repair, truncate, and snapshot/temp cleanup to directory-relative operations.
+- [ ] Add initialized Linux/Windows CI validation, race tests, and crash-boundary tests for directory replacement.
