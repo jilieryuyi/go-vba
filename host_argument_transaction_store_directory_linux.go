@@ -72,7 +72,19 @@ func cleanupHostArgumentTransactionStoreEntryAt(dir, file *os.File, name string,
 // publishHostArgumentTransactionStoreFile stages and publishes a file entirely
 // relative to a verified directory descriptor. linkat provides atomic
 // no-replace publication; unlinkat never re-resolves the root pathname.
-func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) (retErr error) {
+func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
+	return publishHostArgumentTransactionStoreFileWithHook(root, expected, targetName, data, nil)
+}
+
+// publishHostArgumentTransactionStoreFileWithHook exposes deterministic process
+// crash boundaries to package tests. Production callers always use the wrapper
+// above with no hook.
+func publishHostArgumentTransactionStoreFileWithHook(root string, expected os.FileInfo, targetName string, data []byte, crashHook func(string)) (retErr error) {
+	reached := func(boundary string) {
+		if crashHook != nil {
+			crashHook(boundary)
+		}
+	}
 	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil {
 		return err
 	}
@@ -109,6 +121,7 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 			return fmt.Errorf("govba: create transaction temp relative to store directory: %w", openErr)
 		}
 		temp = os.NewFile(uintptr(fd), tempName)
+		reached("after-temp-create")
 		break
 	}
 	if temp == nil {
@@ -120,14 +133,17 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 	} else if n != len(data) {
 		return io.ErrShortWrite
 	}
+	reached("after-write")
 	if err := temp.Sync(); err != nil {
 		return fmt.Errorf("govba: sync transaction temp: %w", err)
 	}
+	reached("after-file-sync")
 	if err := temp.Close(); err != nil {
 		temp = nil
 		return fmt.Errorf("govba: close transaction temp before publish: %w", err)
 	}
 	temp = nil
+	reached("after-file-close")
 
 	oldPtr, err := syscall.BytePtrFromString(tempName)
 	if err != nil {
@@ -141,10 +157,12 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 	if errno != 0 {
 		return &os.LinkError{Op: "linkat", Old: tempName, New: targetName, Err: errno}
 	}
+	reached("after-target-link")
 	if err := unlinkHostArgumentTransactionStoreEntryAt(dir, tempName); err != nil {
 		return fmt.Errorf("govba: remove published transaction temp entry: %w", err)
 	}
 	tempName = ""
+	reached("after-staging-unlink")
 	return nil
 }
 
