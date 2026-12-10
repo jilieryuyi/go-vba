@@ -20,8 +20,17 @@ func NewAutomationBSTR(value string) AutomationBSTR {
 }
 
 // Clone returns an independent copy of the UTF-16 payload.
+func cloneUTF16Units(units []uint16) []uint16 {
+	if units == nil {
+		return nil
+	}
+	cloned := make([]uint16, len(units))
+	copy(cloned, units)
+	return cloned
+}
+
 func (value AutomationBSTR) Clone() AutomationBSTR {
-	return AutomationBSTR{Units: append([]uint16(nil), value.Units...)}
+	return AutomationBSTR{Units: cloneUTF16Units(value.Units)}
 }
 
 // String decodes the full counted payload. Embedded NULs are preserved.
