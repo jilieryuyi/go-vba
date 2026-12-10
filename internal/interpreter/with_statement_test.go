@@ -781,3 +781,107 @@ func TestWithCapturesObjectReferenceWhenParentMemberIsReplaced(t *testing.T) {
 		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+func TestWithPropertyGetReceiverKeepsOriginalClassInstanceAfterPropertySet(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	childModule := &ast.Module{
+		Name: "WithPropertyIdentityChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PublicAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "Value", Type: longType}},
+			},
+		},
+	}
+	holderModule := &ast.Module{
+		Name: "WithPropertyIdentityHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{
+				Access: ast.PrivateAccess,
+				Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: objectType}},
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertyGetProcedure,
+				Name: "Child",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("Set Child = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.PropertySetProcedure,
+				Name: "Child",
+				Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mChild = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{childModule, holderModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+	newObject := func(className string) runtime.Variant {
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + className))
+		if err != nil {
+			t.Fatalf("create %s: %v", className, err)
+		}
+		return value
+	}
+	original := newObject("WithPropertyIdentityChild")
+	replacement := newObject("WithPropertyIdentityChild")
+	holder := newObject("WithPropertyIdentityHolder")
+	if err := ctx.DeclareVariable("original", original); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("replacement", replacement); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"original.Value = 13\n" +
+			"replacement.Value = 90\n" +
+			"Set holder.Child = original",
+	)); err != nil {
+		t.Fatalf("initialize objects: %v", err)
+	}
+	program := parseStatementsForContext(
+		"With holder.Child\n" +
+			"  Set holder.Child = replacement\n" +
+			"  .Value = .Value + 4\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute With over Property Get receiver: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		expression string
+		want int64
+	}{
+		"original instance": {"original.Value", 17},
+		"replacement instance": {"replacement.Value", 90},
+		"holder current child": {"holder.Child.Value", 90},
+	} {
+		t.Run(name, func(t *testing.T) {
+			value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+			if err != nil {
+				t.Fatalf("evaluate %s: %v", tc.expression, err)
+			}
+			got, err := value.Int64()
+			if err != nil || got != tc.want {
+				t.Fatalf("%s = %v (%v), want %d", tc.expression, value, err, tc.want)
+			}
+		})
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+	if ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("execution state leaked: executeDepth=%d callDepth=%d callStack=%#v", ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
