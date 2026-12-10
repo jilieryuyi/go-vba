@@ -163,3 +163,11 @@ Actions run `48483555137` for code commit `72fccdc7329475a64d777339dc6c73df0a04f
 ### CI status — active StageArray Close barrier
 
 Actions run `48483898821` for test commit `c3c99f6e358cc60821db9543f797452d0131a779` reported both Go 1.23 jobs as failed, with `steps: null` and no diagnostic output. Failed jobs were re-run; the rerun was accepted, but fresh job results were not yet available at the time of this note. This is an infrastructure/diagnostic limitation, not evidence that the new test passed or failed at source level.
+
+
+## P10-SA-3 — Reentrant cleanup registration during Close
+
+- [x] Hardened adapter Close: after retrying detached clone/stage cleanup batches, it rechecks both pending queues under the lifecycle mutex before invoking the Host transaction's Close callback.
+- [x] If a Release callback registers a new cleanup obligation during a detached batch, Close returns a retryable barrier error and leaves the new obligation queued; Host Close is not called.
+- [x] Added `TestPublicHostTransactionAdapterCloseDefersReentrantCleanupUntilNextPass`: the first Close releases a lease whose callback registers another owned snapshot; the second Close drains that snapshot and invokes Host Close exactly once; a third Close is idempotent.
+- [ ] Focused, race, full-suite, vet, and Windows Automation validation remain pending until Actions provides usable job-step output.
