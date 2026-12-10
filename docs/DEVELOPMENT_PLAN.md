@@ -8071,3 +8071,9 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Reject nil/canceled contexts before entering the atomic Host mutation store.
 - [x] Validate the coordinator-forwarded lease token against the active lease store in the integration test model.
 - [ ] Obtain actionable Go 1.23 and Windows Automation CI logs; runs `48564981840`, `48565236562`, `48565843957`, and `48565886553` failed before job steps and log blobs are unavailable. A retry of `48565236562` reproduced the infrastructure failure; retry of `48565886553` has been requested.
+
+
+## 2026-12-11 — WAL pathname removal/replacement
+
+- [x] Treat a missing WAL pathname as a path-identity violation; verify stale handles fail closed after removal and replacement without modifying replacement bytes.
+- [ ] Replace path-based WAL operations with directory-handle-relative operations where supported, including append, checkpoint publication/removal, and cleanup; retain explicit platform-specific fallbacks and tests.
