@@ -2347,3 +2347,59 @@ func TestCleanupDependencyValidateHandlesLargeSparseGraph(t *testing.T) {
 		t.Fatalf("pending tokens after sparse graph drain = %d, want 0", pending)
 	}
 }
+
+
+func TestCleanupDependencyValidateRejectsOneSidedEdges(t *testing.T) {
+	tests := []struct {
+		name string
+		inject func(*CleanupDependencyRegistry, uint64, uint64)
+		repair func(*CleanupDependencyRegistry, uint64)
+	}{
+		{
+			name: "forward edge missing reverse index",
+			inject: func(r *CleanupDependencyRegistry, dependent, prerequisite uint64) {
+				r.mustCompleteBefore[dependent] = map[uint64]struct{}{prerequisite: {}}
+			},
+			repair: func(r *CleanupDependencyRegistry, dependent uint64) {
+				delete(r.mustCompleteBefore, dependent)
+			},
+		},
+		{
+			name: "reverse edge missing forward index",
+			inject: func(r *CleanupDependencyRegistry, dependent, prerequisite uint64) {
+				r.dependentsByPrerequisite[prerequisite] = map[uint64]struct{}{dependent: {}}
+			},
+			repair: func(r *CleanupDependencyRegistry, prerequisite uint64) {
+				delete(r.dependentsByPrerequisite, prerequisite)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			registry := NewCleanupDependencyRegistry()
+			dependent, err := registry.Register("owner:dependent")
+			if err != nil { t.Fatal(err) }
+			prerequisite, err := registry.Register("owner:prerequisite")
+			if err != nil { t.Fatal(err) }
+
+			tt.inject(registry, dependent.id, prerequisite.id)
+			if err := registry.Validate(); !errors.Is(err, ErrCleanupDependencyInvariant) {
+				t.Fatalf("Validate() error = %v, want ErrCleanupDependencyInvariant", err)
+			}
+			_, edges, _, snapshotErr := registry.SnapshotWithDependencies()
+			if !errors.Is(snapshotErr, ErrCleanupDependencyInvariant) || len(edges) != 1 {
+				t.Fatalf("snapshot edges=%d error=%v, want one diagnostic edge and invariant error", len(edges), snapshotErr)
+			}
+
+			tt.repair(registry, dependent.id)
+			tt.repair(registry, prerequisite.id)
+			if err := registry.Validate(); err != nil {
+				t.Fatalf("Validate() after repair: %v", err)
+			}
+			if !dependent.Complete() || !prerequisite.Complete() {
+				t.Fatal("failed to complete tokens after fixture repair")
+			}
+		})
+	}
+}
