@@ -1,0 +1,53 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+)
+
+func TestRecoveryLeaseGateSerializesAcquireAndHonorsCancellation(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-gate-cancellation")
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
+	if err != nil { t.Fatal(err) }
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+	defer cancel()
+	if _, err := store.Acquire(ctx, request); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Acquire while gate is held = %v; want deadline exceeded", err)
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("canceled Acquire published a lease marker: %v", err)
+	}
+	if err := gate.Close(); err != nil { t.Fatal(err) }
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatalf("Acquire after gate release: %v", err) }
+	if err := lease.Release(); err != nil { t.Fatal(err) }
+}
+
+func TestRecoveryLeaseGateUsesSamePathForAcquireAndStaleCleanup(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-gate-shared-path")
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
+	if err != nil { t.Fatal(err) }
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+	defer cancel()
+	if _, err := store.Acquire(ctx, request); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Acquire did not contend on operation gate: %v", err)
+	}
+	marker := `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","pid":123,"hostname":"former-owner","token":"former-token","epoch":1,"created_at":"2026-12-10T00:00:00Z"}`
+	if err := os.WriteFile(store.leasePath(request), []byte(marker), 0600); err != nil { t.Fatal(err) }
+	cleanupCtx, cleanupCancel := context.WithCancel(context.Background())
+	cleanupCancel()
+	if _, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(cleanupCtx, store.gatePath(request)); !errors.Is(err, context.Canceled) {
+		t.Fatalf("gate acquisition with canceled context = %v; want canceled", err)
+	}
+	if err := gate.Close(); err != nil { t.Fatal(err) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "test verified former owner stopped"); err != nil {
+		t.Fatalf("stale cleanup after gate release: %v", err)
+	}
+}
