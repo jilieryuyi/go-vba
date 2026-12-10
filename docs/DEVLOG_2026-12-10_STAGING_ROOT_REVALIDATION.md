@@ -25,3 +25,12 @@ Path-based filesystem operations still cannot provide the same race-free guarant
 - Follow-up: the writer-lease release defer is installed before the post-acquisition identity check, so a rejected root replacement still executes lease cleanup. Commit: `b5e7d58414e4ec50927af1162842a59e2d73a926`.
 
 - Added a deterministic `after-load-read` fault boundary and `TestFileTransactionStagingStoreRevalidatesRootAfterLoadRead`. The test replaces the root after bytes have been read and verifies Load refuses to return bytes under a changed root identity. Commits: `3a3e931ff143fea05d8d2f1a9b8f3fcfb90ab73f`, `950f9af542cad445dd1b5bd380bb318078f7a338`.
+
+## Stale writer marker cleanup identity guard
+
+- `RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease` now captures the canonical root directory identity before inspecting the marker and revalidates that identity before marker removal.
+- A path replacement detected between inspection and removal fails closed; cleanup will not intentionally remove a same-named marker from a replacement directory.
+- Extracted the root identity check into `verifyHostArgumentTransactionStagingRootIdentity` and added `TestStagingWriterRootIdentityRejectsPathReplacement`.
+- Commits: `f6a386679202422385ceb67c3a846aeedb818608`, `05e277dee1902cf70417d098751d8159fc2cb555`, `25403cccc71693f1426cc2043cf06c033433ead9`, `d9c843de6bf0495b1dbad712cebdd39104c55ad2`.
+
+The check narrows pathname replacement windows but is not equivalent to unlinkat/openat-style operations anchored to a directory handle. It does not claim race-free protection against an actively malicious concurrent filesystem actor.
