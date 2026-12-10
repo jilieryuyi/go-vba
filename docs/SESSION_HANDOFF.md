@@ -6951,3 +6951,11 @@ Date: 2026-12-11
 - Added comments clarifying that borrowed continuation stacks require an Environment/frame owner or an explicit tracked temporary owner.
 - Commits: nested With test c0dae8bdbeb967ddc6d3447163d52828baa885e6; Resume ownership fix 74022d365d22625465b1b79d12f33b456f8a4e15; Resume integration test b13a4c83d4e6a87fee2a42306f95132dce2cac8e; ownership comments 7b80f6b017446a23d10fae7587fe25c1df444d19.
 - No test pass is claimed. CI job logs for recent failures have returned BlobNotFound, and no local Go test run has been performed.
+
+
+## Abandoned Resume continuation coverage — 2026-12-11
+
+- Added TestWithPropertyGetReceiverRemainsOwnedWhenResumeContinuationIsAbandoned. It raises from inside a Property Get-backed With, routes control to an error handler, explicitly disables the handler and jumps away without Resume, then verifies the skipped With tail did not mutate the object and the transferred receiver owner remains queued until Context.Close balances the leases.
+- This locks down the conservative ownership rule for both continuation outcomes: resumed continuations retain the receiver through replay; abandoned continuations retain it until context teardown. Early release at recovery consumption remains deferred because continuation snapshots are cloned and can be copied through multiple error-handling layers without an explicit disposal protocol.
+- Test commit: 08123e27c41c30e54ded6fafdec33f696d68a7c1.
+- No test pass is claimed; run CI and inspect logs when the Actions API exposes them.
