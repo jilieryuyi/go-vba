@@ -221,7 +221,7 @@ func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *tes
 				Kind: ast.SubProcedure,
 				Name: "Replace",
 				Parameters: []*ast.Parameter{{
-					Name: "item", Type: &ast.TypeReference{Name: "HostClassBefore"}, Passing: ast.ByRef,
+					Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef,
 				}},
 				Body: parseStatementsForContext("Set item = New HostClassAfter"),
 			},
