@@ -1167,3 +1167,17 @@ func TestVBATextSearchPreservesOriginalUnicodeByteOffsets(t *testing.T) {
 		}
 	}
 }
+
+
+func TestVBAReplaceEmptyFindAndZeroCountAreNoOps(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Compare: semantic.CompareText})
+	for _, expression := range []string{
+		`Replace("abc", "", "x")`,
+		`Replace("abc", "b", "x", 1, 0, 1)`,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(expression))
+		if err != nil { t.Fatalf("%s: %v", expression, err) }
+		got, err := value.Text()
+		if err != nil || got != "abc" { t.Fatalf("%s = %q, want unchanged abc (err %v)", expression, got, err) }
+	}
+}
