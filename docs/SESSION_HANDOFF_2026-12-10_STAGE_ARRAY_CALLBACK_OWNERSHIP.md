@@ -132,3 +132,6 @@ Commits:
 - `9a1e4946` — scalar Stage ownership regression test.
 
 These commits have not yet been validated by an executing CI runner. Review of the broader non-transactional public Host reference adapters (including versioned Read) remains outstanding.
+
+Additional scalar Stage coverage:
+- `729a1fe5` verifies the callback-scoped native snapshot is released after both a returned callback error and a recovered callback panic; the caller's original lease remains independently owned.
