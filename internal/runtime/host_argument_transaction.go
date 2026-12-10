@@ -53,9 +53,13 @@ type HostArgumentTransactionOperation struct {
 // durably bind an invocation identity to a transaction before exposing its
 // snapshot. Implementations must atomically reject reuse of an OperationID
 // with a different Fingerprint and must not create a second execution owner
-// for an already-reserved operation. Ordinary coordinators remain supported
-// by the legacy invocation API but cannot be used with the explicit
-// recoverable-invocation API.
+// for an already-reserved operation. The operation and locations are
+// invocation-scoped snapshots: implementations must treat their fields and
+// slices as read-only, and must copy any data they retain beyond the call.
+// In particular, Metadata is an independent byte slice supplied for this
+// invocation; mutating it must not be used to revise the operation fingerprint.
+// Ordinary coordinators remain supported by the legacy invocation API but
+// cannot be used with the explicit recoverable-invocation API.
 type HostArgumentOperationCoordinator interface {
 	BeginOperation(context.Context, string, HostArgumentTransactionOperation, []HostArgumentTransactionLocation) (HostArgumentTransaction, error)
 }
