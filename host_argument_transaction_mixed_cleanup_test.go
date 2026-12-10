@@ -117,7 +117,7 @@ func TestPublicHostTransactionCloseRetriesBothCleanupQueuesInOnePass(t *testing.
 	if err := runtime.CloseOwnedObjectReferences(cloneSource); err != nil {
 		t.Fatalf("close caller-owned clone source: %v", err)
 	}
-	if cloneOwner.releases != 2 {
-		t.Fatalf("clone owner final releases = %d, want 2 (rollback and source)", cloneOwner.releases)
+	if cloneOwner.releases != 3 {
+		t.Fatalf("clone owner final releases = %d, want 3 (rollback and two source edges)", cloneOwner.releases)
 	}
 }
