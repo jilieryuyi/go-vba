@@ -18,6 +18,8 @@ type publicAliasStore struct {
 	commitCount int
 	rollbackCount int
 	stageErr error
+	commitErr error
+	publishBeforeCommitError bool
 	lastStaged govba.Value
 	locations   []govba.HostArgumentLocation
 }
@@ -71,9 +73,11 @@ func (tx *publicAliasTransaction) Stage(_ context.Context, _ govba.HostArgumentL
 	return tx.store.stageErr
 }
 func (tx *publicAliasTransaction) Commit(context.Context) error {
-	tx.store.value = tx.staged.Clone()
 	tx.store.commitCount++
-	return nil
+	if tx.store.commitErr == nil || tx.store.publishBeforeCommitError {
+		tx.store.value = tx.staged.Clone()
+	}
+	return tx.store.commitErr
 }
 func (tx *publicAliasTransaction) Rollback(context.Context) error { tx.store.rollbackCount++; return nil }
 func (tx *publicAliasTransaction) Close() error {
@@ -354,6 +358,133 @@ End Sub`); err != nil {
 	same, err := stagedObject.Is(objectValue)
 	if err != nil || !same {
 		t.Fatalf("staged object identity preserved = %t, err=%v; want true", same, err)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
+
+
+func TestExternalSessionObjectVariantDefinitiveCommitFailureDoesNotPublish(t *testing.T) {
+	commitFailure := errors.New("Host rejected commit before publication")
+	session := govba.NewSession()
+	if err := session.RegisterClassModule("DefinitiveCommitObject", `Public Sub Ping()
+End Sub`); err != nil {
+		t.Fatal(err)
+	}
+	object, err := session.NewObject("DefinitiveCommitObject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	objectValue := govba.Object(object)
+	initial := govba.UserDefinedValue("OuterRecord", map[string]govba.Value{
+		"Nested": govba.UserDefinedValue("InnerRecord", map[string]govba.Value{"Reference": objectValue}),
+		"Counter": govba.Long(10),
+	})
+	store := &publicAliasStore{value: initial, commitErr: commitFailure}
+	coordinator := &publicAliasCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("sheet1!E9", "opaque-E9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &publicAliasReference{coordinator: coordinator, location: location}
+	if err := session.RegisterModule("DefinitiveCommit", `Public Sub UpdateRecord(ByRef record As Variant)
+    record.Counter = record.Counter + 5
+End Sub`); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(
+		context.Background(), "DefinitiveCommit", "UpdateRecord",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if !errors.Is(err, commitFailure) {
+		t.Fatalf("invocation error = %v, want definitive Commit failure", err)
+	}
+	if errors.Is(err, govba.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("definitive Commit failure was misclassified as unknown: %v", err)
+	}
+	if store.beginCount != 1 || store.readCount != 1 || store.stageCount != 1 ||
+		store.commitCount != 1 || store.rollbackCount != 0 {
+		t.Fatalf("transaction calls Begin/Read/Stage/Commit/Rollback = %d/%d/%d/%d/%d; want 1/1/1/1/0",
+			store.beginCount, store.readCount, store.stageCount, store.commitCount, store.rollbackCount)
+	}
+	counter, err := store.value.Field("Counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := counter.Int64(); err != nil || got != 10 {
+		t.Fatalf("persisted Counter after definitive Commit failure = %d, err=%v; want 10", got, err)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
+
+func TestExternalSessionObjectVariantUnknownCommitPreservesPublishedObjectGraph(t *testing.T) {
+	commitCause := errors.New("transport lost after publication request")
+	unknownCommit := errors.Join(govba.ErrHostArgumentCommitOutcomeUnknown, commitCause)
+	session := govba.NewSession()
+	if err := session.RegisterClassModule("UnknownCommitObject", `Public Sub Ping()
+End Sub`); err != nil {
+		t.Fatal(err)
+	}
+	object, err := session.NewObject("UnknownCommitObject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	objectValue := govba.Object(object)
+	initial := govba.UserDefinedValue("OuterRecord", map[string]govba.Value{
+		"Nested": govba.UserDefinedValue("InnerRecord", map[string]govba.Value{"Reference": objectValue}),
+		"Counter": govba.Long(10),
+	})
+	store := &publicAliasStore{
+		value: initial,
+		commitErr: unknownCommit,
+		publishBeforeCommitError: true,
+	}
+	coordinator := &publicAliasCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("sheet1!F10", "opaque-F10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &publicAliasReference{coordinator: coordinator, location: location}
+	if err := session.RegisterModule("UnknownCommit", `Public Sub UpdateRecord(ByRef record As Variant)
+    record.Counter = record.Counter + 5
+End Sub`); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(
+		context.Background(), "UnknownCommit", "UpdateRecord",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if !errors.Is(err, govba.ErrHostArgumentCommitOutcomeUnknown) || !errors.Is(err, commitCause) {
+		t.Fatalf("invocation error = %v, want unknown Commit outcome and original cause", err)
+	}
+	if store.beginCount != 1 || store.readCount != 1 || store.stageCount != 1 ||
+		store.commitCount != 1 || store.rollbackCount != 0 {
+		t.Fatalf("transaction calls Begin/Read/Stage/Commit/Rollback = %d/%d/%d/%d/%d; want 1/1/1/1/0",
+			store.beginCount, store.readCount, store.stageCount, store.commitCount, store.rollbackCount)
+	}
+	counter, err := store.value.Field("Counter")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := counter.Int64(); err != nil || got != 15 {
+		t.Fatalf("published Counter at unknown outcome = %d, err=%v; want 15", got, err)
+	}
+	nested, err := store.value.Field("Nested")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writtenObject, err := nested.Field("Reference")
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := writtenObject.Is(objectValue)
+	if err != nil || !same {
+		t.Fatalf("published nested object identity = %t, err=%v; want true", same, err)
 	}
 	if err := session.Close(); err != nil {
 		t.Fatalf("close Session: %v", err)
