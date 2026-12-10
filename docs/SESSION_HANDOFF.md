@@ -6717,3 +6717,9 @@ Date: 2026-12-11
 - Missing entries during recovery are tolerated as idempotent concurrent cleanup. Unrelated files and published immutable targets are not selected by the name predicate.
 - Added strict name-validation tests and a filesystem regression showing orphan removal while preserving committed data and a user-created lookalike file.
 - Tests are Windows-build-tagged and not yet run. Next: review race/error semantics and ensure the helper is invoked at the correct transaction-store recovery boundary, not merely exposed as an unused utility.
+
+
+## Orphan recovery accounting follow-up — 2026-12-11
+
+- Fixed successful-unlink accounting in the orphan recovery loop: only a successful unlink increments the removed count; close failures are still reported independently.
+- The code remains unvalidated on Windows. Inspect the final source and run gofmt, Windows cross-compilation, and the Windows test suite before treating the recovery path as complete.
