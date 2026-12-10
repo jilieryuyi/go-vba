@@ -24,3 +24,15 @@ The preceding receipt-sync workflow and its retry both failed. Job log retrieval
 ## CI result
 
 The push workflow for test commit `99b226a` ran as `48569650346` and completed with both jobs failed: Go 1.23 (`149233853706`) and Windows native Automation (`149233853911`). The GitHub job-step endpoint returned empty step arrays and the job-log endpoint is unavailable for the preceding workflow attempts. This prevents attributing the failures to the new test or to runner/setup infrastructure. The repository CI state remains red/unexplained; no test pass is claimed.
+
+
+## Rename failure-window coverage
+
+Extended the same test fixture with two deterministic boundaries:
+
+- `TestAtomicMutationTestStoreRollsBackBeforeRenameFailure`: a failure before rename leaves the previous snapshot authoritative; in-memory state, fencing owner, epoch, side-effect count, and idempotency ledger roll back. A subsequent retry commits once.
+- `TestAtomicMutationTestStoreReconcilesAmbiguousPostRenameCommit`: a failure immediately after rename returns an error because directory durability is unconfirmed, but the complete new snapshot is already visible. The fixture reloads that snapshot into memory, and an idempotent retry does not duplicate the Host side effect.
+
+The staging file is explicitly closed on the injected pre-rename failure so cleanup is portable to Windows.
+
+These remain deterministic test-fixture scenarios. The post-rename test establishes visible-snapshot reconciliation, not survival across power loss or a filesystem crash. File Sync and Directory Sync failures still need independent, real-operation seam coverage.
