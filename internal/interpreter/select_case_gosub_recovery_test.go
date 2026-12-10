@@ -123,6 +123,13 @@ func TestResumeNextInsideGoSubCalledFromSelectCasePreservesCaseContinuation(t *t
 			t.Errorf("%s = %d (%v), want %d", name, got, err, want)
 		}
 	}
+	errorValue, err := ctx.Evaluate(parseExpressionForContext("SelectGoSubResumeNext.capturedError"))
+	if err != nil {
+		t.Fatalf("evaluate capturedError: %v", err)
+	}
+	if number, numberErr := errorValue.Int64(); numberErr != nil || number == 0 {
+		t.Fatalf("captured Err.Number = %v, %v; want a non-zero VBA error", errorValue, numberErr)
+	}
 	if ctx.handlerActive || ctx.resumeState.handlerActive {
 		t.Fatal("Resume Next handler state leaked after GoSub recovery")
 	}
