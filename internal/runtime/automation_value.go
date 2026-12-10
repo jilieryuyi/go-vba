@@ -257,7 +257,14 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 		out.Value = cloned
 		return out, nil
 	}
-	out.Value = value.Value
+	switch payload := value.Value.(type) {
+	case AutomationBSTR:
+		out.Value = payload.Clone()
+	case []uint16:
+		out.Value = append([]uint16(nil), payload...)
+	default:
+		out.Value = value.Value
+	}
 	if (value.VARTYPE == AutomationVTUnknown || value.VARTYPE == AutomationVTDispatch) && value.Value != nil {
 		if owned, ok := value.Value.(AutomationOwnedObjectReference); ok {
 			// An interface containing a typed nil pointer is not itself nil.
@@ -494,7 +501,11 @@ func (value AutomationValue) validateDepth(depth int) error {
 	case AutomationVTDate:
 		if _, ok := value.Value.(time.Time); !ok { return fmt.Errorf("VT_DATE payload has type %T", value.Value) }
 	case AutomationVTBSTR:
-		if _, ok := value.Value.(string); !ok { return fmt.Errorf("VT_BSTR payload has type %T", value.Value) }
+		switch value.Value.(type) {
+		case string, AutomationBSTR:
+		default:
+			return fmt.Errorf("VT_BSTR payload has type %T", value.Value)
+		}
 	case AutomationVTDispatch, AutomationVTUnknown:
 		if value.Value != nil {
 			if _, ok := value.Value.(Object); !ok { return fmt.Errorf("VARTYPE %#x payload has type %T", value.VARTYPE, value.Value) }
@@ -558,7 +569,8 @@ func variantToAutomationValue(value Variant, depth int) (AutomationValue, error)
 		v, _ := value.Time()
 		out.VARTYPE, out.Value = AutomationVTDate, v
 	case StringKind:
-		v, _ := value.Text()
+		v, err := VariantToAutomationBSTR(value)
+		if err != nil { return AutomationValue{}, err }
 		out.VARTYPE, out.Value = AutomationVTBSTR, v
 	case ObjectKind:
 		v, _ := value.Object()
@@ -741,7 +753,14 @@ func automationValueToVariant(value AutomationValue, cleanup *AutomationResource
 	case AutomationVTDate:
 		return Date(value.Value.(time.Time)), nil
 	case AutomationVTBSTR:
-		return String(value.Value.(string)), nil
+		switch payload := value.Value.(type) {
+		case AutomationBSTR:
+			return AutomationBSTRToVariant(payload), nil
+		case string:
+			return String(payload), nil
+		default:
+			return Variant{}, fmt.Errorf("VT_BSTR payload has type %T", value.Value)
+		}
 	case AutomationVTDispatch, AutomationVTUnknown:
 		if value.Value == nil {
 			return Nothing(), nil
