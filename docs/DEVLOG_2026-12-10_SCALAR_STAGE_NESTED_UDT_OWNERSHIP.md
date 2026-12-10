@@ -25,3 +25,8 @@ The test is committed but has not been executed in a Go runner. CI results must 
 ## Next
 
 Extend scalar Stage coverage to nested partial-clone rollback failure and ensure its retry obligation is retained by the adapter. Then execute scalar and array ownership suites, all tests, race detector, and vet.
+
+
+## Additional partial-clone rollback coverage
+
+Added `TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRollback`. It forces the second nested object Retain to fail and the first rollback Release to fail. The adapter must retain the pending rollback handle, avoid invoking Host Stage with an incomplete snapshot, block Host Close until retry succeeds, and preserve the caller-owned source for later release. Final Retain/Release counts are asserted balanced. This test is committed but not executed.
