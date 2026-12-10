@@ -206,17 +206,52 @@ func (v *variable) currentDispatchRevision() (uint64, error) {
 // ByRef staging location. The assigning cell has already advanced its revision
 // in assignValue; sibling aliases advance exactly once as their snapshots move.
 func publishStagedAliasGroup(cells []*variable, writer *variable, value runtime.Variant) error {
+	// Acquire every sibling's lifecycle lease and access lock before changing
+	// any snapshot. A per-cell publish can leave the alias group inconsistent
+	// when an earlier cell is updated but a later cell is busy.
+	releases := make([]func(), 0, len(cells))
+	locked := make([]*variable, 0, len(cells))
+	seen := make(map[*variable]struct{}, len(cells))
+	defer func() {
+		for i := len(locked) - 1; i >= 0; i-- {
+			locked[i].accessMu.Unlock()
+		}
+		for i := len(releases) - 1; i >= 0; i-- {
+			releases[i]()
+		}
+	}()
+
 	for _, cell := range cells {
-		// assignValue invokes this callback while holding the writer's
-		// accessMu. The writer already owns the new staged value and has
-		// advanced its revision, so publishing it again would self-conflict
-		// with TryLock in publishStagedAliasSnapshot.
-		if cell == writer {
+		if cell == nil || cell == writer {
 			continue
 		}
-		if err := cell.publishStagedAliasSnapshot(value, true); err != nil {
+		if _, exists := seen[cell]; exists {
+			continue
+		}
+		seen[cell] = struct{}{}
+
+		releaseContext, err := cell.acquireContextOperationLease()
+		if err != nil {
 			return err
 		}
+		releases = append(releases, releaseContext)
+		if cell.proxyContext != nil {
+			if err := cell.proxyContext.ensureOpen(); err != nil {
+				return err
+			}
+		}
+		if !cell.accessMu.TryLock() {
+			return ErrVariableBusy
+		}
+		locked = append(locked, cell)
+	}
+
+	// The writer is already updated and its revision advanced by assignValue.
+	// Once all siblings are locked, the whole alias group can be published
+	// without a partial-update failure.
+	for _, cell := range locked {
+		cell.value = value.Clone()
+		cell.revisionCounter().Add(1)
 	}
 	return nil
 }
