@@ -627,6 +627,7 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 	stageFailure := errors.New("adapter Stage failed after retaining candidate")
 	rollbackFailure := errors.New("adapter Rollback could not discard staged Class")
 	closeFailure := errors.New("adapter Close could not release transaction")
+	closeFailureAgain := errors.New("adapter Close still cannot release transaction")
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	for _, name := range []string{"RetryClassBefore", "RetryClassAfter"} {
 		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
@@ -672,7 +673,7 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 		storage:     storage,
 		stageErr:    stageFailure,
 		rollbackErr: rollbackFailure,
-		closeErrors: []error{closeFailure, nil},
+		closeErrors: []error{closeFailure, closeFailureAgain, nil},
 	}
 	reference := &classHostTransactionalReference{
 		storage: storage,
@@ -712,14 +713,23 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 	if !initialInstance.disposed {
 		t.Fatal("original Host Class was not released after persistent storage closed")
 	}
-	if err := ctx.Close(); err != nil {
-		t.Fatalf("Context.Close retrying failed transaction cleanup: %v", err)
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("first Context.Close retry error = %v, want ErrHostCleanupPending", err)
 	}
 	if coordinator.closeCalls != 2 {
-		t.Fatalf("transaction Close calls after Context retry = %d, want 2", coordinator.closeCalls)
+		t.Fatalf("transaction Close calls after first Context retry = %d, want 2", coordinator.closeCalls)
+	}
+	if stagedInstance.disposed {
+		t.Fatal("staged Class was disposed while second Close retry was still pending")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("second Context.Close retry: %v", err)
+	}
+	if coordinator.closeCalls != 3 {
+		t.Fatalf("transaction Close calls after second Context retry = %d, want 3", coordinator.closeCalls)
 	}
 	if !stagedInstance.disposed {
-		t.Fatal("staged Class was not disposed after successful transaction Close retry")
+		t.Fatal("staged Class was not disposed after successful second Close retry")
 	}
 	if !ctx.closed {
 		t.Fatal("EvaluationContext did not finish closing after transaction cleanup retry")
