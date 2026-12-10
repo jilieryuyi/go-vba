@@ -70,3 +70,31 @@ func TestWindowsTransactionStorePublicationIsRelativeAndNoReplace(t *testing.T) 
 		t.Fatalf("temporary entry leaked after publication: %#v", entries)
 	}
 }
+
+func TestWindowsTransactionStoreCloseOnErrorUsesInjectedCloseAndJoinsErrors(t *testing.T) {
+	file, err := os.CreateTemp(t.TempDir(), "close-error-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+
+	primary := errors.New("primary metadata failure")
+	closeFailure := errors.New("injected close failure")
+	called := false
+	got := closeWindowsTransactionStoreFileOnErrorWith(file, "test operation", primary, func(gotFile *os.File) error {
+		called = true
+		if gotFile != file {
+			t.Fatal("close callback received a different file")
+		}
+		return closeFailure
+	})
+	if !called {
+		t.Fatal("close callback was not called")
+	}
+	if !errors.Is(got, primary) {
+		t.Fatalf("error=%v, want primary error preserved", got)
+	}
+	if !errors.Is(got, closeFailure) {
+		t.Fatalf("error=%v, want injected close failure preserved", got)
+	}
+}
