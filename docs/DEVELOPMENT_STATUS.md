@@ -2,6 +2,8 @@
 
 Date: 2026-12-11
 
+The panic(nil) regressions are now also rerun in subprocesses with `GODEBUG=panicnil=1` via `internal/runtime/panicnil_lifecycle_subprocess_test.go`, ensuring the legacy nil-returning recover behavior is actually exercised. Commits: `1869029` (tests), `fafe90c` (addendum).
+
 Additional audit: the same recover-nil anti-pattern also existed in the shared owned-reference close state and Variant pending-cleanup drain state. Both now use explicit completion flags; `TestObjectReferenceCloseStateRestoresRetryAfterPanicNil` covers close-state retry. See the addendum for commits `f18e77a` and `a96a4fe` (recorded in `aeba091`).
 
 A runtime audit found that `PendingObjectReferenceCleanup.Retry` detected panics using `recover() != nil`. That is not sufficient under `GODEBUG=panicnil=1`: `panic(nil)` can produce a nil recovery value and strand the cleanup handle in its retrying state.
