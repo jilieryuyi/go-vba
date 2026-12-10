@@ -5173,3 +5173,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Code/test commit: `fc8c06c35200165891da9850c78582c356f97fbf`.
 - No CI run was returned for this commit at inspection. No local Go test, race, vet, or formatting result is claimed.
 - Next: inspect and strengthen the real-Class integration around replacement/rollback and full `InvokePublicProcedureWithHostArguments` rather than stopping at direct stage construction. Then audit whether legacy `ArgumentReference.Write` and transaction `Commit` retain committed object-bearing Variants independently of the invocation stage.
+
+## 2026-12-10 — real Class replacement and rejected-publication rollback
+
+- Expanded `TestHostProcedureStagePinsRealClassInstanceUntilCleanup` to construct two actual `classInstance` values and replace the staged value through `assignAndPublish`.
+- Added a busy alias-sibling failure before the successful replacement. The rejected candidate must release its temporary owner lease and leave the original stage unchanged.
+- Assertions cover: rejected candidate returns `ErrVariableBusy`; candidate's reference count returns to caller-only; successful replacement keeps both old snapshots alive in `retired`/original and gives the replacement its current-stage lease; caller releases do not dispose either instance; source Context.Close remains blocked until all three foreign leases drain; a later Close disposes both instances.
+- Commits: `5ad1338` (real Class replacement), `8459ca5` (rejected publication rollback), `1c35e62` (fixture avoids an unrelated borrowed object).
+- Go workflow run `48443607517` was queued at inspection. No test result is claimed until the job completes and its logs are inspected.
+- Next: add a full `InvokePublicProcedureWithHostArguments` path using a real Class value, then test adapter transaction commit/rollback ownership. Do not infer successful Host persistence from stage ownership alone.
