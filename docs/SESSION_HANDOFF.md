@@ -5335,3 +5335,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `cbb9f9d` (StageArray isolation) and `cfa82bb` (ReadArray isolation).
 - No local test execution was available. CI must be checked before reporting validation.
 - Next: add ownership-aware tests for ObjectKind elements and UDT/array nested object graphs, distinguishing identity-preserving object references from owned native-reference leases; do not indiscriminately duplicate ordinary Host object identity.
+
+## 2026-12-10 — Lock ordinary Host object identity during owned cloning
+
+- Added `internal/runtime/object_reference_transaction_host_identity_test.go`.
+- The regression fixture places the same ordinary Host object in a direct UDT field, an array element, and a nested UDT field inside that array.
+- `CloneOwnedObjectReferences` must preserve the exact Host object identity at every occurrence. Closing the resulting clone must not close, replace, or otherwise take ownership of an ordinary Host object that does not implement the native object-reference retention capability.
+- This complements the existing tests that independently retain and release native/COM object-reference leases. It guards against treating every VBA Object Variant as a cloneable native reference.
+- Commit: `104d450`.
+- No local Go test execution is available in this session. Check CI before treating the regression as validated.
+- Next: add a paired ownership test for an actual `ObjectReferenceOwner` nested beside ordinary Host objects, proving that only native retained references are released while ordinary Host identity remains intact through partial rollback and retry.
