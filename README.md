@@ -480,3 +480,5 @@ Every implementation task should have an ID from the development plan. A change 
 - [Concurrent adapter Close barrier](host_argument_stage_array_ownership_test.go) | Holds the underlying Host Close callback while a second Close races; verifies rejection, no duplicate Host cleanup, and idempotence.
 
 - [Close waits for active StageArray](host_argument_stage_array_ownership_test.go) | Blocks the Host staging callback and proves Close waits for the active operation before invoking Host cleanup.
+
+- [Reentrant cleanup registration barrier](host_argument_stage_array_ownership_test.go) | Ensures a cleanup task registered during a detached Release retry is drained on a later Close pass before Host Close can run.
