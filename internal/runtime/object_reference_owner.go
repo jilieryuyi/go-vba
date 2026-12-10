@@ -108,10 +108,10 @@ func (owner *ObjectReferenceOwnerToken) closeAcquisitionsIfDrainedLocked() {
 }
 
 // Done returns a channel closed after admission has been closed, all owner-aware
-// clone transactions and in-flight Retain callbacks have completed, and every
-// registered owner-aware lease has been released. It is safe to observe before or after CloseAdmission. A failed
-// lease release does not complete the channel; callers may retry the release
-// and observe completion.
+// clone transactions and in-flight Retain callbacks have completed, every
+// registered lease has been released, and every registered rollback cleanup
+// handle has completed. It is safe to observe before or after CloseAdmission.
+// Failed lease releases and pending rollback handles keep the channel open.
 //
 // Done is a notification primitive, not a substitute for checking Status:
 // callers that need diagnostics should inspect both after the channel closes.
@@ -138,10 +138,19 @@ func (owner *ObjectReferenceOwnerToken) ensureDoneLocked() {
 
 func (owner *ObjectReferenceOwnerToken) closeDoneIfDrainedLocked() {
 	owner.ensureDoneLocked()
-	if owner.closed && owner.active == 0 && owner.acquiring == 0 && owner.cloning == 0 && !owner.doneClosed {
-		close(owner.done)
-		owner.doneClosed = true
+	if !owner.closed || owner.active != 0 || owner.acquiring != 0 || owner.cloning != 0 || owner.doneClosed {
+		return
 	}
+	// A failed clone rollback can contain partially-created Automation
+	// references that are not represented by ownerTokenLease.active. Keep Done
+	// open until the exact registered cleanup handles have also drained.
+	for _, cleanup := range owner.pending {
+		if _, _, complete := cleanup.Status(); !complete {
+			return
+		}
+	}
+	close(owner.done)
+	owner.doneClosed = true
 }
 
 // Status reports whether admission is closed and how many owner-aware
