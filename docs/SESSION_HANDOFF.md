@@ -6465,3 +6465,15 @@ Date: 2026-12-11
 - Added a context cancellation check immediately before the WAL append.
 - Follow-up log: `docs/DEVLOG_2026-12-11_VERIFIED_UNKNOWN_TO_COMMITTED_FOLLOWUP.md`.
 - Latest CI run `48597257348` failed on both jobs within about three seconds; no job steps, logs, or artifacts are exposed by the available GitHub results. Root cause is not established; no test pass is claimed.
+
+## Recovery Lease backing-directory identity pinning
+
+Date: 2026-12-11
+
+- Captured the canonical directory identity (os.FileInfo) when opening FileHostArgumentTransactionMutationBatchRecoveryLeaseStore.
+- All store operations that touch ownership state now reject a missing, non-directory, or replaced root by comparing os.SameFile against the captured identity. Issued lease objects carry the same identity so Release cannot target a replacement directory.
+- Added TestRecoveryLeaseStoreRejectsBackingDirectoryReplacedByDirectory; it checks Acquire, CurrentFencingEpoch, ValidateActiveRecoveryLease, verified stale cleanup, and Release, and confirms a sentinel in the replacement directory remains untouched.
+- Commits: 2fd0f1b25a244dc633b9a156271b0eeb539bfcf4, c1ff2183adf535c766fbe7458c799a88cbdbb01d.
+- CI run 48617476725 failed before actionable steps: Linux and Windows jobs have steps: null, log retrieval returns BlobNotFound, and there are no artifacts. Do not claim the source passed or failed tests; the result is non-diagnostic.
+- Remaining limitation: this narrows persistent root replacement but cannot eliminate a hostile concurrent swap between pathname validation and the following filesystem operation. Keep the parent directory trusted.
+- Next: extend the same directory-identity invariant to the Receipt Journal, immutable Manifest, and Commit Evidence stores; add replacement-by-new-directory regressions, then obtain actionable Linux/Windows Go 1.23 CI output.
