@@ -7956,3 +7956,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify a failed native Release remains retryable without replaying successful releases.
 - [ ] Run the focused runtime test, full Go 1.23 suite, race detector, vet, and Windows Automation with actionable CI logs.
 - [ ] Extend the same mixed-ownership assertions through public Host `ReadArray`/`StageArray` conversion and callback-failure cleanup.
+
+
+## 2026-12-10 — Public Host array staging preserves ordinary object identity
+- [x] Add a public transaction bridge regression with a closeable ordinary Host object nested in a Host-owned Variant array.
+- [x] Verify StageArray receives the exact original Host object identity while the callback receives an isolated array container.
+- [x] Verify callback mutation does not modify the caller's original array and does not invoke the Host object's Close method.
+- [ ] Diagnose and repair the Go 1.23 and Windows Automation workflow failures for commit `274a9444`; retrieve actionable logs before attributing the failure to this test.
+- [ ] Add the corresponding ReadArray object-identity and ownership regression, then validate focused/full/race/vet checks.
