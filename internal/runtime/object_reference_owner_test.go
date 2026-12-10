@@ -663,3 +663,51 @@ func TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup(t *testing
 		t.Fatalf("partial Automation clone Close calls = %d, want 3", partial.closeCalls)
 	}
 }
+
+
+func TestObjectReferenceOwnerDoneDrainsWhenHandedOffCleanupRetriesExternally(t *testing.T) {
+	partial := &partialAutomationCloneResult{failFirst: true}
+	token := NewObjectReferenceOwnerToken()
+	_, cloneErr := CloneOwnedObjectReferencesFor(
+		ObjectValue(&partialAutomationCloneObject{clone: partial}),
+		token,
+	)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferencesFor error = nil, want partial clone rollback failure")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error %v does not expose its pending cleanup handle", cloneErr)
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 1 || references == 0 {
+		t.Fatalf("registered pending cleanup = (%d,%d), want one non-empty handle", handles, references)
+	}
+
+	token.CloseAdmission()
+	select {
+	case <-token.AcquisitionsDone():
+	default:
+		t.Fatal("AcquisitionsDone remained open after failed clone transaction")
+	}
+	done := token.Done()
+	select {
+	case <-done:
+		t.Fatal("Done closed while handed-off rollback cleanup remained pending")
+	default:
+	}
+
+	// Environment and Context teardown may own the retry queue after this
+	// handle has been transferred. Completing the handle there must also
+	// detach it from the original receiving Owner Token.
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("external pending cleanup retry: %v", err)
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("owner pending cleanup after external retry = (%d,%d), want (0,0)", handles, references)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("Done remained open after externally retried cleanup completed")
+	}
+}
