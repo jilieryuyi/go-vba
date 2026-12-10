@@ -6541,3 +6541,13 @@ Date: 2026-12-11
 - Detail: docs/DEVLOG_2026-12-11_WINDOWS_HANDLE_RELATIVE_PUBLICATION.md.
 - Latest Actions run 48622506141 (#22061) reports steps:null/logs_url:null for both jobs; no compile/test pass is established.
 - Next: validate native NT calls on actionable Windows amd64 runner; add fault injection and crash/reopen tests; assess Windows directory-entry durability; run Linux full/race/vet and Windows tests.
+
+
+## Windows concurrent immutable publication regression — 2026-12-11
+
+- Added `TestWindowsTransactionStoreConcurrentPublicationIsNoReplace` with 32 simultaneous publishers targeting one immutable transaction-record name.
+- The test requires exactly one successful publisher; all competitors must receive `os.ErrExist`; the committed payload must match the winner; and no temporary staging entries may remain.
+- A subsequent publication must still be rejected without changing the winning record. Assertions use the verified directory-handle read path.
+- Commits: initial test `248f6bc4d7ca67f1bae773d6dd9f0bc6356c85a1`; handle-relative assertion refinement `f3474d9bc4db4c2de2623ef3bf3fa1b2b1d04b8d`.
+- Validation has not been run. The test is Windows-only; do not claim native NT publication behavior is verified until an actionable Windows runner executes it.
+- Next: add deterministic failure-injection coverage around staging write/sync, no-replace link, and staging unlink; ensure cleanup failures remain observable/retryable rather than silently discarded. Then add process-crash/reopen coverage and obtain actionable Windows/Linux CI results.
