@@ -400,6 +400,7 @@ Every implementation task should have an ID from the development plan. A change 
 - [Nested constructor rollback ownership](docs/DEVELOPMENT_STATUS.md) | Child cleanup retained after later Host adapter panic
 
 ## Latest development addenda
+- [Host idempotency ledger reopen regression](docs/DEVLOG_2026-12-10_HOST_LEDGER_REOPEN.md) | Fresh Host-store/adapter reconstruction restores durable mutation outcome without replaying the side effect
 - [Host mutation failure-window regressions](docs/DEVLOG_2026-12-10_HOST_MUTATION_FAILURE_WINDOWS.md) | Lease revoked between Observe/Apply and Host-commit/receipt-publication recovery
 - [Concurrent successor/stale-owner Host mutation race](docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_OWNER_HANDOFF_RACE.md) | Epoch-1/epoch-2 handoff race, stale-owner rejection, and exactly-once side effect
 - [Concurrent atomic Host mutation deduplication](docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_CONCURRENCY.md) | 16 concurrent duplicate requests, one Host side effect under the atomic idempotency contract
