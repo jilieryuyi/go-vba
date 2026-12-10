@@ -1,3 +1,12 @@
+## 2026-12-10 — O2.4 owner propagation audit and cross-Context regression coverage
+
+- Fixed an interface-comparison panic hazard: owner identity is now type-asserted to *EvaluationContext before pointer comparison. Arbitrary non-comparable values stored through the opaque identity API are safely classified as foreign.
+- Added bindEnvironmentOwnerContext and applied it at module Environment creation, module procedure Static Environment creation, context procedure Static Environment creation, and Class procedure Static Environment creation. Root Variables, activation frames, and Class fields were already tagged.
+- The class implementation has no separate classInterfaceView wrapper in class_runtime.go: Implements is represented by the same concrete *classInstance and identity checks; owner-aware retain therefore remains on the concrete instance. No additional projection wrapper was found in the inspected runtime source.
+- Added tests for non-comparable owner identities, Release panic retry, module/static owner identity, Class Static owner identity, and a real cross-Context storage path using receiving Environment.Declare. The end-to-end test expects declaring Context.Close to return ErrForeignClassOwnerReferences, verifies the instance remains alive, closes the receiving Environment, then retries declaring Close.
+- Code commits for this continuation: 6524781, 2adb0ce, b1b11ae, 62ef69c, 35f112b, 984d600, 13a87ab, c3832a0.
+- Validation remains unconfirmed: no local checkout is available. Actions run 48437024330 completed as failure, but both jobs returned null steps; fetching job logs returned BlobNotFound. Commit c3832a0 has not yet surfaced a push workflow run. No Go tests, race tests, or vet result is claimed.
+- Next: inspect and fix any compile/test failures once a runner produces actual logs; verify the new cross-Context regression end-to-end; add retain-vs-Close race and concurrent lease-release tests; audit any additional Environment constructors outside the inspected context/class runtime paths.
 ## 2026-12-10 — O2.3 foreign Class owner pin implementation
 
 - Added runtime ObjectReferenceOwnerToken receiving-context identity accessors. Environment tokens now carry the owning EvaluationContext identity; root Variables, procedure activation Environments, and Class field Environments are tagged at creation.
