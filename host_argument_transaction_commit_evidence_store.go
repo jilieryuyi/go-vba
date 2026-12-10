@@ -58,6 +58,8 @@ func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostA
 	if err := os.MkdirAll(absolute, 0700); err != nil {
 		return nil, err
 	}
+	absolute, err = filepath.EvalSymlinks(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: canonicalize commit evidence directory: %w", err) }
 	rootInfo, err := os.Stat(absolute)
 	if err != nil { return nil, fmt.Errorf("govba: inspect commit evidence directory after open: %w", err) }
 	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: commit evidence path %q is not a directory", absolute) }
