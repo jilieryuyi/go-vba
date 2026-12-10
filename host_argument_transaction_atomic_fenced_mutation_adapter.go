@@ -7,6 +7,7 @@ import (
 
 // HostArgumentTransactionAtomicFencedMutationAdapter is the preferred Host
 // contract for durable mutation recovery. The Host must atomically:
+//   - durably advance the operation's fencing high-water when a lease is acquired;
 //   - reject a fencing epoch below the operation's accepted high-water mark;
 //   - deduplicate the supplied idempotency key;
 //   - compare the authoritative state with ExpectedBefore/ExpectedAfter;
@@ -16,7 +17,8 @@ import (
 // A repeated key with the same operation must return the prior successful
 // outcome without repeating the external effect. Reuse of a key for different
 // mutation content must be rejected. The key is derived by GoVBA from
-// DomainIdentity, OperationID, Fingerprint, and Sequence.
+// DomainIdentity, OperationID, Fingerprint, and Sequence. The Host must also
+// serialize AdvanceFencingEpoch with mutation application.
 type HostArgumentTransactionAtomicFencedMutationAdapter interface {
 	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
 	ApplyMutationWithIdempotencyKeyAndFencingEpoch(
