@@ -1534,6 +1534,9 @@ type CleanupDiagnostics struct {
 	CloneCleanupPendingReferences int
 	CloneCleanupRetryingHandles  int
 	CloneCleanupCompletedHandles int
+	CloneCleanupQueueUnretainedEntries []int
+	CloneCleanupQueueDuplicateEntries []int
+	CloneCleanupNilRetainedHandles int
 }
 
 // CleanupDiagnostics returns a point-in-time view of cleanup obligations.
@@ -1552,6 +1555,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 	result.RegistrationErrors = c.CleanupRegistrationErrors()
 	for cleanup := range c.cloneCleanupRetained {
 		if cleanup == nil {
+			result.CloneCleanupNilRetainedHandles++
 			continue
 		}
 		pending, retrying, complete := cleanup.Status()
@@ -1562,6 +1566,21 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		}
 		if complete {
 			result.CloneCleanupCompletedHandles++
+		}
+	}
+	seenCloneQueueHandles := make(map[*runtime.PendingObjectReferenceCleanup]int, len(c.pendingCloneCleanup))
+	for index, entry := range c.pendingCloneCleanup {
+		if entry.cleanup == nil {
+			result.CloneCleanupQueueUnretainedEntries = append(result.CloneCleanupQueueUnretainedEntries, index)
+			continue
+		}
+		if _, retained := c.cloneCleanupRetained[entry.cleanup]; !retained {
+			result.CloneCleanupQueueUnretainedEntries = append(result.CloneCleanupQueueUnretainedEntries, index)
+		}
+		if _, duplicate := seenCloneQueueHandles[entry.cleanup]; duplicate {
+			result.CloneCleanupQueueDuplicateEntries = append(result.CloneCleanupQueueDuplicateEntries, index)
+		} else {
+			seenCloneQueueHandles[entry.cleanup] = index
 		}
 	}
 	if c.cleanupDependencies != nil {
