@@ -88,3 +88,16 @@ Commits:
 - `0c07d6d3` — regression for Release panic followed by successful Close retry.
 
 CI remains runner-allocation blocked; no test execution result is claimed.
+## Host transaction Close callback failure and concurrency coverage
+
+Added regression tests for the adapter's terminal Close state when the underlying Host transaction Close callback itself fails:
+
+- A returned Close error leaves the adapter terminal to new operations and allows a later Close retry.
+- A panic from the Host Close callback is recovered as a contextual callback error; a later Close retry can complete.
+- Once Close succeeds, subsequent Close calls are idempotent and do not invoke the Host callback again.
+- A second concurrent Close while the first Host Close callback is blocked is rejected; it does not invoke the underlying callback a second time.
+
+Commit:
+- `e9c84d3d` — Host Close error, panic, retry, idempotency, and concurrent-Close regression tests.
+
+These tests are committed but not yet executed. GitHub Actions runner allocation remains the outstanding verification blocker.
