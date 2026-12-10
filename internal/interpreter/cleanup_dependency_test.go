@@ -1758,3 +1758,79 @@ func TestCleanupDependencyTransferFromConcurrentStaleHandoffsHasSingleWinner(t *
 		t.Fatalf("registry invariant after completion: %v", err)
 	}
 }
+
+
+func TestCleanupDependencyTransferFromRacesWithCompletionAtomically(t *testing.T) {
+	const rounds = 64
+	for round := 0; round < rounds; round++ {
+		registry := NewCleanupDependencyRegistry()
+		token, err := registry.Register("environment:pending")
+		if err != nil {
+			t.Fatalf("round %d register: %v", round, err)
+		}
+
+		start := make(chan struct{})
+		var transferErr error
+		var completed bool
+		var workers sync.WaitGroup
+		workers.Add(2)
+		go func() {
+			defer workers.Done()
+			<-start
+			transferErr = token.TransferFrom("environment:pending", "context:retry")
+		}()
+		go func() {
+			defer workers.Done()
+			<-start
+			completed = token.Complete()
+		}()
+		close(start)
+		workers.Wait()
+
+		if !completed {
+			t.Fatalf("round %d: completion did not succeed", round)
+		}
+		if transferErr != nil && !errors.Is(transferErr, ErrCleanupDependencyCompleted) {
+			t.Fatalf("round %d: transfer error = %v, want nil or completed", round, transferErr)
+		}
+		if got := token.Owner(); got != "" {
+			t.Fatalf("round %d: completed token owner = %q, want empty", round, got)
+		}
+		if got := registry.Pending(); got != 0 {
+			t.Fatalf("round %d: pending token count = %d, want 0", round, got)
+		}
+		if got := registry.PendingFor("environment:pending"); got != 0 {
+			t.Fatalf("round %d: source owner count = %d, want 0", round, got)
+		}
+		if got := registry.PendingFor("context:retry"); got != 0 {
+			t.Fatalf("round %d: destination owner count = %d, want 0", round, got)
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("round %d: registry invariant: %v", round, err)
+		}
+
+		events := registry.Events()
+		var transferIndex, completeIndex = -1, -1
+		for i, event := range events {
+			if event.TokenID != token.ID() {
+				continue
+			}
+			switch event.Action {
+			case "transferred":
+				transferIndex = i
+			case "completed":
+				completeIndex = i
+			}
+		}
+		if completeIndex < 0 {
+			t.Fatalf("round %d: missing completion event: %+v", round, events)
+		}
+		if transferErr == nil {
+			if transferIndex < 0 || transferIndex >= completeIndex {
+				t.Fatalf("round %d: successful transfer must precede completion: %+v", round, events)
+			}
+		} else if transferIndex >= 0 {
+			t.Fatalf("round %d: rejected transfer unexpectedly emitted transfer event: %+v", round, events)
+		}
+	}
+}
