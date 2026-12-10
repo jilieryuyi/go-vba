@@ -7125,3 +7125,12 @@ Date: 2026-12-11
 - Commits: `85bcd167641d9267ed65f73011fb40b84339164b` (invariant checks), `0c30e665a67bbbf81a089743c2bcda23e48a9036` (empty-bucket regression), `f539e05935808671ae08164dd38534fd951d5413` (large sparse graph regression).
 - Validation: source commits are present on GitHub. No local Go test, race, vet, or gofmt execution is available here. CI results must be checked; no test pass is claimed.
 - Next: add consistency tests for non-empty adjacency buckets whose edge cardinality/index differs in duplicate or stale states; then continue the reentrant cleanup callback and ownership-transfer audit.
+
+
+## 2026-12-11 — One-sided cleanup dependency index regression
+
+- Added `TestCleanupDependencyValidateRejectsOneSidedEdges` for both corruption directions: a forward edge without its reverse index and a reverse edge without its forward index.
+- Each case verifies `Validate` reports `ErrCleanupDependencyInvariant`; `SnapshotWithDependencies` retains the best-effort edge view (one edge for forward-only corruption, zero for reverse-only corruption) while returning the invariant error; the fixture is then repaired and the tokens are completed.
+- Commits: `1cc31956c0806c2b2e73e08d2ecf43146ce61f0a` (initial regression) and `14ac42c71e5fa2a57e3dfd3e9639fb0095d81983` (correct snapshot cardinality expectation for reverse-only corruption).
+- CI for the prior sparse-graph test commit `f539e05935808671ae08164dd38534fd951d5413` reports both jobs failed with `steps: null` and `logs_url: null`; no test execution is evidenced. No local Go test/gofmt/race/vet run is available.
+- Next: continue callback reentrancy and ownership-transfer audit; restore actionable CI before claiming verification.
