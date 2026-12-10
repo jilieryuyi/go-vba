@@ -14,16 +14,20 @@ func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 		Name: "RecursiveCalleeErrErl",
 		Declarations: []ast.Declaration{
 			procedure("RaiseOnNumberedLeafLine", ast.SubProcedure, nil, nil,
-				"100 Err.Raise 751, "recursive.leaf", "deepest activation failure""),
+				"100 Err.Raise 751, \"recursive.leaf\", \"deepest activation failure\""),
 			procedure("WalkRecursiveErrErl", ast.SubProcedure, []*ast.Parameter{{
 				Name: "depth", Type: &ast.TypeReference{Name: "Long"}, Passing: ast.ByVal,
 			}}, nil,
 				"On Error GoTo Failed\n"+
 					"If depth > 1 Then WalkRecursiveErrErl depth - 1\n"+
 					"If depth = 1 Then On Error GoTo 0\n"+
-					"200 RaiseOnNumberedLeafLine\n"+
-					"afterLeaf = afterLeaf + 1\n"+
+					"GoSub Worker\n"+
+					"afterGoSub = afterGoSub + 1\n"+
 					"GoTo Finished\n"+
+					"Worker:\n"+
+					"200 RaiseOnNumberedLeafLine\n"+
+					"workerTail = workerTail + 1\n"+
+					"Return\n"+
 					"Failed:\n"+
 					"observedDepth = depth\n"+
 					"observedErl = Err.Erl\n"+
@@ -53,7 +57,7 @@ func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 	}
 	for name, want := range map[string]int64{
 		"observedDepth": 2,
-		"observedErl": 100,
+		"observedErl": 200,
 		"observedNumber": 751,
 		"afterGoSub": 2,
 		"workerTail": 0,
