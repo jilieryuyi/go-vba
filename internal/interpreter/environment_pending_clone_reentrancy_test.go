@@ -2,7 +2,6 @@ package interpreter
 
 import (
 	"errors"
-	"fmt"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -33,15 +32,10 @@ func (source *reentrantCloneSource) CloneAutomationObjectReference() (runtime.Ob
 	return source.lease, errReentrantCloneAcquire
 }
 
-func makeReentrantCloneFailure(closeFn func() error) (runtime.Variant, error) {
-	value := runtime.ObjectValue(&reentrantCloneSource{
+func reentrantCloneValue(closeFn func() error) runtime.Variant {
+	return runtime.ObjectValue(&reentrantCloneSource{
 		lease: &reentrantCloneLease{close: closeFn},
 	})
-	_, err := runtime.CloneOwnedObjectReferences(value)
-	if !errors.Is(err, errReentrantCloneAcquire) || !errors.Is(err, errReentrantCloneRelease) {
-		return runtime.Variant{}, fmt.Errorf("prepare failed clone: %w", err)
-	}
-	return value, err
 }
 
 func TestEnvironmentDetachedCloneBatchPreservesReentrantRegistrationAfterPanic(t *testing.T) {
@@ -49,7 +43,7 @@ func TestEnvironmentDetachedCloneBatchPreservesReentrantRegistrationAfterPanic(t
 
 	var firstErr error
 	firstAttempts := 0
-	firstValue, err := makeReentrantCloneFailure(func() error {
+	firstValue := reentrantCloneValue(func() error {
 		firstAttempts++
 		switch firstAttempts {
 		case 1:
@@ -65,25 +59,19 @@ func TestEnvironmentDetachedCloneBatchPreservesReentrantRegistrationAfterPanic(t
 			return nil
 		}
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	_, firstErr = runtime.CloneOwnedObjectReferences(firstValue)
 	if !errors.Is(firstErr, errReentrantCloneAcquire) || !errors.Is(firstErr, errReentrantCloneRelease) {
 		t.Fatalf("first clone error = %v, want acquisition and rollback errors", firstErr)
 	}
 
 	secondAttempts := 0
-	secondValue, err := makeReentrantCloneFailure(func() error {
+	secondValue := reentrantCloneValue(func() error {
 		secondAttempts++
 		if secondAttempts == 1 {
 			return errReentrantCloneRelease
 		}
 		return nil
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	_, secondErr := runtime.CloneOwnedObjectReferences(secondValue)
 	if !errors.Is(secondErr, errReentrantCloneAcquire) || !errors.Is(secondErr, errReentrantCloneRelease) {
 		t.Fatalf("second clone error = %v, want acquisition and rollback errors", secondErr)
