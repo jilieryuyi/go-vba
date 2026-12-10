@@ -911,3 +911,43 @@ func TestRecoveryLeaseOrphanTempCleanupRetriesDirectorySyncAfterUnlink(t *testin
 		t.Fatalf("directory sync calls=%d; want 2", calls)
 	}
 }
+
+
+func TestRecoveryLeaseAcquireUsesInjectedDirectorySyncBoundary(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-acquire-directory-sync-boundary")
+
+	calls := 0
+	store.syncDir = func(dir string) error {
+		calls++
+		if calls == 2 {
+			return errors.New("injected lease publication directory sync failure")
+		}
+		return syncWALSnapshotDirectory(dir)
+	}
+	lease, err := store.Acquire(context.Background(), request)
+	if err == nil || !strings.Contains(err.Error(), "injected lease publication directory sync failure") {
+		t.Fatalf("Acquire error=%v; want injected publication sync failure", err)
+	}
+	if lease != nil {
+		t.Fatal("Acquire returned a lease after publication durability failed")
+	}
+	if calls != 2 {
+		t.Fatalf("directory sync calls=%d; want cleanup and publication sync", calls)
+	}
+	if _, err := os.Stat(store.leasePath(request)); err != nil {
+		t.Fatalf("published marker must remain after ambiguous sync failure: %v", err)
+	}
+
+	// A caller must explicitly verify the interrupted owner before reclaiming
+	// the marker left by the ambiguous publication result.
+	store.syncDir = syncWALSnapshotDirectory
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
+		store, request, "test supervisor confirmed interrupted acquisition stopped",
+	); err != nil {
+		t.Fatalf("verified cleanup after ambiguous publication: %v", err)
+	}
+}
