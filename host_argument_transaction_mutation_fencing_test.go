@@ -351,3 +351,100 @@ func TestMutationIdempotencyKeyIsStableAndSequenceScoped(t *testing.T) {
 		t.Fatalf("different mutation sequences share idempotency key %q", key1)
 	}
 }
+
+
+// atomicMutationContractTestStore is a deterministic model of the resource
+// owner's single-transaction contract. Every ownership check, epoch update,
+// idempotency lookup, compare, and mutation is protected by the same mutex.
+type atomicMutationContractTestStore struct {
+	mu sync.Mutex
+	token string
+	epoch uint64
+	state HostArgumentTransactionStateCondition
+	applied int
+	outcomes map[string]error
+}
+
+func (s *atomicMutationContractTestStore) ObserveMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, _ HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.state, nil
+}
+
+func (s *atomicMutationContractTestStore) ApplyMutationAtomically(_ context.Context, _ HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, key string, fence HostArgumentTransactionMutationFence) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := fence.Validate(); err != nil { return err }
+	if fence.OwnershipToken != s.token || fence.FencingEpoch < s.epoch {
+		return ErrHostArgumentTransactionMutationReceiptStaleEpoch
+	}
+	if prior, exists := s.outcomes[key]; exists { return prior }
+	if fence.FencingEpoch > s.epoch { s.epoch = fence.FencingEpoch }
+	if s.state == *mutation.ExpectedAfter {
+		s.outcomes[key] = nil
+		return nil
+	}
+	if s.state != *mutation.ExpectedBefore {
+		s.outcomes[key] = ErrHostArgumentTransactionMutationReceiptConflict
+		return ErrHostArgumentTransactionMutationReceiptConflict
+	}
+	s.state = *mutation.ExpectedAfter
+	s.applied++
+	s.outcomes[key] = nil
+	return nil
+}
+
+func TestAtomicMutationContractDeduplicatesConcurrentRetries(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-contract-deduplicates")
+	mutation := newBatchMutation(1, "before", "after")
+	store := &atomicMutationContractTestStore{
+		token:"owner-1", epoch:1, state:*mutation.ExpectedBefore,
+		outcomes:make(map[string]error),
+	}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+
+	const workers = 24
+	start := make(chan struct{})
+	results := make(chan error, workers)
+	var wg sync.WaitGroup
+	for i:=0; i<workers; i++ {
+		wg.Add(1)
+		go func(){
+			defer wg.Done()
+			<-start
+			results <- adapter.ApplyMutationWithLease(context.Background(), request, mutation, "owner-1", 1)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+	for err := range results { if err != nil { t.Errorf("concurrent retry: %v", err) } }
+
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if store.applied != 1 { t.Fatalf("Host applied=%d; want exactly one", store.applied) }
+	if store.state != *mutation.ExpectedAfter { t.Fatalf("Host state=%+v; want ExpectedAfter", store.state) }
+	if len(store.outcomes) != 1 { t.Fatalf("stored outcomes=%d; want one idempotency record", len(store.outcomes)) }
+}
+
+func TestAtomicMutationContractRejectsStaleEpochBeforeDeduplication(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-contract-stale-epoch")
+	mutation := newBatchMutation(1, "before", "after")
+	store := &atomicMutationContractTestStore{
+		token:"owner-2", epoch:2, state:*mutation.ExpectedBefore,
+		outcomes:make(map[string]error),
+	}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+
+	if err := adapter.ApplyMutationWithLease(context.Background(), request, mutation, "owner-1", 1); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("stale owner result=%v; want stale-epoch rejection", err)
+	}
+	store.mu.Lock()
+	applied, epoch, state, outcomes := store.applied, store.epoch, store.state, len(store.outcomes)
+	store.mu.Unlock()
+	if applied != 0 || epoch != 2 || state != *mutation.ExpectedBefore || outcomes != 0 {
+		t.Fatalf("stale attempt changed Host: applied=%d epoch=%d state=%+v outcomes=%d", applied, epoch, state, outcomes)
+	}
+}
