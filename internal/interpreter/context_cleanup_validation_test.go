@@ -199,3 +199,27 @@ func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 		}
 	})
 }
+
+func TestValidateCleanupReportsMissingTokensAcrossEveryQueue(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.pendingHostLeaseCleanup = append(ctx.pendingHostLeaseCleanup, trackedCleanupObligation{cleanup: func() error { return nil }})
+	ctx.pendingEnumeratorCleanup = append(ctx.pendingEnumeratorCleanup, trackedCleanupObligation{cleanup: func() error { return nil }})
+	ctx.pendingTransactionCleanup = append(ctx.pendingTransactionCleanup, trackedCleanupObligation{cleanup: func() error { return nil }})
+	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, trackedCloneCleanup{})
+	ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, trackedVariantCleanup{value: runtime.Empty()})
+	ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, trackedVariantCleanup{value: runtime.Empty()})
+	ctx.pendingFrameCleanup = append(ctx.pendingFrameCleanup, NewEnvironment())
+
+	err := ctx.ValidateCleanup()
+	if !errors.Is(err, ErrCleanupDiagnosticsInvalid) {
+		t.Fatalf("ValidateCleanup error = %v, want ErrCleanupDiagnosticsInvalid", err)
+	}
+	for _, queue := range []string{
+		"host-lease", "enumerator", "transaction", "clone-rollback",
+		"variant", "persistent-lvalue", "procedure-frame",
+	} {
+		if !strings.Contains(err.Error(), "queue \""+queue+"\"") {
+			t.Errorf("ValidateCleanup error %q does not identify missing token queue %q", err, queue)
+		}
+	}
+}
