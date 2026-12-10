@@ -152,7 +152,7 @@ func TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPan
 		t.Fatalf("Close after callback panic: %v", err)
 	}
 	if tx.closeCalls.Load() != 1 {
-		t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
+		t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls.Load())
 	}
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
@@ -393,7 +393,7 @@ func (tx *persistentNestedUDTArrayHostTransaction) StageArray(_ context.Context,
 }
 
 func (tx *persistentNestedUDTArrayHostTransaction) Close() error {
-	tx.closeCalls++
+	tx.closeCalls.Add(1)
 	return nil
 }
 
@@ -425,7 +425,7 @@ func TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases(t *testing.T) {
 		t.Fatalf("after StageArray retain/release = %d/%d, want 12/4 (source, callback, and persistent Host leases)", owner.retains, owner.releases)
 	}
 	if err := adapter.Close(); err != nil { t.Fatalf("adapter Close: %v", err) }
-	if tx.closeCalls != 1 { t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls) }
+	if tx.closeCalls.Load() != 1 { t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls) }
 	if owner.releases != 4 { t.Fatalf("adapter Close released Host-owned leases: releases = %d, want 4", owner.releases) }
 	arrayElement, err := tx.storedArray.ArrayAt([]int64{0})
 	if err != nil { t.Fatal(err) }
@@ -703,7 +703,7 @@ func TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray(t *testing.T)
 		t.Fatalf("Close returned while StageArray callback was active: %v", err)
 	case <-time.After(25 * time.Millisecond):
 	}
-	if tx.closeCalls != 0 { t.Fatalf("Host Close calls before StageArray exits = %d, want 0", tx.closeCalls) }
+	if tx.closeCalls.Load() != 0 { t.Fatalf("Host Close calls before StageArray exits = %d, want 0", tx.closeCalls) }
 	close(tx.release)
 	if err := <-stageDone; err != nil { t.Fatalf("StageArray: %v", err) }
 	if err := <-closeDone; err != nil { t.Fatalf("Close after StageArray: %v", err) }
@@ -896,7 +896,11 @@ func TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback(t *testing.T
 				}
 				terminalDone <- adapter.Rollback(context.Background())
 			}()
-			<-tx.entered
+			select {
+			case <-tx.entered:
+			case <-time.After(time.Second):
+				t.Fatal("terminal callback did not start")
+			}
 
 			closeDone := make(chan error, 1)
 			go func() { closeDone <- adapter.Close() }()
@@ -922,7 +926,7 @@ func TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback(t *testing.T
 			case <-time.After(25 * time.Millisecond):
 			}
 			if tx.closeCalls != 0 {
-				t.Fatalf("Host Close calls before %s exits = %d, want 0", operation, tx.closeCalls)
+				t.Fatalf("Host Close calls before %s exits = %d, want 0", operation, tx.closeCalls.Load())
 			}
 			close(tx.release)
 			if err := <-terminalDone; err != nil {
