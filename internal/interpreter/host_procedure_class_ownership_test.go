@@ -669,9 +669,6 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 	if stagedInstance.className() != "RetryClassAfter" {
 		t.Fatalf("staged Class = %q, want RetryClassAfter", stagedInstance.className())
 	}
-	if stagedInstance.disposed {
-		t.Fatal("staged Class was disposed despite failed Rollback and Close")
-	}
 	// CloseAdmission has been called, but the staged object lease remains
 	// outstanding until the retained cleanup callback succeeds.
 	if stagedInstance.disposed {
@@ -694,8 +691,8 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 	if coordinator.closeCalls != 2 {
 		t.Fatalf("transaction Close calls after Context retry = %d, want 2", coordinator.closeCalls)
 	}
-	if stagedInstance.disposed {
-		t.Fatal("staged Class remained alive after successful transaction Close retry")
+	if !stagedInstance.disposed {
+		t.Fatal("staged Class was not disposed after successful transaction Close retry")
 	}
 	if !ctx.closed {
 		t.Fatal("EvaluationContext did not finish closing after transaction cleanup retry")
