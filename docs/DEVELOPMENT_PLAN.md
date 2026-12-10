@@ -7971,3 +7971,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify ReadArray preserves the exact Host object identity, isolates the array container, and never calls the ordinary Host object's Close method.
 - [ ] Re-run failed Go 1.23 and Windows Automation jobs from workflow run `48450552305`; inspect fresh logs and classify the earlier failure.
 - [ ] Add native retained-reference coverage through public ReadArray/StageArray, including callback failure and retryable cleanup.
+
+
+## 2026-12-10 — Native object ownership in public ReadArray snapshots
+- [x] Replace semantic `Variant.Clone()` in public Host `ReadArray` with `runtime.CloneOwnedObjectReferences`, so native object references receive independent leases while ordinary Host object identity remains intact.
+- [x] Add a regression proving ReadArray obtains a second native lease and closing the returned snapshot releases only that lease; closing the Host source releases its own lease independently.
+- [ ] Obtain an actionable CI run with assigned Go and Windows runners; current pushes still fail before any job step executes.
+- [ ] Extend ownership checks to StageArray callback lifetime and callback-error cleanup, including retryable partial release.
