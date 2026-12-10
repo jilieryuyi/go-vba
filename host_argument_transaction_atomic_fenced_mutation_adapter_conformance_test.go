@@ -340,3 +340,32 @@ func TestAtomicFencedHostLedgerEpochBarrierIsMonotonic(t *testing.T) {
 		t.Fatalf("epoch barrier changed business state: effects=%d receipts=%d", ledger.effects, len(ledger.receipts))
 	}
 }
+
+
+func TestAtomicFencedHostLedgerBarrierRejectsDelayedMutation(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-barrier-rejects-delayed")
+	mutation := atomicLedgerMutation(t, 1, "sheet5!A1", "before", "after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, mutation, *mutation.ExpectedBefore)
+	if err := ledger.AdvanceFencingEpoch(context.Background(), request, 2); err != nil {
+		t.Fatal(err)
+	}
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 1)
+	if !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("delayed epoch-1 mutation error=%v, want stale fencing epoch", err)
+	}
+	observed, err := bridge.ObserveMutation(context.Background(), request, mutation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if observed != *mutation.ExpectedBefore {
+		t.Fatalf("delayed owner changed Host state: %+v", observed)
+	}
+	if ledger.effects != 0 {
+		t.Fatalf("delayed owner caused %d effects, want zero", ledger.effects)
+	}
+}
