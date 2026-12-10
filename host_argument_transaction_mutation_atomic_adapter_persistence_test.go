@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"sync"
 	"testing"
@@ -70,6 +71,7 @@ func (s *durableAtomicMutationTestStore) persistLocked() error {
 	if err := tmp.Sync(); err != nil { _ = tmp.Close(); return err }
 	if s.persistFailAt == "after-file-sync" { _ = tmp.Close(); return errors.New("injected failure after temp file sync") }
 	if err := tmp.Close(); err != nil { return err }
+	if s.persistFailAt == "after-close" { return errors.New("injected failure after temp close") }
 	if s.persistFailAt == "before-rename" { _ = tmp.Close(); return errors.New("injected failure before rename") }
 	if err := os.Rename(name, s.path); err != nil { return err }
 	if s.persistFailAt == "after-rename" { return errors.New("injected failure after rename before directory sync") }
@@ -94,7 +96,10 @@ func (s *durableAtomicMutationTestStore) commitLocked(previousState HostArgument
 		// the authoritative file before deciding whether memory rolls back.
 		if data, readErr := os.ReadFile(s.path); readErr == nil {
 			var snapshot durableAtomicMutationTestSnapshot
-			if json.Unmarshal(data, &snapshot) == nil {
+			intended := durableAtomicMutationTestSnapshot{State: s.state, Token: s.token, Epoch: s.epoch, Outcomes: s.outcomes, Applied: s.applied}
+			if json.Unmarshal(data, &snapshot) == nil && reflect.DeepEqual(snapshot, intended) {
+				// Only accept the on-disk image as this transaction's publication
+				// when every field, including the idempotency ledger, matches.
 				s.state, s.token, s.epoch, s.outcomes, s.applied = snapshot.State, snapshot.Token, snapshot.Epoch, snapshot.Outcomes, snapshot.Applied
 				if s.outcomes == nil { s.outcomes = make(map[string]bool) }
 				return err
@@ -300,7 +305,7 @@ func TestAtomicMutationTestStoreRollsBackBeforeRenameFailure(t *testing.T) {
 
 
 func TestAtomicMutationTestStoreRollsBackBeforePublicationFailures(t *testing.T) {
-	for _, stage := range []string{"after-write", "after-file-sync", "before-rename"} {
+	for _, stage := range []string{"after-write", "after-file-sync", "after-close", "before-rename"} {
 		t.Run(stage, func(t *testing.T) {
 			ctx := context.Background()
 			request := newCoordinatorTestRequest(t, "atomic-adapter-prepublish-"+stage)
@@ -350,4 +355,39 @@ func TestAtomicMutationTestStoreReconcilesDirectorySyncError(t *testing.T) {
 		t.Fatalf("retry after directory-sync uncertainty: %v", err)
 	}
 	if store.applied != 1 { t.Fatalf("directory-sync retry duplicated side effect: %d", store.applied) }
+}
+
+
+func TestAtomicMutationTestStoreDoesNotMistakeOldSnapshotForPublishedMutation(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-existing-snapshot-prepublish-failure")
+	firstMutation := newBatchMutation(1, "before", "after")
+	path := filepath.Join(t.TempDir(), "host-state.json")
+	store, err := openDurableAtomicMutationTestStore(path, *firstMutation.ExpectedBefore)
+	if err != nil { t.Fatal(err) }
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+	if err := adapter.ApplyMutationWithLease(ctx, request, firstMutation, "owner-one", 1); err != nil {
+		t.Fatalf("initial committed mutation: %v", err)
+	}
+
+	// Simulate a distinct next transaction whose new snapshot fails before
+	// rename. The old, valid snapshot must not be mistaken for this commit.
+	previousState, previousToken, previousEpoch, previousApplied := store.state, store.token, store.epoch, store.applied
+	previousOutcomes := make(map[string]bool, len(store.outcomes))
+	for key, value := range store.outcomes { previousOutcomes[key] = value }
+	store.mu.Lock()
+	store.state = HostArgumentTransactionStateCondition{}
+	store.epoch = 2
+	store.token = "owner-two"
+	store.applied = 2
+	store.outcomes["next-key"] = true
+	store.persistFailAt = "before-rename"
+	err = store.commitLocked(previousState, previousToken, previousEpoch, previousApplied, previousOutcomes)
+	store.mu.Unlock()
+	if err == nil { t.Fatal("commit succeeded; want injected pre-rename failure") }
+	if store.state != previousState || store.token != previousToken || store.epoch != previousEpoch || store.applied != previousApplied || len(store.outcomes) != len(previousOutcomes) {
+		t.Fatalf("old snapshot was mistaken for new publication: state=%+v token=%q epoch=%d applied=%d outcomes=%d",
+			store.state, store.token, store.epoch, store.applied, len(store.outcomes))
+	}
 }
