@@ -760,3 +760,92 @@ func TestPublicHostTransactionAdapterCloseDefersReentrantCleanupUntilNextPass(t 
 	if err := adapter.Close(); err != nil { t.Fatalf("idempotent third Close: %v", err) }
 	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls) }
 }
+
+
+type reentrantCloneCleanupOwner struct {
+	adapter *publicHostArgumentTransactionAdapter
+	pending error
+	registered bool
+}
+
+type reentrantCloneCleanupLease struct {
+	owner *reentrantCloneCleanupOwner
+	closed bool
+}
+
+func (owner *reentrantCloneCleanupOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &reentrantCloneCleanupLease{owner: owner}, nil
+}
+
+func (lease *reentrantCloneCleanupLease) Close() error {
+	if lease.closed {
+		return nil
+	}
+	lease.closed = true
+	if !lease.owner.registered {
+		lease.owner.registered = true
+		lease.owner.adapter.retainPendingCloneCleanup(lease.owner.pending)
+	}
+	return nil
+}
+
+func TestPublicHostTransactionAdapterCloseDefersReentrantCloneRollbackUntilNextPass(t *testing.T) {
+	rollbackOwner := &partialCloneFailureOwner{
+		failAt: 2,
+		releaseFailures: 1,
+	}
+	rollbackSource := runtime.UserDefinedValueWithIdentity("RollbackRecord", "module.RollbackRecord", map[string]runtime.Variant{
+		"AReference": runtime.ObjectValue(rollbackOwner),
+		"BReference": runtime.ObjectValue(rollbackOwner),
+	})
+	_, rollbackErr := runtime.CloneOwnedObjectReferences(rollbackSource)
+	if rollbackErr == nil || !strings.Contains(rollbackErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("prepare pending rollback error = %v, want injected Retain failure", rollbackErr)
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(rollbackErr, &pending) {
+		t.Fatalf("rollback error %v does not expose pending cleanup", rollbackErr)
+	}
+
+	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	owner := &reentrantCloneCleanupOwner{adapter: adapter, pending: rollbackErr}
+	firstSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("clone first cleanup snapshot: %v", err)
+	}
+	adapter.retainPendingStageCleanup(firstSnapshot)
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup registered during Close") {
+		t.Fatalf("first Close error = %v, want reentrant clone-cleanup barrier error", firstErr)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after reentrant clone cleanup registration = %d, want 0", tx.closeCalls)
+	}
+	adapter.mu.Lock()
+	pendingClones := len(adapter.pendingCloneCleanup)
+	adapter.mu.Unlock()
+	if pendingClones != 1 {
+		t.Fatalf("pending clone cleanup after reentrant registration = %d, want 1", pendingClones)
+	}
+	if rollbackOwner.releases != 0 {
+		t.Fatalf("rollback lease releases before retry = %d, want 0", rollbackOwner.releases)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after clone rollback registration: %v", err)
+	}
+	if rollbackOwner.releases != 1 {
+		t.Fatalf("rollback lease releases after second Close = %d, want 1", rollbackOwner.releases)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after clone rollback retry = %d, want 1", tx.closeCalls)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("idempotent third Close: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
+	}
+}
