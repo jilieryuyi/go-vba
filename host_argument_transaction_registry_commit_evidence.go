@@ -81,6 +81,9 @@ func (r *WALHostArgumentTransactionOperationRegistry) ResolveUnknownHostArgument
 	if current.CommitEvidenceAuthority != "" || current.CommitEvidenceReference != "" || current.CommitEvidenceManifestDigest != "" {
 		return current, ErrHostArgumentTransactionStateConflict
 	}
+	if err := ctx.Err(); err != nil {
+		return current, err
+	}
 
 	current.State = HostArgumentTransactionResolutionCommitted
 	current.CommitDecisionRecorded = true
