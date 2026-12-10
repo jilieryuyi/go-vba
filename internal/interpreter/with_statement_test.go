@@ -1901,3 +1901,86 @@ func TestWithPropertyGetReceiverReleasesLeaseWhenBodyFailsUnderResumeNext(t *tes
 		t.Fatalf("object references unbalanced after context close: Retain=%d Release=%d", state.retains, state.releases)
 	}
 }
+
+
+func TestWithBodyFailurePreservesPrimaryErrorAndRetriesReceiverLeaseCleanup(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	holderModule := &ast.Module{
+		Name: "WithBodyAndLeaseFailureHolder", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	bodyFailure := errors.New("primary With body failure")
+	if err := ctx.RegisterBuiltinFunction("FailWithBodyBeforeLeaseRelease", func([]runtime.Variant) (runtime.Variant, error) {
+		return runtime.Variant{}, bodyFailure
+	}); err != nil {
+		t.Fatalf("register body failure: %v", err)
+	}
+	state := &withLeaseProbeState{value: 8}
+	if err := ctx.DeclareVariable("probe", runtime.ObjectValue(&withLeaseProbeObject{state: state})); err != nil {
+		t.Fatalf("declare probe: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New WithBodyAndLeaseFailureHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = probe")); err != nil {
+		t.Fatalf("initialize holder: %v", err)
+	}
+	state.mu.Lock()
+	state.releaseFailures = 1
+	state.mu.Unlock()
+
+	err = ctx.Execute(parseStatementsForContext(
+		"With holder.Value\n" +
+			"  FailWithBodyBeforeLeaseRelease()\n" +
+			"End With",
+	))
+	if !errors.Is(err, bodyFailure) {
+		t.Fatalf("With returned error %v; want primary body error to remain discoverable", err)
+	}
+	if err == nil || !strings.Contains(err.Error(), "simulated Host Release failure") {
+		t.Fatalf("With error %v does not report the receiver lease cleanup failure", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending Variant cleanup entries = %d, want 1 retained retry obligation", len(ctx.pendingVariantCleanup))
+	}
+	state.mu.Lock()
+	attempts, releases := state.releaseAttempts, state.releases
+	live := state.retains - state.releases
+	state.mu.Unlock()
+	if attempts != 1 || releases != 0 {
+		t.Fatalf("lease cleanup attempts/successes after failed With = %d/%d, want 1/0", attempts, releases)
+	}
+	if live != 3 {
+		t.Fatalf("live object references after failed cleanup = %d, want source + holder field + pending With lease", live)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry the retained receiver lease: %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.releaseAttempts != 2 || state.releases != 1 {
+		t.Fatalf("lease cleanup attempts/successes after context retry = %d/%d, want 2/1", state.releaseAttempts, state.releases)
+	}
+	if state.retains != state.releases {
+		t.Fatalf("object references unbalanced after retry: Retain=%d Release=%d", state.retains, state.releases)
+	}
+}
