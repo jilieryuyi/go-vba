@@ -499,9 +499,22 @@ func TestEnvironmentNestedVariantStorageUsesReceivingOwnerToken(t *testing.T) {
 		t.Fatalf("nested array release left pins: %d/%d", owners, references)
 	}
 
+	udtEnvironment := NewEnvironment()
+	if _, err := receiving.ensureEnvironmentCleanupToken(udtEnvironment, cleanupOwnerEnvironment); err != nil {
+		t.Fatalf("register UDT receiving Environment: %v", err)
+	}
 	udtValue := runtime.UserDefinedValue("ForeignHolder", map[string]runtime.Variant{"Object": value})
-	if err := environment.Declare("nestedUDT", udtValue, false); err == nil {
-		t.Fatal("declare into closed Environment unexpectedly succeeded")
+	if err := udtEnvironment.Declare("nestedUDT", udtValue, false); err != nil {
+		t.Fatalf("declare nested UDT: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("nested UDT owner counts = %d/%d, want 1/1", owners, references)
+	}
+	if err := udtEnvironment.Close(); err != nil {
+		t.Fatalf("close nested UDT Environment: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("nested UDT release left pins: %d/%d", owners, references)
 	}
 	if err := declaring.Close(); err != nil {
 		t.Fatalf("close declaring Context: %v", err)
