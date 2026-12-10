@@ -21131,3 +21131,11 @@ Date: 2026-12-10
 - Added `TestAbortStagingWriterMarkerDoesNotRemoveReplacement`; updated the existing rollback test for the expected marker payload.
 - Commits: `278870f72a320f9d8eb226df9ed11dc105a54f13`, `8e7475c8d6c713f4772bd5922dc17edec5c5c059`.
 - Validation: CI runner allocation remains unavailable; no claim of passing Go tests is made.
+
+
+## 2026-12-10 — Canonicalize staging writer lease roots
+
+- `acquireHostArgumentTransactionStagingWriterLease` now resolves roots through absolute-path and symlink canonicalization before consulting the in-process lease registry or creating the cross-process marker.
+- This aligns acquisition with verified stale-marker cleanup and prevents two path aliases (for example, a real directory and a symlink to it) from creating independent in-process lease entries for the same directory.
+- Added `TestStagingWriterLeaseCanonicalizesSymlinkAliases`, covering shared reference counting and final marker removal through canonical-equivalent paths. The test skips where directory symlinks are unavailable.
+- Commits: `3978446500eec166062464d47db80b2f4f45d357`, `8ae724704258cdfd0882bd89e7eef5f31f613e2e`.
