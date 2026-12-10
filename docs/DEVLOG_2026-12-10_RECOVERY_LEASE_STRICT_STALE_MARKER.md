@@ -37,3 +37,15 @@ A follow-up review found two defects in the newly added test code: the epoch ass
 Commit: `48ed3e3`.
 
 The push-triggered Actions run for this commit (`48517277875`) also ended in failure, but GitHub returned no job steps for either runner. There is no usable Go compiler/test output in the available run metadata, so the repository still needs an actual local or hosted Go 1.23 execution. The test correction is committed; it is not represented as verified.
+
+## Duplicate-key rejection hardening
+
+Follow-up review identified that Go's standard JSON decoder accepts duplicate object keys (the later value wins), even with `DisallowUnknownFields`. Recovery lease records now pass through a duplicate-key scan before strict struct decoding. The same decoder is used by stale cleanup and active-owner validation, so the two security-sensitive readers interpret the marker identically.
+
+Regression cases cover duplicate `version`, duplicate `token`, and duplicate `epoch` fields. The duplicate-key scan also requires a top-level JSON object and rejects trailing values/data.
+
+Commits:
+- `95159bd`: strict duplicate-key-aware record decoder used by stale cleanup and active validation.
+- `7b06ddc`: regression coverage for duplicate ownership fields.
+
+The read/validate/remove TOCTOU race remains open. This increment does not claim atomic stale cleanup, and it does not replace the need for a cross-process lock primitive shared by acquisition, release, and administrative cleanup.
