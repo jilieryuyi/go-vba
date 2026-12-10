@@ -403,12 +403,16 @@ func TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure(t *testing.T
 	firstErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: first})
 	secondErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: second})
 
-	adapter := &publicHostArgumentTransactionAdapter{}
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 	adapter.retainPendingCloneCleanup(firstErr)
 	adapter.retainPendingCloneCleanup(secondErr)
 
-	if err := adapter.retryPendingCloneCleanup(); err == nil {
-		t.Fatal("first cleanup pass succeeded, want first handle's injected retry failure")
+	if err := adapter.Close(); err == nil {
+		t.Fatal("first Close succeeded, want first handle's injected retry failure")
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after partial cleanup = %d, want 0", tx.closeCalls)
 	}
 	if got, want := strings.Join(calls, ","), "second,first"; got != want {
 		t.Fatalf("first retry order = %q, want %q", got, want)
@@ -420,8 +424,11 @@ func TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure(t *testing.T
 		t.Fatalf("remaining handle status = (%d, %t, %t), want (1, false, false)", pending, retrying, complete)
 	}
 
-	if err := adapter.retryPendingCloneCleanup(); err != nil {
-		t.Fatalf("second cleanup pass: %v", err)
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after partial cleanup: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after all cleanup succeeds = %d, want 1", tx.closeCalls)
 	}
 	if got, want := strings.Join(calls, ","), "second,first,first"; got != want {
 		t.Fatalf("all retry calls = %q, want %q", got, want)
