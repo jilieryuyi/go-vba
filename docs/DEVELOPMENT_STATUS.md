@@ -21321,3 +21321,11 @@ Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and
 - Added deterministic coverage proving the callback receives the original handle and errors.Is can identify both the primary metadata error and the independent close failure. This avoids relying on an already-closed OS handle to infer a close error.
 - Scope: this validates error aggregation and callback routing, not a real Windows kernel close failure during directory validation.
 - Validation: not run locally; latest GitHub Actions jobs still expose no steps or logs. No test, formatting, cross-compilation, or Windows execution pass is claimed.
+
+
+## Windows close-error helper edge cases — 2026-12-11
+
+- Extended the focused Windows helper tests for nil handles (callback must not run), missing close callbacks (primary error retained and misuse reported), and successful close callbacks (the original primary error is returned unchanged).
+- The earlier injected-failure test continues to verify both independent causes through errors.Is.
+- CI run 48628294875 (#22122) failed in both Go 1.23 and Windows native Automation jobs. GitHub reports no step summaries or log URLs; fetching the job log returns BlobNotFound. The failure is currently non-diagnostic, not evidence that these new edge-case tests ran.
+- No gofmt, local test, cross-compile, or Windows runtime success is claimed.
