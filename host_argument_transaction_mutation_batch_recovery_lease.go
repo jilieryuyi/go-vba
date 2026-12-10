@@ -430,7 +430,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) PublishRece
 	defer gate.Close()
 	if err := ctx.Err(); err != nil { return err }
 
-	data, err := os.ReadFile(s.leasePath(request))
+	data, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(s.leasePath(request))
 	if err != nil {
 		return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err)
 	}
