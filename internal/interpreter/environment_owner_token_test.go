@@ -459,3 +459,60 @@ func TestEnvironmentCloseSkipsExternallyCompletedLValueSnapshot(t *testing.T) {
 		t.Fatalf("Environment cleanup tokens pending = %d, want 0", pending)
 	}
 }
+
+
+func TestEnvironmentCloseDiscardsExternallyCompletedCloneRollbackHandle(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentOwnerLeaseState{fail: true}
+	owner := env.objectReferenceOwnerToken()
+
+	_, cloneErr := runtime.CloneOwnedObjectReferencesFor(
+		runtime.ObjectValue(&environmentOwnerRollbackObject{state: state}),
+		owner,
+	)
+	if !errors.Is(cloneErr, errEnvironmentOwnerLeaseRelease) {
+		t.Fatalf("clone rollback error = %v, want injected lease release failure", cloneErr)
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone rollback error %T does not expose pending cleanup handle", cloneErr)
+	}
+
+	// The Environment queue and owner-token registry both retain this exact
+	// handle. A secondary owner wins the retry before Environment.Close.
+	env.retainPendingCloneCleanup(cloneErr)
+	if got := env.pendingCloneCleanupCount(); got != 1 {
+		t.Fatalf("Environment rollback queue = %d, want 1", got)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("secondary owner retry: %v", err)
+	}
+	if _, _, complete := pending.Status(); !complete {
+		t.Fatal("secondary owner retry did not complete rollback handle")
+	}
+	if state.closes != 2 {
+		t.Fatalf("release attempts before Environment.Close = %d, want 2 (one failed, one succeeded)", state.closes)
+	}
+
+	done := owner.Done()
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close should discard completed rollback handle: %v", err)
+	}
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("Environment rollback queue after Close = %d, want 0", got)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("owner pending registry after Close = (%d,%d), want (0,0)", handles, refs)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("owner Done remained open after stale rollback handle was pruned")
+	}
+	if state.closes != 2 {
+		t.Fatalf("release attempts after Environment.Close = %d, want exactly 2", state.closes)
+	}
+	if !env.closeComplete.Load() {
+		t.Fatal("Environment did not complete Close after stale rollback handle was discarded")
+	}
+}
