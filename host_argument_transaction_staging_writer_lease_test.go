@@ -719,3 +719,55 @@ func TestWindowsStagingStoreReopenRecoveryWaitsForCrossProcessWriterLease(t *tes
 		t.Fatalf("orphan remains after recovery acquired the writer lease: %v", err)
 	}
 }
+
+
+func TestRemoveVerifiedStaleStagingWriterLeaseRejectsAmbiguousJSON(t *testing.T) {
+	root := t.TempDir()
+	valid := hostArgumentTransactionStagingWriterMarker{
+		Version: 1, PID: 123, Token: strings.Repeat("c", 32), Root: root,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	encoded, err := json.Marshal(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name string
+		data []byte
+	}{
+		{name: "unknown field", data: append(append([]byte(nil), encoded[:len(encoded)-1]...), []byte(`,"unexpected":true}`)... )},
+		{name: "second JSON value", data: append(append([]byte(nil), encoded...), []byte(` {}`)... )},
+		{name: "trailing garbage", data: append(append([]byte(nil), encoded...), []byte(` garbage`)... )},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			caseRoot := t.TempDir()
+			marker := valid
+			marker.Root = caseRoot
+			data, err := json.Marshal(marker)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch test.name {
+			case "unknown field":
+				data = append(data[:len(data)-1], []byte(`,"unexpected":true}`)...)
+			case "second JSON value":
+				data = append(data, []byte(` {}`)...)
+			case "trailing garbage":
+				data = append(data, []byte(` garbage`)...)
+			}
+			_ = test.data
+			path := filepath.Join(caseRoot, ".govba-staging.writer-lock")
+			if err := os.WriteFile(path, data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(caseRoot, "operator verified no writer can access this directory"); err == nil {
+				t.Fatal("ambiguous JSON marker was accepted for cleanup")
+			}
+			got, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(got, data) {
+				t.Fatalf("ambiguous marker changed: data=%q err=%v", got, err)
+			}
+		})
+	}
+}
