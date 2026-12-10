@@ -560,6 +560,12 @@ func (v *variable) retainPendingCloneCleanup(err error) {
 	if v == nil || err == nil { return }
 	var pending *runtime.PendingObjectReferenceCleanup
 	if errors.As(err, &pending) && pending != nil {
+		// An error can be propagated after another cleanup owner has already
+		// discharged the shared rollback handle. Do not resurrect that stale
+		// handoff as a phantom Variable obligation.
+		if _, _, complete := pending.Status(); complete {
+			return
+		}
 		if v.pendingCloneCleanupSet == nil {
 			v.pendingCloneCleanupSet = make(map[*runtime.PendingObjectReferenceCleanup]struct{})
 		}
