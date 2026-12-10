@@ -348,7 +348,6 @@ func TestLikeCharacterClassRangesAndNegation(t *testing.T) {
 	}{
 		{"m", "[a-z]", true},
 		{"M", "[a-z]", false},
-		{"M", "[a-z]", true},
 		{"7", "[!0-6]", true},
 		{"4", "[!0-6]", false},
 	} {
