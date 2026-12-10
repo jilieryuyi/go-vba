@@ -28,8 +28,17 @@ type HostArgumentTransactionAtomicFencedMutationAdapter interface {
 	) error
 }
 
-// hostArgumentTransactionAtomicFencedMutationAdapterBridge adapts the stronger
-// explicit-key contract to the existing fenced coordinator interface.
+// HostArgumentTransactionAtomicFencedMutationAdapterBridge is both a
+// mutation adapter (so it can be passed to the batch coordinator) and a
+// fenced mutation adapter. Its unfenced ApplyMutation entry point always
+// fails closed; successful writes require a lease-provided fencing epoch.
+type HostArgumentTransactionAtomicFencedMutationAdapterBridge interface {
+	HostArgumentTransactionMutationAdapter
+	HostArgumentTransactionFencedMutationAdapter
+}
+
+// hostArgumentTransactionAtomicFencedMutationAdapterBridge adapts the
+// explicit-key Host contract to the coordinator's lease-backed interfaces.
 type hostArgumentTransactionAtomicFencedMutationAdapterBridge struct {
 	adapter HostArgumentTransactionAtomicFencedMutationAdapter
 }
@@ -41,7 +50,7 @@ type hostArgumentTransactionAtomicFencedMutationAdapterBridge struct {
 // the Host implementation behind the interface.
 func NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(
 	adapter HostArgumentTransactionAtomicFencedMutationAdapter,
-) (HostArgumentTransactionFencedMutationAdapter, error) {
+) (HostArgumentTransactionAtomicFencedMutationAdapterBridge, error) {
 	if isNilInterface(adapter) {
 		return nil, fmt.Errorf("%w: atomic fenced Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
 	}
@@ -92,6 +101,20 @@ func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ObserveMutatio
 	return observed, nil
 }
 
+// ApplyMutation deliberately refuses the unfenced coordinator path. A
+// bridge created from an atomic Host adapter must only be used with the
+// lease-backed coordinator, which supplies a positive fencing epoch.
+func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutation(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+) error {
+	if err := validateAtomicFencedMutationBridgeCall(ctx, request, mutation); err != nil {
+		return err
+	}
+	return fmt.Errorf("%w: atomic fenced Host adapter requires lease-backed recovery and a fencing epoch", ErrInvalidHostArgumentTransaction)
+}
+
 func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutationWithFencingEpoch(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
@@ -119,3 +142,7 @@ func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutationW
 	// instead of assuming the caller observed a definitive success.
 	return ctx.Err()
 }
+
+var (
+	_ HostArgumentTransactionAtomicFencedMutationAdapterBridge = hostArgumentTransactionAtomicFencedMutationAdapterBridge{}
+)
