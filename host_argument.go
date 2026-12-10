@@ -578,7 +578,23 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	if cloneErr != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("clone Host array snapshot ownership: %w", cloneErr)
 	}
-	return owned, converted.Clone(), nil
+	// Array metadata is part of the returned value's ownership graph too.
+	// In particular, ElementDefault may contain a native object reference even
+	// when no current array element refers to that object.
+	ownedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
+	if defaultCloneErr != nil {
+		if cleanupErr := closeHostStageSnapshot(owned); cleanupErr != nil {
+			t.retainPendingStageCleanup(owned)
+			return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, errors.Join(
+				fmt.Errorf("clone Host array metadata default ownership: %w", defaultCloneErr),
+				fmt.Errorf("cleanup Host array snapshot after metadata clone failure: %w", cleanupErr),
+			)
+		}
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("clone Host array metadata default ownership: %w", defaultCloneErr)
+	}
+	resultMetadata := converted.Clone()
+	resultMetadata.ElementDefault = ownedDefault
+	return owned, resultMetadata, nil
 }
 
 func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
