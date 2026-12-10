@@ -869,3 +869,56 @@ func (o *earlyInvokingIdempotentCleanupOwner) RetainHostArgumentTransactionClean
 	return nil
 }
 
+
+func TestHostArgumentTransactionRejectedCleanupRetainedCallbackStaysInertWhenRegistrationFails(t *testing.T) {
+	request := newIdempotentRequestTestRequest(t)
+	closeFailure := errors.New("initial Close failure")
+	tx := &idempotentRequestTrackedTransaction{closeErrs: []error{closeFailure, nil}}
+	coordinator := &idempotentRequestTestCoordinator{
+		identity: "test-coordinator",
+		result: HostArgumentTransactionBeginResult{
+			Transaction: tx,
+			Resolution: HostArgumentTransactionResolution{
+				State: HostArgumentTransactionResolutionCommitted,
+				OperationID: request.OperationID,
+				Fingerprint: request.Fingerprint,
+			},
+		},
+	}
+	_, err := request.Begin(context.Background(), coordinator)
+	var cleanup *HostArgumentTransactionRejectedCleanupError
+	if !errors.As(err, &cleanup) {
+		t.Fatalf("Begin error type = %T, want retryable cleanup error: %v", err, err)
+	}
+	registrationErr := errors.New("owner rejected registration after retaining callback")
+	owner := &retainingFailingIdempotentCleanupOwner{err: registrationErr}
+	if transferErr := cleanup.TransferCleanupTo(owner); !errors.Is(transferErr, registrationErr) {
+		t.Fatalf("TransferCleanupTo error = %v, want registration error", transferErr)
+	}
+	if owner.callback == nil {
+		t.Fatal("owner did not retain callback fixture")
+	}
+	if callbackErr := owner.callback(); !errors.Is(callbackErr, ErrHostArgumentTransactionCleanupInProgress) {
+		t.Fatalf("stale owner callback = %v, want inert callback sentinel", callbackErr)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Close calls after stale callback = %d, want only initial failed Close", tx.closeCalls)
+	}
+	if retryErr := cleanup.RetryCleanup(); retryErr != nil {
+		t.Fatalf("caller RetryCleanup after failed transfer: %v", retryErr)
+	}
+	if tx.closeCalls != 2 {
+		t.Fatalf("Close calls after caller retry = %d, want 2", tx.closeCalls)
+	}
+}
+
+type retainingFailingIdempotentCleanupOwner struct {
+	callback func() error
+	err error
+}
+
+func (o *retainingFailingIdempotentCleanupOwner) RetainHostArgumentTransactionCleanup(callback func() error) error {
+	o.callback = callback
+	return o.err
+}
+
