@@ -323,6 +323,7 @@ type hostProcedureStage struct {
 	mu sync.Mutex
 	owner *runtime.ObjectReferenceOwnerToken
 	retired []runtime.Variant
+	context *EvaluationContext
 	reference runtime.ArgumentReference
 	original runtime.Variant
 	value runtime.Variant
@@ -347,6 +348,7 @@ func (s *hostProcedureStage) snapshot() runtime.Variant {
 func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime.Variant) error {
 	if s == nil || c == nil { return ErrUnknownVariable }
 	s.owner = runtime.NewObjectReferenceOwnerToken()
+	s.context = c
 	original, err := runtime.CloneOwnedObjectReferencesFor(value, s.owner)
 	if err != nil {
 		var pending *runtime.PendingObjectReferenceCleanup
@@ -413,7 +415,11 @@ func (s *hostProcedureStage) assignAndPublish(writer *variable, value runtime.Va
 	var err error
 	if s.owner != nil {
 		next, err = runtime.CloneOwnedObjectReferencesFor(value, s.owner)
-		if err != nil { return err }
+		if err != nil {
+			var pending *runtime.PendingObjectReferenceCleanup
+			if errors.As(err, &pending) && s.context != nil { s.context.retainPendingCloneCleanup(pending) }
+			return err
+		}
 	} else {
 		next = value.Clone()
 	}
@@ -598,6 +604,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 	if leaseErr != nil {
 		return runtime.Variant{}, updated, leaseErr
 	}
+	stages := make([]*hostProcedureStage, 0)
 	hostWritesCommitted := false
 	defer func() {
 		recovered := recover()
@@ -727,7 +734,6 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		}()
 	}
 
-	stages := make([]*hostProcedureStage, 0)
 	stageByKey := make(map[string]*hostProcedureStage)
 	projectArguments := make([]ProjectProcedureArgument, 0, len(supplied))
 	inputStage := make(map[int]*hostProcedureStage)
@@ -878,7 +884,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					if readErr != nil {
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot transactional ByRef argument %s: %w", parameter.Name, readErr)
 					}
-					stage = &hostProcedureStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex}
+					stage = &hostProcedureStage{reference: input.Reference, inputIndex: inputIndex}
 				} else {
 				candidate, hasVersionedReference := input.Reference.(runtime.VersionedArgumentReference)
 				identity := argumentIdentity[inputIndex]
@@ -937,7 +943,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot ByRef argument %s: %w", parameter.Name, readErr)
 					}
 				}
-					stage = &hostProcedureStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
+					stage = &hostProcedureStage{reference: input.Reference, inputIndex: inputIndex, versioned: versioned, version: version}
 				}
 			}
 				if initErr := stage.initializeOwned(c, value); initErr != nil {
