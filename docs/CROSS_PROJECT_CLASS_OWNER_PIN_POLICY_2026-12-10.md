@@ -131,3 +131,9 @@ Not yet verified or complete:
 - ByRef storage aliasing does not create a second owner: writes reach the original variable cell and its `ownerEnvironment`; a regression test now checks that the receiving storage Context, not the borrowing Context, owns the foreign pin.
 - ReDim Preserve and dynamic Erase produce temporary Variant trees; persistent writeback passes through Environment.Assign and the receiving Environment's owner-aware clone. Added a regression test that checks pin balance across snapshot, resize, replacement, and erase.
 - Commit `c51c58c`. No Actions run was returned for this commit. The previous `c80f917` run was still in progress at inspection; no test pass is claimed.
+## Host ByRef alias publication and multi-hop borrower lifetime — 2026-12-10
+
+- Host ByRef alias publication previously attempted to reacquire the writer cell's `accessMu` from inside its `writeValue` callback, even though `assignValue` already holds that lock. `publishStagedAliasGroup` now skips the writer and publishes only sibling snapshots; writer revision is already advanced by `assignValue`.
+- Regression test covers the locked-writer callback case and checks sibling snapshot/revision behavior.
+- Multi-hop ByRef regression verifies the second borrower registers against the original storage Environment rather than depending on the intermediate alias Environment; original storage remains alive until all borrowers release.
+- Commits `3aadd8e`, `3655825`, `b2503f1`. Runs 48439603829 and 48439644177 failed with null steps/no logs; run 48439687093 was queued. No test pass is claimed.
