@@ -5465,3 +5465,5 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 
 - Additional retry regression: `TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnContextClose` injects three consecutive Release failures during teardown, leaving two stage-owned leases pending after the invocation-level snapshot safety net closes the transferred source snapshots. `EvaluationContext.Close` retries the retained obligation and reaches zero outstanding leases. Commit: `7c026107e4ecd7c8e81b9787ac47ca32b8feb066`.
+
+CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: Go workflow run `48463723800` completed with failure for both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`. Both jobs again expose `steps: null` and `logs_url: null`; fetching job logs returns `BlobNotFound`. This is not actionable evidence of a source-code test failure or a passing test. Local clone/test remains blocked by DNS resolution failure for github.com.
