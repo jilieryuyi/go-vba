@@ -102,3 +102,57 @@ func TestEnvironmentClosePreservesCloneCleanupRetainedDuringExternalRetry(t *tes
 			got, env.pendingCloneCleanupCount())
 	}
 }
+
+
+func TestExternalCloneRetryCannotStealEnvironmentInFlightRetry(t *testing.T) {
+	env := NewEnvironment()
+	lease := &environmentInFlightCloneLease{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	_, cloneErr := runtime.CloneOwnedObjectReferences(
+		runtime.ObjectValue(&environmentInFlightCloneOwner{lease: lease}),
+	)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("pending cleanup handle unavailable: %v", cloneErr)
+	}
+	env.retainPendingCloneCleanup(cloneErr)
+
+	// Environment wins the retry gate after its status preflight and enters
+	// the Host Release callback. A concurrent secondary owner must not run
+	// the same callback or steal the Environment's retry obligation.
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- env.Close() }()
+	<-lease.entered
+
+	if err := pending.Retry(); !errors.Is(err, runtime.ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("secondary Retry during Environment cleanup = %v, want ErrObjectReferenceReleaseInProgress", err)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("Release calls while Environment retry is in flight = %d, want 2", got)
+	}
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("detached Environment batch unexpectedly reappeared before callback completion: queue=%d", got)
+	}
+
+	close(lease.release)
+	if err := <-closeDone; err != nil {
+		t.Fatalf("Environment.Close after owning retry completes: %v", err)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("idempotent Retry after Environment completion: %v", err)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("final Release calls = %d, want exactly 2", got)
+	}
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("final Environment rollback queue = %d, want 0", got)
+	}
+	if !env.closeComplete.Load() {
+		t.Fatal("Environment did not complete Close after owning the retry")
+	}
+}
