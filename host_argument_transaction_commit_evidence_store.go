@@ -1,0 +1,137 @@
+package govba
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// ErrHostArgumentTransactionCommitEvidenceNotFound indicates that no durable
+// Host commit evidence has been published for the requested operation.
+var ErrHostArgumentTransactionCommitEvidenceNotFound = errors.New("govba: Host commit evidence not found")
+
+// ErrHostArgumentTransactionCommitEvidenceConflict indicates that an immutable
+// evidence slot already contains a different Host outcome.
+var ErrHostArgumentTransactionCommitEvidenceConflict = errors.New("govba: Host commit evidence conflicts with existing evidence")
+
+const hostArgumentTransactionCommitEvidenceEnvelopeVersion uint32 = 1
+
+type hostArgumentTransactionCommitEvidenceEnvelope struct {
+	Version uint32 `json:"version"`
+	Evidence HostArgumentTransactionCommitEvidence `json:"evidence"`
+	Checksum string `json:"checksum"`
+}
+
+// HostArgumentTransactionCommitEvidenceStore durably stores one immutable Host
+// outcome per logical operation and fencing epoch. It is deliberately separate
+// from the registry WAL: publishing evidence does not itself change Registry
+// state or claim atomicity with Host publication.
+type HostArgumentTransactionCommitEvidenceStore interface {
+	SaveHostArgumentTransactionCommitEvidence(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutationBatchManifest, HostArgumentTransactionCommitEvidence) error
+	LoadHostArgumentTransactionCommitEvidence(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutationBatchManifest, uint64) (HostArgumentTransactionCommitEvidence, error)
+}
+
+type FileHostArgumentTransactionCommitEvidenceStore struct {
+	root string
+	publishLink func(string, string) error
+	syncDirectory func(string) error
+}
+
+func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostArgumentTransactionCommitEvidenceStore, error) {
+	root = strings.TrimSpace(root)
+	if root == "" { return nil, fmt.Errorf("%w: commit evidence directory is required", ErrInvalidHostArgumentTransaction) }
+	absolute, err := filepath.Abs(root)
+	if err != nil { return nil, err }
+	if err := os.MkdirAll(absolute, 0700); err != nil { return nil, err }
+	return &FileHostArgumentTransactionCommitEvidenceStore{root:absolute}, nil
+}
+
+func (s *FileHostArgumentTransactionCommitEvidenceStore) path(request HostArgumentTransactionOperationRequest, epoch uint64) (string, error) {
+	if s == nil || s.root == "" || epoch == 0 { return "", fmt.Errorf("%w: evidence store and positive epoch are required", ErrInvalidHostArgumentTransaction) }
+	if err := request.Validate(); err != nil { return "", err }
+	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID) + "\x00" + fmt.Sprint(epoch)))
+	return filepath.Join(s.root, hex.EncodeToString(key[:])+".evidence"), nil
+}
+
+func encodeHostArgumentTransactionCommitEvidence(evidence HostArgumentTransactionCommitEvidence) ([]byte, error) {
+	body, err := json.Marshal(evidence)
+	if err != nil { return nil, err }
+	sum := sha256.Sum256(body)
+	return json.Marshal(hostArgumentTransactionCommitEvidenceEnvelope{Version:hostArgumentTransactionCommitEvidenceEnvelopeVersion, Evidence:evidence, Checksum:hex.EncodeToString(sum[:])})
+}
+
+func decodeHostArgumentTransactionCommitEvidence(data []byte) (HostArgumentTransactionCommitEvidence, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	var envelope hostArgumentTransactionCommitEvidenceEnvelope
+	if err := decoder.Decode(&envelope); err != nil { return HostArgumentTransactionCommitEvidence{}, fmt.Errorf("%w: decode evidence: %v", ErrHostArgumentTransactionWALCorrupt, err) }
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF { return HostArgumentTransactionCommitEvidence{}, fmt.Errorf("%w: trailing evidence data", ErrHostArgumentTransactionWALCorrupt) }
+	if envelope.Version != hostArgumentTransactionCommitEvidenceEnvelopeVersion { return HostArgumentTransactionCommitEvidence{}, fmt.Errorf("%w: unsupported evidence version", ErrHostArgumentTransactionWALCorrupt) }
+	body, err := json.Marshal(envelope.Evidence)
+	if err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	sum := sha256.Sum256(body)
+	if envelope.Checksum != hex.EncodeToString(sum[:]) { return HostArgumentTransactionCommitEvidence{}, fmt.Errorf("%w: evidence checksum mismatch", ErrHostArgumentTransactionWALCorrupt) }
+	return envelope.Evidence, nil
+}
+
+func (s *FileHostArgumentTransactionCommitEvidenceStore) SaveHostArgumentTransactionCommitEvidence(ctx context.Context, request HostArgumentTransactionOperationRequest, manifest HostArgumentTransactionMutationBatchManifest, evidence HostArgumentTransactionCommitEvidence) error {
+	if ctx == nil { return fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
+	if err := ctx.Err(); err != nil { return err }
+	if err := ValidateHostArgumentTransactionCommitEvidence(request, manifest, evidence, evidence.RecoveryFencingEpoch); err != nil { return err }
+	path, err := s.path(request, evidence.RecoveryFencingEpoch)
+	if err != nil { return err }
+	encoded, err := encodeHostArgumentTransactionCommitEvidence(evidence)
+	if err != nil { return err }
+	temp, err := os.CreateTemp(s.root, ".govba-commit-evidence-*.tmp")
+	if err != nil { return err }
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	if err := temp.Chmod(0600); err != nil { _ = temp.Close(); return err }
+	if _, err := temp.Write(encoded); err != nil { _ = temp.Close(); return err }
+	if err := temp.Sync(); err != nil { _ = temp.Close(); return err }
+	if err := temp.Close(); err != nil { return err }
+	if err := ctx.Err(); err != nil { return err }
+	publish := s.publishLink
+	if publish == nil { publish = os.Link }
+	if err := publish(tempName, path); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			existing, loadErr := s.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence.RecoveryFencingEpoch)
+			if loadErr != nil { return loadErr }
+			if existing == evidence { return s.syncRoot(ctx) }
+			return ErrHostArgumentTransactionCommitEvidenceConflict
+		}
+		return err
+	}
+	return s.syncRoot(ctx)
+}
+
+func (s *FileHostArgumentTransactionCommitEvidenceStore) LoadHostArgumentTransactionCommitEvidence(ctx context.Context, request HostArgumentTransactionOperationRequest, manifest HostArgumentTransactionMutationBatchManifest, epoch uint64) (HostArgumentTransactionCommitEvidence, error) {
+	if ctx == nil { return HostArgumentTransactionCommitEvidence{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	path, err := s.path(request, epoch)
+	if err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) { return HostArgumentTransactionCommitEvidence{}, ErrHostArgumentTransactionCommitEvidenceNotFound }
+	if err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	evidence, err := decodeHostArgumentTransactionCommitEvidence(data)
+	if err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	if err := ValidateHostArgumentTransactionCommitEvidence(request, manifest, evidence, epoch); err != nil { return HostArgumentTransactionCommitEvidence{}, fmt.Errorf("%w: stored evidence binding invalid: %v", ErrHostArgumentTransactionWALCorrupt, err) }
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	return evidence, nil
+}
+
+func (s *FileHostArgumentTransactionCommitEvidenceStore) syncRoot(ctx context.Context) error {
+	syncDir := s.syncDirectory
+	if syncDir == nil { syncDir = syncHostArgumentTransactionReceiptDirectory }
+	if err := syncDir(s.root); err != nil { return err }
+	return ctx.Err()
+}
