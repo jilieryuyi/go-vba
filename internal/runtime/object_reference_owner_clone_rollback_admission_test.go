@@ -88,7 +88,7 @@ func TestOwnerAcquisitionsDoneWaitsForCloneRollbackAfterAdmissionClose(t *testin
 	close(lease.resume)
 	select {
 	case recovered := <-cloneDone:
-		if !errors.Is(asError(recovered), errOwnerCloneRollbackPanic) {
+		if err, ok := recovered.(error); !ok || !errors.Is(err, errOwnerCloneRollbackPanic) {
 			t.Fatalf("clone panic = %v, want original provider panic", recovered)
 		}
 	case <-time.After(2 * time.Second):
@@ -112,7 +112,3 @@ func TestOwnerAcquisitionsDoneWaitsForCloneRollbackAfterAdmissionClose(t *testin
 	}
 }
 
-func asError(value any) error {
-	err, _ := value.(error)
-	return err
-}
