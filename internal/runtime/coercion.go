@@ -24,6 +24,7 @@ const (
 	ErrNumberNamedArgumentNotFound  = 448
 	ErrNumberArgumentNotOptional    = 449
 	ErrNumberWrongNumberOfArguments = 450
+	ErrNumberInvalidPatternString = 93
 )
 
 // ErrorFrame describes one active VBA procedure invocation.
@@ -110,6 +111,7 @@ var (
 	ErrArgumentNotOptional        = errors.New("argument not optional")
 	ErrNamedArgumentNotFound      = errors.New("named argument not found")
 	ErrWrongNumberOfArguments     = errors.New("wrong number of arguments")
+	ErrInvalidPatternString       = errors.New("invalid pattern string")
 )
 
 // Convert performs an explicit, deterministic subset of VBA Variant coercion.
