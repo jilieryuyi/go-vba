@@ -1238,3 +1238,22 @@ func TestVBAMidLeftRightUseUTF16CodeUnitsLosslessly(t *testing.T) {
 		})
 	}
 }
+
+
+func TestVBAAscWChrWPreserveSurrogateCodeUnits(t *testing.T) {
+	high, err := builtinChrW([]runtime.Variant{runtime.Long(0xD83D)})
+	if err != nil { t.Fatal(err) }
+	units, err := high.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(units, []uint16{0xD83D}) { t.Fatalf("ChrW high surrogate = %#v", units) }
+	low, err := builtinChrW([]runtime.Variant{runtime.Long(0xDE00)})
+	if err != nil { t.Fatal(err) }
+	lowUnits, err := low.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(lowUnits, []uint16{0xDE00}) { t.Fatalf("ChrW low surrogate = %#v", lowUnits) }
+
+	asc, err := builtinAscW([]runtime.Variant{high})
+	if err != nil { t.Fatal(err) }
+	got, err := asc.Int64()
+	if err != nil || got != int64(int16(0xD83D)) { t.Fatalf("AscW(high) = %d (err %v)", got, err) }
+}
