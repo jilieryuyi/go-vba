@@ -193,3 +193,20 @@ func TestCrossContextEnvironmentReferenceBlocksDeclaringContextClose(t *testing.
 	if err := environment.Close(); err != nil { t.Fatalf("close receiving Environment: %v", err) }
 	if err := declaring.Close(); err != nil { t.Fatalf("retry declaring Close after receiver release: %v", err) }
 }
+func TestContextManagedModuleAndStaticEnvironmentsCarryOwnerIdentity(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	module := &ast.Module{Name: "OwnerIdentityModule", Kind: ast.StandardModule}
+	if err := context.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	moduleState := context.modules[normalizeIdentifier(module.Name)]
+	if moduleState == nil { t.Fatal("registered module state is missing") }
+	if got := moduleState.variables.objectReferenceOwnerToken().OwnerIdentity(); got != context {
+		t.Fatalf("module Environment owner identity = %T, want declaring EvaluationContext", got)
+	}
+	procedure := &ast.ProcedureDeclaration{Name: "StaticProcedure"}
+	staticEnvironment, err := context.procedureStaticEnvironment(procedure, moduleState.variables, moduleState)
+	if err != nil { t.Fatalf("create module Static Environment: %v", err) }
+	if got := staticEnvironment.objectReferenceOwnerToken().OwnerIdentity(); got != context {
+		t.Fatalf("module Static Environment owner identity = %T, want declaring EvaluationContext", got)
+	}
+	if err := context.Close(); err != nil { t.Fatalf("close context: %v", err) }
+}
