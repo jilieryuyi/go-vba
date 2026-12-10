@@ -104,7 +104,7 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 	file, err := createHostArgumentTransactionStagingMarkerAtRoot(root, filepath.Base(path), rootInfo, 0600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
-			existing, readErr := os.ReadFile(path)
+			existing, readErr := readHostArgumentTransactionStagingFileAtRoot(root, filepath.Base(path), rootInfo)
 			if readErr != nil {
 				return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionStagingWriterOwned, path, readErr)
 			}
@@ -145,7 +145,7 @@ func abortHostArgumentTransactionStagingWriterMarker(path, root string, rootInfo
 	if err := verifyHostArgumentTransactionStagingRootIdentity(root, rootInfo); err != nil {
 		return errors.Join(cause, fmt.Errorf("govba: verify staging root before failed marker cleanup: %w", err))
 	}
-	current, readErr := os.ReadFile(path)
+	current, readErr := readHostArgumentTransactionStagingFileAtRoot(root, filepath.Base(path), rootInfo)
 	switch {
 	case errors.Is(readErr, os.ErrNotExist):
 		// The marker is already absent; still sync the directory below.
@@ -189,7 +189,7 @@ func removeHostArgumentTransactionStagingWriterMarkerLocked(l *hostArgumentTrans
 	if err := verifyHostArgumentTransactionStagingWriterRoot(l); err != nil {
 		return err
 	}
-	current, err := os.ReadFile(l.path)
+	current, err := readHostArgumentTransactionStagingFileAtRoot(l.root, filepath.Base(l.path), l.rootInfo)
 	if errors.Is(err, os.ErrNotExist) {
 		// The previous attempt may have removed the marker but failed to
 		// sync its directory. Retry the sync before treating cleanup as durable.
@@ -282,7 +282,7 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 		}
 	}
 	path := filepath.Join(absolute, ".govba-staging.writer-lock")
-	data, err := os.ReadFile(path)
+	data, err := readHostArgumentTransactionStagingFileAtRoot(absolute, filepath.Base(path), rootInfo)
 	if err != nil {
 		return err
 	}
