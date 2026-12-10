@@ -993,7 +993,10 @@ func TestHostAdapterRetainsDependentStagePayloadWhenDependencyLinkFails(t *testi
 	// A completed prerequisite is stale and cannot be linked. The Stage
 	// snapshot still owns resources, so registration failure must not discard
 	// its payload or silently permit the Host Close barrier.
-	adapter.retainPendingDependentStageCleanup(runtime.Nothing(), prerequisite)
+	retainErr := adapter.retainPendingDependentStageCleanup(runtime.Nothing(), prerequisite)
+	if !errors.Is(retainErr, interpreter.ErrCleanupDependencyUnknown) {
+		t.Fatalf("dependent Stage retention error = %v, want ErrCleanupDependencyUnknown", retainErr)
+	}
 	if got := len(adapter.pendingDependentStageCleanup); got != 1 {
 		t.Fatalf("dependent Stage payload count = %d, want 1", got)
 	}
