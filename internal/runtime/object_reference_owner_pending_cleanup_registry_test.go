@@ -409,6 +409,7 @@ func TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfter
 	if handles, refs := owner.PendingCleanupStatus(); handles != 1 || refs != 1 {
 		t.Fatalf("registry after concurrent duplicate registration = (%d,%d), want (1,1)", handles, refs)
 	}
+	close(lease.resume)
 	if err := owner.RetryPendingCleanups(); err != nil {
 		t.Fatalf("RetryPendingCleanups after concurrent registration: %v", err)
 	}
