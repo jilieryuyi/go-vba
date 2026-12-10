@@ -220,3 +220,32 @@ func TestFileTransactionStagingStoreCancellationBeforePublishLeavesNoPayload(t *
 		})
 	}
 }
+
+
+func TestFileTransactionStagingStorePublicationWinsCancellationRace(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(t.TempDir(), "staging"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "staging-publish-wins-cancel")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store.crashHook = func(boundary string) {
+		if boundary == hostArgumentTransactionStagingAfterPublish {
+			cancel()
+		}
+	}
+
+	payload := []byte("published-before-cancellation")
+	if err := store.Save(ctx, request, payload); err != nil {
+		t.Fatalf("Save after publication won cancellation race = %v, want success", err)
+	}
+	store.crashHook = nil
+	got, err := store.Load(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Load after publication: %v", err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("published payload = %q, want %q", got, payload)
+	}
+}
