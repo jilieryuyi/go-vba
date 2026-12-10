@@ -117,3 +117,8 @@ Actions run `48482502248` for test commit `52c7fa9f4ebb363c3b48eadde2b6ac6213835
 - [x] The test verifies nested scalar-object and object-array edges preserve identity after adapter Close, and that callback snapshot cleanup does not release Host-owned leases.
 - [x] It checks separate cleanup phases: callback snapshots, Host-owned graph, and source graph, with exact aggregate Retain/Release accounting.
 - [ ] Execute focused and full validation; GitHub Actions has not supplied usable job-step logs for recent commits.
+
+
+### CI status — Host-owned nested array reference regression
+
+Actions run `48482856475` for code commit `01b759e157ad638c8d7e52bd2fd1baa8189ff45b` completed with failure in both Go 1.23 jobs. The job payload reports `steps: null`; the dedicated step endpoint returned empty step arrays, so there is no failing command or test output to inspect. Failed jobs were re-run to request fresh diagnostics. No test pass or source-level failure is inferred from this result.
