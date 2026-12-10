@@ -758,3 +758,38 @@ func TestHostProcedureStageRetriesFailedRetiredValueCleanupAfterSuccessfulReplac
 		t.Fatalf("retired value leases after retry = (active=%d, releases=%d), want (0, 1)", firstActive, firstReleases)
 	}
 }
+
+
+// Transactional Read/ReadArray adapters transfer an owned snapshot to the
+// interpreter. Stage initialization must retain its own original/current
+// copies and keep the transferred source alive only until stage teardown.
+func TestHostProcedureStageClosesTransferredOwnedReadSnapshot(t *testing.T) {
+	object := &hostStageReferenceOwner{}
+	source, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(object))
+	if err != nil {
+		t.Fatalf("create transferred owned snapshot: %v", err)
+	}
+	context := &EvaluationContext{}
+	stage := &hostProcedureStage{}
+	if err := stage.initializeOwned(context, source); err != nil {
+		t.Fatalf("initialize stage from transferred snapshot: %v", err)
+	}
+	object.mu.Lock()
+	active, releases := object.active, object.releases
+	object.mu.Unlock()
+	if active != 3 || releases != 0 {
+		t.Fatalf("leases after stage initialization = (active=%d, releases=%d), want (3, 0): source plus original/current stage copies", active, releases)
+	}
+	if err := stage.closeOwned(context); err != nil {
+		t.Fatalf("close stage and transferred source snapshot: %v", err)
+	}
+	if closed, outstanding := stage.owner.Status(); !closed || outstanding != 0 {
+		t.Fatalf("stage owner after close = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
+	}
+	object.mu.Lock()
+	active, releases = object.active, object.releases
+	object.mu.Unlock()
+	if active != 0 || releases != 3 {
+		t.Fatalf("leases after stage close = (active=%d, releases=%d), want (0, 3)", active, releases)
+	}
+}
