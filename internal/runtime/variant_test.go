@@ -2243,3 +2243,21 @@ func TestVariantClonePreservesAllocatedEmptyUTF16String(t *testing.T) {
 		t.Fatalf("cloned UTF-16 length = %d, want 0", len(units))
 	}
 }
+
+
+func TestStringFromUTF16PreservesAllocatedEmptyPayload(t *testing.T) {
+	units := make([]uint16, 0)
+	value := StringFromUTF16(units)
+	units, err := value.TextUTF16()
+	if err != nil { t.Fatalf("TextUTF16() error = %v", err) }
+	if units == nil { t.Fatal("StringFromUTF16 collapsed allocated empty input to nil") }
+}
+
+func TestTextUTF16ReturnsIndependentAllocatedEmptyPayload(t *testing.T) {
+	value := StringFromUTF16(make([]uint16, 0))
+	first, err := value.TextUTF16()
+	if err != nil { t.Fatalf("first TextUTF16() error = %v", err) }
+	second, err := value.TextUTF16()
+	if err != nil { t.Fatalf("second TextUTF16() error = %v", err) }
+	if first == nil || second == nil { t.Fatal("TextUTF16 collapsed allocated empty payload to nil") }
+}
