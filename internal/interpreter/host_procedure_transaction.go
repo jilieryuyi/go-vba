@@ -266,8 +266,13 @@ func beginHostArgumentTransaction(owner *EvaluationContext, ctx context.Context,
 			// Identity was validated and sampled during descriptor preflight.
 			// Reuse that immutable snapshot rather than invoking adapter code
 			// again while preparing the recoverable operation fingerprint.
-			operation.Fingerprint = fingerprintHostArgumentInvocation(coordinatorID, domain, operation.OperationKind, operation.ModuleName, operation.ProcedureName, locations, operation.Metadata)
-			tx, err = callHostTransactionBeginOperation(ctx, operationCoordinator, domain, *operation, locations)
+			// Metadata is caller-owned input. Give the adapter an invocation-local
+			// snapshot so a mutating implementation cannot alter caller memory or
+			// change the bytes from which this invocation's fingerprint is derived.
+			operationSnapshot := *operation
+			operationSnapshot.Metadata = append([]byte(nil), operation.Metadata...)
+			operationSnapshot.Fingerprint = fingerprintHostArgumentInvocation(coordinatorID, domain, operationSnapshot.OperationKind, operationSnapshot.ModuleName, operationSnapshot.ProcedureName, locations, operationSnapshot.Metadata)
+			tx, err = callHostTransactionBeginOperation(ctx, operationCoordinator, domain, operationSnapshot, locations)
 		} else {
 			return nil, fmt.Errorf("%w: Host transaction coordinator does not support stable operation identities", ErrUnsupportedArgument)
 		}
