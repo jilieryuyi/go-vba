@@ -6729,3 +6729,12 @@ Date: 2026-12-11
 
 - Source review caught that the new parameterized relative-open helper still passed the read-only access mask to NtCreateFile. Fixed it to pass `desiredAccess`, so recovery can actually request DELETE while ordinary reads stay least-privileged.
 - Must verify Windows compile and runtime behavior; no test pass is claimed.
+
+
+## Windows staging-store startup recovery integration — 2026-12-11
+
+- The previously isolated Windows orphan cleanup is now connected to OpenFileHostArgumentTransactionStagingStore, before the store instance is returned. Failure to enumerate/open/clean a recognized orphan aborts store opening.
+- Recovery recognizes only two exact generated patterns: .govba-txn-<32 lowercase hex>.tmp and .govba-stage-<32 lowercase hex>.tmp. The latter covers durable staging-store temporary files; final <hash>.stage payloads are not selected.
+- Added a Windows regression that opens a store containing both orphan families and a committed .stage payload, expecting only the temporary entries to disappear.
+- Added platform hook stubs for Linux and other non-Windows targets so the new startup call remains buildable without changing their cleanup policy.
+- Verify the actual staging-temp generator naming contract, run gofmt, Windows cross-compilation and Windows runtime tests. None has yet been executed in this environment.
