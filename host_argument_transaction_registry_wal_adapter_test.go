@@ -360,3 +360,77 @@ func TestWALRegistryCompactPartialTruncateFailurePreservesFencingEpoch(t *testin
 		t.Fatalf("committed partial-truncate resolution = %+v", committed)
 	}
 }
+
+
+func TestWALRegistryConcurrentHandlesFenceStaleRecoveryOwner(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "concurrent-fencing-handles.wal")
+	oldOwner, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer oldOwner.Close()
+	newOwner, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer newOwner.Close()
+
+	id := newRegistryTestID(t, "wal-concurrent-fencing-handles")
+	if _, created, err := oldOwner.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("reserve created=%v err=%v", created, err)
+	}
+	if _, err := oldOwner.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 1); err != nil {
+		t.Fatal(err)
+	}
+	// Deliberately leave oldOwner's in-memory cache at epoch 1. The second
+	// handle publishes epoch 2 to the shared journal before either transition.
+	if _, err := newOwner.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 2); err != nil {
+		t.Fatal(err)
+	}
+
+	type outcome struct {
+		owner string
+		value HostArgumentTransactionResolution
+		err   error
+	}
+	start := make(chan struct{})
+	outcomes := make(chan outcome, 2)
+	transition := func(owner string, registry *WALHostArgumentTransactionOperationRegistry, epoch uint64, token string) {
+		<-start
+		value, err := registry.CompareAndTransitionWithFencingEpoch(
+			"workbook", id, registryTestFingerprint,
+			HostArgumentTransactionResolutionPrepared,
+			HostArgumentTransactionResolutionCommitDecided,
+			token, epoch,
+		)
+		outcomes <- outcome{owner: owner, value: value, err: err}
+	}
+	go transition("old", oldOwner, 1, "")
+	go transition("new", newOwner, 2, "")
+	close(start)
+
+	var oldResult, newResult outcome
+	for range 2 {
+		got := <-outcomes
+		if got.owner == "old" {
+			oldResult = got
+		} else {
+			newResult = got
+		}
+	}
+	if !errors.Is(oldResult.err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("old owner transition = %+v; want stale epoch", oldResult)
+	}
+	if newResult.err != nil || newResult.value.State != HostArgumentTransactionResolutionCommitDecided ||
+		newResult.value.RecoveryFencingEpoch != 2 {
+		t.Fatalf("new owner transition = %+v; want CommitDecided at epoch 2", newResult)
+	}
+	got, err := oldOwner.Get("workbook", id, registryTestFingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != HostArgumentTransactionResolutionCommitDecided ||
+		!got.CommitDecisionRecorded || got.RecoveryFencingEpoch != 2 {
+		t.Fatalf("old handle refreshed resolution = %+v; want CommitDecided at epoch 2", got)
+	}
+}
