@@ -138,3 +138,6 @@ The regression drives one transaction through all three relevant error layers:
 The Context Close retry must release the transaction handle without repeating Commit or Rollback, without erasing the unresolved private staging state, and without changing the Rollback failure outcome. It also checks that the transaction cleanup dependency token is completed and that the retained callback is idempotent after success.
 
 Concurrency review: `EvaluationContext.Close` uses `closeActive.CompareAndSwap(false, true)` to reject overlapping or reentrant teardown passes with `ErrEvaluationContextCloseReentrant`. The retained transaction callback therefore runs in a serialized Context teardown pass. The callback and Scope lifecycle remain subject to the existing EvaluationContext contract that callers serialize lifecycle operations; no unsupported claim of arbitrary concurrent callback safety is made.
+
+
+CI follow-up for rollback/Close integration commit `3d91c75`: workflow run `48480483743` completed with both Go 1.23 jobs reported failed. GitHub returned `steps: null`, `logs_url: null` for both jobs and no artifacts. This provides no test output and does not establish whether the new regression compiles or passes. Do not treat the red status as a source-level failure without diagnostics.
