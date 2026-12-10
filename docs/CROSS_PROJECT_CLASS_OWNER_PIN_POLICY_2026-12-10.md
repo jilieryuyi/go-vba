@@ -105,3 +105,8 @@ Not yet verified or complete:
 - Added a deterministic concurrent-release test: while one foreign lease Release callback is blocked, a second Close is rejected as in-progress; the underlying Release executes exactly once and the foreign pin clears after successful completion.
 - Test commit: 9fe888c.
 - CI run 48437616279 again exposed no job steps or logs. Tests remain unverified; no pass is claimed.
+## Retain-vs-Close regression — 2026-12-10
+
+- Added deterministic admission-race coverage: Retain holds the Class reference mutex after entering the declaring Context operation gate; concurrent Context.Close must refuse teardown, after which Retain completes and its foreign pin is released before Close retry.
+- The test also verifies new Retain calls are rejected after Context teardown.
+- CI run 48437931172 returned both Go 1.23 jobs as failures with null steps/no logs. Test execution is unverified.
