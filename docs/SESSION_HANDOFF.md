@@ -6738,3 +6738,13 @@ Date: 2026-12-11
 - Added a Windows regression that opens a store containing both orphan families and a committed .stage payload, expecting only the temporary entries to disappear.
 - Added platform hook stubs for Linux and other non-Windows targets so the new startup call remains buildable without changing their cleanup policy.
 - Verify the actual staging-temp generator naming contract, run gofmt, Windows cross-compilation and Windows runtime tests. None has yet been executed in this environment.
+
+
+## Staging orphan recovery lease and in-process exclusion — 2026-12-11
+
+- Windows `recoverHostArgumentTransactionStagingTemps` now acquires the staging writer lease before cleanup and releases it afterward, joining cleanup and release errors. Existing markers are not assumed stale; recovery fails closed with `ErrHostArgumentTransactionStagingWriterOwned` and leaves entries alone.
+- `hostArgumentTransactionStagingRecoveryGate` is a process-wide RWMutex. Every `Save` holds RLock across its full operation; Windows startup recovery holds Lock, preventing same-process recovery from deleting a live Save temp. The writer marker serializes other processes.
+- New Windows test: `TestWindowsTransactionStagingRecoveryDoesNotDeleteTempsWhileWriterLeaseExists`.
+- Fixed malformed escaped line separator in the Windows import block (`runtime` / `strings`).
+- Crash-left writer markers require explicit external verification and `RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease`; do not add PID/age-based auto-expiry. Startup now intentionally refuses to proceed while an unverified marker exists.
+- CI run `48631413211` reports both jobs failed but no steps/logs are available. Do not claim compile/test success. Next: inspect actual GitHub raw workflow/check-run diagnostics; validate with a runner when available, run gofmt, and add a controlled cross-process test proving recovery blocks while a writer lease is held and succeeds after verified release.
