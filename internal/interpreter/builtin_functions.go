@@ -608,34 +608,20 @@ func builtinCase(upper bool) BuiltinFunction {
 
 func builtinTrim(mode int) BuiltinFunction {
 	name := "Trim"
-	if mode < 0 {
-		name = "LTrim"
-	}
-	if mode > 0 {
-		name = "RTrim"
-	}
+	if mode < 0 { name = "LTrim" }
+	if mode > 0 { name = "RTrim" }
 	return func(arguments []runtime.Variant) (runtime.Variant, error) {
-		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil {
-			return runtime.Variant{}, err
-		}
-		value, err := builtinStringArgument(name, arguments[0])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-		switch mode {
-		case -1:
-			value = strings.TrimLeft(value, " 	\r
-")
-		case 1:
-			value = strings.TrimRight(value, " 	\r
-")
-		default:
-			value = strings.Trim(value, " 	\r
-")
-		}
-		return runtime.String(value), nil
+		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil { return runtime.Variant{}, err }
+		units, err := builtinStringUTF16Argument(name, arguments[0])
+		if err != nil { return runtime.Variant{}, err }
+		isTrimSpace := func(unit uint16) bool { return unit == ' ' || unit == '\t' || unit == '\r' || unit == '\n' }
+		start, end := 0, len(units)
+		if mode <= 0 { for start < end && isTrimSpace(units[start]) { start++ } }
+		if mode >= 0 { for end > start && isTrimSpace(units[end-1]) { end-- } }
+		return runtime.StringFromUTF16(units[start:end]), nil
 	}
 }
+
 
 func builtinStrComp(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
 	if err := requireBuiltinArity("StrComp", arguments, 2, 3); err != nil {
@@ -819,7 +805,7 @@ func builtinFilter(arguments []runtime.Variant, moduleMode semantic.CompareMode)
 	if len(bounds) != 1 {
 		return runtime.Variant{}, fmt.Errorf("Filter: %w", runtime.ErrTypeMismatch)
 	}
-	match, err := builtinStringArgument("Filter", arguments[1])
+	match, err := builtinStringUTF16Argument("Filter", arguments[1])
 	if err != nil {
 		return runtime.Variant{}, err
 	}
@@ -850,10 +836,6 @@ func builtinFilter(arguments []runtime.Variant, moduleMode semantic.CompareMode)
 	if compare != 0 && compare != 1 {
 		return runtime.Variant{}, fmt.Errorf("Filter: unsupported compare mode %d", compare)
 	}
-	needle := match
-	if compare == 1 {
-		needle = strings.ToLower(needle)
-	}
 	filtered := make([]runtime.Variant, 0)
 	for index := bounds[0].Lower; index <= bounds[0].Upper; {
 		value, atErr := arguments[0].ArrayAt([]int64{index})
@@ -863,17 +845,13 @@ func builtinFilter(arguments []runtime.Variant, moduleMode semantic.CompareMode)
 		if value.Kind() != runtime.StringKind {
 			return runtime.Variant{}, fmt.Errorf("Filter: %w (element %d is not String)", runtime.ErrTypeMismatch, index)
 		}
-		text, textErr := value.Text()
+		candidate, textErr := value.TextUTF16()
 		if textErr != nil {
 			return runtime.Variant{}, fmt.Errorf("Filter element %d: %w", index, textErr)
 		}
-		candidate := text
-		if compare == 1 {
-			candidate = strings.ToLower(candidate)
-		}
-		matched := strings.Contains(candidate, needle)
+		matched := utf16UnitsContains(candidate, match, compare == 1)
 		if matched == include {
-			filtered = append(filtered, runtime.String(text))
+			filtered = append(filtered, value.Clone())
 		}
 		// Avoid overflowing the index when a valid one-element array is
 		// located at the maximum signed subscript.
@@ -1027,6 +1005,15 @@ func builtinInStrRev(arguments []runtime.Variant, moduleMode semantic.CompareMod
 		}
 	}
 	return runtime.Long(0), nil
+}
+
+func utf16UnitsContains(value, needle []uint16, fold bool) bool {
+	if len(needle) == 0 { return true }
+	if len(needle) > len(value) { return false }
+	for i := 0; i+len(needle) <= len(value); i++ {
+		if utf16UnitsMatch(value[i:i+len(needle)], needle, fold) { return true }
+	}
+	return false
 }
 
 func utf16UnitsMatch(left, right []uint16, fold bool) bool {
