@@ -178,13 +178,18 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 
 	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(l.path)
 	if err != nil { return err }
-	defer func() { retErr = errors.Join(retErr, releaseGate()) }()
+	gateReleased := false
+	defer func() {
+		if !gateReleased { retErr = errors.Join(retErr, releaseGate()) }
+	}()
 
 	current, err := os.ReadFile(l.path)
 	if errors.Is(err, os.ErrNotExist) {
 		if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
 			return fmt.Errorf("govba: persist missing recovery lease marker: %w", err)
 		}
+		if err := releaseGate(); err != nil { return err }
+		gateReleased = true
 		l.released = true
 		return nil
 	}
@@ -196,6 +201,8 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 	if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
 		return fmt.Errorf("govba: persist recovery lease removal: %w", err)
 	}
+	if err := releaseGate(); err != nil { return err }
+	gateReleased = true
 	l.released = true
 	return nil
 }
