@@ -94,3 +94,58 @@ func TestFileRecoveryLeaseReceiptPublicationPropagatesPublisherError(t *testing.
 		t.Fatalf("publisher calls=%d; want exactly 1", calls)
 	}
 }
+
+
+func TestFileRecoveryLeaseFencedReceiptJournalSurvivesReopen(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root + "/leases")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-publication-journal-reopen")
+	lease, err := leaseStore.Acquire(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	journal, err := OpenFileHostArgumentTransactionMutationReceiptStore(root + "/receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	guarded := hostArgumentTransactionEpochGuardedReceiptStore{
+		store: journal, highWater: leaseStore, leaseValidator: leaseStore,
+		token: token, epoch: epoch,
+	}
+	applying := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Sequence: 1,
+		RecoveryFencingEpoch: epoch,
+		State: HostArgumentTransactionMutationReceiptApplying,
+	}
+	if err := guarded.Save(ctx, request, applying); err != nil {
+		t.Fatalf("publish Applying receipt: %v", err)
+	}
+	applied := applying
+	applied.State = HostArgumentTransactionMutationReceiptApplied
+	if err := guarded.Save(ctx, request, applied); err != nil {
+		t.Fatalf("publish Applied receipt: %v", err)
+	}
+
+	reopened, err := OpenFileHostArgumentTransactionMutationReceiptStore(root + "/receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := reopened.Load(ctx, request, 1)
+	if err != nil {
+		t.Fatalf("load receipt journal after reopen: %v", err)
+	}
+	if !sameHostArgumentTransactionMutationReceipt(got, applied) {
+		t.Fatalf("reopened receipt=%+v; want terminal Applied receipt %+v", got, applied)
+	}
+}
