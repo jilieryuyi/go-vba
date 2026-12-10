@@ -6049,3 +6049,15 @@ Date: 2026-12-10
 - Commits: `ab71e82` (lease revocation race), `c6da31a` (receipt failure/reopen), `0a780cf` (development log).
 - These are deterministic contract-model and file-journal tests, not a real process crash or production Office Host durability proof. Do not claim tests/race detector passed until an actual runner executes them.
 - Next: test Host-owned idempotency ledger persistence across a fresh adapter/process instance; explicitly re-sync a terminal receipt that is visible after an earlier directory-sync failure.
+
+
+# Host idempotency ledger reopen regression
+
+Date: 2026-12-10
+
+- Added `TestAtomicMutationAdapterRestoresIdempotencyLedgerAcrossStoreReopen` in `host_argument_transaction_mutation_atomic_adapter_persistence_test.go`.
+- The test commits a mutation through one atomic adapter/store instance, reconstructs a fresh store and adapter from a file-backed Host-owned snapshot, and retries under a successor epoch. It checks that the persisted outcome is reused, the side effect remains exactly once, and the successor epoch is retained.
+- Commits: `c98d098` (test), `eea73b3` (Windows-compatible directory-sync handling), `a898889` (persist epoch advancement on duplicate outcome), `842fd63` (devlog).
+- Scope: sequential reopen contract fixture only. Its mutex is process-local; it does not prove multi-process transaction isolation or production Office Host durability.
+- No Go test/race/CI pass is claimed without runner evidence.
+- Next: add crash-point tests for persistence before/after rename and directory sync; define a production Host store implementation boundary and multi-process acceptance suite.
