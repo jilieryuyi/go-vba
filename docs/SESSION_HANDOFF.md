@@ -5282,3 +5282,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - The regression verifies rollback drains the receiving owner to zero and restores the first Class to its caller-only reference count.
 - Code commit: `56f4058`. Source-level test added; no passing test result is claimed because GitHub Actions jobs continue to terminate before exposing any steps or logs.
 - Next: inspect and harden Host array metadata/value transaction boundaries, especially failure after Host publication and retryable compensation, then validate with a functioning Go 1.23 runner.
+
+## 2026-12-10 — Host transaction scalar/array storage-shape exclusivity
+
+- Strengthened the Runtime Host transaction contract: one canonical Host location may be staged in exactly one shape per transaction. Scalar `Stage` and array `StageArray` must reject cross-shape double staging in either order.
+- Updated the contract test adapter to enforce the rule and added `TestHostTransactionContractRejectsScalarArrayDoubleStage`, covering scalar→array and array→scalar attempts and verifying rejected staging does not publish either representation.
+- This closes a gap between the interpreter's Host ByRef alias-shape preflight and the public adapter transaction contract: adapters can no longer silently resolve an ambiguous storage identity by whichever staged map happens to publish last.
+- Commits: `53c1a9e` (contract regression) and `61700ff` (runtime contract documentation).
+- No Go test result is claimed; CI has not exposed actionable job steps/logs in recent runs.
+- Next: inspect real transaction adapters and ensure they enforce this invariant at the public boundary, then add commit/rollback cleanup coverage for rejected mixed-shape staging.
