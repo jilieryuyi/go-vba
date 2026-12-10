@@ -193,6 +193,7 @@ func (g *hostArgumentTransactionMutationBatchRecoveryGate) Close() error {
 // best-effort portable fallback on other platforms.
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	root string
+	rootInfo os.FileInfo
 	syncDir func(string) error // injectable in package tests; nil uses filesystem sync
 }
 
@@ -260,7 +261,9 @@ func OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root string)
 	if err := os.MkdirAll(absolute, 0700); err != nil { return nil, fmt.Errorf("govba: create recovery lease directory: %w", err) }
 	resolved, err := filepath.EvalSymlinks(absolute)
 	if err != nil { return nil, fmt.Errorf("govba: canonicalize recovery lease directory: %w", err) }
-	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: resolved}, nil
+	info, err := os.Stat(resolved)
+	if err != nil { return nil, fmt.Errorf("govba: inspect recovery lease directory: %w", err) }
+	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: resolved, rootInfo: info}, nil
 }
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) operationKey(request HostArgumentTransactionOperationRequest) string {
@@ -310,6 +313,8 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) cleanupOrph
 }
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
+	if s == nil || s.root == "" { return nil, fmt.Errorf("%w: recovery lease store is required", ErrInvalidHostArgumentTransaction) }
+	if err := verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo); err != nil { return nil, err }
 	if s == nil || s.root == "" || ctx == nil {
 		return nil, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction)
 	}

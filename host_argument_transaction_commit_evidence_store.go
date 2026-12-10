@@ -41,6 +41,7 @@ type HostArgumentTransactionCommitEvidenceStore interface {
 
 type FileHostArgumentTransactionCommitEvidenceStore struct {
 	root          string
+	rootInfo      os.FileInfo
 	publishLink   func(string, string) error
 	syncDirectory func(string) error
 }
@@ -57,7 +58,9 @@ func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostA
 	if err := os.MkdirAll(absolute, 0700); err != nil {
 		return nil, err
 	}
-	return &FileHostArgumentTransactionCommitEvidenceStore{root: absolute}, nil
+	info, err := os.Stat(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: inspect commit evidence directory: %w", err) }
+	return &FileHostArgumentTransactionCommitEvidenceStore{root: absolute, rootInfo: info}, nil
 }
 
 // HostArgumentTransactionCommitEvidenceDurability reports implementation-level
@@ -88,6 +91,7 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) path(request HostArgume
 	if err := request.Validate(); err != nil {
 		return "", err
 	}
+	if err := verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo); err != nil { return "", err }
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID) + "\x00" + fmt.Sprint(epoch)))
 	return filepath.Join(s.root, hex.EncodeToString(key[:])+".evidence"), nil
 }

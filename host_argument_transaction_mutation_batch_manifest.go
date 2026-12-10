@@ -75,6 +75,7 @@ func (m HostArgumentTransactionMutationBatchManifest) Verify(request HostArgumen
 
 type FileHostArgumentTransactionMutationBatchManifestStore struct {
 	root string
+	rootInfo os.FileInfo
 	publishLink func(oldPath, newPath string) error
 	syncDirectory func(root string) error
 }
@@ -85,7 +86,9 @@ func OpenFileHostArgumentTransactionMutationBatchManifestStore(root string) (*Fi
 	absolute, err := filepath.Abs(root)
 	if err != nil { return nil, err }
 	if err := os.MkdirAll(absolute, 0700); err != nil { return nil, err }
-	return &FileHostArgumentTransactionMutationBatchManifestStore{root:absolute}, nil
+	info, err := os.Stat(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: inspect manifest directory: %w", err) }
+	return &FileHostArgumentTransactionMutationBatchManifestStore{root:absolute, rootInfo:info}, nil
 }
 
 // HostArgumentTransactionMutationBatchManifestDurability reports
@@ -111,6 +114,7 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) DurabilityCapabi
 
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) path(request HostArgumentTransactionOperationRequest) (string,error) {
 	if s == nil || s.root == "" { return "", fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction) }
+	if err := verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo); err != nil { return "", err }
 	if err := request.Validate(); err != nil { return "",err }
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	return filepath.Join(s.root, hex.EncodeToString(key[:])+".manifest"),nil

@@ -22,6 +22,7 @@ const hostArgumentTransactionMutationReceiptJournalVersion uint32 = 1
 
 type FileHostArgumentTransactionMutationReceiptStore struct {
 	root string
+	rootInfo os.FileInfo
 
 	// These narrow seams make publication-boundary failures deterministic in
 	// tests. Production stores leave them nil and use the OS operations below.
@@ -50,13 +51,16 @@ func OpenFileHostArgumentTransactionMutationReceiptStore(root string) (*FileHost
 	if err := os.MkdirAll(absolute, 0700); err != nil {
 		return nil, fmt.Errorf("govba: create receipt directory: %w", err)
 	}
-	return &FileHostArgumentTransactionMutationReceiptStore{root: absolute}, nil
+	info, err := os.Stat(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: inspect receipt directory: %w", err) }
+	return &FileHostArgumentTransactionMutationReceiptStore{root: absolute, rootInfo: info}, nil
 }
 
 func (s *FileHostArgumentTransactionMutationReceiptStore) journalPrefix(request HostArgumentTransactionOperationRequest, sequence uint64) (string, error) {
 	if s == nil || s.root == "" {
 		return "", fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction)
 	}
+	if err := verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo); err != nil { return "", err }
 	if err := request.Validate(); err != nil {
 		return "", err
 	}
