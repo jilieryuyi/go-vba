@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
@@ -522,4 +523,91 @@ func TestRecoverStagedCommitWithLeaseAndReceiptRejectsTamperedReceipt(t *testing
 		resolution.State != HostArgumentTransactionResolutionUnknown {
 		t.Fatalf("resolution=%+v err=%v publish calls=%d", resolution, err, publishCalls)
 	}
+}
+
+
+type stagedPublicationAtomicPublisherTestDouble struct {
+	mu sync.Mutex
+	receipts map[string]HostArgumentTransactionStagedPublicationReceipt
+	created int
+	calls int
+}
+
+func (p *stagedPublicationAtomicPublisherTestDouble) PublishOrLoadStagedPayload(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	payload HostArgumentTransactionPayload,
+	token string,
+	epoch uint64,
+) (HostArgumentTransactionStagedPublicationReceipt, bool, error) {
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionStagedPublicationReceipt{}, false, err }
+	if token == "" || epoch == 0 { return HostArgumentTransactionStagedPublicationReceipt{}, false, ErrInvalidHostArgumentTransaction }
+	key := request.DomainIdentity + "\x00" + string(request.OperationID)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.calls++
+	if existing, ok := p.receipts[key]; ok { return existing, false, nil }
+	receipt, err := NewHostArgumentTransactionStagedPublicationReceipt(request, payload, "atomic-result")
+	if err != nil { return HostArgumentTransactionStagedPublicationReceipt{}, false, err }
+	// This critical section models one Host transaction covering the business
+	// effects and durable receipt's create-if-absent operation.
+	p.receipts[key] = receipt
+	p.created++
+	return receipt, true, nil
+}
+
+func TestAtomicHostPublisherCreatesReceiptOnlyOnceUnderConcurrentRecovery(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-host-publisher-race")
+	payload := HostArgumentTransactionPayload{
+		SchemaVersion: HostArgumentTransactionPayloadSchemaVersion,
+		AdapterIdentity: request.CoordinatorIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Mutations: []HostArgumentTransactionMutation{{
+			Sequence: 1, Kind: HostArgumentTransactionMutationSetValue,
+			LocationIdentity: request.Locations[0].Identity(),
+			Value: &HostArgumentTransactionValue{Kind: HostArgumentTransactionValueString, Data: []byte("\"value\"")},
+			ExpectedBefore: &HostArgumentTransactionStateCondition{},
+			ExpectedAfter: &HostArgumentTransactionStateCondition{Exists: true, SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+		}},
+	}
+	if err := payload.Validate(request); err != nil { t.Fatal(err) }
+	publisher := &stagedPublicationAtomicPublisherTestDouble{receipts: make(map[string]HostArgumentTransactionStagedPublicationReceipt)}
+	const workers = 16
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			receipt, _, err := publisher.PublishOrLoadStagedPayload(ctx, request, payload, fmt.Sprintf("owner-%d", i), uint64(i+1))
+			if err == nil { err = ValidateHostArgumentTransactionStagedPublicationReceipt(request, payload, receipt) }
+			errs <- err
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs { if err != nil { t.Fatal(err) } }
+	publisher.mu.Lock()
+	defer publisher.mu.Unlock()
+	if publisher.created != 1 || len(publisher.receipts) != 1 || publisher.calls != workers {
+		t.Fatalf("created=%d receipts=%d calls=%d; want 1,1,%d", publisher.created, len(publisher.receipts), publisher.calls, workers)
+	}
+}
+
+func TestRecoverStagedCommitWithAtomicPublisherUsesReceiptWithoutSeparateLookup(t *testing.T) {
+	ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, _ := prepareFencedStagedCommitRecovery(t, "staged-commit-atomic-publisher")
+	publisher := &stagedPublicationAtomicPublisherTestDouble{receipts: make(map[string]HostArgumentTransactionStagedPublicationReceipt)}
+	resolution, audit, err := RecoverStagedHostArgumentTransactionCommitWithAtomicPublisher(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request, publisher,
+	)
+	if err != nil { t.Fatal(err) }
+	if resolution.State != HostArgumentTransactionResolutionCommitted || resolution.ResultToken != "atomic-result" ||
+		audit.Status != HostArgumentTransactionMutationBatchAuditConsistent {
+		t.Fatalf("resolution=%+v audit=%+v", resolution, audit)
+	}
+	publisher.mu.Lock()
+	defer publisher.mu.Unlock()
+	if publisher.created != 1 || publisher.calls != 1 { t.Fatalf("created=%d calls=%d", publisher.created, publisher.calls) }
 }
