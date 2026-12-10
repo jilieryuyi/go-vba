@@ -532,7 +532,14 @@ func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, locatio
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	return value.inner.Clone(), nil
+	// The Host transaction owns the value it returned. The interpreter must
+	// receive an independent native-object lease rather than a semantic Clone,
+	// which intentionally strips native ownership metadata.
+	owned, cloneErr := runtime.CloneOwnedObjectReferences(value.inner)
+	if cloneErr != nil {
+		return runtime.Variant{}, fmt.Errorf("clone Host scalar read ownership: %w", cloneErr)
+	}
+	return owned, nil
 }
 
 func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
