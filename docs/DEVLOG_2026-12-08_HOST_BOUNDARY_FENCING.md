@@ -74,3 +74,24 @@ The staged-commit regression also retries the already Committed operation and
 asserts that the publisher is not called again and the lease epoch remains
 unchanged. This preserves the terminal fast path as read-only and prevents
 unnecessary lease churn or duplicate Host publication.
+
+
+## Durable Host publication lookup (2026-12-10)
+
+Added `RecoverStagedHostArgumentTransactionCommitWithLeaseAndLookup`.
+After the recovery lease is acquired and its epoch is persisted in the
+operation registry, the coordinator queries the Host's authoritative durable
+publication record using the stable operation request identity. A proven
+existing publication supplies the durable result token and skips publication;
+a not-found result falls through to the existing token + epoch fenced publisher.
+
+The lookup contract is strict: found requires a non-empty stable result token;
+not-found requires an empty token. Inconsistent results fail closed and leave
+the operation Unknown with its durable CommitDecided evidence. This covers the
+important crash window where Host committed but the acknowledgement or local
+Committed transition was lost. It does not eliminate the need for publisher
+idempotency in the lookup-to-publish crash window.
+
+Tests cover found (no duplicate publish), not-found (publish once), and
+inconsistent lookup output (reject without publishing). CI status remains
+unverified until logs are available.
