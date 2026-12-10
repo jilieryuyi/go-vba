@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -658,4 +659,43 @@ func TestPublicHostTransactionAdapterRejectsConcurrentCloseAndPreservesIdempoten
 	if firstErr != nil { t.Fatalf("first Close: %v", firstErr) }
 	if err := adapter.Close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
 	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls) }
+}
+
+type blockingArrayStageTransaction struct {
+	*nativeLeaseObservingArrayStageTransaction
+	entered chan struct{}
+	release chan struct{}
+	stageOnce sync.Once
+}
+
+func (tx *blockingArrayStageTransaction) StageArray(ctx context.Context, location HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
+	tx.stageOnce.Do(func() { close(tx.entered) })
+	<-tx.release
+	return tx.nativeLeaseObservingArrayStageTransaction.StageArray(ctx, location, value, metadata)
+}
+
+func TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray(t *testing.T) {
+	owner := &retryScalarStageNativeOwner{}
+	source, metadata, baseTx, _ := newNativeArrayStageFixture(t, owner)
+	tx := &blockingArrayStageTransaction{nativeLeaseObservingArrayStageTransaction: baseTx, entered: make(chan struct{}), release: make(chan struct{})}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	stageDone := make(chan error, 1)
+	go func() { stageDone <- adapter.StageArray(context.Background(), location, source, metadataToRuntimeForStageTest(metadata)) }()
+	<-tx.entered
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- adapter.Close() }()
+	select {
+	case err := <-closeDone:
+		t.Fatalf("Close returned while StageArray callback was active: %v", err)
+	case <-time.After(25 * time.Millisecond):
+	}
+	if tx.closeCalls != 0 { t.Fatalf("Host Close calls before StageArray exits = %d, want 0", tx.closeCalls) }
+	close(tx.release)
+	if err := <-stageDone; err != nil { t.Fatalf("StageArray: %v", err) }
+	if err := <-closeDone; err != nil { t.Fatalf("Close after StageArray: %v", err) }
+	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after StageArray exits = %d, want 1", tx.closeCalls) }
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(metadata.ElementDefault.inner); err != nil { t.Fatalf("close source metadata default: %v", err) }
+	if owner.releases != 4 { t.Fatalf("final native releases = %d, want 4", owner.releases) }
 }
