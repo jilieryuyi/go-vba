@@ -5959,3 +5959,16 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Detailed record: `docs/DEVLOG_2026-12-10_WAL_REPEATED_COMPACT_PARTIAL_RECOVERY.md`.
 - This is a deterministic on-disk image simulation, not a subprocess power-loss test or Host side-effect atomicity proof.
 - Next: verify the WAL snapshot recovery branch explicitly distinguishes valid prior-baseline overlap from corrupt divergent overlap; add adversarial mutation cases for a matching sequence with changed record and a truncated/corrupt overlap frame.
+
+
+# Host-side atomic mutation fencing entry points
+
+Date: 2026-12-10
+
+- Added `host_argument_transaction_mutation_fencing.go` with explicit fenced single-mutation and batch reconciliation entry points.
+- The wrapper reuses the existing `HostArgumentTransactionLeaseFencedMutationAdapter` interface from `host_argument_transaction_mutation_executor.go`; it passes the lease token and epoch to `ApplyMutationWithLease` and exposes `FencingEpoch()` to the receipt reconciler.
+- Added `host_argument_transaction_mutation_fencing_test.go` with `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary`. It pauses epoch 1 after observing ExpectedBefore, advances ownership to epoch 2, changes Host state to an external third value, allows epoch 2 to persist Conflict, and resumes epoch 1. The test Host serializes fence validation and compare/apply under one mutex.
+- Commits: `c486486`, `7010583`, `707fafd`, `a259c5a`, `641d40b`, `507c57c`, `5d066d4`, `674a638`.
+- Validation is pending. Actions run `48562434114` failed with both jobs reporting no steps/logs; no run was returned for final commit `674a638bffea42ff382f0e874dac244a73224cfb` at inspection time. No test pass is claimed.
+- Important boundary: the test adapter is an in-memory contract model, not evidence that a production Office Host persists fencing atomically. Legacy adapters remain callable through the legacy API and must not be treated as lease-fenced.
+- Next: wire the production Host adapter to the strict lease-fenced interface; persist accepted epoch/token and mutation result atomically with the Host side effect; test crash after Host commit but before receipt publication; then run subprocess and Windows Automation tests.
