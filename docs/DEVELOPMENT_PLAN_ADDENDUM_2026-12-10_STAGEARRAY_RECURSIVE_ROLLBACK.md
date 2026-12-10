@@ -149,3 +149,12 @@ Actions run `48483195210` for code commit `a78aec32b7a314ebe35fa16e127d99a78cd83
 ### CI status — concurrent adapter Close regression
 
 Actions run `48483555137` for code commit `72fccdc7329475a64d777339dc6c73df0a04f116` completed with failure in both Go 1.23 jobs. Both job payloads report `steps: null`; the failed jobs were re-run to request fresh diagnostics. No compiler/test output is available, so this run does not establish whether the regression passes or fails at source level.
+
+
+## P10-SA-3 — Close waits for active StageArray
+
+- [x] Added `TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray`.
+- [x] The test blocks inside the Host `StageArray` callback, waits until the adapter has published `closeRequested`, and verifies one active operation remains.
+- [x] While that operation is active, Close must remain blocked and the underlying Host Close callback must not run.
+- [x] After StageArray exits, Close proceeds exactly once; source array and metadata leases are then independently released.
+- [ ] Focused, race, full-suite, vet, and Windows Automation execution still require usable CI diagnostics or a local Go toolchain.
