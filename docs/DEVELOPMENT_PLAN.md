@@ -8093,3 +8093,6 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Ensure successor leases fence delayed owners even when every mutation receipt is already terminal.
 - [x] Test monotonic epoch advancement, same-epoch retry, stale epoch rejection, and no business side effects.
 - [ ] Run Go 1.23 tests, race, vet, formatting, and Windows Automation on a functioning runner.
+
+
+- [x] Make the Host fencing barrier mandatory for lease-backed coordinator construction; reject adapters that cannot publish the lease epoch independently of mutation application.
