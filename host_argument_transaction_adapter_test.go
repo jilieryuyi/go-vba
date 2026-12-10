@@ -772,3 +772,32 @@ func TestPublicHostTransactionAdapterKeepsArrayShapeAfterStageFailure(t *testing
 		t.Fatalf("underlying StageArray calls after retry = %d, want 2", underlying.calls)
 	}
 }
+
+func TestPublicHostTransactionAdapterClassifiesInvalidArrayMetadata(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	invalid := HostArrayArgumentMetadata{
+		ElementDefault: Long(0),
+		Bounds: []ArrayBound{{Lower: 2, Upper: 1}},
+	}
+	readAdapter := &publicHostArgumentTransactionAdapter{transaction: &bridgeTestTransaction{
+		readArrayValue: Value{inner: array},
+		readArrayMetadata: invalid,
+	}}
+	if _, _, err := readAdapter.ReadArray(context.Background(), location); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("ReadArray invalid metadata error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+
+	writeUnderlying := &bridgeTestTransaction{}
+	writeAdapter := &publicHostArgumentTransactionAdapter{transaction: writeUnderlying}
+	if err := writeAdapter.StageArray(context.Background(), location, array, invalid.toRuntime()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("StageArray invalid metadata error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+	if writeUnderlying.stagedArrayValue.inner.Kind() != runtime.EmptyKind {
+		t.Fatal("invalid metadata reached underlying Host adapter")
+	}
+	if err := writeAdapter.Stage(context.Background(), location, runtime.Long(9)); err != nil {
+		t.Fatalf("valid scalar stage after invalid metadata = %v", err)
+	}
+}
