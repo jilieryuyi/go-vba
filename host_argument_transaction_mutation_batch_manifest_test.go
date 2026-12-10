@@ -391,3 +391,28 @@ func TestFileMutationBatchManifestStoreRejectsBackingPathReplacedByFile(t *testi
 		t.Fatalf("replacement file changed: data=%q err=%v", data, err)
 	}
 }
+
+func TestFileMutationBatchManifestStoreRejectsBackingDirectoryReplacedByDirectory(t *testing.T) {
+	ctx := context.Background()
+	parent := t.TempDir()
+	root := filepath.Join(parent, "manifests")
+	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "manifest-directory-replaced-by-directory")
+	manifest := mustBatchManifest(t, request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
+	if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+	if err := os.Mkdir(root, 0700); err != nil { t.Fatal(err) }
+	const sentinel = "replacement manifest directory"
+	if err := os.WriteFile(filepath.Join(root, "sentinel"), []byte(sentinel), 0600); err != nil { t.Fatal(err) }
+	if _, err := store.LoadBatchManifest(ctx, request); err == nil || errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestNotFound) {
+		t.Fatalf("Load accepted replacement directory: %v", err)
+	}
+	if err := store.SaveBatchManifest(ctx, request, manifest); err == nil {
+		t.Fatal("Save accepted replacement directory")
+	}
+	data, err := os.ReadFile(filepath.Join(root, "sentinel"))
+	if err != nil || string(data) != sentinel { t.Fatalf("replacement sentinel changed: %q err=%v", data, err) }
+	entries, err := os.ReadDir(root)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 1 || entries[0].Name() != "sentinel" { t.Fatalf("replacement entries=%v; want only sentinel", entries) }
+}
