@@ -215,6 +215,25 @@ func TestEvaluationContextRetainsInFlightCloneCleanupHandoff(t *testing.T) {
 		t.Fatalf("clone rollback dependency tokens = %d, want 1", got)
 	}
 
+	// Close races the still-active external retry. It must retain the same
+	// queue entry and token rather than completing the obligation prematurely.
+	closeErr := ctx.Close()
+	if !errors.Is(closeErr, runtime.ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("context Close during external retry = %v, want ErrObjectReferenceReleaseInProgress", closeErr)
+	}
+	if len(ctx.pendingCloneCleanup) != 1 || len(ctx.cloneCleanupRetained) != 1 {
+		t.Fatalf("in-flight cleanup lost after Close attempt: queue/set=%d/%d, want 1/1",
+			len(ctx.pendingCloneCleanup), len(ctx.cloneCleanupRetained))
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback); got != 1 {
+		t.Fatalf("clone rollback tokens after in-flight Close = %d, want 1", got)
+	}
+	diagnostics := ctx.CleanupDiagnostics()
+	if len(diagnostics.QueueTokenMismatches) != 0 || len(diagnostics.QueueMismatches) != 0 {
+		t.Fatalf("queue/token diagnostics after in-flight Close = queue=%+v token=%+v, want no mismatches",
+			diagnostics.QueueMismatches, diagnostics.QueueTokenMismatches)
+	}
+
 	close(lease.release)
 	if err := <-retryDone; err != nil {
 		t.Fatalf("external in-flight Retry: %v", err)
