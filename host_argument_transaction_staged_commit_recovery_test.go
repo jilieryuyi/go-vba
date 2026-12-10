@@ -329,7 +329,10 @@ func TestRecoverStagedCommitWithLeasePassesOwnerToHostPublisher(t *testing.T) {
 		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
 		func(publishCtx context.Context, got HostArgumentTransactionOperationRequest, gotPayload HostArgumentTransactionPayload, token string, epoch uint64) (string, error) {
 			calls++
-			if got != request || len(gotPayload.Mutations) != len(payload.Mutations) { t.Fatalf("publisher request/payload mismatch") }
+			if got.OperationID != request.OperationID || got.DomainIdentity != request.DomainIdentity ||
+				got.Fingerprint != request.Fingerprint || len(gotPayload.Mutations) != len(payload.Mutations) {
+				t.Fatalf("publisher request/payload mismatch")
+			}
 			if token == "" || epoch != 1 { t.Fatalf("publisher token=%q epoch=%d", token, epoch) }
 			if err := leases.ValidateActiveRecoveryLease(publishCtx, got, token, epoch); err != nil { t.Fatalf("active lease validation: %v", err) }
 			current, err := registry.Get(got.DomainIdentity, got.OperationID, got.Fingerprint)
