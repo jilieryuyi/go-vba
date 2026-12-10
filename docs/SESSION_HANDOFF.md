@@ -7038,3 +7038,11 @@ Date: 2026-12-11
 - Commits: `a95b6ede7794b7eeffdaa395ea69d521546c450f` (diagnostics), `ff836ec089247bad72d3d41e84ffba675353fb82` (validator), `f48f00614b81972b55bae5903155232b208bf59b` (tests), `35a4fceb557d678f651f31ac1ca0aacd00cd759a` and `2a321a3d0cc9bb8068ecfbb63856f99454b75694` (self-contained fixture corrections), `6d5b341f79dce8ed764a7d688dde9b0d955c83fa` (diagnostic field formatting).
 - CI remains inconclusive: latest run `48664170247` failed both Linux and Windows jobs, but the GitHub job records expose neither step details nor logs and the run has no artifacts. Local `go test` was not run because the repository cannot be cloned into the current container (outbound GitHub DNS is unavailable); the installed Go toolchain alone is not sufficient to validate the remote source.
 - Next: inspect the repository's cleanup diagnostics and test every queue's ownership transfer edge. Keep the detached-batch exception explicit and avoid making `ValidateCleanup` require a quiescent queue/retained-set equality that would reject legitimate reentrant cleanup.
+
+
+## Validator quiescence contract and fixture cleanup — 2026-12-11
+
+- Clarified `ValidateCleanup` is intended for quiescent lifecycle boundaries. `Close` detaches batches while invoking Host callbacks, so a diagnostic taken from inside such a callback may legitimately observe temporary queue/token count mismatches; the validator is not a synchronization barrier.
+- The clone-retention tests now discharge their synthetic dependency tokens after retrying the Runtime cleanup handles, keeping each fixture internally tidy.
+- Commits: `56e0668a11b672fcd22db2edae1a308d90b3a3b1` (quiescence contract) and `9763813f6afe2701b4f5143d843fcd49a0603bcc` (fixture token completion).
+- No Go test run has completed in this environment. `go version` is available locally, but outbound GitHub DNS is unavailable, so the complete repository cannot be cloned for `go test`, race detection, vet, or full-tree gofmt. The latest GitHub Actions run records still report failure without step logs or artifacts; this does not identify a source failure.
