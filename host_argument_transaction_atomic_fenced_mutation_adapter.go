@@ -39,6 +39,7 @@ type HostArgumentTransactionAtomicFencedMutationAdapter interface {
 type HostArgumentTransactionAtomicFencedMutationAdapterBridge interface {
 	HostArgumentTransactionMutationAdapter
 	HostArgumentTransactionFencedMutationAdapter
+	HostArgumentTransactionFencingEpochAdvancer
 }
 
 // hostArgumentTransactionAtomicFencedMutationAdapterBridge adapts the
