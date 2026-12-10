@@ -6,9 +6,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
-	"strings"
 	"testing"
 )
 
@@ -180,6 +180,7 @@ func TestFileTransactionStagingStoreHonorsCanceledContext(t *testing.T) {
 
 func TestFileTransactionStagingStoreCancellationBeforePublishLeavesNoPayload(t *testing.T) {
 	boundaries := []string{
+		hostArgumentTransactionStagingAfterTempCreate,
 		hostArgumentTransactionStagingAfterWrite,
 		hostArgumentTransactionStagingAfterFileSync,
 		hostArgumentTransactionStagingAfterFileClose,
