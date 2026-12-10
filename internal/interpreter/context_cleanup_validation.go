@@ -29,6 +29,24 @@ func (c *EvaluationContext) ValidateCleanup() error {
 			ErrCleanupDiagnosticsInvalid, diagnostics.DependencyInvariantError,
 		))
 	}
+	if diagnostics.CloneCleanupNilRetainedHandles > 0 {
+		result = errors.Join(result, fmt.Errorf(
+			"%w: clone cleanup retained set contains %d nil handles",
+			ErrCleanupDiagnosticsInvalid, diagnostics.CloneCleanupNilRetainedHandles,
+		))
+	}
+	for _, index := range diagnostics.CloneCleanupQueueUnretainedEntries {
+		result = errors.Join(result, fmt.Errorf(
+			"%w: clone-rollback queue entry %d has no retained-handle marker",
+			ErrCleanupDiagnosticsInvalid, index,
+		))
+	}
+	for _, index := range diagnostics.CloneCleanupQueueDuplicateEntries {
+		result = errors.Join(result, fmt.Errorf(
+			"%w: clone-rollback queue entry %d duplicates a cleanup handle",
+			ErrCleanupDiagnosticsInvalid, index,
+		))
+	}
 	for _, mismatch := range diagnostics.QueueMismatches {
 		result = errors.Join(result, fmt.Errorf(
 			"%w: queue %q has %d entries but owner %q has %d pending tokens",
