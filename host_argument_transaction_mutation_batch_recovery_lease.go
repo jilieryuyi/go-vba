@@ -187,9 +187,21 @@ func (g *hostArgumentTransactionMutationBatchRecoveryGate) Close() error {
 	return g.closeErr
 }
 
+// FileHostArgumentTransactionMutationBatchRecoveryLeaseStore persists operation
+// ownership markers. Directory-entry durability is platform-dependent: use
+// DirectorySyncSupported to distinguish Unix directory fsync from the
+// best-effort portable fallback on other platforms.
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	root string
 	syncDir func(string) error // injectable in package tests; nil uses filesystem sync
+}
+
+// DirectorySyncSupported reports whether this build performs an actual
+// directory fsync when lease markers are published, removed, or cleaned up.
+// A false result means marker-file sync alone does not guarantee that directory
+// entry changes survive sudden power loss.
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) DirectorySyncSupported() bool {
+	return s != nil && walSnapshotDirectorySyncSupported()
 }
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) syncDirectory(path string) error {
