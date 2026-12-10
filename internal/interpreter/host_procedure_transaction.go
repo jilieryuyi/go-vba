@@ -379,8 +379,11 @@ func (s *hostArgumentTransactionScope) read(inputIndex int) (value runtime.Varia
 	defer func() {
 		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("Read", recovered, false) }
 	}()
+	// Transaction adapters transfer an interpreter-owned snapshot. Do not
+	// use Variant.Clone here: it strips native object leases. The receiving
+	// hostProcedureStage records this snapshot for teardown after retaining
+	// its original/current copies.
 	value, err = s.transaction.Read(s.ctx, location)
-	if err == nil { value = value.Clone() }
 	return value, err
 }
 
@@ -395,8 +398,10 @@ func (s *hostArgumentTransactionScope) readArray(inputIndex int) (value runtime.
 	defer func() {
 		if recovered := recover(); recovered != nil { err = hostTransactionPanicError("ReadArray", recovered, false) }
 	}()
+	// ReadArray transfers an owned snapshot and metadata default to the
+	// interpreter. Preserve their native leases until the stage has retained
+	// its own copies and registered these transferred values for teardown.
 	value, metadata, err = arrayTransaction.ReadArray(s.ctx, location)
-	if err == nil { value, metadata = value.Clone(), metadata.Clone() }
 	return value, metadata, err
 }
 
