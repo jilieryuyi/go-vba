@@ -16,18 +16,18 @@ var (
 // receives owned object references. Tokens are intentionally opaque and must
 // be created by the receiving owner, not by the referenced object.
 type ObjectReferenceOwnerToken struct {
-	mu            sync.Mutex
-	ownerIdentity any
-	closed        bool
-	active        int
-	acquiring     int
+	mu                     sync.Mutex
+	ownerIdentity          any
+	closed                 bool
+	active                 int
+	acquiring              int
+	cloning                int
 	done                   chan struct{}
 	doneClosed             bool
 	acquisitionsDone       chan struct{}
 	acquisitionsDoneClosed bool
 	pending                []*PendingObjectReferenceCleanup
 }
-
 // NewObjectReferenceOwnerToken creates an open owner identity.
 func NewObjectReferenceOwnerToken() *ObjectReferenceOwnerToken {
 	return &ObjectReferenceOwnerToken{done: make(chan struct{}), acquisitionsDone: make(chan struct{})}
