@@ -106,6 +106,20 @@ func windowsTransactionStoreNTStatusError(operation, name string, status uintptr
 	return detail
 }
 
+// NT_SUCCESS treats both STATUS_SUCCESS and informational NTSTATUS values as
+// success. The IO_STATUS_BLOCK can still report a completion error even when
+// the syscall's immediate return status is successful.
+func windowsTransactionStoreNativeCallError(operation, name string, returnStatus uintptr, iosb *transactionStoreIOStatusBlock) error {
+	var result error
+	if int32(uint32(returnStatus)) < 0 {
+		result = windowsTransactionStoreNTStatusError(operation+" return", name, returnStatus)
+	}
+	if iosb != nil && int32(uint32(iosb.Status)) < 0 {
+		result = errors.Join(result, windowsTransactionStoreNTStatusError(operation+" completion", name, iosb.Status))
+	}
+	return result
+}
+
 var transactionStoreNTDLL = syscall.NewLazyDLL("ntdll.dll")
 var transactionStoreNtCreateFile = transactionStoreNTDLL.NewProc("NtCreateFile")
 var transactionStoreNtSetInformationFile = transactionStoreNTDLL.NewProc("NtSetInformationFile")
@@ -155,7 +169,14 @@ func openHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.Fil
 		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
 		0, 0,
 	)
-	if status != 0 { return nil, windowsTransactionStoreNTStatusError("NtCreateFile relative open", name, status) }
+	runtime.KeepAlive(wide)
+	runtime.KeepAlive(u)
+	runtime.KeepAlive(oa)
+	runtime.KeepAlive(&iosb)
+	runtime.KeepAlive(&handle)
+	if err := windowsTransactionStoreNativeCallError("NtCreateFile relative open", name, status, &iosb); err != nil {
+		return nil, err
+	}
 	return os.NewFile(uintptr(handle), name), nil
 }
 
@@ -208,8 +229,13 @@ func createHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.F
 		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
 		0, 0,
 	)
-	if status != 0 {
-		return nil, windowsTransactionStoreNTStatusError("NtCreateFile relative create", name, status)
+	runtime.KeepAlive(wide)
+	runtime.KeepAlive(u)
+	runtime.KeepAlive(oa)
+	runtime.KeepAlive(&iosb)
+	runtime.KeepAlive(&handle)
+	if err := windowsTransactionStoreNativeCallError("NtCreateFile relative create", name, status, &iosb); err != nil {
+		return nil, err
 	}
 	return os.NewFile(uintptr(handle), name), nil
 }
@@ -232,9 +258,10 @@ func linkHostArgumentTransactionStoreEntryAt(file, dir *os.File, target string) 
 	for i := 0; i < len(wide)-1; i++ { buffer[nameOffset+i*2] = byte(wide[i]); buffer[nameOffset+i*2+1] = byte(wide[i] >> 8) }
 	var iosb transactionStoreIOStatusBlock
 	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)), transactionStoreFileLinkInformation)
-	if status == 0 { runtime.KeepAlive(buffer); runtime.KeepAlive(wide); return nil }
-	runtime.KeepAlive(buffer); runtime.KeepAlive(wide)
-	return windowsTransactionStoreNTStatusError("NtSetInformationFile link", target, status)
+	runtime.KeepAlive(buffer)
+	runtime.KeepAlive(wide)
+	runtime.KeepAlive(&iosb)
+	return windowsTransactionStoreNativeCallError("NtSetInformationFile link", target, status, &iosb)
 }
 
 func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
@@ -242,8 +269,8 @@ func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
 	var disposition byte = 1
 	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&disposition)), 1, transactionStoreFileDispositionInformation)
 	runtime.KeepAlive(&disposition)
-	if status != 0 { return windowsTransactionStoreNTStatusError("NtSetInformationFile delete", "", status) }
-	return nil
+	runtime.KeepAlive(&iosb)
+	return windowsTransactionStoreNativeCallError("NtSetInformationFile delete", "", status, &iosb)
 }
 
 // cleanupHostArgumentTransactionStoreEntry always closes the staging handle
