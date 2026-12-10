@@ -120,3 +120,52 @@ func TestHostArgumentTransactionDefinitiveCommitFailureClosesWithoutRollback(t *
 			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+
+// A successful publication followed by a failed resource Close must retain
+// only the Close obligation. Retrying cleanup through EvaluationContext must
+// never repeat Commit or attempt Rollback.
+func TestCommittedTransactionCloseRetryIsRetainedByEvaluationContext(t *testing.T) {
+	firstCloseFailure := errors.New("committed transaction Close temporarily failed")
+	coordinator := &atomicHostTransactionCoordinator{
+		closeErrs: []error{firstCloseFailure, nil},
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx:         context.Background(),
+		transaction: &atomicHostTransaction{owner: coordinator},
+		state:       hostArgumentTransactionActive,
+	}
+
+	if err := scope.commit(); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	if err := scope.finish(nil); !errors.Is(err, firstCloseFailure) {
+		t.Fatalf("finish error = %v, want initial Close failure", err)
+	}
+
+	cleanup := scope.retryCloseAfterFailure()
+	if cleanup == nil {
+		t.Fatal("failed Close did not produce a retryable cleanup callback")
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	if err := ctx.RetainHostArgumentTransactionCleanup(cleanup); err != nil {
+		t.Fatalf("retain committed transaction cleanup: %v", err)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerTransaction); got != 1 {
+		t.Fatalf("pending transaction cleanup tokens = %d, want 1", got)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("EvaluationContext Close retry: %v", err)
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerTransaction); got != 0 {
+		t.Fatalf("pending transaction cleanup tokens after retry = %d, want 0", got)
+	}
+	if coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 2 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 1/0/2",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if !ctx.closed {
+		t.Fatal("EvaluationContext did not finish Close after transaction cleanup")
+	}
+}
