@@ -41,6 +41,7 @@ type HostArgumentTransactionCommitEvidenceStore interface {
 
 type FileHostArgumentTransactionCommitEvidenceStore struct {
 	root          string
+	rootIdentity  os.FileInfo
 	publishLink   func(string, string) error
 	syncDirectory func(string) error
 }
@@ -57,7 +58,10 @@ func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostA
 	if err := os.MkdirAll(absolute, 0700); err != nil {
 		return nil, err
 	}
-	return &FileHostArgumentTransactionCommitEvidenceStore{root: absolute}, nil
+	rootInfo, err := os.Stat(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: inspect commit evidence directory after open: %w", err) }
+	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: commit evidence path %q is not a directory", absolute) }
+	return &FileHostArgumentTransactionCommitEvidenceStore{root: absolute, rootIdentity: rootInfo}, nil
 }
 
 // HostArgumentTransactionCommitEvidenceDurability reports implementation-level
@@ -93,6 +97,9 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) path(request HostArgume
 	}
 	if !info.IsDir() {
 		return "", fmt.Errorf("govba: commit evidence path %q is not a directory", s.root)
+	}
+	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) {
+		return "", fmt.Errorf("govba: commit evidence directory %q no longer identifies the directory opened by this store", s.root)
 	}
 	if err := request.Validate(); err != nil {
 		return "", err
@@ -243,11 +250,21 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) LoadHostArgumentTransac
 	return evidence, nil
 }
 
+func (s *FileHostArgumentTransactionCommitEvidenceStore) pathRootIdentity() (os.FileInfo, error) {
+	if s == nil || s.root == "" { return nil, fmt.Errorf("%w: evidence store is required", ErrInvalidHostArgumentTransaction) }
+	info, err := os.Stat(s.root)
+	if err != nil { return nil, fmt.Errorf("govba: inspect commit evidence directory %q: %w", s.root, err) }
+	if !info.IsDir() { return nil, fmt.Errorf("govba: commit evidence path %q is not a directory", s.root) }
+	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) { return nil, fmt.Errorf("govba: commit evidence directory %q no longer identifies the directory opened by this store", s.root) }
+	return info, nil
+}
+
 func (s *FileHostArgumentTransactionCommitEvidenceStore) syncRoot(ctx context.Context) error {
 	syncDir := s.syncDirectory
 	if syncDir == nil {
 		syncDir = syncHostArgumentTransactionReceiptDirectory
 	}
+	if _, err := s.pathRootIdentity(); err != nil { return err }
 	if err := syncDir(s.root); err != nil {
 		return err
 	}
