@@ -581,3 +581,61 @@ func TestAtomicFencedHostLedgerRejectsMutationDelayedBeforeHostCommitBoundary(t 
 		t.Fatalf("Host after delayed stale request: epoch=%d effects=%d receipts=%d; want 2, 0, 0", epoch, effects, receipts)
 	}
 }
+
+
+func TestAtomicFencedHostLedgerRejectsIdempotencyKeyReuseAcrossMutationSemantics(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-semantic-digest")
+	base := atomicLedgerMutation(t, 1, "sheet9!A1", "before", "after")
+
+	changedBefore, err := NewHostArgumentTransactionStateCondition(true, []byte("different-before"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name string
+		edit func(*HostArgumentTransactionMutation)
+	}{
+		{
+			name: "target identity",
+			edit: func(m *HostArgumentTransactionMutation) { m.LocationIdentity = "sheet9!B1" },
+		},
+		{
+			name: "expected before",
+			edit: func(m *HostArgumentTransactionMutation) { m.ExpectedBefore = &changedBefore },
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ledger := newAtomicFencedHostLedgerFixture()
+			ledger.seed(request, base, *base.ExpectedBefore)
+			bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, base, 5); err != nil {
+				t.Fatalf("initial mutation: %v", err)
+			}
+
+			changed := base
+			tc.edit(&changed)
+			err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, changed, 5)
+			if err == nil {
+				t.Fatal("same idempotency key with changed mutation semantics was accepted")
+			}
+			if ledger.effects != 1 || len(ledger.receipts) != 1 {
+				t.Fatalf("semantic key conflict changed durable outcome: effects=%d receipts=%d", ledger.effects, len(ledger.receipts))
+			}
+			ledger.mu.Lock()
+			epoch := ledger.epochs[atomicLedgerOperationScope(request)]
+			state := ledger.states[atomicLedgerLocationKey(request, base)]
+			ledger.mu.Unlock()
+			if epoch != 5 {
+				t.Fatalf("rejected semantic key conflict advanced epoch to %d, want 5", epoch)
+			}
+			if state != *base.ExpectedAfter {
+				t.Fatalf("rejected semantic key conflict changed original target: %+v", state)
+			}
+		})
+	}
+}
