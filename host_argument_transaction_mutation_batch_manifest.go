@@ -153,17 +153,21 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) SaveBatchManifes
 	if err:=manifest.Validate(request); err!=nil { return err }
 	path,err:=s.path(request); if err!=nil { return err }
 	encoded,err:=encodeHostArgumentTransactionMutationBatchManifest(manifest); if err!=nil { return err }
-	temp,err:=os.CreateTemp(s.root,".govba-batch-manifest-*.tmp"); if err!=nil { return err }
-	tempName:=temp.Name()
-	defer os.Remove(tempName)
-	if err:=temp.Chmod(0600); err!=nil { _=temp.Close(); return err }
-	if _,err:=temp.Write(encoded); err!=nil { _=temp.Close(); return err }
-	if err:=temp.Sync(); err!=nil { _=temp.Close(); return err }
-	if err:=temp.Close(); err!=nil { return err }
 	if err:=ctx.Err(); err!=nil { return err }
-	publishLink := s.publishLink
-	if publishLink == nil { publishLink = os.Link }
-	if err:=publishLink(tempName,path); err!=nil {
+	var publishErr error
+	if s.publishLink == nil {
+		publishErr = publishHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(path), encoded)
+	} else {
+		temp,createErr:=os.CreateTemp(s.root,".govba-batch-manifest-*.tmp"); if createErr!=nil { return createErr }
+		tempName:=temp.Name()
+		defer os.Remove(tempName)
+		if err:=temp.Chmod(0600); err!=nil { _=temp.Close(); return err }
+		if _,err:=temp.Write(encoded); err!=nil { _=temp.Close(); return err }
+		if err:=temp.Sync(); err!=nil { _=temp.Close(); return err }
+		if err:=temp.Close(); err!=nil { return err }
+		publishErr = s.publishLink(tempName,path)
+	}
+	if publishErr != nil {
 		if errors.Is(err,os.ErrExist) {
 			existing,readErr:=s.LoadBatchManifest(ctx,request)
 			if readErr!=nil { return readErr }
