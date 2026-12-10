@@ -12,7 +12,7 @@ The shared path covers:
 - array Host ReadArray value and metadata-default snapshots;
 - array Host StageArray value and metadata-default snapshots.
 
-The adapter waits for active operations to drain before retrying cleanup. Existing callback-snapshot Variant cleanup remains a separate queue and is processed after clone-rollback handles.
+The adapter waits for active operations to drain before retrying cleanup. Retry panics are converted into cleanup errors; the pending handle is retained for another Close attempt, and the underlying Host Close remains blocked. Existing callback-snapshot Variant cleanup remains a separate queue and is processed after clone-rollback handles.
 
 ## Regression coverage
 
@@ -27,6 +27,7 @@ The fixtures assert Retain/Release deltas and source-value ownership after the a
 - `667b476` — retain partial StageArray clone rollback cleanup.
 - `d20c0b9` — generalize retryable clone cleanup to scalar and array Read/Stage paths.
 - `209ab20` — add ReadArray partial recursive clone rollback regression.
+- `d1076af` — contain cleanup retry panics without losing pending handles.
 - `1338bbc` — update implementation plan/status.
 
 ## Validation
@@ -36,7 +37,7 @@ Latest relevant Actions run: `48478167224`. Both Go 1.23 and Windows native Auto
 ## Next work
 
 1. Obtain actionable runner output and run the focused StageArray/ReadArray regressions.
-2. Add a retry-fails-again regression to verify clone cleanup handles remain registered across multiple adapter Close calls.
+2. Add a retry-fails-again and retry-panic regression to verify clone cleanup handles remain registered across multiple adapter Close calls.
 3. Cover metadata-default clone failure after the array snapshot clone succeeded, including simultaneous pending cleanup in both trees.
 4. Audit other adapter call sites for lost `PendingObjectReferenceCleanup` handles.
 5. Run full Go 1.23 tests, race, vet, gofmt, and Windows Automation.
