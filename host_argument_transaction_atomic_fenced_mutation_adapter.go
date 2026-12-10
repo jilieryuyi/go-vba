@@ -48,6 +48,26 @@ func NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(
 	return hostArgumentTransactionAtomicFencedMutationAdapterBridge{adapter: adapter}, nil
 }
 
+func validateAtomicFencedMutationBridgeCall(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+) error {
+	if ctx == nil {
+		return fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := request.Validate(); err != nil {
+		return err
+	}
+	if err := validateReconciliationMutation(mutation); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ObserveMutation(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
@@ -56,7 +76,20 @@ func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ObserveMutatio
 	if isNilInterface(a.adapter) {
 		return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: atomic fenced Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
 	}
-	return a.adapter.ObserveMutation(ctx, request, mutation)
+	if err := validateAtomicFencedMutationBridgeCall(ctx, request, mutation); err != nil {
+		return HostArgumentTransactionStateCondition{}, err
+	}
+	observed, err := a.adapter.ObserveMutation(ctx, request, mutation)
+	if err != nil {
+		return HostArgumentTransactionStateCondition{}, err
+	}
+	if err := validateHostArgumentTransactionStateCondition(observed); err != nil {
+		return HostArgumentTransactionStateCondition{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionStateCondition{}, err
+	}
+	return observed, nil
 }
 
 func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutationWithFencingEpoch(
@@ -68,6 +101,9 @@ func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutationW
 	if isNilInterface(a.adapter) {
 		return fmt.Errorf("%w: atomic fenced Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
 	}
+	if err := validateAtomicFencedMutationBridgeCall(ctx, request, mutation); err != nil {
+		return err
+	}
 	if epoch == 0 {
 		return fmt.Errorf("%w: positive Host mutation fencing epoch is required", ErrInvalidHostArgumentTransaction)
 	}
@@ -75,5 +111,11 @@ func (a hostArgumentTransactionAtomicFencedMutationAdapterBridge) ApplyMutationW
 	if err != nil {
 		return err
 	}
-	return a.adapter.ApplyMutationWithIdempotencyKeyAndFencingEpoch(ctx, request, mutation, key, epoch)
+	if err := a.adapter.ApplyMutationWithIdempotencyKeyAndFencingEpoch(ctx, request, mutation, key, epoch); err != nil {
+		return err
+	}
+	// The Host may finish an atomic commit just as cancellation is requested.
+	// Propagate cancellation so the coordinator reconciles via the stable key
+	// instead of assuming the caller observed a definitive success.
+	return ctx.Err()
 }
