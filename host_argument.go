@@ -521,7 +521,9 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	})
 	if err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
 	converted := metadata.toRuntime()
-	if err := converted.Validate(); err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
+	if err := converted.Validate(); err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: Host transaction returned invalid array metadata: %v", ErrInvalidHostArgumentTransaction, err)
+	}
 	if err := converted.ValidateValue(value.inner); err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: Host transaction returned an array value inconsistent with its metadata: %v", ErrInvalidHostArgumentTransaction, err)
 	}
@@ -532,7 +534,9 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
 	if !ok { return fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
 	converted := metadata.Clone()
-	if err := converted.Validate(); err != nil { return err }
+	if err := converted.Validate(); err != nil {
+		return fmt.Errorf("%w: staged Host array metadata is invalid: %v", ErrInvalidHostArgumentTransaction, err)
+	}
 	if err := converted.ValidateValue(value); err != nil {
 		return fmt.Errorf("%w: staged Host array value is inconsistent with its metadata: %v", ErrInvalidHostArgumentTransaction, err)
 	}
