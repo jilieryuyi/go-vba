@@ -1,3 +1,12 @@
+## 2026-12-10 — Public Session object-bearing Variant ByRef and Stage rollback
+
+- Added an external-package integration test, `TestExternalSessionByRefWritesBackNestedObjectBearingVariant`, which calls the public Session Host ByRef API with a Variant UDT containing a nested Host object. It verifies VBA changes the scalar UDT field, Host Write occurs once, and the nested object identity survives write-back.
+- Extended the public transaction fixture to retain the last staged value and inject a Stage error.
+- Added `TestExternalSessionObjectVariantStageFailureRollsBackWithoutPublishing`: VBA mutates the UDT, the adapter sees the changed snapshot, Stage fails, Rollback runs exactly once, Commit is not called, and the persisted UDT remains unchanged. The staged snapshot still contains the same nested object identity.
+- Corrected the direct public reference test to traverse the outer UDT with the shared nested-object helpers and to close both owned snapshots after assertions. Commits: `06d61ae`, `499ace8`, `4c88db7`, `d14964a`.
+- Validation: not executed. Actions run `48545644277` failed both Go 1.23 jobs with `steps: null` and `logs_url: null`; this gives no actionable compiler/test diagnostics. No passing test claim.
+- Next: extend the public transactional test to Commit failure and outcome-unknown semantics; then test failed Rollback/Close cleanup retention with object-bearing Variant staging, and obtain an actionable Go 1.23 execution environment.
+
 
 
 - Follow-up correction: the test inspects both nested object paths from the outer UDT value (the helper traverses the `Nested` field itself), avoiding an incorrect extra level of traversal. Commit: `d2ac63a`.
