@@ -360,3 +360,39 @@ This keeps host invocation behavior consistent with VBA's static interface dispa
 The interpreter uses one shared remapping path for Host adapter calls through typed interface views. Property Get, method/function invocation, and Property Let/Set all validate named arguments against the public interface declaration before translating names to the private implementation declaration. Positional arguments remain positional, argument values and reference handles are cloned/preserved, and caller-owned slices are not rewritten.
 
 Unknown interface parameter names and incompatible implementation parameter positions are rejected before dispatch.
+## Lease-backed mutation recovery: token + epoch is mandatory
+
+The root package's lease-backed mutation recovery API requires the strict
+`HostArgumentTransactionLeaseFencedMutationAdapter` capability:
+
+```go
+ApplyMutationWithLease(
+    ctx context.Context,
+    request govba.HostArgumentTransactionOperationRequest,
+    mutation govba.HostArgumentTransactionMutation,
+    ownershipToken string,
+    fencingEpoch uint64,
+) error
+```
+
+The adapter must validate the ownership token as the currently accepted owner,
+reject a fencing epoch lower than the durable Host-side high-water mark, and
+perform that check together with compare-and-apply in one Host transaction.
+The token and epoch must be bound to the same operation identity
+(domain, OperationID, fingerprint). An epoch-only preflight check, a separate
+token lookup followed by a write, or GoVBA's local lease validation is not
+sufficient: a successor may acquire ownership between those steps.
+
+A Host implementation should persist the accepted epoch (and the owner token
+or an equivalent unforgeable owner generation) in the same transactional
+domain as the mutation target. It must reject a different token at the same
+epoch, reject every lower epoch, and make retries under the same current owner
+idempotent by the stable mutation idempotency key. The older
+`HostArgumentTransactionFencedMutationAdapter` remains usable for integrations
+that manage fencing outside the lease-backed batch coordinator; it does not
+satisfy this stricter lease-backed contract.
+
+GoVBA passes the acquired token and epoch through its lease-bound adapter
+directly to `ApplyMutationWithLease`. The Host adapter remains responsible for
+the atomic enforcement and for documenting whether its storage system can
+provide that guarantee across process restarts and concurrent clients.
