@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -125,6 +126,7 @@ func (e *HostArgumentTransactionError) Unwrap() []error {
 }
 
 type hostArgumentTransactionScope struct {
+	closeMu sync.Mutex
 	ctx context.Context
 	transaction runtime.HostArgumentTransaction
 	locations map[int]runtime.HostArgumentTransactionLocation
@@ -514,7 +516,14 @@ func (s *hostArgumentTransactionScope) rollback() (err error) {
 }
 
 func (s *hostArgumentTransactionScope) close() (err error) {
-	if s == nil || s.closeAttempted { return nil }
+	if s == nil {
+		return nil
+	}
+	s.closeMu.Lock()
+	defer s.closeMu.Unlock()
+	if s.closeAttempted {
+		return nil
+	}
 	s.closeAttempted = true
 	err = callHostTransactionClose(s.transaction)
 	if err != nil {
@@ -529,11 +538,18 @@ func (s *hostArgumentTransactionScope) close() (err error) {
 // when the terminal Close attempt failed. The callback owns the same adapter
 // handle and remains retryable until Close succeeds.
 func (s *hostArgumentTransactionScope) retryCloseAfterFailure() func() error {
-	if s == nil || s.closeSucceeded || s.closeErr == nil || isNilHostArgumentTransaction(s.transaction) {
+	if s == nil {
+		return nil
+	}
+	s.closeMu.Lock()
+	defer s.closeMu.Unlock()
+	if s.closeSucceeded || s.closeErr == nil || isNilHostArgumentTransaction(s.transaction) {
 		return nil
 	}
 	tx := s.transaction
 	return func() error {
+		s.closeMu.Lock()
+		defer s.closeMu.Unlock()
 		if s.closeSucceeded {
 			return nil
 		}
