@@ -374,8 +374,8 @@ func TestCloneOwnedObjectReferencesPreservesPartialNestedRollbackCleanup(t *test
 		"AReference": runtime.ObjectValue(owner),
 		"BReference": runtime.ObjectValue(owner),
 	})
-	if owner.retainCalls != 2 {
-		t.Fatalf("source Retain calls = %d, want 2", owner.retainCalls)
+	if owner.retainCalls != 0 {
+		t.Fatalf("source construction Retain calls = %d, want 0 (ObjectValue is non-owning)", owner.retainCalls)
 	}
 
 	// The clone acquires AReference, then fails while acquiring BReference.
@@ -411,7 +411,7 @@ func TestCloneOwnedObjectReferencesPreservesPartialNestedRollbackCleanup(t *test
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source nested UDT: %v", err)
 	}
-	if owner.releases != 3 {
-		t.Fatalf("final releases = %d, want 3 (two source leases and one rolled-back clone lease)", owner.releases)
+	if owner.releases != 1 {
+		t.Fatalf("final releases = %d, want 1 (the rolled-back clone lease only)", owner.releases)
 	}
 }
