@@ -1,3 +1,13 @@
+## 2026-12-10 — Public ByRef object-bearing Variant write snapshot
+
+- Added `host_argument_reference_object_variant_test.go` with `TestPublicHostArgumentReferenceWritePreservesNestedObjectVariantGraph`.
+- The public `HostArgumentReference.Write` bridge is exercised with an object-bearing UDT containing both a direct nested Object field and an Object inside a nested array.
+- The test verifies that the Host callback receives the same object identity at both nested paths and that the UDT container payload is a cloned snapshot: mutating the Host-owned written snapshot does not mutate the caller's source UDT.
+- This adds public API coverage complementary to the internal Stage snapshot ownership tests; it does not claim to validate transaction commit/compensation behavior.
+- Commit: `7e5435e`.
+- Validation: not executed. Recent Go 1.23 Actions runs fail without step details or downloadable logs; no test pass is claimed.
+- Next: exercise full public Session ByRef write-back with object-bearing Variant values and injected transaction Stage/Commit failures, asserting rollback outcome and object-reference lifetime.
+
 ## 2026-12-10 — Scalar Stage nested UDT partial-clone rollback
 
 - Added `TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRollback`.
