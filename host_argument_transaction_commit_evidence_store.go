@@ -249,12 +249,12 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) pathRootIdentity() (os.
 }
 
 func (s *FileHostArgumentTransactionCommitEvidenceStore) syncRoot(ctx context.Context) error {
-	syncDir := s.syncDirectory
-	if syncDir == nil {
-		syncDir = syncHostArgumentTransactionReceiptDirectory
+	if s.syncDirectory == nil {
+		if err := syncHostArgumentTransactionStoreDirectory(s.root, s.rootIdentity); err != nil { return err }
+		return ctx.Err()
 	}
 	if _, err := s.pathRootIdentity(); err != nil { return err }
-	if err := syncDir(s.root); err != nil {
+	if err := s.syncDirectory(s.root); err != nil {
 		return err
 	}
 	return ctx.Err()
