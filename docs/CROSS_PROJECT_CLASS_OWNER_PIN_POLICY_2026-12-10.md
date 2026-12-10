@@ -143,3 +143,9 @@ Not yet verified or complete:
 - If any sibling cannot be admitted, all previously acquired sibling locks/leases are released and no sibling snapshot is changed. Duplicate cell pointers are de-duplicated.
 - Added a regression test for a busy later sibling, asserting no partial value/revision change and successful retry.
 - Commits `6e0a1e6` and `9cf70cf`. Actions run 48440068321 failed with null steps/no logs; run 48440104090 was queued at inspection. No test pass is claimed.
+## Host ByRef stage rollback and synchronization — 2026-12-10
+
+- `hostProcedureStage` now serializes alias-forwarded reads/writes. Failed atomic alias publication restores the previous staged Variant before returning the error, preventing later Host staging/write-back from committing an unpublished value.
+- Write-back and transactional staging read a locked snapshot. A regression test verifies failed publication leaves both staged and sibling values unchanged, and a later retry publishes successfully.
+- Important remaining audit item: object-bearing Variant clone/replace/rollback ownership and cleanup. Mutex protection alone does not establish Class reference pin balance.
+- Commits `82a5b46`, `b3709dc`, `c1cbd75`, `83c57c4`, `39ef95f`. Actions run 48440660195 failed with null steps/no logs; earlier runs 48440394972, 48440454179, and 48440497714 were similarly opaque. No test pass is claimed.
