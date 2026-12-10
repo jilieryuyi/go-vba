@@ -46,6 +46,13 @@ jobs:
           set -o pipefail
           go vet ./... 2>&1 | tee go-vet.log
 
+      - name: Cross-compile Windows amd64 and arm64 test binaries
+        shell: bash
+        run: |
+          set -o pipefail
+          GOOS=windows GOARCH=amd64 go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-windows-amd64-compile.log
+          GOOS=windows GOARCH=arm64 go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-windows-arm64-compile.log
+
       - name: Record runner diagnostics
         if: always()
         shell: bash
@@ -68,6 +75,8 @@ jobs:
             go-test.log
             go-race.log
             go-vet.log
+            go-windows-amd64-compile.log
+            go-windows-arm64-compile.log
             coverage.out
             runner-diagnostics.log
           if-no-files-found: warn
