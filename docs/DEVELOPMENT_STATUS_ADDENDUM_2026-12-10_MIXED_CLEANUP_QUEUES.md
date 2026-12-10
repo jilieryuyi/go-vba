@@ -147,3 +147,20 @@ CI diagnostics for the atomic dependency snapshot changes:
 - Go 1.23 and Windows native Automation jobs both report failure, but both expose `steps: null` and `logs_url: null`.
 - The failed jobs were re-run once; no usable step output or successful test result was available when this note was written.
 - No local Go test execution was available in this session. The atomic snapshot API and new graph assertions therefore remain unverified by an executable test result.
+
+## Dependency readiness projection and one-to-one queue reconciliation
+
+The registry's `CleanupDependencyInfo` now includes a `Ready` projection. It is computed under the same lock as the token snapshot and is true only when no pending dependent obligation must complete before that token. This gives a future cleanup scheduler a stable readiness signal without re-reading individual tokens or interpreting dependency edges independently.
+
+The Host Adapter ledger now enforces a strict one-to-one mapping:
+- A token ID cannot appear in more than one queue entry.
+- Every queue token must exist in the atomic Registry snapshot and have the expected owner.
+- The number of unique queue token IDs must equal the total pending Registry token count.
+
+This closes a subtle hole where a duplicated token could satisfy queue length and aggregate owner-count checks while another pending token was absent from the payload ledger.
+
+Regression coverage:
+- `TestCleanupDependencySnapshotWithDependenciesIsAtomicDetachedAndOrdered` additionally verifies dependent tokens are Ready while their prerequisite token is not.
+- `TestHostCleanupLedgerRejectsDuplicateTokenAcrossPayloads` verifies duplicate identity is rejected and a restored one-to-one mapping passes validation.
+
+Implementation commits: `42e4704`, `d8d7c2c`, `6f6d5ba`, `ccbae19`.
