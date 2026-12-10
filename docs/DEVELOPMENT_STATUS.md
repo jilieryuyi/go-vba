@@ -21113,3 +21113,12 @@ Date: 2026-12-10
 - Added `TestFileTransactionStagingStorePreservesCancellationAndLeaseReleaseErrors`. It forces cancellation before publication while replacing the lease marker, asserts that both cancellation and marker-ownership failure remain observable, restores the owned marker, and verifies that the next acquire retries pending cleanup successfully.
 - Commits: `0dda6ce7904595c9ae65bcd13f38be92538286bd`, `e3c9f8f764c3f9f100f7d4369769d1fa095e9f17`.
 - Validation: source and test are committed; local Go execution is unavailable in this session. CI must be checked for runner allocation and actual test output.
+
+
+## 2026-12-10 — Durable cleanup after failed staging lease acquisition
+
+- Centralized rollback for a partially-created `.govba-staging.writer-lock` marker. Write, file-sync, close, and directory-sync failures now close the file where applicable, remove the marker, and sync the staging directory before returning.
+- Cleanup failures are joined with the original acquisition failure instead of being silently discarded. This prevents a failed acquisition from reporting only the first error while leaving an untracked marker behind.
+- Added `TestAbortStagingWriterMarkerPreservesCauseAndPersistsRemoval` to verify original-cause identity and marker removal.
+- Commits: `b1a95a696d05cd0be8c4e084c37b607ce8814710`, `07b2b68c6bb5581299531c3668e3b518fc73085d`.
+- Validation: source and regression committed. No local Go toolchain execution is available in this session; check Actions for actual runner allocation before claiming tests pass.
