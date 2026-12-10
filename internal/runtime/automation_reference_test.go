@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -494,5 +495,72 @@ func TestAutomationReferenceCellSnapshotsContainersButBorrowsNestedObjects(t *te
 	}
 	if object.closed != 0 {
 		t.Fatalf("replacing non-owning cell released borrowed object %d times", object.closed)
+	}
+}
+
+
+func TestAutomationByRefBSTRSnapshotsAndWritebackOwnUTF16Storage(t *testing.T) {
+	originalUnits := []uint16{'A', 0xD800, 0, 'Z'}
+	initial := AutomationValue{
+		VARTYPE: AutomationVTBSTR,
+		Value: AutomationBSTR{Units: append([]uint16(nil), originalUnits...)},
+	}
+	cell, err := NewAutomationReferenceCell("bstr/byref", initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Cell construction must detach the initial BSTR from caller-owned memory.
+	initial.Value.(AutomationBSTR).Units[0] = 'X'
+	snapshot, _, err := cell.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := snapshot.Value.(AutomationBSTR).Units
+	if !reflect.DeepEqual(got, originalUnits) {
+		t.Fatalf("initial snapshot UTF-16=%#v want %#v", got, originalUnits)
+	}
+
+	// Read must return an independent BSTR snapshot on every call.
+	got[0] = 'Y'
+	again, _, err := cell.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if units := again.Value.(AutomationBSTR).Units; !reflect.DeepEqual(units, originalUnits) {
+		t.Fatalf("second snapshot UTF-16=%#v want %#v", units, originalUnits)
+	}
+
+	byRef, err := AutomationByRefValue(cell, AutomationVTBSTR)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := AutomationValueToVariant(byRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decodedUnits, err := decoded.TextUTF16()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(decodedUnits, originalUnits) {
+		t.Fatalf("ByRef read UTF-16=%#v want %#v", decodedUnits, originalUnits)
+	}
+
+	replacementUnits := []uint16{'N', 0xDC00, 0, 'W'}
+	replacement := AutomationValue{
+		VARTYPE: AutomationVTBSTR,
+		Value: AutomationBSTR{Units: append([]uint16(nil), replacementUnits...)},
+	}
+	if err := cell.Write(replacement); err != nil {
+		t.Fatal(err)
+	}
+	replacement.Value.(AutomationBSTR).Units[0] = 'Q'
+	written, _, err := cell.Read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if units := written.Value.(AutomationBSTR).Units; !reflect.DeepEqual(units, replacementUnits) {
+		t.Fatalf("written UTF-16=%#v want %#v", units, replacementUnits)
 	}
 }
