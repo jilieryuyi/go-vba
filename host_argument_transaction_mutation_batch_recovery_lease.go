@@ -177,15 +177,64 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 		record.Token == "" || (record.Version == 2 && record.Epoch == 0) {
 		return fmt.Errorf("govba: recovery lease marker identity mismatch; refusing stale cleanup")
 	}
-	// Malformed or truncated markers are deliberately not auto-reclaimed:
-	// without a verifiable identity, cleanup cannot prove which owner is fenced.
-	// Persist an audit record before deleting the marker, so even a crash
-	// between verification and cleanup leaves an attributable record.
-	if err := persistVerifiedStaleRecoveryLeaseAudit(store.root, request, data, verification); err != nil {
-		return fmt.Errorf("govba: persist stale recovery lease audit: %w", err)
+	// Claim the exact marker with an atomic same-directory rename. If another
+	// process replaced the path after our read, the quarantined bytes will not
+	// match and must be restored without overwriting a newly acquired lease.
+	quarantine, err := newStaleRecoveryLeaseQuarantinePath(store.root)
+	if err != nil { return err }
+	if err := os.Rename(path, quarantine); err != nil {
+		return fmt.Errorf("govba: claim stale recovery lease marker: %w", err)
 	}
-	if err := os.Remove(path); err != nil { return fmt.Errorf("govba: remove verified stale recovery lease: %w", err) }
+	claimed, err := os.ReadFile(quarantine)
+	if err != nil {
+		return errors.Join(fmt.Errorf("govba: read quarantined recovery lease: %w", err), restoreStaleRecoveryLeaseQuarantine(quarantine, path))
+	}
+	if !bytes.Equal(claimed, data) {
+		restoreErr := restoreStaleRecoveryLeaseQuarantine(quarantine, path)
+		return errors.Join(fmt.Errorf("govba: recovery lease marker changed during stale cleanup; refusing removal"), restoreErr)
+	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil {
+		return fmt.Errorf("govba: persist stale recovery lease quarantine: %w", err)
+	}
+	// The quarantined file is now the exact marker we validated. Persist its
+	// audit before unlinking it; a failed audit leaves the marker recoverable
+	// in quarantine rather than risking deletion without an audit trail.
+	if err := persistVerifiedStaleRecoveryLeaseAudit(store.root, request, claimed, verification); err != nil {
+		return fmt.Errorf("govba: persist stale recovery lease audit (marker retained at %s): %w", quarantine, err)
+	}
+	if err := os.Remove(quarantine); err != nil { return fmt.Errorf("govba: remove quarantined stale recovery lease %s: %w", quarantine, err) }
 	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil { return fmt.Errorf("govba: persist stale recovery lease removal: %w", err) }
+	return nil
+}
+
+// newStaleRecoveryLeaseQuarantinePath reserves a unique name in the lease
+// directory. The placeholder is removed before the atomic rename claims the
+// active marker; the random name makes collisions negligible.
+func newStaleRecoveryLeaseQuarantinePath(root string) (string, error) {
+	nonce := make([]byte, 16)
+	if _, err := rand.Read(nonce); err != nil { return "", fmt.Errorf("govba: generate stale lease quarantine identifier: %w", err) }
+	path := filepath.Join(root, ".stale-lease-"+hex.EncodeToString(nonce)+".quarantine")
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil { return "", fmt.Errorf("govba: reserve stale lease quarantine path: %w", err) }
+	if err := file.Close(); err != nil { _ = os.Remove(path); return "", fmt.Errorf("govba: close stale lease quarantine reservation: %w", err) }
+	if err := os.Remove(path); err != nil { return "", fmt.Errorf("govba: release stale lease quarantine reservation: %w", err) }
+	return path, nil
+}
+
+// restoreStaleRecoveryLeaseQuarantine restores a marker only when the active
+// path is still absent. A hard link provides no-replace semantics: it cannot
+// overwrite a lease acquired while the marker was quarantined. If linking is
+// unsupported or another owner already created the path, retain quarantine.
+func restoreStaleRecoveryLeaseQuarantine(quarantine, activePath string) error {
+	if err := os.Link(quarantine, activePath); err != nil {
+		return fmt.Errorf("govba: cannot safely restore quarantined recovery lease %s (retained): %w", quarantine, err)
+	}
+	if err := os.Remove(quarantine); err != nil {
+		return fmt.Errorf("govba: restored recovery lease but could not remove quarantine %s: %w", quarantine, err)
+	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(activePath)); err != nil {
+		return fmt.Errorf("govba: persist restored recovery lease: %w", err)
+	}
 	return nil
 }
 
