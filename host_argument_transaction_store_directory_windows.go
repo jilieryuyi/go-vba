@@ -10,7 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
+	"runtime"\n\t"strings"
 	"syscall"
 	"unsafe"
 )
@@ -186,6 +186,16 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 }
 
 func openHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.File, error) {
+	return openHostArgumentTransactionStoreEntryAtWithAccess(dir, name, transactionStoreFileReadData|transactionStoreFileReadAttributes|transactionStoreSynchronize)
+}
+
+// Recovery needs DELETE access on the opened child handle so cleanup remains
+// relative to the verified directory and never re-resolves a path by name.
+func openHostArgumentTransactionStoreEntryForCleanupAt(dir *os.File, name string) (*os.File, error) {
+	return openHostArgumentTransactionStoreEntryAtWithAccess(dir, name, transactionStoreDelete|transactionStoreFileReadAttributes|transactionStoreSynchronize)
+}
+
+func openHostArgumentTransactionStoreEntryAtWithAccess(dir *os.File, name string, desiredAccess uintptr) (*os.File, error) {
 	wide, err := syscall.UTF16FromString(name)
 	if err != nil { return nil, err }
 	byteLength := (len(wide)-1)*2
@@ -338,7 +348,82 @@ func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
 	return windowsTransactionStoreNativeCallError("NtSetInformationFile delete", "", status, &iosb)
 }
 
-// cleanupHostArgumentTransactionStoreEntry always closes the staging handle
+
+const windowsTransactionStoreTempPrefix = ".govba-txn-"
+const windowsTransactionStoreTempSuffix = ".tmp"
+
+// isWindowsTransactionStoreTempName accepts only names emitted by the
+// publication protocol; broad prefix matching could delete user records.
+func isWindowsTransactionStoreTempName(name string) bool {
+	if len(name) != len(windowsTransactionStoreTempPrefix)+32+len(windowsTransactionStoreTempSuffix) ||
+		!strings.HasPrefix(name, windowsTransactionStoreTempPrefix) ||
+		!strings.HasSuffix(name, windowsTransactionStoreTempSuffix) {
+		return false
+	}
+	for _, c := range name[len(windowsTransactionStoreTempPrefix):len(windowsTransactionStoreTempPrefix)+32] {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
+// cleanupHostArgumentTransactionStoreOrphanTemps removes only protocol-owned
+// staging names. Each entry is opened relative to the pinned directory with
+// DELETE access and checked without following reparse points before unlink.
+func cleanupHostArgumentTransactionStoreOrphanTemps(root string, expected os.FileInfo) (removed int, retErr error) {
+	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
+	if err != nil {
+		return 0, err
+	}
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close Windows transaction directory after orphan cleanup: %w", closeErr))
+		}
+	}()
+	entries, err := dir.ReadDir(-1)
+	if err != nil {
+		return 0, err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !isWindowsTransactionStoreTempName(name) {
+			continue
+		}
+		file, openErr := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
+		if errors.Is(openErr, os.ErrNotExist) {
+			continue // Another recovery worker already removed this staging name.
+		}
+		if openErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: open orphan Windows transaction temp %q: %w", name, openErr))
+			continue
+		}
+		var native syscall.ByHandleFileInformation
+		if infoErr := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native); infoErr != nil {
+			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "inspect orphan staging entry", infoErr))
+			continue
+		}
+		if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
+			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject non-regular orphan staging entry", fmt.Errorf("govba: orphan transaction entry %q is not a regular file", name)))
+			continue
+		}
+		if unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(file); unlinkErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: unlink orphan Windows transaction temp %q: %w", name, unlinkErr))
+		}
+		if closeErr := file.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close orphan Windows transaction temp %q: %w", name, closeErr))
+		}
+		if retErr == nil || !errors.Is(retErr, err) {
+			// Count successful unlink operations only; an unlink failure is
+			// retained in retErr and does not count as reclaimed storage.
+			if unlinkErr == nil {
+				removed++
+			}
+		}
+	}
+	return removed, retErr
+}
+\n// cleanupHostArgumentTransactionStoreEntry always closes the staging handle
 // and preserves unlink/close failures for the caller.
 func cleanupHostArgumentTransactionStoreEntry(file *os.File, unlink func(*os.File) error) error {
 	return cleanupHostArgumentTransactionStoreEntryWithOps(file, unlink, func(file *os.File) error {
