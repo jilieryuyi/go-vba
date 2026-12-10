@@ -6983,3 +6983,13 @@ Date: 2026-12-11
 - Commit: `53850e979337be8612ac2c6bcad8589ebc559e6d`.
 - Validation: the GitHub commit-workflow query returned no runs for this SHA; no local Go toolchain/test execution is available in this editing pass. Do not claim this test or the full suite passed.
 - Next: execute the focused interpreter test, `go test ./...`, and `go test -race ./...` on a functioning runner. If the regression fails, repair the continuation/With restoration path rather than weakening its assertions.
+
+
+## Resume continuation receiver cleanup retry — 2026-12-11
+
+- Extended `TestWithPropertyGetReceiverRemainsOwnedAcrossResumeNextContinuation` to inject one Host Release failure during `EvaluationContext.Close` after a Property Get-backed `With` receiver has been transferred to the tracked cleanup queue by a Resume Next continuation.
+- The test now verifies that the first context close reports the cleanup failure, does not falsely report all references balanced, and a subsequent `Close` retries retained cleanup until AddRef/Release counts balance.
+- The assertions intentionally avoid assuming the order in which context teardown releases unrelated owners sharing the same Host object.
+- Commits: `455bf0c869b01c4512c0cb917f1281095d3ab90d` (initial regression) and `9847272f2db02e43a08bffc26f6503a208cbb2f7` (remove teardown-order assumptions).
+- Validation remains pending: no local Go test execution was available in this pass, and no passing CI run is claimed. Run the focused test, `go test ./...`, and `go test -race ./...`.
+- Next: inspect broader context teardown ordering and retry semantics across pending Variant, clone, LValue, Host lease, and enumerator cleanup queues; ensure retry order respects registered cleanup dependencies and that repeated `Close` remains safe after partial success.
