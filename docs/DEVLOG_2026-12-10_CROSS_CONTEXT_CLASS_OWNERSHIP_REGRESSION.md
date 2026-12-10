@@ -19,3 +19,9 @@ The test has been committed but has not been executed locally. The GitHub Action
 ## Runtime boundary
 
 This remains a VBA runtime ownership/lifecycle concern. It does not add Office document-model functionality; Office integration remains an adapter to the existing Go Office kernel.
+
+## Receiving Context teardown order
+
+A second regression, `TestForeignOwnerContextCloseReleasesOnlyItsOwnClassReferences`, now closes the actual receiving EvaluationContexts rather than directly closing their Environments. Two receiving Contexts store the same Class instance. Closing the first releases exactly its own lease; the declaring Context remains blocked at 1/1 and the instance stays alive. Closing the second releases the final lease, after which retrying the declaring Context Close disposes the instance.
+
+This verifies the public Context teardown path and its ordering with the foreign-owner registry, not only the lower-level Environment.Close path.
