@@ -841,3 +841,110 @@ func TestStageArrayPartialRetainRollbackFailureIsRetriedByAdapterClose(t *testin
 		t.Fatalf("final native releases = %d, want 3 (one rolled-back clone plus two source leases)", owner.releases)
 	}
 }
+
+
+type blockingTerminalHostTransaction struct {
+	*bridgeTestTransaction
+	entered chan struct{}
+	release chan struct{}
+	operation string
+	commitCalls int
+	rollbackCalls int
+	closeCalls int
+	once sync.Once
+}
+
+func (tx *blockingTerminalHostTransaction) Commit(context.Context) error {
+	tx.commitCalls++
+	if tx.operation == "Commit" {
+		tx.once.Do(func() { close(tx.entered) })
+		<-tx.release
+	}
+	return nil
+}
+
+func (tx *blockingTerminalHostTransaction) Rollback(context.Context) error {
+	tx.rollbackCalls++
+	if tx.operation == "Rollback" {
+		tx.once.Do(func() { close(tx.entered) })
+		<-tx.release
+	}
+	return nil
+}
+
+func (tx *blockingTerminalHostTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+func TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback(t *testing.T) {
+	for _, operation := range []string{"Commit", "Rollback"} {
+		t.Run(operation, func(t *testing.T) {
+			tx := &blockingTerminalHostTransaction{
+				bridgeTestTransaction: &bridgeTestTransaction{},
+				entered: make(chan struct{}),
+				release: make(chan struct{}),
+				operation: operation,
+			}
+			adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+			terminalDone := make(chan error, 1)
+			go func() {
+				if operation == "Commit" {
+					terminalDone <- adapter.Commit(context.Background())
+					return
+				}
+				terminalDone <- adapter.Rollback(context.Background())
+			}()
+			<-tx.entered
+
+			closeDone := make(chan error, 1)
+			go func() { closeDone <- adapter.Close() }()
+			deadline := time.Now().Add(time.Second)
+			for {
+				adapter.mu.Lock()
+				requested, active := adapter.closeRequested, adapter.activeOperations
+				adapter.mu.Unlock()
+				if requested {
+					if active != 1 {
+						t.Fatalf("active operations while %s is blocked = %d, want 1", operation, active)
+					}
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("Close did not publish close request during %s", operation)
+				}
+				time.Sleep(time.Millisecond)
+			}
+			select {
+			case err := <-closeDone:
+				t.Fatalf("Close returned while %s callback was active: %v", operation, err)
+			case <-time.After(25 * time.Millisecond):
+			}
+			if tx.closeCalls != 0 {
+				t.Fatalf("Host Close calls before %s exits = %d, want 0", operation, tx.closeCalls)
+			}
+			close(tx.release)
+			if err := <-terminalDone; err != nil {
+				t.Fatalf("%s: %v", operation, err)
+			}
+			if err := <-closeDone; err != nil {
+				t.Fatalf("Close after %s: %v", operation, err)
+			}
+			if tx.closeCalls != 1 {
+				t.Fatalf("Host Close calls after %s exits = %d, want 1", operation, tx.closeCalls)
+			}
+			if operation == "Commit" && tx.commitCalls != 1 {
+				t.Fatalf("Commit calls = %d, want 1", tx.commitCalls)
+			}
+			if operation == "Rollback" && tx.rollbackCalls != 1 {
+				t.Fatalf("Rollback calls = %d, want 1", tx.rollbackCalls)
+			}
+			if err := adapter.Close(); err != nil {
+				t.Fatalf("idempotent Close: %v", err)
+			}
+			if tx.closeCalls != 1 {
+				t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
+			}
+		})
+	}
+}
