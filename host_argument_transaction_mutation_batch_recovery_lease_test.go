@@ -169,9 +169,23 @@ func TestMutationBatchRecoveryLeaseReleaseRefusesForeignMarker(t *testing.T) {
 	lease, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatal(err) }
 	path := store.leasePath(request)
+	original, err := os.ReadFile(path)
+	if err != nil { t.Fatal(err) }
 	if err := os.WriteFile(path, []byte("foreign owner"), 0600); err != nil { t.Fatal(err) }
 	if err := lease.Release(); err == nil { t.Fatal("Release accepted a replaced marker") }
-	if _, err := os.Stat(path); err != nil { t.Fatalf("foreign marker was removed: %v", err) }
+	if got, err := os.ReadFile(path); err != nil || string(got) != "foreign owner" {
+		t.Fatalf("foreign marker changed after rejected Release: data=%q err=%v", got, err)
+	}
+
+	// A rejected release must remain retryable if the original owner marker is
+	// restored; the failed integrity check must not permanently consume Release.
+	if err := os.WriteFile(path, original, 0600); err != nil { t.Fatal(err) }
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry after restoring the owned marker: %v", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("successful retry left recovery lease marker: %v", err)
+	}
 }
 
 func TestMutationBatchRecoveryLeaseCancellationDoesNotLeaveMarker(t *testing.T) {
