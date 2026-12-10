@@ -8013,3 +8013,6 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify ReadArray metadata mismatch before Stage creation still releases both transferred snapshots.
 - [ ] Inject Release failures for ReadArray element/default leases and verify EvaluationContext retry behavior.
 - [ ] Cover StageArray callback failure and partial staging with object-bearing arrays and nested UDT values.
+
+
+- [x] Inject repeated Release failures across Stage copies and the transferred ReadArray metadata default; verify context-close retry reaches zero outstanding leases.
