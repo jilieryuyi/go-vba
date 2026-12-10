@@ -24,3 +24,9 @@
 ## Owner-token shutdown regression
 
 Added `TestOwnerTokenWaitsForPendingRecursiveCloneRollbackCleanup`. The test performs an owner-aware recursive clone, injects a later Retain failure and a rollback Release failure, closes owner admission, and asserts the owner token's Done channel remains open while the pending lease exists. After `PendingObjectReferenceCleanup.Retry` succeeds, Done closes and outstanding ownership reaches zero. This establishes the contract between retryable clone rollback and owner-token teardown; it does not yet prove every EvaluationContext path registers and retries pending cleanup automatically.
+
+## Owner-managed pending cleanup registry
+
+The receiving `ObjectReferenceOwnerToken` now registers a `PendingObjectReferenceCleanup` extracted from an owner-aware clone rollback error. It exposes `PendingCleanupStatus` for teardown diagnostics and `RetryPendingCleanups` to retry registered handles; successfully completed handles are pruned. Registration is allowed after admission closes because an acquisition that started before shutdown can finish afterward, and the retained lease keeps the owner token outstanding until released.
+
+The regression test now exercises the owner-managed path rather than manually retrying the error handle: it checks registry counts, invokes `RetryPendingCleanups`, and verifies the owner token drains. This is a runtime-level lifecycle primitive. It is not yet wired into the concrete EvaluationContext/Environment teardown path; next identify that owner and call the sequence `CloseAdmission -> wait in-flight acquisitions -> RetryPendingCleanups`, preserving failed cleanup handles for another retry.
