@@ -137,3 +137,76 @@ func TestContextCloseReentrantQueueHandoffRetainsNewObligation(t *testing.T) {
 		})
 	}
 }
+
+
+func TestContextCloseReentrantCrossQueueHandoffRespectsPhaseOrder(t *testing.T) {
+	t.Run("Enumerator hands off to Host lease in same pass", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		enumeratorCalls, leaseCalls := 0, 0
+		var nestedCloseErr error
+		ctx.retainPendingEnumeratorCleanup(func() error {
+			enumeratorCalls++
+			nestedCloseErr = ctx.Close()
+			ctx.retainPendingHostLeaseCleanup(func() error {
+				leaseCalls++
+				return nil
+			})
+			return nil
+		})
+
+		if err := ctx.Close(); err != nil {
+			t.Fatalf("Close() should drain later Host lease phase in the same pass: %v", err)
+		}
+		if !errors.Is(nestedCloseErr, ErrEvaluationContextCloseReentrant) {
+			t.Fatalf("nested Close error = %v, want ErrEvaluationContextCloseReentrant", nestedCloseErr)
+		}
+		if enumeratorCalls != 1 || leaseCalls != 1 || !ctx.closed {
+			t.Fatalf("callbacks enumerator=%d lease=%d closed=%v, want 1/1/true",
+				enumeratorCalls, leaseCalls, ctx.closed)
+		}
+		if err := ctx.ValidateCleanup(); err != nil {
+			t.Fatalf("final cleanup ledger: %v", err)
+		}
+	})
+
+	t.Run("Host lease hands back to earlier Enumerator phase", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		leaseCalls, enumeratorCalls := 0, 0
+		var nestedCloseErr error
+		ctx.retainPendingHostLeaseCleanup(func() error {
+			leaseCalls++
+			nestedCloseErr = ctx.Close()
+			ctx.retainPendingEnumeratorCleanup(func() error {
+				enumeratorCalls++
+				return nil
+			})
+			return nil
+		})
+
+		firstErr := ctx.Close()
+		if !errors.Is(firstErr, ErrHostCleanupPending) {
+			t.Fatalf("first Close error = %v, want ErrHostCleanupPending", firstErr)
+		}
+		if !errors.Is(nestedCloseErr, ErrEvaluationContextCloseReentrant) {
+			t.Fatalf("nested Close error = %v, want ErrEvaluationContextCloseReentrant", nestedCloseErr)
+		}
+		if leaseCalls != 1 || enumeratorCalls != 0 || ctx.closed {
+			t.Fatalf("after first Close: lease=%d enumerator=%d closed=%v, want 1/0/false",
+				leaseCalls, enumeratorCalls, ctx.closed)
+		}
+		if err := ctx.ValidateCleanup(); err != nil {
+			t.Fatalf("cleanup ledger after cross-queue handoff: %v", err)
+		}
+
+		if err := ctx.Close(); err != nil {
+			t.Fatalf("retry Close: %v", err)
+		}
+		if leaseCalls != 1 || enumeratorCalls != 1 || !ctx.closed {
+			t.Fatalf("after retry: lease=%d enumerator=%d closed=%v, want 1/1/true",
+				leaseCalls, enumeratorCalls, ctx.closed)
+		}
+		if err := ctx.ValidateCleanup(); err != nil {
+			t.Fatalf("final cleanup ledger: %v", err)
+		}
+	})
+}
