@@ -5382,3 +5382,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - No CI run appeared for the new commit. To investigate prior failed workflow `48450552305`, re-ran failed jobs. Current queued job IDs: `148826934239` (Go 1.23), `148826934747` (Windows native Automation). Inspect their completion and logs before making more code changes.
 - No local Go tests were run. Treat the new test as unverified until CI provides results.
 - Next: classify and fix confirmed CI failure; then extend the public array bridge tests to native retained references, callback failure, and retryable cleanup.
+
+
+## 2026-12-10 — CI failure classified as runner assignment failure
+
+- Re-run attempt 2 for workflow `48450552305` failed both jobs in ~2 seconds, with no steps and `runner_id: 0`, empty `runner_name`: Go job `148826934239`, Windows job `148826934747`.
+- This establishes that no GitHub Actions runner was assigned and no test/build step ran. The BlobNotFound log response is consistent with absent job logs. Do not treat this as a code regression or a passing test; code validation remains pending.
+- Status update commit: `6ba658abb096f4e3c52f8116d79ead101ceb6d3d`.
+- Next: resolve/await Actions runner availability and rerun on a job that actually starts; then inspect Go compile/test output. Continue public array bridge native-reference ownership tests only after validation infrastructure is actionable.
