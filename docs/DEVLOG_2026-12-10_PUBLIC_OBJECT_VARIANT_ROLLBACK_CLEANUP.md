@@ -30,3 +30,6 @@ Committed as `7c70b9e`. Tests were not executed locally; CI status is pending. D
 ## Next
 
 Test repeated Session.Close after a transient cleanup failure and inspect the ownership/release contract for private staged object graphs that survive a failed Rollback.
+
+
+- CI update: Actions run `48546819136` completed with both Go 1.23 jobs failing. GitHub again returned `steps: null` and `logs_url: null`; the failure reason remains unavailable. The new test is not verified as passing.
