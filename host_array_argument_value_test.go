@@ -1,6 +1,7 @@
 package govba_test
 
 import (
+	"errors"
 	"testing"
 
 	govba "github.com/jilieryuyi/go-vba"
@@ -174,6 +175,38 @@ func (r *publicSessionVersionedArrayReference) CompareAndWriteArray(expected str
  r.value = value.Clone(); r.metadata = metadata.Clone(); r.version = "v2"; r.writes++; return r.version, nil
 }
 var _ govba.VersionedHostArrayArgumentReference = (*publicSessionVersionedArrayReference)(nil)
+
+type publicSessionConflictingArrayReference struct {
+	publicSessionVersionedArrayReference
+	conflictOnce bool
+}
+
+func (r *publicSessionConflictingArrayReference) CompareAndWriteArray(expected string, value govba.Value, metadata govba.HostArrayArgumentMetadata) (string, error) {
+	if r.conflictOnce {
+		r.conflictOnce = false
+		// Simulate a concurrent Host writer winning after the VBA snapshot.
+		concurrent, err := govba.ArrayWithBounds([]govba.ArrayBound{{Lower: -2, Upper: 0}}, govba.Long(0))
+		if err != nil {
+			return r.version, err
+		}
+		for index, number := range map[int64]int32{-2: 101, -1: 202, 0: 303} {
+			if err := concurrent.SetArrayAt([]int64{index}, govba.Long(number)); err != nil {
+				return r.version, err
+			}
+		}
+		r.value = concurrent
+		r.metadata = govba.HostArrayArgumentMetadata{
+			ElementDefault: govba.Long(0),
+			Bounds: []govba.ArrayBound{{Lower: -2, Upper: 0}},
+		}
+		r.version = "v2"
+		return r.version, govba.ErrHostArrayVersionConflict
+	}
+	return r.publicSessionVersionedArrayReference.CompareAndWriteArray(expected, value, metadata)
+}
+
+var _ govba.VersionedHostArrayArgumentReference = (*publicSessionConflictingArrayReference)(nil)
+
 
 
 // This exercises the exported Session entry point, not just the internal
@@ -438,6 +471,77 @@ End Sub`
 		}
 		if number, err := got.Int64(); err != nil || number != want {
 			t.Fatalf("preserved element %d = %d, err=%v; want %d", index, number, err, want)
+		}
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
+
+
+// A stale version must reject the entire VBA array write-back. The competing
+// Host update remains intact; GoVBA must not fall back to an unconditional Write.
+func TestExternalSessionByRefReDimPreserveVersionConflictDoesNotOverwriteConcurrentArray(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: -2, Upper: 0}}
+	value, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatalf("create initial array: %v", err)
+	}
+	for index, number := range map[int64]int32{-2: 17, -1: 23, 0: 31} {
+		if err := value.SetArrayAt([]int64{index}, govba.Long(number)); err != nil {
+			t.Fatalf("initialize element %d: %v", index, err)
+		}
+	}
+	reference := &publicSessionConflictingArrayReference{
+		publicSessionVersionedArrayReference: publicSessionVersionedArrayReference{
+			value: value,
+			metadata: govba.HostArrayArgumentMetadata{
+				ElementDefault: govba.Long(0),
+				Bounds: bounds,
+			},
+			version: "v1",
+		},
+		conflictOnce: true,
+	}
+	session := govba.NewSession()
+	source := `Public Sub CompetingResize(ByRef values() As Long)
+    ReDim Preserve values(-2 To 2)
+    values(-2) = 999
+    values(2) = 47
+End Sub`
+	if err := session.RegisterModule("PublicArrayConflict", source); err != nil {
+		t.Fatalf("register conflict procedure: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"PublicArrayConflict", "CompetingResize",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if !errors.Is(err, govba.ErrHostArrayVersionConflict) {
+		t.Fatalf("invoke error = %v, want ErrHostArrayVersionConflict", err)
+	}
+	if reference.reads != 1 {
+		t.Fatalf("atomic Host snapshots = %d, want 1", reference.reads)
+	}
+	if reference.writes != 0 {
+		t.Fatalf("unconditional Host writes = %d, want 0", reference.writes)
+	}
+	if reference.version != "v2" {
+		t.Fatalf("Host version = %q, want concurrent version v2", reference.version)
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatalf("read concurrent bounds: %v", err)
+	}
+	if len(gotBounds) != 1 || gotBounds[0] != bounds[0] {
+		t.Fatalf("concurrent bounds overwritten: %#v, want %#v", gotBounds, bounds)
+	}
+	for index, want := range map[int64]int64{-2: 101, -1: 202, 0: 303} {
+		got, err := reference.value.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatalf("read concurrent element %d: %v", index, err)
+		}
+		if number, err := got.Int64(); err != nil || number != want {
+			t.Fatalf("concurrent element %d = %d, err=%v; want %d", index, number, err, want)
 		}
 	}
 	if err := session.Close(); err != nil {
