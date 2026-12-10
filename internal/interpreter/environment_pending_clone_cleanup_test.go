@@ -850,3 +850,124 @@ func TestEnvironmentPendingCloneCleanupConcurrentRetentionDeduplicatesHandle(t *
 		t.Fatal("owner token did not drain after cleanup retry")
 	}
 }
+
+
+type blockingEnvironmentCloneCleanupState struct {
+	started chan struct{}
+	release chan struct{}
+	attempts int
+}
+
+type blockingEnvironmentCloneCleanupObject struct {
+	state *blockingEnvironmentCloneCleanupState
+}
+
+func (object *blockingEnvironmentCloneCleanupObject) Close() error {
+	object.state.attempts++
+	if object.state.attempts == 1 {
+		close(object.state.started)
+		<-object.state.release
+		return errPartialCloneRelease
+	}
+	return nil
+}
+
+type blockingEnvironmentCloneCleanupSource struct {
+	state *blockingEnvironmentCloneCleanupState
+}
+
+func (source *blockingEnvironmentCloneCleanupSource) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &blockingEnvironmentCloneCleanupObject{state: source.state}, errPartialCloneForEnvironment
+}
+
+func TestEnvironmentCloneCleanupRetentionDuringDetachedRetryPreservesBothBatches(t *testing.T) {
+	env := NewEnvironment()
+	firstState := &blockingEnvironmentCloneCleanupState{
+		started: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	firstOwner := runtime.NewObjectReferenceOwnerToken()
+	_, firstErr := runtime.CloneOwnedObjectReferencesFor(
+		runtime.ObjectValue(&blockingEnvironmentCloneCleanupSource{state: firstState}),
+		firstOwner,
+	)
+	if !errors.Is(firstErr, errPartialCloneForEnvironment) ||
+		!errors.Is(firstErr, errPartialCloneRelease) {
+		t.Fatalf("first clone error = %v, want clone and rollback Release errors", firstErr)
+	}
+	firstOwner.CloseAdmission()
+	env.retainPendingCloneCleanup(firstErr)
+
+	secondOwner := runtime.NewObjectReferenceOwnerToken()
+	secondState, secondSource := newPartialCloneCleanupSource()
+	_, secondErr := runtime.CloneOwnedObjectReferencesFor(secondSource, secondOwner)
+	if !errors.Is(secondErr, errPartialCloneForEnvironment) ||
+		!errors.Is(secondErr, errPartialCloneRelease) {
+		t.Fatalf("second clone error = %v, want clone and rollback Release errors", secondErr)
+	}
+	secondOwner.CloseAdmission()
+
+	closeResult := make(chan error, 1)
+	go func() {
+		closeResult <- env.Close()
+	}()
+	<-firstState.started
+
+	// The first batch is detached and its Release callback is blocked. A
+	// concurrent reader can still transfer a new cleanup obligation safely.
+	env.retainPendingCloneCleanup(secondErr)
+	close(firstState.release)
+	if err := <-closeResult; !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first Close = %v, want pending callback-era cleanup", err)
+	}
+	env.pendingCloneCleanupMu.Lock()
+	queueCount := len(env.pendingCloneCleanup)
+	firstStillTracked := false
+	secondStillTracked := false
+	for _, cleanup := range env.pendingCloneCleanup {
+		if cleanup == nil {
+			continue
+		}
+		if cleanup == func() *runtime.PendingObjectReferenceCleanup {
+			var pending *runtime.PendingObjectReferenceCleanup
+			_ = errors.As(firstErr, &pending)
+			return pending
+		}() {
+			firstStillTracked = true
+		}
+		if cleanup == func() *runtime.PendingObjectReferenceCleanup {
+			var pending *runtime.PendingObjectReferenceCleanup
+			_ = errors.As(secondErr, &pending)
+			return pending
+		}() {
+			secondStillTracked = true
+		}
+	}
+	env.pendingCloneCleanupMu.Unlock()
+	if queueCount != 2 || !firstStillTracked || !secondStillTracked {
+		t.Fatalf("merged retry queue count=%d first=%v second=%v, want both handles retained", queueCount, firstStillTracked, secondStillTracked)
+	}
+	if firstState.attempts != 1 || secondState.attempts != 1 {
+		t.Fatalf("first-pass Release attempts=%d/%d, want 1/1", firstState.attempts, secondState.attempts)
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if firstState.attempts != 2 || secondState.attempts != 2 {
+		t.Fatalf("final Release attempts=%d/%d, want 2/2", firstState.attempts, secondState.attempts)
+	}
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("pending cleanup count after retry = %d, want 0", got)
+	}
+	select {
+	case <-firstOwner.Done():
+	default:
+		t.Fatal("first owner token did not drain")
+	}
+	select {
+	case <-secondOwner.Done():
+	default:
+		t.Fatal("second owner token did not drain")
+	}
+}
