@@ -1033,6 +1033,12 @@ func (e *Environment) retainPendingCloneCleanup(err error) {
 	if !errors.As(err, &pending) || pending == nil {
 		return
 	}
+	// A stale error may be propagated through another cleanup owner after the
+	// original queue has already discharged this handle. Do not resurrect a
+	// completed obligation as a phantom queue entry.
+	if _, retrying, complete := pending.Status(); retrying || complete {
+		return
+	}
 	e.pendingCloneCleanupMu.Lock()
 	defer e.pendingCloneCleanupMu.Unlock()
 	if e.pendingCloneCleanupSet == nil {
