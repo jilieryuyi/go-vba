@@ -242,3 +242,23 @@ func TestMutationRecoveryUpgradesApplyingReceiptToNewOwnerEpoch(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if persisted.RecoveryFencingEpoch != 2 { t.Fatalf("persisted receipt epoch=%d; want 2", persisted.RecoveryFencingEpoch) }
 }
+
+func TestLeaseFencedHostAdapterRejectsDifferentTokenAtSameEpoch(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "same-epoch-different-token")
+	mutation := newBatchMutation(1, "before", "after")
+	adapter := &batchMutationTestAdapter{
+		states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore},
+	}
+	if err := adapter.ApplyMutationWithLease(context.Background(), request, mutation, "owner-token-a", 7); err != nil {
+		t.Fatalf("first owner apply: %v", err)
+	}
+	if err := adapter.ApplyMutationWithLease(context.Background(), request, mutation, "owner-token-b", 7); !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("same-epoch different-token apply=%v; want stale-owner rejection", err)
+	}
+	if adapter.states[1] != *mutation.ExpectedAfter {
+		t.Fatalf("Host state=%+v; rejected owner must not change state", adapter.states[1])
+	}
+	if len(adapter.applied) != 1 {
+		t.Fatalf("Host apply count=%d; want exactly one", len(adapter.applied))
+	}
+}
