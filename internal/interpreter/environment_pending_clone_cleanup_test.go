@@ -490,6 +490,13 @@ func TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries(t 
 	if len(env.pendingCloneCleanup) != 1 {
 		t.Fatalf("pending clone cleanup handles = %d, want 1", len(env.pendingCloneCleanup))
 	}
+	ownerToken := env.objectReferenceOwnerToken()
+	if handles, references := ownerToken.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("owner-token rollback registry = (%d, %d), want (1, 1)", handles, references)
+	}
+	if _, active := ownerToken.Status(); active != 1 {
+		t.Fatalf("owner-token active leases after failed rollback = %d, want 1", active)
+	}
 
 	if err := env.Close(); err != nil {
 		t.Fatalf("Environment Close retry: %v", err)
@@ -502,5 +509,21 @@ func TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries(t 
 	}
 	if len(env.pendingCloneCleanup) != 0 || !env.closeComplete.Load() {
 		t.Fatalf("final Environment state: pending=%d closeComplete=%v, want 0/true", len(env.pendingCloneCleanup), env.closeComplete.Load())
+	}
+	if handles, references := ownerToken.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("owner-token registry after Environment retry = (%d, %d), want (0, 0)", handles, references)
+	}
+	if _, active := ownerToken.Status(); active != 0 {
+		t.Fatalf("owner-token active leases after Environment retry = %d, want 0", active)
+	}
+	select {
+	case <-ownerToken.AcquisitionsDone():
+	default:
+		t.Fatal("owner-token acquisition drain did not close during Environment teardown")
+	}
+	select {
+	case <-ownerToken.Done():
+	default:
+		t.Fatal("owner-token full drain did not close after Environment cleanup")
 	}
 }
