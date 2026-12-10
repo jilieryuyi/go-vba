@@ -1,3 +1,14 @@
+# Receipt backing path replacement after open
+
+Date: 2026-12-11
+
+- Added TestFileMutationReceiptStoreRejectsBackingPathReplacedByFile.
+- The regression opens a receipt store, removes its directory, replaces the path with a regular file, and verifies Load and Save fail explicitly rather than treating the journal as absent or silently recreating storage.
+- The test also verifies the replacement file remains in place after both operations.
+- Test commit: 32c100bf4bed953355a2342f29e4d8a58d687a62.
+- Validation is pending; the preceding Actions job logs endpoint returned BlobNotFound, so no test outcome is inferred from that run.
+- Next: apply the same externally replaced backing-path test to the recovery lease, immutable manifest, and commit-evidence stores; inspect each store's scanner for empty-glob ambiguity.
+
 # Receipt directory removal after open
 
 Date: 2026-12-11
