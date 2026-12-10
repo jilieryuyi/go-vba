@@ -12,6 +12,7 @@ type hostCloseReentrantCleanupOwner struct {
 	retains         int
 	releases        int
 	releaseFailures int
+	afterRelease    func()
 }
 
 type hostCloseReentrantCleanupLease struct {
@@ -34,6 +35,9 @@ func (lease *hostCloseReentrantCleanupLease) Close() error {
 	}
 	lease.closed = true
 	lease.owner.releases++
+	if lease.owner.afterRelease != nil {
+		lease.owner.afterRelease()
+	}
 	return nil
 }
 
@@ -196,5 +200,72 @@ func TestPublicHostTransactionAdapterRetriesHostCloseAfterCallbackPanic(t *testi
 	adapter.mu.Unlock()
 	if !closed || !hostCloseComplete {
 		t.Fatalf("final state = (closed=%v, hostCloseComplete=%v), want (true, true)", closed, hostCloseComplete)
+	}
+}
+
+
+// TestPublicHostTransactionAdapterRetriesCleanupRegisteredDuringCleanupRetry
+// verifies that a Release callback may transfer another cleanup obligation while
+// Close is draining a detached batch. The new obligation must form a barrier
+// even though the underlying Host Close already completed successfully.
+func TestPublicHostTransactionAdapterRetriesCleanupRegisteredDuringCleanupRetry(t *testing.T) {
+	owner := &hostCloseReentrantCleanupOwner{}
+	tx := &reentrantHostCloseCleanupTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		owner: owner,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	tx.adapter = adapter
+
+	spawned := false
+	owner.afterRelease = func() {
+		if spawned {
+			return
+		}
+		spawned = true
+		pending, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+		if err != nil {
+			t.Errorf("clone reentrant cleanup lease: %v", err)
+			return
+		}
+		adapter.retainPendingStageCleanup(pending)
+	}
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup registered during Host Close") {
+		t.Fatalf("first Close error = %v, want Host Close cleanup barrier", firstErr)
+	}
+	if tx.closeCalls != 1 || owner.retains != 1 || owner.releases != 0 {
+		t.Fatalf("first pass counts = (close=%d, retain=%d, release=%d), want (1, 1, 0)", tx.closeCalls, owner.retains, owner.releases)
+	}
+
+	secondErr := adapter.Close()
+	if secondErr == nil || !strings.Contains(secondErr.Error(), "cleanup registered during Close") {
+		t.Fatalf("second Close error = %v, want barrier for cleanup registered during retry", secondErr)
+	}
+	adapter.mu.Lock()
+	pending := len(adapter.pendingStageCleanup)
+	closed := adapter.closed
+	hostCloseComplete := adapter.hostCloseComplete
+	adapter.mu.Unlock()
+	if pending != 1 || closed || !hostCloseComplete {
+		t.Fatalf("after reentrant retry = (pending=%d, closed=%v, hostCloseComplete=%v), want (1, false, true)", pending, closed, hostCloseComplete)
+	}
+	if tx.closeCalls != 1 || owner.retains != 2 || owner.releases != 1 {
+		t.Fatalf("second pass counts = (close=%d, retain=%d, release=%d), want (1, 2, 1)", tx.closeCalls, owner.retains, owner.releases)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("third Close should drain the newly registered cleanup: %v", err)
+	}
+	if tx.closeCalls != 1 || owner.retains != 2 || owner.releases != 2 {
+		t.Fatalf("final counts = (close=%d, retain=%d, release=%d), want (1, 2, 2)", tx.closeCalls, owner.retains, owner.releases)
+	}
+	adapter.mu.Lock()
+	pending = len(adapter.pendingStageCleanup)
+	closed = adapter.closed
+	adapter.mu.Unlock()
+	if pending != 0 || !closed {
+		t.Fatalf("final state = (pending=%d, closed=%v), want (0, true)", pending, closed)
 	}
 }
