@@ -231,3 +231,24 @@ func TestStagingWriterLeaseReacquireFinishesPendingCleanup(t *testing.T) {
 		t.Fatalf("release replacement lease: %v", err)
 	}
 }
+
+
+func TestAbortStagingWriterMarkerPreservesCauseAndPersistsRemoval(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	file, err := os.OpenFile(marker, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.Write([]byte("partial marker")); err != nil {
+		t.Fatal(err)
+	}
+	cause := errors.New("injected marker write failure")
+	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, file, cause)
+	if !errors.Is(gotErr, cause) {
+		t.Fatalf("cleanup error = %v, want original cause preserved", gotErr)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed marker remains after cleanup: %v", err)
+	}
+}
