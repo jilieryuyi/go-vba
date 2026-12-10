@@ -35,3 +35,16 @@ A substituted gate path could therefore redirect the lock to an unrelated file, 
 ## Validation
 
 GitHub Actions runs are still failing before exposing job steps or logs. No test pass is claimed from those runs.
+
+## CI runner allocation failure (2026-12-10)
+
+The diagnostic-upload workflow change was committed as `2cc8257`. Its push run
+`48584833150` failed twice, including a rerun of failed jobs (attempt 2).
+Both attempts failed before a runner was assigned: the job records report
+`runner_id: 0`, empty step lists, and no downloadable job logs or artifacts.
+Consequently, the `if: always()` diagnostic steps could not execute; this is a
+runner-allocation failure, not evidence of a Go test or source-code failure.
+
+Do not keep rerunning the same run as a substitute for an actionable CI
+environment. Resume code-level validation when GitHub assigns runners and
+publishes step results. Until then, validation remains unverified.
