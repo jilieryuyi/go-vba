@@ -6650,3 +6650,13 @@ Date: 2026-12-11
 - Next: obtain a real Windows execution result with readable job logs, then exercise NTFS hard-link publication and at least one filesystem that rejects hard links. Also run gofmt and the complete Linux/race/vet matrix before merging further native changes.
 
 - CI check for the completion-status test commit `39acde05`: run `48626725868` completed as failure; both jobs again returned `steps: null`, the explicit step lookup returned empty arrays, job-log download returned 404, and no artifacts were listed. Combined commit status also returned no status entries. This remains non-diagnostic; do not infer a code failure or success.
+
+
+## Windows filesystem capability and cleanup error follow-up — 2026-12-11
+
+- Expanded the NTSTATUS unsupported-operation mapping: `STATUS_NOT_SUPPORTED`, `STATUS_INVALID_DEVICE_REQUEST`, and `STATUS_NOT_IMPLEMENTED` now all satisfy `errors.Is(err, errors.ErrUnsupported)`. These are distinct native failure codes that a filesystem/driver may return when a requested link operation is unavailable; unknown statuses remain unclassified.
+- Added unit cases for `STATUS_INVALID_DEVICE_REQUEST` and `STATUS_NOT_IMPLEMENTED`. The mapping is unit-tested only; actual unsupported-volume behavior has not yet been exercised on FAT/exFAT/ReFS or a network filesystem.
+- Audited the Windows directory-sync fallback against `host_argument_transaction_registry_wal_dirsync_other.go`: the repository explicitly documents that Windows does not guarantee directory-entry durability via portable Go APIs. The transaction-store helper therefore retains the same best-effort contract and now propagates failure to close its verified directory handle rather than discarding it.
+- Commits: unsupported status mapping and directory-close propagation `28017b927a5535748c97bf35e6e81af1faec4c24`; unsupported-status tests `9dced429f0a0e8a4555707b5422196146dcb0d7d`. A subsequent identical sync-helper write was a no-content commit (`6fab1162343abc54a3028ec712796a365c82d6a9`) and did not alter the source blob.
+- Validation limitation: the current environment cannot resolve `github.com`, so local `gofmt`, Linux tests, race, vet, Windows cross-compilation, and native Windows execution were not run. The Windows source contains formatting inconsistencies from earlier direct edits; the existing CI `gofmt -l .` step should be treated as likely failing until the file is formatted and checked. Do not claim tests pass.
+- Next: restore deterministic formatting first, then run the full Linux and Windows CI matrix with retrievable artifacts. Only after that add a real volume-capability integration matrix for NTFS and unsupported hard-link filesystems. Keep the process-crash tests distinct from power-loss durability claims.
