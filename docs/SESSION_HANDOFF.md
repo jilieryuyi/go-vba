@@ -1,3 +1,14 @@
+# Recovery Gate symlink rejection regression
+
+Date: 2026-12-11
+
+- Audited the Unix gate opener: it uses O_NOFOLLOW, O_CLOEXEC, O_NONBLOCK and Fstat, and accepts only regular files before flock. This prevents a gate pathname symlink from redirecting the process lock to an unrelated target.
+- Added Unix-only TestRecoveryLeaseGateRejectsSymlinkWithoutTouchingTarget. It places a symlink at the per-operation gate path, verifies Acquire fails closed, and confirms the external target bytes and symlink entry remain unchanged.
+- Regression test commit: e33b4198e225da8d608e4b8b84f9dd865cd8908f.
+- This test covers a symlink present before open. It does not eliminate concurrent directory replacement or gate inode unlink/recreate races; those require stronger directory-handle-relative operations and a persistent gate identity protocol.
+- CI validation pending; do not infer test success.
+- Next: inspect the Windows gate opener's reparse-point behavior and add equivalent Windows coverage; then model gate-file deletion/recreation across two processes.
+
 # Recovery Lease lifecycle root guard
 
 Date: 2026-12-11
