@@ -13,7 +13,7 @@ import (
 type HostArgumentTransactionCommitOutcome string
 
 const (
-	HostArgumentTransactionCommitOutcomeCommitted HostArgumentTransactionCommitOutcome = "committed"
+	HostArgumentTransactionCommitOutcomeCommitted    HostArgumentTransactionCommitOutcome = "committed"
 	HostArgumentTransactionCommitOutcomeNotCommitted HostArgumentTransactionCommitOutcome = "not_committed"
 	HostArgumentTransactionCommitOutcomeIndeterminate HostArgumentTransactionCommitOutcome = "indeterminate"
 )
@@ -23,15 +23,15 @@ const (
 // Authority and Reference identify the Host's durable evidence record; they
 // are not, by themselves, cryptographic proof.
 type HostArgumentTransactionCommitEvidence struct {
-	DomainIdentity string
-	OperationID string
-	Fingerprint string
-	ManifestDigest string
+	DomainIdentity       string
+	OperationID          string
+	Fingerprint          string
+	ManifestDigest       string
 	RecoveryFencingEpoch uint64
-	Outcome HostArgumentTransactionCommitOutcome
-	Authority string
-	Reference string
-	ResultToken string
+	Outcome              HostArgumentTransactionCommitOutcome
+	Authority            string
+	Reference            string
+	ResultToken          string
 }
 
 type HostArgumentTransactionCommitEvidenceVerifier interface {
@@ -51,8 +51,12 @@ func ValidateHostArgumentTransactionCommitEvidence(
 	evidence HostArgumentTransactionCommitEvidence,
 	expectedFencingEpoch uint64,
 ) error {
-	if err := request.Validate(); err != nil { return err }
-	if err := manifest.Validate(request); err != nil { return err }
+	if err := request.Validate(); err != nil {
+		return err
+	}
+	if err := manifest.Validate(request); err != nil {
+		return err
+	}
 	if expectedFencingEpoch == 0 || evidence.RecoveryFencingEpoch == 0 ||
 		evidence.RecoveryFencingEpoch != expectedFencingEpoch {
 		return fmt.Errorf("%w: commit evidence fencing epoch mismatch", ErrInvalidHostArgumentTransaction)
@@ -99,12 +103,17 @@ func VerifyHostArgumentTransactionCommitEvidence(
 	if ctx == nil || isNilInterface(verifier) {
 		return fmt.Errorf("%w: context and Host commit evidence verifier are required", ErrInvalidHostArgumentTransaction)
 	}
-	if err := ctx.Err(); err != nil { return err }
-	if err := ValidateHostArgumentTransactionCommitEvidence(request, manifest, evidence, expectedFencingEpoch); err != nil { return err }
-	if err := verifier.VerifyHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil { return err }
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := ValidateHostArgumentTransactionCommitEvidence(request, manifest, evidence, expectedFencingEpoch); err != nil {
+		return err
+	}
+	if err := verifier.VerifyHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil {
+		return err
+	}
 	return ctx.Err()
 }
-
 
 // LoadAndVerifyHostArgumentTransactionCommitEvidence loads the immutable
 // evidence for the current fencing epoch and authenticates it with the Host
@@ -120,9 +129,13 @@ func LoadAndVerifyHostArgumentTransactionCommitEvidence(
 	if ctx == nil || isNilInterface(store) || isNilInterface(verifier) {
 		return HostArgumentTransactionCommitEvidence{}, fmt.Errorf("%w: context, evidence store, and Host verifier are required", ErrInvalidHostArgumentTransaction)
 	}
-	if err := ctx.Err(); err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionCommitEvidence{}, err
+	}
 	evidence, err := store.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, expectedFencingEpoch)
-	if err != nil { return HostArgumentTransactionCommitEvidence{}, err }
+	if err != nil {
+		return HostArgumentTransactionCommitEvidence{}, err
+	}
 	if err := VerifyHostArgumentTransactionCommitEvidence(ctx, verifier, request, manifest, evidence, expectedFencingEpoch); err != nil {
 		return HostArgumentTransactionCommitEvidence{}, err
 	}
