@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 )
@@ -64,6 +65,7 @@ func (s *durableAtomicMutationTestStore) persistLocked() error {
 	if err := tmp.Sync(); err != nil { _ = tmp.Close(); return err }
 	if err := tmp.Close(); err != nil { return err }
 	if err := os.Rename(name, s.path); err != nil { return err }
+	if runtime.GOOS == "windows" { return nil }
 	dir, err := os.Open(filepath.Dir(s.path))
 	if err != nil { return err }
 	syncErr := dir.Sync()
