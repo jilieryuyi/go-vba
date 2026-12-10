@@ -807,6 +807,7 @@ func (t *publicHostArgumentTransactionAdapter) validateCleanupQueueLedger() erro
 		byID[token.ID] = token.Owner
 		owners[token.Owner]++
 	}
+	seenTokenIDs := make(map[uint64]string, len(pending))
 	check := func(queueName, owner string, want int, tokens []*interpreter.CleanupDependencyToken) error {
 		if len(tokens) != want {
 			return fmt.Errorf("%w: %s queue has %d payload(s) but %d token(s)", interpreter.ErrCleanupDependencyInvariant, queueName, want, len(tokens))
@@ -815,7 +816,12 @@ func (t *publicHostArgumentTransactionAdapter) validateCleanupQueueLedger() erro
 			if token == nil {
 				return fmt.Errorf("%w: %s queue token %d is nil", interpreter.ErrCleanupDependencyInvariant, queueName, i)
 			}
-			if got := byID[token.ID()]; got != owner {
+			id := token.ID()
+			if previousQueue, duplicate := seenTokenIDs[id]; duplicate {
+				return fmt.Errorf("%w: cleanup token %d is represented in both %s and %s queues", interpreter.ErrCleanupDependencyInvariant, id, previousQueue, queueName)
+			}
+			seenTokenIDs[id] = queueName
+			if got, exists := byID[id]; !exists || got != owner {
 				return fmt.Errorf("%w: %s queue token %d has registry owner %q, want %q", interpreter.ErrCleanupDependencyInvariant, queueName, i, got, owner)
 			}
 		}
@@ -824,6 +830,9 @@ func (t *publicHostArgumentTransactionAdapter) validateCleanupQueueLedger() erro
 	if err := check("Clone Rollback", hostCleanupOwnerClone, cloneCount, cloneTokens); err != nil { return err }
 	if err := check("Stage snapshot", hostCleanupOwnerStage, stageCount, stageTokens); err != nil { return err }
 	if err := check("dependent Stage snapshot", hostCleanupOwnerDependentStage, dependentStageCount, dependentStageTokens); err != nil { return err }
+	if len(seenTokenIDs) != len(pending) {
+		return fmt.Errorf("%w: Host queues represent %d unique token(s), registry has %d pending token(s)", interpreter.ErrCleanupDependencyInvariant, len(seenTokenIDs), len(pending))
+	}
 
 	for _, edge := range edges {
 		if edge.DependentOwner == "" || edge.PrerequisiteOwner == "" {
