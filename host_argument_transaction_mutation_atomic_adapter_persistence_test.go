@@ -24,6 +24,7 @@ type durableAtomicMutationTestStore struct {
 	outcomes map[string]bool
 	applied int
 	persistErr error
+	persistFailAt string
 }
 
 type durableAtomicMutationTestSnapshot struct {
@@ -64,9 +65,13 @@ func (s *durableAtomicMutationTestStore) persistLocked() error {
 	name := tmp.Name()
 	defer os.Remove(name)
 	if _, err := tmp.Write(data); err != nil { _ = tmp.Close(); return err }
+	if s.persistFailAt == "after-write" { _ = tmp.Close(); return errors.New("injected failure after temp write") }
 	if err := tmp.Sync(); err != nil { _ = tmp.Close(); return err }
+	if s.persistFailAt == "after-file-sync" { _ = tmp.Close(); return errors.New("injected failure after temp file sync") }
 	if err := tmp.Close(); err != nil { return err }
+	if s.persistFailAt == "before-rename" { return errors.New("injected failure before rename") }
 	if err := os.Rename(name, s.path); err != nil { return err }
+	if s.persistFailAt == "after-rename" { return errors.New("injected failure after rename before directory sync") }
 	if runtime.GOOS == "windows" { return nil }
 	dir, err := os.Open(filepath.Dir(s.path))
 	if err != nil { return err }
@@ -84,6 +89,17 @@ func (s *durableAtomicMutationTestStore) commitLocked() error {
 	previousOutcomes := make(map[string]bool, len(s.outcomes))
 	for key, value := range s.outcomes { previousOutcomes[key] = value }
 	if err := s.persistLocked(); err != nil {
+		// A post-rename failure is an ambiguous commit: the new snapshot is
+		// visible even though directory durability was not confirmed. Re-read
+		// the authoritative file before deciding whether memory rolls back.
+		if data, readErr := os.ReadFile(s.path); readErr == nil {
+			var snapshot durableAtomicMutationTestSnapshot
+			if json.Unmarshal(data, &snapshot) == nil {
+				s.state, s.token, s.epoch, s.outcomes, s.applied = snapshot.State, snapshot.Token, snapshot.Epoch, snapshot.Outcomes, snapshot.Applied
+				if s.outcomes == nil { s.outcomes = make(map[string]bool) }
+				return err
+			}
+		}
 		s.state, s.token, s.epoch, s.applied = previousState, previousToken, previousEpoch, previousApplied
 		s.outcomes = previousOutcomes
 		return err
@@ -217,4 +233,64 @@ func TestAtomicMutationTestStoreRollsBackMemoryWhenDurableCommitFails(t *testing
 		t.Fatalf("reopened snapshot state=%+v applied=%d outcomes=%d; want ExpectedAfter/1/1",
 			reopened.state, reopened.applied, len(reopened.outcomes))
 	}
+}
+
+
+func TestAtomicMutationTestStoreReconcilesAmbiguousPostRenameCommit(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-post-rename-ambiguous")
+	mutation := newBatchMutation(1, "before", "after")
+	path := filepath.Join(t.TempDir(), "host-state.json")
+	store, err := openDurableAtomicMutationTestStore(path, *mutation.ExpectedBefore)
+	if err != nil { t.Fatal(err) }
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+
+	store.persistFailAt = "after-rename"
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); err == nil {
+		t.Fatal("Apply succeeded; want directory-durability uncertainty")
+	}
+	// Rename published the complete snapshot. The adapter reports uncertainty,
+	// but the store must reconcile memory from that authoritative snapshot.
+	if store.state != *mutation.ExpectedAfter || store.applied != 1 || len(store.outcomes) != 1 {
+		t.Fatalf("post-rename reconciliation state=%+v applied=%d outcomes=%d; want committed snapshot",
+			store.state, store.applied, len(store.outcomes))
+	}
+	store.persistFailAt = ""
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); err != nil {
+		t.Fatalf("idempotent retry after ambiguous commit: %v", err)
+	}
+	if store.applied != 1 {
+		t.Fatalf("post-rename retry duplicated Host side effect: %d", store.applied)
+	}
+	reopened, err := openDurableAtomicMutationTestStore(path, *mutation.ExpectedBefore)
+	if err != nil { t.Fatal(err) }
+	if reopened.state != *mutation.ExpectedAfter || reopened.applied != 1 || len(reopened.outcomes) != 1 {
+		t.Fatalf("reopened post-rename snapshot state=%+v applied=%d outcomes=%d; want committed outcome",
+			reopened.state, reopened.applied, len(reopened.outcomes))
+	}
+}
+
+func TestAtomicMutationTestStoreRollsBackBeforeRenameFailure(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-pre-rename-failure")
+	mutation := newBatchMutation(1, "before", "after")
+	path := filepath.Join(t.TempDir(), "host-state.json")
+	store, err := openDurableAtomicMutationTestStore(path, *mutation.ExpectedBefore)
+	if err != nil { t.Fatal(err) }
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+	store.persistFailAt = "before-rename"
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); err == nil {
+		t.Fatal("Apply succeeded; wanted pre-rename failure")
+	}
+	if store.state != *mutation.ExpectedBefore || store.token != "" || store.epoch != 0 || store.applied != 0 || len(store.outcomes) != 0 {
+		t.Fatalf("pre-rename failure leaked state: state=%+v token=%q epoch=%d applied=%d outcomes=%d",
+			store.state, store.token, store.epoch, store.applied, len(store.outcomes))
+	}
+	store.persistFailAt = ""
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); err != nil {
+		t.Fatalf("retry after pre-rename rollback: %v", err)
+	}
+	if store.applied != 1 { t.Fatalf("retry side effects=%d; want 1", store.applied) }
 }
