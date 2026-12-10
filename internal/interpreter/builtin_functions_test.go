@@ -1211,3 +1211,29 @@ func TestVBAInStrAcceptsTextCompareAndUnicodeFold(t *testing.T) {
 		if err != nil || got != tc.want { t.Errorf("%s = %d (err %v), want %d", tc.expression, got, err, tc.want) }
 	}
 }
+
+
+func TestVBAMidLeftRightUseUTF16CodeUnitsLosslessly(t *testing.T) {
+	source := runtime.String("A😀B")
+	cases := []struct {
+		name string
+		fn func([]runtime.Variant) (runtime.Variant, error)
+		args []runtime.Variant
+		want []uint16
+	}{
+		{name: "Left splits pair", fn: builtinLeft, args: []runtime.Variant{source, runtime.Long(2)}, want: []uint16{'A', 0xD83D}},
+		{name: "Right returns low surrogate", fn: builtinRight, args: []runtime.Variant{source, runtime.Long(2)}, want: []uint16{0xDE00, 'B'}},
+		{name: "Mid high surrogate", fn: builtinMid, args: []runtime.Variant{source, runtime.Long(2), runtime.Long(1)}, want: []uint16{0xD83D}},
+		{name: "Mid low surrogate", fn: builtinMid, args: []runtime.Variant{source, runtime.Long(3), runtime.Long(1)}, want: []uint16{0xDE00}},
+		{name: "Mid complete pair", fn: builtinMid, args: []runtime.Variant{source, runtime.Long(2), runtime.Long(2)}, want: []uint16{0xD83D, 0xDE00}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.fn(tc.args)
+			if err != nil { t.Fatal(err) }
+			units, err := got.TextUTF16()
+			if err != nil { t.Fatal(err) }
+			if !reflect.DeepEqual(units, tc.want) { t.Fatalf("UTF-16 units = %#v, want %#v", units, tc.want) }
+		})
+	}
+}
