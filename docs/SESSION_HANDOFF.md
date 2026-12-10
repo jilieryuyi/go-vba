@@ -6503,3 +6503,15 @@ Date: 2026-12-11
 - Important limitation: non-Linux final file reads remain pathname-based; all three stores still use pathname-based Save temp creation, hard-link publication, cleanup, and directory sync. This is a read-side improvement, not complete TOCTOU closure.
 - Latest CI run 48619429148 / #22023 failed with steps:null for both jobs and no actionable logs. No test pass is claimed.
 - Next: implement Linux directory-relative temp creation/linkat/unlinkat and handle-based fsync, then develop and test Windows handle-relative equivalents. Obtain actionable CI logs before marking platform validation complete.
+
+
+## Linux directory-relative publication — 2026-12-11
+
+- Linux Receipt Journal, Manifest, and Commit Evidence now stage files with openat(O_CREAT|O_EXCL|O_NOFOLLOW), fsync file contents, publish with linkat no-replace, clean staging entries with unlinkat, and sync the verified directory handle.
+- Reads use openat(O_NOFOLLOW|O_NONBLOCK) and reject non-regular files. Receipt Journal enumeration uses ReadDir on the opened directory descriptor.
+- Existing publishLink/syncDirectory injection seams remain supported.
+- Added TestTransactionStorePublicationIsDirectoryRelativeAndNoReplace.
+- Detailed record: docs/DEVLOG_2026-12-11_DIRECTORY_RELATIVE_TRANSACTION_PUBLICATION.md.
+- Non-Linux fallback still performs final file operations by pathname; Windows-native handle-relative implementation is not complete. Keep parent directory hierarchy trusted.
+- CI remains non-diagnostic: latest runs expose steps:null for both Linux and Windows jobs and no actionable logs. Do not claim tests passed.
+- Next: Windows handle-relative implementation; fault injection for write/fsync/linkat/unlinkat/dirsync; crash/reopen tests; actionable CI; gofmt/full/race/vet validation.
