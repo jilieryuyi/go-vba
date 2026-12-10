@@ -26,3 +26,9 @@ Additional regression:
 Additional coverage:
 - `TestHostArgumentTransactionRetryCallbackAcquisitionWaitsForInFlightRetry` starts a retry that blocks inside the adapter, concurrently requests another retry callback, then lets the first retry succeed. The second request must observe completion and return no callback; the adapter Close count remains exactly two including the initial failure.
 - `TestCloseRetryDoesNotChangeFailedRollbackOutcomeOrRepeatTerminalOperation` now explicitly asserts that the already-published `HostArgumentTransactionError.Outcome` remains an immutable snapshot of the original failed Close, even after the separately owned cleanup callback succeeds. The live scope may clear its pending Close error, but it must not rewrite the caller's historical transaction outcome.
+
+## Context admission race for retained transaction cleanup
+
+A lifecycle audit found that `RetainHostArgumentTransactionCleanup` checked atomic Close flags and then appended to the pending queue without sharing the admission mutex used by `sealOperationsForClose`. A caller could therefore pass the checks immediately before Close sealed admission and detach the queue, then append a transaction handle after the drain had already taken its snapshot.
+
+The method now holds `operationMu` across state validation, dependency-token registration, and queue append. Close sealing uses the same mutex, so the transfer is either fully queued before the Close pass begins or rejected after admission is sealed. Added `TestEvaluationContextTransactionCleanupAdmissionSerializesWithCloseSeal` to cover the sealed-state handoff and ensure rejected transfers create neither queue entries nor dependency tokens.
