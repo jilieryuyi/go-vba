@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"crypto/sha256"
 	"path/filepath"
@@ -113,12 +114,7 @@ func readRecoveryEpochFromDirectoryFD(dir *os.File, name string) ([]byte, error)
 	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG {
 		return nil, fmt.Errorf("govba: recovery fencing epoch is not a regular file")
 	}
-	data := make([]byte, 9)
-	n, err := file.Read(data)
-	if err != nil && n == 0 {
-		return nil, err
-	}
-	return data[:n], nil
+	return io.ReadAll(io.LimitReader(file, 9))
 }
 
 func sha256RecoveryEpochKey(request HostArgumentTransactionOperationRequest) [32]byte {
