@@ -308,3 +308,46 @@ func TestAtomicMutationAdapterRejectsInvalidFenceBeforeHostCall(t *testing.T) {
 		t.Fatalf("Host atomic transaction called %d times for invalid fences", store.applyCalls)
 	}
 }
+
+
+func TestAtomicMutationAdapterHonorsCancellationBeforeHostCalls(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-adapter-cancellation")
+	mutation := newBatchMutation(1, "before", "after")
+	store := &atomicMutationAdapterCaptureStore{}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+
+	observeCtx, cancelObserve := context.WithCancel(context.Background())
+	cancelObserve()
+	if _, err := adapter.ObserveMutation(observeCtx, request, mutation); !errors.Is(err, context.Canceled) {
+		t.Fatalf("ObserveMutation error=%v; want context.Canceled", err)
+	}
+	applyCtx, cancelApply := context.WithCancel(context.Background())
+	cancelApply()
+	if err := adapter.ApplyMutationWithLease(applyCtx, request, mutation, "owner", 1); !errors.Is(err, context.Canceled) {
+		t.Fatalf("ApplyMutationWithLease error=%v; want context.Canceled", err)
+	}
+	if store.observeCalls != 0 || store.applyCalls != 0 {
+		t.Fatalf("Host calls observe=%d apply=%d; canceled operations must not reach Host", store.observeCalls, store.applyCalls)
+	}
+}
+
+func TestMutationIdempotencyKeyIsStableAndSequenceScoped(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "idempotency-key-stability")
+	first := newBatchMutation(1, "before", "after")
+	retry := newBatchMutation(1, "before", "after")
+	next := newBatchMutation(2, "before-2", "after-2")
+
+	key1, err := HostArgumentTransactionMutationIdempotencyKey(request, first)
+	if err != nil { t.Fatal(err) }
+	keyRetry, err := HostArgumentTransactionMutationIdempotencyKey(request, retry)
+	if err != nil { t.Fatal(err) }
+	keyNext, err := HostArgumentTransactionMutationIdempotencyKey(request, next)
+	if err != nil { t.Fatal(err) }
+	if key1 != keyRetry {
+		t.Fatalf("retry key=%q; want stable key %q", keyRetry, key1)
+	}
+	if key1 == keyNext {
+		t.Fatalf("different mutation sequences share idempotency key %q", key1)
+	}
+}
