@@ -6110,3 +6110,5 @@ Date: 2026-12-10
 - Directory-sync error injection occurs after the real Sync call; this validates error-path reconciliation, not actual kernel/filesystem failure or crash durability. Close syscall failure remains un-injected.
 
 - Added injected post-Close/pre-rename failure and hardened ambiguous recovery to accept a disk snapshot only if the entire persisted image matches the intended transaction. Added regression proving a previous valid snapshot is not mistaken for the current commit. Commit `388f33d`.
+
+- CI for `388f33d`: run `48570806557`, both Go 1.23 and Windows native Automation jobs failed; step summaries empty and logs return `BlobNotFound`. Root cause unknown; no pass claimed.
