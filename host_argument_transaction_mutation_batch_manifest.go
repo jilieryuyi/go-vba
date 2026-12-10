@@ -75,6 +75,7 @@ func (m HostArgumentTransactionMutationBatchManifest) Verify(request HostArgumen
 
 type FileHostArgumentTransactionMutationBatchManifestStore struct {
 	root string
+	rootIdentity os.FileInfo
 	publishLink func(oldPath, newPath string) error
 	syncDirectory func(root string) error
 }
@@ -85,7 +86,10 @@ func OpenFileHostArgumentTransactionMutationBatchManifestStore(root string) (*Fi
 	absolute, err := filepath.Abs(root)
 	if err != nil { return nil, err }
 	if err := os.MkdirAll(absolute, 0700); err != nil { return nil, err }
-	return &FileHostArgumentTransactionMutationBatchManifestStore{root:absolute}, nil
+	rootInfo, err := os.Stat(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: inspect mutation batch manifest directory after open: %w", err) }
+	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: mutation batch manifest path %q is not a directory", absolute) }
+	return &FileHostArgumentTransactionMutationBatchManifestStore{root:absolute, rootIdentity:rootInfo}, nil
 }
 
 // HostArgumentTransactionMutationBatchManifestDurability reports
@@ -120,6 +124,9 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) path(request Hos
 	}
 	if !info.IsDir() {
 		return "", fmt.Errorf("govba: mutation batch manifest path %q is not a directory", s.root)
+	}
+	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) {
+		return "", fmt.Errorf("govba: mutation batch manifest directory %q no longer identifies the directory opened by this store", s.root)
 	}
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	return filepath.Join(s.root, hex.EncodeToString(key[:])+".manifest"),nil
@@ -171,7 +178,17 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) syncRootContext(
 	return ctx.Err()
 }
 
+func (s *FileHostArgumentTransactionMutationBatchManifestStore) validateRootIdentity() error {
+	if s == nil || s.root == "" { return fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction) }
+	info, err := os.Stat(s.root)
+	if err != nil { return fmt.Errorf("govba: inspect mutation batch manifest directory %q: %w", s.root, err) }
+	if !info.IsDir() { return fmt.Errorf("govba: mutation batch manifest path %q is not a directory", s.root) }
+	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) { return fmt.Errorf("govba: mutation batch manifest directory %q no longer identifies the directory opened by this store", s.root) }
+	return nil
+}
+
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) syncRoot() error {
+	if err := s.validateRootIdentity(); err != nil { return err }
 	syncDirectory := s.syncDirectory
 	if syncDirectory == nil { syncDirectory = syncHostArgumentTransactionReceiptDirectory }
 	return syncDirectory(s.root)
