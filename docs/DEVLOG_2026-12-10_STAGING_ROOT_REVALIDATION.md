@@ -53,3 +53,14 @@ This remains pathname-based validation with a residual race between the final id
 - Commits: `703a41e8465615187cd47a7da1b2437715bc5d33`, `7dc7e8719a0fc3c2ff0c3d59b9d33424af3a5382`.
 
 This closes an in-process fast-path omission. It does not eliminate the pathname TOCTOU interval; directory-handle-relative operations remain the next hardening step.
+
+## Lease generations are keyed by root identity, not pathname alone
+
+- A pathname-only in-process registry could retain an old lease after root replacement. That zero-reference or active old-generation entry then prevented a lease from being acquired for the new directory at the same path.
+- The registry now stores multiple lease generations per canonical pathname and matches entries using `os.SameFile` against the directory identity captured at acquisition.
+- Release locates the exact lease object in its pathname's generation list. Failed cleanup retains only that generation for retry; successful cleanup removes only that entry.
+- Verified stale cleanup now rejects only an active in-process lease whose captured directory identity matches the directory currently being cleaned.
+- Added `TestStagingWriterLeaseGenerationsSurviveRootReplacement`: a replacement directory can acquire and release its own marker while the displaced generation remains safely retained; restoring the old directory allows its original lease cleanup to be retried.
+- Commit(s): `9c0f706d37a376478449be7d20158e6e5e9d5731`, `beec4c16f28aa68b74a676ce8c41154635bf01a9`.
+
+The registry change handles in-process generation bookkeeping only. It does not make pathname-based marker I/O atomic against concurrent external directory replacement; directory-handle-relative operations remain necessary for that stronger guarantee.
