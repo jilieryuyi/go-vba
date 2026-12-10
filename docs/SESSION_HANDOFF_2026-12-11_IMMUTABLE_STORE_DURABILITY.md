@@ -74,3 +74,13 @@ Date: 2026-12-11
 - This complements the 16-reader Entries/Close race test and checks that lifecycle serialization also preserves the durable acknowledgement boundary.
 - Commits: `038ff7bccb0d83129e7044db4f61418eba03cff3` (test), `28bfd25226bc30d009a7e16b169db36efeb30f68` (import normalization).
 - Validation: source changes are committed, but no local Go test or race run was available. The retry of the previous Actions run was accepted; the run's final result still needs to be checked. A new push workflow was not returned for the latest commit at the time this note was written.
+
+
+## WAL Append/Checkpoint concurrency
+
+- Added `TestHostArgumentTransactionRegistryWALConcurrentAppendAndCheckpointPreservesHistory`.
+- It races append of sequence 2 against checkpoint of sequence 1. Both operations must complete successfully; the checkpoint may validly capture either sequence 1 or sequence 2 depending on lock acquisition order.
+- After close and reopen, the test requires both records to be recovered exactly once and in sequence order. This checks that snapshot publication/truncation cannot discard an append acknowledged concurrently on the same handle.
+- Commit: `ddc1518ce224946bb1005beda20feaff52c9f96f`.
+- Latest branch commit at the time of this note: `ddc1518ce224946bb1005beda20feaff52c9f96f`.
+- CI caveat: the earlier Actions retry (run 21970, attempt 2) completed as failure with job metadata still lacking steps and per-job log URLs. No workflow run was returned for the subsequent commits, and the latest commit status endpoint reports pending with no status entries. Do not interpret this as a passing test run.
