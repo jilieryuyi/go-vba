@@ -64,10 +64,7 @@ func TestPublicHostTransactionCloseRetriesBothCleanupQueuesInOnePass(t *testing.
 	// obligation. Both queues must be attempted even though the clone queue
 	// reports an error first.
 	stageOwner := &mixedCleanupLeaseOwner{releaseFailures: 1}
-	stageSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(stageOwner))
-	if err != nil {
-		t.Fatalf("prepare stage snapshot: %v", err)
-	}
+	stageSnapshot := runtime.ObjectValue(stageOwner)
 
 	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
