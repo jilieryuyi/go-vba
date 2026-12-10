@@ -685,3 +685,73 @@ func TestHostProcedureStageRetainsRejectedCandidateUntilReleaseRetry(t *testing.
 		t.Fatalf("candidate leases after retry = (active=%d, releases=%d), want (0, 1)", candidateActive, candidateReleases)
 	}
 }
+
+
+// Successful replacements retire the previous staged snapshots. A failed
+// Release in that retired queue must survive teardown and be retried without
+// re-releasing snapshots that were already closed in the same cleanup pass.
+func TestHostProcedureStageRetriesFailedRetiredValueCleanupAfterSuccessfulReplacements(t *testing.T) {
+	originalObject := &hostStageReferenceOwner{}
+	firstReplacementObject := &hostStageReferenceOwner{failNextRelease: true}
+	secondReplacementObject := &hostStageReferenceOwner{}
+	context := &EvaluationContext{}
+	writer := &variable{name: "writer"}
+	stage := &hostProcedureStage{cells: []*variable{writer}}
+	if err := stage.initializeOwned(context, runtime.ObjectValue(originalObject)); err != nil {
+		t.Fatalf("initialize original stage: %v", err)
+	}
+
+	if err := stage.assignAndPublish(writer, runtime.ObjectValue(firstReplacementObject)); err != nil {
+		t.Fatalf("first successful replacement: %v", err)
+	}
+	if err := stage.assignAndPublish(writer, runtime.ObjectValue(secondReplacementObject)); err != nil {
+		t.Fatalf("second successful replacement: %v", err)
+	}
+	if got, _ := stage.snapshot().Object(); got != secondReplacementObject {
+		t.Fatal("latest successful replacement is not the canonical staged value")
+	}
+	if _, outstanding := stage.owner.Status(); outstanding != 5 {
+		t.Fatalf("owner outstanding before teardown = %d, want 5 (two original snapshots and three staged generations)", outstanding)
+	}
+
+	if err := stage.closeOwned(context); err == nil {
+		t.Fatal("stage cleanup succeeded, want retired-value Release failure")
+	}
+	if len(context.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending cleanup callbacks = %d, want one retry callback", len(context.pendingHostLeaseCleanup))
+	}
+	if _, outstanding := stage.owner.Status(); outstanding != 1 {
+		t.Fatalf("owner outstanding after partial teardown = %d, want only failed retired lease (1)", outstanding)
+	}
+
+	for name, object := range map[string]*hostStageReferenceOwner{
+		"original": originalObject,
+		"second replacement": secondReplacementObject,
+	} {
+		object.mu.Lock()
+		active, releases := object.active, object.releases
+		object.mu.Unlock()
+		if active != 0 || releases != 2 && name == "original" || releases != 1 && name == "second replacement" {
+			t.Errorf("%s leases after partial teardown = (active=%d, releases=%d)", name, active, releases)
+		}
+	}
+	firstReplacementObject.mu.Lock()
+	firstActive, firstReleases := firstReplacementObject.active, firstReplacementObject.releases
+	firstReplacementObject.mu.Unlock()
+	if firstActive != 1 || firstReleases != 0 {
+		t.Fatalf("failed retired value leases = (active=%d, releases=%d), want (1, 0)", firstActive, firstReleases)
+	}
+
+	if err := context.pendingHostLeaseCleanup[0].cleanup(); err != nil {
+		t.Fatalf("retry retired-value cleanup: %v", err)
+	}
+	if closed, outstanding := stage.owner.Status(); !closed || outstanding != 0 {
+		t.Fatalf("owner after retry = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
+	}
+	firstReplacementObject.mu.Lock()
+	firstActive, firstReleases = firstReplacementObject.active, firstReplacementObject.releases
+	firstReplacementObject.mu.Unlock()
+	if firstActive != 0 || firstReleases != 1 {
+		t.Fatalf("retired value leases after retry = (active=%d, releases=%d), want (0, 1)", firstActive, firstReleases)
+	}
+}
