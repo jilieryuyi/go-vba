@@ -355,3 +355,67 @@ End Sub`
 		t.Fatalf("close Session: %v", err)
 	}
 }
+
+
+// ReDim Preserve through the exported Session API must publish both the
+// resized value and matching Host metadata while retaining existing elements.
+func TestExternalSessionByRefReDimPreserveWritesBackExpandedBoundsAndValues(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: -2, Upper: 0}}
+	value, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatalf("create initial Host array: %v", err)
+	}
+	for index, number := range map[int64]int32{-2: 17, -1: 23, 0: 31} {
+		if err := value.SetArrayAt([]int64{index}, govba.Long(number)); err != nil {
+			t.Fatalf("initialize element %d: %v", index, err)
+		}
+	}
+	reference := &publicSessionArrayReference{
+		value: value,
+		metadata: govba.HostArrayArgumentMetadata{
+			ElementDefault: govba.Long(0),
+			Bounds: bounds,
+		},
+	}
+	session := govba.NewSession()
+	source := `Public Sub GrowValues(ByRef values() As Long)
+    ReDim Preserve values(-2 To 2)
+    values(2) = 47
+End Sub`
+	if err := session.RegisterModule("PublicArrayPreserve", source); err != nil {
+		t.Fatalf("register Preserve procedure: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"PublicArrayPreserve", "GrowValues",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("invoke public ReDim Preserve procedure: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host Read/Write calls = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	wantBounds := []govba.ArrayBound{{Lower: -2, Upper: 2}}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatalf("read written Preserve bounds: %v", err)
+	}
+	if len(gotBounds) != len(wantBounds) || gotBounds[0] != wantBounds[0] {
+		t.Fatalf("written bounds = %#v, want %#v", gotBounds, wantBounds)
+	}
+	if len(reference.metadata.Bounds) != 1 || reference.metadata.Bounds[0] != wantBounds[0] {
+		t.Fatalf("Host metadata bounds = %#v, want %#v", reference.metadata.Bounds, wantBounds)
+	}
+	for index, want := range map[int64]int64{-2: 17, -1: 23, 0: 31, 1: 0, 2: 47} {
+		got, err := reference.value.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatalf("read preserved element %d: %v", index, err)
+		}
+		if number, err := got.Int64(); err != nil || number != want {
+			t.Fatalf("preserved element %d = %d, err=%v; want %d", index, number, err, want)
+		}
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
