@@ -190,29 +190,55 @@ func openHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.Fil
 // Windows opens the child relative to the already-verified directory handle.
 // FILE_OPEN_REPARSE_POINT prevents following a final-component reparse point;
 // the handle metadata check rejects reparse points and non-regular files.
-func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, name string) ([]byte, error) {
-	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil { return nil, err }
+func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, name string) (data []byte, retErr error) {
+	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil {
+		return nil, err
+	}
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
-	if err != nil { return nil, err }
-	defer dir.Close()
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close Windows transaction store directory after read: %w", closeErr))
+		}
+	}()
 	file, err := openHostArgumentTransactionStoreEntryAt(dir, name)
-	if err != nil { return nil, err }
-	defer file.Close()
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close Windows transaction store entry %q: %w", name, closeErr))
+		}
+	}()
 	var native syscall.ByHandleFileInformation
-	if err := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native); err != nil { return nil, err }
+	if err := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native); err != nil {
+		return nil, err
+	}
 	if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 {
 		return nil, fmt.Errorf("govba: Windows transaction store entry %q is not a regular file", name)
 	}
 	info, err := file.Stat()
-	if err != nil { return nil, err }
-	if !info.Mode().IsRegular() { return nil, fmt.Errorf("govba: Windows transaction store entry %q is not regular", name) }
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("govba: Windows transaction store entry %q is not regular", name)
+	}
 	return io.ReadAll(file)
 }
 
-func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) ([]os.DirEntry, error) {
+func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) (entries []os.DirEntry, retErr error) {
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
-	if err != nil { return nil, err }
-	defer dir.Close()
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close Windows transaction store directory after listing: %w", closeErr))
+		}
+	}()
 	return dir.ReadDir(-1)
 }
 
