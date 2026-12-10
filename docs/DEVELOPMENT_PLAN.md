@@ -7986,3 +7986,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify the failed candidate lease remains owned, while original snapshot leases are independently released.
 - [x] Verify EvaluationContext retries and releases the outstanding candidate lease exactly once.
 - [ ] Run focused interpreter tests, full Go 1.23 tests, race detector, vet, and Windows Automation on an assigned CI runner.
+
+
+## 2026-12-10 — Successful Host Stage replacement cleanup retry
+- [x] Add a regression for multiple successful object-valued Stage replacements and retired-value ownership.
+- [x] Verify the latest replacement remains canonical while prior values remain owned until teardown.
+- [x] Verify a failed Release from the retired-value queue is retained for EvaluationContext retry.
+- [x] Verify already released values remain idempotent during retry and the failed lease is released exactly once.
+- [ ] Run focused interpreter tests, full Go 1.23 tests, race detector, vet, and Windows Automation on an assigned runner.
