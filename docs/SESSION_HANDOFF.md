@@ -6860,3 +6860,13 @@ Date: 2026-12-11
 - No production semantics were changed: the current execution path already appears to evaluate the selector once and stop after the first matching clause; these tests make those guarantees explicit.
 - Validation is pending. No local Go execution or successful CI result is claimed.
 - Next: investigate Null/Empty/Error and mixed-subtype range behavior against VBA reference behavior; do not change coercion based on assumptions. Then run focused/full/race/vet and obtain actionable platform CI logs.
+
+
+## With receiver validation regressions — 2026-12-11
+
+- Added tests rejecting Null, Nothing, and scalar values as With receivers, with assertions that both receiver and UDT-cell stacks remain empty.
+- Added a receiver-expression failure regression proving scope is not entered when evaluation fails.
+- Test commit: `3ee5da9b6fb99f5225626fe842c2af477c05514e`.
+- No production behavior or error mapping was changed. Exact VBA error numbers remain unverified and must not be inferred from the current generic interpreter error.
+- Validation is pending; no local Go test or CI pass is claimed.
+- Next: test receiver expression evaluation count and nested/member/indexed receiver side effects; verify VBA error mapping with a reference host, then investigate Select Case Null/Empty/Error coercion.
