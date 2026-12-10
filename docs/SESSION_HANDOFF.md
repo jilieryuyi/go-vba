@@ -6993,3 +6993,5 @@ Date: 2026-12-11
 - Commits: `455bf0c869b01c4512c0cb917f1281095d3ab90d` (initial regression) and `9847272f2db02e43a08bffc26f6503a208cbb2f7` (remove teardown-order assumptions).
 - Validation remains pending: no local Go test execution was available in this pass, and no passing CI run is claimed. Run the focused test, `go test ./...`, and `go test -race ./...`.
 - Next: inspect broader context teardown ordering and retry semantics across pending Variant, clone, LValue, Host lease, and enumerator cleanup queues; ensure retry order respects registered cleanup dependencies and that repeated `Close` remains safe after partial success.
+
+- CI observation after this change: push workflow run `48662548574` completed with both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs failing. GitHub job-log retrieval returned `BlobNotFound` (404), and the jobs endpoint exposed no step details. The failure cannot be attributed to this regression or to platform setup without logs; investigate the workflow/artifact retention path and reproduce with a local Go 1.23 runner before changing implementation.
