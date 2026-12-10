@@ -335,3 +335,91 @@ func TestRecoveryCoordinatorConcurrentPublicationConvergesAcrossWALHandles(t *te
 		t.Fatalf("final WAL resolution = %+v", final)
 	}
 }
+
+
+// A recovery publisher must be idempotent for one OperationID. If two workers
+// nevertheless report different durable result tokens, the registry must not
+// silently converge them: one result wins and the other worker sees a conflict.
+func TestRecoveryCoordinatorRejectsConflictingConcurrentPublicationTokens(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	request := newCoordinatorTestRequest(t, "recover-conflicting-publication-tokens")
+	if _, _, err := request.Reserve(registry); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 2
+	entered := make(chan struct{}, workers)
+	release := make(chan struct{})
+	tokens := []string{"result-token-A", "result-token-B"}
+	type outcome struct {
+		token string
+		resolution HostArgumentTransactionResolution
+		err error
+	}
+	outcomes := make(chan outcome, workers)
+	var done sync.WaitGroup
+	done.Add(workers)
+	for _, token := range tokens {
+		token := token
+		go func() {
+			defer done.Done()
+			coordinator, err := NewHostArgumentTransactionOperationRecoveryCoordinator(registry)
+			if err != nil {
+				outcomes <- outcome{token: token, err: err}
+				return
+			}
+			resolution, err := coordinator.RecoverCommitDecision(context.Background(), request,
+				func(context.Context, HostArgumentTransactionOperationRequest) (string, error) {
+					entered <- struct{}{}
+					<-release
+					return token, nil
+				})
+			outcomes <- outcome{token: token, resolution: resolution, err: err}
+		}()
+	}
+	for i := 0; i < workers; i++ {
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("recovery publishers did not both reach the publication barrier")
+		}
+	}
+	close(release)
+	done.Wait()
+	close(outcomes)
+
+	var committedToken string
+	successes, conflicts := 0, 0
+	for result := range outcomes {
+		if result.err == nil {
+			successes++
+			if result.resolution.State != HostArgumentTransactionResolutionCommitted ||
+				result.resolution.ResultToken != result.token {
+				t.Fatalf("successful worker token=%q resolution=%+v", result.token, result.resolution)
+			}
+			committedToken = result.token
+			continue
+		}
+		if !errors.Is(result.err, ErrHostArgumentTransactionStateConflict) {
+			t.Fatalf("worker token=%q error=%v, want state conflict", result.token, result.err)
+		}
+		conflicts++
+	}
+	if successes != 1 || conflicts != 1 {
+		t.Fatalf("concurrent outcomes: successes=%d conflicts=%d, want one each", successes, conflicts)
+	}
+
+	final, err := registry.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if final.State != HostArgumentTransactionResolutionCommitted ||
+		final.ResultToken != committedToken ||
+		!final.CommitDecisionRecorded {
+		t.Fatalf("final resolution=%+v, winning token=%q", final, committedToken)
+	}
+}
