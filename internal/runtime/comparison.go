@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"math/big"
-	"strings"
 )
 
 // ComparisonOperator identifies a VBA relational operator.
@@ -40,7 +39,7 @@ func CompareValues(left, right Variant, op ComparisonOperator, mode CompareMode)
 	if left.kind == StringKind && right.kind == StringKind {
 		a, b := left.text, right.text
 		if mode == CompareText {
-			a, b = strings.ToLower(a), strings.ToLower(b)
+			a, b = unicodeFoldKey(a), unicodeFoldKey(b)
 		}
 		switch {
 		case a < b:
