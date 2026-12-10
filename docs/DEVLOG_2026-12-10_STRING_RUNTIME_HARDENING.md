@@ -17,3 +17,11 @@
 ## Validation
 
 Tests were added but not executed in this environment. Run `go test ./internal/runtime ./internal/interpreter` and then `go test ./...` before release.
+
+
+## Follow-up: UTF-16 length and InStr compare validation
+
+- Corrected an InStr validation defect: vbTextCompare (1) was accepted by the search implementation but rejected by the argument-validation branch. Explicit compare mode 1 and the module's Option Compare Text now reach the Unicode-fold search path.
+- Changed Len to count UTF-16 code units, matching VBA BSTR length semantics for supplementary-plane characters. LenB already counts UTF-16 bytes for String values.
+- Added interpreter regression coverage for InStr with explicit and module-default text comparison and for Len/LenB on supplementary-plane text.
+- Left, Right, Mid, and search start positions still use code-point indexing in this implementation. Correctly representing a sliced unpaired UTF-16 surrogate requires a deliberate BSTR representation decision; it is not silently claimed as complete.
