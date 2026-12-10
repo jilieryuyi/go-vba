@@ -6940,3 +6940,14 @@ Date: 2026-12-11
 
 - Follow-up hardening commit: dd6a7a9dae82686b30a9c57a1b6b3ced42e6a4b2 moves the receiver cleanup defer ahead of receiver-kind validation, so an evaluated but unsupported receiver (including a composite value containing object references) is also released or queued for retry.
 - Re-ran failed jobs for workflow run 48657110093; both jobs failed again and their log blobs remain unavailable (BlobNotFound). The follow-up hardening commit has not yet been validated by CI.
+
+
+## Nested With and Resume continuation receiver ownership — 2026-12-11
+
+- Added TestNestedWithPropertyGetReceiversReleaseAtTheirOwnScopeExit: nested With scopes each evaluate the Property Get receiver and must release their own temporary lease without disturbing the outer scope.
+- Found a continuation lifetime hazard: executeWith copies the active With stack into resumeContinuationError, but Variant.Clone deliberately does not retain Host reference ownership. Releasing the original Property Get result on scope unwind could leave the resumed statement using an unowned Host receiver.
+- Production fix in executeWith: when the returned error chain contains a resumeContinuationError, transfer the original receiver Variant to the tracked pendingVariantCleanup queue instead of releasing it immediately. Context.Close drains the tracked owner after all execution has completed. This intentionally conservative lifetime keeps the continuation safe, but can retain the lease longer than strictly necessary.
+- Added TestWithPropertyGetReceiverRemainsOwnedAcrossResumeNextContinuation to exercise a real class Property Get, fault inside With, Resume Next into the remaining leading-dot statement, and eventual balanced release at Context.Close.
+- Added comments clarifying that borrowed continuation stacks require an Environment/frame owner or an explicit tracked temporary owner.
+- Commits: nested With test c0dae8bdbeb967ddc6d3447163d52828baa885e6; Resume ownership fix 74022d365d22625465b1b79d12f33b456f8a4e15; Resume integration test b13a4c83d4e6a87fee2a42306f95132dce2cac8e; ownership comments 7b80f6b017446a23d10fae7587fe25c1df444d19.
+- No test pass is claimed. CI job logs for recent failures have returned BlobNotFound, and no local Go test run has been performed.
