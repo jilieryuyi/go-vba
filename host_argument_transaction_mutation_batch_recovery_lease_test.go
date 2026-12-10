@@ -181,3 +181,52 @@ func TestFileRecoveryLeaseValidatorRejectsReleasedOrReplacedOwner(t *testing.T) 
 		t.Fatalf("released owner validation=%v; want stale epoch", err)
 	}
 }
+
+
+func TestRemoveVerifiedStaleRecoveryLeaseRejectsMalformedMarkers(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "lease-strict-stale-marker")
+	valid := `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","pid":123,"hostname":"host","token":"owner-token","epoch":7,"created_at":"2026-12-10T00:00:00Z"}`
+	cases := []struct {
+		name string
+		data string
+	}{
+		{name: "truncated JSON", data: `{"version":2`},
+		{name: "unknown field", data: valid[:len(valid)-1] + `,"unexpected":true}`},
+		{name: "trailing JSON value", data: valid + ` {}`},
+		{name: "trailing garbage", data: valid + ` garbage`},
+		{name: "foreign operation", data: `{"version":2,"domain":"other","operation_id":"other","fingerprint":"other","token":"owner-token","epoch":7}`},
+		{name: "unsupported version", data: `{"version":99,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","token":"owner-token","epoch":7}`},
+		{name: "missing owner token", data: `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","epoch":7}`},
+		{name: "zero v2 epoch", data: `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","token":"owner-token","epoch":0}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+			if err != nil { t.Fatal(err) }
+			path := store.leasePath(request)
+			if err := os.WriteFile(path, []byte(tc.data), 0600); err != nil { t.Fatal(err) }
+			if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "operator verified former owner stopped"); err == nil {
+				t.Fatal("stale cleanup accepted an invalid or mismatched marker")
+			}
+			got, err := os.ReadFile(path)
+			if err != nil { t.Fatalf("rejected marker was removed: %v", err) }
+			if string(got) != tc.data { t.Fatalf("marker changed during rejected cleanup: got %q want %q", got, tc.data) }
+		})
+	}
+}
+
+func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "lease-strict-valid-marker")
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	// Simulate a dead owner by retaining the valid marker and explicitly
+	// confirming out-of-band that the original process is no longer active.
+	path := store.leasePath(request)
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "operator verified former owner stopped"); err != nil {
+		t.Fatalf("strictly valid stale marker cleanup: %v", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) { t.Fatalf("valid stale marker remains: %v", err) }
+	_ = lease
+}
