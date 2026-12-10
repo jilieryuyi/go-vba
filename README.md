@@ -465,3 +465,8 @@ Every implementation task should have an ID from the development plan. A change 
 ## Latest StageArray regression
 
 - [StageArray callback panic + Release retry regression](host_argument_stage_array_panic_release_retry_test.go) | Panic during Host StageArray plus failed callback-snapshot Release; verifies pending cleanup survives and Host Close waits for retry.
+
+
+## Latest array transaction regression
+
+- [Interpreter array mutation rollback](host_argument_transaction_external_conformance_test.go) | Mutates a ByRef array and its bounds in VBA, then raises a runtime error; verifies Host contents and metadata remain unchanged.
