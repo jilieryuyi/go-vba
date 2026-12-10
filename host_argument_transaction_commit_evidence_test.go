@@ -8,7 +8,12 @@ import (
 
 type commitEvidenceVerifierFunc func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutationBatchManifest, HostArgumentTransactionCommitEvidence) error
 
-func (f commitEvidenceVerifierFunc) VerifyHostArgumentTransactionCommitEvidence(ctx context.Context, request HostArgumentTransactionOperationRequest, manifest HostArgumentTransactionMutationBatchManifest, evidence HostArgumentTransactionCommitEvidence) error {
+func (f commitEvidenceVerifierFunc) VerifyHostArgumentTransactionCommitEvidence(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	manifest HostArgumentTransactionMutationBatchManifest,
+	evidence HostArgumentTransactionCommitEvidence,
+) error {
 	return f(ctx, request, manifest, evidence)
 }
 
@@ -16,17 +21,19 @@ func TestValidateHostArgumentTransactionCommitEvidenceBindsManifestAndEpoch(t *t
 	request := newCoordinatorTestRequest(t, "commit-evidence-binding")
 	mutations := []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")}
 	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, mutations)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	evidence := HostArgumentTransactionCommitEvidence{
-		DomainIdentity: request.DomainIdentity,
-		OperationID: string(request.OperationID),
-		Fingerprint: request.Fingerprint,
-		ManifestDigest: manifest.MutationDigest,
+		DomainIdentity:       request.DomainIdentity,
+		OperationID:          string(request.OperationID),
+		Fingerprint:          request.Fingerprint,
+		ManifestDigest:       manifest.MutationDigest,
 		RecoveryFencingEpoch: 7,
-		Outcome: HostArgumentTransactionCommitOutcomeCommitted,
-		Authority: "host-db-primary",
-		Reference: "commit-record-42",
-		ResultToken: "result-42",
+		Outcome:              HostArgumentTransactionCommitOutcomeCommitted,
+		Authority:            "host-db-primary",
+		Reference:            "commit-record-42",
+		ResultToken:          "result-42",
 	}
 	if err := ValidateHostArgumentTransactionCommitEvidence(request, manifest, evidence, 7); err != nil {
 		t.Fatalf("valid evidence rejected: %v", err)
@@ -48,13 +55,21 @@ func TestValidateHostArgumentTransactionCommitEvidenceBindsManifestAndEpoch(t *t
 
 func TestVerifyHostArgumentTransactionCommitEvidenceRequiresHostAuthority(t *testing.T) {
 	request := newCoordinatorTestRequest(t, "commit-evidence-authority")
-	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
-	if err != nil { t.Fatal(err) }
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before", "after"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	evidence := HostArgumentTransactionCommitEvidence{
-		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
-		Fingerprint: request.Fingerprint, ManifestDigest: manifest.MutationDigest,
-		RecoveryFencingEpoch: 3, Outcome: HostArgumentTransactionCommitOutcomeIndeterminate,
-		Authority: "host-db-primary", Reference: "status-query-9",
+		DomainIdentity:       request.DomainIdentity,
+		OperationID:          string(request.OperationID),
+		Fingerprint:          request.Fingerprint,
+		ManifestDigest:       manifest.MutationDigest,
+		RecoveryFencingEpoch: 3,
+		Outcome:              HostArgumentTransactionCommitOutcomeIndeterminate,
+		Authority:            "host-db-primary",
+		Reference:            "status-query-9",
 	}
 	authorityErr := errors.New("host evidence signature invalid")
 	called := false
