@@ -1,3 +1,11 @@
+## 2026-12-10 — Reentrant Stage cleanup registration across queues
+
+- Added `TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback` for both ordinary Stage snapshots and dependent Stage snapshots.
+- A clone-rollback Release callback re-enters the adapter and registers work into a different cleanup queue while Close is draining its detached clone batch.
+- Each subtest verifies that the newly registered payload retains a non-nil token with the matching owner, the first Close does not cross the Host Close barrier, and a later Close drains the new queue before closing the Host transaction exactly once.
+- Test commit: `3b78129`.
+- Validation: Actions job summaries and logs remain unavailable on recent runs; no passing test result is claimed.
+
 ## 2026-12-10 — Defer cleanup registered reentrantly by Release callbacks
 
 - Added `TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback`.
