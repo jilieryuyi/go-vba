@@ -656,6 +656,11 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		return runtime.Variant{}, updated, leaseErr
 	}
 	stages := make([]*hostProcedureStage, 0)
+	// Transaction Read/ReadArray return owned snapshots. Track them as soon
+	// as the callback succeeds so validation failures before stage creation
+	// cannot strand native leases. Successful stages also register the same
+	// values; their shared close states make this final safety net idempotent.
+	transactionReadSnapshots := make([]runtime.Variant, 0)
 	hostWritesCommitted := false
 	defer func() {
 		recovered := recover()
@@ -663,6 +668,21 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		for _, stage := range stages {
 			stageCleanupErr = errors.Join(stageCleanupErr, stage.closeOwned(c))
 		}
+		var readSnapshotCleanupErr error
+		for i := len(transactionReadSnapshots) - 1; i >= 0; i-- {
+			readSnapshotCleanupErr = errors.Join(readSnapshotCleanupErr, safeCloseHostStageValue(transactionReadSnapshots[i]))
+		}
+		if readSnapshotCleanupErr != nil {
+			snapshots := append([]runtime.Variant(nil), transactionReadSnapshots...)
+			c.retainPendingHostLeaseCleanup(func() error {
+				var retryErr error
+				for i := len(snapshots) - 1; i >= 0; i-- {
+					retryErr = errors.Join(retryErr, safeCloseHostStageValue(snapshots[i]))
+				}
+				return retryErr
+			})
+		}
+		stageCleanupErr = errors.Join(stageCleanupErr, readSnapshotCleanupErr)
 		releaseErr := releaseLeases()
 		cleanupErr := errors.Join(stageCleanupErr, releaseErr)
 		if releaseErr != nil {
@@ -821,6 +841,9 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			if metadata, isArray := arrayMetadata[inputIndex]; isArray {
 				if transactionScope != nil {
 					value, transactionalMetadata, readErr := transactionScope.readArray(inputIndex)
+					if readErr == nil {
+						transactionReadSnapshots = append(transactionReadSnapshots, value, transactionalMetadata.ElementDefault)
+					}
 					if readErr != nil {
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot transactional ByRef array argument %s: %w", parameter.Name, readErr)
 					}
@@ -934,6 +957,9 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 				if transactionScope != nil {
 					var readErr error
 					value, readErr = transactionScope.read(inputIndex)
+					if readErr == nil {
+						transactionReadSnapshots = append(transactionReadSnapshots, value)
+					}
 					if readErr != nil {
 						return runtime.Variant{}, updated, fmt.Errorf("snapshot transactional ByRef argument %s: %w", parameter.Name, readErr)
 					}
