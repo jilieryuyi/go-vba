@@ -52,3 +52,18 @@ func TestRecoveryGateIdentityAcceptsUnchangedPath(t *testing.T) {
 		t.Fatalf("unchanged gate identity rejected: %v", err)
 	}
 }
+
+
+func TestRecoveryGateIdentityRejectsRootRelativeEntryReplacement(t *testing.T) {
+	root := t.TempDir()
+	identity, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	locked, err := openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root, identity, "operation.gate")
+	if err != nil { t.Fatal(err) }
+	defer locked.Close()
+	if err := os.Rename(filepath.Join(root, "operation.gate"), filepath.Join(root, "old.gate")); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(filepath.Join(root, "operation.gate"), []byte("replacement"), 0600); err != nil { t.Fatal(err) }
+	if err := validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot(root, identity, "operation.gate", locked); err == nil {
+		t.Fatal("identity validation accepted a replacement gate inode")
+	}
+}
