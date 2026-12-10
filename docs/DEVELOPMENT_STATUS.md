@@ -20589,3 +20589,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Collection/Dictionary storage retention: `Collection.Remove` and `Dictionary.Remove` now zero their vacated backing-array slots after slice compaction, preventing removed Variant payloads from remaining reachable through retained slice capacity. Regression tests inspect the cleared slots. See `docs/DEVLOG_2026-12-10_COLLECTION_DICTIONARY_STORAGE_RETENTION.md`; commits `dc008c1`, `3b28ffb`, `dda151d`, `e8f2fd5`, `9a64f67`. Tests have not yet been executed in this environment.
+
+
+- Unicode text comparison consistency: `CompareValues` in `CompareText` mode now uses the shared Unicode simple-fold canonicalizer already used by the portable Dictionary comparer. Added Greek sigma/final-sigma equivalence tests while preserving Binary-mode distinction. Locale/LCID-specific collation remains Host policy. See `docs/DEVLOG_2026-12-10_UNICODE_TEXT_COMPARISON.md`; commits `4c665bc`, `2defedd`, `d5413ae`, `4eb9669`. Tests have not been executed in this environment.
