@@ -89,3 +89,34 @@ func TestEvaluationContextCloseWaitsForForeignClassOwnerRelease(t *testing.T) {
 		t.Fatalf("Close retry after foreign release: %v", err)
 	}
 }
+func TestClassInstanceRetainObjectReferenceForClassifiesOwnerIdentity(t *testing.T) {
+	context := &EvaluationContext{}
+	instance := &classInstance{context: context, references: 1}
+	foreignOwner := runtime.NewObjectReferenceOwnerToken()
+	foreignLease, err := instance.RetainObjectReferenceFor(foreignOwner)
+	if err != nil {
+		t.Fatalf("retain for foreign owner: %v", err)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("foreign retain was not pinned: owners=%d references=%d", owners, references)
+	}
+	if err := foreignLease.Close(); err != nil {
+		t.Fatalf("release foreign lease: %v", err)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("foreign release did not clear pin: owners=%d references=%d", owners, references)
+	}
+
+	sameContextOwner := runtime.NewObjectReferenceOwnerToken()
+	sameContextOwner.SetOwnerIdentity(context)
+	sameContextLease, err := instance.RetainObjectReferenceFor(sameContextOwner)
+	if err != nil {
+		t.Fatalf("retain for same-context owner: %v", err)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("same-context retain was incorrectly pinned: owners=%d references=%d", owners, references)
+	}
+	if err := sameContextLease.Close(); err != nil {
+		t.Fatalf("release same-context lease: %v", err)
+	}
+}
