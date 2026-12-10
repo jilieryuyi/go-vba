@@ -21,7 +21,7 @@ type mixedHostNativeLease struct {
 func (lease *mixedHostNativeLease) Close() error {
 	lease.state.closeCalls[lease.id]++
 	lease.state.closeOrder = append(lease.state.closeOrder, lease.id)
-	if lease.id == 1 && lease.state.closeCalls[lease.id] == 1 {
+	if lease.id == 2 && lease.state.closeCalls[lease.id] == 1 {
 		return errors.New("injected mixed graph Release failure")
 	}
 	return nil
