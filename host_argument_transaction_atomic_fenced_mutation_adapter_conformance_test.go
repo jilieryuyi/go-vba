@@ -512,3 +512,72 @@ func TestAtomicFencedHostLedgerBarrierIsScopedToOperation(t *testing.T) {
 	}
 }
 
+
+
+// delayedBeforeHostCommitAdapter pauses a former owner's request after it has
+// crossed the GoVBA bridge but before the Host's atomic commit boundary.
+type delayedBeforeHostCommitAdapter struct {
+	*atomicFencedHostLedgerFixture
+	entered chan struct{}
+	continueCommit chan struct{}
+}
+
+func (a *delayedBeforeHostCommitAdapter) ApplyMutationWithIdempotencyKeyAndFencingEpoch(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+	key string,
+	epoch uint64,
+) error {
+	close(a.entered)
+	<-a.continueCommit
+	return a.atomicFencedHostLedgerFixture.ApplyMutationWithIdempotencyKeyAndFencingEpoch(
+		ctx, request, mutation, key, epoch,
+	)
+}
+
+func TestAtomicFencedHostLedgerRejectsMutationDelayedBeforeHostCommitBoundary(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-delayed-before-commit")
+	mutation := atomicLedgerMutation(t, 1, "sheet8!A1", "before", "after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, mutation, *mutation.ExpectedBefore)
+	delayed := &delayedBeforeHostCommitAdapter{
+		atomicFencedHostLedgerFixture: ledger,
+		entered: make(chan struct{}),
+		continueCommit: make(chan struct{}),
+	}
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(delayed)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result := make(chan error, 1)
+	go func() {
+		result <- bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 1)
+	}()
+	<-delayed.entered
+
+	// The former owner's call is already in flight at the bridge, but has not
+	// entered the Host commit boundary. Publish the successor fence first.
+	if err := bridge.AdvanceFencingEpoch(context.Background(), request, 2); err != nil {
+		t.Fatalf("publish successor fencing barrier: %v", err)
+	}
+	close(delayed.continueCommit)
+	if err := <-result; !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("delayed epoch-1 mutation error=%v, want stale fencing epoch", err)
+	}
+
+	observed, err := bridge.ObserveMutation(context.Background(), request, mutation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if observed != *mutation.ExpectedBefore {
+		t.Fatalf("delayed former owner changed Host state: %+v", observed)
+	}
+	ledger.mu.Lock()
+	epoch, effects, receipts := ledger.epochs[atomicLedgerOperationScope(request)], ledger.effects, len(ledger.receipts)
+	ledger.mu.Unlock()
+	if epoch != 2 || effects != 0 || receipts != 0 {
+		t.Fatalf("Host after delayed stale request: epoch=%d effects=%d receipts=%d; want 2, 0, 0", epoch, effects, receipts)
+	}
+}
