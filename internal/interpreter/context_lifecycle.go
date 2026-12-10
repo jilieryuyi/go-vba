@@ -1532,12 +1532,12 @@ type CleanupDiagnostics struct {
 	// invoking Host Release callbacks.
 	CloneCleanupHandles                int
 	CloneCleanupPendingReferences      int
-	CloneCleanupRetryingHandles         int
+	CloneCleanupRetryingHandles        int
 	CloneCleanupCompletedHandles       int
 	CloneCleanupQueueUnretainedEntries []int
 	CloneCleanupQueueDuplicateEntries  []int
 	CloneCleanupNilRetainedHandles     int
-	CloneCleanupRetainedWithoutQueue int
+	CloneCleanupRetainedWithoutQueue   int
 }
 
 // CleanupDiagnostics returns a point-in-time view of cleanup obligations.
