@@ -14,6 +14,12 @@ type ownerPendingRollbackLease struct {
 	calls   int
 }
 
+type ownerPendingRollbackSource struct { lease *ownerPendingRollbackLease }
+
+func (source *ownerPendingRollbackSource) RetainObjectReferenceFor(*ObjectReferenceOwnerToken) (ObjectReferenceLease, error) {
+	return source.lease, nil
+}
+
 func (lease *ownerPendingRollbackLease) Close() error {
 	lease.calls++
 	if lease.calls == 1 {
@@ -32,7 +38,7 @@ func TestOwnerAcquisitionsDoneWaitsForPendingRollbackRegistration(t *testing.T) 
 	}
 	panicEntered := make(chan struct{})
 	value := Array([]Variant{
-		ObjectValue(&ownerCloneRollbackSource{lease: lease}),
+		ObjectValue(&ownerPendingRollbackSource{lease: lease}),
 		ObjectValue(&ownerCloneRollbackPanicObject{entered: panicEntered}),
 	})
 
