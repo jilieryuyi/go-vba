@@ -8122,3 +8122,14 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add Load/Save replacement-by-directory regressions for all three stores; assert replacement sentinels and directory entries remain unchanged.
 - [ ] Replace pathname validation/use sequences with retained directory handles and directory-relative operations where supported.
 - [ ] Run gofmt, focused tests, go test ./..., go test -race ./..., go vet ./..., and obtain actionable Linux/Windows CI logs.
+
+
+## 2026-12-11 — Directory-relative transaction store reads
+
+- [x] Add a shared verified directory-handle opener with captured-identity comparison.
+- [x] Implement Linux openat reads with O_NOFOLLOW/O_NONBLOCK and regular-file validation for Receipt Journal, Manifest, and Commit Evidence.
+- [x] Replace Receipt Journal filepath.Glob enumeration with ReadDir on the opened directory handle.
+- [x] Add Linux regressions for symlink/FIFO/replacement rejection and directory enumeration.
+- [ ] Implement directory-relative temp creation, no-replace publication, cleanup, and handle-based directory sync.
+- [ ] Implement equivalent Windows handle-relative file access; do not claim parity from the pathname fallback.
+- [ ] Run gofmt, focused tests, go test ./..., go test -race ./..., go vet ./..., and obtain actionable Linux/Windows CI logs.
