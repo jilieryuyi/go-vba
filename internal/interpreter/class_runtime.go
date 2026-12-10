@@ -1833,7 +1833,8 @@ func (o *classInstance) RetainObjectReferenceFor(owner *runtime.ObjectReferenceO
 	// Environments managed by this Context do not pin their own declaring
 	// Context: Context.Close disposes those instances before closing its
 	// Environments. Every other receiving identity is a foreign owner.
-	if owner.OwnerIdentity() == o.context {
+	ownerContext, sameContext := owner.OwnerIdentity().(*EvaluationContext)
+	if sameContext && ownerContext == o.context {
 		return lease, nil
 	}
 	o.context.addForeignClassOwner(owner)
