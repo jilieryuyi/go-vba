@@ -8024,3 +8024,16 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Assert the only valid outcomes and drain every admitted dependency before completing the prerequisite.
 - [x] Validate the dependency registry and zero-pending invariant after every iteration.
 - [ ] Run focused test, full Go 1.23 suite, `go test -race ./...`, and `go vet ./...` on an initialized runner.
+
+
+## 2026-12-10 — Host-side atomic mutation fencing entry points
+
+- [ ] Execute `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary` on an initialized Go 1.23 runner and fix any compile/runtime failures.
+- [ ] Run the complete `go test ./...`, `go test -race ./...`, and `go vet ./...` gates; obtain actionable CI logs.
+- [x] Add explicit single-mutation and batch reconciliation entry points that require the existing strict Host lease-fenced adapter contract.
+- [x] Propagate the acquired fencing epoch through the adapter wrapper so Applying/terminal receipts remain bound to the active recovery epoch.
+- [x] Add a deterministic stale-owner test whose Host test adapter performs token/epoch validation and compare/apply in one critical section.
+- [ ] Wire production Host adapters to `HostArgumentTransactionLeaseFencedMutationAdapter`; do not route lease-backed recovery through a preflight check followed by legacy ApplyMutation.
+- [ ] Persist the Host-side accepted token/epoch and mutation outcome in one Host transaction or equivalent resource-owned atomic commit.
+- [ ] Add crash-after-Host-commit-before-receipt-save recovery coverage and prove idempotent outcome lookup.
+- [ ] Add separate-process stale-owner tests against the real persistent Host adapter and run the Windows Automation matrix.
