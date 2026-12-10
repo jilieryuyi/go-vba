@@ -153,7 +153,7 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx context.C
 	}, func(file *os.File) error { return validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot(root, expected, name, file) })
 }
 
-func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx context.Context, path string, open func() (*os.File, error)) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
+func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx context.Context, path string, open func() (*os.File, error), validate func(*os.File) error) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
 	if ctx == nil { return nil, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
 	if err := ctx.Err(); err != nil { return nil, err }
 	registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
