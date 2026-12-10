@@ -6164,3 +6164,14 @@ Date: 2026-12-11
 - Detailed record: `docs/DEVLOG_2026-12-11_COMPETING_RECEIPT_TERMINAL_TRANSITIONS.md`.
 - Validation pending; no Go test/race/vet/platform pass is claimed.
 - Remaining architecture gap: Receipt journal and registry WAL are separate durable stores; this regression verifies receipt-store arbitration only, not cross-store atomicity or Host mutation atomicity.
+
+# WAL reopen audit for incomplete commit decisions
+
+Date: 2026-12-11
+
+- Added `TestAuditWALRegistryCommitDecisionWithIncompleteReceiptsAfterReopen` in `host_argument_transaction_mutation_batch_audit_test.go` (commit `11c3fed`).
+- The test uses the real WAL-backed operation registry, persists Prepared -> CommitDecided, closes/reopens it, then audits against a durable manifest and an empty file receipt store.
+- The audit must fail closed with `ErrHostArgumentTransactionMutationBatchInconsistent`, retain the irreversible CommitDecided record, and leave the WAL unchanged.
+- Detailed record: `docs/DEVLOG_2026-12-11_WAL_REOPEN_INCOMPLETE_COMMIT_AUDIT.md`.
+- Validation pending; no Go test/race/vet/platform pass is claimed.
+- Remaining design work: define a Host-authoritative commit/publication evidence protocol for operation-level recovery after CommitDecided. Do not fabricate receipts or blindly replay Host mutations.
