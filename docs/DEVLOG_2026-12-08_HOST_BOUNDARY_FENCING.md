@@ -69,3 +69,8 @@ adapters must enforce token + epoch atomically with payload publication and
 return the same durable result token for retries of one OperationID.
 
 Validation: source and tests committed; GitHub Actions results are pending.
+
+The staged-commit regression also retries the already Committed operation and
+asserts that the publisher is not called again and the lease epoch remains
+unchanged. This preserves the terminal fast path as read-only and prevents
+unnecessary lease churn or duplicate Host publication.
