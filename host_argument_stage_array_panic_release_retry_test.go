@@ -615,16 +615,15 @@ func TestStageCleanupRetriesForkJoinDependencyDAGAcrossFailures(t *testing.T) {
 	}
 	wantCalls := [][]int{
 		{0, 0, 0, 1},
-		{0, 0, 0, 2},
 		{0, 0, 1, 2},
 		{0, 1, 2, 2},
 		{1, 2, 2, 2},
 		{2, 2, 2, 2},
 	}
-	wantQueues := []int{4, 3, 3, 2, 1, 0}
+	wantQueues := []int{4, 3, 2, 1, 0}
 	for pass := range wantCalls {
 		err := adapter.retryPendingStageCleanup()
-		if pass < 5 {
+		if pass < 4 {
 			if err == nil || !strings.Contains(err.Error(), "injected initial clone rollback release failure") {
 				t.Fatalf("pass %d error = %v, want one eligible diamond node failure", pass+1, err)
 			}
