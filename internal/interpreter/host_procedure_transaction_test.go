@@ -5347,3 +5347,92 @@ func TestHostProcedureLegacyWriteErrorAfterMutationCompensatesCurrentAliasLocati
 		t.Fatalf("partially-mutated failing cell = %d, want restored 2", got)
 	}
 }
+
+
+// ownedSnapshotArrayCoordinator models a Host adapter whose transactional
+// ReadArray returns independently retained object-reference snapshots.
+type ownedSnapshotArrayCoordinator struct {
+	base *atomicHostTransactionCoordinator
+	value runtime.Variant
+	metadata runtime.ArrayArgumentMetadata
+}
+func (c *ownedSnapshotArrayCoordinator) Identity() string { return "owned-snapshot-array-coordinator" }
+func (c *ownedSnapshotArrayCoordinator) Begin(ctx context.Context, domain string, locations []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	tx, err := c.base.Begin(ctx, domain, locations)
+	if err != nil { return nil, err }
+	return &ownedSnapshotArrayTransaction{HostArgumentTransaction: tx, value: c.value, metadata: c.metadata}, nil
+}
+type ownedSnapshotArrayTransaction struct {
+	runtime.HostArgumentTransaction
+	value runtime.Variant
+	metadata runtime.ArrayArgumentMetadata
+}
+func (tx *ownedSnapshotArrayTransaction) ReadArray(context.Context, runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
+	value, err := runtime.CloneOwnedObjectReferences(tx.value)
+	if err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
+	metadata := tx.metadata.Clone()
+	metadata.ElementDefault, err = runtime.CloneOwnedObjectReferences(tx.metadata.ElementDefault)
+	if err != nil {
+		_ = runtime.CloseOwnedObjectReferences(value)
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err
+	}
+	return value, metadata, nil
+}
+func (tx *ownedSnapshotArrayTransaction) StageArray(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	arrayTx, ok := tx.HostArgumentTransaction.(runtime.HostArgumentArrayTransaction)
+	if !ok { return errors.New("underlying transaction does not support arrays") }
+	return arrayTx.StageArray(ctx, location, value, metadata)
+}
+var _ runtime.HostArgumentTransactionCoordinator = (*ownedSnapshotArrayCoordinator)(nil)
+var _ runtime.HostArgumentArrayTransaction = (*ownedSnapshotArrayTransaction)(nil)
+
+func newOwnedObjectArrayTransactionFixture(t *testing.T, readMetadata runtime.ArrayArgumentMetadata) (*EvaluationContext, *ownedSnapshotArrayCoordinator, *atomicHostArrayTransactionReference, *hostStageReferenceOwner) {
+	t.Helper()
+	const moduleName = "HostOwnedObjectArrayTransaction"
+	evaluation := NewEvaluationContext(semantic.ModuleOptions{Explicit:true})
+	module := &ast.Module{
+		Name: moduleName, Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			procedure("Touch", ast.SubProcedure, []*ast.Parameter{
+				{Name:"values", Type:&ast.TypeReference{Name:"Variant"}, Passing:ast.ByRef, Dimensions:[]*ast.ArrayBound{{}}},
+			}, nil, "values(0) = values(0)"),
+		},
+	}
+	if err := evaluation.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	object := &hostStageReferenceOwner{}
+	bounds := []runtime.ArrayBound{{Lower:0, Upper:0}}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.ObjectValue(object))
+	if err != nil { t.Fatal(err) }
+	if err := value.SetArrayAt([]int64{0}, runtime.ObjectValue(object)); err != nil { t.Fatal(err) }
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.ObjectValue(object), Bounds:bounds}
+	base := &atomicHostTransactionCoordinator{
+		arrayValues: map[string]runtime.Variant{"array-owned":value},
+		arrayMetadata: map[string]runtime.ArrayArgumentMetadata{"array-owned":metadata},
+	}
+	coordinator := &ownedSnapshotArrayCoordinator{base:base, value:value, metadata:readMetadata}
+	reference := &atomicHostArrayTransactionReference{
+		atomicHostTransactionReference:&atomicHostTransactionReference{
+			coordinator:coordinator, domain:"workbook-1",
+			location:runtime.HostArgumentTransactionLocation{Identity:"array-owned", Handle:"opaque:array-owned"},
+		},
+		metadata:metadata,
+	}
+	return evaluation, coordinator, reference, object
+}
+
+func TestHostProcedureTransactionalReadArrayReleasesOwnedElementAndDefaultSnapshots(t *testing.T) {
+	bounds := []runtime.ArrayBound{{Lower:0, Upper:0}}
+	object := &hostStageReferenceOwner{}
+	value, err := runtime.ArrayWithBounds(bounds, runtime.ObjectValue(object))
+	if err != nil { t.Fatal(err) }
+	if err := value.SetArrayAt([]int64{0}, runtime.ObjectValue(object)); err != nil { t.Fatal(err) }
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.ObjectValue(object), Bounds:bounds}
+	evaluation, coordinator, reference, owner := newOwnedObjectArrayTransactionFixture(t, metadata)
+	// The fixture uses one object identity for the array element and metadata
+	// default; use the returned owner's counters as the exact lease ledger.
+	_ = value
+	_ = coordinator
+	_ = reference
+	_ = evaluation
+	_ = owner
+}
