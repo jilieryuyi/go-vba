@@ -101,3 +101,17 @@ Commit:
 - `e9c84d3d` — Host Close error, panic, retry, idempotency, and concurrent-Close regression tests.
 
 These tests are committed but not yet executed. GitHub Actions runner allocation remains the outstanding verification blocker.
+
+## ReadArray metadata-default ownership
+
+A further ownership audit found that ReadArray already retained native references in the returned array elements, but returned array metadata through a plain Clone. Since `ElementDefault` is itself a Variant and may carry a native object reference, the metadata could outlive the Host callback without an independent native lease.
+
+The adapter now independently calls `CloneOwnedObjectReferences` for the converted metadata default and returns that owned Variant alongside the owned array snapshot. If metadata-default cloning fails after the array snapshot was cloned, the adapter releases the snapshot; if that cleanup also fails or panics, it records the snapshot in the same pending cleanup queue used by StageArray and returns both errors.
+
+Regression coverage verifies that ReadArray preserves the metadata-default object's identity, retains it independently, and releases it when the caller closes the returned metadata default.
+
+Commits:
+- `865b3183` — independently retain ReadArray metadata-default references.
+- `6615e97a` — ReadArray metadata-default ownership regression test.
+
+The new regression test is committed but not yet executed.
