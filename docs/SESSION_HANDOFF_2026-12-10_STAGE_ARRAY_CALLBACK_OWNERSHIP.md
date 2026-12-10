@@ -144,3 +144,11 @@ Commit:
 - `cfa7c441` — verify scalar Stage cleanup retries gate Host transaction Close.
 
 The regression test is committed but has not yet run in CI.
+
+## Scalar Stage implementation reconciliation
+
+A source re-read after the scalar cleanup retry test exposed that the earlier scalar Stage implementation edit had not persisted in the repository file, even though the regression test and handoff entry had been committed. This was corrected in a dedicated implementation commit:
+
+- `efff113c` — Scalar Stage now clones native object references into an independent callback-scoped snapshot, invokes the Host callback with that snapshot, and releases it afterward. Cleanup errors are retained for Adapter Close retry; callback errors and panics still flow through the callback wrapper, with cleanup errors joined.
+
+The implementation is now present in `host_argument.go`. CI execution is still required to validate the complete sequence.
