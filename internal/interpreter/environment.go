@@ -65,6 +65,7 @@ type Environment struct {
 	// cleanupTokenMu protects attachment when an Environment is presented to multiple contexts.
 	contextCleanupToken      *CleanupDependencyToken
 	contextCleanupRegistry   *CleanupDependencyRegistry
+	pendingCloneCleanupMu    sync.Mutex
 	pendingCloneCleanup      []*runtime.PendingObjectReferenceCleanup
 	pendingCloneCleanupSet   map[*runtime.PendingObjectReferenceCleanup]struct{}
 	objectReferenceOwnerMu   sync.Mutex
@@ -1025,18 +1026,32 @@ func cloneEnvironmentOwnedObjectReferences(owner *Environment, value runtime.Var
 // retainPendingCloneCleanup transfers a failed clone transaction's retry handle
 // to the Environment that owns the operation which attempted the clone.
 func (e *Environment) retainPendingCloneCleanup(err error) {
-	if e == nil || err == nil { return }
-	var pending *runtime.PendingObjectReferenceCleanup
-	if errors.As(err, &pending) && pending != nil {
-		if e.pendingCloneCleanupSet == nil {
-			e.pendingCloneCleanupSet = make(map[*runtime.PendingObjectReferenceCleanup]struct{})
-		}
-		if _, exists := e.pendingCloneCleanupSet[pending]; exists {
-			return
-		}
-		e.pendingCloneCleanupSet[pending] = struct{}{}
-		e.pendingCloneCleanup = append(e.pendingCloneCleanup, pending)
+	if e == nil || err == nil {
+		return
 	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) || pending == nil {
+		return
+	}
+	e.pendingCloneCleanupMu.Lock()
+	defer e.pendingCloneCleanupMu.Unlock()
+	if e.pendingCloneCleanupSet == nil {
+		e.pendingCloneCleanupSet = make(map[*runtime.PendingObjectReferenceCleanup]struct{})
+	}
+	if _, exists := e.pendingCloneCleanupSet[pending]; exists {
+		return
+	}
+	e.pendingCloneCleanupSet[pending] = struct{}{}
+	e.pendingCloneCleanup = append(e.pendingCloneCleanup, pending)
+}
+
+func (e *Environment) pendingCloneCleanupCount() int {
+	if e == nil {
+		return 0
+	}
+	e.pendingCloneCleanupMu.Lock()
+	defer e.pendingCloneCleanupMu.Unlock()
+	return len(e.pendingCloneCleanup)
 }
 
 // findVariable returns the nearest storage cell for a name. The returned
@@ -1246,12 +1261,14 @@ func (e *Environment) cloneCleanupStatus() (handles, pendingReferences, retrying
 	if e == nil {
 		return
 	}
+	e.pendingCloneCleanupMu.Lock()
 	seen := make(map[*runtime.PendingObjectReferenceCleanup]struct{}, len(e.pendingCloneCleanupSet))
 	for cleanup := range e.pendingCloneCleanupSet {
 		if cleanup != nil {
 			seen[cleanup] = struct{}{}
 		}
 	}
+	e.pendingCloneCleanupMu.Unlock()
 	seenCells := make(map[*variable]struct{}, len(e.values))
 	for _, cell := range e.values {
 		if cell == nil || cell.ownerEnvironment != e {
@@ -1403,8 +1420,10 @@ func (e *Environment) Close() error {
 	// Retry failed clone-transaction rollback handles owned by this scope.
 	// Detach the active batch because Release callbacks may re-enter this
 	// Environment and register additional rollback obligations.
+	e.pendingCloneCleanupMu.Lock()
 	cloneBatch := e.pendingCloneCleanup
 	e.pendingCloneCleanup = nil
+	e.pendingCloneCleanupMu.Unlock()
 	pendingCloneCleanup := make([]*runtime.PendingObjectReferenceCleanup, 0, len(cloneBatch))
 	for _, cleanup := range cloneBatch {
 		if cleanup == nil {
@@ -1414,12 +1433,17 @@ func (e *Environment) Close() error {
 			pendingCloneCleanup = append(pendingCloneCleanup, cleanup)
 			result = errors.Join(result, fmt.Errorf("retry failed clone transaction cleanup: %w", err))
 		} else {
+			e.pendingCloneCleanupMu.Lock()
 			delete(e.pendingCloneCleanupSet, cleanup)
+			e.pendingCloneCleanupMu.Unlock()
 		}
 	}
 	// Preserve older retry obligations ahead of anything registered by a
 	// callback during this pass.
+	e.pendingCloneCleanupMu.Lock()
 	e.pendingCloneCleanup = append(pendingCloneCleanup, e.pendingCloneCleanup...)
+	pendingCloneCleanupCount := len(e.pendingCloneCleanup)
+	e.pendingCloneCleanupMu.Unlock()
 
 	// Persistent indexed l-value proxies belong to the activation/environment
 	// in which they were created. Release them after local cells so a proxy
@@ -1465,7 +1489,7 @@ func (e *Environment) Close() error {
 	// A callback may have transferred fresh work while the detached batch was
 	// running. Report it to the owning EvaluationContext so it does not mark
 	// this Environment released or detach its parent dependencies prematurely.
-	if pendingLValueCount > 0 || len(e.pendingCloneCleanup) > 0 {
+	if pendingLValueCount > 0 || pendingCloneCleanupCount > 0 {
 		result = errors.Join(result, ErrEnvironmentCleanupPending)
 	}
 	// Environment's ordered cleanup queues own the actual retry sequence.
