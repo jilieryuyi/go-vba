@@ -21068,3 +21068,5 @@ Date: 2026-12-10
 - Commits: `a42d66a`, `76e729e`, `de92382`, `60151d2`.
 - Important boundary: this is a reusable adapter contract, not a production Office Host persistence implementation. The store implementation must provide durable atomicity; the test store uses an in-memory mutex.
 - Validation: no Go test, race, vet, or Windows Automation pass is claimed. Actions runs have not been returned for the inspected commits.
+
+- Updated task checklist after atomic Host adapter work: 2,409 completed / 3,828 total = 62.93%. This measures Markdown checklist items only, not VBA or Office compatibility.
