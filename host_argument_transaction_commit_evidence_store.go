@@ -230,7 +230,7 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) LoadHostArgumentTransac
 	if err != nil {
 		return HostArgumentTransactionCommitEvidence{}, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := readHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(path))
 	if errors.Is(err, os.ErrNotExist) {
 		return HostArgumentTransactionCommitEvidence{}, ErrHostArgumentTransactionCommitEvidenceNotFound
 	}
