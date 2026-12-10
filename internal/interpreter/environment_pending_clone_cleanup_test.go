@@ -963,3 +963,69 @@ func TestEnvironmentCloneCleanupRetentionDuringDetachedRetryPreservesBothBatches
 		t.Fatal("second owner token did not drain")
 	}
 }
+
+
+func TestEnvironmentPendingCloneCleanupConcurrentDistinctHandles(t *testing.T) {
+	env := NewEnvironment()
+	const handles = 32
+	type retained struct {
+		state *partialCloneCleanupState
+		owner *runtime.ObjectReferenceOwnerToken
+		err error
+	}
+	items := make([]retained, handles)
+	for i := range items {
+		owner := runtime.NewObjectReferenceOwnerToken()
+		state, source := newPartialCloneCleanupSource()
+		_, err := runtime.CloneOwnedObjectReferencesFor(source, owner)
+		if !errors.Is(err, errPartialCloneForEnvironment) ||
+			!errors.Is(err, errPartialCloneRelease) {
+			t.Fatalf("handle %d clone error = %v, want clone and rollback Release errors", i, err)
+		}
+		owner.CloseAdmission()
+		if state.attempts != 1 {
+			t.Fatalf("handle %d initial Release attempts = %d, want 1", i, state.attempts)
+		}
+		items[i] = retained{state: state, owner: owner, err: err}
+	}
+
+	start := make(chan struct{})
+	var workers sync.WaitGroup
+	workers.Add(handles)
+	for i := range items {
+		item := items[i]
+		go func() {
+			defer workers.Done()
+			<-start
+			env.retainPendingCloneCleanup(item.err)
+		}()
+	}
+	close(start)
+	workers.Wait()
+
+	env.pendingCloneCleanupMu.Lock()
+	queueCount := len(env.pendingCloneCleanup)
+	setCount := len(env.pendingCloneCleanupSet)
+	env.pendingCloneCleanupMu.Unlock()
+	if queueCount != handles || setCount != handles {
+		t.Fatalf("distinct concurrent retention queue/set sizes = %d/%d, want %d/%d",
+			queueCount, setCount, handles, handles)
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close: %v", err)
+	}
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("pending cleanup count after Close = %d, want 0", got)
+	}
+	for i, item := range items {
+		if item.state.attempts != 2 {
+			t.Errorf("handle %d Release attempts = %d, want 2", i, item.state.attempts)
+		}
+		select {
+		case <-item.owner.Done():
+		default:
+			t.Errorf("handle %d owner token did not drain", i)
+		}
+	}
+}
