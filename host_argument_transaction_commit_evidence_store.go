@@ -66,6 +66,7 @@ type HostArgumentTransactionCommitEvidenceDurability struct {
 	AtomicNoReplacePublication bool
 	FileContentSync bool
 	DirectoryEntrySync bool
+	DirectorySyncMode HostArgumentTransactionDirectorySyncMode
 }
 
 // DurabilityCapabilities reports implementation capabilities, not a
@@ -78,6 +79,7 @@ func (s *FileHostArgumentTransactionCommitEvidenceStore) DurabilityCapabilities(
 		AtomicNoReplacePublication: true,
 		FileContentSync: true,
 		DirectoryEntrySync: hostArgumentTransactionReceiptDirectorySyncSupported(),
+		DirectorySyncMode: hostArgumentTransactionDirectorySyncMode(hostArgumentTransactionReceiptDirectorySyncSupported()),
 	}
 }
 
