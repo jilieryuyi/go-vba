@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/interpreter"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -749,6 +750,79 @@ func TestHostCleanupCloseDrainsTransitiveDependenciesAcrossQueues(t *testing.T) 
 	}
 	if pending := adapter.cleanupDependencies.Pending(); pending != 0 {
 		t.Fatalf("pending cleanup obligations = %d, want 0", pending)
+	}
+}
+
+type blockingHostCleanupLease struct {
+	entered chan struct{}
+	release chan struct{}
+	closes  int
+}
+
+func (lease *blockingHostCleanupLease) Close() error {
+	lease.closes++
+	close(lease.entered)
+	<-lease.release
+	return nil
+}
+
+type blockingHostCleanupOwner struct {
+	lease runtime.ObjectReferenceLease
+}
+
+func (owner *blockingHostCleanupOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return owner.lease, nil
+}
+
+// Close is serialized while a cleanup callback is running. A competing Close
+// must fail fast instead of executing the same cleanup batch or Host callback.
+func TestHostAdapterConcurrentCloseIsRejectedDuringCleanup(t *testing.T) {
+	lease := &blockingHostCleanupLease{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	cloneErr := makePendingCloneCleanupForTest(t, &blockingHostCleanupOwner{lease: lease})
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	adapter.retainPendingCloneCleanup(cloneErr)
+
+	firstClose := make(chan error, 1)
+	go func() {
+		firstClose <- adapter.Close()
+	}()
+
+	select {
+	case <-lease.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first Close did not enter the pending cleanup callback")
+	}
+
+	if err := adapter.Close(); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("concurrent Close error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+	if lease.closes != 1 || tx.closeCalls != 0 {
+		t.Fatalf("during first Close: lease closes=%d Host Close calls=%d, want 1/0",
+			lease.closes, tx.closeCalls)
+	}
+
+	close(lease.release)
+	select {
+	case err := <-firstClose:
+		if err != nil {
+			t.Fatalf("first Close after releasing cleanup callback: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first Close did not finish after cleanup callback was released")
+	}
+	if lease.closes != 1 || tx.closeCalls != 1 {
+		t.Fatalf("final calls: lease closes=%d Host Close calls=%d, want 1/1",
+			lease.closes, tx.closeCalls)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("Close after adapter became closed: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("repeated Close invoked Host Close again: calls=%d, want 1", tx.closeCalls)
 	}
 }
 
