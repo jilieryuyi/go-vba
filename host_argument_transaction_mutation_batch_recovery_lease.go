@@ -254,7 +254,6 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) cleanupOrph
 	entries, err := os.ReadDir(s.root)
 	if err != nil { return fmt.Errorf("govba: list recovery lease directory: %w", err) }
 	prefix := ".recovery-lease-" + s.operationKey(request) + "-"
-	removed := false
 	for _, entry := range entries {
 		name := entry.Name()
 		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") { continue }
@@ -270,15 +269,12 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) cleanupOrph
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("govba: remove orphan recovery lease temp %s: %w", name, err)
 		}
-		removed = true
 	}
 	// Always sync after the scan, even when no temp remains. A previous
 	// attempt may have unlinked an orphan and then failed to sync the directory;
 	// retrying must re-establish durability rather than forgetting that failure.
-	{
-		if err := s.syncDirectory(s.root); err != nil {
-			return fmt.Errorf("govba: persist orphan recovery lease temp cleanup: %w", err)
-		}
+	if err := s.syncDirectory(s.root); err != nil {
+		return fmt.Errorf("govba: persist orphan recovery lease temp cleanup: %w", err)
 	}
 	return nil
 }
