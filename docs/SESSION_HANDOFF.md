@@ -1,3 +1,17 @@
+# WAL durability diagnostics
+
+Date: 2026-12-11
+
+- Added `HostArgumentTransactionRegistryWALDurability` and `HostArgumentTransactionRegistryWAL.DurabilityCapabilities()`.
+- Extended the combined durability snapshot with optional WAL registry reporting; existing two-argument calls remain compatible.
+- WAL dimensions: append-only journal, file-content sync, checkpoint directory-entry sync. The last dimension applies to checkpoint namespace changes, not ordinary appends.
+- Commits: API `a89aff0953572525ae792e6aa5c69cd8bebd5995`; snapshot `bf6ea5539d6537a452c82ba5da450b989915433e`; tests `e33ff9ad4e75a4936da79f0d4969a46fcc2f6f04`.
+- Devlog: `docs/DEVLOG_2026-12-11_WAL_DURABILITY_DIAGNOSTICS.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WAL_DURABILITY_DIAGNOSTICS.md`.
+- Dedicated handoff: `docs/SESSION_HANDOFF_2026-12-11_WAL_DURABILITY_DIAGNOSTICS.md`.
+- Validation remains pending; no formatting, compilation, test, race, vet, or platform pass is claimed.
+- Next: audit closed-handle semantics and add explicit Unix versus !unix capability tests.
+
 # Combined transaction durability diagnostics
 
 Date: 2026-12-11
