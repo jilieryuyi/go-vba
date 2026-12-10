@@ -1,3 +1,11 @@
+## 2026-12-10 — interface projection and nested Variant owner audit
+
+- Audited `runtime.CloneOwnedObjectReferencesFor`: it recursively visits Array defaults/elements and UDT fields, passing the same receiving `ObjectReferenceOwnerToken` to every object leaf. Environment declaration and replacement both call this owner-aware clone path.
+- Audited typed interface projections. `classInterfaceView.RetainObjectReferenceFor` forwards to the concrete `classInstance`; `externalInterfaceView.RetainObjectReferenceFor` forwards to a token-aware Host owner when available and otherwise preserves the legacy retain/clone contract. Added direct regression tests for both forwarding paths.
+- Added `TestEnvironmentNestedVariantStorageUsesReceivingOwnerToken`: stores the Class object inside an Array and inside a UDT in a receiving Environment, verifies one foreign pin for each stored leaf, then closes each Environment and verifies the pin is removed.
+- Test commits: `a7d69c8` and `0789df3`.
+- Actions run `48438536123` again failed both Go 1.23 jobs with `steps: null` and no logs. Source tests remain unexecuted/unverified; do not treat this as a compile or test pass.
+- Audit conclusion for the inspected paths: Environment Declare and variable replacement use `cloneEnvironmentOwnedObjectReferences`; runtime recursive clone propagates owner token through Array/UDT; class and external interface wrappers forward token ownership. Remaining work: test actual assignment replacement and interface projection stored in an Environment, then complete broad Clone/ByRef/array mutation audit and obtain a functioning test runner.
 ## 2026-12-10 — concurrent Class reference stress coverage
 
 - Added `TestClassInstanceConcurrentForeignRetainAndRelease`: 64 goroutines independently retain the same Class instance under distinct owner tokens, then release all leases concurrently. It asserts exact owner/reference counts before and after release and closes the Context only after every pin is gone.
