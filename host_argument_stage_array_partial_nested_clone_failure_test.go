@@ -907,6 +907,75 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 	}
 }
 
+func TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		register func(*publicHostArgumentTransactionAdapter)
+		queueLen func(*publicHostArgumentTransactionAdapter) int
+		tokenOwner string
+	}{
+		{
+			name: "stage",
+			register: func(adapter *publicHostArgumentTransactionAdapter) {
+				adapter.retainPendingStageCleanup(runtime.Nothing())
+			},
+			queueLen: func(adapter *publicHostArgumentTransactionAdapter) int {
+				return len(adapter.pendingStageCleanup)
+			},
+			tokenOwner: hostCleanupOwnerStage,
+		},
+		{
+			name: "dependent-stage",
+			register: func(adapter *publicHostArgumentTransactionAdapter) {
+				adapter.retainPendingDependentStageCleanup(runtime.Nothing(), nil)
+			},
+			queueLen: func(adapter *publicHostArgumentTransactionAdapter) int {
+				return len(adapter.pendingDependentStageCleanup)
+			},
+			tokenOwner: hostCleanupOwnerDependentStage,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+			adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+			callbackLease := &reentrantHostCleanupLease{
+				onClose: func() error {
+					tc.register(adapter)
+					return nil
+				},
+			}
+			initialErr := makePendingCloneCleanupForTest(t, &reentrantHostCleanupOwner{lease: callbackLease})
+			adapter.retainPendingCloneCleanup(initialErr)
+
+			if err := adapter.Close(); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+				t.Fatalf("first Close = %v, want reentrant cleanup registration rejection", err)
+			}
+			if got := tc.queueLen(adapter); got != 1 {
+				t.Fatalf("callback-registered queue length = %d, want 1", got)
+			}
+			var tokens []*interpreter.CleanupDependencyToken
+			switch tc.name {
+			case "stage":
+				tokens = adapter.pendingStageCleanupTokens
+			case "dependent-stage":
+				tokens = adapter.pendingDependentStageCleanupTokens
+			}
+			if len(tokens) != 1 || tokens[0] == nil || tokens[0].Owner() != tc.tokenOwner {
+				t.Fatalf("callback-registered tokens = %#v, want one token owned by %q", tokens, tc.tokenOwner)
+			}
+			if tx.closeCalls != 0 {
+				t.Fatalf("underlying Host Close calls after callback registration = %d, want 0", tx.closeCalls)
+			}
+			if err := adapter.Close(); err != nil {
+				t.Fatalf("second Close after draining callback-registered %s cleanup: %v", tc.name, err)
+			}
+			if tx.closeCalls != 1 {
+				t.Fatalf("underlying Host Close calls = %d, want 1", tx.closeCalls)
+			}
+		})
+	}
+}
+
 type blockingHostCleanupLease struct {
 	entered chan struct{}
 	release chan struct{}
