@@ -227,6 +227,21 @@ func MapError(err error) *RuntimeError {
 		return nil
 	}
 
+	// errors.Join is used by execution and cleanup paths to retain both the
+	// operation failure and later rollback/close failures. The first joined
+	// branch is the primary operation outcome. Map it before looking for typed
+	// HostError metadata in later branches, otherwise a cleanup HostError can
+	// incorrectly replace the VBA error raised by the operation itself.
+	if primary := firstJoinedPrimaryBranch(err); primary != nil {
+		mapped := MapError(primary)
+		if mapped != nil {
+			copy := *mapped
+			copy.CallStack = append([]ErrorFrame(nil), mapped.CallStack...)
+			copy.Cause = err
+			return &copy
+		}
+	}
+
 	// Multi-error wrappers are ordered: the first branch is the primary
 	// failure, while later branches commonly contain cleanup diagnostics.
 	// errors.As searches the entire tree and can otherwise select a HostError
@@ -341,6 +356,32 @@ func MapError(err error) *RuntimeError {
 	return &RuntimeError{Number: number, Description: description, Cause: err}
 }
 
+
+
+// firstJoinedPrimaryBranch finds the first branch of an errors.Join tree
+// without crossing an explicitly typed RuntimeError or HostError boundary.
+// Single-error wrappers are transparent; typed host wrappers retain their
+// own metadata and are mapped by MapError's normal wrapper logic.
+func firstJoinedPrimaryBranch(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch err.(type) {
+	case *RuntimeError, *HostError:
+		return nil
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		causes := joined.Unwrap()
+		if len(causes) == 0 {
+			return nil
+		}
+		return causes[0]
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		return firstJoinedPrimaryBranch(wrapped.Unwrap())
+	}
+	return nil
+}
 
 func firstTypedRuntimeOrHostError(err error) error {
 	if err == nil {
