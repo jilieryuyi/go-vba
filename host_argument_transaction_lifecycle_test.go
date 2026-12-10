@@ -30,6 +30,7 @@ func (hostileTransactionLifecyclePanicValue) String() string {
 
 type transactionLifecycleFixture struct {
 	read     func() (Value, error)
+	stage    func() error
 	commit   func() error
 	rollback func() error
 	close    func() error
@@ -41,6 +42,7 @@ func (f *transactionLifecycleFixture) Read(context.Context, HostArgumentLocation
 }
 
 func (f *transactionLifecycleFixture) Stage(context.Context, HostArgumentLocation, Value) error {
+	if f.stage != nil { return f.stage() }
 	return nil
 }
 
@@ -233,5 +235,78 @@ func TestPublicHostTransactionCloseWaitsForActiveRead(t *testing.T) {
 	case <-closeEntered:
 	default:
 		t.Fatal("Host Close callback was not invoked after Read completed")
+	}
+}
+
+
+// The lifecycle barrier applies uniformly to every transaction operation,
+// not only Read. Close must wait for an admitted Stage, Commit, or Rollback.
+func TestPublicHostTransactionCloseWaitsForActiveMutatingOperations(t *testing.T) {
+	tests := []struct {
+		name string
+		configure func(*transactionLifecycleFixture, chan struct{}, chan struct{})
+		invoke func(*publicHostArgumentTransactionAdapter) error
+	}{
+		{
+			name: "Stage",
+			configure: func(f *transactionLifecycleFixture, entered, release chan struct{}) {
+				f.stage = func() error { close(entered); <-release; return nil }
+			},
+			invoke: func(a *publicHostArgumentTransactionAdapter) error {
+				return a.Stage(context.Background(), runtime.HostArgumentTransactionLocation{}, runtime.Variant{})
+			},
+		},
+		{
+			name: "Commit",
+			configure: func(f *transactionLifecycleFixture, entered, release chan struct{}) {
+				f.commit = func() error { close(entered); <-release; return nil }
+			},
+			invoke: func(a *publicHostArgumentTransactionAdapter) error { return a.Commit(context.Background()) },
+		},
+		{
+			name: "Rollback",
+			configure: func(f *transactionLifecycleFixture, entered, release chan struct{}) {
+				f.rollback = func() error { close(entered); <-release; return nil }
+			},
+			invoke: func(a *publicHostArgumentTransactionAdapter) error { return a.Rollback(context.Background()) },
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			operationEntered := make(chan struct{})
+			releaseOperation := make(chan struct{})
+			closeEntered := make(chan struct{})
+			fixture := &transactionLifecycleFixture{
+				close: func() error { close(closeEntered); return nil },
+			}
+			test.configure(fixture, operationEntered, releaseOperation)
+			adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+
+			operationResult := make(chan error, 1)
+			go func() { operationResult <- test.invoke(adapter) }()
+			<-operationEntered
+
+			closeResult := make(chan error, 1)
+			go func() { closeResult <- adapter.Close() }()
+			select {
+			case <-closeEntered:
+				t.Fatal("Host Close entered while transaction operation was active")
+			case <-time.After(25 * time.Millisecond):
+			}
+
+			close(releaseOperation)
+			if err := <-operationResult; err != nil {
+				t.Fatalf("%s: %v", test.name, err)
+			}
+			if err := <-closeResult; err != nil {
+				t.Fatalf("Close: %v", err)
+			}
+			select {
+			case <-closeEntered:
+			default:
+				t.Fatal("Host Close callback was not invoked after operation completed")
+			}
+		})
 	}
 }
