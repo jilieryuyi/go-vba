@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"sync"
 	"hash/crc32"
 	"os"
 	"path/filepath"
@@ -136,5 +138,53 @@ func TestHostArgumentTransactionRegistryWALFailedRefreshCannotReusePartialState(
 	}
 	if len(wal.entries) != 1 || wal.entries[0].Sequence != 1 || !reflect.DeepEqual(wal.entries[0].Record, first) {
 		t.Fatalf("entries after failed refresh = %+v, want only original sequence 1", wal.entries)
+	}
+}
+
+
+func TestHostArgumentTransactionRegistryWALConcurrentEntriesAndClose(t *testing.T) {
+	const readers = 16
+	wal, err := OpenHostArgumentTransactionRegistryWAL(filepath.Join(t.TempDir(), "registry.wal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wal.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "wal-concurrent-close")); err != nil {
+		t.Fatal(err)
+	}
+
+	start := make(chan struct{})
+	errs := make(chan error, readers)
+	var wg sync.WaitGroup
+	for i := 0; i < readers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			entries, err := wal.Entries()
+			if err != nil && !errors.Is(err, ErrHostArgumentTransactionWALClosed) {
+				errs <- err
+				return
+			}
+			if err == nil && (len(entries) != 1 || entries[0].Sequence != 1) {
+				errs <- fmt.Errorf("Entries observed inconsistent prefix: %+v", entries)
+			}
+		}()
+	}
+
+	close(start)
+	closeErr := wal.Close()
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Errorf("concurrent Entries: %v", err)
+	}
+	if closeErr != nil {
+		t.Fatalf("Close: %v", closeErr)
+	}
+	if state := wal.State(); !state.Configured || !state.Closed || state.Open {
+		t.Fatalf("state after concurrent Close = %+v", state)
+	}
+	if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALClosed) {
+		t.Fatalf("Entries after concurrent Close = %v, want closed error", err)
 	}
 }
