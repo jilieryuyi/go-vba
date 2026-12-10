@@ -467,6 +467,27 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) Begin(ctx context.Cont
 
 type publicHostArgumentTransactionAdapter struct {
 	transaction HostArgumentTransaction
+	mu sync.Mutex
+	// stagedShapes records the first write shape for each canonical location.
+	// A failed Stage attempt remains reserved: callers must terminate the
+	// transaction rather than retry the same location through another API.
+	stagedShapes map[string]bool // true = array, false = scalar
+}
+
+func (t *publicHostArgumentTransactionAdapter) claimStageShape(identity string, array bool) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.stagedShapes == nil {
+		t.stagedShapes = make(map[string]bool)
+	}
+	if previous, exists := t.stagedShapes[identity]; exists {
+		if previous != array {
+			return fmt.Errorf("%w: Host transaction location %q cannot be staged as both scalar and array", ErrInvalidHostArgumentTransaction, identity)
+		}
+		return nil
+	}
+	t.stagedShapes[identity] = array
+	return nil
 }
 
 func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
@@ -480,6 +501,9 @@ func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, locatio
 }
 
 func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	if err := t.claimStageShape(location.Identity, false); err != nil {
+		return err
+	}
 	return callPublicHostTransactionCallback("Stage", func() error {
 		return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()})
 	})
@@ -502,6 +526,9 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 }
 
 func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	if err := t.claimStageShape(location.Identity, true); err != nil {
+		return err
+	}
 	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
 	if !ok { return fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
 	converted := metadata.Clone()
