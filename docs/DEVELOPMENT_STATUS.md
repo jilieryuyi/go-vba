@@ -1,3 +1,12 @@
+## 2026-12-10 — Propagate Host cleanup retention errors
+
+- Changed `registerCleanupTokenLocked` to return both the token and its registration error while retaining the existing sticky adapter-level failure state.
+- Changed Clone, Stage, and Dependent Stage retention helpers to return errors explicitly. Payloads are still appended to their cleanup queues even when token registration or dependency linking fails, preserving the resource-release obligation.
+- Updated Host Read/Stage/ReadArray/StageArray error paths to join retention failures with the original clone/release error rather than silently discarding them.
+- Strengthened the stale-prerequisite regression to assert the explicit error returned by `retainPendingDependentStageCleanup`, while still checking payload retention and Close fail-closed behavior.
+- Commits: `4f7c6a8`, `8ceafce`, `c23ae9e`, `1212202`.
+- Validation: source-level call-site review completed; CI results are pending. No passing test result is claimed until Actions reports successful jobs.
+
 ## 2026-12-10 — Preserve dependency-link error identity
 
 - Strengthened the stale-prerequisite regression to assert that `Close` preserves `interpreter.ErrCleanupDependencyUnknown` through its wrapped error chain.
