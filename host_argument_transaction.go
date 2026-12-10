@@ -135,8 +135,11 @@ type HostArgumentTransaction interface {
 // HostArgumentArrayTransaction is an optional extension implemented by a
 // transaction returned from Begin when the declared location set includes
 // Host-owned arrays. ReadArray returns the array value and declaration
-// metadata from one snapshot. StageArray stages both as one indivisible
-// replacement. Commit publishes scalar and array stages together or none.
+// metadata from one snapshot; the public GoVBA adapter validates that the
+// returned value conforms to the returned metadata before exposing either.
+// StageArray stages both as one indivisible replacement; the public adapter
+// validates the value/metadata pair before invoking the Host callback. Commit
+// publishes scalar and array stages together or none.
 type HostArgumentArrayTransaction interface {
 	ReadArray(ctx context.Context, location HostArgumentLocation) (value Value, metadata HostArrayArgumentMetadata, err error)
 	StageArray(ctx context.Context, location HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error
