@@ -56,6 +56,8 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 ## Documentation
 
+- [Explicit idempotency key at the fenced Host mutation boundary](docs/DEVLOG_2026-12-10_ATOMIC_FENCED_MUTATION_ADAPTER.md) | Pass stable mutation keys and fencing epochs into the Host's atomic mutation/receipt transaction.
+
 - [Durable staging recovery publisher adapter](host_argument_transaction_staging_recovery_publisher.go) | Reload staged bytes by stable operation identity and delegate idempotent Host apply to the adapter.
 
 | [ByRef storage mutation inventory](docs/BYREF_STORAGE_MUTATION_INVENTORY.md) | Confirmed variable, proxy, array, class ByRef, and cleanup mutation paths before synchronization design |
