@@ -224,3 +224,44 @@ func TestOwnerTokenConcurrentPruneAndRetryPreservesDoneNotification(t *testing.T
 		t.Fatalf("final pending status = (%d,%d), want (0,0)", handles, refs)
 	}
 }
+
+
+func TestPendingCleanupConcurrentOwnerRegistrationDrainsEveryToken(t *testing.T) {
+	lease := &blockingPendingCleanupLease{entered: make(chan struct{}), release: make(chan struct{})}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&blockingPendingCleanupOwner{lease: lease}))
+	if cloneErr == nil { t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback") }
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil { t.Fatalf("clone error %v does not expose pending cleanup", cloneErr) }
+
+	const ownerCount = 32
+	owners := make([]*ObjectReferenceOwnerToken, ownerCount)
+	dones := make([]<-chan struct{}, ownerCount)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range owners {
+		owners[i] = NewObjectReferenceOwnerToken()
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			owners[i].registerPendingCleanup(pending)
+			owners[i].CloseAdmission()
+			dones[i] = owners[i].Done()
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	for i, done := range dones {
+		select { case <-done: t.Fatalf("Owner Token %d drained before cleanup retry", i); default: }
+	}
+
+	retryResult := make(chan error, 1)
+	go func() { retryResult <- pending.Retry() }()
+	select { case <-lease.entered: case <-time.After(2*time.Second): t.Fatal("cleanup retry did not enter Release callback") }
+	close(lease.release)
+	select { case err := <-retryResult: if err != nil { t.Fatalf("pending cleanup retry: %v", err) }; case <-time.After(2*time.Second): t.Fatal("cleanup retry deadlocked") }
+	for i, done := range dones {
+		select { case <-done: case <-time.After(2*time.Second): t.Fatalf("Owner Token %d missed completion notification", i) }
+		if handles, refs := owners[i].PendingCleanupStatus(); handles != 0 || refs != 0 { t.Fatalf("Owner Token %d pending status = (%d,%d), want (0,0)", i, handles, refs) }
+	}
+}
