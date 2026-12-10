@@ -6925,3 +6925,15 @@ Date: 2026-12-11
 - Test commit: `7e3d8c4d2459b99415a7376e13160e83f9fbd88b`.
 - The test has not been executed. It is intentionally a regression probe: if the temporary Property Get lease is not released at With-scope exit, the live-reference assertion should expose it. No production behavior change is claimed.
 - Next: execute this test; if it fails, trace temporary-result ownership and register the With receiver in the existing tracked cleanup/dependency pipeline, preserving retry behavior for failed Release.
+
+
+## With receiver temporary ownership — 2026-12-11
+
+- Production fix in internal/interpreter/context.go (executeWith): retain the evaluated receiver Variant separately from the borrowed With stack clone and release the original owned object-reference graph after the scope.
+- Failed Release is not discarded: the exact receiver Variant is transferred to pendingVariantCleanup with a cleanupOwnerVariant dependency token. Existing EvaluationContext.Close retry logic drains this queue and preserves failures for another Close pass.
+- The defer also runs while a body panic unwinds. A failed cleanup is queued before the panic continues; the original panic is not swallowed.
+- Added TestWithReceiverLeaseReleaseFailureIsRetainedForContextRetry: injects one Host Release failure, asserts the With body still mutates the object, checks the pending cleanup queue, then verifies Context.Close retries and balances AddRef/Release.
+- Production fix commit: 01c59386e836f133b84baa418b04f45dc9b6d181.
+- Test import correction commit: c113adc810d824d9ee6697628292df1124998b37.
+- Retry regression test commit: 90275f9b06c04f2a32b4851545e223aff3c2e2d2.
+- Tests have not been executed locally in this session. Do not claim passing until CI or a local Go run confirms it.
