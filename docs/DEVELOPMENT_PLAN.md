@@ -8178,3 +8178,13 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify a reversed numeric Case range does not match.
 - [ ] Add reference-behavior coverage for Null, Empty, Error, and mixed-subtype range comparisons before changing coercion semantics.
 - [ ] Run focused Select Case tests, full Go suite, race detector, vet, and obtain actionable Linux/Windows CI logs.
+
+
+## 2026-12-11 — With receiver validation regressions
+
+- [x] Cover Null, Nothing, and scalar With receivers as rejected inputs.
+- [x] Verify invalid receivers do not leak With receiver or UDT storage-cell scope.
+- [x] Verify receiver-expression evaluation failures do not enter or leak a With scope.
+- [ ] Confirm exact VBA error numbers/descriptions for Null, Nothing, and non-object receivers against an authoritative VBA host before refining diagnostics.
+- [ ] Add receiver evaluation-count and nested member/indexed receiver side-effect tests.
+- [ ] Run focused interpreter tests, full suite, race, vet, and actionable Linux/Windows CI.
