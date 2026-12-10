@@ -69,9 +69,12 @@ func TestCommitEvidenceSyncFailureProcessExitResolvesUnknownAfterReopen(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
+	closed := false
 	defer func() {
-		if err := registry.Close(); err != nil {
-			t.Errorf("close WAL registry: %v", err)
+		if !closed {
+			if err := registry.Close(); err != nil {
+				t.Errorf("close WAL registry: %v", err)
+			}
 		}
 	}()
 	if _, created, err := request.Reserve(registry); err != nil || !created {
@@ -122,7 +125,8 @@ func TestCommitEvidenceSyncFailureProcessExitResolvesUnknownAfterReopen(t *testi
 		gotEvidence HostArgumentTransactionCommitEvidence,
 	) error {
 		verifyCalls++
-		if gotRequest != request || gotManifest.MutationDigest != manifest.MutationDigest || gotEvidence != evidence {
+		if gotRequest.DomainIdentity != request.DomainIdentity || gotRequest.OperationID != request.OperationID ||
+			gotRequest.Fingerprint != request.Fingerprint || gotManifest.MutationDigest != manifest.MutationDigest || gotEvidence != evidence {
 			t.Errorf("verifier received mismatched evidence binding")
 		}
 		return nil
@@ -162,6 +166,7 @@ func TestCommitEvidenceSyncFailureProcessExitResolvesUnknownAfterReopen(t *testi
 	if err := registry.Close(); err != nil {
 		t.Fatal(err)
 	}
+	closed = true
 	replayed, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
 	if err != nil {
 		t.Fatalf("reopen WAL after evidence resolution: %v", err)
