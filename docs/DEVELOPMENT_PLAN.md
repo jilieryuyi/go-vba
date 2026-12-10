@@ -8043,3 +8043,14 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Derive the Host mutation fence from the acquired lease object and reject leases that do not expose both token and epoch.
 
 - [ ] Obtain an Actions run with assigned Go and Windows runners and actionable logs; latest run `48563260350` failed both jobs before steps and log retrieval returned BlobNotFound.
+
+
+## 2026-12-10 — Recovery coordinator fencing consolidation
+
+- [x] Reuse the canonical lease-derived `HostArgumentTransactionMutationFence` in prepared-batch recovery and commit-decision publication.
+- [x] Share the fenced adapter wrapper between the manifest-backed coordinator and direct mutation reconciler.
+- [x] Assert coordinator-to-Host forwarding of both non-empty ownership token and monotonic epoch.
+- [x] Reject a different owner token attempting to write under the same already-accepted epoch.
+- [ ] Run the focused coordinator/lease tests and full Go suite on an available runner; latest inspected commits have no returned Actions run.
+- [ ] Implement a production Host adapter whose durable accepted token/epoch and mutation outcome commit atomically with the Host side effect.
+- [ ] Add crash-after-Host-commit-before-receipt-save recovery test against that production adapter.
