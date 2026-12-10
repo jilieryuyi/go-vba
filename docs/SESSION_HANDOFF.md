@@ -6780,3 +6780,14 @@ Date: 2026-12-11
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STRICT_STAGING_MARKER_JSON.md`.
 - Validation remains pending; no test pass is claimed.
 - Follow-up: consider duplicate JSON object-key rejection if marker input is in a hostile trust boundary. Then run gofmt, focused tests, full tests, race, vet, and Windows native CI.
+
+
+## Duplicate staging marker JSON keys — 2026-12-11
+
+- Added recursive token-level duplicate object key rejection before decoding stale writer lease markers.
+- Coverage includes duplicate root/marker keys, nested keys, objects inside arrays, malformed JSON, and multiple values; cleanup tests assert marker bytes are preserved.
+- Implementation: `a16266122af0577ed447ae9f015645ce77e20bea`.
+- Tests: `6b00d07e0208abfe0dcd623bf27045448541c2f0`, `cf8b9d913c56e7a635e635e3d47e5e898f00a159`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_DUPLICATE_STAGING_MARKER_KEYS.md`.
+- No local Go test execution or successful CI result is claimed.
+- Next: exercise crash/recovery lifecycle boundaries and move the main implementation effort back toward VBA language/runtime compatibility.
