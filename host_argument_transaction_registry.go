@@ -24,9 +24,12 @@ var ErrInvalidHostArgumentTransactionState = errors.New("govba: invalid Host arg
 var ErrHostArgumentTransactionAbortEvidenceRequired = errors.New("govba: authoritative abort evidence is required")
 
 // HostArgumentTransactionOperationRegistry atomically reserves operation IDs
-// and stores recovery state. Implementations used for crash recovery must be
-// durable and must atomically couple registry transitions with Host publication.
-// The in-memory implementation below is only a process-local coordination aid.
+// and stores recovery state. Implementations used for crash recovery must
+// durably serialize registry transitions. Registry durability alone does not
+// make those transitions atomic with external Host publication; adapters must
+// use Host-owned idempotency, fencing, and authoritative outcome evidence for
+// that separate side-effect boundary. The in-memory implementation below is
+// only a process-local coordination aid.
 
  // HostArgumentTransactionFencedOperationRegistry atomically persists the
  // recovery owner epoch with a state transition. Implementations must reject
