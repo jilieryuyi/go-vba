@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -149,4 +150,44 @@ func TestWindowsTransactionStoreCloseOnErrorEdgeCases(t *testing.T) {
 			t.Fatalf("error=%v, want original primary error unchanged", got)
 		}
 	})
+}
+
+func TestWindowsTransactionStoreNativeCallError(t *testing.T) {
+	tests := []struct {
+		name         string
+		returnStatus uintptr
+		iosb         *transactionStoreIOStatusBlock
+		wantErr      bool
+		wantSentinel error
+	}{
+		{name: "success", returnStatus: 0},
+		{name: "informational return status", returnStatus: 0x40000001},
+		{name: "return object not found", returnStatus: uintptr(transactionStoreStatusObjectNameNotFound), wantErr: true, wantSentinel: os.ErrNotExist},
+		{name: "completion access denied", returnStatus: 0, iosb: &transactionStoreIOStatusBlock{Status: uintptr(transactionStoreStatusAccessDenied)}, wantErr: true, wantSentinel: os.ErrPermission},
+		{name: "both return and completion failures", returnStatus: uintptr(transactionStoreStatusAccessDenied), iosb: &transactionStoreIOStatusBlock{Status: uintptr(transactionStoreStatusObjectNameNotFound)}, wantErr: true, wantSentinel: os.ErrPermission},
+		{name: "pending return is rejected", returnStatus: uintptr(transactionStoreStatusPending), wantErr: true},
+		{name: "pending completion is rejected", returnStatus: 0, iosb: &transactionStoreIOStatusBlock{Status: uintptr(transactionStoreStatusPending)}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := windowsTransactionStoreNativeCallError("test", "record", tt.returnStatus, tt.iosb)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("error=%v, wantErr=%v", err, tt.wantErr)
+			}
+			if tt.wantSentinel != nil && !errors.Is(err, tt.wantSentinel) {
+				t.Fatalf("error=%v, want sentinel %v", err, tt.wantSentinel)
+			}
+		})
+	}
+}
+
+func TestWindowsTransactionStoreNTStatusErrorRetainsNativeStatus(t *testing.T) {
+	const unknownStatus = uintptr(0xC00000E5)
+	err := windowsTransactionStoreNTStatusError("test", "record", unknownStatus)
+	if err == nil {
+		t.Fatal("unknown failing NTSTATUS returned nil")
+	}
+	if !strings.Contains(err.Error(), "0xc00000e5") {
+		t.Fatalf("error=%q does not retain native NTSTATUS", err)
+	}
 }
