@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -294,5 +295,198 @@ func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *tes
 	}
 	if !committedInstance.disposed {
 		t.Fatal("committed Class was not disposed after Host storage released its final lease")
+	}
+}
+
+
+// classHostTransactionCoordinator is a minimal transactional Host adapter.
+// It keeps staged object references in transaction-local ownership and only
+// transfers them into persistent storage after Commit.
+type classHostTransactionCoordinator struct {
+	storage     *classHostArgumentReference
+	beginCalls  int
+	commitCalls int
+	rollbackCalls int
+	closeCalls  int
+}
+
+func (c *classHostTransactionCoordinator) Identity() string {
+	return "class-host-transaction-coordinator"
+}
+
+func (c *classHostTransactionCoordinator) Begin(_ context.Context, _ string, _ []runtime.HostArgumentTransactionLocation) (runtime.HostArgumentTransaction, error) {
+	c.beginCalls++
+	return &classHostTransaction{coordinator: c, owner: runtime.NewObjectReferenceOwnerToken()}, nil
+}
+
+type classHostTransaction struct {
+	coordinator *classHostTransactionCoordinator
+	owner       *runtime.ObjectReferenceOwnerToken
+	staged      runtime.Variant
+	hasStaged   bool
+	committed   bool
+}
+
+func (tx *classHostTransaction) Read(_ context.Context, _ runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	return tx.coordinator.storage.Read()
+}
+
+func (tx *classHostTransaction) Stage(_ context.Context, _ runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	next, err := runtime.CloneOwnedObjectReferencesFor(value, tx.owner)
+	if err != nil {
+		return err
+	}
+	if tx.hasStaged {
+		if err := runtime.CloseOwnedObjectReferences(tx.staged); err != nil {
+			_ = runtime.CloseOwnedObjectReferences(next)
+			return err
+		}
+	}
+	tx.staged, tx.hasStaged = next, true
+	return nil
+}
+
+func (tx *classHostTransaction) Commit(context.Context) error {
+	if !tx.hasStaged {
+		return errors.New("transaction has no staged Class value")
+	}
+	if err := tx.coordinator.storage.Write(tx.staged); err != nil {
+		return err
+	}
+	tx.committed = true
+	tx.coordinator.commitCalls++
+	return nil
+}
+
+func (tx *classHostTransaction) Rollback(context.Context) error {
+	tx.coordinator.rollbackCalls++
+	if tx.hasStaged {
+		if err := runtime.CloseOwnedObjectReferences(tx.staged); err != nil {
+			return err
+		}
+		tx.staged, tx.hasStaged = runtime.Empty(), false
+	}
+	return nil
+}
+
+func (tx *classHostTransaction) Close() error {
+	tx.coordinator.closeCalls++
+	tx.owner.CloseAdmission()
+	if tx.hasStaged {
+		if err := runtime.CloseOwnedObjectReferences(tx.staged); err != nil {
+			return err
+		}
+		tx.staged, tx.hasStaged = runtime.Empty(), false
+	}
+	if closed, outstanding := tx.owner.Status(); !closed || outstanding != 0 {
+		return fmt.Errorf("transaction owner after Close = closed:%t outstanding:%d", closed, outstanding)
+	}
+	return nil
+}
+
+type classHostTransactionalReference struct {
+	storage    *classHostArgumentReference
+	coordinator *classHostTransactionCoordinator
+	location   runtime.HostArgumentTransactionLocation
+}
+
+func (r *classHostTransactionalReference) Read() (runtime.Variant, error) {
+	return r.storage.Read()
+}
+
+func (r *classHostTransactionalReference) Write(value runtime.Variant) error {
+	return r.storage.Write(value)
+}
+
+func (r *classHostTransactionalReference) ArgumentReferenceIdentity() string {
+	return r.location.Identity
+}
+
+func (r *classHostTransactionalReference) HostArgumentTransactionDescriptor() (runtime.HostArgumentTransactionDescriptor, error) {
+	return runtime.HostArgumentTransactionDescriptor{
+		Coordinator: r.coordinator,
+		CoordinatorID: r.coordinator.Identity(),
+		DomainIdentity: "workbook-transaction-domain",
+		Location: r.location,
+	}, nil
+}
+
+func TestInvokePublicProcedureWithHostTransactionCommitsClassOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"TxClassBefore", "TxClassAfter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	module := &ast.Module{
+		Name: "HostClassTransaction",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Replace",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set item = New TxClassAfter"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register transaction module: %v", err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("New TxClassBefore"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:B2")
+	if err != nil {
+		t.Fatalf("initialize transactional Host storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release initial caller reference: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{storage: storage}
+	reference := &classHostTransactionalReference{
+		storage: storage,
+		coordinator: coordinator,
+		location: runtime.HostArgumentTransactionLocation{Identity: "sheet1:B2", Handle: "opaque:B2"},
+	}
+	_, _, err = ctx.InvokePublicProcedureWithHostArguments(
+		"HostClassTransaction",
+		"Replace",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("invoke transactional Class replacement: %v", err)
+	}
+	object, err := storage.value.Object()
+	if err != nil {
+		t.Fatalf("read committed transactional Host value: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok || instance.className() != "TxClassAfter" {
+		t.Fatalf("committed transactional object = %T (%v), want TxClassAfter", object, ok)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if closed, outstanding := storage.owner.Status(); closed || outstanding != 1 {
+		t.Fatalf("persistent Host owner after transaction = closed:%t outstanding:%d, want false/1", closed, outstanding)
+	}
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Context.Close succeeded while transactionally committed Host storage retained a Class")
+	}
+	if instance.disposed {
+		t.Fatal("transactionally committed Class was disposed after transaction Close")
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release transactionally committed Host Class: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close Context after transaction storage release: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("transactionally committed Class was not disposed after Host storage release")
 	}
 }
