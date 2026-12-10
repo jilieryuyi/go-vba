@@ -6142,3 +6142,14 @@ Date: 2026-12-11
 - Detailed record: `docs/DEVLOG_2026-12-11_RECOVERY_EPOCH_SYNC_FAILURE.md`.
 - Validation remains pending; no Go test/race/vet/Windows pass is claimed.
 - This covers ambiguous local durability errors, not restoration of an older nonzero snapshot. Strong rollback detection still needs an independent monotonic authority or authenticated external checkpoint.
+
+# File-backed recovery lease receipt publication fencing
+
+Date: 2026-12-11
+
+- Added `host_argument_transaction_mutation_batch_recovery_receipt_publication_test.go` (code commit `25cdf64`).
+- Exercises the concrete file-backed lease store: after owner 2 acquires a newer epoch, owner 1's retained token/epoch must be rejected with `ErrHostArgumentTransactionMutationReceiptStaleEpoch`, and its publication callback must not run.
+- Confirms the current owner can publish and that publisher errors propagate exactly once.
+- Detailed record: `docs/DEVLOG_2026-12-11_FILE_LEASE_RECEIPT_PUBLICATION.md`.
+- Validation remains pending; no Go test/race/vet/platform pass is claimed.
+- Host-side mutations still require enforcement at the Host adapter boundary; the file lease store only fences the guarded receipt callback.
