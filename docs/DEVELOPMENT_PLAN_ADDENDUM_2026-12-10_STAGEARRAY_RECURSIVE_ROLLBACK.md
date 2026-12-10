@@ -122,3 +122,16 @@ Actions run `48482502248` for test commit `52c7fa9f4ebb363c3b48eadde2b6ac6213835
 ### CI status — Host-owned nested array reference regression
 
 Actions run `48482856475` for code commit `01b759e157ad638c8d7e52bd2fd1baa8189ff45b` completed with failure in both Go 1.23 jobs. The job payload reports `steps: null`; the dedicated step endpoint returned empty step arrays, so there is no failing command or test output to inspect. Failed jobs were re-run to request fresh diagnostics. No test pass or source-level failure is inferred from this result.
+
+
+## P10-SA-3 — Commit failure and retryable Host-owned nested graph cleanup
+
+- [x] Added `TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes` in `host_argument_stage_array_ownership_test.go`.
+- [x] The Host transaction retains its own nested UDT/object-array graph during `StageArray`, then returns a definitive Commit error.
+- [x] The Host's first Close injects a native Release failure while disposing its persistent staged graph. The adapter must return the cleanup error and remain retryable rather than marking itself closed.
+- [x] A second Close retries the Host-owned release; a third Close is idempotent. The test separately releases the source graph and checks the final Retain/Release balance.
+- [ ] Compile and execute the focused test and broader validation; no usable CI step output is currently available.
+
+### CI status — Commit failure with Host-owned nested cleanup retry
+
+Actions run `48483195210` for code commit `a78aec32b7a314ebe35fa16e127d99a78cd83ac0` completed with failure in both Go 1.23 jobs. The job payload reports `steps: null`; no test command or compiler output is available. The result does not establish a source-level failure or a passing test. Failed jobs were re-run to request fresh diagnostics.
