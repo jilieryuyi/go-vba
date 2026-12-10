@@ -332,3 +332,54 @@ func RecoverStagedHostArgumentTransactionCommitWithLeaseAndReceipt(
 		},
 	)
 }
+
+
+// HostArgumentTransactionStagedPayloadAtomicPublisher is the preferred Host
+// boundary for crash-safe publication. PublishOrLoadStagedPayload must use one
+// Host-side atomic transaction: if no receipt exists, verify token+epoch,
+// apply the payload, and create its receipt together; if a receipt already
+// exists, return that receipt without applying the payload again. The lookup
+// and create-if-absent decision must be serialized by the Host's durable store.
+type HostArgumentTransactionStagedPayloadAtomicPublisher interface {
+	PublishOrLoadStagedPayload(
+		context.Context,
+		HostArgumentTransactionOperationRequest,
+		HostArgumentTransactionPayload,
+		string,
+		uint64,
+	) (HostArgumentTransactionStagedPublicationReceipt, bool, error)
+}
+
+// RecoverStagedHostArgumentTransactionCommitWithAtomicPublisher uses the Host
+// atomic publish-or-load operation instead of a separate lookup and publish.
+// This closes the lookup-to-publish race: competing recovery workers may both
+// arrive, but the Host transaction creates the business effects and durable
+// receipt at most once. created reports whether this call created the receipt;
+// either way the returned receipt must bind the exact staged payload.
+func RecoverStagedHostArgumentTransactionCommitWithAtomicPublisher(
+	ctx context.Context,
+	registry HostArgumentTransactionOperationRegistry,
+	payloadStore HostArgumentTransactionStagingStore,
+	manifestStore HostArgumentTransactionMutationBatchManifestStore,
+	receiptStore HostArgumentTransactionMutationReceiptStore,
+	leases HostArgumentTransactionMutationBatchRecoveryLeaseStore,
+	request HostArgumentTransactionOperationRequest,
+	publisher HostArgumentTransactionStagedPayloadAtomicPublisher,
+) (HostArgumentTransactionResolution, HostArgumentTransactionMutationBatchAudit, error) {
+	if isNilInterface(publisher) {
+		return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{},
+			fmt.Errorf("%w: atomic Host publisher is required", ErrInvalidHostArgumentTransaction)
+	}
+	return RecoverStagedHostArgumentTransactionCommitWithLease(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(publishCtx context.Context, publishRequest HostArgumentTransactionOperationRequest, payload HostArgumentTransactionPayload, token string, epoch uint64) (string, error) {
+			if err := publishCtx.Err(); err != nil { return "", err }
+			receipt, _, err := publisher.PublishOrLoadStagedPayload(publishCtx, publishRequest, payload, token, epoch)
+			if err != nil { return "", fmt.Errorf("govba: atomic Host publish-or-load: %w", err) }
+			if err := ValidateHostArgumentTransactionStagedPublicationReceipt(publishRequest, payload, receipt); err != nil {
+				return "", err
+			}
+			return receipt.ResultToken, nil
+		},
+	)
+}
