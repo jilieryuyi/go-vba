@@ -40,7 +40,8 @@ func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 		"observedDepth": runtime.Long(0),
 		"observedErl": runtime.Long(0),
 		"observedNumber": runtime.Long(0),
-		"afterLeaf": runtime.Long(0),
+		"afterGoSub": runtime.Long(0),
+		"workerTail": runtime.Long(0),
 		"completed": runtime.Long(0),
 	} {
 		if err := ctx.DeclareVariable(name, initial); err != nil {
@@ -54,7 +55,8 @@ func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 		"observedDepth": 2,
 		"observedErl": 100,
 		"observedNumber": 751,
-		"afterLeaf": 2,
+		"afterGoSub": 2,
+		"workerTail": 0,
 		"completed": 3,
 	} {
 		value, err := ctx.Resolve(name)
