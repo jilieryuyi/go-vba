@@ -298,10 +298,10 @@ func (*failingObjectReferenceOwner) RetainObjectReference() (runtime.ObjectRefer
 	return nil, errors.New("injected later Retain failure")
 }
 
-// A Release panic during PendingObjectReferenceCleanup.Retry must not strand
-// the adapter's Close state or discard the cleanup handle. A later Close
-// retries the same handle and only then closes the Host transaction.
-func TestAdapterCloseRetainsPendingCloneCleanupAfterRetryPanic(t *testing.T) {
+// A Release panic while PendingObjectReferenceCleanup.Retry drains a lease is
+// converted to a retryable cleanup error. The adapter must retain the handle
+// and keep Host Close behind the cleanup barrier.
+func TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic(t *testing.T) {
 	lease := &panicOnceObjectReferenceLease{}
 	value := runtime.Array([]runtime.Variant{
 		runtime.ObjectValue(&panicOnceObjectReferenceOwner{lease: lease}),
@@ -324,8 +324,8 @@ func TestAdapterCloseRetainsPendingCloneCleanupAfterRetryPanic(t *testing.T) {
 	adapter.retainPendingCloneCleanup(cloneErr)
 
 	firstCloseErr := adapter.Close()
-	if firstCloseErr == nil || !strings.Contains(firstCloseErr.Error(), "pending clone cleanup Retry panicked") {
-		t.Fatalf("first Close error = %v, want contained pending cleanup panic", firstCloseErr)
+	if firstCloseErr == nil || !strings.Contains(firstCloseErr.Error(), "COM object Release panicked during clone rollback") {
+		t.Fatalf("first Close error = %v, want the Release panic converted to a retryable cleanup error", firstCloseErr)
 	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls after cleanup panic = %d, want 0", tx.closeCalls)
