@@ -174,6 +174,7 @@ func TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary(t *testing.T) {
 	case <-time.After(5*time.Second):
 		t.Fatal("stale worker did not finish")
 	}
+	if err := owner1.Release(); err != nil { t.Fatalf("release invalidated owner1 lease: %v",err) }
 
 	host.mu.Lock()
 	applied, finalState, finalEpoch := host.applied, host.state, host.epoch
