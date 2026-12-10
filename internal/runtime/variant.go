@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 )
 
 // Kind is the runtime subtype tag carried by a Variant value.
@@ -155,6 +156,7 @@ type Variant struct {
 	unsigned     uint64
 	real         float64
 	text         string
+	textUTF16    []uint16 // canonical BSTR code units; preserves isolated surrogates
 	date         time.Time
 	decimal      *big.Rat
 	object       Object
@@ -348,7 +350,32 @@ func Decimal(v *big.Rat) (Variant, error) {
 }
 
 func Date(v time.Time) Variant { return Variant{kind: DateKind, date: v} }
-func String(v string) Variant  { return Variant{kind: StringKind, text: v} }
+func String(v string) Variant  { return Variant{kind: StringKind, text: v, textUTF16: utf16.Encode([]rune(v))} }
+
+// StringFromUTF16 constructs a VBA String from its exact UTF-16 code units.
+// Unlike String, it can preserve isolated surrogate code units produced by
+// slicing a BSTR between the halves of a surrogate pair.
+func StringFromUTF16(units []uint16) Variant {
+	owned := append([]uint16(nil), units...)
+	return Variant{kind: StringKind, text: string(utf16.Decode(owned)), textUTF16: owned}
+}
+
+// TextUTF16 returns an owned copy of the exact UTF-16 payload of a VBA String.
+// It is the lossless accessor for values that may contain isolated surrogates.
+func (v Variant) TextUTF16() ([]uint16, error) {
+	if v.kind != StringKind { return nil, ErrKindMismatch }
+	if v.textUTF16 == nil && v.text != "" {
+		return utf16.Encode([]rune(v.text)), nil
+	}
+	return append([]uint16(nil), v.textUTF16...), nil
+}
+
+// UTF16Len returns the BSTR length in UTF-16 code units.
+func (v Variant) UTF16Len() (int, error) {
+	if v.kind != StringKind { return 0, ErrKindMismatch }
+	if v.textUTF16 == nil && v.text != "" { return len(utf16.Encode([]rune(v.text))), nil }
+	return len(v.textUTF16), nil
+}
 func ObjectValue(v Object) Variant {
 	if v == nil {
 		return Nothing()
@@ -1703,6 +1730,7 @@ func (v Variant) Clone() Variant {
 	out.objectLease = nil
 	out.objectOwned = false
 	out.objectClose = nil
+	if v.textUTF16 != nil { out.textUTF16 = append([]uint16(nil), v.textUTF16...) }
 	if v.decimal != nil {
 		out.decimal = new(big.Rat).Set(v.decimal)
 	}
