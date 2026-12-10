@@ -47,3 +47,10 @@ Test commit: `1a803da3be8c5b6499fbd58acb5c740ee1b639a8`. No workflow run was ret
 Added `TestCleanupDependencyTransferFromConcurrentStaleHandoffsHasSingleWinner`. Sixty-four goroutines concurrently attempt `TransferFrom` using the same expected source owner but distinct destination owners. The test requires exactly one winner, verifies all stale contenders receive `ErrCleanupDependencyOwnerMismatch`, checks the source/destination owner ledger and registry invariants, and confirms a stale follow-up transfer cannot overwrite the winning owner. This exercises the token's compare-and-transfer atomicity at the registry lock boundary.
 
 Test commit: `bee28643ce1ee236ab14954413fe072faeb53183`. GitHub Actions run `48468888738` was queued when recorded; no result is claimed.
+
+
+## Follow-up: transfer versus completion race
+
+Added `TestCleanupDependencyTransferFromRacesWithCompletionAtomically`, running 64 barrier-synchronized races between `TransferFrom` and `Complete` on the same token. Completion must always discharge the obligation; the transfer may either linearize first (and then completion follows it) or lose and report `ErrCleanupDependencyCompleted`. Every round checks the source/destination owner counts, empty pending ledger, empty completed-token owner, event ordering, and `Validate()` invariants. This directly covers the handoff/teardown boundary where a stale queue transfer can race with final resource release.
+
+Test commit: `38ce007070000aa7c863f4430ae2e52ac4006d90`. CI status was not yet queried when this entry was written; no local Go test result is claimed.
