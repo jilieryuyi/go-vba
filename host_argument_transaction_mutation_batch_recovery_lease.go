@@ -87,6 +87,40 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) leasePath(r
 	return filepath.Join(s.root, hex.EncodeToString(key[:]) + ".recovery-lock")
 }
 
+
+// acquireFileHostArgumentTransactionRecoveryGate obtains an operation-scoped
+// cross-process gate using atomic directory creation. It deliberately does
+// not expire or steal an existing gate: a crash leaves a fail-closed gate
+// that requires operator verification and manual removal.
+func acquireFileHostArgumentTransactionRecoveryGate(leasePath string) (func() error, error) {
+	gatePath := leasePath + ".gate"
+	if err := os.Mkdir(gatePath, 0700); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return nil, fmt.Errorf("%w: recovery transition gate is already held: %s", ErrHostArgumentTransactionMutationBatchRecoveryOwned, gatePath)
+		}
+		return nil, fmt.Errorf("govba: create recovery transition gate %s: %w", gatePath, err)
+	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(leasePath)); err != nil {
+		_ = os.Remove(gatePath)
+		_ = syncWALSnapshotDirectory(filepath.Dir(leasePath))
+		return nil, fmt.Errorf("govba: persist recovery transition gate: %w", err)
+	}
+	var once sync.Once
+	var releaseErr error
+	return func() error {
+		once.Do(func() {
+			if err := os.Remove(gatePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+				releaseErr = fmt.Errorf("govba: remove recovery transition gate %s: %w", gatePath, err)
+				return
+			}
+			if err := syncWALSnapshotDirectory(filepath.Dir(leasePath)); err != nil {
+				releaseErr = fmt.Errorf("govba: persist recovery transition gate removal: %w", err)
+			}
+		})
+		return releaseErr
+	}, nil
+}
+
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
 	if s == nil || s.root == "" || ctx == nil {
 		return nil, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction)
@@ -95,6 +129,11 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err := ctx.Err(); err != nil { return nil, err }
 
 	path := s.leasePath(request)
+	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(path)
+	if err != nil { return nil, err }
+	defer func() { _ = releaseGate() }()
+	if err := ctx.Err(); err != nil { return nil, err }
+
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
@@ -129,6 +168,9 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error {
 	if l == nil { return nil }
 	l.once.Do(func() {
+		releaseGate, gateErr := acquireFileHostArgumentTransactionRecoveryGate(l.path)
+		if gateErr != nil { l.releaseErr = gateErr; return }
+		defer func() { l.releaseErr = errors.Join(l.releaseErr, releaseGate()) }()
 		current, err := os.ReadFile(l.path)
 		if errors.Is(err, os.ErrNotExist) {
 			l.releaseErr = syncWALSnapshotDirectory(filepath.Dir(l.path))
@@ -160,6 +202,9 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	}
 	if err := request.Validate(); err != nil { return err }
 	path := store.leasePath(request)
+	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(path)
+	if err != nil { return err }
+	defer func() { _ = releaseGate() }()
 	data, err := os.ReadFile(path)
 	if err != nil { return err }
 	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
