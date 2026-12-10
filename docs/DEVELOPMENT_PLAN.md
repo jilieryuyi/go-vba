@@ -8066,3 +8066,8 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Persist the accepted owner token/epoch and idempotency outcome in the same transaction as the Host mutation.
 - [ ] Add process-crash and separate-process integration tests against the concrete persistent Host implementation.
 - [ ] Run focused Go tests, full suite, race detector, vet, and Windows Automation on an initialized runner.
+
+
+- [x] Reject nil/canceled contexts before entering the atomic Host mutation store.
+- [x] Validate the coordinator-forwarded lease token against the active lease store in the integration test model.
+- [ ] Obtain actionable Go 1.23 and Windows Automation CI logs; runs `48564981840`, `48565236562`, `48565843957`, and `48565886553` failed before job steps and log blobs are unavailable. A retry of `48565236562` reproduced the infrastructure failure; retry of `48565886553` has been requested.
