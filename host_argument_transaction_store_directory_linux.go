@@ -180,3 +180,8 @@ func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 	defer dir.Close()
 	return dir.Sync()
 }
+
+// Non-Windows platforms use their own staging-temp recovery policy.
+func recoverHostArgumentTransactionStagingTemps(root string, expected os.FileInfo) error {
+	return nil
+}
