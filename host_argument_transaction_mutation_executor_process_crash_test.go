@@ -29,7 +29,7 @@ func (a *processBackedMutationAdapter) ObserveMutation(_ context.Context, _ Host
 
 func (a *processBackedMutationAdapter) ApplyMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) error {
 	a.applyCalls++
-	return os.WriteFile(a.hostPath, mutation.ExpectedAfter.Value, 0600)
+	return errors.New("unexpected ApplyMutation: recovery must recognize the committed Host state")
 }
 
 func TestApplyingReceiptProcessCrashAfterHostCommitRecoversWithoutReplay(t *testing.T) {
