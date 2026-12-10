@@ -16,7 +16,8 @@ The release closure now uses a small mutex-protected in-progress state:
 
 ## Regression
 
-`TestHostArgumentLeaseReleaseRejectsConcurrentAndReentrantAttempt` blocks the first Host release callback, attempts both concurrent and callback-reentrant release, verifies neither starts a second adapter release, then allows the first release to finish and verifies subsequent cleanup is idempotent.
+- `TestHostArgumentLeaseReleaseRejectsConcurrentAndReentrantAttempt` blocks the first Host release callback, attempts both concurrent and callback-reentrant release, verifies neither starts a second adapter release, then allows the first release to finish and verifies subsequent cleanup is idempotent.
+- `TestHostArgumentLeaseConcurrentReleasePreservesFailedObligationForRetry` injects a transient failure into the in-flight release, verifies an overlapping cleanup attempt cannot consume the obligation, and confirms a later retry succeeds exactly once.
 
 ## Validation
 
