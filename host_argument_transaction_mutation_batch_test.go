@@ -14,6 +14,7 @@ type batchMutationTestAdapter struct {
 	failOnce map[uint64]bool
 	leaseEpochs []uint64
 	acceptedEpochs map[string]uint64
+	acceptedTokens map[string]string
 }
 
 func (a *batchMutationTestAdapter) ObserveMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
@@ -45,6 +46,23 @@ func (a *batchMutationTestAdapter) ApplyMutationWithFencingEpoch(ctx context.Con
 	if a.acceptedEpochs == nil { a.acceptedEpochs = make(map[string]uint64) }
 	if epoch < a.acceptedEpochs[key] { return ErrHostArgumentTransactionMutationStaleFencingEpoch }
 	if epoch > a.acceptedEpochs[key] { a.acceptedEpochs[key] = epoch }
+	a.leaseEpochs = append(a.leaseEpochs, epoch)
+	return a.ApplyMutation(ctx, request, mutation)
+}
+
+func (a *batchMutationTestAdapter) ApplyMutationWithLease(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, token string, epoch uint64) error {
+	if token == "" || epoch == 0 { return ErrInvalidHostArgumentTransaction }
+	key := request.DomainIdentity + "\x00" + string(request.OperationID)
+	if a.acceptedEpochs == nil { a.acceptedEpochs = make(map[string]uint64) }
+	if a.acceptedTokens == nil { a.acceptedTokens = make(map[string]string) }
+	if epoch < a.acceptedEpochs[key] { return ErrHostArgumentTransactionMutationStaleFencingEpoch }
+	if epoch == a.acceptedEpochs[key] && a.acceptedTokens[key] != "" && a.acceptedTokens[key] != token {
+		return ErrHostArgumentTransactionMutationStaleFencingEpoch
+	}
+	if epoch > a.acceptedEpochs[key] {
+		a.acceptedEpochs[key] = epoch
+		a.acceptedTokens[key] = token
+	}
 	a.leaseEpochs = append(a.leaseEpochs, epoch)
 	return a.ApplyMutation(ctx, request, mutation)
 }
