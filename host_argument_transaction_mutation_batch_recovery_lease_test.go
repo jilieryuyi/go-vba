@@ -7,7 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"testing"\n\t"sync"
+	"testing"
+	"sync"
 )
 
 func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
