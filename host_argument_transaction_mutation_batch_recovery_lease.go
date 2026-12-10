@@ -115,6 +115,7 @@ type hostArgumentTransactionMutationBatchRecoveryGate struct {
 
 func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context, path string) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
 	if ctx == nil { return nil, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
+	if err := ctx.Err(); err != nil { return nil, err }
 	registry := &hostArgumentTransactionMutationBatchRecoveryGateRegistry
 	registry.Lock()
 	entry := registry.entries[path]
