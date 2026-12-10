@@ -257,6 +257,83 @@ func (l *hostArgumentTransactionStagingWriterLease) release() error {
 // crash-left marker only after the caller verifies no writer can still access
 // the directory. PID liveness is deliberately not inferred.
 
+// rejectDuplicateJSONKeys validates JSON object structure without losing
+// duplicate-key information (encoding/json's struct decoder otherwise uses
+// the last occurrence of a repeated key).
+func rejectDuplicateHostArgumentTransactionJSONKeys(data []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	var consume func(json.Token) error
+	consume = func(token json.Token) error {
+		switch delimiter, ok := token.(json.Delim); {
+		case ok && delimiter == '{':
+			seen := make(map[string]struct{})
+			for decoder.More() {
+				keyToken, err := decoder.Token()
+				if err != nil {
+					return err
+				}
+				key, ok := keyToken.(string)
+				if !ok {
+					return fmt.Errorf("object key is not a string")
+				}
+				if _, exists := seen[key]; exists {
+					return fmt.Errorf("duplicate object key %q", key)
+				}
+				seen[key] = struct{}{}
+				value, err := decoder.Token()
+				if err != nil {
+					return err
+				}
+				if err := consume(value); err != nil {
+					return err
+				}
+			}
+			end, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if end != json.Delim('}') {
+				return fmt.Errorf("unterminated JSON object")
+			}
+		case ok && delimiter == '[':
+			for decoder.More() {
+				value, err := decoder.Token()
+				if err != nil {
+					return err
+				}
+				if err := consume(value); err != nil {
+					return err
+				}
+			}
+			end, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if end != json.Delim(']') {
+				return fmt.Errorf("unterminated JSON array")
+			}
+		case ok:
+			return fmt.Errorf("unexpected JSON delimiter %q", delimiter)
+		}
+		return nil
+	}
+
+	first, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	if err := consume(first); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("multiple JSON values")
+		}
+		return err
+	}
+	return nil
+}
+
 func isValidHostArgumentTransactionStagingWriterToken(token string) bool {
 	if len(token) != 32 {
 		return false
@@ -304,6 +381,9 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 	// for whichever directory later occupies the same pathname.
 	if err := verifyHostArgumentTransactionStagingRootIdentity(absolute, rootInfo); err != nil {
 		return fmt.Errorf("govba: verify root before stale marker inspection: %w", err)
+	}
+	if err := rejectDuplicateHostArgumentTransactionJSONKeys(data); err != nil {
+		return fmt.Errorf("govba: validate staging writer marker JSON keys; refusing stale cleanup: %w", err)
 	}
 	var marker hostArgumentTransactionStagingWriterMarker
 	decoder := json.NewDecoder(bytes.NewReader(data))
