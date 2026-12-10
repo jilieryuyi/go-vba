@@ -450,3 +450,76 @@ func TestRecoverStagedCommitWithLeaseRejectsInconsistentHostLookup(t *testing.T)
 		t.Fatalf("resolution=%+v err=%v publish calls=%d", resolution, err, publishCalls)
 	}
 }
+
+
+func TestStagedPublicationReceiptBindsExactPayloadAndOperation(t *testing.T) {
+	ctx, request, _, payloadStore, manifestStore, _, _, _ := prepareFencedStagedCommitRecovery(t, "staged-publication-receipt-binding")
+	payload, _, err := LoadHostArgumentTransactionPayloadWithManifest(ctx, payloadStore, manifestStore, request)
+	if err != nil { t.Fatal(err) }
+	receipt, err := NewHostArgumentTransactionStagedPublicationReceipt(request, payload, "durable-result")
+	if err != nil { t.Fatal(err) }
+	if err := ValidateHostArgumentTransactionStagedPublicationReceipt(request, payload, receipt); err != nil {
+		t.Fatalf("valid receipt rejected: %v", err)
+	}
+	wrongPayload := payload
+	wrongPayload.Mutations = append([]HostArgumentTransactionMutation(nil), payload.Mutations...)
+	wrongPayload.Mutations[0].Member += "-tampered"
+	if err := ValidateHostArgumentTransactionStagedPublicationReceipt(request, wrongPayload, receipt); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("tampered payload accepted: %v", err)
+	}
+	wrongRequest := request
+	wrongRequest.OperationID = HostArgumentTransactionOperationID(string(request.OperationID) + "-other")
+	if err := ValidateHostArgumentTransactionStagedPublicationReceipt(wrongRequest, payload, receipt); err == nil {
+		t.Fatal("receipt accepted for a different operation")
+	}
+}
+
+func TestRecoverStagedCommitWithLeaseAndReceiptSkipsDuplicatePublication(t *testing.T) {
+	ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, _ := prepareFencedStagedCommitRecovery(t, "staged-commit-typed-receipt")
+	payload, _, err := LoadHostArgumentTransactionPayloadWithManifest(ctx, payloadStore, manifestStore, request)
+	if err != nil { t.Fatal(err) }
+	receipt, err := NewHostArgumentTransactionStagedPublicationReceipt(request, payload, "typed-durable-result")
+	if err != nil { t.Fatal(err) }
+	lookupCalls, publishCalls := 0, 0
+	resolution, audit, err := RecoverStagedHostArgumentTransactionCommitWithLeaseAndReceipt(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(context.Context, HostArgumentTransactionOperationRequest) (HostArgumentTransactionStagedPublicationReceipt, bool, error) {
+			lookupCalls++
+			return receipt, true, nil
+		},
+		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload, string, uint64) (string, error) {
+			publishCalls++
+			return "duplicate", nil
+		},
+	)
+	if err != nil { t.Fatal(err) }
+	if lookupCalls != 1 || publishCalls != 0 { t.Fatalf("lookup=%d publish=%d", lookupCalls, publishCalls) }
+	if resolution.State != HostArgumentTransactionResolutionCommitted || resolution.ResultToken != "typed-durable-result" ||
+		audit.Status != HostArgumentTransactionMutationBatchAuditConsistent {
+		t.Fatalf("resolution=%+v audit=%+v", resolution, audit)
+	}
+}
+
+func TestRecoverStagedCommitWithLeaseAndReceiptRejectsTamperedReceipt(t *testing.T) {
+	ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, _ := prepareFencedStagedCommitRecovery(t, "staged-commit-typed-receipt-tampered")
+	payload, _, err := LoadHostArgumentTransactionPayloadWithManifest(ctx, payloadStore, manifestStore, request)
+	if err != nil { t.Fatal(err) }
+	receipt, err := NewHostArgumentTransactionStagedPublicationReceipt(request, payload, "typed-durable-result")
+	if err != nil { t.Fatal(err) }
+	receipt.PayloadSHA256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	publishCalls := 0
+	resolution, _, err := RecoverStagedHostArgumentTransactionCommitWithLeaseAndReceipt(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(context.Context, HostArgumentTransactionOperationRequest) (HostArgumentTransactionStagedPublicationReceipt, bool, error) {
+			return receipt, true, nil
+		},
+		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload, string, uint64) (string, error) {
+			publishCalls++
+			return "should-not-publish", nil
+		},
+	)
+	if !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) || publishCalls != 0 ||
+		resolution.State != HostArgumentTransactionResolutionUnknown {
+		t.Fatalf("resolution=%+v err=%v publish calls=%d", resolution, err, publishCalls)
+	}
+}
