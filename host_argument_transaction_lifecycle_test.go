@@ -329,3 +329,84 @@ func TestPublicHostTransactionCloseWaitsForActiveMutatingOperations(t *testing.T
 		})
 	}
 }
+
+
+// A Host Close error leaves the adapter terminal to new operations but
+// retryable: a later Close may invoke the underlying callback again.
+func TestPublicHostTransactionCloseRetriesHostCloseError(t *testing.T) {
+	sentinel := errors.New("transient Host Close failure")
+	calls := 0
+	fixture := &transactionLifecycleFixture{
+		close: func() error {
+			calls++
+			if calls == 1 { return sentinel }
+			return nil
+		},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+
+	firstErr := adapter.Close()
+	if !errors.Is(firstErr, sentinel) {
+		t.Fatalf("first Close error = %v, want sentinel", firstErr)
+	}
+	if adapter.closed {
+		t.Fatal("adapter marked closed after Host Close returned an error")
+	}
+	if err := adapter.beginOperation("test operation"); err == nil {
+		t.Fatal("operation admitted after Close had been requested")
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close retry: %v", err)
+	}
+	if !adapter.closed {
+		t.Fatal("adapter not marked closed after successful retry")
+	}
+	if calls != 2 {
+		t.Fatalf("Host Close calls = %d, want 2", calls)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("third idempotent Close: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("Host Close calls after idempotent Close = %d, want 2", calls)
+	}
+}
+
+// A failed Close attempt must release closeInProgress so a later caller can
+// retry, while concurrent callers during the callback still cannot enter it.
+func TestPublicHostTransactionCloseFailureReleasesInProgressState(t *testing.T) {
+	sentinel := errors.New("Host Close failed")
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	calls := 0
+	fixture := &transactionLifecycleFixture{
+		close: func() error {
+			calls++
+			if calls == 1 {
+				close(entered)
+				<-release
+				return sentinel
+			}
+			return nil
+		},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+	firstResult := make(chan error, 1)
+	go func() { firstResult <- adapter.Close() }()
+	<-entered
+
+	secondErr := adapter.Close()
+	if secondErr == nil || !strings.Contains(secondErr.Error(), "Close is already in progress") {
+		t.Fatalf("concurrent Close error = %v, want already-in-progress", secondErr)
+	}
+	close(release)
+	if err := <-firstResult; !errors.Is(err, sentinel) {
+		t.Fatalf("first Close error = %v, want sentinel", err)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("retry after failure: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("Host Close callback calls = %d, want 2", calls)
+	}
+}
