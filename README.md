@@ -426,6 +426,8 @@ Every implementation task should have an ID from the development plan. A change 
 | [Reentrant Host ByRef recovery handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-09_REENTRANT_BYREF_RECOVERY_ENQUEUE.md) | Current implementation and next validation steps |
 
 
+- [StageArray recursive rollback and transaction integration plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-10_STAGEARRAY_RECURSIVE_ROLLBACK.md) | Partial nested Retain/rollback failure, panic/reentrancy, and ReadArray-to-Commit/Rollback acceptance criteria
+
 ## Active ownership workstream
 
 - [Cross-project Class object ownership handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-10_CROSS_PROJECT_CLASS_OWNERSHIP.md) | Separate Context-internal ownership from externally retained Class references; define Context.Close policy before changing disposal semantics.
