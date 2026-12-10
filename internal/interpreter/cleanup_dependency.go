@@ -302,7 +302,18 @@ func (t *CleanupDependencyToken) Complete() bool {
  }
 
  // CanComplete reports whether all resources that must be cleaned first are complete.
- func (t *CleanupDependencyToken) CanComplete() bool {
+ // IsCompleted reports whether this obligation has already been discharged.
+// It is useful to discard stale queue entries after another owner completes
+// the shared token; it does not authorize a caller to run cleanup itself.
+func (t *CleanupDependencyToken) IsCompleted() bool {
+	if t == nil || t.registry == nil { return false }
+	r := t.registry
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return t.completed || r.pending[t.id] != t
+}
+
+func (t *CleanupDependencyToken) CanComplete() bool {
 	if t == nil || t.registry == nil { return false }
 	r := t.registry
 	r.mu.Lock()
