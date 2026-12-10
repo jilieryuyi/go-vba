@@ -746,3 +746,62 @@ func TestEnvironmentConcurrentCloseDoesNotDuplicateReleaseOrCompleteEarly(t *tes
 		t.Fatalf("Release calls after idempotent Close = %d, want exactly 1", got)
 	}
 }
+
+
+func TestEvaluationContextConcurrentEnvironmentCloseKeepsSingleCleanupToken(t *testing.T) {
+	environment := NewEnvironment()
+	object := &blockingEnvironmentReleaseObject{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	if err := environment.Declare("blocking", runtime.ObjectValue(object), false); err != nil {
+		t.Fatalf("Declare blocking object: %v", err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	firstResult := make(chan error, 1)
+	go func() {
+		firstResult <- ctx.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment)
+	}()
+	<-object.entered
+
+	// A retry owner may concurrently observe the same Environment while the
+	// first owner is still inside Host Release. It must not create another
+	// dependency token or detach the original token prematurely.
+	secondResult := make(chan error, 1)
+	go func() {
+		secondResult <- ctx.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironmentRetry)
+	}()
+	if err := <-secondResult; !errors.Is(err, ErrEnvironmentClosing) {
+		t.Fatalf("concurrent retry-owner close = %v, want ErrEnvironmentClosing", err)
+	}
+	if ctx.cleanupDependencies.Pending() != 1 {
+		t.Fatalf("pending cleanup tokens during in-flight Release = %d, want exactly 1", ctx.cleanupDependencies.Pending())
+	}
+	if environment.contextCleanupToken == nil {
+		t.Fatal("in-flight Environment lost its context cleanup token")
+	}
+	if environment.closeComplete.Load() {
+		t.Fatal("Environment completed while its first Host Release remained blocked")
+	}
+
+	close(object.release)
+	if err := <-firstResult; err != nil {
+		t.Fatalf("first tracked Environment close: %v", err)
+	}
+	if got := object.calls.Load(); got != 1 {
+		t.Fatalf("Host Release calls = %d, want exactly 1", got)
+	}
+	if !environment.closeComplete.Load() {
+		t.Fatal("Environment did not publish completion")
+	}
+	if environment.contextCleanupToken != nil || environment.contextCleanupRegistry != nil {
+		t.Fatal("completed Environment retained its context cleanup token")
+	}
+	if got := ctx.cleanupDependencies.Pending(); got != 0 {
+		t.Fatalf("pending cleanup tokens after successful close = %d, want 0", got)
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup dependency registry invariant: %v", err)
+	}
+}
