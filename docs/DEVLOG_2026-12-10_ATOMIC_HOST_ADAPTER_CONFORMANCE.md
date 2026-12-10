@@ -19,6 +19,8 @@ The fixture uses a mutex and in-memory maps. It is deliberately not presented as
 
 - Replaying the same stable key returns success without repeating the modeled effect.
 - Reusing a key for different mutation content is rejected.
+- A state already at ExpectedAfter is reconciled without repeating the effect.
+- A third/unexpected state fails closed without publishing a success receipt.
 - A lower fencing epoch is rejected after a newer owner has committed.
 - Twenty-four concurrent retries of one key produce exactly one modeled effect and one receipt.
 
