@@ -162,7 +162,7 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	temp, err := os.CreateTemp(s.root, ".govba-stage-*.tmp")
 	if err != nil { return fmt.Errorf("govba: create staging temp file: %w", err) }
 	tempName := temp.Name()
-	defer os.Remove(tempName)
+	defer removeHostArgumentTransactionStagingTempAtRoot(s.root, filepath.Base(tempName), s.rootInfo)
 	defer temp.Close()
 	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterTempCreate)
 	if err := ctx.Err(); err != nil { return err }
@@ -182,7 +182,7 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 
 	// Link is an atomic no-replace publication: concurrent processes cannot
 	// overwrite a different payload for the same operation.
-	if err := os.Link(tempName, path); err != nil {
+	if err := publishHostArgumentTransactionStagingFileAtRoot(s.root, filepath.Base(tempName), filepath.Base(path), s.rootInfo); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			existing, readErr := readHostArgumentTransactionStagingFileAtRoot(s.root, filepath.Base(path), s.rootInfo)
 			if readErr != nil { return fmt.Errorf("govba: read concurrently-created staging payload: %w", readErr) }
@@ -191,14 +191,6 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 		return fmt.Errorf("govba: publish staging payload: %w", err)
 	}
 	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterPublish)
-	if runtime.GOOS != "windows" {
-		dir, openErr := os.Open(s.root)
-		if openErr != nil { return fmt.Errorf("govba: open staging directory for sync: %w", openErr) }
-		syncErr := dir.Sync()
-		closeErr := dir.Close()
-		if syncErr != nil { return fmt.Errorf("govba: sync staging directory: %w", syncErr) }
-		if closeErr != nil { return fmt.Errorf("govba: close staging directory: %w", closeErr) }
-	}
 	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterDirectorySync)
 	return nil
 }
