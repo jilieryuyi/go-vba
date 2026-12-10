@@ -1130,3 +1130,31 @@ func TestRecoveryEpochReaderBoundsCounterFileSize(t *testing.T) {
 		t.Fatal("oversized counter was indistinguishable from a valid epoch")
 	}
 }
+
+
+func TestRecoveryEpochReaderRejectsSymlink(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	link := filepath.Join(root, "counter")
+	if err := os.WriteFile(target, make([]byte, 8), 0600); err != nil { t.Fatal(err) }
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlink creation unavailable on this platform: %v", err)
+	}
+	if _, err := readRecoveryEpochFile(link); err == nil {
+		t.Fatal("recovery epoch reader followed a symbolic link")
+	}
+}
+
+func TestRecoveryEpochReaderRejectsTruncatedCounter(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "truncated.recovery-epoch")
+	if err := os.WriteFile(path, make([]byte, 7), 0600); err != nil { t.Fatal(err) }
+	data, err := readRecoveryEpochFile(path)
+	if err != nil { t.Fatal(err) }
+	if len(data) == 8 {
+		t.Fatal("truncated counter was accepted as a complete epoch")
+	}
+	if len(data) != 7 {
+		t.Fatalf("reader returned %d bytes; want 7", len(data))
+	}
+}
