@@ -1,3 +1,10 @@
+## 2026-12-10 — ByRef storage ownership and array lifecycle regression coverage
+
+- Added `TestByRefBorrowerAssignmentUsesStorageOwnersContext`: a borrower Environment in Context B aliases a variable cell owned by Context A; assignment through the alias must retain the foreign Class object under A's storage-owner token, not B's borrower token. Closing borrower first and storage Environment second must clear the source Class foreign pin.
+- Added `TestEnvironmentArrayReDimPreserveAndEraseKeepForeignOwnerPinsBalanced`: stores a Class object in an Environment-owned array, takes owned snapshots, performs ReDim Preserve and dynamic Erase, writes results back through Environment.Assign, and verifies the Environment-owned foreign pin remains exactly one through Preserve and drops to zero after Erase.
+- Test commit: `c51c58c`. No Actions run was returned for this commit during inspection. The prior run for commit `c80f917` was in progress at the time of inspection; no local Go test or race test has been run. Do not claim validation success.
+- Audit conclusion: BindReference aliases the target storage cell rather than cloning it; `assignValue` ultimately uses the target cell's `ownerEnvironment`, which is the intended owner for ByRef writes. ReDim/Erase construct independent temporary Variant trees; their persistent Environment writeback is owner-aware through `replaceOwnedValue`.
+- Remaining work: inspect lvalue array-element proxy writes and Host ByRef staging paths for owner handoff; test multi-hop ByRef forwarding with an object-valued array element and failed Release retries.
 ## 2026-12-10 — assignment replacement and stored interface projection tests
 
 - Added `TestEnvironmentAssignmentReplacementUpdatesForeignOwnerPins`: Assign from Nothing to a foreign Class object acquires one pin; replacing it with Nothing releases that pin before Environment.Close.
