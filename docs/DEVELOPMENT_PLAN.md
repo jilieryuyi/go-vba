@@ -7948,3 +7948,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify an Enumerator.Close panic is converted into a retryable cleanup failure.
 - [x] Verify the next Context.Close retries the retained Enumerator cleanup exactly once.
 - [ ] Validate focused/full tests, race detector, vet, and Windows Automation when actionable runner logs are available.
+
+
+## 2026-12-10 — Mixed Host/native ownership inside Variant arrays
+- [x] Add a nested-container regression where ordinary Host objects and native `ObjectReferenceOwner` values coexist in one Variant array.
+- [x] Verify partial native Retain failure rolls back acquired leases in reverse order and never calls `Close` on an ordinary Host object.
+- [x] Verify a failed native Release remains retryable without replaying successful releases.
+- [ ] Run the focused runtime test, full Go 1.23 suite, race detector, vet, and Windows Automation with actionable CI logs.
+- [ ] Extend the same mixed-ownership assertions through public Host `ReadArray`/`StageArray` conversion and callback-failure cleanup.
