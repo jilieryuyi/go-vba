@@ -6008,3 +6008,7 @@ Date: 2026-12-10
 - Next: implement the store contract in the concrete Office Host integration with durable atomic commit, then exercise crash-after-Host-commit-before-receipt-save and separate-process takeover.
 
 - Updated task checklist after atomic Host adapter work: 2,409 completed / 3,828 total = 62.93%. This measures Markdown checklist items only, not VBA or Office compatibility.
+
+
+- Follow-up hardening: atomic adapter rejects nil/canceled context before store invocation; coordinator integration test validates the forwarded token with the active lease store. Invalid/canceled calls are checked not to enter the Host transaction model.
+- CI remains blocked: runs `48564981840`, `48565236562`, `48565843957`, `48565886553` show both Go and Windows jobs failed with no steps; log fetch returns BlobNotFound. Run `48565236562` retry reproduced the issue; retry of `48565886553` was requested. No compilation/test pass is claimed.
