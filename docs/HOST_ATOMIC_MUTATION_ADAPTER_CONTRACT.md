@@ -65,7 +65,15 @@ CREATE TABLE host_mutation_receipt (
 
 The uniqueness constraint is essential. An application-level SELECT followed by an INSERT without a unique constraint/transactional lock is racy.
 
-## 4. Error and retry semantics
+## 4. Lease acquisition fencing barrier
+
+The atomic Host adapter also exposes `AdvanceFencingEpoch(ctx, request, epoch)`. The lease-backed GoVBA coordinator invokes this after validating the active lease and advancing its own operation registry, before it inspects receipts or attempts a commit decision.
+
+This call must atomically and durably advance the Host's operation-scoped epoch high-water mark, be idempotent for the current epoch, and reject a lower epoch. It must serialize against `ApplyMutationWithIdempotencyKeyAndFencingEpoch` using the same Host-side fence record/lock/transactional primitive.
+
+This barrier is necessary even when no business mutation is needed: a successor may find all receipts already Applied and otherwise return without contacting the Host. Without the barrier, the Host may never learn the successor epoch and could still accept a delayed request from the former owner.
+
+## 5. Error and retry semantics
 
 - Stale epoch: reject without changing target state.
 - Same key + same digest: return the committed outcome; never repeat the effect.
@@ -77,7 +85,7 @@ The uniqueness constraint is essential. An application-level SELECT followed by 
 
 If the adapter returns a durable opaque result token to a higher layer, it must be the token stored with the idempotency receipt, not a newly generated token on replay.
 
-## 5. Office/COM and non-transactional Hosts
+## 6. Office/COM and non-transactional Hosts
 
 Do not claim this database algorithm applies automatically to Office/COM. If a Host API cannot atomically commit both the mutation and a durable idempotency receipt, exactly-once external effects cannot be guaranteed by this interface alone.
 
@@ -88,13 +96,13 @@ For such Hosts, choose and document one of:
 
 A process-local mutex, GoVBA receipt file, lease, or fencing check performed before a COM call does not fence delayed external calls after ownership changes.
 
-## 6. Adapter conformance checklist
+## 7. Adapter conformance checklist
 
 A concrete adapter is ready for integration only after tests prove:
 
 - duplicate same-key requests return the same durable result and produce one effect;
 - same-key/different-content requests are rejected;
-- a delayed lower epoch cannot mutate after a higher epoch has been accepted;
+- a delayed lower epoch cannot mutate after a higher epoch has been accepted, including after a successor acquires a lease but performs no business mutation;
 - target compare, effect, and Host receipt commit atomically;
 - a crash before commit leaves neither partial mutation nor success receipt;
 - a crash after commit allows replay to recover the stored result without a second effect;
