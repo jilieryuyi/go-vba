@@ -69,7 +69,7 @@ func (s *durableAtomicMutationTestStore) persistLocked() error {
 	if err := tmp.Sync(); err != nil { _ = tmp.Close(); return err }
 	if s.persistFailAt == "after-file-sync" { _ = tmp.Close(); return errors.New("injected failure after temp file sync") }
 	if err := tmp.Close(); err != nil { return err }
-	if s.persistFailAt == "before-rename" { return errors.New("injected failure before rename") }
+	if s.persistFailAt == "before-rename" { _ = tmp.Close(); return errors.New("injected failure before rename") }
 	if err := os.Rename(name, s.path); err != nil { return err }
 	if s.persistFailAt == "after-rename" { return errors.New("injected failure after rename before directory sync") }
 	if runtime.GOOS == "windows" { return nil }
