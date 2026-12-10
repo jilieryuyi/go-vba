@@ -21313,3 +21313,11 @@ Windows no longer uses pathname-based CreateTemp/os.Link/os.Remove for the produ
 Detailed record: docs/DEVLOG_2026-12-11_WINDOWS_HANDLE_RELATIVE_PUBLICATION.md.
 
 Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and logs_url:null. This is non-diagnostic; no Windows compile/test pass is claimed.
+
+
+## Windows directory-open cleanup error injection — 2026-12-11
+
+- Kept the production close path unchanged while adding a narrow closeFile callback seam to closeWindowsTransactionStoreFileOnErrorWith; the platform helper delegates to os.File.Close.
+- Added deterministic coverage proving the callback receives the original handle and errors.Is can identify both the primary metadata error and the independent close failure. This avoids relying on an already-closed OS handle to infer a close error.
+- Scope: this validates error aggregation and callback routing, not a real Windows kernel close failure during directory validation.
+- Validation: not run locally; latest GitHub Actions jobs still expose no steps or logs. No test, formatting, cross-compilation, or Windows execution pass is claimed.
