@@ -657,15 +657,20 @@ func compareUTF16Units(left, right []uint16) int {
 }
 
 // foldUTF16Units applies Unicode simple case mapping while preserving lone surrogates.
+func canonicalFoldRune(r rune) rune {
+	minimum := r
+	for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) { if next < minimum { minimum = next } }
+	return minimum
+}
 func foldUTF16Units(units []uint16, upper bool) []uint16 {
 	result := make([]uint16, 0, len(units))
 	for i := 0; i < len(units); {
 		if units[i] >= 0xD800 && units[i] <= 0xDBFF && i+1 < len(units) && units[i+1] >= 0xDC00 && units[i+1] <= 0xDFFF {
-			r := utf16.DecodeRune(rune(units[i]), rune(units[i+1])); if upper { r = unicode.ToUpper(r) } else { r = unicode.ToLower(r) }
+			r := utf16.DecodeRune(rune(units[i]), rune(units[i+1])); if upper { r = unicode.ToUpper(r) } else { r = canonicalFoldRune(r) }
 			result = append(result, utf16.Encode([]rune{r})...); i += 2; continue
 		}
 		unit := units[i]
-		if unit < 0xD800 || unit > 0xDFFF { r := rune(unit); if upper { r = unicode.ToUpper(r) } else { r = unicode.ToLower(r) }; result = append(result, uint16(r)) } else { result = append(result, unit) }
+		if unit < 0xD800 || unit > 0xDFFF { r := rune(unit); if upper { r = unicode.ToUpper(r) } else { r = canonicalFoldRune(r) }; result = append(result, uint16(r)) } else { result = append(result, unit) }
 		i++
 	}
 	return result
@@ -1022,12 +1027,8 @@ func utf16UnitsContains(value, needle []uint16, fold bool) bool {
 }
 
 func utf16UnitsMatch(left, right []uint16, fold bool) bool {
-	if len(left) != len(right) { return false }
-	if !fold {
-		for i := range left { if left[i] != right[i] { return false } }
-		return true
-	}
-	return strings.EqualFold(string(utf16.Decode(left)), string(utf16.Decode(right)))
+	if fold { left, right = foldUTF16Units(left, false), foldUTF16Units(right, false) }
+	return compareUTF16Units(left, right) == 0
 }
 
 func findFoldedSubstring(value, needle string, start int) (int, int, bool) {
