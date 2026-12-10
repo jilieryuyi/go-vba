@@ -6491,3 +6491,15 @@ Date: 2026-12-11
 - Detail: docs/DEVLOG_2026-12-11_TRANSACTION_STORAGE_DIRECTORY_IDENTITY.md.
 - CI run 48618146563 failed before actionable steps: both jobs expose steps:null, log downloads unavailable, and no artifacts. No code test pass is claimed.
 - Limitation: os.SameFile checks persistent replacement but does not close a hostile concurrent pathname swap between validation and use. Keep parent directories trusted. Next strengthen the stores with retained directory handles and directory-relative operations, then obtain actionable Linux/Windows validation.
+
+
+## Directory-relative reads — 2026-12-11
+
+- Added shared verified directory-handle helpers. Linux uses O_DIRECTORY|O_NOFOLLOW and openat with O_NOFOLLOW|O_NONBLOCK, then rejects non-regular child entries.
+- Receipt Journal, Commit Evidence, and Manifest reads now use this helper; Receipt Journal version enumeration uses ReadDir on the opened directory handle.
+- Constructors canonicalize roots with EvalSymlinks before recording directory identity.
+- Linux tests cover ordinary reads, symlink rejection, FIFO rejection without blocking, replaced root rejection, and directory enumeration.
+- Detail: docs/DEVLOG_2026-12-11_DIRECTORY_RELATIVE_TRANSACTION_READS.md.
+- Important limitation: non-Linux final file reads remain pathname-based; all three stores still use pathname-based Save temp creation, hard-link publication, cleanup, and directory sync. This is a read-side improvement, not complete TOCTOU closure.
+- Latest CI run 48619429148 / #22023 failed with steps:null for both jobs and no actionable logs. No test pass is claimed.
+- Next: implement Linux directory-relative temp creation/linkat/unlinkat and handle-based fsync, then develop and test Windows handle-relative equivalents. Obtain actionable CI logs before marking platform validation complete.
