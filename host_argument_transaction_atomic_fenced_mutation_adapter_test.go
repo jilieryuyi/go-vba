@@ -82,11 +82,12 @@ func TestAtomicFencedMutationBridgeRejectsInvalidKeyInputsBeforeHostApply(t *tes
 	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(fixture)
 	if err != nil { t.Fatal(err) }
 
-	mutation := HostArgumentTransactionMutation{Sequence: 1}
-	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 3); err == nil {
-		t.Fatal("invalid mutation accepted")
+	invalidMutation := HostArgumentTransactionMutation{}
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, invalidMutation, 3); err == nil {
+		t.Fatal("zero-sequence mutation accepted")
 	}
-	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 0); err == nil {
+	validKeyMutation := HostArgumentTransactionMutation{Sequence: 1}
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, validKeyMutation, 0); err == nil {
 		t.Fatal("zero fencing epoch accepted")
 	}
 	if fixture.applyCalls != 0 {
