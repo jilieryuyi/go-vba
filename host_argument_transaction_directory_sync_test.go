@@ -35,6 +35,9 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	receiptCapabilities := receipts.DurabilityCapabilities()
+	if receipts.DirectorySyncSupported() != walSnapshotDirectorySyncSupported() {
+		t.Fatalf("receipt and WAL directory-sync capability differ: receipt=%t WAL=%t", receipts.DirectorySyncSupported(), walSnapshotDirectorySyncSupported())
+	}
 	assertDirectorySyncModeMatchesCapability(t, receipts.DirectorySyncSupported(), receiptCapabilities.DirectorySyncMode)
 	if receiptCapabilities.DirectoryEntrySync != (receiptCapabilities.DirectorySyncMode == HostArgumentTransactionDirectorySyncSupported) {
 		t.Fatalf("receipt directory sync bool and mode disagree: %+v", receiptCapabilities)
@@ -45,6 +48,9 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaseCapabilities := leases.DurabilityCapabilities()
+	if leases.DirectorySyncSupported() != walSnapshotDirectorySyncSupported() {
+		t.Fatalf("lease and WAL directory-sync capability differ: lease=%t WAL=%t", leases.DirectorySyncSupported(), walSnapshotDirectorySyncSupported())
+	}
 	assertDirectorySyncModeMatchesCapability(t, leases.DirectorySyncSupported(), leaseCapabilities.DirectorySyncMode)
 	if leaseCapabilities.DirectoryEntrySync != (leaseCapabilities.DirectorySyncMode == HostArgumentTransactionDirectorySyncSupported) {
 		t.Fatalf("lease directory sync bool and mode disagree: %+v", leaseCapabilities)
@@ -55,6 +61,9 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifestCapabilities := manifests.DurabilityCapabilities()
+	if manifestCapabilities.DirectoryEntrySync != walSnapshotDirectorySyncSupported() {
+		t.Fatalf("manifest and WAL directory-sync capability differ: manifest=%t WAL=%t", manifestCapabilities.DirectoryEntrySync, walSnapshotDirectorySyncSupported())
+	}
 	assertDirectorySyncModeMatchesCapability(t, hostArgumentTransactionReceiptDirectorySyncSupported(), manifestCapabilities.DirectorySyncMode)
 	if manifestCapabilities.DirectoryEntrySync != (manifestCapabilities.DirectorySyncMode == HostArgumentTransactionDirectorySyncSupported) {
 		t.Fatalf("manifest directory sync bool and mode disagree: %+v", manifestCapabilities)
@@ -65,6 +74,9 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	evidenceCapabilities := evidence.DurabilityCapabilities()
+	if evidenceCapabilities.DirectoryEntrySync != walSnapshotDirectorySyncSupported() {
+		t.Fatalf("evidence and WAL directory-sync capability differ: evidence=%t WAL=%t", evidenceCapabilities.DirectoryEntrySync, walSnapshotDirectorySyncSupported())
+	}
 	assertDirectorySyncModeMatchesCapability(t, hostArgumentTransactionReceiptDirectorySyncSupported(), evidenceCapabilities.DirectorySyncMode)
 	if evidenceCapabilities.DirectoryEntrySync != (evidenceCapabilities.DirectorySyncMode == HostArgumentTransactionDirectorySyncSupported) {
 		t.Fatalf("commit evidence directory sync bool and mode disagree: %+v", evidenceCapabilities)
