@@ -102,22 +102,22 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 		return nil, fmt.Errorf("govba: create staging writer marker: %w", err)
 	}
 	if err := writeAll(file, data); err != nil {
-		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, file, fmt.Errorf("govba: write staging writer marker: %w", err))
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, rootInfo, data, file, fmt.Errorf("govba: write staging writer marker: %w", err))
 	}
 	if err := file.Sync(); err != nil {
-		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, file, fmt.Errorf("govba: sync staging writer marker: %w", err))
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, rootInfo, data, file, fmt.Errorf("govba: sync staging writer marker: %w", err))
 	}
 	if err := file.Close(); err != nil {
-		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, nil, fmt.Errorf("govba: close staging writer marker: %w", err))
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, rootInfo, data, nil, fmt.Errorf("govba: close staging writer marker: %w", err))
 	}
 	if err := syncWALSnapshotDirectory(root); err != nil {
-		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, nil, fmt.Errorf("govba: persist staging writer marker: %w", err))
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, rootInfo, data, nil, fmt.Errorf("govba: persist staging writer marker: %w", err))
 	}
 	if current, statErr := os.Stat(root); statErr != nil || !current.IsDir() || !os.SameFile(rootInfo, current) {
 		if statErr == nil {
 			statErr = fmt.Errorf("staging directory identity changed during lease acquisition")
 		}
-		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, nil, fmt.Errorf("govba: verify staging writer root after marker publication: %w", statErr))
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, rootInfo, data, nil, fmt.Errorf("govba: verify staging writer root after marker publication: %w", statErr))
 	}
 	lease := &hostArgumentTransactionStagingWriterLease{root: root, path: path, data: data, rootInfo: rootInfo}
 	hostArgumentTransactionStagingWriterLeases.byRoot[root] = &hostArgumentTransactionStagingWriterLeaseEntry{lease: lease, refs: 1}
@@ -125,11 +125,14 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 }
 
 
-func abortHostArgumentTransactionStagingWriterMarker(path, root string, expected []byte, file *os.File, cause error) error {
+func abortHostArgumentTransactionStagingWriterMarker(path, root string, rootInfo os.FileInfo, expected []byte, file *os.File, cause error) error {
 	if file != nil {
 		if err := file.Close(); err != nil {
 			cause = errors.Join(cause, fmt.Errorf("govba: close failed staging writer marker: %w", err))
 		}
+	}
+	if err := verifyHostArgumentTransactionStagingRootIdentity(root, rootInfo); err != nil {
+		return errors.Join(cause, fmt.Errorf("govba: verify staging root before failed marker cleanup: %w", err))
 	}
 	current, readErr := os.ReadFile(path)
 	switch {
@@ -142,6 +145,9 @@ func abortHostArgumentTransactionStagingWriterMarker(path, root string, expected
 		// Never delete a marker that no longer belongs to this acquisition.
 		return errors.Join(cause, fmt.Errorf("govba: staging writer marker changed during failed acquisition; refusing cleanup of %s", path))
 	default:
+		if err := verifyHostArgumentTransactionStagingRootIdentity(root, rootInfo); err != nil {
+			return errors.Join(cause, fmt.Errorf("govba: verify staging root before failed marker removal: %w", err))
+		}
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			cause = errors.Join(cause, fmt.Errorf("govba: remove failed staging writer marker: %w", err))
 		}
@@ -165,14 +171,7 @@ func verifyHostArgumentTransactionStagingRootIdentity(root string, expected os.F
 }
 
 func verifyHostArgumentTransactionStagingWriterRoot(l *hostArgumentTransactionStagingWriterLease) error {
-	current, err := os.Stat(l.root)
-	if err != nil {
-		return fmt.Errorf("govba: inspect staging writer root before marker mutation: %w", err)
-	}
-	if !current.IsDir() || l.rootInfo == nil || !os.SameFile(l.rootInfo, current) {
-		return fmt.Errorf("govba: staging writer root directory changed; refusing marker mutation at %s", l.root)
-	}
-	return nil
+	return verifyHostArgumentTransactionStagingRootIdentity(l.root, l.rootInfo)
 }
 
 func removeHostArgumentTransactionStagingWriterMarkerLocked(l *hostArgumentTransactionStagingWriterLease) error {
