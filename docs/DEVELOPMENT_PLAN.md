@@ -8197,3 +8197,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Add side-effect coverage for indexed/default-property receivers and nested receiver chains.
 - [ ] Verify exact VBA runtime error mapping for Null/Nothing/scalar receivers using a reference host.
 - [ ] Run focused/full/race/vet and obtain actionable CI logs.
+
+
+## 2026-12-11 — Indexed and nested With receivers
+
+- [x] Cover a With receiver selected from an object array element.
+- [x] Cover a With receiver reached through a nested object member chain.
+- [ ] Add indexed/default-property receiver side-effect ordering tests.
+- [ ] Verify object reference retain/release behavior across nested With scopes.
+- [ ] Validate VBA host error mapping and run focused/full/race/vet suites.
