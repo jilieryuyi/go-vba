@@ -22,8 +22,20 @@ func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
 	if err := first.Release(); err != nil { t.Fatal(err) }
 	second, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatalf("acquire after release: %v", err) }
-	if firstEpoch, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || firstEpoch.FencingEpoch() != 1 { t.Fatalf("first fencing epoch provider=%v epoch=%d; want 1", ok, firstEpoch.FencingEpoch()) }
-	if secondEpoch, ok := second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || secondEpoch.FencingEpoch() != 2 { t.Fatalf("second fencing epoch provider=%v epoch=%d; want 2", ok, secondEpoch.FencingEpoch()) }
+	firstEpoch, firstEpochOK := first.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+	if !firstEpochOK {
+		t.Fatal("first lease does not expose its fencing epoch")
+	}
+	if got := firstEpoch.FencingEpoch(); got != 1 {
+		t.Fatalf("first fencing epoch=%d; want 1", got)
+	}
+	secondEpoch, secondEpochOK := second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+	if !secondEpochOK {
+		t.Fatal("second lease does not expose its fencing epoch")
+	}
+	if got := secondEpoch.FencingEpoch(); got != 2 {
+		t.Fatalf("second fencing epoch=%d; want 2", got)
+	}
 	if err := second.Release(); err != nil { t.Fatal(err) }
 }
 
