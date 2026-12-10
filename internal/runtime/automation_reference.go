@@ -368,7 +368,7 @@ func cloneAutomationValue(value AutomationValue) AutomationValue {
 	case AutomationBSTR:
 		out.Value = payload.Clone()
 	case []uint16:
-		out.Value = append([]uint16(nil), payload...)
+		out.Value = cloneUTF16Units(payload)
 	case []AutomationValue:
 		cloned := make([]AutomationValue, len(payload))
 		for i := range payload {
