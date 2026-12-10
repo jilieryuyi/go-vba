@@ -4,14 +4,13 @@ package govba
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"crypto/sha256"
-	"path/filepath"
 	"syscall"
 )
 
