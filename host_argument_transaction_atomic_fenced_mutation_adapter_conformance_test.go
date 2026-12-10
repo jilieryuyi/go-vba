@@ -210,3 +210,35 @@ func TestAtomicFencedHostLedgerConcurrentReplayHasOneEffect(t *testing.T) {
 	if ledger.effects != 1 { t.Fatalf("concurrent effects=%d, want exactly one", ledger.effects) }
 	if len(ledger.receipts) != 1 { t.Fatalf("concurrent receipts=%d, want one", len(ledger.receipts)) }
 }
+
+
+func TestAtomicFencedHostLedgerRecognizesAlreadyAppliedStateWithoutEffect(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-already-after")
+	mutation := atomicLedgerMutation(t, 5, "sheet2!C3", "before", "after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, mutation, *mutation.ExpectedAfter)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil { t.Fatal(err) }
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 6); err != nil {
+		t.Fatal(err)
+	}
+	if ledger.effects != 0 { t.Fatalf("effects=%d, want zero for already-applied state", ledger.effects) }
+	if len(ledger.receipts) != 1 { t.Fatalf("receipts=%d, want one reconciliation receipt", len(ledger.receipts)) }
+}
+
+func TestAtomicFencedHostLedgerFailsClosedOnThirdState(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-third-state")
+	mutation := atomicLedgerMutation(t, 6, "sheet2!D4", "before", "after")
+	thirdState, err := NewHostArgumentTransactionStateCondition(true, []byte("unexpected"))
+	if err != nil { t.Fatal(err) }
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, mutation, thirdState)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil { t.Fatal(err) }
+	err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 7)
+	if !errors.Is(err, ErrHostArgumentTransactionMutationReceiptConflict) {
+		t.Fatalf("third-state error=%v, want receipt conflict", err)
+	}
+	if ledger.effects != 0 { t.Fatalf("effects=%d, want zero on third-state conflict", ledger.effects) }
+	if len(ledger.receipts) != 0 { t.Fatalf("receipts=%d, want no success receipt", len(ledger.receipts)) }
+}
