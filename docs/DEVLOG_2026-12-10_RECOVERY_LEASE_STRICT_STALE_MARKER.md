@@ -1,0 +1,21 @@
+# Recovery lease stale-marker validation regression
+
+Date: 2026-12-10
+
+## Change
+
+The administrative stale-lease cleanup path now fails closed on malformed markers. It uses a strict JSON decoder, rejects unknown fields and trailing values/bytes, and validates the supported marker version, exact domain/operation/fingerprint identity, non-empty owner token, and the version-2 fencing epoch.
+
+The previous implementation only validated the record when JSON unmarshalling succeeded. A truncated or otherwise malformed marker could therefore fall through to removal when the caller supplied a non-empty verification string. The verification string is now an additional operational precondition, not a substitute for marker validation.
+
+## Regression coverage
+
+- Truncated JSON is retained.
+- Unknown fields and trailing JSON/data are rejected.
+- Foreign operation identity, unsupported versions, missing owner tokens, and zero version-2 epochs are rejected.
+- Rejected markers remain byte-for-byte unchanged.
+- A structurally valid marker can still be removed after explicit out-of-band stale-owner verification.
+
+## Remaining limitation
+
+This change does not close the read-then-remove time-of-check/time-of-use race. Another process could replace the marker after it is read and validated but before it is removed. Do not describe the filesystem lease cleanup as race-free across processes. Closing that race requires a shared cross-process serialization primitive for Acquire and administrative cleanup, or a transactional lease store. The file-backed lease store also remains unsuitable as a general multi-host lock service without filesystem semantics that provide the required guarantees.
