@@ -6089,3 +6089,5 @@ Date: 2026-12-10
 - This is a test-fixture transaction contract regression, not a production Host store or cross-process lock.
 - Prior workflow `48569351382` failed both jobs; log downloads returned `BlobNotFound`. Continue to inspect CI on the new commit; do not claim tests passed.
 - Next: diagnose runner/job configuration or retrieve actionable CI output, then extend fault injection to temp-write/file-sync/rename/directory-sync boundaries with explicit old/new snapshot expectations.
+
+- CI result for Host rollback test commit `99b226a`: workflow `48569650346` completed with both Go 1.23 (`149233853706`) and Windows native Automation (`149233853911`) failed. Step summaries were empty and log downloads unavailable. Cause remains unknown; repository CI is red/unexplained. See `docs/DEVLOG_2026-12-10_HOST_COMMIT_ROLLBACK.md`.
