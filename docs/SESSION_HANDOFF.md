@@ -1,3 +1,16 @@
+## Windows handle-based Recovery Gate opener
+
+Date: 2026-12-11
+
+- Replaced the Windows portable pathname opener with `host_argument_transaction_mutation_batch_recovery_gate_open_windows.go`.
+- The native opener uses `CreateFileW` with `FILE_FLAG_OPEN_REPARSE_POINT`, then inspects the opened handle with `GetFileInformationByHandle` and `GetFileType`. It rejects reparse points, directories, and non-disk handles.
+- Crucially, its share mode permits read/write sharing but deliberately omits `FILE_SHARE_DELETE`. While a gate handle is open, Windows therefore refuses rename/delete replacement of that gate entry. This closes the pathname-unlink/recreate lock-splitting window for the opened gate file, subject to the trusted-parent-directory boundary.
+- The portable opener build tag now excludes Windows.
+- Added `TestWindowsRecoveryGateHandlePreventsRenameUntilClose`, in addition to the existing LockFileEx and reparse-point tests.
+- Commits: `9f90aa277660b31dd1db8bf5d934e47610c84ffe`, `c4fbbf3ef35c1bfa76ce7160df047348f1bad1a1`, `49d16ea8ce25b4dd26b23dc3a8fcf4d2f88cf7d7`, `c7e0e1fa1453d22b793e24446238589bc77464b8`.
+- Validation: latest workflow run `48613863453` is queued at handoff time. Previous immediate runs still report failure with no job steps, logs, or artifacts exposed by the GitHub API wrapper; no test pass is claimed.
+- Remaining boundary: this protects the gate file entry from rename/delete while its handle is open. It does not make an attacker-controlled parent directory safe; the lease store root and its ancestors must remain protected from untrusted replacement.
+
 ## Windows Recovery Gate regression coverage
 
 Date: 2026-12-11
