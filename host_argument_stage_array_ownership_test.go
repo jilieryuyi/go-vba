@@ -711,3 +711,49 @@ func TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray(t *testing.T)
 	if err := runtime.CloseOwnedObjectReferences(metadata.ElementDefault.inner); err != nil { t.Fatalf("close source metadata default: %v", err) }
 	if owner.releases != 4 { t.Fatalf("final native releases = %d, want 4", owner.releases) }
 }
+
+type reentrantStageCleanupOwner struct {
+	adapter *publicHostArgumentTransactionAdapter
+	pending runtime.Variant
+	registered bool
+}
+
+type reentrantStageCleanupLease struct {
+	owner *reentrantStageCleanupOwner
+	closed bool
+}
+
+func (owner *reentrantStageCleanupOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &reentrantStageCleanupLease{owner: owner}, nil
+}
+
+func (lease *reentrantStageCleanupLease) Close() error {
+	if lease.closed { return nil }
+	lease.closed = true
+	if !lease.owner.registered {
+		lease.owner.registered = true
+		lease.owner.adapter.retainPendingStageCleanup(lease.owner.pending)
+	}
+	return nil
+}
+
+func TestPublicHostTransactionAdapterCloseDefersReentrantCleanupUntilNextPass(t *testing.T) {
+	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	owner := &reentrantStageCleanupOwner{adapter: adapter, pending: runtime.ObjectValue(&retryScalarStageNativeOwner{})}
+	firstSnapshot := runtime.ObjectValue(owner)
+	adapter.retainPendingStageCleanup(firstSnapshot)
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup registered during Close") { t.Fatalf("first Close error = %v, want reentrant cleanup barrier error", firstErr) }
+	if tx.closeCalls != 0 { t.Fatalf("Host Close calls after first cleanup pass = %d, want 0", tx.closeCalls) }
+	adapter.mu.Lock()
+	pending := len(adapter.pendingStageCleanup)
+	adapter.mu.Unlock()
+	if pending != 1 { t.Fatalf("pending stage cleanup after reentrant registration = %d, want 1", pending) }
+
+	if err := adapter.Close(); err != nil { t.Fatalf("second Close: %v", err) }
+	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after second cleanup pass = %d, want 1", tx.closeCalls) }
+	if err := adapter.Close(); err != nil { t.Fatalf("idempotent third Close: %v", err) }
+	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls) }
+}
