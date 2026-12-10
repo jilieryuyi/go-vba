@@ -5300,3 +5300,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Public `HostArgumentTransaction` documentation now states the invariant. Commits: `02623fb` (adapter enforcement), `efdf031` (public contract), `3b2cea5` and `2234cb7` (adapter regression test and assertion correction).
 - No test pass is claimed until Go 1.23 validation produces actionable runner output.
 - Next: run the public bridge tests and full Go suite; then examine staging failures and adapter cleanup ownership, especially array values/metadata and nested object references.
+
+## 2026-12-10 — Validate transactional Host array value/metadata pairs
+
+- Closed a public adapter boundary gap: `ReadArray` previously validated metadata syntax but did not verify that the returned Variant was an array with matching allocation bounds and element declaration. It now calls `ArrayArgumentMetadata.ValidateValue` before returning the snapshot.
+- `StageArray` now validates both metadata and the supplied array value before claiming the location's staging shape or invoking the underlying Host callback. Invalid caller input therefore neither reaches the adapter nor reserves the location's scalar/array staging shape.
+- Added `TestPublicHostTransactionAdapterRejectsArraySnapshotMetadataMismatch` and `TestPublicHostTransactionAdapterRejectsArrayStageMetadataMismatch`. The latter also verifies a rejected invalid array does not prevent a subsequent valid scalar stage.
+- Public contract documentation now describes validation at both boundaries. Commits: `1c2d8f0` (implementation), `86b0e1a` (tests), `b27d4eb` (contract docs).
+- Tests have not yet been observed passing; CI runs continue to terminate without runner step output.
+- Next: extend pair validation to nested Object/UDT element declarations and verify validation itself does not leak or retain object references; then add adapter tests for malformed array payloads and cleanup after failed staging.
