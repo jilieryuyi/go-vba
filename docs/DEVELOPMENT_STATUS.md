@@ -1,3 +1,12 @@
+## 2026-12-10 — Preserve dependent Stage payload on dependency-link failure
+
+- Added `TestHostAdapterRetainsDependentStagePayloadWhenDependencyLinkFails`.
+- The test supplies a stale, already-completed prerequisite token to dependent Stage cleanup registration, forcing `AddCleanupDependency` to reject the edge.
+- It verifies the dependent Stage payload and its newly registered token remain represented, the adapter records the link failure, and Close fails closed without invoking the underlying Host Close callback.
+- Test commit: `f33ba69`.
+- This confirms the safety contract for the dependency-link failure path: retain the owned resource payload and prevent Host Close rather than silently dropping cleanup work. Follow-up work should make registration outcomes explicit to callers without weakening this fail-closed behavior.
+- Validation: no local Go execution is available through the repository connector; recent Actions runs have not exposed retrievable step logs. No passing test result is claimed.
+
 ## 2026-12-10 — Reentrant Stage cleanup registration across queues
 
 - Added `TestHostAdapterCloseDefersStageCleanupRegisteredByReleaseCallback` for both ordinary Stage snapshots and dependent Stage snapshots.
