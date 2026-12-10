@@ -191,3 +191,46 @@ func TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary(t *testing.T) {
 		t.Fatalf("durable receipt=%+v; successor Conflict must remain authoritative", persisted)
 	}
 }
+
+func TestFencedMutationAppliesOnceForCurrentHostOwner(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "atomic-host-fence-current-owner")
+	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
+	if err != nil { t.Fatal(err) }
+	receipts, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	owner, err := leases.Acquire(ctx, request)
+	if err != nil { t.Fatal(err) }
+	defer func(){ if err:=owner.Release(); err!=nil { t.Errorf("release owner: %v",err) } }()
+	token := owner.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := owner.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	fence := HostArgumentTransactionMutationFence{OwnershipToken:token, FencingEpoch:epoch}
+
+	mutation := newBatchMutation(1, "before", "after")
+	host := &atomicFenceTestHost{state:*mutation.ExpectedBefore}
+	host.activate(token, epoch, *mutation.ExpectedBefore)
+	guard := hostArgumentTransactionEpochGuardedReceiptStore{
+		store:receipts, highWater:leases, leaseValidator:leases, token:token, epoch:epoch,
+	}
+	got, err := ReconcileHostArgumentTransactionMutationWithFence(ctx, guard, request, mutation, host, fence)
+	if err != nil { t.Fatalf("reconcile current owner: %v",err) }
+	if got.State != HostArgumentTransactionMutationReceiptApplied || got.RecoveryFencingEpoch != epoch {
+		t.Fatalf("receipt=%+v; want Applied at epoch %d",got,epoch)
+	}
+	host.mu.Lock()
+	applied, state := host.applied, host.state
+	host.mu.Unlock()
+	if applied != 1 { t.Fatalf("Host apply count=%d; want exactly one",applied) }
+	if state != *mutation.ExpectedAfter { t.Fatalf("Host state=%+v; want ExpectedAfter",state) }
+
+	// A repeated reconciliation observes ExpectedAfter and must not issue a
+	// second Host write, even though the same owner and receipt are still live.
+	again, err := ReconcileHostArgumentTransactionMutationWithFence(ctx, guard, request, mutation, host, fence)
+	if err != nil { t.Fatalf("idempotent reconcile: %v",err) }
+	if again.State != HostArgumentTransactionMutationReceiptApplied { t.Fatalf("retry receipt=%+v; want Applied",again) }
+	host.mu.Lock()
+	applied = host.applied
+	host.mu.Unlock()
+	if applied != 1 { t.Fatalf("Host apply count after retry=%d; want exactly one",applied) }
+}
