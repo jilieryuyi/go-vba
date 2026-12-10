@@ -6961,3 +6961,13 @@ Date: 2026-12-11
 - No test pass is claimed; run CI and inspect logs when the Actions API exposes them.
 
 - CI for test commit 08123e27c41c30e54ded6fafdec33f696d68a7c1: workflow run 48658561984 completed with both Go 1.23 and Windows Native Automation jobs failing. The jobs endpoint again returned steps=null and logs_url=null, so failure causes remain unknown; do not attribute them to the new test without logs.
+
+## With receiver cleanup failure under Resume Next — 2026-12-11
+
+- Added `TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries` in `internal/interpreter/with_statement_test.go`.
+- The test injects one Host Release failure for a class Property Get receiver while `On Error Resume Next` is active. It verifies the With body mutation, continuation to the next statement, one retained pending Variant cleanup obligation, balanced execution/With stacks, and successful cleanup retry during `EvaluationContext.Close`.
+- Test commit: `7b9135d0a6067304da375e61a5f7b5bab9b678da`.
+- Devlog: `docs/DEVLOG_2026-12-11_WITH_RESUME_NEXT_CLEANUP_FAILURE.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WITH_RESUME_NEXT_CLEANUP_FAILURE.md`.
+- Validation is pending. No local formatting, compilation, test, race, vet, or CI pass is claimed.
+- Next: inspect the workflow result, then cover a cleanup failure while a Resume continuation is being transferred so the continuation's borrowed With stack remains backed by a tracked receiver owner.
