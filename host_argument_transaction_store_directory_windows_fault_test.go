@@ -52,12 +52,12 @@ func TestWindowsTransactionStorePublicationStageFailuresAreObservable(t *testing
 					}
 					return file.Sync()
 				},
-				link: func(*os.File, *os.File, string) error {
+				link: func(file, dir *os.File, target string) error {
 					linkCalls++
 					if tt.failStage == "link" {
 						return injected
 					}
-					return nil
+					return os.Link(file.Name(), filepath.Join(dir.Name(), target))
 				},
 				unlink: func(*os.File) error {
 					unlinkCalls++
@@ -86,6 +86,15 @@ func TestWindowsTransactionStorePublicationStageFailuresAreObservable(t *testing
 			}
 			if _, statErr := os.Stat(path); !errors.Is(statErr, os.ErrNotExist) {
 				t.Fatalf("staging path stat error=%v, want staging entry removed by cleanup", statErr)
+			}
+			targetPath := filepath.Join(dir.Name(), "record")
+			if tt.wantLinked {
+				got, readErr := os.ReadFile(targetPath)
+				if readErr != nil || string(got) != "payload" {
+					t.Fatalf("published target=%q err=%v, want durable payload despite reported cleanup error", got, readErr)
+				}
+			} else if _, statErr := os.Stat(targetPath); !errors.Is(statErr, os.ErrNotExist) {
+				t.Fatalf("unexpected target after %s failure: %v", tt.failStage, statErr)
 			}
 		})
 	}
