@@ -8056,3 +8056,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Exercise 24 concurrent retries and assert one modeled effect/receipt.
 - [ ] Replace the in-memory model with adapter-specific database/Office integration tests that exercise the real Host transaction boundary and crash durability.
 - [ ] Run gofmt, focused/full tests, race, vet, and Windows Automation validation on a Go 1.23 runner.
+
+
+## 2026-12-10 — Host atomic adapter implementation contract
+
+- [x] Specify the separation between GoVBA recovery receipts and authoritative Host idempotency receipts.
+- [x] Document the database transaction algorithm: epoch high-water, unique idempotency key, mutation digest, expected-state compare, mutation, and receipt in one commit.
+- [x] Define ambiguous cancellation/commit retry semantics and fail-closed third-state behavior.
+- [x] Document why GoVBA journals, leases, and preflight fencing cannot make arbitrary Office/COM effects atomic.
+- [ ] Implement and run conformance tests against a concrete transactional database or Office Host adapter, including crash-before/after-commit and multi-process races.
