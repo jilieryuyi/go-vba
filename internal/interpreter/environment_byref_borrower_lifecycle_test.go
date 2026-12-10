@@ -311,3 +311,45 @@ func TestConcurrentByRefBindingsCannotCreateEnvironmentDependencyCycle(t *testin
 		}
 	}
 }
+
+func TestMultiHopByRefBorrowersKeepOriginalStorageOwnerAlive(t *testing.T) {
+	owner := NewEnvironment()
+	if err := owner.Declare("value", runtime.String("stable"), false); err != nil {
+		t.Fatalf("declare owner cell: %v", err)
+	}
+	original, err := owner.findVariable("value")
+	if err != nil { t.Fatal(err) }
+
+	firstBorrower := NewEnvironment()
+	if err := firstBorrower.BindReference("firstAlias", original); err != nil { t.Fatal(err) }
+	firstAlias, err := firstBorrower.findVariable("firstAlias")
+	if err != nil { t.Fatal(err) }
+
+	secondBorrower := NewEnvironment()
+	if err := secondBorrower.BindReference("secondAlias", firstAlias); err != nil { t.Fatal(err) }
+	if got := len(owner.borrowers); got != 2 {
+		t.Fatalf("original owner borrower count = %d, want 2 direct dependencies", got)
+	}
+	if got := len(firstBorrower.borrowers); got != 0 {
+		t.Fatalf("intermediate borrower unexpectedly owns downstream alias: %d", got)
+	}
+
+	if err := firstBorrower.Close(); err != nil {
+		t.Fatalf("close intermediate borrower while downstream aliases original cell: %v", err)
+	}
+	if err := owner.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("close original owner while second borrower remains = %v, want ErrEnvironmentCleanupPending", err)
+	}
+	got, err := secondBorrower.Get("secondAlias")
+	if err != nil { t.Fatalf("read second-hop alias after intermediate close: %v", err) }
+	if text, _ := got.Text(); text != "stable" {
+		t.Fatalf("second-hop value = %q, want stable", text)
+	}
+
+	if err := secondBorrower.Close(); err != nil {
+		t.Fatalf("close second borrower: %v", err)
+	}
+	if err := owner.Close(); err != nil {
+		t.Fatalf("close original owner after final borrower: %v", err)
+	}
+}
