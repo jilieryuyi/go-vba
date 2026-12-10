@@ -114,7 +114,7 @@ func TestHostArgumentTransactionRegistryRecordRejectsUnknownCommitDecisionWithAb
 	if _, err := MarshalHostArgumentTransactionRegistryRecord(record); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
 		t.Fatalf("marshal error = %v, want corrupt record", err)
 	}
-	if _, err := UnmarshalHostArgumentTransactionRegistryRecord([]byte(`{"Version":1,"DomainIdentity":"workbook-1","Resolution":{"State":"unknown","OperationID":"unknown-conflicting-evidence","Fingerprint":"`+registryTestFingerprint+`","CommitDecisionRecorded":true,"AbortEvidenceAuthority":"host-wal","AbortEvidenceReference":"abort-record-19"}}`)); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
+	if _, err := UnmarshalHostArgumentTransactionRegistryRecord([]byte(`{"Version":1,"DomainIdentity":"workbook-1","Resolution":{"State":"unknown","OperationID":"`+string(id)+`","Fingerprint":"`+registryTestFingerprint+`","CommitDecisionRecorded":true,"AbortEvidenceAuthority":"host-wal","AbortEvidenceReference":"abort-record-19"}}`)); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
 		t.Fatalf("unmarshal error = %v, want corrupt record", err)
 	}
 }
