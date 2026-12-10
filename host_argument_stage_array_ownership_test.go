@@ -168,3 +168,101 @@ func metadataToRuntimeForStageTest(metadata HostArrayArgumentMetadata) runtime.A
 		Bounds:         []runtime.ArrayBound{{Lower: 0, Upper: 0}},
 	}
 }
+
+type nestedUDTArrayStageTransaction struct {
+	*bridgeTestTransaction
+	owner *retryScalarStageNativeOwner
+	retainsDuringCallback int
+	arrayObject any
+	defaultObject any
+}
+
+func nestedUDTObject(value runtime.Variant) (any, error) {
+	outer, err := value.Field("Nested")
+	if err != nil { return nil, err }
+	inner, err := outer.Field("Inner")
+	if err != nil { return nil, err }
+	ref, err := inner.Field("Reference")
+	if err != nil { return nil, err }
+	return ref.Object()
+}
+
+func (tx *nestedUDTArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
+	tx.retainsDuringCallback = tx.owner.retains
+	element, err := value.inner.ArrayAt([]int64{0})
+	if err != nil { return err }
+	tx.arrayObject, err = nestedUDTObject(element)
+	if err != nil { return err }
+	tx.defaultObject, err = nestedUDTObject(metadata.ElementDefault.inner)
+	return err
+}
+
+func makeNestedOwnedUDT(owner *retryScalarStageNativeOwner) runtime.Variant {
+	innerDefault := runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+		"Reference": runtime.Nothing(),
+	})
+	outerDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": innerDefault,
+	})
+	innerValue := runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+		"Reference": runtime.Nothing(),
+	})
+	if err := innerValue.SetField("Reference", runtime.ObjectValue(owner)); err != nil {
+		panic(err)
+	}
+	outerValue := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": innerDefault,
+	})
+	if err := outerValue.SetField("Nested", innerValue); err != nil {
+		panic(err)
+	}
+	_ = outerDefault
+	return outerValue
+}
+
+func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *testing.T) {
+	owner := &retryScalarStageNativeOwner{}
+	arrayDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+			"Reference": runtime.Nothing(),
+		}),
+	})
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, arrayDefault)
+	if err != nil { t.Fatal(err) }
+	element := makeNestedOwnedUDT(owner)
+	if err := source.SetArrayAt([]int64{0}, element); err != nil { t.Fatalf("set nested UDT element: %v", err) }
+	metadataDefault := makeNestedOwnedUDT(owner)
+	metadata := HostArrayArgumentMetadata{
+		ElementDefault: Value{inner: metadataDefault},
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	tx := &nestedUDTArrayStageTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		owner: owner,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+
+	if err := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
+		Identity: "sheet1!A1", Handle: &struct{}{},
+	}, source, metadataToRuntimeForStageTest(metadata)); err != nil {
+		t.Fatalf("StageArray nested UDT: %v", err)
+	}
+	if tx.retainsDuringCallback != 4 {
+		t.Fatalf("native retains during callback = %d, want source array/default plus callback array/default leases (4)", tx.retainsDuringCallback)
+	}
+	if tx.arrayObject != owner || tx.defaultObject != owner {
+		t.Fatal("nested UDT clone did not preserve the original native object identity")
+	}
+	if owner.releases != 2 {
+		t.Fatalf("native releases after StageArray = %d, want two callback-scoped nested leases", owner.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close source array: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil {
+		t.Fatalf("close metadata UDT default: %v", err)
+	}
+	if owner.releases != 4 {
+		t.Fatalf("final native releases = %d, want 4", owner.releases)
+	}
+}
