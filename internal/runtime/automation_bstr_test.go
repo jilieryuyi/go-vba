@@ -76,3 +76,27 @@ func TestVariantAutomationBSTRRoundTrip(t *testing.T) {
 		t.Fatalf("decoded=%q want %q", got, want)
 	}
 }
+
+
+func TestVariantPreservesIsolatedSurrogatesAcrossCloneAndBSTR(t *testing.T) {
+	input := []uint16{0x0041, 0xD83D, 0xDE00, 0x0042}
+	value := StringFromUTF16(input)
+	clone := value.Clone()
+	units, err := clone.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(units, input) { t.Fatalf("clone UTF-16=%#v want %#v", units, input) }
+
+	highOnly := StringFromUTF16([]uint16{0xD83D})
+	highClone := highOnly.Clone()
+	highUnits, err := highClone.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(highUnits, []uint16{0xD83D}) { t.Fatalf("isolated high surrogate=%#v", highUnits) }
+
+	bstr, err := VariantToAutomationBSTR(highClone)
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(bstr.Units, []uint16{0xD83D}) { t.Fatalf("BSTR units=%#v", bstr.Units) }
+	roundTrip := AutomationBSTRToVariant(bstr)
+	roundTripUnits, err := roundTrip.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	if !reflect.DeepEqual(roundTripUnits, []uint16{0xD83D}) { t.Fatalf("round-trip units=%#v", roundTripUnits) }
+}
