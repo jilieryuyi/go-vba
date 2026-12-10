@@ -5309,3 +5309,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Public contract documentation now describes validation at both boundaries. Commits: `1c2d8f0` (implementation), `86b0e1a` (tests), `b27d4eb` (contract docs).
 - Tests have not yet been observed passing; CI runs continue to terminate without runner step output.
 - Next: extend pair validation to nested Object/UDT element declarations and verify validation itself does not leak or retain object references; then add adapter tests for malformed array payloads and cleanup after failed staging.
+
+## 2026-12-10 — Preserve transactional array shape after callback failure
+
+- Added a regression for the public Host transaction adapter's failure semantics: once a valid `StageArray` callback is attempted, a callback error does not permit the same canonical location to switch to scalar `Stage`.
+- The test also verifies that a retry using the original array shape remains allowed, and that the rejected cross-shape call never reaches the Host callback.
+- This distinguishes invalid preflight input (which does not claim a shape) from a Host callback failure (which leaves transaction staging state uncertain and therefore keeps the original shape reservation).
+- Commit: `7d80af7`.
+- Latest CI run `48448412063` completed with both jobs failed, but GitHub returned no job steps and the log-download endpoint returned BlobNotFound. This is infrastructure/diagnostic evidence only; it does not establish whether compilation or tests failed.
+- Next: obtain a usable Go 1.23 validation environment; continue auditing object-reference ownership on Host array snapshots and failed transaction staging.
