@@ -1,3 +1,12 @@
+## CI runner diagnostics follow-up
+
+Date: 2026-12-11
+
+- Inspected raw workflow-run and job REST responses for runs `48613945303` and `48613954684`.
+- Both Linux and Windows jobs completed as failures within roughly 2 seconds of start, with `runner_id: 0`, empty `steps`, and no assigned runner name. Check-run output contains no title, summary, or text. The GitHub wrapper cannot retrieve the annotations endpoint or job log blobs.
+- This is consistent with a failure before any workflow step executes (for example, runner provisioning/dispatch), not evidence of a Go compile or test failure. Do not attribute these failures to the code without runner logs.
+- Latest observed run `48613954684` also failed in this pre-step state; no successful test run is available.
+
 ## Windows handle-based Recovery Gate opener
 
 Date: 2026-12-11
