@@ -6840,3 +6840,13 @@ Date: 2026-12-11
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_PROJECT_REFERENCE_OPTION_COMPARE.md`.
 - Actions run `48635708144` failed before steps initialized (`steps=null`); no local test execution was available.
 - Next: extend comparison semantics to `Select Case` / `Case Is` / ranges using each executing module's comparison mode, then audit `With` and object/member evaluation scopes.
+
+
+## Select Case execution coverage — 2026-12-11
+
+- Added `internal/interpreter/select_case_test.go`: module-scoped Option Compare Text/Binary for Select Case value and Case Is comparisons; inclusive range endpoints; Case Is operator boundaries; first matching clause short-circuit.
+- No production code change: current `executeSelect` uses active `c.Options.Compare`; this increment locks down behavior.
+- Commit: `16b5022c9450bf9a7ee5615fc22ea51fd69f4fc8`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_SELECT_CASE_EXECUTION.md`.
+- Actions run `48636133809` was queued at handoff; local Go tests were not run.
+- Next: inspect Select Case semantics for invalid/reversed ranges, Null/Error/Empty coercion and selector evaluation count; add conformance tests and fix any semantic gaps. Then continue With receiver and control-flow interactions.
