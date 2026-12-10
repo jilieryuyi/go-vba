@@ -5345,3 +5345,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `104d450`.
 - No local Go test execution is available in this session. Check CI before treating the regression as validated.
 - Next: add a paired ownership test for an actual `ObjectReferenceOwner` nested beside ordinary Host objects, proving that only native retained references are released while ordinary Host identity remains intact through partial rollback and retry.
+
+## 2026-12-10 — Mixed ordinary Host and native object rollback
+
+- Added `internal/runtime/object_reference_transaction_mixed_host_native_test.go`.
+- The UDT contains one ordinary Host object (which deliberately also exposes a `Close` method but does not implement `ObjectReferenceOwner`) and two occurrences of one native reference owner. Stable field ordering retains the first native occurrence, then the second returns a partial lease plus an error.
+- The regression asserts rollback releases only the acquired native leases in reverse order, never calls `Close` on the ordinary Host object, preserves the partial failed-release obligation, and successfully retries only that outstanding native lease.
+- Commits: `28e7558` (mixed graph test) and `2078936` (align retry assertion with the injected second-lease failure).
+- No local Go test execution is available in this session. CI must be checked before reporting validation.
+- Next: exercise the same mixed ownership boundary through an actual Host array transaction ReadArray/StageArray path, including cleanup after callback failure; avoid introducing implicit ownership of ordinary Host values.
