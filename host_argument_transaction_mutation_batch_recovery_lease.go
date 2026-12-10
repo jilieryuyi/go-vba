@@ -379,14 +379,15 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 
 	if err := s.cleanupOrphanRecoveryLeaseTemps(request); err != nil { return nil, err }
 	path := s.leasePath(request)
-	// Check the existing owner before allocating an epoch. A rejected contender
-	// must never advance the high-water mark and fence the currently active owner.
-	if _, statErr := os.Lstat(path); statErr == nil {
-		existing, readErr := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(path))
-		if readErr != nil { return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, readErr) }
+	// Check the existing owner before allocating an epoch. Read relative to the
+	// verified root so a pathname replacement cannot redirect this check.
+	// A rejected contender must never advance the high-water mark.
+	existing, readErr := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(path))
+	if readErr == nil {
 		return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, string(existing))
-	} else if !errors.Is(statErr, os.ErrNotExist) {
-		return nil, fmt.Errorf("govba: inspect existing recovery lease marker: %w", statErr)
+	}
+	if !errors.Is(readErr, os.ErrNotExist) {
+		return nil, fmt.Errorf("govba: inspect existing recovery lease marker: %w", readErr)
 	}
 	token := make([]byte, 24)
 	if _, err := rand.Read(token); err != nil {
@@ -439,7 +440,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(filepath.Dir(l.path), l.rootIdentity); err != nil {
 		return err
 	}
-	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), l.gatePath)
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(context.Background(), filepath.Dir(l.path), l.rootIdentity, filepath.Base(l.gatePath))
 	if err != nil {
 		return err
 	}
