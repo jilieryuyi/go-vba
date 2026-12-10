@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -34,12 +35,15 @@ func (c *EvaluationContext) beginOperation() (func(), error) {
 	}
 	c.activeOperations++
 	c.operationMu.Unlock()
+	var releaseOnce sync.Once
 	return func() {
-		c.operationMu.Lock()
-		if c.activeOperations > 0 {
-			c.activeOperations--
-		}
-		c.operationMu.Unlock()
+		releaseOnce.Do(func() {
+			c.operationMu.Lock()
+			if c.activeOperations > 0 {
+				c.activeOperations--
+			}
+			c.operationMu.Unlock()
+		})
 	}, nil
 }
 
@@ -58,12 +62,15 @@ func (c *EvaluationContext) beginExternalOperation() (func(), error) {
 	}
 	c.activeOperations++
 	c.operationMu.Unlock()
+	var releaseOnce sync.Once
 	return func() {
-		c.operationMu.Lock()
-		if c.activeOperations > 0 {
-			c.activeOperations--
-		}
-		c.operationMu.Unlock()
+		releaseOnce.Do(func() {
+			c.operationMu.Lock()
+			if c.activeOperations > 0 {
+				c.activeOperations--
+			}
+			c.operationMu.Unlock()
+		})
 	}, nil
 }
 
