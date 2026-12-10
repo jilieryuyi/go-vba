@@ -73,7 +73,7 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	// The nested scalar object is retained first; retaining the nested array
 	// element fails. Rollback fails, and the first Close retry fails again.
 	owner.failAt = owner.retainCalls + 2
-	owner.releaseFailures = 3
+	owner.releaseFailures = 4
 	stageErr := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1", Handle: &struct{}{},
 	}, source, metadataToRuntimeForStageTest(metadata))
