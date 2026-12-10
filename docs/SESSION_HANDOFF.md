@@ -5192,3 +5192,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Code commits: `0217ef4`, `889f1ac`, `e4c4506`, `98ccb2f`, `7ffb77d`.
 - No workflow run was returned for the latest test commit at inspection. No local Go test, race, vet, or formatting result is claimed.
 - Next: add a real Class-valued Host transaction coordinator fixture to cover Begin/Read/Stage/Commit/Close and Rollback, including retention of committed values beyond invocation cleanup and release of uncommitted staged values. The legacy adapter fixture is a model of the Host ownership contract, not proof that every external adapter follows it.
+
+## 2026-12-10 — real Class ownership through Host transaction Commit and Rollback
+
+- Added a transactional Host adapter fixture in `internal/interpreter/host_procedure_class_ownership_test.go`. Transaction-local staged Variants are cloned into a transaction owner; Commit clones the staged object into persistent Host storage before transaction Close releases its temporary ownership.
+- Added `TestInvokePublicProcedureWithHostTransactionCommitsClassOwnership`: a real Class instance assigned through Variant ByRef survives Commit, transaction Close, and invocation-stage cleanup because persistent Host storage retains its own lease. Context.Close remains blocked until Host storage releases the committed object.
+- Added `TestInvokePublicProcedureWithHostTransactionRollsBackClassReplacement`: a procedure stages a replacement and then fails; Rollback leaves the original Host Class unchanged and the transaction lifecycle is checked as Begin/Commit/Rollback/Close = 1/0/1/1.
+- Code commits: `a35c6f1` (transaction Commit ownership), `aeb3be7` (transaction Rollback ownership).
+- Workflow `48444070830` completed with both Go 1.23 and Windows native Automation jobs marked failed, but both returned `steps: null` and `logs_url: null`; no actionable test output is available. A local checkout/test attempt was also blocked because the execution environment could not resolve `github.com`. No tests, race detector, vet, or gofmt run is claimed.
+- Next: inspect and strengthen transaction failure paths (Stage failure, Commit failure, Rollback failure, Close retry) with real Class values; in particular verify that failed transaction cleanup retains staged object leases until retry rather than dropping ownership.
