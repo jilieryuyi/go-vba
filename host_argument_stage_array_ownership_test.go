@@ -439,9 +439,10 @@ func TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases(t *testing.T) {
 	}
 	if err := runtime.CloseOwnedObjectReferences(tx.storedArray); err != nil { t.Fatalf("release Host-owned array: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(tx.storedDefault); err != nil { t.Fatalf("release Host-owned metadata default: %v", err) }
-	if owner.releases != 12 { t.Fatalf("final native releases = %d, want 12", owner.releases) }
+	if owner.releases != 8 { t.Fatalf("releases after Host-owned graph cleanup = %d, want 8", owner.releases) }
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
 	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil { t.Fatalf("close source metadata default: %v", err) }
+	if owner.releases != 12 { t.Fatalf("final native releases = %d, want 12", owner.releases) }
 }
 
 func TestCloneOwnedObjectReferencesPreservesPartialNestedRollbackCleanup(t *testing.T) {
