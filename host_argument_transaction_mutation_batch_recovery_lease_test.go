@@ -448,3 +448,38 @@ func TestRecoveryTransitionGateReleaseCanRetryAfterOwnerValidationFailure(t *tes
 		t.Fatalf("gate remains after successful retry: stat err=%v", err)
 	}
 }
+
+
+func TestFileMutationBatchRecoveryRejectsZeroPersistedFencingEpoch(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "epoch-zero-counter")
+	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
+	if err := os.WriteFile(path, make([]byte, 8), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CurrentFencingEpoch(context.Background(), request); err == nil {
+		t.Fatal("CurrentFencingEpoch accepted a persisted zero counter")
+	}
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire accepted a persisted zero counter")
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("zero-counter rejection left a lease marker: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(data) != 8 {
+		t.Fatalf("corrupt counter changed length: %d", len(data))
+	}
+	for i, value := range data {
+		if value != 0 {
+			t.Fatalf("rejected counter was modified at byte %d: %v", i, data)
+		}
+	}
+}
