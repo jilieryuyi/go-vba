@@ -27,12 +27,17 @@ func (*blockingHostArgumentLeaseReference) ArgumentReferenceIdentity() string {
 }
 func (r *blockingHostArgumentLeaseReference) AcquireArgumentLease() (func() error, error) {
 	return func() error {
-		r.attempts.Add(1)
-		close(r.entered)
-		if r.reenter != nil {
-			r.reentrantResult <- r.reenter()
+		attempt := r.attempts.Add(1)
+		if attempt == 1 {
+			close(r.entered)
+			if r.reenter != nil {
+				r.reentrantResult <- r.reenter()
+			}
+			<-r.resume
+			if r.failFirst {
+				return errors.New("transient release failure")
+			}
 		}
-		<-r.resume
 		return nil
 	}, nil
 }
