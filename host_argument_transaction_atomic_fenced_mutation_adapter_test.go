@@ -15,6 +15,7 @@ type explicitIdempotencyFencedMutationAdapterFixture struct {
 	gotRequest HostArgumentTransactionOperationRequest
 	gotMutation HostArgumentTransactionMutation
 	applyErr error
+	afterApply func()
 }
 
 func (a *explicitIdempotencyFencedMutationAdapterFixture) ObserveMutation(
@@ -38,6 +39,7 @@ func (a *explicitIdempotencyFencedMutationAdapterFixture) ApplyMutationWithIdemp
 	a.gotEpoch = epoch
 	a.gotRequest = request
 	a.gotMutation = mutation
+	if a.afterApply != nil { a.afterApply() }
 	return a.applyErr
 }
 
@@ -149,13 +151,24 @@ func TestAtomicFencedMutationBridgeValidatesObservedStateAndPostApplyCancellatio
 	if err != nil { t.Fatal(err) }
 	mutation := HostArgumentTransactionMutation{Sequence: 1, ExpectedBefore: &before, ExpectedAfter: &after}
 
-	fixture := &explicitIdempotencyFencedMutationAdapterFixture{}
-	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(fixture)
+	invalidObservation := &explicitIdempotencyFencedMutationAdapterFixture{
+		observed: HostArgumentTransactionStateCondition{Exists: true, SHA256: "invalid"},
+	}
+	invalidBridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(invalidObservation)
 	if err != nil { t.Fatal(err) }
-	if _, err := bridge.ObserveMutation(context.Background(), request, mutation); err == nil {
+	if _, err := invalidBridge.ObserveMutation(context.Background(), request, mutation); err == nil {
 		t.Fatal("invalid Host observed state accepted")
 	}
 
-	cancelledAfterApply := &cancelAfterAtomicHostApply{cancel: func() {},}
-	_ = cancelledAfterApply
+	ctx, cancel := context.WithCancel(context.Background())
+	fixture := &explicitIdempotencyFencedMutationAdapterFixture{afterApply: cancel}
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(fixture)
+	if err != nil { t.Fatal(err) }
+	err = bridge.ApplyMutationWithFencingEpoch(ctx, request, mutation, 4)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("post-apply cancellation error=%v, want context.Canceled", err)
+	}
+	if fixture.applyCalls != 1 {
+		t.Fatalf("Host apply calls=%d, want one completed Host call", fixture.applyCalls)
+	}
 }
