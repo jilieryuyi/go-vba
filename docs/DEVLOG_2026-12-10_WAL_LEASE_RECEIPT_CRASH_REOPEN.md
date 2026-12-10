@@ -19,11 +19,11 @@ The test launches the current test binary as a child process. The child:
 
 The parent then reopens the WAL and receipt store, verifies CommitDecided(epoch 1) and Applying(epoch 1), and confirms that lease acquisition fails closed while the crash-left marker remains. After the harness explicitly confirms child termination, it removes the stale marker, acquires epoch 2, advances the WAL high-water mark, and rebinds the still-Applying receipt to epoch 2.
 
-The test deliberately leaves the receipt in Applying. It does not infer whether an external Host mutation happened immediately before the worker died. A real recovery adapter must re-observe authoritative Host state before deciding whether to retry or mark the receipt Applied.
+The test then models the ambiguous window in which the Host accepted the conditional mutation but the worker died before writing Applied. A successor at epoch 2 reopens the Applying receipt, performs exactly one authoritative Host observation, sees ExpectedAfter, and advances the receipt to Applied without invoking Apply again. This is the critical no-blind-replay recovery behavior.
 
 ## Safety boundary
 
-This test covers a real process boundary and durable reopen across WAL, lease, epoch, and receipt components. It does not simulate power loss at each filesystem syscall, nor prove atomicity between an Office Host side effect and the local receipt journal.
+This test covers a real process boundary and durable reopen across WAL, lease, epoch, and receipt components. It does not simulate power loss at each filesystem syscall, nor prove atomicity between an Office Host side effect and the local receipt journal. The Host-after-state is modeled by the parent test adapter; the subprocess boundary is real for WAL, lease, and receipt persistence.
 
 Exactly-once external Host effects still require atomic Host-side fencing/idempotency or an authoritative Host-side receipt protocol.
 
