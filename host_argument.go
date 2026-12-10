@@ -475,6 +475,9 @@ type publicHostArgumentTransactionAdapter struct {
 	// pendingStageCleanup keeps callback snapshots whose native Release failed.
 	// Close retries these leases without losing successful sibling releases.
 	pendingStageCleanup []runtime.Variant
+	// pendingDependentStageCleanup contains snapshots acquired before a later
+	// clone attempt whose rollback must complete first (reverse acquisition order).
+	pendingDependentStageCleanup []runtime.Variant
 	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
 
 	// Lifecycle state is guarded by mu. Once Close is requested, no new
@@ -653,7 +656,14 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	if defaultCloneErr != nil {
 		t.retainPendingCloneCleanup(defaultCloneErr)
 		if closeErr := closeHostStageSnapshot(staged); closeErr != nil {
-			t.retainPendingStageCleanup(staged)
+			var pending *runtime.PendingObjectReferenceCleanup
+			if errors.As(defaultCloneErr, &pending) && pending != nil {
+				// The default clone was acquired after the array snapshot. Its
+				// rollback must finish before the earlier snapshot is released.
+				t.retainPendingDependentStageCleanup(staged)
+			} else {
+				t.retainPendingStageCleanup(staged)
+			}
 			defaultCloneErr = errors.Join(defaultCloneErr, fmt.Errorf("release partial Host array stage snapshot: %w", closeErr))
 		}
 		return fmt.Errorf("clone Host array stage metadata ownership: %w", defaultCloneErr)
@@ -774,7 +784,11 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// preserves only its failed entries, so joining both errors is safe.
 	cloneCleanupErr := t.retryPendingCloneCleanup()
 	stageCleanupErr := t.retryPendingStageCleanup()
-	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr); cleanupErr != nil {
+	var dependentStageCleanupErr error
+	if cloneCleanupErr == nil {
+		dependentStageCleanupErr = t.retryPendingDependentStageCleanup()
+	}
+	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr, dependentStageCleanupErr); cleanupErr != nil {
 		t.mu.Lock()
 		t.closeInProgress = false
 		t.mu.Unlock()
@@ -788,10 +802,11 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	t.mu.Lock()
 	pendingCloneCleanup := len(t.pendingCloneCleanup)
 	pendingStageCleanup := len(t.pendingStageCleanup)
-	if pendingCloneCleanup != 0 || pendingStageCleanup != 0 {
+	pendingDependentStageCleanup := len(t.pendingDependentStageCleanup)
+	if pendingCloneCleanup != 0 || pendingStageCleanup != 0 || pendingDependentStageCleanup != 0 {
 		t.closeInProgress = false
 		t.mu.Unlock()
-		return fmt.Errorf("%w: transaction adapter has cleanup registered during Close (clone=%d, stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup)
+		return fmt.Errorf("%w: transaction adapter has cleanup registered during Close (clone=%d, stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup+pendingDependentStageCleanup)
 	}
 	t.mu.Unlock()
 
@@ -824,6 +839,12 @@ func closeHostStageSnapshot(value runtime.Variant) (err error) {
 func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value runtime.Variant) {
 	t.mu.Lock()
 	t.pendingStageCleanup = append(t.pendingStageCleanup, value)
+	t.mu.Unlock()
+}
+
+func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanup(value runtime.Variant) {
+	t.mu.Lock()
+	t.pendingDependentStageCleanup = append(t.pendingDependentStageCleanup, value)
 	t.mu.Unlock()
 }
 
@@ -897,6 +918,32 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 	if len(remaining) > 0 {
 		t.mu.Lock()
 		t.pendingStageCleanup = append(remaining, t.pendingStageCleanup...)
+		t.mu.Unlock()
+	}
+	return result
+}
+
+func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup() error {
+	t.mu.Lock()
+	pending := t.pendingDependentStageCleanup
+	t.pendingDependentStageCleanup = nil
+	t.mu.Unlock()
+
+	remaining := make([]runtime.Variant, 0, len(pending))
+	var result error
+	for i := len(pending) - 1; i >= 0; i-- {
+		value := pending[i]
+		if err := closeHostStageSnapshot(value); err != nil {
+			remaining = append(remaining, value)
+			result = errors.Join(result, fmt.Errorf("retry dependent Host array stage snapshot cleanup: %w", err))
+		}
+	}
+	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
+		remaining[left], remaining[right] = remaining[right], remaining[left]
+	}
+	if len(remaining) > 0 {
+		t.mu.Lock()
+		t.pendingDependentStageCleanup = append(remaining, t.pendingDependentStageCleanup...)
 		t.mu.Unlock()
 	}
 	return result
