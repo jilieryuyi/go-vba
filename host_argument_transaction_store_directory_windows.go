@@ -202,7 +202,7 @@ func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
 // Publication creates, flushes, links, and deletes the staging entry using
 // handles rooted at the already-open directory. The destination is never
 // replaced; a collision is reported as os.ErrExist.
-func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
+func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) (retErr error) {
 	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil { return err }
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return err }
@@ -220,7 +220,19 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 		break
 	}
 	if temp == nil { return fmt.Errorf("govba: unable to allocate unique Windows transaction temp entry") }
-	defer func() { if temp != nil { _ = unlinkHostArgumentTransactionStoreEntryAt(temp); _ = temp.Close() } }()
+	defer func() {
+		if temp == nil {
+			return
+		}
+		// Do not hide cleanup failures: callers must be able to distinguish a
+		// clean abort from a possibly leaked staging entry or uncertain handle.
+		if cleanupErr := unlinkHostArgumentTransactionStoreEntryAt(temp); cleanupErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: cleanup Windows transaction staging entry: %w", cleanupErr))
+		}
+		if closeErr := temp.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close Windows transaction staging entry: %w", closeErr))
+		}
+	}()
 
 	if n, err := temp.Write(data); err != nil { return fmt.Errorf("govba: write Windows transaction temp: %w", err) } else if n != len(data) { return io.ErrShortWrite }
 	if err := temp.Sync(); err != nil { return fmt.Errorf("govba: sync Windows transaction temp: %w", err) }
