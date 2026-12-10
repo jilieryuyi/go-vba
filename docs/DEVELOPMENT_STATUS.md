@@ -21182,3 +21182,10 @@ Date: 2026-12-10
 - Added a direct mutation-path regression: Append is exercised after WAL pathname removal and replacement, rather than relying only on the read-side Entries check.
 - The test requires ErrHostArgumentTransactionWALPathReplaced, a poisoned stale handle, and byte-for-byte preservation of a replacement WAL file.
 - Validation remains blocked by the latest Actions run's runner/log infrastructure failure; no local test result is claimed.
+
+
+## 2026-12-11 — WAL append-path replacement regression
+
+- Added direct Append coverage for both a removed WAL pathname and a same-name replacement. The mutation attempt must return ErrHostArgumentTransactionWALPathReplaced, poison the stale handle, and preserve replacement bytes.
+- CI run `48604069514` for test commit `fb53b8534eabe6f90c55969b049cdf25615c7778` again ended with both Go 1.23 and Windows native Automation jobs failing without steps or log URLs (`steps=null`, `logs_url=null`). This remains an infrastructure/runner diagnosis gap, not a verified source-level failure or pass.
+- Plan checklist after this item: 2,416 / 3,838 (62.95%). This measures checklist items only.
