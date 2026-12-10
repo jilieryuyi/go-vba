@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"unsafe"
 )
@@ -65,7 +66,7 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 	name, err := syscall.UTF16PtrFromString(root)
 	if err != nil { return nil, err }
 	h, err := syscall.CreateFile(name,
-		transactionStoreFileReadAttributes|transactionStoreSynchronize|1,
+		transactionStoreFileReadAttributes|transactionStoreSynchronize|1|2,
 		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
 		nil, transactionStoreOpenExisting,
 		transactionStoreBackupSemantics|transactionStoreOpenReparsePoint, 0)
@@ -151,7 +152,7 @@ func createHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.F
 	var iosb transactionStoreIOStatusBlock
 	status, _, _ := transactionStoreNtCreateFile.Call(
 		uintptr(unsafe.Pointer(&handle)),
-		0x00100182, // FILE_WRITE_DATA | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | SYNCHRONIZE
+		0x00110182, // DELETE | FILE_WRITE_DATA | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | SYNCHRONIZE
 		uintptr(unsafe.Pointer(&oa)), uintptr(unsafe.Pointer(&iosb)), 0,
 		transactionStoreFileAttributeNormal,
 		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
@@ -183,7 +184,8 @@ func linkHostArgumentTransactionStoreEntryAt(file, dir *os.File, target string) 
 	for i := 0; i < len(wide)-1; i++ { buffer[nameOffset+i*2] = byte(wide[i]); buffer[nameOffset+i*2+1] = byte(wide[i] >> 8) }
 	var iosb transactionStoreIOStatusBlock
 	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)), transactionStoreFileLinkInformation)
-	if status == 0 { return nil }
+	if status == 0 { runtime.KeepAlive(buffer); runtime.KeepAlive(wide); return nil }
+	runtime.KeepAlive(buffer); runtime.KeepAlive(wide)
 	if uint32(status) == transactionStoreStatusObjectNameCollision { return os.ErrExist }
 	return fmt.Errorf("govba: NtSetInformationFile link %q failed with NTSTATUS 0x%08x", target, uint32(status))
 }
@@ -192,6 +194,7 @@ func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
 	var iosb transactionStoreIOStatusBlock
 	var disposition byte = 1
 	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&disposition)), 1, transactionStoreFileDispositionInformation)
+	runtime.KeepAlive(&disposition)
 	if status != 0 { return fmt.Errorf("govba: NtSetInformationFile delete failed with NTSTATUS 0x%08x", uint32(status)) }
 	return nil
 }
