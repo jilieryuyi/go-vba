@@ -5363,3 +5363,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Documentation commits: `7c291b29b5ccf6232079fd0917a5efdc275b3fa3` (plan), `fbefedda02bfaed9cb6489f0bc434563be9f41ce` (status).
 - Validation is pending: push workflow lookup returned no runs and no local Go execution was performed.
 - Next complete slice: run focused/full/race/vet checks with actionable Go 1.23 logs; then add equivalent public Host array bridge tests for ReadArray/StageArray, including callback failure and cleanup retry. Preserve ordinary Host identity and release only explicit native leases.
+
+
+## 2026-12-10 — Public Host array staging object identity
+
+- Latest code commit: `274a9444ee3594ba47d71771732a3a5839fbcbc4`; added `TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdentity` in `host_argument_transaction_adapter_test.go`.
+- This checks an ordinary closeable Host object nested in a Host-owned array: public StageArray callback receives the same object identity, callback mutation is isolated to the staged array snapshot, and no Host `Close` is called.
+- Plan/status commits: `61bdba42953d56974e2f167d0559b5350829d763`, `0fababce2087052ba91e8b2080d6a5ca8a9021a0`.
+- CI run `48450552305` failed in both Go 1.23 and Windows native Automation jobs. Job log download returned BlobNotFound; step summaries were empty. Root cause is unknown. Do not infer a compile failure or mark validation passed.
+- Immediate next action: diagnose run `48450552305` using available Actions metadata/log access, fix the actual failure, then add the matching ReadArray object-identity/ownership test. Do not stack many more changes on an unverified failing base.
