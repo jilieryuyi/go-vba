@@ -415,7 +415,10 @@ End Sub`
 		t.Fatalf("invoke public ReDim Preserve procedure: %v", err)
 	}
 	if reference.reads != 1 || reference.writes != 1 {
-		t.Fatalf("Host Read/Write calls = %d/%d, want 1/1", reference.reads, reference.writes)
+		t.Fatalf("Host snapshot/compare-write calls = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if reference.version != "v2" {
+		t.Fatalf("Host array version = %q, want v2", reference.version)
 	}
 	wantBounds := []govba.ArrayBound{{Lower: -2, Upper: 2}}
 	gotBounds, err := reference.value.ArrayBounds()
