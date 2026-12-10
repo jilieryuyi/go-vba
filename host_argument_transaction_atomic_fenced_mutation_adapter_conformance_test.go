@@ -440,3 +440,75 @@ func TestAtomicFencedHostLedgerBarrierSerializesWithConcurrentDelayedMutation(t 
 		}
 	}
 }
+
+func TestAtomicFencedHostLedgerConcurrentBarriersConvergeToMaximumEpoch(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-concurrent-barriers")
+	ledger := newAtomicFencedHostLedgerFixture()
+	const workers = 64
+	start := make(chan struct{})
+	type barrierResult struct {
+		epoch uint64
+		err error
+	}
+	results := make(chan barrierResult, workers)
+	var wg sync.WaitGroup
+	for i := 1; i <= workers; i++ {
+		epoch := uint64(i)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			results <- barrierResult{epoch: epoch, err: ledger.AdvanceFencingEpoch(context.Background(), request, epoch)}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+
+	for result := range results {
+		if result.epoch == workers {
+			if result.err != nil {
+				t.Fatalf("maximum epoch barrier failed: %v", result.err)
+			}
+			continue
+		}
+		if result.err != nil && !errors.Is(result.err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+			t.Errorf("epoch %d returned unexpected error: %v", result.epoch, result.err)
+		}
+	}
+	scope := atomicLedgerOperationScope(request)
+	ledger.mu.Lock()
+	finalEpoch := ledger.epochs[scope]
+	effects := ledger.effects
+	receipts := len(ledger.receipts)
+	ledger.mu.Unlock()
+	if finalEpoch != workers {
+		t.Fatalf("final fencing high-water=%d, want %d", finalEpoch, workers)
+	}
+	if effects != 0 || receipts != 0 {
+		t.Fatalf("barrier-only contention changed business state: effects=%d receipts=%d", effects, receipts)
+	}
+}
+
+func TestAtomicFencedHostLedgerBarrierIsScopedToOperation(t *testing.T) {
+	first := newCoordinatorTestRequest(t, "atomic-host-ledger-barrier-scope-first")
+	second := newCoordinatorTestRequest(t, "atomic-host-ledger-barrier-scope-second")
+	mutation := atomicLedgerMutation(t, 1, "sheet7!A1", "before", "after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(first, mutation, *mutation.ExpectedBefore)
+	ledger.seed(second, mutation, *mutation.ExpectedBefore)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bridge.AdvanceFencingEpoch(context.Background(), first, 9); err != nil {
+		t.Fatal(err)
+	}
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), second, mutation, 1); err != nil {
+		t.Fatalf("fence for another operation leaked into this operation: %v", err)
+	}
+	if ledger.effects != 1 {
+		t.Fatalf("effects=%d, want one mutation in independently scoped operation", ledger.effects)
+	}
+}
+
