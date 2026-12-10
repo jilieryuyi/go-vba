@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 type hostileTransactionLifecycleError struct {
@@ -26,12 +27,14 @@ func (hostileTransactionLifecyclePanicValue) String() string {
 }
 
 type transactionLifecycleFixture struct {
+	read     func() (Value, error)
 	commit   func() error
 	rollback func() error
 	close    func() error
 }
 
 func (f *transactionLifecycleFixture) Read(context.Context, HostArgumentLocation) (Value, error) {
+	if f.read != nil { return f.read() }
 	return Value{}, nil
 }
 
@@ -177,5 +180,56 @@ func TestPublicHostTransactionConcurrentCloseHasSingleCallbackOwner(t *testing.T
 	}
 	if callbackCalls != 1 {
 		t.Fatalf("Host Close callback calls after idempotent Close = %d, want 1", callbackCalls)
+	}
+}
+
+
+// Close must wait for an operation admitted before closeRequested was set.
+// This ensures the Host transaction cannot be closed while Read is still
+// executing against it.
+func TestPublicHostTransactionCloseWaitsForActiveRead(t *testing.T) {
+	readEntered := make(chan struct{})
+	releaseRead := make(chan struct{})
+	closeEntered := make(chan struct{})
+	fixture := &transactionLifecycleFixture{
+		read: func() (Value, error) {
+			close(readEntered)
+			<-releaseRead
+			return Value{}, nil
+		},
+		close: func() error {
+			close(closeEntered)
+			return nil
+		},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+
+	readResult := make(chan error, 1)
+	go func() {
+		_, err := adapter.Read(context.Background(), runtime.HostArgumentTransactionLocation{})
+		readResult <- err
+	}()
+	<-readEntered
+
+	closeResult := make(chan error, 1)
+	go func() { closeResult <- adapter.Close() }()
+
+	select {
+	case <-closeEntered:
+		t.Fatal("Host Close entered while an admitted Read was still active")
+	case <-time.After(25 * time.Millisecond):
+	}
+
+	close(releaseRead)
+	if err := <-readResult; err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	if err := <-closeResult; err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	select {
+	case <-closeEntered:
+	default:
+		t.Fatal("Host Close callback was not invoked after Read completed")
 	}
 }
