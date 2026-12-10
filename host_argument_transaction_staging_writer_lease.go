@@ -113,6 +113,12 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 	if err := syncWALSnapshotDirectory(root); err != nil {
 		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, nil, fmt.Errorf("govba: persist staging writer marker: %w", err))
 	}
+	if current, statErr := os.Stat(root); statErr != nil || !current.IsDir() || !os.SameFile(rootInfo, current) {
+		if statErr == nil {
+			statErr = fmt.Errorf("staging directory identity changed during lease acquisition")
+		}
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, nil, fmt.Errorf("govba: verify staging writer root after marker publication: %w", statErr))
+	}
 	lease := &hostArgumentTransactionStagingWriterLease{root: root, path: path, data: data, rootInfo: rootInfo}
 	hostArgumentTransactionStagingWriterLeases.byRoot[root] = &hostArgumentTransactionStagingWriterLeaseEntry{lease: lease, refs: 1}
 	return lease, nil
