@@ -314,6 +314,16 @@ func syncHostArgumentTransactionReceiptDirectory(root string) error {
 }
 
 
+// DirectorySyncSupported reports whether this build attempts an actual
+// directory fsync after publishing or retrying receipt journal entries.
+// A true result means the OS-specific implementation issues a directory Sync;
+// the underlying filesystem may still reject it at runtime. A false result
+// means this build uses the portable best-effort no-op fallback, so successful
+// Save calls do not establish power-loss durability for directory entries.
+func (s *FileHostArgumentTransactionMutationReceiptStore) DirectorySyncSupported() bool {
+	return s != nil && runtime.GOOS != "windows"
+}
+
 func (s *FileHostArgumentTransactionMutationReceiptStore) syncRoot() error {
 	syncDirectory := s.syncDirectory
 	if syncDirectory == nil {
