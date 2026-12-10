@@ -74,3 +74,5 @@ The registry change handles in-process generation bookkeeping only. It does not 
 - Commits: `e1ccba18d496335c9dc665ca66a94943470ea37d`, `a165d136f1dd2a6cff768834da38ed559701c42a`, `c7b3c169975e03899f8550b1b21c0f3680296d7c`, `f196c78ce00f72b9a23a2c911c5e4509466868e5`, `a8d1afa2f703400532cbe5916d8ada90678d5049`.
 
 The Linux helper anchors the directory being modified, but marker-name replacement between the relative read and `unlinkat` remains a separate race. This is not a claim of complete race-free marker ownership. Windows remains on the conservative identity-checked fallback pending native handle-relative implementation and validation.
+
+- Linux-only regression coverage also verifies cleanup refuses a symlink at the marker name and leaves the symlink target untouched (`TestStagingWriterMarkerRemovalRejectsSymlinkMarker`). Commits: `46d22684a22daa4700a1b78f2eeb20b8b762632e`, `b742e5d655b6f80784cdda84ace3c04a134cd148`.
