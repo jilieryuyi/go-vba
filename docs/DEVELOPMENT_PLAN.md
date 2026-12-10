@@ -8041,3 +8041,5 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add current-owner success and repeated-reconciliation coverage proving ExpectedAfter is idempotent and Host Apply runs exactly once.
 
 - [x] Derive the Host mutation fence from the acquired lease object and reject leases that do not expose both token and epoch.
+
+- [ ] Obtain an Actions run with assigned Go and Windows runners and actionable logs; latest run `48563260350` failed both jobs before steps and log retrieval returned BlobNotFound.
