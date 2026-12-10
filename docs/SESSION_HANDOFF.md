@@ -6687,3 +6687,10 @@ Date: 2026-12-11
 - This is stronger and more deterministic than using an already-closed file to provoke an OS-specific second-close error. It does not simulate a real kernel close failure in the directory-open path.
 - Validation: not run locally. The latest Actions run 48627949837 reports both Windows native Automation and Go 1.23 jobs failed, but the job API returns steps: null and logs_url: null; the result is non-diagnostic. Existing gofmt inconsistency remains unresolved.
 - Next: restore formatting on the actual Windows source, obtain actionable CI logs, then add narrow close-error seams to read/list paths only if needed to test their deferred cleanup aggregation. Do not broaden abstractions.
+
+
+## Windows close-error helper edge-case coverage — 2026-12-11
+
+- Added subtests for nil file, nil close callback, and successful close callback. These pin down callback invocation and primary-error identity semantics alongside the injected dual-error test.
+- Latest push run 48628294875 (#22122) fails both jobs. Job metadata contains `steps: null` and `logs_url: null`; the log endpoint returns BlobNotFound, so root cause cannot be determined from the available Actions API response.
+- Do not treat CI status as a code failure diagnosis or claim test execution. Next: inspect workflow configuration and repository Actions settings/permissions to recover logs; separately restore gofmt using an actual checkout and run `go test ./...` plus Windows cross-compilation.
