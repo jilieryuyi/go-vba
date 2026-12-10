@@ -303,11 +303,14 @@ func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *tes
 // It keeps staged object references in transaction-local ownership and only
 // transfers them into persistent storage after Commit.
 type classHostTransactionCoordinator struct {
-	storage     *classHostArgumentReference
-	beginCalls  int
-	commitCalls int
+	storage       *classHostArgumentReference
+	beginCalls    int
+	commitCalls   int
 	rollbackCalls int
-	closeCalls  int
+	closeCalls    int
+	stageErr      error
+	rollbackErr   error
+	closeErrors   []error
 }
 
 func (c *classHostTransactionCoordinator) Identity() string {
@@ -325,6 +328,7 @@ type classHostTransaction struct {
 	staged      runtime.Variant
 	hasStaged   bool
 	committed   bool
+	closeIndex  int
 }
 
 func (tx *classHostTransaction) Read(_ context.Context, _ runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
@@ -343,7 +347,7 @@ func (tx *classHostTransaction) Stage(_ context.Context, _ runtime.HostArgumentT
 		}
 	}
 	tx.staged, tx.hasStaged = next, true
-	return nil
+	return tx.coordinator.stageErr
 }
 
 func (tx *classHostTransaction) Commit(context.Context) error {
@@ -360,6 +364,9 @@ func (tx *classHostTransaction) Commit(context.Context) error {
 
 func (tx *classHostTransaction) Rollback(context.Context) error {
 	tx.coordinator.rollbackCalls++
+	if tx.coordinator.rollbackErr != nil {
+		return tx.coordinator.rollbackErr
+	}
 	if tx.hasStaged {
 		if err := runtime.CloseOwnedObjectReferences(tx.staged); err != nil {
 			return err
@@ -372,6 +379,13 @@ func (tx *classHostTransaction) Rollback(context.Context) error {
 func (tx *classHostTransaction) Close() error {
 	tx.coordinator.closeCalls++
 	tx.owner.CloseAdmission()
+	if tx.closeIndex < len(tx.coordinator.closeErrors) {
+		err := tx.coordinator.closeErrors[tx.closeIndex]
+		tx.closeIndex++
+		if err != nil {
+			return err
+		}
+	}
 	if tx.hasStaged {
 		if err := runtime.CloseOwnedObjectReferences(tx.staged); err != nil {
 			return err
