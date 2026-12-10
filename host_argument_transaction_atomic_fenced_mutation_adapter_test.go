@@ -12,10 +12,20 @@ type explicitIdempotencyFencedMutationAdapterFixture struct {
 	applyCalls int
 	gotKey string
 	gotEpoch uint64
+	advanceEpoch uint64
 	gotRequest HostArgumentTransactionOperationRequest
 	gotMutation HostArgumentTransactionMutation
 	applyErr error
 	afterApply func()
+}
+
+func (a *explicitIdempotencyFencedMutationAdapterFixture) AdvanceFencingEpoch(
+	_ context.Context,
+	_ HostArgumentTransactionOperationRequest,
+	epoch uint64,
+) error {
+	a.advanceEpoch = epoch
+	return nil
 }
 
 func (a *explicitIdempotencyFencedMutationAdapterFixture) ObserveMutation(
