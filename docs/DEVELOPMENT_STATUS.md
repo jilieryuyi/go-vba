@@ -1,3 +1,11 @@
+## 2026-12-10 — Concurrent Host adapter Close serialization
+
+- Added `TestHostAdapterConcurrentCloseIsRejectedDuringCleanup`.
+- The test blocks a pending clone-rollback Release callback, starts a second Close concurrently, and verifies the second call fails fast with `ErrInvalidHostArgumentTransaction` rather than retrying the same cleanup or crossing the Host Close barrier.
+- After releasing the callback, the original Close must complete and invoke the underlying Host Close exactly once; later Close calls remain idempotent.
+- Test commit: `20c66f8`.
+- Validation: GitHub Actions is the execution authority; no local Go test result is claimed.
+
 ## 2026-12-10 — Transitive Host cleanup dependencies across queues
 
 - Added `TestHostCleanupCloseDrainsTransitiveDependenciesAcrossQueues` to exercise a three-obligation chain spanning the Stage and dependent-Stage retry queues.
