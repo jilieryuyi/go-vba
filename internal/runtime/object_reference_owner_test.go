@@ -147,8 +147,14 @@ func TestCloneOwnedObjectReferencesForRollsBackLeaseWhenAdmissionClosesDuringRet
 	}()
 
 	<-owner.entered
+	acquisitionsDone := token.AcquisitionsDone()
 	if pending := token.CloseAdmission(); pending != 1 {
 		t.Fatalf("CloseAdmission while retain callback is blocked = %d, want 1 in-flight acquisition", pending)
+	}
+	select {
+	case <-acquisitionsDone:
+		t.Fatal("AcquisitionsDone closed while Retain callback was still in flight")
+	default:
 	}
 	close(owner.resume)
 
@@ -157,6 +163,11 @@ func TestCloneOwnedObjectReferencesForRollsBackLeaseWhenAdmissionClosesDuringRet
 	}
 	if closed, active := token.Status(); !closed || active != 0 {
 		t.Fatalf("token status after rollback = (closed %v, active %d), want (true, 0)", closed, active)
+	}
+	select {
+	case <-acquisitionsDone:
+	default:
+		t.Fatal("AcquisitionsDone remained open after in-flight Retain completed")
 	}
 	if owner.closes != 1 {
 		t.Fatalf("rejected lease close calls = %d, want 1", owner.closes)
@@ -477,5 +488,41 @@ func TestCloneOwnedObjectReferencesForPropagatesOwnerAcrossNestedUDTFields(t *te
 	}
 	if closed, active := token.Status(); closed || active != 0 {
 		t.Fatalf("token status after nested UDT release = (closed %v, active %d), want (false, 0)", closed, active)
+	}
+}
+
+
+func TestObjectReferenceOwnerAcquisitionsDoneDoesNotWaitForActiveLeases(t *testing.T) {
+	state := &ownerTokenTestState{}
+	owner := &ownerTokenTestOwner{state: state}
+	token := NewObjectReferenceOwnerToken()
+	cloned, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+	if err != nil {
+		t.Fatalf("clone: %v", err)
+	}
+
+	acquisitionsDone := token.AcquisitionsDone()
+	fullDone := token.Done()
+	if pending := token.CloseAdmission(); pending != 1 {
+		t.Fatalf("CloseAdmission pending = %d, want one active lease", pending)
+	}
+	select {
+	case <-acquisitionsDone:
+	default:
+		t.Fatal("AcquisitionsDone did not close after admission closed with no in-flight Retain")
+	}
+	select {
+	case <-fullDone:
+		t.Fatal("Done closed while the ordinary owned lease was still active")
+	default:
+	}
+
+	if err := CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("close cloned lease: %v", err)
+	}
+	select {
+	case <-fullDone:
+	default:
+		t.Fatal("Done did not close after active lease release")
 	}
 }
