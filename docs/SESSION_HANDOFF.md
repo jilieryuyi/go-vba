@@ -6551,3 +6551,14 @@ Date: 2026-12-11
 - Commits: initial test `248f6bc4d7ca67f1bae773d6dd9f0bc6356c85a1`; handle-relative assertion refinement `f3474d9bc4db4c2de2623ef3bf3fa1b2b1d04b8d`.
 - Validation has not been run. The test is Windows-only; do not claim native NT publication behavior is verified until an actionable Windows runner executes it.
 - Next: add deterministic failure-injection coverage around staging write/sync, no-replace link, and staging unlink; ensure cleanup failures remain observable/retryable rather than silently discarded. Then add process-crash/reopen coverage and obtain actionable Windows/Linux CI results.
+
+
+## Windows staging cleanup error propagation — 2026-12-11
+
+- Changed Windows transaction publication to use a named return error and aggregate deferred staging cleanup failures with `errors.Join`; cleanup unlink and handle-close failures are no longer silently discarded.
+- Centralized the cleanup operation in `cleanupHostArgumentTransactionStoreEntry`, which always attempts handle close even when unlink fails and preserves both errors.
+- Added Windows-only injected-error tests proving unlink failure is surfaced while the handle is still closed, and that unlink/close failures are both retained.
+- Commits: production `13c80c446d470f6c0711a42368a292824062924d`, cleanup helper `b10b6dbe28ad0419d3c52c8d0aa6d944ade4ebab`, tests `c29fd5e15a0a1966aa876ad25a75bfc2c4045f7f`, dual-error assertion `29517ab7b34d0e50be0b806ddca031a821af12a2`.
+- Semantics: if publication already created the destination but staging unlink reports an error, the call still returns an error even if deferred retry succeeds. This deliberately preserves the ambiguous outcome; callers must inspect/reconcile the immutable destination rather than blindly retrying a Host mutation.
+- Validation has not been run. The tests are Windows-only; native behavior and compilation remain unverified until actionable Windows CI executes.
+- Next: add fault-injection seams for write, file Sync, hard-link publication, and unlink; add subprocess crash/reopen coverage around the publication boundary; inspect whether current NT access masks and FileLinkInformation buffer layout are correct on both Windows amd64 and arm64.
