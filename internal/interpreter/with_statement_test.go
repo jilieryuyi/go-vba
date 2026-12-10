@@ -1,6 +1,7 @@
 package interpreter
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -624,5 +625,48 @@ func TestWithReceiverMemberExpressionIsEvaluatedExactlyOnce(t *testing.T) {
 	}
 	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
 		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
+
+
+type withFailingReceiverFactory struct {
+	reads int
+	err   error
+}
+
+func (f *withFailingReceiverFactory) ReadMember(name string) (runtime.Variant, error) {
+	f.reads++
+	return runtime.Variant{}, f.err
+}
+
+func (f *withFailingReceiverFactory) LetMember(name string, value runtime.Variant) error {
+	return f.err
+}
+
+func (f *withFailingReceiverFactory) SetMember(name string, value runtime.Variant) error {
+	return f.err
+}
+
+func TestWithReceiverMemberFailureDoesNotEnterScope(t *testing.T) {
+	expected := errors.New("receiver lookup failed")
+	factory := &withFailingReceiverFactory{err: expected}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("factory", runtime.ObjectValue(factory)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"With factory.Target\n" +
+			"  .Value = 1\n" +
+			"End With",
+	)
+	err := ctx.Execute(program)
+	if !errors.Is(err, expected) {
+		t.Fatalf("execute error = %v, want wrapped receiver error %v", err, expected)
+	}
+	if factory.reads != 1 {
+		t.Fatalf("receiver member reads = %d, want exactly 1", factory.reads)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("failed receiver lookup leaked With scope: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
