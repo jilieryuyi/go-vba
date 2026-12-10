@@ -104,6 +104,10 @@ func (c *Collection) Remove(index Variant) error {
 		return err
 	}
 	c.items = append(c.items[:position], c.items[position+1:]...)
+	// Clear the vacated backing-array slot: otherwise the removed Variant
+	// (and any object graph it references) remains reachable until growth or
+	// collection of the entire backing array.
+	c.items[len(c.items)] = collectionItem{}
 	return nil
 }
 
