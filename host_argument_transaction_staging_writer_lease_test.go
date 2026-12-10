@@ -322,3 +322,37 @@ func TestStagingWriterLeaseCanonicalizesSymlinkAliases(t *testing.T) {
 		t.Fatalf("marker remains after final release: %v", err)
 	}
 }
+
+
+func TestStagingWriterLeaseRefusesReleaseAfterRootReplacement(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	lease, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.release(); err == nil || !strings.Contains(err.Error(), "root directory changed") {
+		t.Fatalf("release after root replacement = %v, want directory identity error", err)
+	}
+	// Restore the original directory so the retained zero-reference lease can
+	// safely retry its cleanup without touching the replacement directory.
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(displaced, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.release(); err != nil {
+		t.Fatalf("release after restoring original root: %v", err)
+	}
+}
