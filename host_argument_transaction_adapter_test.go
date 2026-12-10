@@ -1144,3 +1144,76 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesForCallbac
 		})
 	}
 }
+
+
+type retryableBridgeNativeOwner struct {
+	retainCalls int
+	releaseAttempts int
+	releases int
+	failuresRemaining int
+}
+
+type retryableBridgeNativeLease struct {
+	owner *retryableBridgeNativeOwner
+	closed bool
+}
+
+func (owner *retryableBridgeNativeOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	owner.retainCalls++
+	return &retryableBridgeNativeLease{owner: owner}, nil
+}
+
+func (lease *retryableBridgeNativeLease) Close() error {
+	if lease.closed { return nil }
+	lease.owner.releaseAttempts++
+	if lease.owner.failuresRemaining > 0 {
+		lease.owner.failuresRemaining--
+		return errors.New("injected native Release failure")
+	}
+	lease.closed = true
+	lease.owner.releases++
+	return nil
+}
+
+type noOpNativeStageTransaction struct { *bridgeTestTransaction }
+
+func (transaction *noOpNativeStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, _ Value, _ HostArrayArgumentMetadata) error {
+	return nil
+}
+
+func TestPublicHostTransactionAdapterRetriesFailedStageArraySnapshotReleaseOnClose(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &retryableBridgeNativeOwner{failuresRemaining: 1}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil { t.Fatal(err) }
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Nothing(),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	underlying := &noOpNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	if err := adapter.StageArray(context.Background(), location, source, metadata); err == nil {
+		t.Fatal("StageArray error = nil, want callback snapshot Release failure")
+	}
+	if owner.retainCalls != 2 {
+		t.Fatalf("native Retain calls = %d, want source and stage snapshot (2)", owner.retainCalls)
+	}
+	if owner.releaseAttempts != 1 || owner.releases != 0 {
+		t.Fatalf("release attempts/successes after StageArray = %d/%d, want 1/0", owner.releaseAttempts, owner.releases)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if owner.releaseAttempts != 2 || owner.releases != 1 {
+		t.Fatalf("release attempts/successes after Close retry = %d/%d, want 2/1", owner.releaseAttempts, owner.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close source array: %v", err)
+	}
+	if owner.releaseAttempts != 3 || owner.releases != 2 {
+		t.Fatalf("final release attempts/successes = %d/%d, want 3/2", owner.releaseAttempts, owner.releases)
+	}
+}
