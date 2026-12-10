@@ -1055,6 +1055,15 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 		handle := pending[i]
 		var token *interpreter.CleanupDependencyToken
 		if i < len(tokens) { token = tokens[i] }
+		// Registry dependencies, not queue position, decide whether this
+		// obligation is safe to discharge. A prerequisite may be blocked by
+		// another queue even when Clone Rollback is visited first.
+		if token != nil && !token.CanComplete() {
+			remaining = append(remaining, handle)
+			remainingTokens = append(remainingTokens, token)
+			result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
+			continue
+		}
 		if err := transferHostCleanupToken(token, hostCleanupOwnerClone, hostCleanupOwnerCloneInFlight); err != nil {
 			remaining = append(remaining, handle)
 			remainingTokens = append(remainingTokens, token)
@@ -1103,6 +1112,12 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 		value := pending[i]
 		var token *interpreter.CleanupDependencyToken
 		if i < len(tokens) { token = tokens[i] }
+		if token != nil && !token.CanComplete() {
+			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
+			result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
+			continue
+		}
 		if err := transferHostCleanupToken(token, hostCleanupOwnerStage, hostCleanupOwnerStageInFlight); err != nil {
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
