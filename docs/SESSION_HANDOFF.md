@@ -6769,3 +6769,14 @@ Date: 2026-12-11
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STRICT_STAGING_LEASE_MARKER_VALIDATION.md`.
 - Validation is pending; no test or formatting pass is claimed.
 - Next: inspect the new Actions run and obtain actionable logs, then run targeted tests on Linux and Windows plus the full matrix.
+
+
+## Strict staging marker JSON protocol — 2026-12-11
+
+- Stale writer lease cleanup now uses a JSON decoder with unknown-field rejection and requires exactly one JSON value; a second value or trailing garbage aborts cleanup.
+- Added byte-preservation regression cases for unknown fields, concatenated JSON values, and trailing garbage.
+- Implementation: `f58632feab1ca6b0ebe007f8e293a61632a34599`.
+- Test commits: `2e9534b877238532e6c3966df739b5d4bd65579a`, `d6e126d477090d653ef754b96d02c5baf9a8e144`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STRICT_STAGING_MARKER_JSON.md`.
+- Validation remains pending; no test pass is claimed.
+- Follow-up: consider duplicate JSON object-key rejection if marker input is in a hostile trust boundary. Then run gofmt, focused tests, full tests, race, vet, and Windows native CI.
