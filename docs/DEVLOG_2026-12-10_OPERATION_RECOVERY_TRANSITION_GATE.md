@@ -37,3 +37,10 @@ No Go test, race, vet, or Windows result is claimed until CI or a local toolchai
 ## Release retry semantics
 
 Release serializes concurrent calls with an in-process mutex and does not permanently consume a transient gate-contention error. If another operation currently owns the gate, Release returns the recovery-owned error without changing its retryable state. Once the gate becomes available, the caller may invoke Release again. A regression test covers this sequence.
+## Gate owner metadata
+
+Each gate now contains an `owner.json` record with schema version, PID, hostname, random token, and UTC creation timestamp. The owner record is written with exclusive creation, file sync, and gate-directory sync. It is diagnostic evidence only: PID and hostname are never used to infer liveness or authorize reclamation.
+
+The release closure rereads and byte-compares the owner record before retiring the gate directory. It atomically renames the owned gate directory to a unique `.released-*` tombstone, syncs the parent, and then removes the tombstone contents. This makes the active gate pathname available only after the protected transition is complete; a crash during tombstone cleanup may leave diagnostic debris but does not cause a later owner to be removed.
+
+Tests now inspect the crash-left owner record and verify that a modified owner record prevents the original release closure from removing the gate. Manual crash recovery must inspect `owner.json`; if the process crashed before the owner record was fully persisted, an empty or incomplete gate remains fail-closed and requires the same independent operator verification.
