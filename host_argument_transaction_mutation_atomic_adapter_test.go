@@ -78,12 +78,15 @@ func TestAtomicMutationAdapterDerivesStableIdempotencyKeyAndAppliesOnce(t *testi
 		t.Fatalf("Host idempotency key=%q; want stable key %q", firstKey, expectedKey)
 	}
 
-	// A retry from the same owner must use the same key and return the original
-	// outcome without applying the side effect again.
-	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-token", 1); err != nil {
-		t.Fatalf("idempotent retry: %v", err)
+	// A successor owner must be able to recover the original outcome with
+	// the same idempotency key, without replaying the committed side effect.
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "successor-token", 2); err != nil {
+		t.Fatalf("successor idempotent retry: %v", err)
 	}
-	if host.lastKey != firstKey { t.Fatalf("retry key=%q; want %q", host.lastKey, firstKey) }
+	if host.lastKey != firstKey { t.Fatalf("successor retry key=%q; want %q", host.lastKey, firstKey) }
+	if host.epoch != 2 || host.token != "successor-token" {
+		t.Fatalf("Host owner=(%q,%d); want (successor-token,2)", host.token, host.epoch)
+	}
 	if host.applied != 1 { t.Fatalf("Host apply count=%d; want exactly one", host.applied) }
 	if host.state != *mutation.ExpectedAfter { t.Fatalf("Host state=%+v; want ExpectedAfter", host.state) }
 }
