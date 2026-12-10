@@ -8,7 +8,7 @@ import (
 // ErrObjectReferenceOwnerClosed is returned when a clone tries to acquire an
 // owner-aware object reference after its receiving owner has closed admission.
 var (
-	ErrObjectReferenceOwnerClosed = errors.New("VBA object-reference owner is closed")
+	ErrObjectReferenceOwnerClosed             = errors.New("VBA object-reference owner is closed")
 	ErrObjectReferenceAcquisitionsInProgress = errors.New("VBA object-reference acquisitions are still in progress")
 )
 
@@ -200,8 +200,9 @@ func (owner *ObjectReferenceOwnerToken) PendingCleanupStatus() (handles, referen
 
 // PruneCompletedPendingCleanups removes handles whose cleanup was completed
 // by another lifecycle owner (for example, an Environment's ordered teardown
-// queue). It never invokes Host callbacks and leaves failed or retrying handles
-// registered. The returned count is the number of handles removed.
+// queue). Call after AcquisitionsDone. It never invokes Host callbacks and
+// leaves failed or retrying handles registered. The returned count is the
+// number of handles removed.
 func (owner *ObjectReferenceOwnerToken) PruneCompletedPendingCleanups() int {
 	if owner == nil {
 		return 0
