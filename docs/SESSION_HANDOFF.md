@@ -6812,3 +6812,12 @@ Date: 2026-12-11
 - Long-input tests: `93b8d072b4c382bbe4a6e433b59ea68bd273a04b`.
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ITERATIVE_LIKE_MATCHER.md`.
 - Local Go tests have not been executed; observe CI and do not claim success without actual job steps/results.
+
+
+## Like matcher equivalence coverage — 2026-12-11
+
+- Added exhaustive small-input comparisons between the iterative Like matcher and a bounded recursive test reference across literals, wildcards, digits, character classes, negated classes, and both compare modes.
+- Added Like-level tests for CompareText/CompareBinary, Null/Error/Nothing propagation, invalid compare mode, supplementary UTF-16 pairs, and isolated surrogates.
+- Tests: `4fbfe625f34b2fdd5b383d10579bfcaa5214f1f0` and `f9fabaa51bf7018cd1c24fca4adf226d540913e4`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_LIKE_MATCHER_EQUIVALENCE.md`.
+- CI jobs in the preceding run failed before step initialization (`steps=null`); local Go tests have not been run. Do not claim validation success.
