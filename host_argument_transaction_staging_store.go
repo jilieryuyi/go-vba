@@ -143,6 +143,7 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	defer os.Remove(tempName)
 	defer temp.Close()
 	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterTempCreate)
+	if err := ctx.Err(); err != nil { return err }
 	if err := temp.Chmod(0600); err != nil { return fmt.Errorf("govba: chmod staging payload: %w", err) }
 	if err := writeHostArgumentTransactionStagingFile(temp, data); err != nil { return err }
 	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterWrite)
