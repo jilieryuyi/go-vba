@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -308,5 +309,21 @@ func TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions(t *testi
 	if err != nil { t.Fatal(err) }
 	if len(versions) != 2 || versions[0] != 1 || versions[1] != 2 {
 		t.Fatalf("journal versions=%v; want contiguous [1 2]", versions)
+	}
+}
+
+
+func TestFileMutationReceiptStoreDirectorySyncCapabilityMatchesPlatformImplementation(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := runtime.GOOS != "windows"
+	if got := store.DirectorySyncSupported(); got != want {
+		t.Fatalf("DirectorySyncSupported()=%v on %s; want %v", got, runtime.GOOS, want)
+	}
+	var nilStore *FileHostArgumentTransactionMutationReceiptStore
+	if nilStore.DirectorySyncSupported() {
+		t.Fatal("nil receipt store must not report directory-sync support")
 	}
 }
