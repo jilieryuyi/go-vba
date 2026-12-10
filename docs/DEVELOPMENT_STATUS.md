@@ -1,3 +1,11 @@
+## 2026-12-10 — Tracked Environment retry-owner handoff
+
+- Added `TestTrackedEnvironmentCleanupTransfersSameTokenToRetryOwnerAfterReleaseFailure`.
+- Injected a transient Host object Release failure through `EvaluationContext.closeTrackedEnvironmentAs`. The first failed Close must transfer the existing Environment token from `cleanupOwnerEnvironment` to `cleanupOwnerEnvironmentRetry`, without registering a replacement or losing the obligation.
+- The retry-owner pass must reuse that exact token, retry the same Environment, detach the token only after successful teardown, and leave the dependency registry empty and valid.
+- Commit: `6dfef42`.
+- Validation: regression test committed; local Go execution is unavailable in this workflow. CI status is checked separately.
+
 ## 2026-12-10 — Tracked Environment close under concurrent owners
 
 - Added `TestEvaluationContextConcurrentEnvironmentCloseKeepsSingleCleanupToken` to exercise the integration boundary between `EvaluationContext.closeTrackedEnvironmentAs`, Environment.Close, and the cleanup dependency registry.
