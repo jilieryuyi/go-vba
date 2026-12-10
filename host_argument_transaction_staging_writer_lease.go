@@ -34,8 +34,8 @@ type hostArgumentTransactionStagingWriterLease struct {
 
 var hostArgumentTransactionStagingWriterLeases = struct {
 	sync.Mutex
-	byRoot map[string]*hostArgumentTransactionStagingWriterLeaseEntry
-}{byRoot: make(map[string]*hostArgumentTransactionStagingWriterLeaseEntry)}
+	byRoot map[string][]*hostArgumentTransactionStagingWriterLeaseEntry
+}{byRoot: make(map[string][]*hostArgumentTransactionStagingWriterLeaseEntry)}
 
 type hostArgumentTransactionStagingWriterLeaseEntry struct {
 	lease *hostArgumentTransactionStagingWriterLease
@@ -64,25 +64,28 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 
 	hostArgumentTransactionStagingWriterLeases.Lock()
 	defer hostArgumentTransactionStagingWriterLeases.Unlock()
-	if entry := hostArgumentTransactionStagingWriterLeases.byRoot[root]; entry != nil {
+	entries := hostArgumentTransactionStagingWriterLeases.byRoot[root]
+	for i, entry := range entries {
+		// A path can have multiple in-process lease generations after the
+		// directory at that path is replaced. Match by directory identity,
+		// not pathname alone, so an old generation cannot block a new root.
+		if !os.SameFile(rootInfo, entry.lease.rootInfo) {
+			continue
+		}
 		if entry.refs > 0 {
-			// A same-process reference is valid only while the path still
-			// identifies the directory captured by the original lease.
 			if err := verifyHostArgumentTransactionStagingWriterRoot(entry.lease); err != nil {
 				return nil, fmt.Errorf("govba: cannot reuse staging writer lease: %w", err)
-			}
-			if !os.SameFile(rootInfo, entry.lease.rootInfo) {
-				return nil, fmt.Errorf("govba: staging writer root identity differs from active lease at %s", root)
 			}
 			entry.refs++
 			return entry.lease, nil
 		}
-		// A previous final release failed after its caller lost the stack
-		// reference. Finish that cleanup before creating a replacement lease.
+		// Retry a failed final release only for this exact directory generation.
 		if err := removeHostArgumentTransactionStagingWriterMarkerLocked(entry.lease); err != nil {
 			return nil, err
 		}
-		delete(hostArgumentTransactionStagingWriterLeases.byRoot, root)
+		entries = append(entries[:i], entries[i+1:]...)
+		hostArgumentTransactionStagingWriterLeases.byRoot[root] = entries
+		break
 	}
 
 	token := make([]byte, 16)
@@ -128,7 +131,7 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, rootInfo, data, nil, fmt.Errorf("govba: verify staging writer root after marker publication: %w", statErr))
 	}
 	lease := &hostArgumentTransactionStagingWriterLease{root: root, path: path, data: data, rootInfo: rootInfo}
-	hostArgumentTransactionStagingWriterLeases.byRoot[root] = &hostArgumentTransactionStagingWriterLeaseEntry{lease: lease, refs: 1}
+	hostArgumentTransactionStagingWriterLeases.byRoot[root] = append(hostArgumentTransactionStagingWriterLeases.byRoot[root], &hostArgumentTransactionStagingWriterLeaseEntry{lease: lease, refs: 1})
 	return lease, nil
 }
 
@@ -219,22 +222,33 @@ func (l *hostArgumentTransactionStagingWriterLease) release() error {
 	}
 	hostArgumentTransactionStagingWriterLeases.Lock()
 	defer hostArgumentTransactionStagingWriterLeases.Unlock()
-	entry := hostArgumentTransactionStagingWriterLeases.byRoot[l.root]
-	if entry == nil || entry.lease != l {
+	entries := hostArgumentTransactionStagingWriterLeases.byRoot[l.root]
+	index := -1
+	var entry *hostArgumentTransactionStagingWriterLeaseEntry
+	for i, candidate := range entries {
+		if candidate.lease == l {
+			index, entry = i, candidate
+			break
+		}
+	}
+	if entry == nil {
 		return fmt.Errorf("govba: staging writer lease ownership bookkeeping mismatch")
 	}
 	if entry.refs > 1 {
 		entry.refs--
 		return nil
 	}
-	// A failed final cleanup leaves a zero-reference entry. The same handle
-	// can retry release, and a later acquire will finish cleanup before
-	// publishing a replacement marker.
+	// A failed final cleanup retains this exact generation for a later retry.
 	entry.refs = 0
 	if err := removeHostArgumentTransactionStagingWriterMarkerLocked(l); err != nil {
 		return err
 	}
-	delete(hostArgumentTransactionStagingWriterLeases.byRoot, l.root)
+	entries = append(entries[:index], entries[index+1:]...)
+	if len(entries) == 0 {
+		delete(hostArgumentTransactionStagingWriterLeases.byRoot, l.root)
+	} else {
+		hostArgumentTransactionStagingWriterLeases.byRoot[l.root] = entries
+	}
 	return nil
 }
 
@@ -255,15 +269,17 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 	}
 	hostArgumentTransactionStagingWriterLeases.Lock()
 	defer hostArgumentTransactionStagingWriterLeases.Unlock()
-	if hostArgumentTransactionStagingWriterLeases.byRoot[absolute] != nil {
-		return fmt.Errorf("govba: staging writer is active in this process")
-	}
 	rootInfo, err := os.Stat(absolute)
 	if err != nil {
 		return fmt.Errorf("govba: inspect staging directory before stale lease cleanup: %w", err)
 	}
 	if !rootInfo.IsDir() {
 		return fmt.Errorf("govba: staging writer root is not a directory")
+	}
+	for _, entry := range hostArgumentTransactionStagingWriterLeases.byRoot[absolute] {
+		if entry.refs > 0 && os.SameFile(rootInfo, entry.lease.rootInfo) {
+			return fmt.Errorf("govba: staging writer is active in this process")
+		}
 	}
 	path := filepath.Join(absolute, ".govba-staging.writer-lock")
 	data, err := os.ReadFile(path)
