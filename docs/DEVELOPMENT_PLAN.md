@@ -8169,3 +8169,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Add failure injection and crash/reopen tests around write, file flush, hard-link publication, and disposition.
 - [ ] Establish a verified Windows directory-entry durability strategy, or retain the explicit unsupported capability.
 - [ ] Run Linux full/race/vet and Windows compile/test suites with useful logs.
+
+
+## 2026-12-11 — Select Case evaluation-order regressions
+
+- [x] Verify the selector expression is evaluated exactly once.
+- [x] Verify later Case expressions are not evaluated after an earlier clause matches.
+- [x] Verify a reversed numeric Case range does not match.
+- [ ] Add reference-behavior coverage for Null, Empty, Error, and mixed-subtype range comparisons before changing coercion semantics.
+- [ ] Run focused Select Case tests, full Go suite, race detector, vet, and obtain actionable Linux/Windows CI logs.
