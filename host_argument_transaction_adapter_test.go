@@ -844,3 +844,45 @@ func TestPublicHostTransactionAdapterStageArrayPassesIsolatedSnapshot(t *testing
 		t.Fatalf("Host callback did not observe its own mutable snapshot: value=%d bounds=%#v", underlying.mutatedValue, underlying.mutatedBounds)
 	}
 }
+
+type sharedBridgeArrayReadTransaction struct {
+	*bridgeTestTransaction
+	source Value
+	metadata HostArrayArgumentMetadata
+}
+
+func (t *sharedBridgeArrayReadTransaction) ReadArray(_ context.Context, _ HostArgumentLocation) (Value, HostArrayArgumentMetadata, error) {
+	return t.source, t.metadata, nil
+}
+
+func TestPublicHostTransactionAdapterReadArrayReturnsIsolatedSnapshot(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(4))
+	if err != nil { t.Fatal(err) }
+	hostValue := Value{inner: source}
+	hostMetadata := HostArrayArgumentMetadata{
+		ElementDefault: Long(4),
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	underlying := &sharedBridgeArrayReadTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		source: hostValue,
+		metadata: hostMetadata,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	snapshot, metadata, err := adapter.ReadArray(context.Background(), location)
+	if err != nil { t.Fatalf("ReadArray: %v", err) }
+	if err := snapshot.SetArrayAt([]int64{0}, runtime.Long(88)); err != nil {
+		t.Fatalf("mutate returned snapshot: %v", err)
+	}
+	metadata.Bounds[0].Lower = 10
+	hostElement, err := underlying.source.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	hostInt, _ := hostElement.Int64()
+	if hostInt != 4 {
+		t.Fatalf("Host source element after caller mutation = %d, want 4", hostInt)
+	}
+	if underlying.metadata.Bounds[0].Lower != 0 {
+		t.Fatalf("Host metadata lower bound after caller mutation = %d, want 0", underlying.metadata.Bounds[0].Lower)
+	}
+}
