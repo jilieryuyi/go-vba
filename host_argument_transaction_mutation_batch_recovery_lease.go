@@ -308,7 +308,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	// Allocate the fencing epoch before exposing the ownership marker. A crash
 	// here may consume an epoch, but cannot leave a partial marker that blocks
 	// every future owner.
-	epoch, err := incrementHostArgumentTransactionMutationBatchRecoveryEpoch(s.root, request)
+	epoch, err := incrementHostArgumentTransactionMutationBatchRecoveryEpoch(s.root, request, s.syncDirectory)
 	if err != nil { return nil, err }
 	hostname, _ := os.Hostname()
 	record := hostArgumentTransactionMutationBatchRecoveryLeaseRecord{
@@ -498,7 +498,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFenc
 	return epoch, nil
 }
 
-func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, request HostArgumentTransactionOperationRequest) (uint64, error) {
+func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, request HostArgumentTransactionOperationRequest, syncDirectory func(string) error) (uint64, error) {
 	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
 	var current uint64
 	data, err := readHostArgumentTransactionRecoveryEpochFile(path)
@@ -521,7 +521,8 @@ func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, req
 	if err := tmp.Sync(); err != nil { cleanup(); return 0, fmt.Errorf("govba: sync recovery fencing epoch: %w", err) }
 	if err := tmp.Close(); err != nil { _ = os.Remove(tmpPath); return 0, fmt.Errorf("govba: close recovery fencing epoch: %w", err) }
 	if err := os.Rename(tmpPath, path); err != nil { _ = os.Remove(tmpPath); return 0, fmt.Errorf("govba: publish recovery fencing epoch: %w", err) }
-	if err := syncWALSnapshotDirectory(root); err != nil { return 0, fmt.Errorf("govba: persist recovery fencing epoch: %w", err) }
+	if syncDirectory == nil { syncDirectory = syncWALSnapshotDirectory }
+	if err := syncDirectory(root); err != nil { return 0, fmt.Errorf("govba: persist recovery fencing epoch: %w", err) }
 	return next, nil
 }
 
