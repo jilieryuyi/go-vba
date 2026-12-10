@@ -168,13 +168,13 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) SaveBatchManifes
 		publishErr = s.publishLink(tempName,path)
 	}
 	if publishErr != nil {
-		if errors.Is(err,os.ErrExist) {
+		if errors.Is(publishErr,os.ErrExist) {
 			existing,readErr:=s.LoadBatchManifest(ctx,request)
 			if readErr!=nil { return readErr }
 			if sameHostArgumentTransactionMutationBatchManifest(existing,manifest) { return s.syncRootContext(ctx) }
 			return ErrHostArgumentTransactionMutationBatchManifestConflict
 		}
-		return err
+		return publishErr
 	}
 	return s.syncRootContext(ctx)
 }
