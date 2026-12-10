@@ -220,3 +220,58 @@ End Sub`
 		t.Fatalf("close Session: %v", err)
 	}
 }
+
+
+// An unallocated dynamic Host array must remain a valid ByRef argument. VBA
+// may allocate it with ReDim during the call; the public Session bridge must
+// publish the new allocation and preserve its non-zero lower bound.
+func TestExternalSessionByRefUnallocatedArrayReDimWritesBackAllocation(t *testing.T) {
+	reference := &publicSessionArrayReference{
+		value: govba.UnallocatedArrayWithDefault(govba.Long(0)),
+		metadata: govba.HostArrayArgumentMetadata{
+			ElementDefault: govba.Long(0),
+		},
+	}
+	session := govba.NewSession()
+	source := `Public Sub AllocateValues(ByRef values() As Long)
+    ReDim values(2 To 3)
+    values(2) = 21
+    values(3) = 34
+End Sub`
+	if err := session.RegisterModule("PublicArrayReDim", source); err != nil {
+		t.Fatalf("register ReDim procedure: %v", err)
+	}
+	_, _, err := session.InvokePublicProcedureWithHostArguments(
+		"PublicArrayReDim", "AllocateValues",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("invoke public ReDim procedure: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host Read/Write calls = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	if !reference.value.IsArrayAllocated() {
+		t.Fatal("Host array remained unallocated after VBA ReDim")
+	}
+	bounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatalf("read ReDim bounds: %v", err)
+	}
+	wantBounds := []govba.ArrayBound{{Lower: 2, Upper: 3}}
+	if len(bounds) != len(wantBounds) || bounds[0] != wantBounds[0] {
+		t.Fatalf("ReDim bounds = %#v, want %#v", bounds, wantBounds)
+	}
+	for index, want := range map[int64]int64{2: 21, 3: 34} {
+		got, err := reference.value.ArrayAt([]int64{index})
+		if err != nil {
+			t.Fatalf("read ReDim element %d: %v", index, err)
+		}
+		if number, err := got.Int64(); err != nil || number != want {
+			t.Fatalf("ReDim element %d = %d, err=%v; want %d", index, number, err, want)
+		}
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
