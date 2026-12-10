@@ -574,3 +574,55 @@ func TestWithReceiverEvaluationFailureDoesNotEnterScope(t *testing.T) {
 		t.Fatalf("receiver evaluation failure leaked With scope: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+type withReceiverCountingFactory struct {
+	target *withTestObject
+	reads  int
+}
+
+func (f *withReceiverCountingFactory) ReadMember(name string) (runtime.Variant, error) {
+	if !strings.EqualFold(name, "Target") {
+		return runtime.Variant{}, ErrUnknownIdentifier
+	}
+	f.reads++
+	return runtime.ObjectValue(f.target), nil
+}
+
+func (f *withReceiverCountingFactory) LetMember(name string, value runtime.Variant) error {
+	return ErrUnsupportedMember
+}
+
+func (f *withReceiverCountingFactory) SetMember(name string, value runtime.Variant) error {
+	return ErrUnsupportedMember
+}
+
+func TestWithReceiverMemberExpressionIsEvaluatedExactlyOnce(t *testing.T) {
+	target := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(4)}}
+	factory := &withReceiverCountingFactory{target: target}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.DeclareVariable("factory", runtime.ObjectValue(factory)); err != nil {
+		t.Fatal(err)
+	}
+	program := parseStatementsForContext(
+		"With factory.Target\n" +
+			"  .Value = .Value + 3\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute With with member receiver: %v", err)
+	}
+	if factory.reads != 1 {
+		t.Fatalf("receiver member reads = %d, want exactly 1", factory.reads)
+	}
+	value, err := target.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("target.Value = %v, %v; want 7", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
