@@ -21093,6 +21093,7 @@ Date: 2026-12-10
 - Hardened `FileHostArgumentTransactionStagingStore.Save` to re-check the caller context after the temp-file write, after file sync, and after close, immediately before the atomic no-replace publication.
 - A cancellation observed before publication now returns the context error without linking the temp file into the operation namespace. The temp file is closed and removed through deferred cleanup.
 - Added deterministic cancellation tests at all three boundaries. Each asserts `context.Canceled`, no loadable payload, and no leaked `.tmp` file.
-- Commits: `6074c1b61ce7f9c3ecbe131874a68a5aa9c8717f`, `8b34182c1759dbd6c86446a2e793a3380c8c065a`.
+- Added an additional check immediately after temp-file creation so an already-canceled request does not proceed to chmod/write.
+- Commits: `6074c1b61ce7f9c3ecbe131874a68a5aa9c8717f`, `8b34182c1759dbd6c86446a2e793a3380c8c065a`, `5568dd39418131c730fb19e589551936dddb4796`, `51210c5ec65c1da658a22d157e44acf6e82f6bf0`.
 - Validation: source and regression are committed; Actions execution status must be checked separately. No local Go test execution is available in this session.
 - Semantics: cancellation racing after the final context check may still race with the atomic link. Once publication wins that race, Save may have published the payload; callers must use the operation ledger/receipt protocol to resolve outcomes rather than interpreting cancellation as proof that no durable write occurred.
