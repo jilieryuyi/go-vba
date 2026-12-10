@@ -673,7 +673,7 @@ func TestPublicHostTransactionAdapterRejectsMixedStageShapes(t *testing.T) {
 				if got, _ := underlying.stagedArrayValue.ArrayBounds(); len(got) != 1 {
 					t.Fatalf("underlying array stage was unexpectedly replaced: %v", got)
 				}
-				if underlying.staged != (Value{}) { t.Fatal("conflicting scalar stage reached underlying adapter") }
+				if underlying.staged.inner.Kind() != runtime.EmptyKind { t.Fatal("conflicting scalar stage reached underlying adapter") }
 			} else {
 				if err := adapter.Stage(context.Background(), location, runtime.Long(9)); err != nil {
 					t.Fatalf("first Stage: %v", err)
