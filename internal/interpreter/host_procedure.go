@@ -362,6 +362,14 @@ func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime
 			c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(value) })
 			err = errors.Join(err, fmt.Errorf("release transferred Host ByRef source snapshot: %w", closeErr))
 		}
+		if s.sourceMetadataDefault != nil {
+			metadataDefault := *s.sourceMetadataDefault
+			if closeErr := safeCloseHostStageValue(metadataDefault); closeErr != nil {
+				c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(metadataDefault) })
+				err = errors.Join(err, fmt.Errorf("release transferred Host array metadata default: %w", closeErr))
+			}
+			s.sourceMetadataDefault = nil
+		}
 		return fmt.Errorf("retain original Host ByRef snapshot: %w", err)
 	}
 	current, err := runtime.CloneOwnedObjectReferencesFor(value, s.owner)
@@ -373,6 +381,14 @@ func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime
 		if closeErr := safeCloseHostStageValue(value); closeErr != nil {
 			c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(value) })
 			err = errors.Join(err, fmt.Errorf("release transferred Host ByRef source snapshot: %w", closeErr))
+		}
+		if s.sourceMetadataDefault != nil {
+			metadataDefault := *s.sourceMetadataDefault
+			if closeErr := safeCloseHostStageValue(metadataDefault); closeErr != nil {
+				c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(metadataDefault) })
+				err = errors.Join(err, fmt.Errorf("release transferred Host array metadata default: %w", closeErr))
+			}
+			s.sourceMetadataDefault = nil
 		}
 		var pending *runtime.PendingObjectReferenceCleanup
 		if errors.As(err, &pending) { c.retainPendingCloneCleanup(pending) }
