@@ -5526,3 +5526,12 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Earlier runtime fixes in this continuation: `93130d6` updates `StringFromUTF16` and `TextUTF16` to use `cloneUTF16Units`; `a574ebb` adds constructor/accessor regressions.
 - GitHub Actions has not yet returned a run for the latest test commit. Prior runs remain failed/non-diagnostic with `steps: null`; do not claim tests pass.
 - Next: audit UDT field cloning and any remaining UTF-16 copy sites, then resume the P10 cross-project Class ownership/Host Ledger work.
+
+
+## 2026-12-10 — multiple receiving Context Class ownership
+
+- Added a two-consumer regression proving each receiving EvaluationContext holds an independent foreign Class owner pin. The declaring Context remains blocked after the first receiver closes and succeeds only after the second releases.
+- Test: `TestMultipleReceivingContextsReleaseForeignClassOwnershipIndependently` in `internal/interpreter/foreign_class_owner_test.go`.
+- Commits: `53afbad` (initial regression), `f6ae253` (gofmt-clean rewrite), plus `DEVLOG_2026-12-10_MULTI_CONTEXT_CLASS_OWNERSHIP.md`.
+- No workflow run was returned for the test commit at inspection time. Existing CI failure diagnostics remain incomplete; no test pass is claimed.
+- Next: add a deterministic retain-vs-owner-Close race test at the Context boundary, then inspect Host Ledger transaction recovery and cross-process idempotency.
