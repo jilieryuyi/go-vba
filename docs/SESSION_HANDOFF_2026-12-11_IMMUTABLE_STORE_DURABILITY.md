@@ -27,3 +27,12 @@ Date: 2026-12-11
 - Commit: `519dbc0ee58e0f3110afdbfc159f1fdb5e134d45` (test); `4713647e3978602bd80e1db7618d1e2a44c28ccd` (devlog).
 - Validation not run; no test pass is claimed.
 - Next: add build-tagged Unix / !unix directory-sync capability assertions.
+
+
+## Platform-specific WAL directory-sync capability tests
+
+- Added `host_argument_transaction_registry_wal_dirsync_unix_test.go` with a Unix build-tagged assertion that directory fsync is advertised, the directory Sync operation succeeds on the test filesystem, and WAL diagnostics expose the matching capability/mode.
+- Added `host_argument_transaction_registry_wal_dirsync_other_test.go` with a `!unix` build-tagged assertion that the portable fallback does not advertise directory fsync and WAL diagnostics report the matching unsupported mode.
+- Commits: Unix test `565c65f241e32442f3ef081682e4685049b92a2d`; !unix test `a25885a2c8fafb3d82a0b6bb772afcd0f6e09820`.
+- Validation: workflow run status is checked separately; no passing test is claimed while jobs expose no steps or logs.
+- Next: inspect whether receipt, lease, manifest, and evidence capability helpers use the same platform predicate on every supported GOOS; retain separate flags if their actual OS operations differ.
