@@ -7028,3 +7028,13 @@ Date: 2026-12-11
 - Commits: `2e48abc634264b5a451d32e765921a1775a228a3` (coverage) and `cd22132a47eeeffeb1b15adab8d845e62d90fcf0` (import/format cleanup and explicit test-handle release).
 - Validation remains pending: no local Go toolchain execution is available through the current repository connector. CI run `48663253406` exposed no step logs and no downloadable artifacts; failure cause remains unknown.
 - Next: expand validator tests to cover every tracked cleanup queue's missing/foreign/duplicate token paths, then decide whether Context diagnostics need a dedicated ledger lock or explicit quiescent-only contract. Do not introduce a lock across Host callbacks.
+
+
+## Clone rollback retained-handle ledger validation — 2026-12-11
+
+- Extended `CleanupDiagnostics` to inspect the live `pendingCloneCleanup` queue against `cloneCleanupRetained` without requiring the retained set to equal the queue. That distinction is intentional: Close detaches a batch while invoking Release callbacks, so retained handles may legitimately exist without a queue entry during an in-flight callback.
+- New diagnostics identify queue entries with no retained marker, duplicate queue entries that point to the same `PendingObjectReferenceCleanup`, and impossible nil keys in the retained set. `ValidateCleanup` now aggregates these as `ErrCleanupDiagnosticsInvalid`.
+- Added `TestValidateCleanupChecksCloneRetentionLedger` covering all three defects. Test fixtures create actual Runtime rollback handles by injecting partial object-reference acquisition failure plus a failed rollback Release; tests retry those handles successfully before returning.
+- Commits: `a95b6ede7794b7eeffdaa395ea69d521546c450f` (diagnostics), `ff836ec089247bad72d3d41e84ffba675353fb82` (validator), `f48f00614b81972b55bae5903155232b208bf59b` (tests), `35a4fceb557d678f651f31ac1ca0aacd00cd759a` and `2a321a3d0cc9bb8068ecfbb63856f99454b75694` (self-contained fixture corrections), `6d5b341f79dce8ed764a7d688dde9b0d955c83fa` (diagnostic field formatting).
+- CI remains inconclusive: latest run `48664170247` failed both Linux and Windows jobs, but the GitHub job records expose neither step details nor logs and the run has no artifacts. Local `go test` was not run because the repository cannot be cloned into the current container (outbound GitHub DNS is unavailable); the installed Go toolchain alone is not sufficient to validate the remote source.
+- Next: inspect the repository's cleanup diagnostics and test every queue's ownership transfer edge. Keep the detached-batch exception explicit and avoid making `ValidateCleanup` require a quiescent queue/retained-set equality that would reject legitimate reentrant cleanup.
