@@ -21105,3 +21105,11 @@ Date: 2026-12-10
 - This codifies the linearization point: before publication, observed cancellation prevents publication; after publication, the durable write has won and cancellation is not reported as proof of rollback.
 - Commit: `ea42eefb651d83fca2291bba114fb0d631e1d835`.
 - Validation remains pending because GitHub-hosted jobs are failing before runner allocation; no Go test output has been produced.
+
+
+## 2026-12-10 — Preserve staging lease cleanup failures
+
+- Fixed an error-loss path in `FileHostArgumentTransactionStagingStore.Save`: a failed writer-lease release was previously discarded whenever Save already had an error (for example, `context.Canceled`). The deferred cleanup now combines the primary operation error and the lease-release error with `errors.Join`.
+- Added `TestFileTransactionStagingStorePreservesCancellationAndLeaseReleaseErrors`. It forces cancellation before publication while replacing the lease marker, asserts that both cancellation and marker-ownership failure remain observable, restores the owned marker, and verifies that the next acquire retries pending cleanup successfully.
+- Commits: `0dda6ce7904595c9ae65bcd13f38be92538286bd`, `e3c9f8f764c3f9f100f7d4369769d1fa095e9f17`.
+- Validation: source and test are committed; local Go execution is unavailable in this session. CI must be checked for runner allocation and actual test output.
