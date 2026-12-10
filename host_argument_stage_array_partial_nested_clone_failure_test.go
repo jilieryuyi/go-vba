@@ -229,10 +229,10 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 
 	// The array snapshot has two nested object references. Let both Retains
 	// succeed, then fail the second Retain in the metadata-default clone.
-	// Its rollback Release, snapshot cleanup, and first adapter retry fail once.
-// The earlier array snapshot must wait for the later metadata clone rollback.
+	// Its rollback Release, both snapshot leaves, and the first adapter retry
+	// fail once. The earlier array snapshot waits for metadata rollback.
 	owner.failAt = owner.retainCalls + 4
-	owner.releaseFailures = 2
+	owner.releaseFailures = 4
 	stageErr := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1", Handle: &struct{}{},
 	}, source, metadataToRuntimeForStageTest(metadata))
@@ -491,7 +491,7 @@ func TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup(t *tes
 	// metadata clone after one successful Retain, then fail both rollback
 	// and array snapshot cleanup plus the first adapter retry.
 	owner.failAt = owner.retainCalls + 4
-	owner.releaseFailures = 3
+	owner.releaseFailures = 4
 	value, returnedMetadata, readErr := adapter.ReadArray(context.Background(), runtime.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1", Handle: &struct{}{},
 	})
