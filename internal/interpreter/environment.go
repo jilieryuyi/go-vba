@@ -1469,6 +1469,12 @@ func (e *Environment) Close() error {
 	pendingLValues := make([]environmentLValueCleanup, 0, len(lvalueBatch))
 	for i := len(lvalueBatch) - 1; i >= 0; i-- {
 		entry := lvalueBatch[i]
+		// A borrower or another cleanup owner may have discharged this
+		// acquisition-time obligation before the Environment reaches its
+		// fallback queue. Drop the stale record without releasing twice.
+		if entry.token != nil && entry.token.IsCompleted() {
+			continue
+		}
 		if !entry.hasValue {
 			result = errors.Join(result, fmt.Errorf("indexed l-value cleanup entry %d has no snapshot value", i))
 			if entry.token != nil {
