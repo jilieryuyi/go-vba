@@ -822,6 +822,19 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingCloneCleanup(err err
 	t.mu.Unlock()
 }
 
+func retryPendingCloneCleanupHandle(handle *runtime.PendingObjectReferenceCleanup) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("pending clone cleanup Retry panicked: %w", cause)
+			} else {
+				err = fmt.Errorf("pending clone cleanup Retry panicked: %v", recovered)
+			}
+		}
+	}()
+	return handle.Retry()
+}
+
 func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error {
 	t.mu.Lock()
 	pending := t.pendingCloneCleanup
@@ -832,9 +845,9 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 	var result error
 	for i := len(pending) - 1; i >= 0; i-- {
 		handle := pending[i]
-		if err := handle.Retry(); err != nil {
+		if err := retryPendingCloneCleanupHandle(handle); err != nil {
 			remaining = append(remaining, handle)
-			result = errors.Join(result, fmt.Errorf("retry Host array stage clone rollback cleanup: %w", err))
+			result = errors.Join(result, fmt.Errorf("retry Host transaction clone rollback cleanup: %w", err))
 		}
 	}
 	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
