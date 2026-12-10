@@ -5575,3 +5575,11 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Test commit: `e2a825c`. Detailed record: `docs/DEVLOG_2026-12-10_WAL_PARTIAL_TRUNCATE_FENCING.md`.
 - This is Registry crash-replay coverage, not proof of atomic Host-side token+epoch validation.
 - Next: add a concurrent fenced transition race against a WAL-backed Registry using independent handles, then verify standard Checkpoint's fencing persistence semantics and run diagnostics when CI exposes logs.
+
+
+## 2026-12-10 — concurrent WAL Registry handle fencing
+
+- Added `TestWALRegistryConcurrentHandlesFenceStaleRecoveryOwner`: two independently opened handles share one WAL; after epoch 2 is published while the first handle retains stale cached epoch 1, both owners race to perform Prepared -> CommitDecided. Epoch 1 must be rejected, epoch 2 succeeds, and the old handle refreshes to epoch 2.
+- Test commit: `d592072`. Detailed record: `docs/DEVLOG_2026-12-10_WAL_CONCURRENT_FENCING.md`.
+- This is in-process multi-handle concurrency coverage, not cross-process or Host-side-effect atomicity proof.
+- Next: inspect standard full-history Checkpoint and Snapshot v2 baseline-extension behavior with fenced records, then expand to subprocess-level writer-lease takeover tests if the lease lifecycle permits deterministic coverage.
