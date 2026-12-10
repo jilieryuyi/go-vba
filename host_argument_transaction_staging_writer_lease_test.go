@@ -432,16 +432,22 @@ func TestAbortStagingWriterMarkerRefusesReplacedRoot(t *testing.T) {
 
 
 // Same-process lease reuse must reject a path that now names another directory.
-func TestStagingWriterLeaseReuseRejectsReplacedRoot(t *testing.T) {
+func TestStagingWriterLeaseGenerationsSurviveRootReplacement(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "staging")
 	if err := os.Mkdir(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	first, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	oldLease, err := acquireHostArgumentTransactionStagingWriterLease(root)
 	if err != nil {
 		t.Fatal(err)
 	}
+	oldMarker := filepath.Join(root, ".govba-staging.writer-lock")
+	oldData, err := os.ReadFile(oldMarker)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	displaced := filepath.Join(parent, "staging-original")
 	if err := os.Rename(root, displaced); err != nil {
 		t.Fatal(err)
@@ -449,19 +455,36 @@ func TestStagingWriterLeaseReuseRejectsReplacedRoot(t *testing.T) {
 	if err := os.Mkdir(root, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if second, err := acquireHostArgumentTransactionStagingWriterLease(root); err == nil {
-		_ = second.release()
-		t.Fatal("lease reuse unexpectedly accepted a replacement root")
-	} else if !strings.Contains(err.Error(), "root directory changed") {
-		t.Fatalf("lease reuse error = %v, want root identity error", err)
+	newLease, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		t.Fatalf("acquire lease for replacement root generation: %v", err)
 	}
-	if err := os.Remove(root); err != nil {
+	newData, err := os.ReadFile(oldMarker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(newData) == string(oldData) {
+		t.Fatal("replacement root reused the previous generation marker")
+	}
+
+	if err := oldLease.release(); err == nil || !strings.Contains(err.Error(), "root directory changed") {
+		t.Fatalf("release displaced generation = %v, want root identity error", err)
+	}
+	if err := newLease.release(); err != nil {
+		t.Fatalf("release replacement generation: %v", err)
+	}
+	if _, err := os.Stat(oldMarker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("replacement marker remains after new generation release: %v", err)
+	}
+
+	if err := os.Rename(root, filepath.Join(parent, "staging-replacement")); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(displaced, root); err != nil {
 		t.Fatal(err)
 	}
-	if err := first.release(); err != nil {
-		t.Fatalf("release original lease after restoring root: %v", err)
+	if err := oldLease.release(); err != nil {
+		t.Fatalf("retry release of restored old generation: %v", err)
 	}
 }
+
