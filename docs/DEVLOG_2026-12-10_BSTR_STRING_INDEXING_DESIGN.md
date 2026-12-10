@@ -60,6 +60,9 @@ The first implementation slice is now committed:
 - `Left`, `Right`, and `Mid` slice UTF-16 code units and return `StringFromUTF16`, including slices that contain an isolated surrogate.
 - `VariantToAutomationBSTR` and `AutomationBSTRToVariant` preserve exact code units.
 - `AscW` reads the original first UTF-16 code unit, and `ChrW` constructs the exact code unit without replacing isolated surrogates.
+- `InStr` and `InStrRev` report UTF-16 code-unit positions and search the stored payload directly.
+- `StrReverse`, `AscB`, and `ChrB` now operate on UTF-16 code units.
+- `Replace` performs matching and replacement over UTF-16 units, preserving unmatched isolated surrogates.
 - Added regression tests for surrogate-pair splitting, clone ownership, and BSTR round trips.
 
 The legacy `Text()` accessor remains source-compatible and returns a Go UTF-8 view. It cannot represent an isolated surrogate and therefore displays U+FFFD for that code unit; callers requiring exact fidelity must use `TextUTF16()`.
