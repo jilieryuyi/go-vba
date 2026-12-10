@@ -21336,3 +21336,10 @@ Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and
 - Added table coverage for successful and informational return statuses, return-status failures, IO_STATUS_BLOCK completion failures, simultaneous return/completion failures, and unexpected STATUS_PENDING in either status location.
 - Added an unknown-status assertion to ensure the native NTSTATUS remains visible in the returned error even without a mapped Go sentinel.
 - These are Windows-build-tagged unit tests. They have not been executed locally or confirmed by CI; the latest workflow run remains non-diagnostic through the available job-log endpoint.
+
+
+## Windows staging-entry cleanup hardening — 2026-12-11
+
+- Hardened the failure-path cleanup helper: a nil file is a no-op; missing unlink/close operations become explicit errors instead of panics; failure of unlink does not suppress the close attempt.
+- Added regressions proving unlink and close failures are both discoverable with `errors.Is`, and that missing cleanup callbacks are diagnosed while the available cleanup operation still runs.
+- Windows-only tests are committed but have not been executed locally. The recent Actions jobs still fail before exposing steps/logs; no test pass is claimed.
