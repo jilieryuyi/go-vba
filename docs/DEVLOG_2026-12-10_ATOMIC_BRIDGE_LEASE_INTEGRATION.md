@@ -47,3 +47,5 @@ The Host must serialize this barrier with its fenced mutation method. Once the b
 
 
 Lease-backed coordinator construction now requires this capability in addition to the fenced mutation interface. This prevents an adapter from silently entering the lease-backed path without a way to publish the new epoch before terminal-receipt short-circuits. The batch test adapter was updated to model the same barrier.
+
+Added `TestAtomicFencedHostLedgerBarrierRejectsDelayedMutation` to prove a former owner carrying epoch 1 is rejected after the Host has independently accepted epoch 2, without changing target state or producing an effect.
