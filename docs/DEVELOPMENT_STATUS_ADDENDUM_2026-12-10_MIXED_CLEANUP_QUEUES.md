@@ -164,3 +164,9 @@ Regression coverage:
 - `TestHostCleanupLedgerRejectsDuplicateTokenAcrossPayloads` verifies duplicate identity is rejected and a restored one-to-one mapping passes validation.
 
 Implementation commits: `42e4704`, `d8d7c2c`, `6f6d5ba`, `ccbae19`.
+
+CI diagnostics for the readiness and duplicate-ledger regression changes:
+- Code/test commit `ccbae19` triggered workflow run `48505402515`.
+- Go 1.23 and Windows native Automation jobs both report failure, but both expose `steps: null` and `logs_url: null`.
+- Failed jobs were re-run; this run still provides no usable step output. No local Go test execution was available.
+- The readiness projection and duplicate-token regression therefore remain unverified by an executable test result.
