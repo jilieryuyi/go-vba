@@ -1,3 +1,11 @@
+## 2026-12-10 — Tracked Environment close under concurrent owners
+
+- Added `TestEvaluationContextConcurrentEnvironmentCloseKeepsSingleCleanupToken` to exercise the integration boundary between `EvaluationContext.closeTrackedEnvironmentAs`, Environment.Close, and the cleanup dependency registry.
+- The test blocks the first Host Release, then invokes the same Environment through the retry-owner path. The overlapping attempt must return `ErrEnvironmentClosing`, while the original dependency token remains attached and pending exactly once.
+- After the first Release resumes, the test verifies exactly one Host Release, Environment completion, token detachment, zero pending obligations, and a valid registry ledger.
+- Commits: `e9e9689`, `1de67d8`.
+- Validation: test and documentation committed; local Go execution is unavailable in this workflow. CI status is checked separately.
+
 ## 2026-12-10 — Cleanup token ownership handoff races
 
 - Added `TestCleanupDependencyTransferFromRacesCompletionWithoutLosingOwnership`: 250 concurrent races between an expected-owner transfer and token completion. It verifies that transfer either wins and the subsequent completion discharges the receiving owner's obligation, or completion wins and the stale transfer is rejected as completed.
