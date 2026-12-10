@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
-	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 // This test uses a real classInstance rather than a synthetic
@@ -409,9 +409,9 @@ func (tx *classHostTransaction) Close() error {
 }
 
 type classHostTransactionalReference struct {
-	storage    *classHostArgumentReference
+	storage     *classHostArgumentReference
 	coordinator *classHostTransactionCoordinator
-	location   runtime.HostArgumentTransactionLocation
+	location    runtime.HostArgumentTransactionLocation
 }
 
 func (r *classHostTransactionalReference) Read() (runtime.Variant, error) {
@@ -646,8 +646,8 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 		t.Fatalf("release initial caller reference: %v", err)
 	}
 	coordinator := &classHostTransactionCoordinator{
-		storage: storage,
-		stageErr: stageFailure,
+		storage:     storage,
+		stageErr:    stageFailure,
 		rollbackErr: rollbackFailure,
 		closeErrors: []error{closeFailure, nil},
 	}
@@ -750,7 +750,10 @@ func TestHostTransactionDefinitiveCommitFailureReleasesStagedClass(t *testing.T)
 	if err := ctx.ReleaseObject(initial); err != nil {
 		t.Fatalf("release initial caller reference: %v", err)
 	}
-	coordinator := &classHostTransactionCoordinator{storage: storage, commitErr: commitFailure}
+	coordinator := &classHostTransactionCoordinator{
+		storage:   storage,
+		commitErr: commitFailure,
+	}
 	reference := &classHostTransactionalReference{
 		storage: storage,
 		coordinator: coordinator,
