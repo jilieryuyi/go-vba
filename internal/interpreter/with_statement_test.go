@@ -1774,3 +1774,53 @@ func TestWithNestedIndexedReceiverStopsAfterIntermediateGetterFailure(t *testing
 			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+func TestWithReceiverFailureUnderResumeNextSkipsBodyAndContinues(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	receiverFailure := errors.New("With receiver evaluation failed")
+	receiverCalls, bodyCalls := 0, 0
+	if err := ctx.RegisterBuiltinFunction("FailWithReceiverForResumeNext", func([]runtime.Variant) (runtime.Variant, error) {
+		receiverCalls++
+		return runtime.Variant{}, receiverFailure
+	}); err != nil {
+		t.Fatalf("register failing receiver: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("RecordWithBodyExecution", func([]runtime.Variant) (runtime.Variant, error) {
+		bodyCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register body recorder: %v", err)
+	}
+	if err := ctx.DeclareVariable("continuedAfterWithFailure", runtime.Long(0)); err != nil {
+		t.Fatalf("declare continuation marker: %v", err)
+	}
+
+	err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"With FailWithReceiverForResumeNext()\n" +
+			"  RecordWithBodyExecution()\n" +
+			"End With\n" +
+			"continuedAfterWithFailure = 1",
+	))
+	if err != nil {
+		t.Fatalf("Resume Next should handle receiver evaluation failure: %v", err)
+	}
+	if receiverCalls != 1 {
+		t.Fatalf("receiver calls = %d, want 1", receiverCalls)
+	}
+	if bodyCalls != 0 {
+		t.Fatalf("With body executed %d times after receiver failure, want 0", bodyCalls)
+	}
+	value, err := ctx.Resolve("continuedAfterWithFailure")
+	if err != nil {
+		t.Fatalf("resolve continuation marker: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("continuation marker = %v (%v), want 1", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 || ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("Resume Next after receiver failure leaked state: with=%d cells=%d execute=%d call=%d stack=%#v",
+			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
