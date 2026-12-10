@@ -124,4 +124,50 @@ func TestWALLeaseReceiptCrashReopenPreservesPreparedRecoveryBoundary(t *testing.
 	if latest.State != HostArgumentTransactionMutationReceiptApplying || latest.RecoveryFencingEpoch != 2 {
 		t.Fatalf("successor receipt=%+v; want Applying at epoch 2 pending Host re-observation", latest)
 	}
+
+	// Model the ambiguous crash window in which the Host accepted the
+	// conditional mutation but the worker died before publishing Applied.
+	// Recovery must observe ExpectedAfter and finalize the receipt without
+	// issuing a second Host mutation.
+	mutation := newBatchMutation(1, "before", "after")
+	adapter := &crashReopenEpochMutationAdapter{
+		batchMutationTestAdapter: &batchMutationTestAdapter{
+			states: map[uint64]HostArgumentTransactionStateCondition{
+				1: *mutation.ExpectedAfter,
+			},
+		},
+		epoch: epoch,
+	}
+	recovered, err := ReconcileHostArgumentTransactionMutation(
+		context.Background(), successorGuard, request, mutation, adapter,
+	)
+	if err != nil { t.Fatalf("reconcile Applying receipt against Host state: %v", err) }
+	if recovered.State != HostArgumentTransactionMutationReceiptApplied ||
+		recovered.RecoveryFencingEpoch != 2 || recovered.ObservedState == nil ||
+		*recovered.ObservedState != *mutation.ExpectedAfter {
+		t.Fatalf("recovered receipt=%+v; want Applied with authoritative after-state at epoch 2", recovered)
+	}
+	if adapter.observations != 1 {
+		t.Fatalf("Host observations=%d; want one authoritative re-observation", adapter.observations)
+	}
+	if adapter.attempts[1] != 0 || len(adapter.applied) != 0 {
+		t.Fatalf("Host Apply attempts=%v applied=%v; recovery must not replay an already-applied mutation", adapter.attempts, adapter.applied)
+	}
+}
+
+type crashReopenEpochMutationAdapter struct {
+	*batchMutationTestAdapter
+	epoch uint64
+	observations int
+}
+
+func (a *crashReopenEpochMutationAdapter) FencingEpoch() uint64 { return a.epoch }
+
+func (a *crashReopenEpochMutationAdapter) ObserveMutation(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+) (HostArgumentTransactionStateCondition, error) {
+	a.observations++
+	return a.batchMutationTestAdapter.ObserveMutation(ctx, request, mutation)
 }
