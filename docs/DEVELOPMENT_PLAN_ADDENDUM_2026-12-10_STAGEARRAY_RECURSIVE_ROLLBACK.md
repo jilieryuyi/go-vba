@@ -24,10 +24,11 @@ The current gap is proving that these two behaviors compose at the Host transact
 
 ### P10-SA-2 — Reentrancy and panic composition
 
-- [ ] Repeat the partial-retain scenario when the Host StageArray callback panics.
-- [ ] Verify panic containment does not discard pending cleanup ownership.
-- [ ] Verify reentrant cleanup registration is retained for a later Close pass and is not retried twice in one pass.
-- [ ] Verify Host Close remains behind the cleanup barrier.
+- [x] Added `TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable`: the Host StageArray callback panics after receiving the borrowed snapshots, then one native Release fails during callback-snapshot teardown.
+- [x] Assert the panic is surfaced as an invocation error while the failed snapshot remains in the adapter cleanup queue.
+- [x] Assert Host Close is not called until a later Adapter.Close retries and completes the pending Release.
+- [ ] Add a deterministic reentrant registration case where a Release callback registers a second cleanup handle during a detached retry batch; verify it is deferred to the next Close pass and not retried twice in the same pass.
+- [ ] Verify end-to-end interpreter array staging with both Commit and Rollback.
 
 ### P10-SA-3 — End-to-end transaction path
 
@@ -70,3 +71,17 @@ The latest Actions run failed for both Go 1.23 and Windows Automation jobs, but 
 - [ ] Confirm focused test, full suite, race suite, vet, and Windows native Automation on a runner with accessible logs.
 
 The test commit is `fd03d938ce6f4f8b8e9b777d8f8dad0bad13f807`. Its Go Actions run `48480824573` failed for both Go 1.23 jobs, but the job payload again contains `steps: null` and `logs_url: null`; this does not establish whether the source compiled or which assertion failed. Do not mark validation complete.
+
+
+## P10-SA-2 follow-up — callback panic plus snapshot Release failure
+
+- [x] Added `host_argument_stage_array_panic_release_retry_test.go`.
+- [x] The fixture contains an outer UDT, nested UDT, scalar native reference, and nested object array.
+- [x] Injected a StageArray callback panic and one callback-snapshot Release failure in the same invocation.
+- [x] Asserted four callback leases are acquired, three are released immediately, one remains queued, and Host Close is blocked until Adapter.Close retries it.
+- [x] Asserted source array and metadata-default leases remain independently owned and can be released after transaction close.
+- [ ] Focused tests, full suite, race suite, vet, and Windows native Automation remain unverified.
+
+The test was committed as `160e9f48e7b2e83cb5d93085c7d587c729c3f0f9`. Its Actions run `48481212598` failed in both Go 1.23 jobs. GitHub reports no job steps, and downloading either job log returns `BlobNotFound`; no source-level failure can be diagnosed from that response. Do not mark validation complete.
+
+A temporary redundant test file from the preceding iteration was removed in commit `adf428026a1b5c2ed737e0ff682835778c159a46`; the existing recursive-clone regression suite already covers that scenario more thoroughly.
