@@ -8004,3 +8004,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add a regression proving transferred source and stage-owned leases are each released exactly once.
 - [ ] Add full ReadArray integration coverage for object-bearing elements and object-bearing metadata defaults, including validation and cleanup failure.
 - [ ] Run focused/full Go tests, race detector, vet, and Windows Automation on an assigned runner.
+
+
+
+## 2026-12-10 — Transactional Host ReadArray object ownership
+- [x] Add end-to-end coverage for owned Native Object leases in ReadArray array elements and metadata ElementDefault.
+- [x] Verify successful transaction teardown releases source snapshots and stage-owned copies exactly once.
+- [x] Verify ReadArray metadata mismatch before Stage creation still releases both transferred snapshots.
+- [ ] Inject Release failures for ReadArray element/default leases and verify EvaluationContext retry behavior.
+- [ ] Cover StageArray callback failure and partial staging with object-bearing arrays and nested UDT values.
