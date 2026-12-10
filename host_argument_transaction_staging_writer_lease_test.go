@@ -488,3 +488,59 @@ func TestStagingWriterLeaseGenerationsSurviveRootReplacement(t *testing.T) {
 	}
 }
 
+
+
+func TestStagingWriterMarkerRemovalUsesExpectedRootAndContents(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	owned := []byte("owned marker")
+	if err := os.WriteFile(marker, owned, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionStagingMarkerAtRoot(root, filepath.Base(marker), rootInfo, []byte("different marker")); err == nil {
+		t.Fatal("marker removal accepted different marker contents")
+	}
+	if got, err := os.ReadFile(marker); err != nil || string(got) != string(owned) {
+		t.Fatalf("marker changed after rejected removal: %q, %v", got, err)
+	}
+	if err := removeHostArgumentTransactionStagingMarkerAtRoot(root, filepath.Base(marker), rootInfo, owned); err != nil {
+		t.Fatalf("remove owned marker through root handle: %v", err)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker remains after successful removal: %v", err)
+	}
+}
+
+func TestStagingWriterMarkerRemovalRejectsReplacedRootIdentity(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.WriteFile(marker, []byte("replacement"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err = removeHostArgumentTransactionStagingMarkerAtRoot(root, filepath.Base(marker), rootInfo, []byte("replacement"))
+	if err == nil {
+		t.Fatal("marker removal accepted a replacement root identity")
+	}
+	if got, readErr := os.ReadFile(marker); readErr != nil || string(got) != "replacement" {
+		t.Fatalf("replacement marker was changed: %q, %v", got, readErr)
+	}
+}
