@@ -314,6 +314,35 @@ func syncHostArgumentTransactionReceiptDirectory(root string) error {
 }
 
 
+// HostArgumentTransactionMutationReceiptDurability describes the guarantees
+// the receipt store implementation attempts to provide. These are capability
+// indicators, not promises about the behavior of a particular filesystem,
+// storage controller, or virtualized environment.
+type HostArgumentTransactionMutationReceiptDurability struct {
+	// AtomicNoReplacePublication indicates that receipt frames are published
+	// with a no-replace hard link, preventing replacement of an existing version.
+	AtomicNoReplacePublication bool
+	// FileContentSync indicates that staged receipt contents are synced before
+	// publication.
+	FileContentSync bool
+	// DirectoryEntrySync indicates that the implementation attempts to sync
+	// the containing directory after publication.
+	DirectoryEntrySync bool
+}
+
+// DurabilityCapabilities reports the receipt store's implementation-level
+// durability capabilities. A nil receiver reports no capabilities.
+func (s *FileHostArgumentTransactionMutationReceiptStore) DurabilityCapabilities() HostArgumentTransactionMutationReceiptDurability {
+	if s == nil || s.root == "" {
+		return HostArgumentTransactionMutationReceiptDurability{}
+	}
+	return HostArgumentTransactionMutationReceiptDurability{
+		AtomicNoReplacePublication: true,
+		FileContentSync: true,
+		DirectoryEntrySync: s.DirectorySyncSupported(),
+	}
+}
+
 // DirectorySyncSupported reports whether this build attempts an actual
 // directory fsync after publishing or retrying receipt journal entries.
 // A true result means the OS-specific implementation issues a directory Sync;
