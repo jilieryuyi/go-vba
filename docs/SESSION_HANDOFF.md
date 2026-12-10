@@ -5230,3 +5230,5 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Code commit: `f2cb923`.
 - Workflow `48445650416` completed Failed; both Go 1.23 jobs again exposed no steps or downloadable logs. This does not provide compiler/test diagnostics. Local Go validation remains unavailable in this environment.
 - Next: test Commit panic after Host publication and validate the exact structured outcome; audit the adapter contract for idempotent Close and partial Stage behavior; then run the package and repository suites on a functioning Go checkout.
+- Added `TestHostTransactionCommitPanicAfterPublicationRetainsRealClass`: Commit publishes the replacement into persistent Host storage and then panics. The test verifies `ErrHostArgumentCommitOutcomeUnknown`, the panic cause, structured outcome flags, no Rollback, successful transaction Close, and persistent ownership of the published Class until Host storage is released.
+- Code commit: `f3f3e21`. Workflow status was not yet available at the time this handoff entry was written.
