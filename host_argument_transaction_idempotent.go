@@ -189,15 +189,16 @@ func (e *HostArgumentTransactionRejectedCleanupError) Error() string {
 		return "<nil>"
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.cause == nil && e.initialCloseErr == nil {
+	cause, initialCloseErr := e.cause, e.initialCloseErr
+	e.mu.Unlock()
+	if cause == nil && initialCloseErr == nil {
 		return "govba: rejected Host transaction cleanup failed"
 	}
-	if e.initialCloseErr == nil {
-		return e.cause.Error()
+	if initialCloseErr == nil {
+		return cause.Error()
 	}
-	cleanupErr := fmt.Errorf("close rejected idempotent transaction: %w", e.initialCloseErr)
-	return errors.Join(e.cause, cleanupErr).Error()
+	cleanupErr := fmt.Errorf("close rejected idempotent transaction: %w", initialCloseErr)
+	return errors.Join(cause, cleanupErr).Error()
 }
 
 // Unwrap preserves errors.Is/errors.As for the original Begin/validation and
@@ -282,7 +283,7 @@ func (e *HostArgumentTransactionRejectedCleanupError) TransferCleanupTo(owner Ho
 	e.transferInProgress = true
 	e.mu.Unlock()
 
-	err := owner.RetainHostArgumentTransactionCleanup(e.retryCleanupFromOwner)
+	err := callRetainHostArgumentTransactionCleanup(owner, e.retryCleanupFromOwner)
 
 	e.mu.Lock()
 	e.transferInProgress = false
@@ -294,6 +295,15 @@ func (e *HostArgumentTransactionRejectedCleanupError) TransferCleanupTo(owner Ho
 		return fmt.Errorf("transfer rejected transaction cleanup: %w", err)
 	}
 	return nil
+}
+
+func callRetainHostArgumentTransactionCleanup(owner HostArgumentTransactionCleanupOwner, cleanup func() error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("cleanup owner registration panicked: %v", recovered)
+		}
+	}()
+	return owner.RetainHostArgumentTransactionCleanup(cleanup)
 }
 
 func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupFromOwner() error {
@@ -317,7 +327,7 @@ func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupFromOwner() er
 
 	e.mu.Lock()
 	e.cleanupInProgress = false
-	if closeErr == nil && e.transaction == tx {
+	if closeErr == nil {
 		e.transaction = nil
 	}
 	e.mu.Unlock()
