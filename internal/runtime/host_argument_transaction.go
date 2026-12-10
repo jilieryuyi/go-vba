@@ -162,6 +162,11 @@ type HostArgumentTransactionCoordinator interface {
 // failed Close obligation to EvaluationContext teardown; adapters must not
 // invalidate or discard the handle while reporting an unsuccessful Close.
 type HostArgumentTransaction interface {
+	// Read returns a snapshot whose owned object-reference leases are
+	// transferred to the caller. The interpreter releases those leases after
+	// it has retained any stage-owned copies, including on validation failure.
+	// Adapters returning borrowed Host objects may return ordinary Variants;
+	// CloseOwnedObjectReferences is then a no-op for those leaves.
 	Read(context.Context, HostArgumentTransactionLocation) (Variant, error)
 	Stage(context.Context, HostArgumentTransactionLocation, Variant) error
 	Commit(context.Context) error
@@ -180,6 +185,10 @@ type HostArgumentTransaction interface {
 // through incompatible scalar and array capabilities. Scalar-only transactions
 // need not implement this optional capability.
 type HostArgumentArrayTransaction interface {
+	// ReadArray transfers ownership of the returned Variant's object-reference
+	// leases and of ArrayArgumentMetadata.ElementDefault's leases to the caller.
+	// Both are released by the interpreter after it has retained stage-owned
+	// copies, including when metadata/value validation fails.
 	ReadArray(context.Context, HostArgumentTransactionLocation) (Variant, ArrayArgumentMetadata, error)
 	StageArray(context.Context, HostArgumentTransactionLocation, Variant, ArrayArgumentMetadata) error
 }
