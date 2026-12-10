@@ -79,7 +79,7 @@ func TestRepeatedResumeRetrySelectInsideGoSubPreservesNestedWithAndForEach(t *te
 		t.Fatalf("Run with repeated Resume inside nested execution scopes: %v", err)
 	}
 	for name, pair := range map[string]struct {
-		value runtime.Object
+		value *withTestObject
 		want int64
 	}{
 		"outerTarget.Value": {outer, 120},
