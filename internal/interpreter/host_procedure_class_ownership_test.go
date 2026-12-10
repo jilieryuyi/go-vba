@@ -49,33 +49,58 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 	}
 
 	hostContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	stage := &hostProcedureStage{}
+	writer := &variable{name: "hostByRefWriter"}
+	stage := &hostProcedureStage{cells: []*variable{writer}}
 	if err := stage.initializeOwned(hostContext, value); err != nil {
 		t.Fatalf("initialize Host ByRef stage: %v", err)
 	}
 
-	instance.referenceMu.Lock()
-	referencesAfterStage := instance.references
-	instance.referenceMu.Unlock()
-	if referencesAfterStage != 3 {
-		t.Fatalf("class references after staging = %d, want caller + original snapshot + current snapshot (3)", referencesAfterStage)
+	secondValue, err := source.Evaluate(parseExpressionForContext("New HostByRefPinnedClass"))
+	if err != nil {
+		t.Fatalf("construct replacement class: %v", err)
 	}
-	owners, foreignReferences := source.foreignClassOwnerCounts()
-	if owners != 1 || foreignReferences != 2 {
-		t.Fatalf("foreign owners/references after staging = %d/%d, want 1/2", owners, foreignReferences)
+	secondObject, err := secondValue.Object()
+	if err != nil {
+		t.Fatalf("read replacement class object: %v", err)
+	}
+	secondInstance, ok := secondObject.(*classInstance)
+	if !ok {
+		t.Fatalf("replacement object type = %T, want *classInstance", secondObject)
+	}
+
+	if err := stage.assignAndPublish(writer, secondValue); err != nil {
+		t.Fatalf("replace staged Class instance: %v", err)
+	}
+	instance.referenceMu.Lock()
+	firstReferences := instance.references
+	instance.referenceMu.Unlock()
+	secondInstance.referenceMu.Lock()
+	secondReferences := secondInstance.references
+	secondInstance.referenceMu.Unlock()
+	if firstReferences != 3 || secondReferences != 2 {
+		t.Fatalf("references after replacement = old:%d new:%d, want old caller+two retained snapshots (3), new caller+current snapshot (2)", firstReferences, secondReferences)
+	}
+	if instance.disposed || secondInstance.disposed {
+		t.Fatal("a Class instance was disposed during Host ByRef replacement")
+	}
+	if owners, references := source.foreignClassOwnerCounts(); owners != 1 || references != 3 {
+		t.Fatalf("foreign owners/references after replacement = %d/%d, want 1/3", owners, references)
 	}
 
 	if err := source.ReleaseObject(value); err != nil {
 		t.Fatalf("release caller's original object reference: %v", err)
 	}
-	instance.referenceMu.Lock()
-	referencesAfterCallerRelease := instance.references
-	instance.referenceMu.Unlock()
-	if referencesAfterCallerRelease != 2 {
-		t.Fatalf("class references after caller release = %d, want two Host stage leases", referencesAfterCallerRelease)
+	if err := source.ReleaseObject(secondValue); err != nil {
+		t.Fatalf("release caller's replacement object reference: %v", err)
 	}
-	if instance.disposed {
-		t.Fatal("class instance disposed while Host ByRef snapshots still owned it")
+	instance.referenceMu.Lock()
+	firstReferences = instance.references
+	instance.referenceMu.Unlock()
+	secondInstance.referenceMu.Lock()
+	secondReferences = secondInstance.references
+	secondInstance.referenceMu.Unlock()
+	if firstReferences != 2 || secondReferences != 1 {
+		t.Fatalf("references after caller releases = old:%d new:%d, want old:2 new:1", firstReferences, secondReferences)
 	}
 
 	closeErr := source.Close()
@@ -83,8 +108,8 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 	if !errors.As(closeErr, &foreignOwnerErr) {
 		t.Fatalf("source Context.Close error = %v, want ForeignClassOwnerReferencesError", closeErr)
 	}
-	if instance.disposed {
-		t.Fatal("source Context disposed class while Host ByRef leases remained")
+	if instance.disposed || secondInstance.disposed {
+		t.Fatal("source Context disposed a Class instance while Host ByRef leases remained")
 	}
 
 	if err := stage.closeOwned(hostContext); err != nil {
@@ -99,7 +124,7 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 	if err := source.Close(); err != nil {
 		t.Fatalf("retry source Context.Close after Host cleanup: %v", err)
 	}
-	if !instance.disposed {
-		t.Fatal("class instance was not disposed after its final Host lease was released")
+	if !instance.disposed || !secondInstance.disposed {
+		t.Fatalf("Class disposal after final Host lease release = old:%t new:%t, want both disposed", instance.disposed, secondInstance.disposed)
 	}
 }
