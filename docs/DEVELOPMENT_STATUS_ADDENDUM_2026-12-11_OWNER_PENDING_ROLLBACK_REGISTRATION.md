@@ -24,6 +24,7 @@ This complements `TestOwnerAcquisitionsDoneWaitsForCloneRollbackAfterAdmissionCl
 
 - `bebe1cbf5a0fbb7f700913db33ddba1df580c15e` — initial pending rollback registration regression.
 - `8cd5a84d153f7130f4a98805d3ff266e0aede3ca` — correct the test lease source type.
+- `d4db990b6ce7816ab0adea3fa0188874554fe5f4` — normalize the fixture formatting.
 
 ## Validation
 
