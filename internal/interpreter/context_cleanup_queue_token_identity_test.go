@@ -116,3 +116,41 @@ func TestCleanupDiagnosticsDetectsDuplicateQueueTokenAttachment(t *testing.T) {
 		t.Fatalf("duplicate queue attachment was not diagnosed: %+v", diagnostics.QueueTokenMismatches)
 	}
 }
+
+
+func TestEvaluationContextDoesNotRequeueCompletedCloneCleanupFromStaleError(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	state, source := newPartialCloneCleanupSource()
+	_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+	if !errors.Is(cloneErr, errPartialCloneForEnvironment) || !errors.Is(cloneErr, errPartialCloneRelease) {
+		t.Fatalf("clone error = %v, want partial clone and rollback Release errors", cloneErr)
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error %T (%v) does not contain pending cleanup", cloneErr, cloneErr)
+	}
+	if state.attempts != 1 {
+		t.Fatalf("initial Release attempts = %d, want 1", state.attempts)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("external owner retry: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("pending status after external retry = (%d, %t, %t), want (0, false, true)", count, retrying, complete)
+	}
+
+	// The original clone error may still be propagated after another owner
+	// has completed its cleanup handle. The context must not create a new
+	// queue entry or dependency token for that discharged obligation.
+	ctx.retainPendingCloneCleanup(pending)
+	if len(ctx.pendingCloneCleanup) != 0 || len(ctx.cloneCleanupRetained) != 0 {
+		t.Fatalf("completed cleanup was retained: queue=%d set=%d, want 0/0",
+			len(ctx.pendingCloneCleanup), len(ctx.cloneCleanupRetained))
+	}
+	if ctx.cleanupDependencies != nil && ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("completed cleanup created %d dependency tokens, want 0", ctx.cleanupDependencies.Pending())
+	}
+	if state.attempts != 2 {
+		t.Fatalf("Release attempts after stale handoff = %d, want exactly 2", state.attempts)
+	}
+}
