@@ -1000,3 +1000,39 @@ func TestRecoveryLeaseEpochSyncFailureConsumesEpochWithoutPublishingLease(t *tes
 		t.Fatalf("recovered acquisition epoch=%d; want 2 (no reuse)", got)
 	}
 }
+
+
+func TestRecoveryLeaseCleanupRemovesOnlyOperationEpochTemps(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "epoch-temp-operation-scope")
+	other := newCoordinatorTestRequest(t, "epoch-temp-other-operation")
+	orphan := filepath.Join(root, ".recovery-epoch-"+store.operationKey(request)+"-abandoned.tmp")
+	unrelated := filepath.Join(root, ".recovery-epoch-"+store.operationKey(other)+"-active.tmp")
+	if err := os.WriteFile(orphan, []byte("incomplete epoch"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(unrelated, []byte("other operation"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	syncCalls := 0
+	store.syncDir = func(dir string) error {
+		syncCalls++
+		return syncWALSnapshotDirectory(dir)
+	}
+	if err := store.cleanupOrphanRecoveryLeaseTemps(request); err != nil {
+		t.Fatalf("cleanup operation epoch temp: %v", err)
+	}
+	if _, err := os.Lstat(orphan); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("operation's orphan epoch temp remains: %v", err)
+	}
+	if _, err := os.Lstat(unrelated); err != nil {
+		t.Fatalf("cleanup touched another operation's epoch temp: %v", err)
+	}
+	if syncCalls != 1 {
+		t.Fatalf("directory sync calls=%d; want 1", syncCalls)
+	}
+}
