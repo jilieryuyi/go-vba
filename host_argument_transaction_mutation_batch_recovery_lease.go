@@ -143,14 +143,14 @@ func validateHostArgumentTransactionMutationBatchRecoveryGateIdentity(path strin
 func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context, path string) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
 	return acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx, path, func() (*os.File, error) {
 		return openHostArgumentTransactionMutationBatchRecoveryGateFile(path)
-	})
+	}, func(file *os.File) error { return validateHostArgumentTransactionMutationBatchRecoveryGateIdentity(path, file) })
 }
 
 func acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx context.Context, root string, expected os.FileInfo, name string) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
 	path := filepath.Join(root, name)
 	return acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx, path, func() (*os.File, error) {
 		return openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root, expected, name)
-	})
+	}, func(file *os.File) error { return validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot(root, expected, name, file) })
 }
 
 func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx context.Context, path string, open func() (*os.File, error)) (*hostArgumentTransactionMutationBatchRecoveryGate, error) {
@@ -199,7 +199,7 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGateWithOpener(ctx conte
 			return nil, fmt.Errorf("govba: lock recovery lease gate: %w", lockErr)
 		}
 		if locked {
-			if identityErr := validateHostArgumentTransactionMutationBatchRecoveryGateIdentity(path, file); identityErr != nil {
+			if identityErr := validate(file); identityErr != nil {
 				_ = file.Close()
 				releaseLocal()
 				return nil, identityErr
