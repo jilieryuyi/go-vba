@@ -49,3 +49,11 @@ Commits:
 - `7b06ddc`: regression coverage for duplicate ownership fields.
 
 The read/validate/remove TOCTOU race remains open. This increment does not claim atomic stale cleanup, and it does not replace the need for a cross-process lock primitive shared by acquisition, release, and administrative cleanup.
+
+## Raw JSON fixture correction
+
+The duplicate-key regression tests initially used backslash-escaped quotes inside Go raw string literals. Those bytes were not valid JSON, so the cases did not isolate duplicate-key behavior. The fixtures now contain literal JSON quotes, and the test import order was normalized.
+
+Commit: `bbff298`.
+
+The correction is important: malformed-JSON rejection and duplicate-key rejection are now distinct test cases. CI has been triggered for this commit; results are pending and no passing test claim is made.
