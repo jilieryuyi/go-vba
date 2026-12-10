@@ -20,6 +20,7 @@ const (
 	transactionStoreStatusObjectPathNotFound = 0xC000003A
 	transactionStoreStatusAccessDenied = 0xC0000022
 	transactionStoreStatusNotSupported = 0xC00000BB
+	transactionStoreStatusPending = 0x00000103
 	
 	transactionStoreFileListDirectory = 0x0001
 	transactionStoreFileAddFile        = 0x0002
@@ -110,6 +111,10 @@ func windowsTransactionStoreNTStatusError(operation, name string, status uintptr
 // success. The IO_STATUS_BLOCK can still report a completion error even when
 // the syscall's immediate return status is successful.
 func windowsTransactionStoreNativeCallError(operation, name string, returnStatus uintptr, iosb *transactionStoreIOStatusBlock) error {
+	if uint32(returnStatus) == transactionStoreStatusPending ||
+		(iosb != nil && uint32(iosb.Status) == transactionStoreStatusPending) {
+		return fmt.Errorf("govba: %s %q unexpectedly returned STATUS_PENDING for a synchronous handle", operation, name)
+	}
 	var result error
 	if int32(uint32(returnStatus)) < 0 {
 		result = windowsTransactionStoreNTStatusError(operation+" return", name, returnStatus)
@@ -261,6 +266,8 @@ func linkHostArgumentTransactionStoreEntryAt(file, dir *os.File, target string) 
 	runtime.KeepAlive(buffer)
 	runtime.KeepAlive(wide)
 	runtime.KeepAlive(&iosb)
+	runtime.KeepAlive(file)
+	runtime.KeepAlive(dir)
 	return windowsTransactionStoreNativeCallError("NtSetInformationFile link", target, status, &iosb)
 }
 
@@ -270,6 +277,7 @@ func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
 	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&disposition)), 1, transactionStoreFileDispositionInformation)
 	runtime.KeepAlive(&disposition)
 	runtime.KeepAlive(&iosb)
+	runtime.KeepAlive(file)
 	return windowsTransactionStoreNativeCallError("NtSetInformationFile delete", "", status, &iosb)
 }
 
