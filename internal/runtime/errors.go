@@ -375,12 +375,26 @@ func firstJoinedPrimaryBranch(err error) error {
 		if len(causes) == 0 {
 			return nil
 		}
-		return causes[0]
+
+		// A known VBA/runtime failure in the first branch is the operation's
+		// primary outcome, even when a later cleanup branch carries HostError
+		// metadata. An unclassified adapter diagnostic (the generic 440
+		// fallback) is not enough evidence to displace a typed HostError in a
+		// later branch; retain the established typed-error discovery behavior.
+		primary := causes[0]
+		if hasTypedRuntimeOrHostError(primary) || classifyError(primary) != 440 {
+			return primary
+		}
+		return nil
 	}
 	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
 		return firstJoinedPrimaryBranch(wrapped.Unwrap())
 	}
 	return nil
+}
+
+func hasTypedRuntimeOrHostError(err error) bool {
+	return firstTypedRuntimeOrHostError(err) != nil
 }
 
 func firstTypedRuntimeOrHostError(err error) error {
