@@ -223,3 +223,112 @@ func TestDependentStageSnapshotReleasePanicPreservesDependencyAndRetries(t *test
 	}
 }
 
+type completionRaceStageOwner struct {
+	onClose func()
+	calls int
+}
+
+type completionRaceStageLease struct {
+	owner *completionRaceStageOwner
+	closed bool
+}
+
+func (owner *completionRaceStageOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &completionRaceStageLease{owner: owner}, nil
+}
+
+func (lease *completionRaceStageLease) Close() error {
+	if lease.closed {
+		return nil
+	}
+	lease.owner.calls++
+	if lease.owner.onClose != nil {
+		lease.owner.onClose()
+	}
+	lease.closed = true
+	return nil
+}
+
+func TestStageSnapshotTokenCompletionBlockRetainsRetryQueueEntry(t *testing.T) {
+	for _, queue := range []string{"stage", "dependent-stage"} {
+		t.Run(queue, func(t *testing.T) {
+			owner := &completionRaceStageOwner{}
+			snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+			if err != nil {
+				t.Fatalf("clone snapshot: %v", err)
+			}
+			registry := interpreter.NewCleanupDependencyRegistry()
+			var token *interpreter.CleanupDependencyToken
+			var blocker *interpreter.CleanupDependencyToken
+			if queue == "stage" {
+				token, err = registry.Register(hostCleanupOwnerStage)
+			} else {
+				token, err = registry.Register(hostCleanupOwnerDependentStage)
+			}
+			if err != nil {
+				t.Fatalf("register snapshot token: %v", err)
+			}
+			blocker, err = registry.Register("test.completion-blocker")
+			if err != nil {
+				t.Fatalf("register completion blocker: %v", err)
+			}
+			owner.onClose = func() {
+				if err := registry.AddCleanupDependency(blocker, token); err != nil {
+					panic(err)
+				}
+			}
+			adapter := &publicHostArgumentTransactionAdapter{cleanupDependencies: registry}
+			if queue == "stage" {
+				adapter.pendingStageCleanup = []runtime.Variant{snapshot}
+				adapter.pendingStageCleanupTokens = []*interpreter.CleanupDependencyToken{token}
+			} else {
+				adapter.pendingDependentStageCleanup = []runtime.Variant{snapshot}
+				adapter.pendingDependentStageCleanupTokens = []*interpreter.CleanupDependencyToken{token}
+			}
+
+			var firstErr error
+			if queue == "stage" {
+				firstErr = adapter.retryPendingStageCleanup()
+			} else {
+				firstErr = adapter.retryPendingDependentStageCleanup()
+			}
+			if !errors.Is(firstErr, interpreter.ErrCleanupDependencyBlocked) {
+				t.Fatalf("first cleanup error = %v, want blocked completion", firstErr)
+			}
+			if token.Owner() != func() string {
+					if queue == "stage" { return hostCleanupOwnerStage }
+					return hostCleanupOwnerDependentStage
+				}() {
+				t.Fatalf("token owner after blocked completion = %q", token.Owner())
+				}
+			if owner.calls != 1 {
+				t.Fatalf("native Release calls after first pass = %d, want 1", owner.calls)
+			}
+			if queue == "stage" && len(adapter.pendingStageCleanup) != 1 {
+				t.Fatalf("Stage queue entries after blocked completion = %d, want 1", len(adapter.pendingStageCleanup))
+			}
+			if queue == "dependent-stage" && len(adapter.pendingDependentStageCleanup) != 1 {
+				t.Fatalf("dependent Stage queue entries after blocked completion = %d, want 1", len(adapter.pendingDependentStageCleanup))
+			}
+
+			if !blocker.Complete() {
+				t.Fatal("complete re-entrant dependency blocker")
+			}
+			if queue == "stage" {
+				err = adapter.retryPendingStageCleanup()
+			} else {
+				err = adapter.retryPendingDependentStageCleanup()
+			}
+			if err != nil {
+				t.Fatalf("retry after blocker completion: %v", err)
+			}
+			if registry.Pending() != 0 {
+				t.Fatalf("pending registry obligations = %d, want 0", registry.Pending())
+			}
+			if owner.calls != 1 {
+				t.Fatalf("native Release calls after retry = %d, want exactly 1", owner.calls)
+			}
+		})
+	}
+}
+
