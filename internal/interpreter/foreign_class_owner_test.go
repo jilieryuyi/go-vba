@@ -4,19 +4,21 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/semantic"
-
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 type foreignOwnerTestLease struct {
 	failures int
-	calls int
+	calls    int
 }
 
 func (l *foreignOwnerTestLease) Close() error {
 	l.calls++
-	if l.failures > 0 { l.failures--; return errors.New("transient release failure") }
+	if l.failures > 0 {
+		l.failures--
+		return errors.New("transient release failure")
+	}
 	return nil
 }
 
@@ -34,14 +36,26 @@ func TestForeignClassOwnerLeaseRetainsPinUntilReleaseSucceeds(t *testing.T) {
 	underlying := &foreignOwnerTestLease{failures: 1}
 	context.addForeignClassOwner(owner)
 	lease := &foreignClassOwnerLease{context: context, owner: owner, lease: underlying}
-	if err := lease.Close(); err == nil { t.Fatal("expected first release to fail") }
+	if err := lease.Close(); err == nil {
+		t.Fatal("expected first release to fail")
+	}
 	owners, references := context.foreignClassOwnerCounts()
-	if owners != 1 || references != 1 { t.Fatalf("failed release lost foreign pin: owners=%d references=%d", owners, references) }
-	if err := lease.Close(); err != nil { t.Fatalf("retry release: %v", err) }
+	if owners != 1 || references != 1 {
+		t.Fatalf("failed release lost foreign pin: owners=%d references=%d", owners, references)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("retry release: %v", err)
+	}
 	owners, references = context.foreignClassOwnerCounts()
-	if owners != 0 || references != 0 { t.Fatalf("successful release retained foreign pin: owners=%d references=%d", owners, references) }
-	if err := lease.Close(); err != nil { t.Fatalf("idempotent release: %v", err) }
-	if underlying.calls != 2 { t.Fatalf("underlying release called %d times, want 2", underlying.calls) }
+	if owners != 0 || references != 0 {
+		t.Fatalf("successful release retained foreign pin: owners=%d references=%d", owners, references)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("idempotent release: %v", err)
+	}
+	if underlying.calls != 2 {
+		t.Fatalf("underlying release called %d times, want 2", underlying.calls)
+	}
 }
 
 func TestForeignClassOwnerCountsTrackIndependentOwners(t *testing.T) {
@@ -52,11 +66,16 @@ func TestForeignClassOwnerCountsTrackIndependentOwners(t *testing.T) {
 	context.addForeignClassOwner(first)
 	context.addForeignClassOwner(second)
 	owners, references := context.foreignClassOwnerCounts()
-	if owners != 2 || references != 3 { t.Fatalf("unexpected counts: owners=%d references=%d", owners, references) }
+	if owners != 2 || references != 3 {
+		t.Fatalf("unexpected counts: owners=%d references=%d", owners, references)
+	}
 	context.releaseForeignClassOwner(first)
 	owners, references = context.foreignClassOwnerCounts()
-	if owners != 2 || references != 2 { t.Fatalf("one release removed too many pins: owners=%d references=%d", owners, references) }
+	if owners != 2 || references != 2 {
+		t.Fatalf("one release removed too many pins: owners=%d references=%d", owners, references)
+	}
 }
+
 func TestEvaluationContextCloseWaitsForForeignClassOwnerRelease(t *testing.T) {
 	context := NewEvaluationContext(semantic.ModuleOptions{})
 	owner := runtime.NewObjectReferenceOwnerToken()
