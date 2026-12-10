@@ -6572,3 +6572,5 @@ Date: 2026-12-11
 - Commits: refactor `730a81683f12ab8a9ffd4099f0fd9bce4ec51bd9`; tests `d576b72b2d913a8f6151cd145330d69b7c89c4f3`.
 - Validation remains pending; no Windows compilation, native NT behavior, or test pass is claimed.
 - Next: review the Windows FILE_LINK_INFORMATION buffer layout and access rights against the SDK/NT definitions, add a platform-independent crash/reopen test around the immutable publication contract, and obtain actionable Windows/Linux CI logs. Preserve the rule that a returned post-link error must be reconciled before any Host mutation retry.
+
+- CI for test commit `d576b72`: run `48624549890` completed as failure for both Linux Go 1.23 and Windows native Automation jobs, but both jobs expose `steps: null` and `logs_url: null`; log retrieval returns `BlobNotFound`. This is non-diagnostic and establishes neither a source failure nor a test pass.
