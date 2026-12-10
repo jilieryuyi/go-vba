@@ -319,3 +319,32 @@ func TestMapErrorUnclassifiedPrimaryDiagnosticDoesNotHideTypedRuntimeCleanupErro
 		t.Fatalf("typed cleanup RuntimeError not discoverable: %#v", gotRuntime)
 	}
 }
+
+
+func TestMapErrorRecognizedAutomationHRESULT440RemainsPrimaryOverCleanupHostError(t *testing.T) {
+	operationCause := errors.New("IDispatch operation raised DISP_E_EXCEPTION")
+	cleanupCause := errors.New("cleanup object release failed")
+	operation := NewHRESULTError(int32(0x80020009), operationCause)
+	cleanup := NewHostError(91, "cleanup object not set", "Office.Range.Close", "", 0, cleanupCause)
+
+	joined := fmt.Errorf("evaluation teardown: %w", errors.Join(
+		fmt.Errorf("host invocation: %w", operation),
+		fmt.Errorf("deferred cleanup: %w", cleanup),
+	))
+	mapped := MapError(joined)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 440 || mapped.Description != "Automation error" {
+		t.Fatalf("primary HRESULT mapping = (%d, %q), want VBA Automation error 440", mapped.Number, mapped.Description)
+	}
+	for _, cause := range []error{operationCause, cleanupCause} {
+		if !errors.Is(mapped, cause) {
+			t.Errorf("mapped cause chain lost %v", cause)
+		}
+	}
+	var gotCleanup *HostError
+	if !errors.As(mapped, &gotCleanup) || gotCleanup.Number != 91 {
+		t.Fatalf("cleanup HostError not retained: %#v", gotCleanup)
+	}
+}
