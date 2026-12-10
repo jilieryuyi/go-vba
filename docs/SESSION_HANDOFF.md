@@ -1,3 +1,11 @@
+## 2026-12-10 — Atomic Host ByRef alias snapshot publication
+
+- Further audit found that publishing sibling aliases one at a time could partially mutate a staged alias group: an early sibling might receive the new value before a later busy sibling returned `ErrVariableBusy`.
+- `publishStagedAliasGroup` now first acquires lifecycle operation leases and non-blocking `accessMu` locks for every distinct sibling cell, skipping the writer cell already locked by `assignValue`. Only after all siblings are admitted does it publish values and advance each sibling revision exactly once. On admission failure it releases all acquired locks/leases without changing any sibling snapshot.
+- Added `TestPublishStagedAliasGroupDoesNotPartiallyUpdateWhenSiblingIsBusy`: holds a later sibling lock, verifies the earlier sibling and revision remain unchanged on failure, then retries and verifies all siblings update exactly once.
+- Commits: atomic publication fix `6e0a1e6`; regression test `9cf70cf`.
+- Actions run 48440068321 for the fix failed with both Go 1.23 jobs returning `steps: null` and no logs. Run 48440104090 for the regression test was queued at inspection. No local Go test or race result is available; no pass is claimed.
+- Next: inspect the caller's handling of a failed alias publication after `stage.value` has already changed. Decide whether the staged value itself must roll back or the whole invocation must be marked non-committable; add a regression test so no later Host write can commit an alias group whose VBA snapshots failed to synchronize.
 ## 2026-12-10 — Host ByRef alias writer lock fix and multi-hop borrower test
 
 - Fixed `publishStagedAliasGroup`: skip the writer cell during sibling snapshot publication. `variable.assignValue` invokes its `writeValue` callback while holding the writer's `accessMu`, and the writer's `stage.value` is already updated; attempting to `TryLock` the writer again would self-conflict with `ErrVariableBusy`. Only sibling alias cells need snapshot publication/revision advancement.
