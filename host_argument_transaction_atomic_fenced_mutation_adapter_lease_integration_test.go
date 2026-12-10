@@ -121,6 +121,13 @@ func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *t
 	if ledger.effects != 1 {
 		t.Fatalf("Host effects after successor recovery=%d, want still one", ledger.effects)
 	}
+	scope := atomicLedgerOperationScope(request)
+	ledger.mu.Lock()
+	hostEpoch := ledger.epochs[scope]
+	ledger.mu.Unlock()
+	if hostEpoch != 2 {
+		t.Fatalf("Host fencing high-water=%d after no-op successor reconciliation, want 2", hostEpoch)
+	}
 	if len(ledger.receipts) != 1 {
 		t.Fatalf("Host idempotency receipts=%d, want one", len(ledger.receipts))
 	}
