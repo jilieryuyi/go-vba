@@ -265,6 +265,20 @@ func OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root string)
 	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: resolved}, nil
 }
 
+func validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root string) error {
+	if root == "" {
+		return fmt.Errorf("%w: recovery lease directory is required", ErrInvalidHostArgumentTransaction)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		return fmt.Errorf("govba: inspect recovery lease directory %q: %w", root, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("govba: recovery lease path %q is not a directory", root)
+	}
+	return nil
+}
+
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) operationKey(request HostArgumentTransactionOperationRequest) string {
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	return hex.EncodeToString(key[:])
@@ -317,6 +331,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	}
 	if err := request.Validate(); err != nil { return nil, err }
 	if err := ctx.Err(); err != nil { return nil, err }
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root); err != nil { return nil, err }
 
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
 	if err != nil { return nil, err }
@@ -401,6 +416,9 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 		return nil
 	}
 
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(filepath.Dir(l.path)); err != nil {
+		return err
+	}
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), l.gatePath)
 	if err != nil {
 		return err
@@ -444,6 +462,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 		return fmt.Errorf("%w: lease store and explicit stale-owner verification are required", ErrInvalidHostArgumentTransaction)
 	}
 	if err := request.Validate(); err != nil { return err }
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(store.root); err != nil { return err }
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
 	if err != nil { return err }
 	defer gate.Close()
@@ -502,6 +521,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	}
 	if err := request.Validate(); err != nil { return err }
 	if err := ctx.Err(); err != nil { return err }
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root); err != nil { return err }
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
 	if err != nil { return err }
 	defer gate.Close()
@@ -552,13 +572,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFenc
 	if s == nil || s.root == "" || ctx == nil { return 0, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction) }
 	if err := request.Validate(); err != nil { return 0, err }
 	if err := ctx.Err(); err != nil { return 0, err }
-	info, err := os.Stat(s.root)
-	if err != nil {
-		return 0, fmt.Errorf("govba: inspect recovery lease directory %q: %w", s.root, err)
-	}
-	if !info.IsDir() {
-		return 0, fmt.Errorf("govba: recovery lease path %q is not a directory", s.root)
-	}
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root); err != nil { return 0, err }
 	data, err := readRecoveryEpochFile(hostArgumentTransactionMutationBatchRecoveryEpochPath(s.root, request))
 	if errors.Is(err, os.ErrNotExist) { return 0, nil }
 	if err != nil { return 0, fmt.Errorf("govba: read current recovery fencing epoch: %w", err) }
