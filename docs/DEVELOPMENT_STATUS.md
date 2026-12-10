@@ -20399,3 +20399,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Added `TestEnvironmentRejectsCompletedCloneCleanupTransferredAcrossOwners`: after the originating Environment completes a failed partial-clone rollback, replaying the original propagated error into a second Environment must not populate that owner's retry queue or deduplication set, and must not repeat Host Release. Test: `8218b67c0b99d6b049758cf94c18389676d42c6e`; devlog: `172d382fe3dec17c769a73220b2f705d1980bf5f`. No CI run or local Go test/race result is available for this commit.
+
+
+- Fixed the parallel stale-handoff gap in `EvaluationContext.retainPendingCloneCleanup`: a handle already completed by another owner is now rejected before queue/set insertion and before allocating a cleanup-dependency token; in-flight handles remain transferable. Added `TestEvaluationContextDoesNotRequeueCompletedCloneCleanupFromStaleError`, covering the external-retry-then-stale-replay sequence and checking no phantom queue entry, retained marker, or dependency token appears. Implementation: `545d6ea`; tests: `35677fd`, `18f0f91`; devlog: `2f56dd8`. No local Go test/race result is claimed.
