@@ -356,7 +356,7 @@ func String(v string) Variant  { return Variant{kind: StringKind, text: v, textU
 // Unlike String, it can preserve isolated surrogate code units produced by
 // slicing a BSTR between the halves of a surrogate pair.
 func StringFromUTF16(units []uint16) Variant {
-	owned := append([]uint16(nil), units...)
+	owned := cloneUTF16Units(units)
 	return Variant{kind: StringKind, text: string(utf16.Decode(owned)), textUTF16: owned}
 }
 
@@ -367,7 +367,7 @@ func (v Variant) TextUTF16() ([]uint16, error) {
 	if v.textUTF16 == nil && v.text != "" {
 		return utf16.Encode([]rune(v.text)), nil
 	}
-	return append([]uint16(nil), v.textUTF16...), nil
+	return cloneUTF16Units(v.textUTF16), nil
 }
 
 // UTF16Len returns the BSTR length in UTF-16 code units.
