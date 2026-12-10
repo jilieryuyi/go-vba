@@ -20384,3 +20384,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 - Follow-up regression `TestEnvironmentCloneCleanupRetentionDuringDetachedRetryPreservesBothBatches` blocks one detached Release callback while a second cleanup handle is transferred concurrently. It verifies the failed older handle and the new handle both survive the merge and are retried on the next Close pass. Test commit: `f59529b780d9defddc4121fa6bf3e13376c5784c`; devlog update: `8b11701676b1c4ffff482e026529575fcb60ab6f`.
 - Actions run `48468326450` again failed with both Go 1.23 jobs exposing `steps=null` and no logs. No source test execution is established.
+
+
+- Added `TestEnvironmentPendingCloneCleanupConcurrentDistinctHandles`: 32 independent failed clone rollback handles are concurrently transferred to one Environment; the test checks exact queue/set cardinality, retries every handle once, and verifies all owner tokens drain. Test commit: `1a803da3be8c5b6499fbd58acb5c740ee1b639a8`; devlog: `5f340603c8ed9eaef3228f5dd6f2e6d15a14f7ab`. No workflow run was returned for the test commit, and local Go validation remains unavailable; do not treat it as passing.
