@@ -107,7 +107,11 @@ func TestAtomicFencedMutationBridgePropagatesHostReceiptError(t *testing.T) {
 	fixture := &explicitIdempotencyFencedMutationAdapterFixture{applyErr: errors.New("host receipt commit failed")}
 	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(fixture)
 	if err != nil { t.Fatal(err) }
-	mutation := HostArgumentTransactionMutation{Sequence: 2}
+	before, stateErr := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if stateErr != nil { t.Fatal(stateErr) }
+	after, stateErr := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	if stateErr != nil { t.Fatal(stateErr) }
+	mutation := HostArgumentTransactionMutation{Sequence: 2, ExpectedBefore: &before, ExpectedAfter: &after}
 	err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 5)
 	if !errors.Is(err, fixture.applyErr) {
 		t.Fatalf("bridge error=%v, want original Host receipt error", err)
