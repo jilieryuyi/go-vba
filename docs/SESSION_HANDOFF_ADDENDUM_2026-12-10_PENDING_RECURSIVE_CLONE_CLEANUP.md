@@ -105,3 +105,8 @@ The regression covers the successful-Commit / failed-Close boundary:
 - Rollback is never attempted after Commit, and Commit is never repeated during cleanup retry.
 
 The follow-up import correction is in `be560ae`. The test has not yet been executed because the current Actions runs expose no downloadable logs or diagnostics artifacts.
+
+
+## CI follow-up for committed transaction Close-retry regression
+
+The test commit `be560ae` triggered workflow run `48479944292`; the documentation follow-up `33febf0` triggered run `48479968310`. Both runs report the Linux Go 1.23 and Windows Automation jobs as failed, but the Jobs API returns empty step lists and null log URLs, and both runs have no artifacts. Direct job-log retrieval also returns GitHub's `BlobNotFound`. These results do not expose a Go compiler or test failure and must not be interpreted as proof that the new regression passed or failed at the source level.
