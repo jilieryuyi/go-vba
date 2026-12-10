@@ -106,3 +106,48 @@ func TestInspectHostArgumentTransactionDurabilityWithImmutableStores(t *testing.
 		t.Fatalf("nil evidence capabilities=%+v", empty.CommitEvidence)
 	}
 }
+
+
+func TestRegistryWALLifecycleStateAndClosedDiagnostics(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "registry.wal")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := registry.wal.State()
+	if !state.Configured || !state.Open || state.Closed || state.Poisoned {
+		t.Fatalf("opened WAL state=%+v", state)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+	state = registry.wal.State()
+	if !state.Configured || state.Open || !state.Closed || state.Poisoned {
+		t.Fatalf("closed WAL state=%+v", state)
+	}
+	if got := registry.wal.DurabilityCapabilities(); !got.AppendOnlyJournal || !got.FileContentSync {
+		t.Fatalf("closed WAL lost implementation capabilities: %+v", got)
+	}
+	snapshot := InspectHostArgumentTransactionDurability(nil, nil, registry)
+	if !snapshot.WALRegistryConfigured || snapshot.WALRegistryOpen || !snapshot.WALRegistryClosed || snapshot.WALRegistryPoisoned {
+		t.Fatalf("closed WAL diagnostic state=%+v", snapshot)
+	}
+	if !snapshot.WALRegistry.AppendOnlyJournal {
+		t.Fatalf("closed WAL implementation capability missing: %+v", snapshot.WALRegistry)
+	}
+}
+
+func TestRegistryWALPoisonedLifecycleState(t *testing.T) {
+	wal, err := OpenHostArgumentTransactionRegistryWAL(filepath.Join(t.TempDir(), "poisoned.wal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wal.Close()
+	wal.mu.Lock()
+	wal.poisoned = true
+	wal.mu.Unlock()
+	state := wal.State()
+	if !state.Configured || !state.Open || state.Closed || !state.Poisoned {
+		t.Fatalf("poisoned WAL state=%+v", state)
+	}
+}
