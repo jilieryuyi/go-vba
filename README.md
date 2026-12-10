@@ -460,3 +460,8 @@ Every implementation task should have an ID from the development plan. A change 
 ### StageArray panic and native-release retry regression
 
 - [StageArray callback panic + snapshot Release retry](host_argument_stage_array_panic_release_retry_test.go) | Injects a Host callback panic and a native Release failure in one StageArray call, then verifies the adapter preserves the cleanup obligation and blocks Host Close until retry succeeds.
+
+
+## Latest StageArray regression
+
+- [StageArray callback panic + Release retry regression](host_argument_stage_array_panic_release_retry_test.go) | Panic during Host StageArray plus failed callback-snapshot Release; verifies pending cleanup survives and Host Close waits for retry.
