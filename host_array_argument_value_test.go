@@ -155,6 +155,27 @@ func (r *publicSessionArrayReference) ArrayMetadata() (govba.HostArrayArgumentMe
 
 var _ govba.HostArrayArgumentReference = (*publicSessionArrayReference)(nil)
 
+type publicSessionVersionedArrayReference struct {
+ value govba.Value
+ metadata govba.HostArrayArgumentMetadata
+ version string
+ reads int
+ writes int
+}
+func (r *publicSessionVersionedArrayReference) Read() (govba.Value, error) { r.reads++; return r.value.Clone(), nil }
+func (r *publicSessionVersionedArrayReference) Write(value govba.Value) error { r.writes++; r.value = value.Clone(); return nil }
+func (r *publicSessionVersionedArrayReference) ArrayMetadata() (govba.HostArrayArgumentMetadata, error) { return r.metadata.Clone(), nil }
+func (r *publicSessionVersionedArrayReference) ArgumentReferenceIdentity() string { return "public-session-versioned-array" }
+func (r *publicSessionVersionedArrayReference) ArrayStorageIdentity() string { return "public-session-versioned-array" }
+func (r *publicSessionVersionedArrayReference) ReadArrayWithMetadataAndVersion() (govba.Value, govba.HostArrayArgumentMetadata, string, error) { r.reads++; return r.value.Clone(), r.metadata.Clone(), r.version, nil }
+func (r *publicSessionVersionedArrayReference) CompareAndWriteArray(expected string, value govba.Value, metadata govba.HostArrayArgumentMetadata) (string, error) {
+ if expected != r.version { return r.version, govba.ErrHostArrayVersionConflict }
+ if err := metadata.ValidateValue(value); err != nil { return r.version, err }
+ r.value = value.Clone(); r.metadata = metadata.Clone(); r.version = "v2"; r.writes++; return r.version, nil
+}
+var _ govba.VersionedHostArrayArgumentReference = (*publicSessionVersionedArrayReference)(nil)
+
+
 // This exercises the exported Session entry point, not just the internal
 // array evaluator: declaration metadata, array value, VBA mutation and
 // Host write-back must all describe the same allocated array.
@@ -370,12 +391,13 @@ func TestExternalSessionByRefReDimPreserveWritesBackExpandedBoundsAndValues(t *t
 			t.Fatalf("initialize element %d: %v", index, err)
 		}
 	}
-	reference := &publicSessionArrayReference{
+	reference := &publicSessionVersionedArrayReference{
 		value: value,
 		metadata: govba.HostArrayArgumentMetadata{
 			ElementDefault: govba.Long(0),
 			Bounds: bounds,
 		},
+		version: "v1",
 	}
 	session := govba.NewSession()
 	source := `Public Sub GrowValues(ByRef values() As Long)
