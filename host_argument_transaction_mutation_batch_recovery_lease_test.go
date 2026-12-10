@@ -742,3 +742,80 @@ func TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication(t *testing.T) {
 		t.Fatal("receipt publisher ran after lease release")
 	}
 }
+
+
+func TestVerifiedStaleLeaseCleanupWaitsForInFlightReceiptPublication(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "stale-cleanup-waits-for-receipt-publication")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+
+	callbackEntered := make(chan struct{})
+	allowCallbackReturn := make(chan struct{})
+	publishResult := make(chan error, 1)
+	go func() {
+		publishResult <- store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+			close(callbackEntered)
+			<-allowCallbackReturn
+			return nil
+		})
+	}()
+	select {
+	case <-callbackEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("receipt publisher did not enter")
+	}
+
+	cleanupResult := make(chan error, 1)
+	cleanupStarted := make(chan struct{})
+	go func() {
+		close(cleanupStarted)
+		cleanupResult <- RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor-confirmed-owner-stopped")
+	}()
+	<-cleanupStarted
+	select {
+	case err := <-cleanupResult:
+		t.Fatalf("verified cleanup completed while receipt callback was still running: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	close(allowCallbackReturn)
+	select {
+	case err := <-publishResult:
+		if err != nil {
+			t.Fatalf("receipt publication: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("receipt publication did not finish")
+	}
+	select {
+	case err := <-cleanupResult:
+		if err != nil {
+			t.Fatalf("verified stale cleanup: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("verified stale cleanup did not finish after receipt publication")
+	}
+
+	published := false
+	err = store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+		published = true
+		return nil
+	})
+	if !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("publication after stale cleanup error=%v; want stale epoch", err)
+	}
+	if published {
+		t.Fatal("receipt publisher ran after verified stale cleanup")
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("release after verified cleanup: %v", err)
+	}
+}
