@@ -15,3 +15,7 @@ This aligns runtime relational text comparisons with the portable Dictionary tex
 ## Validation
 
 Code and regression test are committed. The Go test suite, race detector, and gofmt have not been executed in this environment.
+
+## Follow-up: invalid comparison modes
+
+The public runtime comparison primitive now rejects unknown CompareMode values instead of silently treating every non-Text value as Binary. This prevents invalid enum values from masking caller configuration errors. Regression coverage includes out-of-range values 2 and 255.
