@@ -3,6 +3,7 @@ package interpreter
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -467,6 +468,73 @@ func TestHostProcedureStageRestoresValueWhenAliasPublicationFails(t *testing.T) 
 	for name, cell := range map[string]*variable{"first": first, "second": second} {
 		if got, _ := cell.value.Int64(); got != 9 {
 			t.Errorf("%s alias = %d, want 9", name, got)
+		}
+	}
+}
+
+type hostStageReferenceOwner struct {
+	mu sync.Mutex
+	active int
+	releases int
+}
+
+type hostStageReferenceLease struct {
+	owner *hostStageReferenceOwner
+	once sync.Once
+}
+
+func (o *hostStageReferenceOwner) RetainObjectReferenceFor(*runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
+	o.mu.Lock()
+	o.active++
+	o.mu.Unlock()
+	return &hostStageReferenceLease{owner: o}, nil
+}
+
+func (l *hostStageReferenceLease) Close() error {
+	if l == nil || l.owner == nil { return nil }
+	l.once.Do(func() {
+		l.owner.mu.Lock()
+		l.owner.active--
+		l.owner.releases++
+		l.owner.mu.Unlock()
+	})
+	return nil
+}
+
+func TestHostProcedureStageOwnsNestedObjectReferencesUntilCleanup(t *testing.T) {
+	object := &hostStageReferenceOwner{}
+	first := runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})
+	writer := &variable{name: "writer"}
+	stage := &hostProcedureStage{cells: []*variable{writer}}
+
+	if err := stage.initializeOwned(&EvaluationContext{}, first); err != nil {
+		t.Fatalf("initialize stage ownership: %v", err)
+	}
+	if closed, outstanding := stage.owner.Status(); closed || outstanding != 2 {
+		t.Fatalf("owner after initial snapshots = (closed=%v, outstanding=%d), want (false, 2)", closed, outstanding)
+	}
+
+	secondObject := &hostStageReferenceOwner{}
+	second := runtime.Array([]runtime.Variant{runtime.ObjectValue(secondObject)})
+	if err := stage.assignAndPublish(writer, second); err != nil {
+		t.Fatalf("replace staged array: %v", err)
+	}
+	if closed, outstanding := stage.owner.Status(); closed || outstanding != 4 {
+		t.Fatalf("owner after replacement = (closed=%v, outstanding=%d), want (false, 4)", closed, outstanding)
+	}
+
+	if err := stage.closeOwned(&EvaluationContext{}); err != nil {
+		t.Fatalf("close stage-owned references: %v", err)
+	}
+	if closed, outstanding := stage.owner.Status(); !closed || outstanding != 0 {
+		t.Fatalf("owner after cleanup = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
+	}
+	for name, object := range map[string]*hostStageReferenceOwner{"original": object, "replacement": secondObject} {
+		object.mu.Lock()
+		active, releases := object.active, object.releases
+		object.mu.Unlock()
+		if active != 0 || releases != 2 {
+			t.Errorf("%s object leases = (active=%d, releases=%d), want (0, 2)", name, active, releases)
 		}
 	}
 }
