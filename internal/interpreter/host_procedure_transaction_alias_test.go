@@ -710,8 +710,8 @@ func TestHostProcedureStageRetriesFailedRetiredValueCleanupAfterSuccessfulReplac
 	if got, _ := stage.snapshot().Object(); got != secondReplacementObject {
 		t.Fatal("latest successful replacement is not the canonical staged value")
 	}
-	if _, outstanding := stage.owner.Status(); outstanding != 5 {
-		t.Fatalf("owner outstanding before teardown = %d, want 5 (two original snapshots and three staged generations)", outstanding)
+	if _, outstanding := stage.owner.Status(); outstanding != 4 {
+		t.Fatalf("owner outstanding before teardown = %d, want 4 (two original snapshots and two replacement generations)", outstanding)
 	}
 
 	if err := stage.closeOwned(context); err == nil {
