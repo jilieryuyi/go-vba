@@ -1,3 +1,11 @@
+## 2026-12-10 — Cleanup dependency registry mutation races
+
+- Added `TestCleanupDependencyConcurrentAddAndCompletePreservesAtomicOrdering`: 250 concurrent races between adding a dependent→prerequisite edge and completing the prerequisite. The only accepted outcomes are an admitted edge that blocks prerequisite completion until the dependent finishes, or a completed prerequisite that causes the late edge insertion to be rejected as unknown.
+- Added `TestCleanupDependencyConcurrentOppositeEdgesRejectsExactlyOneCycle`: 250 concurrent attempts to add opposite edges. Exactly one edge must be accepted and the other rejected as a cycle, proving graph-cycle detection and insertion share one atomic registry critical section.
+- Both tests validate the registry ledger after convergence and require zero outstanding tokens.
+- Commit: `06cff02`.
+- Validation: regression tests committed; local Go execution is unavailable in this workflow. GitHub Actions result is checked separately; runner allocation failures are not test results.
+
 ## 2026-12-10 — Environment Close overlap serialization
 
 - Added `TestEnvironmentConcurrentCloseDoesNotDuplicateReleaseOrCompleteEarly` in `internal/interpreter/environment_parent_lifecycle_regression_test.go`.
