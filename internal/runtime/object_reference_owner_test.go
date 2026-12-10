@@ -654,3 +654,80 @@ func TestOwnerTokenDoneWaitsForRegisteredPendingCleanupRetry(t *testing.T) {
 		t.Fatalf("Host Release calls = %d, want 2", state.closes)
 	}
 }
+
+
+type concurrentOwnerAdmissionState struct {
+	retains atomic.Int64
+	closes atomic.Int64
+}
+
+type concurrentOwnerAdmissionObject struct {
+	state *concurrentOwnerAdmissionState
+}
+
+type concurrentOwnerAdmissionLease struct {
+	state *concurrentOwnerAdmissionState
+}
+
+func (o *concurrentOwnerAdmissionObject) RetainObjectReferenceFor(*ObjectReferenceOwnerToken) (ObjectReferenceLease, error) {
+	o.state.retains.Add(1)
+	return &concurrentOwnerAdmissionLease{state: o.state}, nil
+}
+
+func (lease *concurrentOwnerAdmissionLease) Close() error {
+	lease.state.closes.Add(1)
+	return nil
+}
+
+func TestObjectReferenceOwnerConcurrentCloneAdmissionCloseDrainsEveryLease(t *testing.T) {
+	for iteration := 0; iteration < 100; iteration++ {
+		const workers = 64
+		state := &concurrentOwnerAdmissionState{}
+		object := &concurrentOwnerAdmissionObject{state: state}
+		owner := NewObjectReferenceOwnerToken()
+		start := make(chan struct{})
+		results := make(chan error, workers)
+		var wait sync.WaitGroup
+		wait.Add(workers)
+		for i := 0; i < workers; i++ {
+			go func() {
+				defer wait.Done()
+				<-start
+				cloned, err := CloneOwnedObjectReferencesFor(ObjectValue(object), owner)
+				if err != nil {
+					results <- err
+					return
+				}
+				results <- CloseOwnedObjectReferences(cloned)
+			}()
+		}
+		close(start)
+		// Closing admission races with the entire clone transaction, not only
+		// the Host Retain callback. A clone admitted before this point must
+		// either publish a releasable value or finish rollback before Done.
+		owner.CloseAdmission()
+		wait.Wait()
+		close(results)
+		for err := range results {
+			if err != nil && !errors.Is(err, ErrObjectReferenceOwnerClosed) {
+				t.Fatalf("iteration %d: clone/release error = %v, want nil or owner-closed", iteration, err)
+			}
+		}
+		select {
+		case <-owner.AcquisitionsDone():
+		default:
+			t.Fatalf("iteration %d: AcquisitionsDone remained open after all workers returned", iteration)
+		}
+		select {
+		case <-owner.Done():
+		default:
+			t.Fatalf("iteration %d: Done remained open after all accepted leases were released", iteration)
+		}
+		if closed, outstanding := owner.Status(); !closed || outstanding != 0 {
+			t.Fatalf("iteration %d: owner status = (%v,%d), want (true,0)", iteration, closed, outstanding)
+		}
+		if retains, closes := state.retains.Load(), state.closes.Load(); retains != closes {
+			t.Fatalf("iteration %d: underlying retain/release counts = %d/%d", iteration, retains, closes)
+		}
+	}
+}
