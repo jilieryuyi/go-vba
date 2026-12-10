@@ -90,3 +90,72 @@ func TestMutationExecutorRecordsThirdObservedStateAsConflict(t *testing.T) {
 		t.Fatalf("receipt=%+v applyCalls=%d, want Conflict and no apply", got, adapter.applyCalls)
 	}
 }
+
+
+type failAppliedReceiptOnceStore struct {
+	HostArgumentTransactionMutationReceiptStore
+	failed bool
+}
+
+func (s *failAppliedReceiptOnceStore) Save(ctx context.Context, request HostArgumentTransactionOperationRequest, receipt HostArgumentTransactionMutationReceipt) error {
+	if receipt.State == HostArgumentTransactionMutationReceiptApplied && !s.failed {
+		s.failed = true
+		return errors.New("injected receipt publication failure after Host commit")
+	}
+	return s.HostArgumentTransactionMutationReceiptStore.Save(ctx, request, receipt)
+}
+
+func TestMutationExecutorRecoversHostCommitAfterReceiptPublicationFailureAndReopen(t *testing.T) {
+	ctx := context.Background()
+	root := filepath.Join(t.TempDir(), "receipts")
+	request := newCoordinatorTestRequest(t, "mutation-host-commit-receipt-failure-reopen")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	after, _ := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	mutation := HostArgumentTransactionMutation{Sequence: 1, ExpectedBefore: &before, ExpectedAfter: &after}
+
+	// The adapter models Host-owned durable state: once Apply changes it, a
+	// GoVBA receipt-journal failure must not cause the Host side effect to run
+	// a second time after the receipt store is reopened.
+	host := &mutationReconciliationTestAdapter{state: before}
+	failingStore := &failAppliedReceiptOnceStore{HostArgumentTransactionMutationReceiptStore: store}
+	first, firstErr := ReconcileHostArgumentTransactionMutation(ctx, failingStore, request, mutation, host)
+	if firstErr == nil {
+		t.Fatal("first reconciliation succeeded; wanted injected receipt publication failure")
+	}
+	if !failingStore.failed {
+		t.Fatal("receipt publication failure was not injected")
+	}
+	if host.applyCalls != 1 || host.state != after {
+		t.Fatalf("Host state=%+v applyCalls=%d; want committed ExpectedAfter exactly once", host.state, host.applyCalls)
+	}
+
+	// Reopen the journal as a new process would. The Applying receipt is
+	// intentionally durable; recovery must observe Host state and finish the
+	// receipt without issuing another Apply.
+	reopened, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	persisted, err := reopened.Load(ctx, request, mutation.Sequence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if persisted.State != HostArgumentTransactionMutationReceiptApplying {
+		t.Fatalf("receipt after failed publication=%+v; want Applying", persisted)
+	}
+
+	recovered, err := ReconcileHostArgumentTransactionMutation(ctx, reopened, request, mutation, host)
+	if err != nil {
+		t.Fatalf("recovery after receipt store reopen: %v", err)
+	}
+	if recovered.State != HostArgumentTransactionMutationReceiptApplied || recovered.ObservedState == nil || *recovered.ObservedState != after {
+		t.Fatalf("recovered receipt=%+v; want Applied at ExpectedAfter", recovered)
+	}
+	if host.applyCalls != 1 {
+		t.Fatalf("Host Apply calls=%d; want exactly one across receipt failure and reopen", host.applyCalls)
+	}
+}
