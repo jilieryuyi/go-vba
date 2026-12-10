@@ -95,6 +95,29 @@ func decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data []byte) 
 	return record, nil
 }
 
+// acquireHostArgumentTransactionMutationBatchRecoveryGate serializes every
+// marker/epoch transition for one operation across cooperating processes.
+// The gate file is deliberately persistent: the OS lock, not file existence,
+// represents ownership and is released automatically when a process exits.
+func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context, path string) (*os.File, error) {
+	if ctx == nil { return nil, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil { return nil, fmt.Errorf("govba: open recovery lease gate: %w", err) }
+	ticker := time.NewTicker(10 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		locked, lockErr := tryLockHostArgumentTransactionMutationBatchRecoveryGate(file)
+		if lockErr != nil { _ = file.Close(); return nil, fmt.Errorf("govba: lock recovery lease gate: %w", lockErr) }
+		if locked { return file, nil }
+		select {
+		case <-ctx.Done():
+			_ = file.Close()
+			return nil, ctx.Err()
+		case <-ticker.C:
+		}
+	}
+}
+
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	root string
 }
@@ -119,9 +142,17 @@ func OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root string)
 	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: absolute}, nil
 }
 
-func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) leasePath(request HostArgumentTransactionOperationRequest) string {
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) operationKey(request HostArgumentTransactionOperationRequest) string {
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
-	return filepath.Join(s.root, hex.EncodeToString(key[:]) + ".recovery-lock")
+	return hex.EncodeToString(key[:])
+}
+
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) leasePath(request HostArgumentTransactionOperationRequest) string {
+	return filepath.Join(s.root, s.operationKey(request) + ".recovery-lock")
+}
+
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) gatePath(request HostArgumentTransactionOperationRequest) string {
+	return filepath.Join(s.root, s.operationKey(request) + ".recovery-gate")
 }
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
@@ -130,6 +161,10 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	}
 	if err := request.Validate(); err != nil { return nil, err }
 	if err := ctx.Err(); err != nil { return nil, err }
+
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
+	if err != nil { return nil, err }
+	defer gate.Close()
 
 	path := s.leasePath(request)
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -166,6 +201,9 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error {
 	if l == nil { return nil }
 	l.once.Do(func() {
+		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), l.path+".gate")
+		if err != nil { l.releaseErr = err; return }
+		defer gate.Close()
 		current, err := os.ReadFile(l.path)
 		if errors.Is(err, os.ErrNotExist) {
 			l.releaseErr = syncWALSnapshotDirectory(filepath.Dir(l.path))
@@ -196,6 +234,9 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 		return fmt.Errorf("%w: lease store and explicit stale-owner verification are required", ErrInvalidHostArgumentTransaction)
 	}
 	if err := request.Validate(); err != nil { return err }
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
+	if err != nil { return err }
+	defer gate.Close()
 	path := store.leasePath(request)
 	data, err := os.ReadFile(path)
 	if err != nil { return err }
@@ -242,6 +283,9 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	}
 	if err := request.Validate(); err != nil { return err }
 	if err := ctx.Err(); err != nil { return err }
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
+	if err != nil { return err }
+	defer gate.Close()
 	data, err := os.ReadFile(s.leasePath(request))
 	if err != nil { return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
 	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
