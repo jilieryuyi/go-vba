@@ -20,6 +20,8 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 - [Reentrant Context.Close callback ownership regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REENTRANT_CLOSE.md)
 
+- [Reentrant cleanup queue handoff coverage (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REENTRANT_QUEUE_HANDOFF.md)
+
 ## Project scope
 
 - VBA source loading and project/module representation
