@@ -1221,3 +1221,74 @@ func TestRecoveryLeaseCurrentEpochRejectsBackingPathReplacedByFile(t *testing.T)
 		t.Fatalf("replacement file changed: data=%q err=%v", data, err)
 	}
 }
+
+
+func TestRecoveryLeaseLifecycleRejectsUnavailableBackingRoot(t *testing.T) {
+	t.Run("acquire-after-removal", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "leases")
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+		if err != nil { t.Fatal(err) }
+		request := newCoordinatorTestRequest(t, "lease-acquire-root-removed")
+		if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+		lease, err := store.Acquire(context.Background(), request)
+		if err == nil || lease != nil || !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("Acquire=(%v,%v); want missing-root error and no lease", lease, err)
+		}
+		if _, err := os.Stat(root); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("Acquire recreated removed root: %v", err)
+		}
+	})
+	t.Run("validate-after-removal", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "leases")
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+		if err != nil { t.Fatal(err) }
+		request := newCoordinatorTestRequest(t, "lease-validate-root-removed")
+		lease, err := store.Acquire(context.Background(), request)
+		if err != nil { t.Fatal(err) }
+		token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+		epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+		if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+		err = store.ValidateActiveRecoveryLease(context.Background(), request, token, epoch)
+		if err == nil || !errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+			t.Fatalf("ValidateActiveRecoveryLease error=%v; want explicit missing-store error, not stale-owner classification", err)
+		}
+	})
+	t.Run("release-after-replacement", func(t *testing.T) {
+		parent := t.TempDir()
+		root := filepath.Join(parent, "leases")
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+		if err != nil { t.Fatal(err) }
+		request := newCoordinatorTestRequest(t, "lease-release-root-replaced")
+		lease, err := store.Acquire(context.Background(), request)
+		if err != nil { t.Fatal(err) }
+		if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+		if err := os.WriteFile(root, []byte("replacement sentinel"), 0600); err != nil { t.Fatal(err) }
+		if err := lease.Release(); err == nil {
+			t.Fatal("Release succeeded after backing root was replaced by a regular file")
+		}
+		data, err := os.ReadFile(root)
+		if err != nil || string(data) != "replacement sentinel" {
+			t.Fatalf("Release changed replacement path: data=%q err=%v", data, err)
+		}
+	})
+	t.Run("stale-cleanup-after-replacement", func(t *testing.T) {
+		parent := t.TempDir()
+		root := filepath.Join(parent, "leases")
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+		if err != nil { t.Fatal(err) }
+		request := newCoordinatorTestRequest(t, "lease-cleanup-root-replaced")
+		lease, err := store.Acquire(context.Background(), request)
+		if err != nil { t.Fatal(err) }
+		if err := lease.Release(); err != nil { t.Fatal(err) }
+		if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+		if err := os.WriteFile(root, []byte("replacement sentinel"), 0600); err != nil { t.Fatal(err) }
+		err = RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor-confirmed-owner-stopped")
+		if err == nil {
+			t.Fatal("stale cleanup succeeded after backing root was replaced by a regular file")
+		}
+		data, err := os.ReadFile(root)
+		if err != nil || string(data) != "replacement sentinel" {
+			t.Fatalf("stale cleanup changed replacement path: data=%q err=%v", data, err)
+		}
+	})
+}
