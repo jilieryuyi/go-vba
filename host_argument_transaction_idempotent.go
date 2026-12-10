@@ -311,7 +311,7 @@ func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupFromOwner() er
 		return fmt.Errorf("%w: nil rejected cleanup error", ErrInvalidHostArgumentTransaction)
 	}
 	e.mu.Lock()
-	if e.cleanupInProgress {
+	if e.cleanupInProgress || e.transferInProgress {
 		e.mu.Unlock()
 		return ErrHostArgumentTransactionCleanupInProgress
 	}
