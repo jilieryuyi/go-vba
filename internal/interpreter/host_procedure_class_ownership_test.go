@@ -311,6 +311,7 @@ type classHostTransactionCoordinator struct {
 	rollbackCalls int
 	closeCalls    int
 	stageErr      error
+	stagePanic    any
 	commitErr     error
 	commitPublishesBeforeError bool
 	rollbackErr   error
@@ -373,6 +374,9 @@ func (tx *classHostTransaction) Stage(_ context.Context, _ runtime.HostArgumentT
 		}
 	}
 	tx.staged, tx.hasStaged = next, true
+	if tx.coordinator.stagePanic != nil {
+		panic(tx.coordinator.stagePanic)
+	}
 	return tx.coordinator.stageErr
 }
 
@@ -999,5 +1003,102 @@ func TestHostTransactionPartialBeginRetainsRealClassUntilCloseRetry(t *testing.T
 	}
 	if !initialInstance.disposed {
 		t.Fatal("Class was not disposed after partial transaction cleanup retry")
+	}
+}
+
+
+// A panic after Stage has retained a real Class must be converted into an
+// invocation error. The normal rollback path must still release the staged
+// owner, while persistent Host storage remains untouched.
+func TestHostTransactionStagePanicReleasesRetainedRealClass(t *testing.T) {
+	stagePanic := errors.New("adapter Stage panicked after acquiring Class lease")
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"StagePanicBefore", "StagePanicAfter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	module := &ast.Module{
+		Name: "HostClassStagePanic",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Replace",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set item = New StagePanicAfter"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register Stage-panic module: %v", err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("New StagePanicBefore"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	initialObject, err := initial.Object()
+	if err != nil {
+		t.Fatalf("read initial Class: %v", err)
+	}
+	initialInstance, ok := initialObject.(*classInstance)
+	if !ok {
+		t.Fatalf("initial object type = %T, want *classInstance", initialObject)
+	}
+	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:H8")
+	if err != nil {
+		t.Fatalf("initialize Host storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release initial caller reference: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{
+		storage:    storage,
+		stagePanic: stagePanic,
+	}
+	reference := &classHostTransactionalReference{
+		storage:     storage,
+		coordinator: coordinator,
+		location: runtime.HostArgumentTransactionLocation{Identity: "sheet1:H8", Handle: "opaque:H8"},
+	}
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(
+		"HostClassStagePanic",
+		"Replace",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if !errors.Is(invokeErr, stagePanic) {
+		t.Fatalf("invocation error = %v, want Stage panic cause", invokeErr)
+	}
+	stagedInstance := coordinator.stagedClass
+	if stagedInstance == nil || stagedInstance.className() != "StagePanicAfter" {
+		t.Fatalf("staged Class = %v, want StagePanicAfter", stagedInstance)
+	}
+	if !stagedInstance.disposed {
+		t.Fatal("staged Class remained alive after successful Rollback and Close")
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	hostObject, err := storage.value.Object()
+	if err != nil {
+		t.Fatalf("read persistent Host value: %v", err)
+	}
+	hostInstance, ok := hostObject.(*classInstance)
+	if !ok || hostInstance.className() != "StagePanicBefore" {
+		t.Fatalf("Host Class after Stage panic = %T, want original StagePanicBefore", hostObject)
+	}
+	if initialInstance.disposed {
+		t.Fatal("original Host Class was disposed while persistent storage retained it")
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release persistent Host Class: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close Context after Stage panic: %v", err)
+	}
+	if !initialInstance.disposed {
+		t.Fatal("original Host Class was not disposed after storage release")
 	}
 }
