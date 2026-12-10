@@ -646,3 +646,34 @@ func TestHostCleanupLedgerRejectsMissingQueueTokenAndRecovers(t *testing.T) {
 		t.Fatalf("pending cleanup tokens = %d, want 0", pending)
 	}
 }
+
+
+func TestHostCleanupLedgerRejectsDuplicateTokenAcrossPayloads(t *testing.T) {
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	adapter.retainPendingStageCleanup(runtime.Variant{})
+	adapter.retainPendingStageCleanup(runtime.Variant{})
+	if len(adapter.pendingStageCleanupTokens) != 2 {
+		t.Fatalf("Stage cleanup token count = %d, want 2", len(adapter.pendingStageCleanupTokens))
+	}
+	first, second := adapter.pendingStageCleanupTokens[0], adapter.pendingStageCleanupTokens[1]
+
+	// Two payloads must be represented by two distinct obligations. Repeating
+	// one token while omitting the other used to satisfy length and owner-count
+	// checks, even though the queue-to-registry mapping was not one-to-one.
+	adapter.pendingStageCleanupTokens = []*interpreter.CleanupDependencyToken{first, first}
+	if err := adapter.validateCleanupQueueLedger(); !errors.Is(err, interpreter.ErrCleanupDependencyInvariant) {
+		t.Fatalf("duplicate-token ledger error = %v, want cleanup dependency invariant", err)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after duplicate token mismatch = %d, want 0", tx.closeCalls)
+	}
+
+	adapter.pendingStageCleanupTokens = []*interpreter.CleanupDependencyToken{first, second}
+	if err := adapter.validateCleanupQueueLedger(); err != nil {
+		t.Fatalf("ledger validation after restoring distinct tokens: %v", err)
+	}
+	if !first.Complete() || !second.Complete() {
+		t.Fatal("failed to discharge test cleanup tokens")
+	}
+}
