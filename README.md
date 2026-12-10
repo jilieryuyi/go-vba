@@ -18,6 +18,8 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 - [One-sided cleanup dependency index regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ONE_SIDED_DEPENDENCY_INDEX.md)
 
+- [Reentrant Context.Close callback ownership regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REENTRANT_CLOSE.md)
+
 ## Project scope
 
 - VBA source loading and project/module representation
