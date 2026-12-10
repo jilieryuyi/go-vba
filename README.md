@@ -30,6 +30,8 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 - [Environment indexed LValue stale completion handling (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_LVALUE_STALE_COMPLETION.md)
 
+- [Environment Clone Rollback stale-handle handling (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_CLONE_ROLLBACK.md)
+
 ## Project scope
 
 - VBA source loading and project/module representation
