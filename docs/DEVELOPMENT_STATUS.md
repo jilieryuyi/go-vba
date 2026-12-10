@@ -21283,3 +21283,18 @@ Added TestTransactionStorePublicationIsDirectoryRelativeAndNoReplace covering im
 Detailed record: docs/DEVLOG_2026-12-11_DIRECTORY_RELATIVE_TRANSACTION_PUBLICATION.md.
 
 CI remains non-diagnostic: Linux and Windows jobs report steps:null and logs are unavailable. No formatting, compilation, test, race, vet, or platform pass is claimed.
+
+
+# Windows directory-relative transaction reads
+
+Date: 2026-12-11
+
+Added a Windows backend that opens the transaction store root with CreateFile using BACKUP_SEMANTICS and OPEN_REPARSE_POINT, validates directory identity and rejects a root reparse point, then opens child records with NtCreateFile using OBJECT_ATTRIBUTES.RootDirectory bound to the verified directory handle. Child opens use FILE_OPEN_REPARSE_POINT and FILE_NON_DIRECTORY_FILE; handle metadata checks reject reparse points and non-regular entries. Directory enumeration uses ReadDir on the opened handle.
+
+Added Windows-only tests for normal relative reads, directory-entry rejection, traversal rejection, replacement-root rejection, and handle-based enumeration. No external dependency was added; the module remains Go 1.23.
+
+Boundary: Windows Save publication is still pathname-based and Windows directory-entry sync remains explicitly unsupported under the existing !unix capability contract. Linux retains its stronger relative create/link/unlink/sync path. Other non-Linux/non-Windows platforms retain the documented pathname fallback.
+
+Detailed record: docs/DEVLOG_2026-12-11_WINDOWS_DIRECTORY_RELATIVE_TRANSACTION_READS.md.
+
+GitHub Actions run 48621599257 (#22053) reports both jobs failed with steps:null and no logs URL. This is non-diagnostic; no Windows compile or test pass is claimed.
