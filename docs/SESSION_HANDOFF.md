@@ -7063,3 +7063,13 @@ Date: 2026-12-11
 - Added `TestValidateCleanupRejectsCompletedRetainedCloneHandle`, which obtains a real `PendingObjectReferenceCleanup` through a partial clone rollback failure, successfully retries it, deliberately leaves it in the retained set, and verifies the validator rejects the stale marker.
 - Commits: `0d94689920cd1650d0a158a503a1c4d2b1971049` (validator) and `011d060d56ea083168864f985d84a67386a3e3aa` (regression test). An intermediate diagnostic-field experiment was reverted and leaves no code change.
 - Validation: source was reviewed through GitHub file retrieval. No local Go test run is available because the complete repository cannot be fetched into the current container. Latest workflow failures still have `runner_id: 0`, no executed steps, no logs, and no artifacts, consistent with runner provisioning/dispatch failure rather than an identified code failure.
+
+
+## Clone rollback retained-handle queue reachability validation — 2026-12-11
+
+- Extended `CleanupDiagnostics` with `CloneCleanupRetainedWithoutQueue`, counting non-nil handles present in `cloneCleanupRetained` but absent from `pendingCloneCleanup`.
+- `ValidateCleanup` now rejects such orphaned retained handles at its documented quiescent lifecycle boundary. This complements the existing checks for queue entries without retained markers, duplicate queue handles, nil retained keys, and completed handles left retained.
+- The check intentionally does not treat a detached in-flight Close batch as a synchronization-safe state: validation remains a point-in-time diagnostic and must be used only after callbacks/batches have settled.
+- Added `TestValidateCleanupRejectsRetainedCloneHandleMissingFromQueue`, using a real Runtime `PendingObjectReferenceCleanup` created by partial clone rollback failure.
+- Commits: `f04b2a8507375e912cf777b874c34ddf4368feb7` (diagnostic inventory), `bcc6d0dc3631bb800e81745e491f454cf6698939` (validator), `d619355bc56d4271620cce21e6830e857dd1eb25` (regression test).
+- Validation: GitHub source retrieval confirms the changes are present. A full local `go test` remains unavailable because this container cannot resolve/fetch GitHub; CI outcomes must be inspected separately and no test pass is claimed.
