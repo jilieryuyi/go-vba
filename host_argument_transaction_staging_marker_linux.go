@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -107,4 +108,30 @@ func removeHostArgumentTransactionStagingTempAtRoot(root, name string, expectedR
 		return err
 	}
 	return nil
+}
+
+ 
+// createHostArgumentTransactionStagingTempAtRoot creates a private temporary
+// file relative to a verified directory descriptor. The returned name is
+// always a single path component suitable for linkat/unlinkat.
+func createHostArgumentTransactionStagingTempAtRoot(root string, expectedRoot os.FileInfo) (*os.File, string, error) {
+	fd, err := syscall.Open(root, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	if err != nil { return nil, "", fmt.Errorf("govba: open staging root for temp creation: %w", err) }
+	dir := os.NewFile(uintptr(fd), root)
+	defer dir.Close()
+	info, err := dir.Stat()
+	if err != nil { return nil, "", err }
+	if expectedRoot == nil || !info.IsDir() || !os.SameFile(expectedRoot, info) {
+		return nil, "", fmt.Errorf("govba: staging store root identity changed; refusing temp creation")
+	}
+	for attempt := 0; attempt < 100; attempt++ {
+		var nonce [16]byte
+		if _, err := rand.Read(nonce[:]); err != nil { return nil, "", fmt.Errorf("govba: generate staging temp name: %w", err) }
+		name := fmt.Sprintf(".govba-stage-%x.tmp", nonce[:])
+		fileFD, err := syscall.Openat(fd, name, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0600)
+		if err == syscall.EEXIST { continue }
+		if err != nil { return nil, "", fmt.Errorf("govba: create staging temp through root handle: %w", err) }
+		return os.NewFile(uintptr(fileFD), name), name, nil
+	}
+	return nil, "", fmt.Errorf("govba: could not allocate unique staging temp name")
 }
