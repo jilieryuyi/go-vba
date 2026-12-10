@@ -202,8 +202,9 @@ type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 }
 
 // OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore opens a
-// directory-backed, cross-process operation lease store. Lease files are
-// created with O_EXCL and are never reclaimed automatically after a crash.
+// directory-backed, cross-process operation lease store. Complete lease
+// records are published atomically without replacement; crash-left markers
+// are never reclaimed automatically without verified stale-owner cleanup.
 func OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root string) (*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore, error) {
 	if root == "" { return nil, fmt.Errorf("%w: recovery lease directory is required", ErrInvalidHostArgumentTransaction) }
 	absolute, err := filepath.Abs(root)
