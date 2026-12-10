@@ -27,6 +27,7 @@ type ObjectReferenceOwnerToken struct {
 	acquisitionsDone       chan struct{}
 	acquisitionsDoneClosed bool
 	pending                []*PendingObjectReferenceCleanup
+	pendingRetrying        bool
 }
 
 // NewObjectReferenceOwnerToken creates an open owner identity.
@@ -236,8 +237,22 @@ func (owner *ObjectReferenceOwnerToken) RetryPendingCleanups() error {
 		owner.mu.Unlock()
 		return ErrObjectReferenceAcquisitionsInProgress
 	}
+	// Serialize the complete retry pass, not just each individual cleanup
+	// handle. Otherwise a concurrent pass can skip a busy first handle and
+	// release later handles out of the owner's established FIFO order.
+	if owner.pendingRetrying {
+		owner.mu.Unlock()
+		return ErrObjectReferenceReleaseInProgress
+	}
+	owner.pendingRetrying = true
 	pending := append([]*PendingObjectReferenceCleanup(nil), owner.pending...)
 	owner.mu.Unlock()
+	defer func() {
+		owner.mu.Lock()
+		owner.pendingRetrying = false
+		owner.closeDoneIfDrainedLocked()
+		owner.mu.Unlock()
+	}()
 
 	var result error
 	for _, cleanup := range pending {
