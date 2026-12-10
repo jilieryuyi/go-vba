@@ -57,9 +57,11 @@ func makePartialCloneNestedOwnedUDT(owner *partialCloneFailureOwner) runtime.Var
 type panicReleaseStageArrayTransaction struct {
 	*bridgeTestTransaction
 	closeCalls int
+	stageCalls int
 }
 
 func (tx *panicReleaseStageArrayTransaction) StageArray(context.Context, HostArgumentLocation, Value, HostArrayArgumentMetadata) error {
+	tx.stageCalls++
 	panic("injected StageArray panic")
 }
 
@@ -111,6 +113,9 @@ func TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable(t *test
 	}, source, metadata)
 	if err == nil || !strings.Contains(err.Error(), "injected StageArray panic") {
 		t.Fatalf("StageArray error = %v, want callback panic", err)
+	}
+	if tx.stageCalls != 1 {
+		t.Fatalf("Host StageArray callback calls = %d, want 1 before panic", tx.stageCalls)
 	}
 	if owner.retainCalls-baselineRetains != 4 {
 		t.Fatalf("callback snapshot Retain delta = %d, want 4 nested object edges", owner.retainCalls-baselineRetains)
