@@ -768,13 +768,13 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// Do not close the underlying Host transaction while callback-snapshot
 	// leases remain unreleased. The adapter remains terminal to new operations,
 	// and a later Close call retries the pending cleanup.
-	if cleanupErr := t.retryPendingCloneCleanup(); cleanupErr != nil {
-		t.mu.Lock()
-		t.closeInProgress = false
-		t.mu.Unlock()
-		return cleanupErr
-	}
-	if cleanupErr := t.retryPendingStageCleanup(); cleanupErr != nil {
+	// Retry both ownership domains in the same Close pass. Returning after
+	// the first queue fails would starve the other queue indefinitely when
+	// callers stop retrying after observing the first error. Each helper
+	// preserves only its failed entries, so joining both errors is safe.
+	cloneCleanupErr := t.retryPendingCloneCleanup()
+	stageCleanupErr := t.retryPendingStageCleanup()
+	if cleanupErr := errors.Join(cloneCleanupErr, stageCleanupErr); cleanupErr != nil {
 		t.mu.Lock()
 		t.closeInProgress = false
 		t.mu.Unlock()
