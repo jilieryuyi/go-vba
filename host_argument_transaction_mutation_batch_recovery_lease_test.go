@@ -191,10 +191,17 @@ func TestMutationBatchRecoveryLeaseReleaseRefusesForeignMarker(t *testing.T) {
 type cancelAfterRecoveryLeasePublicationContext struct {
 	context.Context
 	markerPath string
+	done chan struct{}
+	cancelOnce sync.Once
 }
 
-func (c cancelAfterRecoveryLeasePublicationContext) Err() error {
+func (c *cancelAfterRecoveryLeasePublicationContext) Done() <-chan struct{} {
+	return c.done
+}
+
+func (c *cancelAfterRecoveryLeasePublicationContext) Err() error {
 	if _, err := os.Stat(c.markerPath); err == nil {
+		c.cancelOnce.Do(func() { close(c.done) })
 		return context.Canceled
 	}
 	return c.Context.Err()
@@ -207,9 +214,10 @@ func TestMutationBatchRecoveryLeaseCancellationAfterPublicationReleasesMarker(t 
 		t.Fatal(err)
 	}
 	request := newCoordinatorTestRequest(t, "lease-canceled-after-publication")
-	ctx := cancelAfterRecoveryLeasePublicationContext{
+	ctx := &cancelAfterRecoveryLeasePublicationContext{
 		Context: context.Background(),
 		markerPath: store.leasePath(request),
+		done: make(chan struct{}),
 	}
 	if _, err := store.Acquire(ctx, request); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Acquire error=%v; want cancellation after marker publication", err)
