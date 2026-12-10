@@ -10,7 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
+
 	"sort"
 	"strconv"
 	"strings"
@@ -305,22 +305,11 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 }
 
 func syncHostArgumentTransactionReceiptDirectory(root string) error {
-	if runtime.GOOS == "windows" {
-		return nil
-	}
-	dir, err := os.Open(root)
-	if err != nil {
-		return fmt.Errorf("govba: open receipt directory for sync: %w", err)
-	}
-	syncErr := dir.Sync()
-	closeErr := dir.Close()
-	if syncErr != nil {
-		return fmt.Errorf("govba: sync receipt directory: %w", syncErr)
-	}
-	if closeErr != nil {
-		return fmt.Errorf("govba: close receipt directory: %w", closeErr)
-	}
-	return nil
+	// Keep receipt publication aligned with the shared platform-specific
+	// directory-sync implementation used by the WAL and recovery lease store.
+	// A successful best-effort fallback must not be advertised as directory
+	// entry durability on platforms where the build does not issue directory Sync.
+	return syncWALSnapshotDirectory(root)
 }
 
 
@@ -362,7 +351,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) DurabilityCapabilities
 // means this build uses the portable best-effort no-op fallback, so successful
 // Save calls do not establish power-loss durability for directory entries.
 func hostArgumentTransactionReceiptDirectorySyncSupported() bool {
-	return runtime.GOOS != "windows"
+	return walSnapshotDirectorySyncSupported()
 }
 
 func (s *FileHostArgumentTransactionMutationReceiptStore) DirectorySyncSupported() bool {
