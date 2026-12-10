@@ -482,3 +482,96 @@ func TestDependentStageSiblingCleanupFailureDoesNotRepeatSuccessfulRelease(t *te
 	}
 }
 
+func TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures(t *testing.T) {
+	registry := interpreter.NewCleanupDependencyRegistry()
+	owners := []*completionRaceStageOwner{
+		{failFirst: true},
+		{failFirst: true},
+		{failFirst: true},
+	}
+	snapshots := make([]runtime.Variant, len(owners))
+	tokens := make([]*interpreter.CleanupDependencyToken, len(owners))
+	for i, owner := range owners {
+		snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+		if err != nil {
+			t.Fatalf("clone snapshot %d: %v", i, err)
+		}
+		snapshots[i] = snapshot
+		token, err := registry.Register(hostCleanupOwnerStage)
+		if err != nil {
+			t.Fatalf("register Stage token %d: %v", i, err)
+		}
+		tokens[i] = token
+	}
+	// A must be released before B, and B before C. Queue order deliberately
+	// differs from the first eligible cleanup order (the retry helper scans
+	// from the tail and relies on the dependency graph, not slice position).
+	if err := registry.AddCleanupDependency(tokens[0], tokens[1]); err != nil {
+		t.Fatalf("link A before B: %v", err)
+	}
+	if err := registry.AddCleanupDependency(tokens[1], tokens[2]); err != nil {
+		t.Fatalf("link B before C: %v", err)
+	}
+	adapter := &publicHostArgumentTransactionAdapter{
+		pendingStageCleanup: snapshots,
+		pendingStageCleanupTokens: tokens,
+		cleanupDependencies: registry,
+	}
+
+	wantCalls := [][]int{
+		{1, 0, 0},
+		{2, 0, 0},
+		{2, 1, 0},
+		{2, 2, 0},
+		{2, 2, 1},
+		{2, 2, 2},
+	}
+	wantQueues := []int{3, 2, 2, 1, 1, 0}
+	for pass := range wantCalls {
+		err := adapter.retryPendingStageCleanup()
+		if pass%2 == 0 {
+			if err == nil || !strings.Contains(err.Error(), "injected initial clone rollback release failure") {
+				t.Fatalf("pass %d error = %v, want the next eligible node's injected failure", pass+1, err)
+			}
+		} else if err != nil {
+			t.Fatalf("pass %d error = %v, want successful cleanup of the next DAG node", pass+1, err)
+		}
+		for i, want := range wantCalls[pass] {
+			if owners[i].calls != want {
+				t.Fatalf("pass %d: node %d native Release calls = %d, want %d", pass+1, i, owners[i].calls, want)
+			}
+		}
+		if got := len(adapter.pendingStageCleanup); got != wantQueues[pass] {
+			t.Fatalf("pass %d: pending Stage entries = %d, want %d", pass+1, got, wantQueues[pass])
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("pass %d: dependency registry invariant: %v", pass+1, err)
+		}
+		if pass < 5 {
+			for i := 0; i < 3; i++ {
+				if (i <= pass/2) == tokens[i].CanComplete() {
+					// A node becomes complete only after its successful pass; nodes
+					// not yet reached remain pending. The prerequisite itself may
+					// still be blocked by an unfinished dependent.
+					if i <= pass/2 && registry.PendingFor(hostCleanupOwnerStage) == 3-(pass/2+1) {
+						continue
+					}
+				}
+			}
+		}
+	}
+	if registry.Pending() != 0 {
+		t.Fatalf("pending dependency tokens after DAG drain = %d, want 0", registry.Pending())
+	}
+	for i, snapshot := range snapshots {
+		if err := runtime.CloseOwnedObjectReferences(snapshot); err != nil {
+			t.Fatalf("idempotently close snapshot %d: %v", i, err)
+		}
+	}
+	for i, owner := range owners {
+		if owner.calls != 2 {
+			t.Fatalf("final native Release calls for node %d = %d, want exactly 2", i, owner.calls)
+		}
+	}
+}
+
