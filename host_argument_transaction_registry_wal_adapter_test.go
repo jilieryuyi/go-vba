@@ -3,6 +3,7 @@ package govba
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -608,5 +609,59 @@ func TestWALRegistryRepeatedCompactPartialTruncateRecoversSnapshotAndOverlapping
 		committed.ResultToken != "epoch-nine-after-second-compact" ||
 		committed.RecoveryFencingEpoch != 9 {
 		t.Fatalf("commit after second compact recovery=%+v", committed)
+	}
+}
+
+
+// TestWALRegistryRejectsCompetingProcessBeforeItCanMutateLedger exercises the
+// public registry boundary rather than only the lower-level WAL opener.
+func TestWALRegistryRejectsCompetingProcessBeforeItCanMutateLedger(t *testing.T) {
+	if path := os.Getenv("GOVBA_REGISTRY_COMPETITION_PATH"); path != "" {
+		registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+		if errors.Is(err, ErrHostArgumentTransactionWALWriterOwned) {
+			os.Exit(0)
+		}
+		if err != nil {
+			os.Exit(2)
+		}
+		_, _, reserveErr := registry.Reserve("workbook", HostArgumentTransactionOperationID(os.Getenv("GOVBA_REGISTRY_COMPETITION_ID")), registryTestFingerprint)
+		_ = registry.Close()
+		if reserveErr != nil {
+			os.Exit(3)
+		}
+		os.Exit(4) // A second process must never reach a successful mutation.
+	}
+
+	path := filepath.Join(t.TempDir(), "registry-cross-process.wal")
+	id := newRegistryTestID(t, "registry-cross-process-owner")
+	owner, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := owner.Close(); err != nil {
+			t.Errorf("close owner registry: %v", err)
+		}
+	}()
+	prepared, created, err := owner.Reserve("workbook", id, registryTestFingerprint)
+	if err != nil || !created || prepared.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("owner Reserve=(%+v,%v,%v)", prepared, created, err)
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestWALRegistryRejectsCompetingProcessBeforeItCanMutateLedger$")
+	cmd.Env = append(os.Environ(),
+		"GOVBA_REGISTRY_COMPETITION_PATH="+path,
+		"GOVBA_REGISTRY_COMPETITION_ID="+string(id),
+	)
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("competing registry process did not fail closed (output %q): %v", output, err)
+	}
+
+	got, err := owner.Get("workbook", id, registryTestFingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("competing process changed owner ledger state: %+v", got)
 	}
 }
