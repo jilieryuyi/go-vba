@@ -22,7 +22,9 @@ func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
 	if err := first.Release(); err != nil { t.Fatal(err) }
 	second, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatalf("acquire after release: %v", err) }
-	if firstEpoch, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || firstEpoch.FencingEpoch() != 1 { t.Fatalf("first fencing epoch provider=%v epoch=%d; want 1", ok, firstEpoch.FencingEpoch()) }
+	if firstEpoch, ok := first.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || firstEpoch.FencingEpoch() != 1 {
+		t.Fatalf("first fencing epoch provider=%v; want epoch 1", ok)
+	}
 	if secondEpoch, ok := second.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider); !ok || secondEpoch.FencingEpoch() != 2 { t.Fatalf("second fencing epoch provider=%v epoch=%d; want 2", ok, secondEpoch.FencingEpoch()) }
 	if err := second.Release(); err != nil { t.Fatal(err) }
 }
