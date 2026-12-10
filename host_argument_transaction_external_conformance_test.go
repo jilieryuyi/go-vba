@@ -639,6 +639,64 @@ End Sub`
 	}
 }
 
+func TestExternalHostAdapterSessionArrayCommitFailureDoesNotPublishStagedArray(t *testing.T) {
+	commitFailure := errors.New("injected array commit failure")
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 1}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{0}, govba.Long(10)); err != nil { t.Fatal(err) }
+	if err := arrayValue.SetArrayAt([]int64{1}, govba.Long(20)); err != nil { t.Fatal(err) }
+	store := &conformanceStore{
+		values: map[string]govba.Value{},
+		versions: map[string]uint64{"doc:array:B1": 1},
+		arrayValues: map[string]govba.Value{"doc:array:B1": arrayValue},
+		arrayMetadata: map[string]govba.HostArrayArgumentMetadata{
+			"doc:array:B1": {ElementDefault: govba.Long(0), Bounds: bounds},
+		},
+		commitErr: commitFailure,
+	}
+	coordinator := &conformanceCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("doc:array:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	reference := &conformanceArrayReference{
+		conformanceReference: &conformanceReference{coordinator: coordinator, domain: "document-1", location: location},
+		metadata: govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds},
+	}
+	session := govba.NewSession()
+	source := `Public Sub MutateArray(ByRef values() As Long)
+    values(0) = 111
+    ReDim Preserve values(0 To 2)
+    values(2) = 222
+End Sub`
+	if err := session.RegisterModule("ArrayCommitFailure", source); err != nil { t.Fatalf("register module: %v", err) }
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(context.Background(), "ArrayCommitFailure", "MutateArray", []govba.HostProcedureArgument{
+		{Value: govba.Empty(), Reference: reference},
+	})
+	if !errors.Is(err, commitFailure) { t.Fatalf("invocation error = %v, want injected Commit failure", err) }
+	if errors.Is(err, govba.ErrHostArgumentCommitOutcomeUnknown) { t.Fatalf("definitive Commit failure reported unknown outcome: %v", err) }
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	committed := store.arrayValues["doc:array:B1"]
+	gotBounds, boundsErr := committed.ArrayBounds()
+	first, firstErr := committed.ArrayAt([]int64{0})
+	second, secondErr := committed.ArrayAt([]int64{1})
+	firstValue, _ := first.Int64()
+	secondValue, _ := second.Int64()
+	if boundsErr != nil || len(gotBounds) != 1 || gotBounds[0] != (govba.ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("Host bounds after failed Commit = %#v, %v; want original 0..1", gotBounds, boundsErr)
+	}
+	if firstErr != nil || secondErr != nil || firstValue != 10 || secondValue != 20 {
+		t.Fatalf("Host elements after failed Commit = (%d, %d), errors (%v, %v); want original (10, 20)", firstValue, secondValue, firstErr, secondErr)
+	}
+	metadata := store.arrayMetadata["doc:array:B1"]
+	if len(metadata.Bounds) != 1 || metadata.Bounds[0] != (govba.ArrayBound{Lower: 0, Upper: 1}) {
+		t.Fatalf("Host metadata after failed Commit = %#v; want original bounds", metadata.Bounds)
+	}
+	if store.beginCalls != 1 || store.commitAttempts != 1 || store.commitCalls != 1 || store.rollbackCalls != 0 || store.closeCalls != 1 {
+		t.Fatalf("lifecycle = Begin:%d CommitAttempts:%d Commit:%d Rollback:%d Close:%d; want 1/1/1/0/1", store.beginCalls, store.commitAttempts, store.commitCalls, store.rollbackCalls, store.closeCalls)
+	}
+}
+
 func TestExternalHostAdapterSessionRollsBackInterpreterArrayMutationBeforeStage(t *testing.T) {
 	bounds := []govba.ArrayBound{{Lower: 0, Upper: 1}}
 	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
