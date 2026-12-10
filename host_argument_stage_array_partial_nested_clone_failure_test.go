@@ -800,6 +800,9 @@ func TestHostAdapterConcurrentCloseIsRejectedDuringCleanup(t *testing.T) {
 	if err := adapter.Close(); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
 		t.Fatalf("concurrent Close error = %v, want ErrInvalidHostArgumentTransaction", err)
 	}
+	if _, err := adapter.Read(context.Background(), runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Read during Close error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
 	if lease.closes != 1 || tx.closeCalls != 0 {
 		t.Fatalf("during first Close: lease closes=%d Host Close calls=%d, want 1/0",
 			lease.closes, tx.closeCalls)
