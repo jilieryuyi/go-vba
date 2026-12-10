@@ -20313,3 +20313,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Checked push-triggered workflow runs `48450994081`, `48451255031`, and `48451284553` after the ReadArray test and documentation commits. Each produced both Go 1.23 and Windows Automation jobs as immediate failures.
 - Job metadata again contains no step summaries/log URL; prior attempt 2 explicitly showed `runner_id: 0`, empty runner name, and zero steps. This is repeated runner allocation/Actions execution failure across separate commits, not a test assertion or compiler diagnostic.
 - CI remains unavailable for code validation. Do not add speculative ownership changes until a runner can execute the pipeline; keep the committed ReadArray regression and continue design review meanwhile.
+
+
+## 2026-12-10 — Native object leases retained by public ReadArray
+
+- Found an ownership gap in `publicHostArgumentTransactionAdapter.ReadArray`: it returned `value.inner.Clone()`. `Variant.Clone()` deliberately clears native object leases, so a returned Host array snapshot could keep a native object pointer without owning an independent reference.
+- Changed ReadArray to use `runtime.CloneOwnedObjectReferences(value.inner)`. This retains native `ObjectReferenceOwner` references and preserves ordinary Host object identity; clone failure is returned with context.
+- Added `TestPublicHostTransactionAdapterReadArrayRetainsNativeObjectReferences`: source array owns one lease, ReadArray must acquire a second independent lease, closing the snapshot releases exactly one, and closing the source releases the other.
+- Code commits: `f2ca068f27ecae35b73f04e96ddf76b26e0648d6` (implementation), `367c66046ea9bcccd33d354e002df064e67acdf7` (regression test).
+- CI runs `48451964253` and `48452011798` again failed with `runner_id: 0`, empty runner name, zero steps, and ~2-second duration. No compile/test step ran; no test pass is claimed.
+- Local Go tests were not run. Next: inspect StageArray callback ownership/retention semantics and add failure-path coverage only after clarifying which side owns the callback value; continue monitoring for an actionable runner.
