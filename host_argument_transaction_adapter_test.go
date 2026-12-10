@@ -687,3 +687,43 @@ func TestPublicHostTransactionAdapterRejectsMixedStageShapes(t *testing.T) {
 		})
 	}
 }
+
+func TestPublicHostTransactionAdapterRejectsArraySnapshotMetadataMismatch(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	actual, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 3}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	underlying := &bridgeTestTransaction{
+		readArrayValue: Value{inner: actual},
+		readArrayMetadata: HostArrayArgumentMetadata{
+			ElementDefault: Long(0),
+			Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+		},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	if _, _, err := adapter.ReadArray(context.Background(), location); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("ReadArray mismatch error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+}
+
+func TestPublicHostTransactionAdapterRejectsArrayStageMetadataMismatch(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	actual, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 3}}, runtime.Long(0))
+	if err != nil { t.Fatal(err) }
+	underlying := &bridgeTestTransaction{}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(0),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	if err := adapter.StageArray(context.Background(), location, actual, metadata); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("StageArray mismatch error = %v, want ErrInvalidHostArgumentTransaction", err)
+	}
+	if underlying.stagedArrayValue.inner.Kind() != runtime.EmptyKind {
+		t.Fatal("invalid array reached underlying Host adapter")
+	}
+	// Invalid input must not reserve the location's shape; a valid scalar
+	// stage can still be attempted before any Host callback has run.
+	if err := adapter.Stage(context.Background(), location, runtime.Long(5)); err != nil {
+		t.Fatalf("valid scalar stage after rejected invalid array = %v", err)
+	}
+}
