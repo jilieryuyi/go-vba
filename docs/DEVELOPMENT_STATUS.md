@@ -20580,3 +20580,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Follow-up plan: `docs/DEVLOG_2026-12-10_ENVIRONMENT_CLEANUP_DEPENDENCY_FOLLOWUP.md` records the next bounded test batch for concurrent child cleanup retries, token isolation after panic/joined errors, parent teardown gating, and reentrant Close idempotency. This is a plan only; implementation and Go/CI validation are not claimed.
+
+
+- Added `TestCleanupDependencyConcurrentMultiDependentAdmissionRacesPrerequisiteCompletion`: 100 iterations race 48 child→shared-parent dependency registrations against parent completion. The test accepts only valid linearizations (all registrations rejected after parent completion, or admitted edges block parent completion until every accepted child completes), then validates the ledger and requires zero pending tokens. Test commits: `2bc8ccb` (initial) and `40774e3` (explicitly track successful admissions). Execution is not yet verified; no passing Go/race result is claimed.
