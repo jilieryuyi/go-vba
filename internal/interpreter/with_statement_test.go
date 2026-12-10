@@ -1824,3 +1824,80 @@ func TestWithReceiverFailureUnderResumeNextSkipsBodyAndContinues(t *testing.T) {
 			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+func TestWithPropertyGetReceiverReleasesLeaseWhenBodyFailsUnderResumeNext(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	holderModule := &ast.Module{
+		Name: "WithLeaseResumeNextHolder", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &withLeaseProbeState{value: 5}
+	if err := ctx.DeclareVariable("probe", runtime.ObjectValue(&withLeaseProbeObject{state: state})); err != nil {
+		t.Fatalf("declare probe: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New WithLeaseResumeNextHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("continued", runtime.Long(0)); err != nil {
+		t.Fatalf("declare continuation marker: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = probe")); err != nil {
+		t.Fatalf("initialize holder: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"With holder.Value\n" +
+			"  Err.Raise 781, \"with.body.lease\", \"body failed after receiver acquisition\"\n" +
+			"End With\n" +
+			"continued = 1",
+	)); err != nil {
+		t.Fatalf("Resume Next should handle With body failure: %v", err)
+	}
+	assertErrMetadata(t, ctx, 781, "body failed after receiver acquisition", "with.body.lease")
+	if value, err := ctx.Resolve("continued"); err != nil {
+		t.Fatalf("resolve continuation marker: %v", err)
+	} else if got, valueErr := value.Int64(); valueErr != nil || got != 1 {
+		t.Fatalf("continuation marker = %v (%v), want 1", value, valueErr)
+	}
+
+	state.mu.Lock()
+	live := state.retains - state.releases
+	retains, releases := state.retains, state.releases
+	state.mu.Unlock()
+	if live != 2 {
+		t.Fatalf("live receiver references after handled body failure = %d (Retain=%d Release=%d), want source + holder field", live, retains, releases)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 || ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("handled body failure leaked execution state: with=%d cells=%d execute=%d call=%d stack=%#v",
+			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.retains != state.releases {
+		t.Fatalf("object references unbalanced after context close: Retain=%d Release=%d", state.retains, state.releases)
+	}
+}
