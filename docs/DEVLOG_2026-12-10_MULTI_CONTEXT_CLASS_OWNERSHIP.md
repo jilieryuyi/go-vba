@@ -21,3 +21,8 @@ This is regression coverage for the already implemented owner-aware lease path. 
 ## Validation
 
 The test was committed, but no new GitHub Actions run was returned for the test commit at the time of recording. The previous CI runs have missing step/log details, so this change is not reported as locally or remotely test-passing.
+
+
+## Admission race regression
+
+A second test, `TestForeignClassRetainRacingDeclaringContextCloseHasLinearizedOutcome`, repeats the retain-vs-Close race with a synchronized start. It accepts only the two legal outcomes: the retain is admitted and Close reports a foreign-owner blocker until release, or Close wins admission sealing and the retain is rejected with `ErrEvaluationContextClosed`. Any mixed outcome is a regression.
