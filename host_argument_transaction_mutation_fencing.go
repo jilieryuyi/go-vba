@@ -150,22 +150,22 @@ func NewHostArgumentTransactionAtomicMutationAdapter(store HostArgumentTransacti
 }
 
 func (a *HostArgumentTransactionAtomicMutationAdapter) ObserveMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
-    if a == nil || isNilInterface(a.store) {
-        return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: atomic Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
-    }
-    if ctx == nil {
-        return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
-    }
-    if err := ctx.Err(); err != nil {
-        return HostArgumentTransactionStateCondition{}, err
-    }
-    if err := request.Validate(); err != nil {
-        return HostArgumentTransactionStateCondition{}, err
-    }
-    if err := validateReconciliationMutation(mutation); err != nil {
-        return HostArgumentTransactionStateCondition{}, err
-    }
-    return a.store.ObserveMutation(ctx, request, mutation)
+	if a == nil || isNilInterface(a.store) {
+		return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: atomic Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
+	}
+	if ctx == nil {
+		return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := ctx.Err(); err != nil {
+		return HostArgumentTransactionStateCondition{}, err
+	}
+	if err := request.Validate(); err != nil {
+		return HostArgumentTransactionStateCondition{}, err
+	}
+	if err := validateReconciliationMutation(mutation); err != nil {
+		return HostArgumentTransactionStateCondition{}, err
+	}
+	return a.store.ObserveMutation(ctx, request, mutation)
 }
 
 func (a *HostArgumentTransactionAtomicMutationAdapter) ApplyMutationWithLease(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, token string, epoch uint64) error {
