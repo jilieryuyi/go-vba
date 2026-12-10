@@ -1335,3 +1335,83 @@ func TestWithPropertyGetReceiverRemainsOwnedAcrossResumeNextContinuation(t *test
 		t.Fatalf("object references unbalanced after context close: AddRef=%d Release=%d", state.retains, state.releases)
 	}
 }
+
+
+func TestWithPropertyGetReceiverRemainsOwnedWhenResumeContinuationIsAbandoned(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	holderModule := &ast.Module{
+		Name: "WithAbandonedResumeHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set mValue = newValue")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &withLeaseProbeState{value: 11}
+	probe := runtime.ObjectValue(&withLeaseProbeObject{state: state})
+	holder, err := ctx.Evaluate(parseExpressionForContext("New WithAbandonedResumeHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("probe", probe); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = probe")); err != nil {
+		t.Fatalf("store probe: %v", err)
+	}
+	module := &ast.Module{
+		Name: "WithAbandonedResumeProgram",
+		Declarations: []ast.Declaration{
+			procedure("RunWithAbandonedResume", ast.SubProcedure, nil, nil,
+				"On Error GoTo Failed\n"+
+					"With holder.Value\n"+
+					"  Err.Raise 766, \"with.resume.abandoned\", \"abandon continuation\"\n"+
+					"  .Value = .Value + 100\n"+
+					"End With\n"+
+					"GoTo Finished\n"+
+					"Failed:\n"+
+					"On Error GoTo 0\n"+
+					"GoTo Finished\n"+
+					"Finished:\n"+
+					"completed = 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register program module: %v", err)
+	}
+	if err := ctx.DeclareVariable("completed", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("RunWithAbandonedResume")); err != nil {
+		t.Fatalf("error handler should abandon the nested continuation: %v", err)
+	}
+	state.mu.Lock()
+	gotValue := state.value
+	liveAfterHandler := state.retains - state.releases
+	state.mu.Unlock()
+	if gotValue != 11 {
+		t.Fatalf("probe.Value after abandoned continuation = %d, want 11", gotValue)
+	}
+	if liveAfterHandler < 3 {
+		t.Fatalf("live object references after abandoning continuation = %d, want source, holder field, and retained With owner", liveAfterHandler)
+	}
+	if len(ctx.pendingVariantCleanup) == 0 {
+		t.Fatal("abandoned continuation receiver owner was not retained for context cleanup")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.retains != state.releases {
+		t.Fatalf("object references unbalanced after abandoned continuation cleanup: AddRef=%d Release=%d", state.retains, state.releases)
+	}
+}
