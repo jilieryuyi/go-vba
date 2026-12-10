@@ -458,3 +458,68 @@ func mustPendingStatus(t *testing.T, handle *runtime.PendingObjectReferenceClean
 	}
 	return handle.Status()
 }
+
+func TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup(t *testing.T) {
+	owner := &partialCloneFailureOwner{}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	emptyNestedArray, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil { t.Fatalf("construct empty nested default array: %v", err) }
+	arrayDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+			"Reference": runtime.Nothing(), "References": emptyNestedArray,
+		}),
+	})
+	source, err := runtime.ArrayWithBounds(bounds, arrayDefault)
+	if err != nil { t.Fatalf("construct source array: %v", err) }
+	element := makeNestedOwnedUDT(owner)
+	if err := source.SetArrayAt([]int64{0}, element); err != nil { t.Fatalf("set nested source element: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil { t.Fatalf("close temporary nested element: %v", err) }
+	metadataDefault := makeNestedOwnedUDT(owner)
+	metadata := HostArrayArgumentMetadata{
+		ElementDefault: Value{inner: metadataDefault},
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	tx := &partialNestedStageArrayTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		readValue: Value{inner: source},
+		readMetadata: metadata,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	baseline := owner.releases
+
+	// ReadArray retains the array before the metadata default. Fail the
+	// metadata clone after one successful Retain, then fail both rollback
+	// and array snapshot cleanup plus the first adapter retry.
+	owner.failAt = owner.retainCalls + 4
+	owner.releaseFailures = 3
+	value, returnedMetadata, readErr := adapter.ReadArray(context.Background(), runtime.HostArgumentTransactionLocation{
+		Identity: "sheet1!A1", Handle: &struct{}{},
+	})
+	if readErr == nil || !strings.Contains(readErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("ReadArray error = %v, want metadata default Retain failure", readErr)
+	}
+	if value.Kind() != runtime.EmptyKind || returnedMetadata.Bounds != nil {
+		t.Fatal("ReadArray returned partially owned values after metadata clone failure")
+	}
+	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 1 {
+		t.Fatalf("ReadArray dependency queues = clone:%d dependent-stage:%d, want 1/1",
+			len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup))
+	}
+	if err := adapter.Close(); err == nil {
+		t.Fatal("first Close succeeded; want metadata clone rollback retry failure")
+	}
+	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 1 || tx.closeCalls != 0 {
+		t.Fatalf("first Close crossed dependency: clone=%d dependent-stage=%d Host Close=%d",
+			len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup), tx.closeCalls)
+	}
+	if err := adapter.Close(); err != nil { t.Fatalf("second Close after prerequisite retry: %v", err) }
+	if len(adapter.pendingCloneCleanup) != 0 || len(adapter.pendingDependentStageCleanup) != 0 || tx.closeCalls != 1 {
+		t.Fatalf("final cleanup state: clone=%d dependent-stage=%d Host Close=%d",
+			len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup), tx.closeCalls)
+	}
+	if owner.releases != baseline+3 {
+		t.Fatalf("new releases after ordered cleanup = %d, want 3 (rollback, snapshot, metadata owner?)", owner.releases-baseline)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil { t.Fatalf("close metadata default: %v", err) }
+}
