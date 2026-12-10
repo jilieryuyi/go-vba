@@ -1733,7 +1733,7 @@ func (v Variant) Clone() Variant {
 	out.objectLease = nil
 	out.objectOwned = false
 	out.objectClose = nil
-	if v.textUTF16 != nil { out.textUTF16 = append([]uint16(nil), v.textUTF16...) }
+	if v.textUTF16 != nil { out.textUTF16 = cloneUTF16Units(v.textUTF16) }
 	if v.decimal != nil {
 		out.decimal = new(big.Rat).Set(v.decimal)
 	}
