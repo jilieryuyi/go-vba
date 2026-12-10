@@ -8206,3 +8206,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Add indexed/default-property receiver side-effect ordering tests.
 - [ ] Verify object reference retain/release behavior across nested With scopes.
 - [ ] Validate VBA host error mapping and run focused/full/race/vet suites.
+
+
+## 2026-12-11 — With receiver identity stability
+
+- [x] Add a regression test proving an object-valued With receiver remains bound to the originally evaluated object after its parent member is replaced in the body.
+- [ ] Verify the expected behavior against a VBA reference host, especially object-valued property replacement and Set semantics.
+- [ ] Add default/parameterized property receiver tests once the host-member invocation fixture is identified.
+- [ ] Obtain actionable CI job output; current workflow log endpoint returned BlobNotFound rather than test diagnostics.
