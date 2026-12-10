@@ -3,10 +3,14 @@
 package govba
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"syscall"
+	"unsafe"
 )
 
 func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.FileInfo) (*os.File, error) {
@@ -44,4 +48,71 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 	if err != nil { return nil, err }
 	defer dir.Close()
 	return dir.ReadDir(-1)
+}
+
+
+// publishHostArgumentTransactionStoreFile stages and publishes a file entirely
+// relative to a verified directory descriptor. linkat provides atomic
+// no-replace publication; unlinkat never re-resolves the root pathname.
+func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
+	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
+	if err != nil { return err }
+	defer dir.Close()
+
+	var tempName string
+	var temp *os.File
+	for attempt := 0; attempt < 16; attempt++ {
+		var token [16]byte
+		if _, err := rand.Read(token[:]); err != nil { return fmt.Errorf("govba: generate transaction temp name: %w", err) }
+		tempName = ".govba-txn-" + hex.EncodeToString(token[:]) + ".tmp"
+		fd, openErr := syscall.Openat(int(dir.Fd()), tempName, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0600)
+		if errors.Is(openErr, syscall.EEXIST) { continue }
+		if openErr != nil { return fmt.Errorf("govba: create transaction temp relative to store directory: %w", openErr) }
+		temp = os.NewFile(uintptr(fd), tempName)
+		break
+	}
+	if temp == nil { return fmt.Errorf("govba: unable to allocate unique transaction temp entry") }
+
+	published := false
+	defer func() {
+		if !published { _ = unlinkHostArgumentTransactionStoreEntryAt(dir, tempName) }
+	}()
+	if n, writeErr := temp.Write(data); writeErr != nil {
+		_ = temp.Close()
+		return fmt.Errorf("govba: write transaction temp: %w", writeErr)
+	} else if n != len(data) {
+		_ = temp.Close()
+		return io.ErrShortWrite
+	}
+	if err := temp.Sync(); err != nil { _ = temp.Close(); return fmt.Errorf("govba: sync transaction temp: %w", err) }
+	if err := temp.Close(); err != nil { return fmt.Errorf("govba: close transaction temp: %w", err) }
+
+	oldPtr, err := syscall.BytePtrFromString(tempName)
+	if err != nil { return err }
+	newPtr, err := syscall.BytePtrFromString(targetName)
+	if err != nil { return err }
+	_, _, errno := syscall.Syscall6(syscall.SYS_LINKAT, dir.Fd(), uintptr(unsafe.Pointer(oldPtr)), dir.Fd(), uintptr(unsafe.Pointer(newPtr)), 0, 0)
+	if errno != 0 {
+		return &os.LinkError{Op: "linkat", Old: tempName, New: targetName, Err: errno}
+	}
+	published = true
+	if err := unlinkHostArgumentTransactionStoreEntryAt(dir, tempName); err != nil {
+		return fmt.Errorf("govba: remove published transaction temp entry: %w", err)
+	}
+	return nil
+}
+
+func unlinkHostArgumentTransactionStoreEntryAt(dir *os.File, name string) error {
+	namePtr, err := syscall.BytePtrFromString(name)
+	if err != nil { return err }
+	_, _, errno := syscall.Syscall(syscall.SYS_UNLINKAT, dir.Fd(), uintptr(unsafe.Pointer(namePtr)), 0)
+	if errno != 0 && !errors.Is(errno, syscall.ENOENT) { return errno }
+	return nil
+}
+
+func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
+	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
+	if err != nil { return err }
+	defer dir.Close()
+	return dir.Sync()
 }
