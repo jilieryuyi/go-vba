@@ -209,3 +209,51 @@ func TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup(t *testing.
 		t.Fatalf("final Release calls = %d, want exactly 2", got)
 	}
 }
+
+
+func TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder(t *testing.T) {
+	firstLease := &ownerRegistryRetryLease{entered: make(chan struct{}), resume: make(chan struct{})}
+	secondLease := &ownerRegistryRetryLease{entered: make(chan struct{}), resume: make(chan struct{})}
+	_, firstErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryRetrySource{lease: firstLease}))
+	_, secondErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryRetrySource{lease: secondLease}))
+	var firstPending, secondPending *PendingObjectReferenceCleanup
+	if !errors.As(firstErr, &firstPending) || firstPending == nil {
+		t.Fatalf("first clone error = %v, want pending cleanup", firstErr)
+	}
+	if !errors.As(secondErr, &secondPending) || secondPending == nil {
+		t.Fatalf("second clone error = %v, want pending cleanup", secondErr)
+	}
+
+	owner := NewObjectReferenceOwnerToken()
+	owner.registerPendingCleanup(firstPending)
+	owner.registerPendingCleanup(secondPending)
+	owner.CloseAdmission()
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- owner.RetryPendingCleanups() }()
+	<-firstLease.entered
+
+	if err := owner.RetryPendingCleanups(); !errors.Is(err, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("overlapping batch retry error = %v, want ErrObjectReferenceReleaseInProgress", err)
+	}
+	if got := firstLease.callCount(); got != 2 {
+		t.Fatalf("first lease calls while blocked = %d, want 2", got)
+	}
+	if got := secondLease.callCount(); got != 1 {
+		t.Fatalf("second lease calls before first batch advances = %d, want only initial failed release (1)", got)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 2 || refs != 2 {
+		t.Fatalf("pending registry during first handle retry = (%d,%d), want (2,2)", handles, refs)
+	}
+
+	close(firstLease.resume)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("serialized batch retry: %v", err)
+	}
+	if got := secondLease.callCount(); got != 2 {
+		t.Fatalf("second lease calls after first handle completes = %d, want 2", got)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("pending registry after batch = (%d,%d), want (0,0)", handles, refs)
+	}
+}
