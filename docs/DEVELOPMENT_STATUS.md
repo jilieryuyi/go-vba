@@ -1,3 +1,11 @@
+## 2026-12-10 — Concurrent pending-cleanup registration deduplication
+
+- Added `TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose`.
+- The regression starts 64 concurrent registrations of the same pending cleanup handle after owner admission has closed. It verifies that the owner registry retains exactly one handle and one outstanding reference, then retries the cleanup and confirms the registry drains without duplicate Release calls.
+- This covers the registry's idempotent handoff boundary: late rollback registration remains accepted after admission closes, while duplicate registration of the same obligation must not multiply teardown work.
+- Commits: `1295f3d` (test), `1e70e57` (retry fixture synchronization).
+- Validation: source committed; no local Go execution available. CI status must be checked separately; previous workflow jobs failed before runner allocation with empty step arrays.
+
 ## 2026-12-10 — Rejected cleanup ownership-transfer race coverage
 
 - Added a deterministic concurrency regression test for the boundary between `TransferCleanupTo` and a concurrent `RetryCleanup`.
