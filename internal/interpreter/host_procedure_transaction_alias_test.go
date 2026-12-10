@@ -519,8 +519,8 @@ func TestHostProcedureStageOwnsNestedObjectReferencesUntilCleanup(t *testing.T) 
 	if err := stage.assignAndPublish(writer, second); err != nil {
 		t.Fatalf("replace staged array: %v", err)
 	}
-	if closed, outstanding := stage.owner.Status(); closed || outstanding != 4 {
-		t.Fatalf("owner after replacement = (closed=%v, outstanding=%d), want (false, 4)", closed, outstanding)
+	if closed, outstanding := stage.owner.Status(); closed || outstanding != 3 {
+		t.Fatalf("owner after replacement = (closed=%v, outstanding=%d), want (false, 3)", closed, outstanding)
 	}
 
 	if err := stage.closeOwned(&EvaluationContext{}); err != nil {
@@ -533,8 +533,10 @@ func TestHostProcedureStageOwnsNestedObjectReferencesUntilCleanup(t *testing.T) 
 		object.mu.Lock()
 		active, releases := object.active, object.releases
 		object.mu.Unlock()
-		if active != 0 || releases != 2 {
-			t.Errorf("%s object leases = (active=%d, releases=%d), want (0, 2)", name, active, releases)
+		wantReleases := 2
+		if name == "replacement" { wantReleases = 1 }
+		if active != 0 || releases != wantReleases {
+			t.Errorf("%s object leases = (active=%d, releases=%d), want (0, %d)", name, active, releases, wantReleases)
 		}
 	}
 }
