@@ -27,3 +27,23 @@ func verifyHostArgumentTransactionStoreRoot(path string, opened os.FileInfo) err
 	}
 	return nil
 }
+
+func (s *FileHostArgumentTransactionMutationReceiptStore) VerifyRootIdentity() error {
+	if s == nil { return fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction) }
+	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo)
+}
+
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) VerifyRootIdentity() error {
+	if s == nil { return fmt.Errorf("%w: recovery lease store is required", ErrInvalidHostArgumentTransaction) }
+	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo)
+}
+
+func (s *FileHostArgumentTransactionMutationBatchManifestStore) VerifyRootIdentity() error {
+	if s == nil { return fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction) }
+	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo)
+}
+
+func (s *FileHostArgumentTransactionCommitEvidenceStore) VerifyRootIdentity() error {
+	if s == nil { return fmt.Errorf("%w: commit evidence store is required", ErrInvalidHostArgumentTransaction) }
+	return verifyHostArgumentTransactionStoreRoot(s.root, s.rootInfo)
+}
