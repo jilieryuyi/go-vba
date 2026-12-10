@@ -21070,3 +21070,8 @@ Date: 2026-12-10
 - Validation: no Go test, race, vet, or Windows Automation pass is claimed. Actions runs have not been returned for the inspected commits.
 
 - Updated task checklist after atomic Host adapter work: 2,409 completed / 3,828 total = 62.93%. This measures Markdown checklist items only, not VBA or Office compatibility.
+
+
+- Follow-up hardening: `ApplyMutationWithLease` now rejects nil/canceled contexts before delegating to the Host store. The coordinator integration test also validates the forwarded owner token against the active lease store inside the in-memory transaction model; invalid/canceled inputs are asserted not to reach the store.
+- Follow-up commits: `72b9822`, `8a97fad`, `478a3f6`.
+- CI evidence: Runs `48564981840`, `48565236562`, `48565843957`, and `48565886553` all report Go 1.23 and Windows Automation jobs failed with `steps=null`; log downloads return `BlobNotFound`. Run `48565236562` was retried (attempt 2) and reproduced the same no-steps/no-logs condition. Failed jobs from `48565886553` were also queued for retry. This does not establish a source-level test failure or a passing build.
