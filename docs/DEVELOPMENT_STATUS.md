@@ -20405,3 +20405,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Added `TestEvaluationContextRetainsInFlightCloneCleanupHandoff`: while an external retry is blocked inside Release, EvaluationContext must accept the still-retrying handle, create exactly one queue entry/retained marker/dependency token, then drain it after the external retry completes without a third Release. This guards against incorrectly treating `retrying` as `complete`. Test: `b88ea24`; devlog: `bbd04cb`. Local Go test/race results remain unavailable.
+
+
+- Extended `TestEvaluationContextRetainsInFlightCloneCleanupHandoff` to call `EvaluationContext.Close` while an external retry is blocked inside Release. The first Close must return `runtime.ErrObjectReferenceReleaseInProgress`, preserve the single queue entry/retained marker/dependency token, and leave queue/token diagnostics consistent; after the external retry completes, a second Close drains the completed handle and completes the original token without another Release. Test: `2b7c00a`; devlog: `246a001`. Local Go test/race validation remains unavailable.
