@@ -49,11 +49,15 @@ func AutomationValueToBSTR(value AutomationValue) (AutomationBSTR, error) {
 	if value.VARTYPE != AutomationVTBSTR {
 		return AutomationBSTR{}, fmt.Errorf("expected VT_BSTR, got VARTYPE %#x", value.VARTYPE)
 	}
-	text, ok := value.Value.(string)
-	if !ok {
+	var result AutomationBSTR
+	switch payload := value.Value.(type) {
+	case AutomationBSTR:
+		result = payload.Clone()
+	case string: // Backward-compatible payload accepted from older adapters.
+		result = NewAutomationBSTR(payload)
+	default:
 		return AutomationBSTR{}, fmt.Errorf("VT_BSTR payload has type %T", value.Value)
 	}
-	result := NewAutomationBSTR(text)
 	if err := result.ValidateLength(); err != nil {
 		return AutomationBSTR{}, err
 	}
@@ -63,7 +67,7 @@ func AutomationValueToBSTR(value AutomationValue) (AutomationBSTR, error) {
 // BSTRToAutomationValue converts the complete counted UTF-16 payload to the
 // portable string representation without scanning for a NUL terminator.
 func BSTRToAutomationValue(value AutomationBSTR) AutomationValue {
-	return AutomationValue{VARTYPE: AutomationVTBSTR, Value: value.String()}
+	return AutomationValue{VARTYPE: AutomationVTBSTR, Value: value.Clone()}
 }
 
 // VariantToAutomationBSTR converts a VBA String Variant to counted UTF-16.
