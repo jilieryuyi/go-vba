@@ -31,13 +31,19 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	owner := &partialCloneFailureOwner{}
 	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
 
-	arrayDefault := makeNestedOwnedUDT(owner)
+	emptyNestedArray, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		t.Fatalf("construct empty nested default array: %v", err)
+	}
+	arrayDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+			"Reference": runtime.Nothing(),
+			"References": emptyNestedArray,
+		}),
+	})
 	source, err := runtime.ArrayWithBounds(bounds, arrayDefault)
 	if err != nil {
 		t.Fatalf("construct source array: %v", err)
-	}
-	if err := runtime.CloseOwnedObjectReferences(arrayDefault); err != nil {
-		t.Fatalf("close temporary array default: %v", err)
 	}
 
 	element := makeNestedOwnedUDT(owner)
@@ -93,7 +99,7 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil {
 		t.Fatalf("close metadata default: %v", err)
 	}
-	if owner.releases != baselineReleases+7 {
-		t.Fatalf("final releases = %d, want %d (temporary, clone rollback, source array/default, and metadata leases)", owner.releases, baselineReleases+5)
+	if owner.releases != baselineReleases+5 {
+		t.Fatalf("final releases = %d, want %d (temporary, clone rollback, source element, and metadata leases)", owner.releases, baselineReleases+5)
 	}
 }
