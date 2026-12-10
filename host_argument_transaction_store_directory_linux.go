@@ -73,10 +73,7 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 	}
 	if temp == nil { return fmt.Errorf("govba: unable to allocate unique transaction temp entry") }
 
-	published := false
-	defer func() {
-		if !published { _ = unlinkHostArgumentTransactionStoreEntryAt(dir, tempName) }
-	}()
+	defer func() { _ = unlinkHostArgumentTransactionStoreEntryAt(dir, tempName) }()
 	if n, writeErr := temp.Write(data); writeErr != nil {
 		_ = temp.Close()
 		return fmt.Errorf("govba: write transaction temp: %w", writeErr)
@@ -95,7 +92,6 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 	if errno != 0 {
 		return &os.LinkError{Op: "linkat", Old: tempName, New: targetName, Err: errno}
 	}
-	published = true
 	if err := unlinkHostArgumentTransactionStoreEntryAt(dir, tempName); err != nil {
 		return fmt.Errorf("govba: remove published transaction temp entry: %w", err)
 	}
