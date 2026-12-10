@@ -576,3 +576,127 @@ func TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures(t *test
 	}
 }
 
+func TestStageCleanupRetriesForkJoinDependencyDAGAcrossFailures(t *testing.T) {
+	registry := interpreter.NewCleanupDependencyRegistry()
+	// Root waits for both branches; the leaf waits for both branches. This
+	// forms a diamond: root <- branch A/B <- leaf.
+	owners := []*completionRaceStageOwner{
+		{failFirst: true}, // root
+		{failFirst: true}, // branch A
+		{failFirst: true}, // branch B
+		{failFirst: true}, // leaf
+	}
+	snapshots := make([]runtime.Variant, len(owners))
+	tokens := make([]*interpreter.CleanupDependencyToken, len(owners))
+	for i, owner := range owners {
+		snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+		if err != nil {
+			t.Fatalf("clone diamond snapshot %d: %v", i, err)
+		}
+		snapshots[i] = snapshot
+		token, err := registry.Register(hostCleanupOwnerStage)
+		if err != nil {
+			t.Fatalf("register diamond token %d: %v", i, err)
+		}
+		tokens[i] = token
+	}
+	for _, branch := range []int{1, 2} {
+		if err := registry.AddCleanupDependency(tokens[0], tokens[branch]); err != nil {
+			t.Fatalf("link root to branch %d: %v", branch, err)
+		}
+		if err := registry.AddCleanupDependency(tokens[branch], tokens[3]); err != nil {
+			t.Fatalf("link branch %d to leaf: %v", branch, err)
+		}
+	}
+	adapter := &publicHostArgumentTransactionAdapter{
+		pendingStageCleanup: snapshots,
+		pendingStageCleanupTokens: tokens,
+		cleanupDependencies: registry,
+	}
+	wantCalls := [][]int{
+		{0, 0, 0, 1},
+		{0, 0, 0, 2},
+		{0, 0, 1, 2},
+		{0, 1, 2, 2},
+		{1, 2, 2, 2},
+		{2, 2, 2, 2},
+	}
+	wantQueues := []int{4, 3, 3, 2, 1, 0}
+	for pass := range wantCalls {
+		err := adapter.retryPendingStageCleanup()
+		if pass < 5 {
+			if err == nil || !strings.Contains(err.Error(), "injected initial clone rollback release failure") {
+				t.Fatalf("pass %d error = %v, want one eligible diamond node failure", pass+1, err)
+			}
+		} else if err != nil {
+			t.Fatalf("final diamond pass error = %v, want nil", err)
+		}
+		for i, want := range wantCalls[pass] {
+			if owners[i].calls != want {
+				t.Fatalf("pass %d: diamond node %d release calls = %d, want %d", pass+1, i, owners[i].calls, want)
+			}
+		}
+		if got := len(adapter.pendingStageCleanup); got != wantQueues[pass] {
+			t.Fatalf("pass %d: pending diamond queue = %d, want %d", pass+1, got, wantQueues[pass])
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("pass %d: diamond registry invariant: %v", pass+1, err)
+		}
+	}
+	if registry.Pending() != 0 {
+		t.Fatalf("pending diamond tokens = %d, want 0", registry.Pending())
+	}
+	for i, snapshot := range snapshots {
+		if err := runtime.CloseOwnedObjectReferences(snapshot); err != nil {
+			t.Fatalf("idempotently close diamond snapshot %d: %v", i, err)
+		}
+	}
+}
+
+func TestStageSnapshotReleasePanicRetainsQueueAndRetries(t *testing.T) {
+	owner := &completionRaceStageOwner{}
+	var panicOnce = true
+	owner.onClose = func() {
+		if panicOnce {
+			panicOnce = false
+			panic("injected native Release panic")
+		}
+	}
+	snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("clone panic snapshot: %v", err)
+	}
+	registry := interpreter.NewCleanupDependencyRegistry()
+	token, err := registry.Register(hostCleanupOwnerStage)
+	if err != nil {
+		t.Fatalf("register panic snapshot token: %v", err)
+	}
+	adapter := &publicHostArgumentTransactionAdapter{
+		pendingStageCleanup: []runtime.Variant{snapshot},
+		pendingStageCleanupTokens: []*interpreter.CleanupDependencyToken{token},
+		cleanupDependencies: registry,
+	}
+	firstErr := adapter.retryPendingStageCleanup()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "injected native Release panic") {
+		t.Fatalf("first cleanup error = %v, want recovered native Release panic", firstErr)
+	}
+	if token.Owner() != hostCleanupOwnerStage || len(adapter.pendingStageCleanup) != 1 {
+		t.Fatalf("panic recovery lost queue ownership: owner=%q queue=%d", token.Owner(), len(adapter.pendingStageCleanup))
+	}
+	if owner.calls != 1 {
+		t.Fatalf("native Release calls after panic = %d, want 1", owner.calls)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after recovered panic: %v", err)
+	}
+	if err := adapter.retryPendingStageCleanup(); err != nil {
+		t.Fatalf("retry after recovered panic: %v", err)
+	}
+	if owner.calls != 2 || registry.Pending() != 0 || len(adapter.pendingStageCleanup) != 0 {
+		t.Fatalf("panic retry did not converge: calls=%d pending=%d queue=%d", owner.calls, registry.Pending(), len(adapter.pendingStageCleanup))
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after panic retry: %v", err)
+	}
+}
+
