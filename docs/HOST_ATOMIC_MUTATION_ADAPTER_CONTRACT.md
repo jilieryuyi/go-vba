@@ -103,3 +103,6 @@ A concrete adapter is ready for integration only after tests prove:
 - tests run against the actual database/Host implementation, not only an in-memory mock.
 
 The in-memory fixture in `host_argument_transaction_atomic_fenced_mutation_adapter_conformance_test.go` is a fast behavioral model. It does not prove durability, crash recovery, cross-process atomicity, or Office/COM guarantees.
+
+
+The GoVBA bridge implements both coordinator adapter interfaces and is directly compatible with the lease-backed batch coordinator. Its unfenced ApplyMutation method fails closed; only the epoch-bearing method can reach the Host.
