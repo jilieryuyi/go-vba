@@ -210,6 +210,7 @@ type HostArgumentTransactionMutationBatchRecoveryLeaseDurability struct {
 	// DirectoryEntrySync indicates the implementation attempts to sync the
 	// lease directory after entry creation, removal, or cleanup.
 	DirectoryEntrySync bool
+	DirectorySyncMode HostArgumentTransactionDirectorySyncMode
 }
 
 // DurabilityCapabilities reports the file-backed lease store's implementation
@@ -222,6 +223,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) DurabilityC
 		AtomicNoReplacePublication: true,
 		FileContentSync: true,
 		DirectoryEntrySync: s.DirectorySyncSupported(),
+		DirectorySyncMode: hostArgumentTransactionDirectorySyncMode(s.DirectorySyncSupported()),
 	}
 }
 
