@@ -1,3 +1,10 @@
+## 2026-12-10 — Rejected Host transaction cleanup error zero-value safety
+
+- Hardened the exported `HostArgumentTransactionRejectedCleanupError` so its zero value is safe to format and unwrap. `Error()` now returns a stable fallback message when both causes are absent, and `Unwrap()` exposes only non-nil causes.
+- Added regression coverage for zero-value formatting, unwrapping, and retry rejection, plus a close-only error chain.
+- Commits: `a9e100d` (implementation), `0d7afd4` (tests).
+- Validation: source changes are committed; no local Go execution is available through the repository connector. The latest Actions run for the preceding revision failed before runner allocation (`runner_id=0`, zero steps); no passing test result is claimed. Re-run focused tests, full tests, and race checks when a runner is available.
+
 ## 2026-12-10 — Propagate Host cleanup retention errors
 
 - Changed `registerCleanupTokenLocked` to return both the token and its registration error while retaining the existing sticky adapter-level failure state.
