@@ -348,6 +348,21 @@ func TestRecoverStagedCommitWithLeasePassesOwnerToHostPublisher(t *testing.T) {
 		t.Fatalf("calls=%d resolution=%+v audit=%+v", calls, resolution, audit)
 	}
 	if _, err := os.Stat(leases.leasePath(request)); !errors.Is(err, os.ErrNotExist) { t.Fatalf("lease not released: %v", err) }
+
+	// A committed retry is observational: it must not reacquire a lease,
+	// allocate another epoch, or invoke the Host publisher again.
+	again, _, retryErr := RecoverStagedHostArgumentTransactionCommitWithLease(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload, string, uint64) (string, error) {
+			calls++
+			return "unexpected-second-publication", nil
+		},
+	)
+	if retryErr != nil || again != resolution || calls != 1 {
+		t.Fatalf("committed retry=%+v err=%v publisher calls=%d", again, retryErr, calls)
+	}
+	epoch, epochErr := leases.CurrentFencingEpoch(ctx, request)
+	if epochErr != nil || epoch != 1 { t.Fatalf("lease epoch=%d err=%v; want unchanged epoch 1", epoch, epochErr) }
 }
 
 func TestRecoverStagedCommitWithLeaseMarksUnknownOnHostPublishFailure(t *testing.T) {
