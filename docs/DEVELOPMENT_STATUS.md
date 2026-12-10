@@ -21139,3 +21139,13 @@ Date: 2026-12-10
 - This aligns acquisition with verified stale-marker cleanup and prevents two path aliases (for example, a real directory and a symlink to it) from creating independent in-process lease entries for the same directory.
 - Added `TestStagingWriterLeaseCanonicalizesSymlinkAliases`, covering shared reference counting and final marker removal through canonical-equivalent paths. The test skips where directory symlinks are unavailable.
 - Commits: `3978446500eec166062464d47db80b2f4f45d357`, `8ae724704258cdfd0882bd89e7eef5f31f613e2e`.
+
+
+## 2026-12-10 — Bind writer leases to directory identity
+
+- Writer lease acquisition now captures the canonical staging directory's `os.FileInfo` identity and rejects non-directory roots.
+- Final marker cleanup verifies the path still resolves to the same filesystem directory before inspecting and again immediately before removal. If the directory was renamed/replaced, cleanup refuses to mutate a marker under the replacement path and retains the zero-reference lease entry for a safe retry.
+- Added `TestStagingWriterLeaseRefusesReleaseAfterRootReplacement`, which swaps the root path while a lease is active, verifies cleanup is refused, restores the original directory, and verifies retry succeeds.
+- Corrected all failed-acquisition rollback call sites to pass the exact marker bytes expected by the ownership-checking cleanup helper.
+- Commits: `5c24257da6aaeb602f2dfca22146f4222aa59c10`, `fea5213d45044abc56c8934849bb140ea30de2ba`.
+- Limitation: path-based checks narrow replacement hazards but do not provide an OS-level directory-handle-relative unlink primitive; concurrent hostile directory replacement between the final identity check and unlink remains a platform-specific hardening target.
