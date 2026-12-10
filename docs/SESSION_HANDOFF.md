@@ -6634,3 +6634,5 @@ Date: 2026-12-11
 - Commits: NTSTATUS mapping `9d1c589c5c3852fa81393cb06a0aeccf7dce0655`; Windows publication directory-close reporting `bbaa35d7920c674f004dc372406a41ac5ac4b961`; named access rights `e36975e95ff7c17be7e1d9becf299d5512923095`; native structure layout tests `4f35dd8617ae7c0a6d922ba6a3f99eda24077646`.
 - No workflow run was returned for the latest commit. No tests are claimed to pass.
 - Next: use the newly actionable diagnostics/artifact workflow to establish a real test result; verify the Windows `NtCreateFile` IO_STATUS_BLOCK completion status handling and exact access mask on NTFS; test unsupported hard-link filesystems and preserve `errors.ErrUnsupported` mapping where the filesystem reports STATUS_NOT_SUPPORTED.
+
+- CI check for native-layout test commit `4f35dd86`: run `48626300075` completed as failure; both Linux and Windows jobs again expose `steps: null` and `logs_url: null`. No diagnostic artifacts were retrievable. This is not evidence of a source-level failure or a passing test.
