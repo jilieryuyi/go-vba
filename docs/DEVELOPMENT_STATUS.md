@@ -20380,3 +20380,7 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Actions run 48468149146 marked both Go 1.23 and Windows native Automation jobs failed, but both jobs returned steps=null and logs_url=null. No runner step executed and no source-level test result is available. No passing test is claimed.
 - Local gofmt, focused tests, go test ./..., go test -race ./..., and go vet ./... remain unverified.
 - Next: obtain an actionable runner; then add a concurrent distinct-handle retention case and verify queue/set consistency when one batch is retrying while another reader transfers a new handle.
+
+
+- Follow-up regression `TestEnvironmentCloneCleanupRetentionDuringDetachedRetryPreservesBothBatches` blocks one detached Release callback while a second cleanup handle is transferred concurrently. It verifies the failed older handle and the new handle both survive the merge and are retried on the next Close pass. Test commit: `f59529b780d9defddc4121fa6bf3e13376c5784c`; devlog update: `8b11701676b1c4ffff482e026529575fcb60ab6f`.
+- Actions run `48468326450` again failed with both Go 1.23 jobs exposing `steps=null` and no logs. No source test execution is established.
