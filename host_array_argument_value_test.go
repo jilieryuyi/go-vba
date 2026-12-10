@@ -275,3 +275,83 @@ End Sub`
 		t.Fatalf("close Session: %v", err)
 	}
 }
+
+
+// Public Session coverage for rank-two arrays ensures ByRef mutation does not
+// flatten dimensions or lose either dimension's lower/upper bounds.
+func TestExternalSessionByRefMultidimensionalArrayMutationPreservesShape(t *testing.T) {
+	bounds := []govba.ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 2, Upper: 3},
+	}
+	value, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatalf("create rank-two Host array: %v", err)
+	}
+	initial := []struct {
+		indices []int64
+		value   int32
+	}{
+		{[]int64{-1, 2}, 5},
+		{[]int64{-1, 3}, 7},
+		{[]int64{0, 2}, 11},
+		{[]int64{0, 3}, 13},
+	}
+	for _, item := range initial {
+		if err := value.SetArrayAt(item.indices, govba.Long(item.value)); err != nil {
+			t.Fatalf("set element %v: %v", item.indices, err)
+		}
+	}
+	reference := &publicSessionArrayReference{
+		value: value,
+		metadata: govba.HostArrayArgumentMetadata{
+			ElementDefault: govba.Long(0),
+			Bounds: bounds,
+		},
+	}
+	session := govba.NewSession()
+	source := `Public Sub UpdateMatrix(ByRef values() As Long)
+    values(-1, 2) = values(-1, 2) + 100
+    values(-1, 3) = values(-1, 3) + 200
+    values(0, 2) = values(0, 2) + 300
+    values(0, 3) = values(0, 3) + 400
+End Sub`
+	if err := session.RegisterModule("PublicMatrixByRef", source); err != nil {
+		t.Fatalf("register rank-two procedure: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"PublicMatrixByRef", "UpdateMatrix",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("invoke rank-two ByRef procedure: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 {
+		t.Fatalf("Host Read/Write calls = %d/%d, want 1/1", reference.reads, reference.writes)
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatalf("read rank-two written bounds: %v", err)
+	}
+	if len(gotBounds) != len(bounds) {
+		t.Fatalf("written rank = %d, want %d", len(gotBounds), len(bounds))
+	}
+	for dimension := range bounds {
+		if gotBounds[dimension] != bounds[dimension] {
+			t.Fatalf("dimension %d bounds = %#v, want %#v", dimension, gotBounds[dimension], bounds[dimension])
+		}
+	}
+	want := []int64{105, 207, 311, 413}
+	for i, item := range initial {
+		got, err := reference.value.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatalf("read written element %v: %v", item.indices, err)
+		}
+		if number, err := got.Int64(); err != nil || number != want[i] {
+			t.Fatalf("written element %v = %d, err=%v; want %d", item.indices, number, err, want[i])
+		}
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
