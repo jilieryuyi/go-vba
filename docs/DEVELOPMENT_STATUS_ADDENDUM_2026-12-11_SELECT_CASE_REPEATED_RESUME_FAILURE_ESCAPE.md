@@ -19,6 +19,7 @@ Assertions distinguish the second selector failure's Err metadata from the final
 ## Commit
 
 - `de8fe633a9bc220c3da5e81916c6dcb82705cb1d` — repeated Resume failure escape regression.
+- `ea582103de3da257f7c7adb469bc62e8f75e188c` — assert the default `Err.Source` value (`GoVBA`) for an interpreter-generated division-by-zero error.
 
 ## Validation
 
