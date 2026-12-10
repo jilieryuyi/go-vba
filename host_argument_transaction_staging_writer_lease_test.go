@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -583,5 +584,73 @@ func TestVerifiedStaleStagingLeaseDoesNotRemovePublishedPayload(t *testing.T) {
 	got, err := os.ReadFile(published)
 	if err != nil || string(got) != string(payload) {
 		t.Fatalf("published payload changed: %q, %v", got, err)
+	}
+}
+
+
+// TestWindowsStagingStoreReopenRecoveryWaitsForCrossProcessWriterLease
+// verifies that startup orphan recovery cannot remove a temp file while a
+// different process still owns the staging writer lease. After that process
+// releases the lease, reopening the store completes the same cleanup.
+func TestWindowsStagingStoreReopenRecoveryWaitsForCrossProcessWriterLease(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows startup recovery is platform-specific")
+	}
+	root := filepath.Join(t.TempDir(), "staging")
+	if _, err := OpenFileHostArgumentTransactionStagingStore(root); err != nil {
+		t.Fatal(err)
+	}
+	ready := filepath.Join(t.TempDir(), "ready")
+	release := filepath.Join(t.TempDir(), "release")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestStagingWriterLeaseProcessHelper$")
+	cmd.Env = append(os.Environ(),
+		"GOVBA_STAGING_LEASE_ROOT="+root,
+		"GOVBA_STAGING_LEASE_READY="+ready,
+		"GOVBA_STAGING_LEASE_RELEASE="+release,
+	)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waited := false
+	defer func() {
+		_ = os.WriteFile(release, []byte("release"), 0600)
+		if !waited {
+			_ = cmd.Wait()
+		}
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("child process did not acquire staging writer lease")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	orphan := filepath.Join(root, ".govba-txn-0123456789abcdef0123456789abcdef.tmp")
+	if err := os.WriteFile(orphan, []byte("orphan"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenFileHostArgumentTransactionStagingStore(root); !errors.Is(err, ErrHostArgumentTransactionStagingWriterOwned) {
+		t.Fatalf("reopen while child owns writer lease = %v, want writer-owned", err)
+	}
+	if data, err := os.ReadFile(orphan); err != nil || string(data) != "orphan" {
+		t.Fatalf("orphan changed while recovery was excluded: data=%q err=%v", data, err)
+	}
+
+	if err := os.WriteFile(release, []byte("release"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Wait(); err != nil {
+		t.Fatalf("child process release: %v", err)
+	}
+	waited = true
+	if _, err := OpenFileHostArgumentTransactionStagingStore(root); err != nil {
+		t.Fatalf("reopen after child released writer lease: %v", err)
+	}
+	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("orphan remains after recovery acquired the writer lease: %v", err)
 	}
 }
