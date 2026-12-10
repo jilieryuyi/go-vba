@@ -507,3 +507,105 @@ func TestWALRegistryRepeatedCompactPreservesFencingEpochHighWater(t *testing.T) 
 		t.Fatalf("epoch 9 commit after repeated compact=%+v", committed)
 	}
 }
+
+
+func TestWALRegistryRepeatedCompactPartialTruncateRecoversSnapshotAndOverlappingTail(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "repeated-compact-partial-overlap.wal")
+	id := newRegistryTestID(t, "wal-repeated-partial-overlap")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, created, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("reserve created=%v err=%v", created, err)
+	}
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 7); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := registry.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared,
+		HostArgumentTransactionResolutionCommitDecided, "", 7,
+	); err != nil {
+		t.Fatal(err)
+	}
+	registry.wal.compactCheckpointEnabled = true
+	if sequence, err := registry.wal.CompactCheckpoint(); err != nil || sequence != 3 {
+		t.Fatalf("first compact sequence=%d err=%v; want 3", sequence, err)
+	}
+
+	// Build a two-record tail after the first compact. The first tail event
+	// advances the fenced operation; the second introduces another operation.
+	if _, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 9); err != nil {
+		t.Fatal(err)
+	}
+	otherID := newRegistryTestID(t, "wal-repeated-partial-overlap-other")
+	if _, created, err := registry.Reserve("workbook", otherID, registryTestFingerprint); err != nil || !created {
+		t.Fatalf("reserve second operation created=%v err=%v", created, err)
+	}
+	oldTail, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(oldTail) <= firstWALFrameSize(t, oldTail) {
+		t.Fatal("expected at least two complete tail frames")
+	}
+
+	registry.wal.compactCheckpointEnabled = true
+	if sequence, err := registry.wal.CompactCheckpoint(); err != nil || sequence != 5 {
+		t.Fatalf("second compact sequence=%d err=%v; want 5", sequence, err)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// The second snapshot is already published at sequence 5. Simulate an
+	// interrupted truncate that leaves only the first (overlapping) old-tail
+	// frame. Recovery must trust the snapshot, validate the overlap, and not
+	// replay the same event twice or lose the second operation.
+	partialTail := oldTail[:firstWALFrameSize(t, oldTail)]
+	if err := os.WriteFile(path, partialTail, 0600); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatalf("reopen after second compact partial truncate: %v", err)
+	}
+	defer reopened.Close()
+
+	got, err := reopened.Get("workbook", id, registryTestFingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.State != HostArgumentTransactionResolutionCommitDecided ||
+		!got.CommitDecisionRecorded || got.RecoveryFencingEpoch != 9 {
+		t.Fatalf("fenced operation after partial overlap recovery=%+v; want CommitDecided epoch 9", got)
+	}
+	other, err := reopened.Get("workbook", otherID, registryTestFingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other.State != HostArgumentTransactionResolutionPrepared {
+		t.Fatalf("second operation after partial overlap recovery=%+v; want Prepared", other)
+	}
+	if _, err := reopened.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "stale-after-second-compact", 7,
+	); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("stale epoch after second compact recovery=%v; want stale epoch", err)
+	}
+	committed, err := reopened.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "epoch-nine-after-second-compact", 9,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted ||
+		committed.ResultToken != "epoch-nine-after-second-compact" ||
+		committed.RecoveryFencingEpoch != 9 {
+		t.Fatalf("commit after second compact recovery=%+v", committed)
+	}
+}
