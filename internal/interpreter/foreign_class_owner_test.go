@@ -659,3 +659,78 @@ func TestEnvironmentArrayReDimPreserveAndEraseKeepForeignOwnerPinsBalanced(t *te
 	}
 	if err := environment.Close(); err != nil { t.Fatal(err) }
 }
+
+
+func TestMultipleForeignEnvironmentsIndependentlyBlockDeclaringContextClose(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{Name: "SharedForeignOwnerClass", Kind: ast.ClassModule}
+	if err := declaring.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := declaring.Evaluate(parseExpressionForContext("New SharedForeignOwnerClass"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("Class object type = %T", object)
+	}
+
+	type receiver struct {
+		context     *EvaluationContext
+		environment *Environment
+	}
+	receivers := make([]receiver, 2)
+	for i := range receivers {
+		receivers[i] = receiver{
+			context:     NewEvaluationContext(semantic.ModuleOptions{}),
+			environment: NewEnvironment(),
+		}
+		if _, err := receivers[i].context.ensureEnvironmentCleanupToken(receivers[i].environment, cleanupOwnerEnvironment); err != nil {
+			t.Fatalf("register receiver %d Environment: %v", i, err)
+		}
+		if err := receivers[i].environment.Declare("shared", value, false); err != nil {
+			t.Fatalf("store Class in receiver %d: %v", i, err)
+		}
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 2 || references != 2 {
+		t.Fatalf("initial foreign ownership = %d/%d, want 2/2", owners, references)
+	}
+
+	err = declaring.Close()
+	var blocker *ForeignClassOwnerReferencesError
+	if !errors.As(err, &blocker) || blocker.Owners != 2 || blocker.References != 2 {
+		t.Fatalf("first declaring Close = %v, want 2-owner/2-reference blocker", err)
+	}
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("Class disposed while both foreign Environments still own it: %v", err)
+	}
+
+	if err := receivers[0].environment.Close(); err != nil {
+		t.Fatalf("close first receiving Environment: %v", err)
+	}
+	err = declaring.Close()
+	if !errors.As(err, &blocker) || blocker.Owners != 1 || blocker.References != 1 {
+		t.Fatalf("Close after first receiver release = %v, want 1-owner/1-reference blocker", err)
+	}
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("Class disposed while second foreign Environment still owns it: %v", err)
+	}
+
+	if err := receivers[1].environment.Close(); err != nil {
+		t.Fatalf("close second receiving Environment: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("foreign ownership after both releases = %d/%d, want 0/0", owners, references)
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("retry declaring Close after all foreign owners released: %v", err)
+	}
+	if !instance.isDisposed() {
+		t.Fatal("declaring Context Close did not dispose Class after final foreign owner released")
+	}
+}
