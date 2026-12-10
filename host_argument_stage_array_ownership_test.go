@@ -939,10 +939,10 @@ func TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback(t *testing.T
 				t.Fatalf("Host Close calls after %s exits = %d, want 1", operation, tx.closeCalls.Load())
 			}
 			if operation == "Commit" && tx.commitCalls.Load() != 1 {
-				t.Fatalf("Commit calls = %d, want 1", tx.commitCalls)
+				t.Fatalf("Commit calls = %d, want 1", tx.commitCalls.Load())
 			}
 			if operation == "Rollback" && tx.rollbackCalls.Load() != 1 {
-				t.Fatalf("Rollback calls = %d, want 1", tx.rollbackCalls)
+				t.Fatalf("Rollback calls = %d, want 1", tx.rollbackCalls.Load())
 			}
 			if err := adapter.Close(); err != nil {
 				t.Fatalf("idempotent Close: %v", err)
