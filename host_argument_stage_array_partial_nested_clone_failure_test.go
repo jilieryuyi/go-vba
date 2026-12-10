@@ -598,8 +598,14 @@ func TestHostCleanupLedgerRejectsMissingQueueTokenAndRecovers(t *testing.T) {
 	if err := adapter.validateCleanupQueueLedger(); err != nil {
 		t.Fatalf("ledger validation after restoring token: %v", err)
 	}
+	if err := adapter.Close(); err == nil || !strings.Contains(err.Error(), "Release panicked") {
+		t.Fatalf("first Close after repairing cleanup ledger = %v, want one-shot Release panic", err)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after Release panic = %d, want 0", tx.closeCalls)
+	}
 	if err := adapter.Close(); err != nil {
-		t.Fatalf("Close after repairing cleanup ledger: %v", err)
+		t.Fatalf("second Close after one-shot Release panic: %v", err)
 	}
 	if lease.closes != 2 {
 		t.Fatalf("lease Close calls = %d, want 2 (panic then retry)", lease.closes)
