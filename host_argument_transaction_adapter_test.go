@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
@@ -1320,4 +1321,63 @@ func TestPublicHostTransactionAdapterHostMayRetainStageArrayWithIndependentLease
 	if owner.releases != 2 { t.Fatalf("releases after source close = %d, want transaction lease still active", owner.releases) }
 	if err := adapter.Close(); err != nil { t.Fatalf("close transaction: %v", err) }
 	if owner.releases != 3 { t.Fatalf("final releases = %d, want transaction-owned lease released", owner.releases) }
+}
+
+type blockingStageArrayTransaction struct {
+	*bridgeTestTransaction
+	entered chan struct{}
+	release chan struct{}
+	closed chan struct{}
+}
+
+func (transaction *blockingStageArrayTransaction) StageArray(context.Context, HostArgumentLocation, Value, HostArrayArgumentMetadata) error {
+	close(transaction.entered)
+	<-transaction.release
+	return nil
+}
+
+func (transaction *blockingStageArrayTransaction) Close() error {
+	close(transaction.closed)
+	return nil
+}
+
+func TestPublicHostTransactionAdapterCloseWaitsForStageArrayAndRejectsNewOperations(t *testing.T) {
+	transaction := &blockingStageArrayTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+		closed: make(chan struct{}),
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: transaction}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	value, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Nothing(), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+	stageDone := make(chan error, 1)
+	go func() { stageDone <- adapter.StageArray(context.Background(), location, value, metadata) }()
+	<-transaction.entered
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- adapter.Close() }()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		adapter.mu.Lock()
+		requested := adapter.closeRequested
+		adapter.mu.Unlock()
+		if requested { break }
+		if time.Now().After(deadline) { t.Fatal("Close did not establish its lifecycle barrier") }
+		time.Sleep(time.Millisecond)
+	}
+	if err := adapter.beginOperation("test operation"); err == nil { t.Fatal("new operation entered after Close was requested") }
+	select {
+	case <-transaction.closed: t.Fatal("underlying transaction closed while StageArray callback was still running")
+	default:
+	}
+	close(transaction.release)
+	if err := <-stageDone; err != nil { t.Fatalf("StageArray: %v", err) }
+	if err := <-closeDone; err != nil { t.Fatalf("Close: %v", err) }
+	select {
+	case <-transaction.closed:
+	default: t.Fatal("underlying transaction Close was not called after StageArray completed")
+	}
+	if err := adapter.beginOperation("post-close operation"); err == nil { t.Fatal("operation entered after adapter was closed") }
 }
