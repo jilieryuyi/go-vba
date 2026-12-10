@@ -84,3 +84,5 @@ The legacy `Text()` accessor remains source-compatible and returns a Go UTF-8 vi
 - Audit remaining string conversions and public Go-string views for lossy round trips; validate exact VBA `Like` wildcard behavior against Microsoft-compatible fixtures, especially supplementary characters and locale-sensitive classes.
 - Audit all direct Variant string construction and text access paths, especially assignment, ByRef/ByVal, arrays, and collections.
 - Obtain actionable GitHub Actions diagnostics and run the full Go test suite, race detector, vet, and Windows Automation tests. Recent workflow runs report failure but expose no steps or downloadable logs through the current GitHub connection, so runtime verification remains outstanding.
+
+- The platform-neutral Automation `VT_BSTR` payload now carries `AutomationBSTR` (owned UTF-16 code units) rather than eagerly flattening to a Go string. `AutomationValueToBSTR` remains backward-compatible with legacy string payloads, while new Variant/Automation round trips preserve embedded NULs and isolated surrogate units. Automation value cloning deep-copies BSTR storage.
