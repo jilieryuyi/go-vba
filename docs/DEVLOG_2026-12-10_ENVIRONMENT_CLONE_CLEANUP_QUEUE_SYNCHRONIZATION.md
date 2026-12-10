@@ -40,3 +40,10 @@ The test commit is `f59529b780d9defddc4121fa6bf3e13376c5784c`. Actions run `4846
 Added `TestEnvironmentPendingCloneCleanupConcurrentDistinctHandles`. It creates 32 independent failed clone-rollback handles, transfers them concurrently into one Environment, verifies that all 32 queue entries and deduplication entries are retained, and then verifies Close retries every handle exactly once and drains every owner token. This complements the same-handle contention test: one covers deduplication under contention, the other covers loss/corruption risks when all concurrent registrations are distinct.
 
 Test commit: `1a803da3be8c5b6499fbd58acb5c740ee1b639a8`. No workflow run was returned for this commit at the time of this update; no test result is claimed. Local Go validation remains unavailable.
+
+
+## Follow-up: competing stale-owner handoffs
+
+Added `TestCleanupDependencyTransferFromConcurrentStaleHandoffsHasSingleWinner`. Sixty-four goroutines concurrently attempt `TransferFrom` using the same expected source owner but distinct destination owners. The test requires exactly one winner, verifies all stale contenders receive `ErrCleanupDependencyOwnerMismatch`, checks the source/destination owner ledger and registry invariants, and confirms a stale follow-up transfer cannot overwrite the winning owner. This exercises the token's compare-and-transfer atomicity at the registry lock boundary.
+
+Test commit: `bee28643ce1ee236ab14954413fe072faeb53183`. GitHub Actions run `48468888738` was queued when recorded; no result is claimed.
