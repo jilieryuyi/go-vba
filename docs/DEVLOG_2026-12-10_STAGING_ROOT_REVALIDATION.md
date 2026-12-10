@@ -64,3 +64,13 @@ This closes an in-process fast-path omission. It does not eliminate the pathname
 - Commit(s): `9c0f706d37a376478449be7d20158e6e5e9d5731`, `beec4c16f28aa68b74a676ce8c41154635bf01a9`.
 
 The registry change handles in-process generation bookkeeping only. It does not make pathname-based marker I/O atomic against concurrent external directory replacement; directory-handle-relative operations remain necessary for that stronger guarantee.
+
+## Linux marker cleanup is anchored to an opened directory handle
+
+- Marker removal for failed acquisition rollback, normal lease release, and verified stale cleanup now routes through a platform helper.
+- Linux opens the staging root with `O_DIRECTORY|O_NOFOLLOW`, verifies the opened descriptor's identity against the captured root identity, then opens and reads the marker relative to that descriptor with `openat` and removes it with `unlinkat`. The opened directory descriptor is synced after removal.
+- Non-Linux platforms currently use the previous pathname implementation with root identity checks. This keeps Go 1.23 and zero third-party dependencies, but does not provide equivalent handle-relative guarantees on Windows yet.
+- Added tests for marker-content mismatch, successful handle-relative removal, and replacement-root rejection.
+- Commits: `e1ccba18d496335c9dc665ca66a94943470ea37d`, `a165d136f1dd2a6cff768834da38ed559701c42a`, `c7b3c169975e03899f8550b1b21c0f3680296d7c`, `f196c78ce00f72b9a23a2c911c5e4509466868e5`, `a8d1afa2f703400532cbe5916d8ada90678d5049`.
+
+The Linux helper anchors the directory being modified, but marker-name replacement between the relative read and `unlinkat` remains a separate race. This is not a claim of complete race-free marker ownership. Windows remains on the conservative identity-checked fallback pending native handle-relative implementation and validation.
