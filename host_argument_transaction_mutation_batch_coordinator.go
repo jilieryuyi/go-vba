@@ -56,6 +56,9 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	if _, ok := adapter.(HostArgumentTransactionFencedMutationAdapter); !ok {
 		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host-enforced fenced mutation adapter", ErrInvalidHostArgumentTransaction)
 	}
+	if _, ok := adapter.(HostArgumentTransactionFencingEpochAdvancer); !ok {
+		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host-side fencing epoch advancement barrier", ErrInvalidHostArgumentTransaction)
+	}
 	coordinator.leaseStore = leaseStore
 	return coordinator, nil
 }
