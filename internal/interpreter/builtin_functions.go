@@ -501,6 +501,13 @@ func builtinStringArgument(name string, value runtime.Variant) (string, error) {
 	return converted.Text()
 }
 
+func builtinStringUTF16Argument(name string, value runtime.Variant) ([]uint16, error) {
+	if value.Kind() == runtime.StringKind { return value.TextUTF16() }
+	text, err := builtinStringArgument(name, value)
+	if err != nil { return nil, err }
+	return utf16.Encode([]rune(text)), nil
+}
+
 func builtinIntegerArgument(name string, value runtime.Variant) (int64, error) {
 	converted, err := runtime.Convert(value, runtime.LongLongKind)
 	if err != nil {
@@ -516,8 +523,8 @@ func (c *EvaluationContext) builtinLenB(arguments []runtime.Variant) (runtime.Va
 	if err := requireBuiltinArity("LenB", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
 	value := arguments[0]
 	if value.Kind() == runtime.StringKind {
-		text, err := value.Text(); if err != nil { return runtime.Variant{}, err }
-		return runtime.Long(int32(len(utf16.Encode([]rune(text))) * 2)), nil
+		length, err := value.UTF16Len(); if err != nil { return runtime.Variant{}, err }
+		return runtime.Long(int32(length * 2)), nil
 	}
 	if value.Kind() == runtime.UserDefinedKind {
 		layout, ok := c.registeredVBAUDTLayout(value)
@@ -533,93 +540,50 @@ func builtinLen(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("Len", arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
 	}
-	value, err := builtinStringArgument("Len", arguments[0])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	// VBA Len counts UTF-16 code units in a BSTR, not Unicode scalar values
-	// or UTF-8 bytes. This matters for supplementary-plane characters.
-	return runtime.Long(int32(len(utf16.Encode([]rune(value))))), nil
+	units, err := builtinStringUTF16Argument("Len", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
+	return runtime.Long(int32(len(units))), nil
 }
 
 func builtinLeft(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Left", arguments, 2, 2); err != nil {
-		return runtime.Variant{}, err
-	}
-	value, err := builtinStringArgument("Left", arguments[0])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
+	if err := requireBuiltinArity("Left", arguments, 2, 2); err != nil { return runtime.Variant{}, err }
+	units, err := builtinStringUTF16Argument("Left", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
 	count, err := builtinIntegerArgument("Left", arguments[1])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	if count < 0 {
-		return runtime.Variant{}, fmt.Errorf("Left: %w", runtime.ErrTypeMismatch)
-	}
-	runes := []rune(value)
-	if count > int64(len(runes)) {
-		count = int64(len(runes))
-	}
-	return runtime.String(string(runes[:count])), nil
+	if err != nil { return runtime.Variant{}, err }
+	if count < 0 { return runtime.Variant{}, fmt.Errorf("Left: %w", runtime.ErrTypeMismatch) }
+	if count > int64(len(units)) { count = int64(len(units)) }
+	return runtime.StringFromUTF16(units[:int(count)]), nil
 }
 
 func builtinRight(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Right", arguments, 2, 2); err != nil {
-		return runtime.Variant{}, err
-	}
-	value, err := builtinStringArgument("Right", arguments[0])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
+	if err := requireBuiltinArity("Right", arguments, 2, 2); err != nil { return runtime.Variant{}, err }
+	units, err := builtinStringUTF16Argument("Right", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
 	count, err := builtinIntegerArgument("Right", arguments[1])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	if count < 0 {
-		return runtime.Variant{}, fmt.Errorf("Right: %w", runtime.ErrTypeMismatch)
-	}
-	runes := []rune(value)
-	if count > int64(len(runes)) {
-		count = int64(len(runes))
-	}
-	return runtime.String(string(runes[len(runes)-int(count):])), nil
+	if err != nil { return runtime.Variant{}, err }
+	if count < 0 { return runtime.Variant{}, fmt.Errorf("Right: %w", runtime.ErrTypeMismatch) }
+	if count > int64(len(units)) { count = int64(len(units)) }
+	return runtime.StringFromUTF16(units[len(units)-int(count):]), nil
 }
 
 func builtinMid(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Mid", arguments, 2, 3); err != nil {
-		return runtime.Variant{}, err
-	}
-	value, err := builtinStringArgument("Mid", arguments[0])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
+	if err := requireBuiltinArity("Mid", arguments, 2, 3); err != nil { return runtime.Variant{}, err }
+	units, err := builtinStringUTF16Argument("Mid", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
 	start, err := builtinIntegerArgument("Mid", arguments[1])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	if start < 1 {
-		return runtime.Variant{}, fmt.Errorf("Mid: %w", runtime.ErrTypeMismatch)
-	}
-	runes := []rune(value)
+	if err != nil { return runtime.Variant{}, err }
+	if start < 1 { return runtime.Variant{}, fmt.Errorf("Mid: %w", runtime.ErrTypeMismatch) }
 	offset := start - 1
-	if offset >= int64(len(runes)) {
-		return runtime.String(""), nil
-	}
-	end := int64(len(runes))
+	if offset >= int64(len(units)) { return runtime.StringFromUTF16(nil), nil }
+	end := int64(len(units))
 	if len(arguments) == 3 {
 		count, convErr := builtinIntegerArgument("Mid", arguments[2])
-		if convErr != nil {
-			return runtime.Variant{}, convErr
-		}
-		if count < 0 {
-			return runtime.Variant{}, fmt.Errorf("Mid: %w", runtime.ErrTypeMismatch)
-		}
-		if count < end-offset {
-			end = offset + count
-		}
+		if convErr != nil { return runtime.Variant{}, convErr }
+		if count < 0 { return runtime.Variant{}, fmt.Errorf("Mid: %w", runtime.ErrTypeMismatch) }
+		if count < end-offset { end = offset + count }
 	}
-	return runtime.String(string(runes[offset:end])), nil
+	return runtime.StringFromUTF16(units[int(offset):int(end)]), nil
 }
 
 func builtinCase(upper bool) BuiltinFunction {
