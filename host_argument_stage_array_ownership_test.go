@@ -740,8 +740,11 @@ func (lease *reentrantStageCleanupLease) Close() error {
 func TestPublicHostTransactionAdapterCloseDefersReentrantCleanupUntilNextPass(t *testing.T) {
 	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
-	owner := &reentrantStageCleanupOwner{adapter: adapter, pending: runtime.ObjectValue(&retryScalarStageNativeOwner{})}
-	firstSnapshot := runtime.ObjectValue(owner)
+	pendingSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&retryScalarStageNativeOwner{}))
+	if err != nil { t.Fatalf("clone reentrant pending snapshot: %v", err) }
+	owner := &reentrantStageCleanupOwner{adapter: adapter, pending: pendingSnapshot}
+	firstSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+	if err != nil { t.Fatalf("clone first cleanup snapshot: %v", err) }
 	adapter.retainPendingStageCleanup(firstSnapshot)
 
 	firstErr := adapter.Close()
