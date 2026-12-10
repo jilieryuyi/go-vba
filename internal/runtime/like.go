@@ -93,8 +93,15 @@ func parseLikeClass(pattern []uint16, start int) (likeToken, int, error) {
 		token.negated = true
 		start++
 	}
-	if start >= len(pattern) || pattern[start] == ']' {
+	if start >= len(pattern) {
 		return invalid()
+	}
+	// VBA permits a closing bracket as a literal when it is the first
+	// character in the class (for example, []] and [!]]). Consume it before
+	// scanning for the class terminator.
+	if pattern[start] == ']' {
+		token.ranges = append(token.ranges, likeRange{first: ']', last: ']'})
+		start++
 	}
 	for i := start; i < len(pattern) && pattern[i] != ']'; {
 		first := pattern[i]
