@@ -54,3 +54,14 @@ Added `TestAtomicMutationTestStoreReconcilesDirectorySyncError` on non-Windows p
 The directory-sync error is injected after the real directory Sync call in this fixture. It exercises the ambiguous-error handling path, but is not a faithful simulation of every filesystem's failure semantics. There is still no injected OS-level Close failure, nor a process-crash/power-loss test.
 
 Implementation commit: `ea9b9d7`.
+
+
+## Close boundary and snapshot identity hardening
+
+Added an injected failure immediately after the staging file's real Close and included it in the pre-publication rollback table.
+
+More importantly, ambiguous-commit reconciliation now compares the reopened snapshot against the complete intended transaction image (state, owner token, fencing epoch, side-effect count, and idempotency outcomes). A merely valid but stale snapshot is no longer accepted as proof that the current transaction was published.
+
+Added `TestAtomicMutationTestStoreDoesNotMistakeOldSnapshotForPublishedMutation` to preserve this distinction when a prior committed snapshot already exists. This is a test-fixture correction, not production storage code.
+
+Implementation commit: `388f33d`.
