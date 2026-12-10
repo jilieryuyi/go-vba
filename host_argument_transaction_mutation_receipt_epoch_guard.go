@@ -11,10 +11,18 @@ type HostArgumentTransactionMutationFencingEpochHighWaterMark interface {
 	CurrentFencingEpoch(context.Context, HostArgumentTransactionOperationRequest) (uint64, error)
 }
 
-// hostArgumentTransactionEpochGuardedReceiptStore rejects receipt publications
-// whose epoch is not the currently allocated operation epoch. This prevents a
-// resumed coordinator from publishing metadata under an obsolete owner epoch.
-// Host-side atomic fencing remains mandatory for the actual Host mutation.
+// HostArgumentTransactionMutationReceiptPublicationGuard atomically validates
+// the active lease and fencing high-water mark while publishing a receipt.
+// Implementations must hold the same cross-process exclusion boundary used by
+// lease acquisition and release until publish returns.
+type HostArgumentTransactionMutationReceiptPublicationGuard interface {
+	PublishReceiptWithActiveRecoveryLease(context.Context, HostArgumentTransactionOperationRequest, string, uint64, func() error) error
+}
+
+// HostArgumentTransactionMutationRecoveryLeaseValidator is retained as a
+// narrow ownership-inspection contract. Receipt publication requires the
+// stronger atomic publication guard above; a preflight-only validator is not
+// sufficient to prevent stale-owner writes.
 type HostArgumentTransactionMutationRecoveryLeaseValidator interface {
 	ValidateActiveRecoveryLease(context.Context, HostArgumentTransactionOperationRequest, string, uint64) error
 }
@@ -34,29 +42,23 @@ func (s hostArgumentTransactionEpochGuardedReceiptStore) Load(ctx context.Contex
 
 func (s hostArgumentTransactionEpochGuardedReceiptStore) Save(ctx context.Context, request HostArgumentTransactionOperationRequest, receipt HostArgumentTransactionMutationReceipt) error {
 	if ctx == nil || s.store == nil || s.highWater == nil || s.leaseValidator == nil || s.token == "" || s.epoch == 0 {
-		return fmt.Errorf("%w: context, receipt store, and epoch high-water provider are required", ErrInvalidHostArgumentTransaction)
+		return fmt.Errorf("%w: context, receipt store, lease guard, and epoch high-water provider are required", ErrInvalidHostArgumentTransaction)
 	}
 	if err := ctx.Err(); err != nil { return err }
-	if receipt.RecoveryFencingEpoch != s.epoch { return fmt.Errorf("%w: receipt epoch %d, active owner epoch %d", ErrHostArgumentTransactionMutationReceiptStaleEpoch, receipt.RecoveryFencingEpoch, s.epoch) }
-	publish := func() error {
-		return s.store.Save(ctx, request, receipt)
+	if receipt.RecoveryFencingEpoch != s.epoch {
+		return fmt.Errorf("%w: receipt epoch %d, active owner epoch %d", ErrHostArgumentTransactionMutationReceiptStaleEpoch, receipt.RecoveryFencingEpoch, s.epoch)
 	}
-	// The file-backed lease store can hold the same cross-process gate used
-	// by Acquire/Release while it validates ownership and publishes the
-	// receipt. Prefer this atomic path over separate preflight checks.
-	if publicationGuard, ok := s.leaseValidator.(hostArgumentTransactionMutationReceiptPublicationGuard); ok {
-		leaseStore, concrete := s.leaseValidator.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore)
-		highWaterStore, sameStore := s.highWater.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore)
-		if concrete && sameStore && leaseStore == highWaterStore {
-			return publicationGuard.PublishReceiptWithActiveRecoveryLease(ctx, request, s.token, s.epoch, publish)
+	publicationGuard, ok := s.leaseValidator.(HostArgumentTransactionMutationReceiptPublicationGuard)
+	if !ok {
+		return fmt.Errorf("%w: lease store must provide atomic receipt publication fencing", ErrInvalidHostArgumentTransaction)
+	}
+	return publicationGuard.PublishReceiptWithActiveRecoveryLease(ctx, request, s.token, s.epoch, func() error {
+		if err := ctx.Err(); err != nil { return err }
+		current, err := s.highWater.CurrentFencingEpoch(ctx, request)
+		if err != nil { return err }
+		if current != s.epoch {
+			return fmt.Errorf("%w: receipt epoch %d, operation high-water %d", ErrHostArgumentTransactionMutationReceiptStaleEpoch, s.epoch, current)
 		}
-	}
-	if err := s.leaseValidator.ValidateActiveRecoveryLease(ctx, request, s.token, s.epoch); err != nil { return err }
-	current, err := s.highWater.CurrentFencingEpoch(ctx, request)
-	if err != nil { return err }
-	if receipt.RecoveryFencingEpoch == 0 || receipt.RecoveryFencingEpoch != current {
-		return fmt.Errorf("%w: receipt epoch %d, operation high-water %d", ErrHostArgumentTransactionMutationReceiptStaleEpoch, receipt.RecoveryFencingEpoch, current)
-	}
-	if err := ctx.Err(); err != nil { return err }
-	return publish()
+		return s.store.Save(ctx, request, receipt)
+	})
 }
