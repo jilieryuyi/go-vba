@@ -699,3 +699,79 @@ func TestStageSnapshotReleasePanicRetainsQueueAndRetries(t *testing.T) {
 	}
 }
 
+func TestCrossQueueCloneRollbackPrerequisiteBlocksDependentStageUntilRetry(t *testing.T) {
+	cloneOwner := &completionRaceStageOwner{failFirst: true}
+	cloneSource := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(cloneOwner),
+		runtime.ObjectValue(completionRaceFailRetainOwner{}),
+	})
+	_, cloneErr := runtime.CloneOwnedObjectReferences(cloneSource)
+	if cloneErr == nil {
+		t.Fatal("partial clone error = nil, want pending rollback handle")
+	}
+	var handle *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &handle) || handle == nil {
+		t.Fatalf("partial clone error = %v, want pending rollback handle", cloneErr)
+	}
+	dependentOwner := &completionRaceStageOwner{}
+	dependentSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(dependentOwner))
+	if err != nil {
+		t.Fatalf("clone dependent Stage snapshot: %v", err)
+	}
+
+	registry := interpreter.NewCleanupDependencyRegistry()
+	adapter := &publicHostArgumentTransactionAdapter{cleanupDependencies: registry}
+	cloneToken, retainErr := adapter.retainPendingCloneCleanup(cloneErr)
+	if retainErr != nil || cloneToken == nil {
+		t.Fatalf("retain clone rollback cleanup: token=%v err=%v", cloneToken, retainErr)
+	}
+	if err := adapter.retainPendingDependentStageCleanup(dependentSnapshot, cloneToken); err != nil {
+		t.Fatalf("retain dependent Stage cleanup: %v", err)
+	}
+	dependentToken := adapter.pendingDependentStageCleanupTokens[0]
+
+	// A dependent Stage snapshot cannot be released until its Clone Rollback
+	// prerequisite has completed, even though it lives in a separate queue.
+	if err := adapter.retryPendingDependentStageCleanup(); !errors.Is(err, interpreter.ErrCleanupDependencyBlocked) {
+		t.Fatalf("dependent Stage retry before Clone Rollback = %v, want dependency blocked", err)
+	}
+	if dependentToken.Owner() != hostCleanupOwnerDependentStage || dependentOwner.calls != 0 {
+		t.Fatalf("blocked dependent Stage was mutated: owner=%q releases=%d", dependentToken.Owner(), dependentOwner.calls)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant while cross-queue dependency is blocked: %v", err)
+	}
+
+	if err := adapter.retryPendingCloneCleanup(); err == nil || !strings.Contains(err.Error(), "injected initial clone rollback release failure") {
+		t.Fatalf("first Clone Rollback retry = %v, want injected failure", err)
+	}
+	if cloneToken.Owner() != hostCleanupOwnerClone || len(adapter.pendingCloneCleanup) != 1 {
+		t.Fatalf("failed Clone Rollback ownership/queue = %q/%d", cloneToken.Owner(), len(adapter.pendingCloneCleanup))
+	}
+	if err := adapter.retryPendingDependentStageCleanup(); !errors.Is(err, interpreter.ErrCleanupDependencyBlocked) {
+		t.Fatalf("dependent Stage retry while Clone Rollback remains pending = %v, want blocked", err)
+	}
+
+	if err := adapter.retryPendingCloneCleanup(); err != nil {
+		t.Fatalf("second Clone Rollback retry: %v", err)
+	}
+	if cloneOwner.calls != 2 || registry.Pending() != 1 {
+		t.Fatalf("Clone Rollback completion state: releases=%d pending=%d, want 2/1", cloneOwner.calls, registry.Pending())
+	}
+	if err := adapter.retryPendingDependentStageCleanup(); err != nil {
+		t.Fatalf("dependent Stage retry after Clone Rollback completion: %v", err)
+	}
+	if dependentOwner.calls != 1 || len(adapter.pendingDependentStageCleanup) != 0 || registry.Pending() != 0 {
+		t.Fatalf("cross-queue cleanup did not converge: dependent releases=%d queue=%d pending=%d", dependentOwner.calls, len(adapter.pendingDependentStageCleanup), registry.Pending())
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after cross-queue cleanup: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(dependentSnapshot); err != nil {
+		t.Fatalf("idempotently close dependent snapshot: %v", err)
+	}
+	if dependentOwner.calls != 1 {
+		t.Fatalf("dependent Stage released more than once: %d", dependentOwner.calls)
+	}
+}
+
