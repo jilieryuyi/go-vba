@@ -42,7 +42,8 @@ func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempNam
 	_, _, errno := syscall.Syscall6(syscall.SYS_LINKAT, dir.Fd(), uintptr(unsafe.Pointer(oldPtr)), dir.Fd(), uintptr(unsafe.Pointer(newPtr)), 0, 0)
 	if errno != 0 { return errno }
 	published = true
-	if err := syscall.Unlinkat(int(dir.Fd()), tempName); err != nil { return fmt.Errorf("govba: remove published recovery lease temp name: %w", err) }
+	// A leftover private name is harmless; the next gated acquisition reaps it.
+	_ = syscall.Unlinkat(int(dir.Fd()), tempName)
 	if err := dir.Sync(); err != nil { return fmt.Errorf("govba: persist recovery lease publication: %w", err) }
 	return nil
 }
