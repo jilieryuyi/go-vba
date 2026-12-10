@@ -105,6 +105,11 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 		if _, err := fencedRegistry.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, provider.FencingEpoch()); err != nil {
 			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
 		}
+		if advancer, ok := c.adapter.(HostArgumentTransactionFencingEpochAdvancer); ok {
+			if err := advancer.AdvanceFencingEpoch(ctx, request, provider.FencingEpoch()); err != nil {
+				return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
+			}
+		}
 		fenced := c.adapter.(HostArgumentTransactionFencedMutationAdapter)
 		copy := *c
 		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, epoch: provider.FencingEpoch()}
@@ -191,6 +196,13 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecordCommitDe
 			decisionErr = ErrHostArgumentTransactionMutationReceiptStaleEpoch
 		} else if _, advanceErr := fencedRegistry.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, epochProvider.FencingEpoch()); advanceErr != nil {
 			decisionErr = advanceErr
+		} else if advancer, ok := c.adapter.(HostArgumentTransactionFencingEpochAdvancer); ok {
+			if advanceErr := advancer.AdvanceFencingEpoch(ctx, request, epochProvider.FencingEpoch()); advanceErr != nil {
+				decisionErr = advanceErr
+			} else {
+				resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, fencedRegistry, tokenProvider.OwnershipToken(), epochProvider.FencingEpoch())
+				audit.RecoveryFencingEpoch = epochProvider.FencingEpoch()
+			}
 		} else {
 			resolution, audit, decisionErr = c.recordCommitDecision(ctx, request, validator, highWater, fencedRegistry, tokenProvider.OwnershipToken(), epochProvider.FencingEpoch())
 			audit.RecoveryFencingEpoch = epochProvider.FencingEpoch()
