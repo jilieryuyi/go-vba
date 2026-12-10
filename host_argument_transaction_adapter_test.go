@@ -643,3 +643,47 @@ func TestPublicHostTransactionAdapterRejectsTypedNilCoordinator(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicHostTransactionAdapterRejectsMixedStageShapes(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	metadata := HostArrayArgumentMetadata{
+		ElementDefault: Long(0),
+		Bounds: []ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	array, err := NewArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+
+	for _, tc := range []struct {
+		name string
+		firstArray bool
+	}{
+		{name: "scalar then array", firstArray: false},
+		{name: "array then scalar", firstArray: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			underlying := &bridgeTestTransaction{}
+			adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+			if tc.firstArray {
+				if err := adapter.StageArray(context.Background(), location, array.inner, metadata.toRuntime()); err != nil {
+					t.Fatalf("first StageArray: %v", err)
+				}
+				if err := adapter.Stage(context.Background(), location, runtime.Long(9)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+					t.Fatalf("cross-shape Stage error = %v, want ErrInvalidHostArgumentTransaction", err)
+				}
+				if got, _ := underlying.stagedArrayValue.ArrayBounds(); len(got) != 1 {
+					t.Fatalf("underlying array stage was unexpectedly replaced: %v", got)
+				}
+				if underlying.staged != (Value{}) { t.Fatal("conflicting scalar stage reached underlying adapter") }
+			} else {
+				if err := adapter.Stage(context.Background(), location, runtime.Long(9)); err != nil {
+					t.Fatalf("first Stage: %v", err)
+				}
+				if err := adapter.StageArray(context.Background(), location, array.inner, metadata.toRuntime()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+					t.Fatalf("cross-shape StageArray error = %v, want ErrInvalidHostArgumentTransaction", err)
+				}
+				if got, _ := underlying.staged.Int64(); got != 9 { t.Fatalf("underlying scalar stage = %v, want 9", underlying.staged) }
+				if underlying.stagedArrayValue.inner.Kind() != runtime.EmptyKind { t.Fatal("conflicting array stage reached underlying adapter") }
+			}
+		})
+	}
+}
