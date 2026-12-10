@@ -374,3 +374,34 @@ func TestFileMutationReceiptStoreReportsRemovedDirectory(t *testing.T) {
 		t.Fatalf("Save after directory removal error = %v, want wrapped os.ErrNotExist", err)
 	}
 }
+
+
+func TestFileMutationReceiptStoreRejectsBackingPathReplacedByFile(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-directory-replaced-by-file")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(root, []byte("not a directory"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Load(context.Background(), request, 1); err == nil || errors.Is(err, ErrHostArgumentTransactionMutationReceiptNotFound) {
+		t.Fatalf("Load after backing path replacement error = %v; want explicit non-directory failure", err)
+	}
+	if err := store.Save(context.Background(), request, receipt); err == nil || errors.Is(err, ErrHostArgumentTransactionMutationReceiptNotFound) {
+		t.Fatalf("Save after backing path replacement error = %v; want explicit non-directory failure", err)
+	}
+	if info, err := os.Stat(root); err != nil || info.IsDir() {
+		t.Fatalf("backing path was unexpectedly recreated or changed: info=%v err=%v", info, err)
+	}
+}
