@@ -77,6 +77,7 @@ func (c *conformanceCoordinator) Begin(_ context.Context, domain string, locatio
 		arraySnapshot: arrayValues, metadataSnapshot: arrayMetadata,
 		versions: versions, staged: make(map[string]govba.Value),
 		stagedArrays: make(map[string]govba.Value), stagedMetadata: make(map[string]govba.HostArrayArgumentMetadata),
+		stagedShape: make(map[string]uint8),
 	}
 	if c.store.beginErr != nil {
 		return tx, c.store.beginErr
@@ -112,11 +113,16 @@ func (tx *conformanceTransaction) Stage(_ context.Context, location govba.HostAr
 	if tx.closed || !tx.allowed[location.Identity()] {
 		return fmt.Errorf("stage outside active transaction scope")
 	}
+	id := location.Identity()
+	if tx.stagedShape[id] == 2 {
+		return fmt.Errorf("%w: location %q already staged as an array", govba.ErrInvalidHostArgumentTransaction, id)
+	}
 	if tx.store.stageErr != nil {
 		return tx.store.stageErr
 	}
 	if tx.store.stagePanic != nil { panic(tx.store.stagePanic) }
-	tx.staged[location.Identity()] = value.Clone()
+	tx.staged[id] = value.Clone()
+	tx.stagedShape[id] = 1
 	return nil
 }
 
@@ -161,6 +167,9 @@ func (tx *conformanceTransaction) Rollback(context.Context) error {
 	defer tx.store.mu.Unlock()
 	tx.store.rollbackCalls++
 	tx.staged = make(map[string]govba.Value)
+	tx.stagedArrays = make(map[string]govba.Value)
+	tx.stagedMetadata = make(map[string]govba.HostArrayArgumentMetadata)
+	tx.stagedShape = make(map[string]uint8)
 	tx.closed = true
 	if tx.store.rollbackPanic != nil { panic(tx.store.rollbackPanic) }
 	return tx.store.rollbackErr
@@ -193,12 +202,17 @@ func (tx *conformanceTransaction) StageArray(ctx context.Context, location govba
 	if tx.closed || !tx.allowed[location.Identity()] {
 		return fmt.Errorf("array stage outside active transaction scope")
 	}
+	id := location.Identity()
+	if tx.stagedShape[id] == 1 {
+		return fmt.Errorf("%w: location %q already staged as a scalar", govba.ErrInvalidHostArgumentTransaction, id)
+	}
 	if tx.store.stageArrayPanic != nil { panic(tx.store.stageArrayPanic) }
 	if tx.store.stageArrayErr != nil { return tx.store.stageArrayErr }
 	if tx.store.cancelStageArray != nil { tx.store.cancelStageArray(); return ctx.Err() }
 	if err := ctx.Err(); err != nil { return err }
-	tx.stagedArrays[location.Identity()] = value.Clone()
-	tx.stagedMetadata[location.Identity()] = metadata.Clone()
+	tx.stagedArrays[id] = value.Clone()
+	tx.stagedMetadata[id] = metadata.Clone()
+	tx.stagedShape[id] = 2
 	return nil
 }
 
@@ -1960,5 +1974,63 @@ func TestExternalHostTransactionConflictOnOneLocationPublishesNone(t *testing.T)
 	}
 	if store.commitAttempts != 1 || store.commitCalls != 0 || store.closeCalls != 1 {
 		t.Fatalf("commit attempts/successes/closes = %d/%d/%d, want 1/0/1", store.commitAttempts, store.commitCalls, store.closeCalls)
+	}
+}
+
+
+func TestExternalConformanceTransactionRejectsMixedScalarArrayStages(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	metadata := govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds}
+	for _, tc := range []struct { name string; arrayFirst bool }{
+		{name: "array then scalar", arrayFirst: true},
+		{name: "scalar then array", arrayFirst: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &conformanceStore{values: map[string]govba.Value{}, versions: map[string]uint64{}, arrayValues: map[string]govba.Value{}, arrayMetadata: map[string]govba.HostArrayArgumentMetadata{}}
+			coordinator := &conformanceCoordinator{store: store}
+			location, err := govba.NewHostArgumentLocation("doc:shape:A1", "opaque-A1")
+			if err != nil { t.Fatal(err) }
+			transaction, err := coordinator.Begin(context.Background(), "document-1", []govba.HostArgumentLocation{location})
+			if err != nil { t.Fatal(err) }
+			arrayTx := transaction.(govba.HostArgumentArrayTransaction)
+			if tc.arrayFirst {
+				if err := arrayTx.StageArray(context.Background(), location, arrayValue, metadata); err != nil { t.Fatalf("initial StageArray: %v", err) }
+				if err := transaction.Stage(context.Background(), location, govba.Long(9)); !errors.Is(err, govba.ErrInvalidHostArgumentTransaction) { t.Fatalf("scalar-after-array error = %v", err) }
+			} else {
+				if err := transaction.Stage(context.Background(), location, govba.Long(9)); err != nil { t.Fatalf("initial Stage: %v", err) }
+				if err := arrayTx.StageArray(context.Background(), location, arrayValue, metadata); !errors.Is(err, govba.ErrInvalidHostArgumentTransaction) { t.Fatalf("array-after-scalar error = %v", err) }
+			}
+			if err := transaction.Rollback(context.Background()); err != nil { t.Fatalf("Rollback: %v", err) }
+			if err := transaction.Close(); err != nil { t.Fatalf("Close: %v", err) }
+		})
+	}
+}
+
+func TestExternalConformanceRollbackDiscardsScalarArrayAndMetadataStages(t *testing.T) {
+	bounds := []govba.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayValue, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil { t.Fatal(err) }
+	metadata := govba.HostArrayArgumentMetadata{ElementDefault: govba.Long(0), Bounds: bounds}
+	store := &conformanceStore{values: map[string]govba.Value{}, versions: map[string]uint64{}, arrayValues: map[string]govba.Value{}, arrayMetadata: map[string]govba.HostArrayArgumentMetadata{}}
+	coordinator := &conformanceCoordinator{store: store}
+	locationScalar, err := govba.NewHostArgumentLocation("doc:rollback:A1", "opaque-A1")
+	if err != nil { t.Fatal(err) }
+	locationArray, err := govba.NewHostArgumentLocation("doc:rollback:B1", "opaque-B1")
+	if err != nil { t.Fatal(err) }
+	transaction, err := coordinator.Begin(context.Background(), "document-1", []govba.HostArgumentLocation{locationScalar, locationArray})
+	if err != nil { t.Fatal(err) }
+	if err := transaction.Stage(context.Background(), locationScalar, govba.Long(7)); err != nil { t.Fatal(err) }
+	if err := transaction.(govba.HostArgumentArrayTransaction).StageArray(context.Background(), locationArray, arrayValue, metadata); err != nil { t.Fatal(err) }
+	if err := transaction.Rollback(context.Background()); err != nil { t.Fatal(err) }
+	staged := transaction.(*conformanceTransaction)
+	if len(staged.staged) != 0 || len(staged.stagedArrays) != 0 || len(staged.stagedMetadata) != 0 || len(staged.stagedShape) != 0 {
+		t.Fatalf("Rollback retained staged state: scalar=%d arrays=%d metadata=%d shapes=%d", len(staged.staged), len(staged.stagedArrays), len(staged.stagedMetadata), len(staged.stagedShape))
+	}
+	store.mu.Lock()
+	defer store.mu.Unlock()
+	if len(store.values) != 0 || len(store.arrayValues) != 0 || len(store.arrayMetadata) != 0 {
+		t.Fatalf("Rollback published staged state: scalar=%d arrays=%d metadata=%d", len(store.values), len(store.arrayValues), len(store.arrayMetadata))
 	}
 }
