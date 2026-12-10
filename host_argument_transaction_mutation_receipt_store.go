@@ -280,7 +280,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 		publishErr = s.publishLink(tempName, target)
 	}
 	if publishErr != nil {
-		if errors.Is(err, os.ErrExist) {
+		if errors.Is(publishErr, os.ErrExist) {
 						existing, readErr := readHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(target))
 			if readErr != nil {
 				return fmt.Errorf("govba: read concurrent receipt: %w", readErr)
@@ -290,7 +290,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 			}
 			return ErrHostArgumentTransactionMutationReceiptConflict
 		}
-		return fmt.Errorf("govba: publish mutation receipt: %w", err)
+		return fmt.Errorf("govba: publish mutation receipt: %w", publishErr)
 	}
 	// Once the link is published, complete the durability step even if the
 	// caller's context is cancelled. A cancellation after publication is
