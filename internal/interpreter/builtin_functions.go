@@ -537,7 +537,9 @@ func builtinLen(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	return runtime.Long(int32(utf8.RuneCountInString(value))), nil
+	// VBA Len counts UTF-16 code units in a BSTR, not Unicode scalar values
+	// or UTF-8 bytes. This matters for supplementary-plane characters.
+	return runtime.Long(int32(len(utf16.Encode([]rune(value))))), nil
 }
 
 func builtinLeft(arguments []runtime.Variant) (runtime.Variant, error) {
