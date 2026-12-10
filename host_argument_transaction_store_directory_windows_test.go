@@ -191,3 +191,71 @@ func TestWindowsTransactionStoreNTStatusErrorRetainsNativeStatus(t *testing.T) {
 		t.Fatalf("error=%q does not retain native NTSTATUS", err)
 	}
 }
+ 
+
+func TestWindowsTransactionStoreCleanupEntryAggregatesFailures(t *testing.T) {
+	file, err := os.CreateTemp(t.TempDir(), "cleanup-errors-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+
+	unlinkErr := errors.New("injected unlink failure")
+	closeErr := errors.New("injected close failure")
+	unlinkCalled, closeCalled := false, false
+	got := cleanupHostArgumentTransactionStoreEntryWithOps(file,
+		func(gotFile *os.File) error {
+			unlinkCalled = true
+			if gotFile != file {
+				t.Fatal("unlink received a different file")
+			}
+			return unlinkErr
+		},
+		func(gotFile *os.File) error {
+			closeCalled = true
+			if gotFile != file {
+				t.Fatal("close received a different file")
+			}
+			return closeErr
+		},
+	)
+	if !unlinkCalled || !closeCalled {
+		t.Fatalf("unlinkCalled=%v closeCalled=%v, want both cleanup operations", unlinkCalled, closeCalled)
+	}
+	if !errors.Is(got, unlinkErr) || !errors.Is(got, closeErr) {
+		t.Fatalf("cleanup error=%v, want both unlink and close failures", got)
+	}
+}
+
+func TestWindowsTransactionStoreCleanupEntryRejectsMissingOperations(t *testing.T) {
+	file, err := os.CreateTemp(t.TempDir(), "cleanup-missing-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+
+	t.Run("nil file is a no-op", func(t *testing.T) {
+		if err := cleanupHostArgumentTransactionStoreEntryWithOps(nil, nil, nil); err != nil {
+			t.Fatalf("nil-file cleanup error=%v, want nil", err)
+		}
+	})
+	t.Run("missing unlink still closes handle", func(t *testing.T) {
+		closed := false
+		err := cleanupHostArgumentTransactionStoreEntryWithOps(file, nil, func(*os.File) error {
+			closed = true
+			return nil
+		})
+		if !closed {
+			t.Fatal("close operation was skipped after missing unlink")
+		}
+		if err == nil || !strings.Contains(err.Error(), "missing unlink operation") {
+			t.Fatalf("cleanup error=%v, want missing unlink diagnostic", err)
+		}
+	})
+	t.Run("missing close is reported", func(t *testing.T) {
+		err := cleanupHostArgumentTransactionStoreEntryWithOps(file, func(*os.File) error { return nil }, nil)
+		if err == nil || !strings.Contains(err.Error(), "missing close operation") {
+			t.Fatalf("cleanup error=%v, want missing close diagnostic", err)
+		}
+	})
+}
