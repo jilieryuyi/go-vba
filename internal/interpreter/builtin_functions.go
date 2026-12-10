@@ -721,73 +721,51 @@ func builtinInStr(arguments []runtime.Variant, moduleMode semantic.CompareMode) 
 }
 
 func builtinReplace(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Replace", arguments, 3, 6); err != nil {
-		return runtime.Variant{}, err
-	}
-	expression, err := builtinStringArgument("Replace", arguments[0])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	find, err := builtinStringArgument("Replace", arguments[1])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	replacement, err := builtinStringArgument("Replace", arguments[2])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
+	if err := requireBuiltinArity("Replace", arguments, 3, 6); err != nil { return runtime.Variant{}, err }
+	expression, err := builtinStringUTF16Argument("Replace", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
+	find, err := builtinStringUTF16Argument("Replace", arguments[1])
+	if err != nil { return runtime.Variant{}, err }
+	replacement, err := builtinStringUTF16Argument("Replace", arguments[2])
+	if err != nil { return runtime.Variant{}, err }
 	start, count, compare := int64(1), int64(-1), int64(-1)
 	if len(arguments) > 3 {
 		start, err = builtinIntegerArgument("Replace", arguments[3])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
+		if err != nil { return runtime.Variant{}, err }
 	}
 	if len(arguments) > 4 {
 		count, err = builtinIntegerArgument("Replace", arguments[4])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
+		if err != nil { return runtime.Variant{}, err }
 	}
 	if len(arguments) > 5 {
 		compare, err = builtinIntegerArgument("Replace", arguments[5])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
+		if err != nil { return runtime.Variant{}, err }
 	}
 	if compare == -1 { compare = int64(moduleMode) }
 	if start < 1 || count < -1 || (compare != 0 && compare != 1 && compare != 2) {
 		return runtime.Variant{}, fmt.Errorf("Replace: invalid start, count, or compare argument")
 	}
 	if compare == 2 { return runtime.Variant{}, ErrUnsupportedCompare }
-	runes := []rune(expression)
-	if start > int64(len(runes))+1 {
-		return runtime.String(expression), nil
+	if start > int64(len(expression))+1 || len(find) == 0 || count == 0 {
+		return runtime.StringFromUTF16(expression), nil
 	}
-	prefix, suffix := string(runes[:start-1]), string(runes[start-1:])
-	// VBA Replace treats a zero-length find string as a no-op. In particular,
-	// do not let a text-mode search loop repeatedly match an empty delimiter.
-	if find == "" || count == 0 {
-		return runtime.String(expression), nil
-	}
-	if compare == 1 {
-		var b strings.Builder
-		replaced := int64(0)
-		for len(suffix) > 0 && (count < 0 || replaced < count) {
-			idx, end, ok := findFoldedSubstring(suffix, find, 0)
-			if !ok { break }
-			b.WriteString(suffix[:idx])
-			b.WriteString(replacement)
-			suffix = suffix[end:]
+	prefix := append([]uint16(nil), expression[:int(start-1)]...)
+	suffix := expression[int(start-1):]
+	result := make([]uint16, 0, len(expression))
+	result = append(result, prefix...)
+	replaced := int64(0)
+	for i := 0; i < len(suffix); {
+		if (count < 0 || replaced < count) && i+len(find) <= len(suffix) &&
+			utf16UnitsMatch(suffix[i:i+len(find)], find, compare == 1) {
+			result = append(result, replacement...)
+			i += len(find)
 			replaced++
+			continue
 		}
-		suffix = b.String() + suffix
-	} else if count < 0 {
-		suffix = strings.ReplaceAll(suffix, find, replacement)
-	} else {
-		suffix = strings.Replace(suffix, find, replacement, int(count))
+		result = append(result, suffix[i])
+		i++
 	}
-	return runtime.String(prefix + suffix), nil
+	return runtime.StringFromUTF16(result), nil
 }
 
 func builtinSplit(arguments []runtime.Variant) (runtime.Variant, error) {
