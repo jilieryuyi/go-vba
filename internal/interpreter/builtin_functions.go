@@ -757,7 +757,8 @@ func builtinInStr(arguments []runtime.Variant, moduleMode semantic.CompareMode) 
 	if compare == -1 { compare = int64(moduleMode) }
 	if compare == 2 {
 		return runtime.Variant{}, ErrUnsupportedCompare
-	} else if compare != 0 {
+	}
+	if compare != 0 && compare != 1 {
 		return runtime.Variant{}, fmt.Errorf("InStr: unsupported compare mode %d", compare)
 	}
 	if start > int64(utf8.RuneCountInString(haystack))+1 {
