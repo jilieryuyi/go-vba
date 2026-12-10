@@ -64,3 +64,17 @@ Added `TestPublicHostTransactionCleanupLedgerValidatesDependencyEdgeOwnership`, 
 - Regression test commit: `c9028be`.
 - CI run `48548723287` failed before allocating a runner (both jobs have empty runner names and zero steps). This is not evidence of a Go test failure; local execution remains unavailable in this workflow.
 - Next: strengthen fault-injection coverage for cleanup dependency handoff/queue reconciliation, and investigate repository Actions execution availability independently from code validation.
+
+## Adversarial cleanup queue/token ledger drift coverage
+
+Added `TestPublicHostTransactionCleanupLedgerRejectsQueueTokenDrift` with four independently constructed invalid ledgers:
+
+- one cleanup token is represented in two retry queues;
+- the registry contains an outstanding obligation that no retry queue owns;
+- a token is attached to a queue whose owner does not match its registry owner;
+- a cleanup payload exists without its corresponding token.
+
+Each case asserts that adapter reconciliation rejects the state with `ErrCleanupDependencyInvariant`. This complements the valid Clone Rollback → Stage Snapshot dependency-edge fixture and the implementation's edge endpoint/owner cross-check.
+
+- Regression test commit: `07194bf`.
+- The test is committed but has not been executed locally. GitHub Actions runs in this repository continue to terminate before runner allocation; the job-log endpoint currently returns 404 because no runner log artifact exists.
