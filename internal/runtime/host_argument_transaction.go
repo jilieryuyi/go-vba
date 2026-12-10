@@ -103,9 +103,14 @@ var (
 // HostArgumentOperationRecoveryCoordinator is an optional query capability
 // for adapters implementing HostArgumentOperationCoordinator. Lookup must be
 // side-effect-free and must never create or reacquire an execution reservation.
-// Implementations should wrap ErrHostArgumentOperationNotFound for an unknown
-// operation/domain and ErrHostArgumentOperationFingerprintMismatch when the
-// ID exists but is bound to another fingerprint.
+// A successful lookup must return a record whose OperationID and Fingerprint
+// exactly match the requested values; returning a different record is an
+// adapter protocol violation, not a successful lookup. Implementations should
+// wrap ErrHostArgumentOperationNotFound for an unknown operation/domain and
+// ErrHostArgumentOperationFingerprintMismatch when the ID exists but is bound
+// to another fingerprint. OutcomeUnknown is a durable, unresolved state: it
+// must not be reported as Completed, Aborted, or NotFound merely because the
+// adapter cannot currently determine whether publication occurred.
 type HostArgumentOperationRecoveryCoordinator interface {
 	LookupOperation(context.Context, HostArgumentOperationLookup) (HostArgumentOperationRecord, error)
 }
