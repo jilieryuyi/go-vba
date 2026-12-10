@@ -188,6 +188,54 @@ func TestMutationBatchRecoveryLeaseReleaseRefusesForeignMarker(t *testing.T) {
 	}
 }
 
+type cancelAfterRecoveryLeasePublicationContext struct {
+	context.Context
+	markerPath string
+}
+
+func (c cancelAfterRecoveryLeasePublicationContext) Err() error {
+	if _, err := os.Stat(c.markerPath); err == nil {
+		return context.Canceled
+	}
+	return c.Context.Err()
+}
+
+func TestMutationBatchRecoveryLeaseCancellationAfterPublicationReleasesMarker(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-canceled-after-publication")
+	ctx := cancelAfterRecoveryLeasePublicationContext{
+		Context: context.Background(),
+		markerPath: store.leasePath(request),
+	}
+	if _, err := store.Acquire(ctx, request); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Acquire error=%v; want cancellation after marker publication", err)
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("canceled Acquire left published lease marker: %v", err)
+	}
+
+	// Publication consumes a fencing epoch even when cancellation immediately
+	// releases the marker. A later owner must receive a strictly newer epoch.
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatalf("Acquire after post-publication cancellation: %v", err)
+	}
+	epochProvider, ok := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+	if !ok {
+		t.Fatal("lease does not expose fencing epoch")
+	}
+	if got := epochProvider.FencingEpoch(); got != 2 {
+		t.Fatalf("fencing epoch after canceled publication=%d; want 2", got)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release after retry: %v", err)
+	}
+}
+
 func TestMutationBatchRecoveryLeaseCancellationDoesNotLeaveMarker(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(t.TempDir(), "leases"))
 	if err != nil { t.Fatal(err) }
