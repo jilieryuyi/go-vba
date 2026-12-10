@@ -285,3 +285,37 @@ func TestMapErrorPrimaryHostErrorWinsOverLaterRuntimeCleanupError(t *testing.T) 
 		t.Fatalf("cleanup RuntimeError not discoverable: %#v", gotCleanup)
 	}
 }
+
+
+func TestMapErrorUnclassifiedPrimaryDiagnosticDoesNotHideTypedRuntimeCleanupError(t *testing.T) {
+	operationDiagnostic := errors.New("adapter returned an unclassified operation diagnostic")
+	cleanupCause := errors.New("cleanup procedure failed")
+	cleanup := &RuntimeError{
+		Number:      91,
+		Description: "Object variable or With block variable not set",
+		Source:      "Module1.Cleanup",
+		Cause:       cleanupCause,
+		CallStack:   []ErrorFrame{{}},
+	}
+	joined := fmt.Errorf("evaluation teardown: %w", errors.Join(
+		fmt.Errorf("operation adapter: %w", operationDiagnostic),
+		fmt.Errorf("cleanup adapter: %w", cleanup),
+	))
+
+	mapped := MapError(joined)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 91 || mapped.Description != cleanup.Description || mapped.Source != cleanup.Source {
+		t.Fatalf("typed cleanup RuntimeError metadata = %#v, want VBA error 91", mapped)
+	}
+	for _, cause := range []error{operationDiagnostic, cleanupCause} {
+		if !errors.Is(mapped, cause) {
+			t.Errorf("mapped error chain lost %v", cause)
+		}
+	}
+	var gotRuntime *RuntimeError
+	if !errors.As(mapped, &gotRuntime) || gotRuntime.Number != 91 {
+		t.Fatalf("typed cleanup RuntimeError not discoverable: %#v", gotRuntime)
+	}
+}
