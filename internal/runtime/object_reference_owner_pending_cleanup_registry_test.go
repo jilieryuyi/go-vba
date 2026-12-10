@@ -376,3 +376,46 @@ func TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic(t *testi
 		t.Fatalf("Release calls = %d, want 3 (initial failure, panic, success)", lease.calls)
 	}
 }
+
+
+func TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose(t *testing.T) {
+	lease := &ownerRegistryRetryLease{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryRetrySource{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want pending cleanup", cloneErr)
+	}
+
+	owner := NewObjectReferenceOwnerToken()
+	owner.CloseAdmission()
+
+	const registrars = 64
+	var wait sync.WaitGroup
+	wait.Add(registrars)
+	for i := 0; i < registrars; i++ {
+		go func() {
+			defer wait.Done()
+			owner.registerPendingCleanup(pending)
+		}()
+	}
+	wait.Wait()
+
+	if handles, refs := owner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("registry after concurrent duplicate registration = (%d,%d), want (1,1)", handles, refs)
+	}
+	if err := owner.RetryPendingCleanups(); err != nil {
+		t.Fatalf("RetryPendingCleanups after concurrent registration: %v", err)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("registry after retry = (%d,%d), want (0,0)", handles, refs)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("Release calls = %d, want initial failure plus one retry", got)
+	}
+}
