@@ -192,3 +192,48 @@ func TestEpochGuardedReceiptStoreRejectsObsoleteOperationEpoch(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if got.RecoveryFencingEpoch != 5 { t.Fatalf("persisted epoch=%d; want 5", got.RecoveryFencingEpoch) }
 }
+
+
+func TestFileMutationReceiptStoreReopenResyncsPublishedReceiptAfterDirectorySyncFailure(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	request := newCoordinatorTestRequest(t, "receipt-directory-sync-reopen")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	receipt := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+
+	first, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	var firstSyncCalls int
+	first.syncDirectory = func(string) error {
+		firstSyncCalls++
+		return errors.New("injected directory sync failure")
+	}
+	if err := first.Save(context.Background(), request, receipt); err == nil {
+		t.Fatal("Save succeeded; wanted directory sync failure after publication")
+	}
+	if firstSyncCalls != 1 {
+		t.Fatalf("initial directory sync calls=%d; want 1", firstSyncCalls)
+	}
+	// The no-replace link has already published the immutable receipt even
+	// though the directory durability step failed. Confirm that the next
+	// process can see it, then require an idempotent Save to re-sync the root.
+	reopened, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	visible, err := reopened.Load(context.Background(), request, receipt.Sequence)
+	if err != nil { t.Fatalf("published receipt should be visible after reopen: %v", err) }
+	if !sameHostArgumentTransactionMutationReceipt(visible, receipt) {
+		t.Fatalf("visible receipt=%+v; want %+v", visible, receipt)
+	}
+	var retrySyncCalls int
+	reopened.syncDirectory = func(gotRoot string) error {
+		retrySyncCalls++
+		if gotRoot != reopened.root { t.Fatalf("sync root=%q; want %q", gotRoot, reopened.root) }
+		return nil
+	}
+	if err := reopened.Save(context.Background(), request, receipt); err != nil {
+		t.Fatalf("idempotent Save should retry directory sync: %v", err)
+	}
+	if retrySyncCalls != 1 {
+		t.Fatalf("recovery directory sync calls=%d; want 1", retrySyncCalls)
+	}
+}
