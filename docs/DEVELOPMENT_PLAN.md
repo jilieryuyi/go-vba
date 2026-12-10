@@ -7964,3 +7964,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify callback mutation does not modify the caller's original array and does not invoke the Host object's Close method.
 - [ ] Diagnose and repair the Go 1.23 and Windows Automation workflow failures for commit `274a9444`; retrieve actionable logs before attributing the failure to this test.
 - [ ] Add the corresponding ReadArray object-identity and ownership regression, then validate focused/full/race/vet checks.
+
+
+## 2026-12-10 — Public Host array read preserves ordinary object identity
+- [x] Add a public transaction bridge regression with an ordinary closeable Host object inside a Host-owned Variant array returned by ReadArray.
+- [x] Verify ReadArray preserves the exact Host object identity, isolates the array container, and never calls the ordinary Host object's Close method.
+- [ ] Re-run failed Go 1.23 and Windows Automation jobs from workflow run `48450552305`; inspect fresh logs and classify the earlier failure.
+- [ ] Add native retained-reference coverage through public ReadArray/StageArray, including callback failure and retryable cleanup.
