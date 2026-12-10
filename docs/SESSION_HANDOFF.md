@@ -5158,3 +5158,9 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `2437679`, `e8c0065`, `c2257ba`, `58c6cc9`, `59b4fcc`, `c74fe3c`, `7f234ba`, `a4e75ee`.
 - Actions run `48442209512` failed with Go 1.23 and Windows jobs exposing `steps: null` and no logs. The latest test commit had no run returned at inspection. No local Go test/race/vet execution is available; no pass is claimed.
 - Remaining audit: validate actual `classInstance` foreign-owner pin behavior through end-to-end Host ByRef invocation (not only a token-aware fake), ensure transaction/legacy adapters retain values they commit, and test panic during release plus repeated invocation teardown. Keep the Office kernel boundary unchanged.
+
+### CI recheck — Host ByRef object ownership
+
+- Latest code/test commit `a4e75ee` triggered run `48442307868`; latest documentation commit `946c517` triggered run `48442452188`.
+- Run `48442452188` reports both Go 1.23 and Windows native Automation jobs failed, but both return `steps: null` and `logs_url: null`. This does not identify a compile/test failure or a successful test execution.
+- Do not mark the new ownership tests as passing. Next step remains a real `classInstance` Host ByRef integration test plus adapter write ownership audit.
