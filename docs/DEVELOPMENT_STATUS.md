@@ -20332,3 +20332,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commits: `02337965f337bb5b77284697df91f781fe92a4a5` (test) and `a2fbc59ee79e591f5ac2bd675c95e5c3b16b5d93` (import correction).
 - Push workflow `48457412175` produced Go 1.23 and Windows Automation jobs that failed with `steps: null` and no logs. No runner steps executed; compilation and tests remain unverified. Do not report a pass.
 - Next: validate on an assigned runner, then add equivalent failure/retry coverage for successful candidate publication followed by cleanup, and object-bearing arrays/UDT values through the complete public Host ByRef path.
+
+
+## 2026-12-10 — Successful Host Stage replacements retire values with retryable cleanup
+
+- Added `TestHostProcedureStageRetriesFailedRetiredValueCleanupAfterSuccessfulReplacements` in `internal/interpreter/host_procedure_transaction_alias_test.go`.
+- The regression performs two successful object-valued replacements. It verifies the latest replacement remains canonical, both original snapshots and the retired first replacement remain owned, and a Release failure while draining the retired queue is preserved for EvaluationContext retry.
+- It also verifies already released snapshots are idempotent during retry and the failed retired lease is released exactly once.
+- Test commits: `28af3382ecb37c4f962b7fa4f50572e35bdc6a95`, `6b53642e316b23a02495082cf39ba6ac468f759a`, `64e7faa8be6145f4a261b384a63c6404b7a1683a`.
+- No push workflow was visible immediately after the final test commit; validation remains pending. No local Go test, race, or vet result is claimed.
+- Next: validate this regression on an assigned runner; then continue mixed native/ordinary object coverage through full Host ByRef Array and UDT assignment and StageArray callback success/failure paths.
