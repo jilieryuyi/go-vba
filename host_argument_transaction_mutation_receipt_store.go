@@ -139,13 +139,14 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) versions(prefix string
 		return nil, fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction)
 	}
 	if err := s.validateRoot(); err != nil { return nil, err }
-	matches, err := filepath.Glob(prefix + ".*.receipt")
-	if err != nil {
-		return nil, fmt.Errorf("govba: list receipt journal: %w", err)
-	}
-	versions := make([]uint64, 0, len(matches))
-	for _, path := range matches {
-		base := strings.TrimSuffix(strings.TrimPrefix(path, prefix+"."), ".receipt")
+	entries, err := listHostArgumentTransactionStoreDirectory(s.root, s.rootIdentity)
+	if err != nil { return nil, fmt.Errorf("govba: list receipt journal: %w", err) }
+	prefixName := filepath.Base(prefix) + "."
+	versions := make([]uint64, 0, len(entries))
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefixName) || !strings.HasSuffix(name, ".receipt") { continue }
+		base := strings.TrimSuffix(strings.TrimPrefix(name, prefixName), ".receipt")
 		version, parseErr := strconv.ParseUint(base, 10, 64)
 		if parseErr != nil || version == 0 {
 			return nil, ErrHostArgumentTransactionMutationReceiptCorrupt
@@ -167,7 +168,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) readJournal(prefix str
 	if len(versions) == 0 { return HostArgumentTransactionMutationReceipt{}, 0, ErrHostArgumentTransactionMutationReceiptNotFound }
 	var previous HostArgumentTransactionMutationReceipt
 	for i, version := range versions {
-		data, readErr := readHostArgumentTransactionReceiptJournalFile(receiptJournalPath(prefix, version))
+				data, readErr := readHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(receiptJournalPath(prefix, version)))
 		if readErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, fmt.Errorf("%w: read journal version %d: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, version, readErr) }
 		current, decodeErr := decodeHostArgumentTransactionMutationReceipt(data, request, sequence)
 		if decodeErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, decodeErr }
@@ -289,7 +290,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	}
 	if err := publishLink(tempName, target); err != nil {
 		if errors.Is(err, os.ErrExist) {
-			existing, readErr := readHostArgumentTransactionReceiptJournalFile(target)
+						existing, readErr := readHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(target))
 			if readErr != nil {
 				return fmt.Errorf("govba: read concurrent receipt: %w", readErr)
 			}
