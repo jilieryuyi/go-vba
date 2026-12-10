@@ -15,9 +15,13 @@ func syncWALSnapshotDirectory(path string) error {
 	if err != nil {
 		return fmt.Errorf("govba: open WAL snapshot directory: %w", err)
 	}
-	defer dir.Close()
-	if err := dir.Sync(); err != nil {
-		return fmt.Errorf("govba: sync WAL snapshot directory: %w", err)
+	syncErr := dir.Sync()
+	closeErr := dir.Close()
+	if syncErr != nil {
+		return fmt.Errorf("govba: sync WAL snapshot directory: %w", syncErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("govba: close WAL snapshot directory: %w", closeErr)
 	}
 	return nil
 }
