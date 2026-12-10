@@ -475,6 +475,7 @@ type publicHostArgumentTransactionAdapter struct {
 	// pendingStageCleanup keeps callback snapshots whose native Release failed.
 	// Close retries these leases without losing successful sibling releases.
 	pendingStageCleanup []runtime.Variant
+	pendingStageCloneCleanup []*runtime.PendingObjectReferenceCleanup
 
 	// Lifecycle state is guarded by mu. Once Close is requested, no new
 	// transaction operation may enter, even when cleanup or the underlying
@@ -641,10 +642,12 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	// execution without transferring the interpreter's ownership to the Host.
 	staged, cloneErr := runtime.CloneOwnedObjectReferences(value)
 	if cloneErr != nil {
+		t.retainPendingStageCloneCleanup(cloneErr)
 		return fmt.Errorf("clone Host array stage snapshot ownership: %w", cloneErr)
 	}
 	stagedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
 	if defaultCloneErr != nil {
+		t.retainPendingStageCloneCleanup(defaultCloneErr)
 		if closeErr := closeHostStageSnapshot(staged); closeErr != nil {
 			t.retainPendingStageCleanup(staged)
 			defaultCloneErr = errors.Join(defaultCloneErr, fmt.Errorf("release partial Host array stage snapshot: %w", closeErr))
@@ -761,6 +764,12 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	// Do not close the underlying Host transaction while callback-snapshot
 	// leases remain unreleased. The adapter remains terminal to new operations,
 	// and a later Close call retries the pending cleanup.
+	if cleanupErr := t.retryPendingStageCloneCleanup(); cleanupErr != nil {
+		t.mu.Lock()
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return cleanupErr
+	}
 	if cleanupErr := t.retryPendingStageCleanup(); cleanupErr != nil {
 		t.mu.Lock()
 		t.closeInProgress = false
@@ -797,6 +806,42 @@ func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value r
 	t.mu.Lock()
 	t.pendingStageCleanup = append(t.pendingStageCleanup, value)
 	t.mu.Unlock()
+}
+
+func (t *publicHostArgumentTransactionAdapter) retainPendingStageCloneCleanup(err error) {
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) || pending == nil {
+		return
+	}
+	t.mu.Lock()
+	t.pendingStageCloneCleanup = append(t.pendingStageCloneCleanup, pending)
+	t.mu.Unlock()
+}
+
+func (t *publicHostArgumentTransactionAdapter) retryPendingStageCloneCleanup() error {
+	t.mu.Lock()
+	pending := t.pendingStageCloneCleanup
+	t.pendingStageCloneCleanup = nil
+	t.mu.Unlock()
+
+	remaining := make([]*runtime.PendingObjectReferenceCleanup, 0, len(pending))
+	var result error
+	for i := len(pending) - 1; i >= 0; i-- {
+		handle := pending[i]
+		if err := handle.Retry(); err != nil {
+			remaining = append(remaining, handle)
+			result = errors.Join(result, fmt.Errorf("retry Host array stage clone rollback cleanup: %w", err))
+		}
+	}
+	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
+		remaining[left], remaining[right] = remaining[right], remaining[left]
+	}
+	if len(remaining) > 0 {
+		t.mu.Lock()
+		t.pendingStageCloneCleanup = append(remaining, t.pendingStageCloneCleanup...)
+		t.mu.Unlock()
+	}
+	return result
 }
 
 func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error {
