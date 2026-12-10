@@ -3,6 +3,9 @@
 package govba
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -25,6 +28,11 @@ const (
 	transactionStoreFileAttributeReparse = 0x00000400
 	transactionStoreObjCaseInsensitive = 0x00000040
 	transactionStoreFileOpen           = 1
+	transactionStoreFileCreate         = 2
+	transactionStoreFileLinkInformation = 11
+	transactionStoreFileDispositionInformation = 13
+	transactionStoreFileAttributeNormal = 0x00000080
+	transactionStoreStatusObjectNameCollision = 0xC0000035
 	transactionStoreFileNonDirectory   = 0x00000040
 	transactionStoreFileSynchronous    = 0x00000020
 )
@@ -51,6 +59,7 @@ type transactionStoreIOStatusBlock struct {
 
 var transactionStoreNTDLL = syscall.NewLazyDLL("ntdll.dll")
 var transactionStoreNtCreateFile = transactionStoreNTDLL.NewProc("NtCreateFile")
+var transactionStoreNtSetInformationFile = transactionStoreNTDLL.NewProc("NtSetInformationFile")
 
 func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.FileInfo) (*os.File, error) {
 	name, err := syscall.UTF16PtrFromString(root)
@@ -130,23 +139,93 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 	return dir.ReadDir(-1)
 }
 
-// Windows publication and directory flushing remain on the conservative
-// compatibility path until native handle-relative link publication and a
-// supported directory-flush contract are implemented.
+// createHostArgumentTransactionStoreEntryAt creates an exclusive child file
+// relative to the already verified directory handle.
+func createHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.File, error) {
+	wide, err := syscall.UTF16FromString(name)
+	if err != nil { return nil, err }
+	byteLength := (len(wide)-1)*2
+	u := transactionStoreUnicodeString{Length:uint16(byteLength), MaximumLength:uint16(byteLength), Buffer:&wide[0]}
+	oa := transactionStoreObjectAttributes{Length:uint32(unsafe.Sizeof(transactionStoreObjectAttributes{})), RootDirectory:dir.Fd(), ObjectName:&u, Attributes:transactionStoreObjCaseInsensitive}
+	var handle syscall.Handle
+	var iosb transactionStoreIOStatusBlock
+	status, _, _ := transactionStoreNtCreateFile.Call(
+		uintptr(unsafe.Pointer(&handle)),
+		0x00120116, // GENERIC_WRITE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
+		uintptr(unsafe.Pointer(&oa)), uintptr(unsafe.Pointer(&iosb)), 0,
+		transactionStoreFileAttributeNormal,
+		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
+		transactionStoreFileCreate,
+		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
+		0, 0,
+	)
+	if status != 0 {
+		if uint32(status) == transactionStoreStatusObjectNameCollision { return nil, os.ErrExist }
+		return nil, fmt.Errorf("govba: NtCreateFile relative create %q failed with NTSTATUS 0x%08x", name, uint32(status))
+	}
+	return os.NewFile(uintptr(handle), name), nil
+}
+
+// linkHostArgumentTransactionStoreEntryAt creates a hard link with the target
+// resolved relative to the pinned directory handle. ReplaceIfExists is false.
+func linkHostArgumentTransactionStoreEntryAt(file, dir *os.File, target string) error {
+	wide, err := syscall.UTF16FromString(target)
+	if err != nil { return err }
+	nameBytes := (len(wide)-1)*2
+	ptrSize := int(unsafe.Sizeof(uintptr(0)))
+	rootOffset := (1 + ptrSize - 1) &^ (ptrSize - 1)
+	lengthOffset := rootOffset + ptrSize
+	nameOffset := lengthOffset + 4
+	buffer := make([]byte, nameOffset+nameBytes)
+	buffer[0] = 0 // ReplaceIfExists = FALSE
+	if ptrSize == 8 { *(*uint64)(unsafe.Pointer(&buffer[rootOffset])) = uint64(dir.Fd()) } else { *(*uint32)(unsafe.Pointer(&buffer[rootOffset])) = uint32(dir.Fd()) }
+	*(*uint32)(unsafe.Pointer(&buffer[lengthOffset])) = uint32(nameBytes)
+	for i := 0; i < len(wide)-1; i++ { buffer[nameOffset+i*2] = byte(wide[i]); buffer[nameOffset+i*2+1] = byte(wide[i] >> 8) }
+	var iosb transactionStoreIOStatusBlock
+	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)), transactionStoreFileLinkInformation)
+	if status == 0 { return nil }
+	if uint32(status) == transactionStoreStatusObjectNameCollision { return os.ErrExist }
+	return fmt.Errorf("govba: NtSetInformationFile link %q failed with NTSTATUS 0x%08x", target, uint32(status))
+}
+
+func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
+	var iosb transactionStoreIOStatusBlock
+	var disposition byte = 1
+	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&disposition)), 1, transactionStoreFileDispositionInformation)
+	if status != 0 { return fmt.Errorf("govba: NtSetInformationFile delete failed with NTSTATUS 0x%08x", uint32(status)) }
+	return nil
+}
+
+// Publication creates, flushes, links, and deletes the staging entry using
+// handles rooted at the already-open directory. The destination is never
+// replaced; a collision is reported as os.ErrExist.
 func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
 	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil { return err }
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return err }
-	_ = dir.Close()
-	temp, err := os.CreateTemp(root, ".govba-txn-*.tmp")
-	if err != nil { return err }
-	tempName := temp.Name()
-	defer os.Remove(tempName)
-	if err := temp.Chmod(0600); err != nil { _ = temp.Close(); return err }
-	if n, err := temp.Write(data); err != nil { _ = temp.Close(); return err } else if n != len(data) { _ = temp.Close(); return io.ErrShortWrite }
-	if err := temp.Sync(); err != nil { _ = temp.Close(); return err }
-	if err := temp.Close(); err != nil { return err }
-	return os.Link(tempName, filepath.Join(root, targetName))
+	defer dir.Close()
+
+	var tempName string
+	var temp *os.File
+	for attempt := 0; attempt < 16; attempt++ {
+		var token [16]byte
+		if _, err := rand.Read(token[:]); err != nil { return fmt.Errorf("govba: generate Windows transaction temp name: %w", err) }
+		tempName = ".govba-txn-" + hex.EncodeToString(token[:]) + ".tmp"
+		temp, err = createHostArgumentTransactionStoreEntryAt(dir, tempName)
+		if errors.Is(err, os.ErrExist) { continue }
+		if err != nil { return err }
+		break
+	}
+	if temp == nil { return fmt.Errorf("govba: unable to allocate unique Windows transaction temp entry") }
+	defer func() { if temp != nil { _ = unlinkHostArgumentTransactionStoreEntryAt(temp); _ = temp.Close() } }()
+
+	if n, err := temp.Write(data); err != nil { return fmt.Errorf("govba: write Windows transaction temp: %w", err) } else if n != len(data) { return io.ErrShortWrite }
+	if err := temp.Sync(); err != nil { return fmt.Errorf("govba: sync Windows transaction temp: %w", err) }
+	if err := linkHostArgumentTransactionStoreEntryAt(temp, dir, targetName); err != nil { return err }
+	if err := unlinkHostArgumentTransactionStoreEntryAt(temp); err != nil { return fmt.Errorf("govba: remove Windows published transaction temp: %w", err) }
+	if err := temp.Close(); err != nil { temp = nil; return err }
+	temp = nil
+	return nil
 }
 
 func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
