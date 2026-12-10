@@ -21351,3 +21351,9 @@ Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and
 - Added recovery cleanup that enumerates through the verified directory handle, opens each candidate relative to that handle with DELETE access and OPEN_REPARSE_POINT semantics, rejects directories/reparse points, and unlinks by handle. A missing candidate is treated as an idempotent concurrent-recovery outcome.
 - Added Windows-only tests proving a stale staging file is removed while an immutable committed record and a non-protocol lookalike file are preserved.
 - Validation remains pending: this is Windows-only code and has not been executed or cross-compiled in this environment. CI has not supplied actionable logs.
+
+
+## Orphan recovery accounting correction — 2026-12-11
+
+- Corrected the recovery loop to keep the unlink result in scope and increment the reclaimed-entry count only when the unlink operation itself succeeds. Close failures remain separately aggregated.
+- This follow-up corrects the initial recovery implementation before validation; no test pass is claimed.
