@@ -160,3 +160,51 @@ func TestOwnerTokenPendingCleanupRegistryConcurrentObservationDuringRetry(t *tes
 		t.Fatalf("final Release calls = %d, want exactly 2", got)
 	}
 }
+
+func TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup(t *testing.T) {
+	lease := &ownerRegistryRetryLease{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryRetrySource{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want pending cleanup", cloneErr)
+	}
+
+	owner := NewObjectReferenceOwnerToken()
+	owner.registerPendingCleanup(pending)
+	owner.CloseAdmission()
+	if _, active := owner.Status(); !owner.closed || active != 0 {
+		t.Fatalf("owner status before retry = closed:%v active:%d, want true/0", owner.closed, active)
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- owner.RetryPendingCleanups() }()
+	<-lease.entered
+
+	secondErr := owner.RetryPendingCleanups()
+	if !errors.Is(secondErr, ErrObjectReferenceReleaseInProgress) {
+		t.Fatalf("concurrent RetryPendingCleanups error = %v, want ErrObjectReferenceReleaseInProgress", secondErr)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("Release calls while first retry is blocked = %d, want exactly 2", got)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("registry during concurrent retry = (%d,%d), want (1,1)", handles, refs)
+	}
+
+	close(lease.resume)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first RetryPendingCleanups: %v", err)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("registry after retry = (%d,%d), want (0,0)", handles, refs)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("final Release calls = %d, want exactly 2", got)
+	}
+}
