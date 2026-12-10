@@ -1924,3 +1924,66 @@ func TestPublicHostTransactionCleanupLedgerValidatesDependencyEdgeOwnership(t *t
 	}
 }
 
+func TestPublicHostTransactionCleanupLedgerRejectsQueueTokenDrift(t *testing.T) {
+	mutations := []struct {
+		name string
+		mutate func(*publicHostArgumentTransactionAdapter, *interpreter.CleanupDependencyRegistry, *interpreter.CleanupDependencyToken, *interpreter.CleanupDependencyToken) error
+	}{
+		{
+			name: "duplicate token across queues",
+			mutate: func(adapter *publicHostArgumentTransactionAdapter, _ *interpreter.CleanupDependencyRegistry, stage, _ *interpreter.CleanupDependencyToken) error {
+				adapter.pendingDependentStageCleanup = []runtime.Variant{{}}
+				adapter.pendingDependentStageCleanupTokens = []*interpreter.CleanupDependencyToken{stage}
+				return nil
+			},
+			},
+		{
+			name: "unrepresented registry obligation",
+			mutate: func(_ *publicHostArgumentTransactionAdapter, registry *interpreter.CleanupDependencyRegistry, _, _ *interpreter.CleanupDependencyToken) error {
+				_, err := registry.Register(hostCleanupOwnerStage)
+				return err
+			},
+		},
+		{
+			name: "token assigned to wrong queue",
+			mutate: func(adapter *publicHostArgumentTransactionAdapter, _ *interpreter.CleanupDependencyRegistry, stage, _ *interpreter.CleanupDependencyToken) error {
+				adapter.pendingCloneCleanupTokens = []*interpreter.CleanupDependencyToken{stage}
+				return nil
+			},
+		},
+		{
+			name: "payload without token",
+			mutate: func(adapter *publicHostArgumentTransactionAdapter, _ *interpreter.CleanupDependencyRegistry, _, _ *interpreter.CleanupDependencyToken) error {
+				adapter.pendingStageCleanupTokens = nil
+				return nil
+			},
+			},
+	}
+
+	for _, test := range mutations {
+		t.Run(test.name, func(t *testing.T) {
+			registry := interpreter.NewCleanupDependencyRegistry()
+			stageToken, err := registry.Register(hostCleanupOwnerStage)
+			if err != nil { t.Fatalf("register Stage token: %v", err) }
+			cloneToken, err := registry.Register(hostCleanupOwnerClone)
+			if err != nil { t.Fatalf("register Clone token: %v", err) }
+			if err := registry.AddCleanupDependency(cloneToken, stageToken); err != nil {
+				t.Fatalf("add cleanup dependency: %v", err)
+			}
+			adapter := &publicHostArgumentTransactionAdapter{
+				pendingStageCleanup: []runtime.Variant{{}},
+				pendingCloneCleanup: []*runtime.PendingObjectReferenceCleanup{nil},
+				pendingStageCleanupTokens: []*interpreter.CleanupDependencyToken{stageToken},
+				pendingCloneCleanupTokens: []*interpreter.CleanupDependencyToken{cloneToken},
+				cleanupDependencies: registry,
+			}
+			if err := test.mutate(adapter, registry, stageToken, cloneToken); err != nil {
+				t.Fatalf("prepare invalid ledger: %v", err)
+			}
+			if err := adapter.validateCleanupQueueLedger(); !errors.Is(err, interpreter.ErrCleanupDependencyInvariant) {
+				t.Fatalf("ledger validation error = %v, want ErrCleanupDependencyInvariant", err)
+			}
+		})
+	}
+}
+
