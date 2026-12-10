@@ -20267,3 +20267,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - A synthetic Host object Release callback registers a second owned Variant cleanup obligation while the first batch is detached.
 - The test verifies the newly registered obligation is not drained prematurely or overwritten by the older batch, remains visible in queue/in-flight diagnostics, retains exactly one owner-token lease, and is released exactly once by the next retry.
 - Test commit: `543e9bda`. CI status pending.
+
+
+## 2026-12-10 — Mixed Host/native ownership in Variant arrays
+
+- Added `TestCloneOwnedObjectReferencesMixedHostAndNativeArrayRollback` to `internal/runtime/object_reference_transaction_mixed_host_native_test.go`.
+- The fixture places a native `ObjectReferenceOwner`, an ordinary Host object that also exposes `Close`, and a second occurrence of the native owner in one Variant array. The second native retain returns a partial lease and an error.
+- The regression asserts reverse-order rollback, retry of only the failed partial release, exactly-once release of the earlier lease, and zero calls to the ordinary Host object's `Close` both before and after retry.
+- Code commit: `772e96bb1e03304021917702c1fa6b0846655637`. Plan/documentation commit: `7c291b29b5ccf6232079fd0917a5efdc275b3fa3`.
+- GitHub Actions lookup for the code commit returned no push workflow runs. No local Go execution was performed; the test is implemented but unverified. Do not report a passing build.
+- Plan checklist after this batch: 2370/3762 (63.00%). This is registered task delivery ratio, not VBA compatibility.
+- Next: validate this test with an actionable Go 1.23 runner, then extend mixed ownership through the public Host `ReadArray`/`StageArray` bridge, including callback failure and cleanup retry.
