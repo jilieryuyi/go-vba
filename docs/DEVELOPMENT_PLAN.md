@@ -7978,3 +7978,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add a regression proving ReadArray obtains a second native lease and closing the returned snapshot releases only that lease; closing the Host source releases its own lease independently.
 - [ ] Obtain an actionable CI run with assigned Go and Windows runners; current pushes still fail before any job step executes.
 - [ ] Extend ownership checks to StageArray callback lifetime and callback-error cleanup, including retryable partial release.
+
+
+## 2026-12-10 — Rejected Host Stage candidate cleanup retry
+- [x] Add regression for alias-publication rejection while the candidate native Release fails.
+- [x] Verify the previous staged object and aliases remain unchanged after candidate rejection.
+- [x] Verify the failed candidate lease remains owned, while original snapshot leases are independently released.
+- [x] Verify EvaluationContext retries and releases the outstanding candidate lease exactly once.
+- [ ] Run focused interpreter tests, full Go 1.23 tests, race detector, vet, and Windows Automation on an assigned CI runner.
