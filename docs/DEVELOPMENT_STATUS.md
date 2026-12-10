@@ -21041,3 +21041,16 @@ The test adapter is an in-memory model of the atomic Host contract; it does not 
 - Follow-up CI check for the final test commit `81be616755cb0a02f3ceb4ee0ce3bd944d63cc42`: Actions Run `48563260350` completed Failure for both Go 1.23 and Windows Automation jobs; both returned `steps=null`, no job log URL, and log retrieval returned BlobNotFound. This is infrastructure/startup evidence only; no Go test output is available.
 
 - Checklist snapshot after this round: 2,401 completed / 3,813 total tasks = 62.97%. This is the current Markdown checklist completion rate only; it is not VBA compatibility, Office compatibility, or release readiness.
+
+
+# Recovery coordinator fencing consolidation
+
+Date: 2026-12-10
+
+- Refactored `RecoverPreparedBatch` and `RecordCommitDecision` to derive the token/epoch pair through `NewHostArgumentTransactionMutationFence`, eliminating duplicate lease-provider extraction logic.
+- Reused `hostArgumentTransactionFencedMutationAdapter` from the single-mutation fencing layer inside the manifest-backed coordinator. The coordinator and direct reconciler now share one adapter wrapper and one `FencingEpoch()` propagation path.
+- Extended the lease integration test to assert that a non-empty ownership token is forwarded to the Host adapter, retained as the adapter's accepted token, and paired with epoch 1.
+- Added a regression proving that a different owner token cannot publish under an already accepted epoch, even when the epoch number is equal.
+- Commits: `6c2e1d3`, `5054b2f`, `e82c0d6`, `8cadcac`, `4df31cc`.
+- Validation: no Actions run was returned for the inspected code commits at the time of this update. Compilation, Go tests, race detection, vet, and Windows Automation remain unverified.
+- Production boundary unchanged: the test adapter models token/epoch acceptance in memory. A real Host implementation must durably enforce token ownership, epoch high-water, compare-and-apply, and idempotency in one resource-owned atomic transaction.
