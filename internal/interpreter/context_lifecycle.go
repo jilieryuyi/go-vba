@@ -1534,6 +1534,7 @@ type CleanupDiagnostics struct {
 	CloneCleanupPendingReferences      int
 	CloneCleanupRetryingHandles         int
 	CloneCleanupCompletedHandles       int
+	CloneCleanupRetainedCompletedHandles int
 	CloneCleanupQueueUnretainedEntries []int
 	CloneCleanupQueueDuplicateEntries  []int
 	CloneCleanupNilRetainedHandles     int
