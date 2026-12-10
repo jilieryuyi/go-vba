@@ -20393,3 +20393,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Added `TestCleanupDependencyTransferFromRacesWithCompletionAtomically`: 64 synchronized races between token owner transfer and final completion. The test verifies the only valid linearizations, owner-ledger drainage, event ordering, and registry invariants. Test commit: `38ce007070000aa7c863f4430ae2e52ac4006d90`; devlog: `12e4c5354da2fad2648adf93cbe70bf043b187de`. Actions run `48469076410` reports both jobs failed but exposes no steps or logs; direct log retrieval returned `BlobNotFound`. No test pass is claimed; local Go/race validation remains outstanding.
+
+
+- Fixed stale Environment clone-cleanup handoff: `retainPendingCloneCleanup` now refuses to requeue a handle whose synchronized `PendingObjectReferenceCleanup.Status()` reports completion. In-flight handles remain eligible for transfer because their active retry can still fail. Added `TestEnvironmentDoesNotRequeueCompletedCloneCleanupFromStaleError`, which replays the original propagated error after successful Close and verifies the queue/set remain empty and Release is not repeated. Code: `dcf42fa`, `51bb731`; test: `88353fb`; devlog: `57e344e`. No CI run was returned for the test commit; local Go/race validation remains outstanding.
