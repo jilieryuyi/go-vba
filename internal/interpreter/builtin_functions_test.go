@@ -1146,3 +1146,24 @@ func TestVBABoundIntrinsicsRejectLongOverflow(t *testing.T) {
 		if !errors.Is(err, runtime.ErrOverflow) { t.Errorf("%s: error = %v, want ErrOverflow", tc.name, err) }
 	}
 }
+
+
+func TestVBATextSearchPreservesOriginalUnicodeByteOffsets(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true, Compare: semantic.CompareText})
+	cases := []struct { expression string; wantText string; wantNumber int64; text bool }{
+		{expression: `Replace("aKb", "k", "X", 1, -1, 1)`, wantText: "aXb", text: true},
+		{expression: `InStr(1, "aKb", "k", 1)`, wantNumber: 2},
+		{expression: `InStrRev("aKbK", "k", -1, 1)`, wantNumber: 4},
+	}
+	for _, tc := range cases {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil { t.Errorf("%s: %v", tc.expression, err); continue }
+		if tc.text {
+			got, err := value.Text()
+			if err != nil || got != tc.wantText { t.Errorf("%s = %q, want %q (err %v)", tc.expression, got, tc.wantText, err) }
+		} else {
+			got, err := value.Int64()
+			if err != nil || got != tc.wantNumber { t.Errorf("%s = %d, want %d (err %v)", tc.expression, got, tc.wantNumber, err) }
+		}
+	}
+}
