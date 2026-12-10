@@ -548,3 +548,99 @@ End Sub`
 		t.Fatalf("close Session: %v", err)
 	}
 }
+
+
+// Public Session multidimensional Preserve must retain every dimension's
+// lower bound and existing cells while extending only the final dimension.
+func TestExternalSessionByRefMultidimensionalReDimPreserveExtendsLastDimension(t *testing.T) {
+	bounds := []govba.ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 2, Upper: 2},
+	}
+	value, err := govba.ArrayWithBounds(bounds, govba.Long(0))
+	if err != nil {
+		t.Fatalf("create rank-two Host array: %v", err)
+	}
+	for _, item := range []struct {
+		indices []int64
+		value int32
+	}{
+		{[]int64{-1, 2}, 12},
+		{[]int64{0, 2}, 34},
+	} {
+		if err := value.SetArrayAt(item.indices, govba.Long(item.value)); err != nil {
+			t.Fatalf("initialize element %v: %v", item.indices, err)
+		}
+	}
+	reference := &publicSessionVersionedArrayReference{
+		value: value,
+		metadata: govba.HostArrayArgumentMetadata{
+			ElementDefault: govba.Long(0),
+			Bounds: bounds,
+		},
+		version: "v1",
+	}
+	session := govba.NewSession()
+	source := `Public Sub GrowMatrix(ByRef values() As Long)
+    ReDim Preserve values(-1 To 0, 2 To 3)
+    values(-1, 3) = 56
+    values(0, 3) = 78
+End Sub`
+	if err := session.RegisterModule("PublicMatrixPreserve", source); err != nil {
+		t.Fatalf("register matrix Preserve procedure: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"PublicMatrixPreserve", "GrowMatrix",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("invoke public multidimensional Preserve: %v", err)
+	}
+	if reference.reads != 1 || reference.writes != 1 || reference.version != "v2" {
+		t.Fatalf("Host snapshot/commit/version = %d/%d/%q, want 1/1/v2", reference.reads, reference.writes, reference.version)
+	}
+	wantBounds := []govba.ArrayBound{
+		{Lower: -1, Upper: 0},
+		{Lower: 2, Upper: 3},
+	}
+	gotBounds, err := reference.value.ArrayBounds()
+	if err != nil {
+		t.Fatalf("read matrix bounds: %v", err)
+	}
+	if len(gotBounds) != len(wantBounds) {
+		t.Fatalf("matrix rank = %d, want %d", len(gotBounds), len(wantBounds))
+	}
+	for dimension := range wantBounds {
+		if gotBounds[dimension] != wantBounds[dimension] {
+			t.Fatalf("dimension %d bounds = %#v, want %#v", dimension, gotBounds[dimension], wantBounds[dimension])
+		}
+	}
+	if len(reference.metadata.Bounds) != len(wantBounds) {
+		t.Fatalf("metadata rank = %d, want %d", len(reference.metadata.Bounds), len(wantBounds))
+	}
+	for dimension := range wantBounds {
+		if reference.metadata.Bounds[dimension] != wantBounds[dimension] {
+			t.Fatalf("metadata dimension %d = %#v, want %#v", dimension, reference.metadata.Bounds[dimension], wantBounds[dimension])
+		}
+	}
+	for _, item := range []struct {
+		indices []int64
+		want int64
+	}{
+		{[]int64{-1, 2}, 12},
+		{[]int64{0, 2}, 34},
+		{[]int64{-1, 3}, 56},
+		{[]int64{0, 3}, 78},
+	} {
+		got, err := reference.value.ArrayAt(item.indices)
+		if err != nil {
+			t.Fatalf("read matrix element %v: %v", item.indices, err)
+		}
+		if number, err := got.Int64(); err != nil || number != item.want {
+			t.Fatalf("matrix element %v = %d, err=%v; want %d", item.indices, number, err, item.want)
+		}
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
