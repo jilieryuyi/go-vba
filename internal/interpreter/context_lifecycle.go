@@ -1530,10 +1530,10 @@ type CleanupDiagnostics struct {
 	// Clone cleanup status is aggregated from the retained-handle set rather
 	// than the live queue, because Close temporarily detaches a batch while
 	// invoking Host Release callbacks.
-	CloneCleanupHandles               int
-	CloneCleanupPendingReferences     int
-	CloneCleanupRetryingHandles       int
-	CloneCleanupCompletedHandles      int
+	CloneCleanupHandles                int
+	CloneCleanupPendingReferences      int
+	CloneCleanupRetryingHandles         int
+	CloneCleanupCompletedHandles       int
 	CloneCleanupQueueUnretainedEntries []int
 	CloneCleanupQueueDuplicateEntries  []int
 	CloneCleanupNilRetainedHandles     int
