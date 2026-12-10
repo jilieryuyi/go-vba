@@ -1101,6 +1101,12 @@ func (c *EvaluationContext) Close() error {
 	pendingCloneCleanup := c.pendingCloneCleanup
 	c.pendingCloneCleanup = nil
 	remainingClones, cleanupErr := drainContextCleanupBatch(pendingCloneCleanup, func(entry trackedCloneCleanup) error {
+		// The retry handle may have been completed by a secondary rollback owner
+		// while this queue entry was still retained. Discard both stale records.
+		if entry.token != nil && entry.token.IsCompleted() {
+			delete(c.cloneCleanupRetained, entry.cleanup)
+			return nil
+		}
 		if err := requireCleanupTokenReady(entry.token, "Clone rollback"); err != nil {
 			return err
 		}
@@ -1134,6 +1140,9 @@ func (c *EvaluationContext) Close() error {
 	pendingVariants := c.pendingVariantCleanup
 	c.pendingVariantCleanup = nil
 	remainingVariants, cleanupErr := drainContextCleanupBatch(pendingVariants, func(entry trackedVariantCleanup) error {
+		// A nested owner may already have released this Variant graph and
+		// completed its obligation. Do not release the same graph twice.
+		if entry.token != nil && entry.token.IsCompleted() { return nil }
 		if err := requireCleanupTokenReady(entry.token, "Variant"); err != nil {
 			return err
 		}
@@ -1180,6 +1189,9 @@ func (c *EvaluationContext) Close() error {
 	pendingLValues := c.pendingLValueCleanup
 	c.pendingLValueCleanup = nil
 	remainingLValues, cleanupErr := drainContextCleanupBatch(pendingLValues, func(entry trackedVariantCleanup) error {
+		// Persistent snapshots can be discharged by a proxy/borrower owner
+		// before the context reaches this fallback queue.
+		if entry.token != nil && entry.token.IsCompleted() { return nil }
 		if err := requireCleanupTokenReady(entry.token, "persistent l-value"); err != nil {
 			return err
 		}
