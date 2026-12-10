@@ -6073,3 +6073,6 @@ Date: 2026-12-10
 - This covers deterministic journal-level publication/sync ambiguity, not power-loss or filesystem crash durability.
 - No test/race/CI success is claimed without runner evidence.
 - Next: strengthen the Host test fixture's transaction rollback behavior on persistence errors and add crash-point recovery around temp write, file sync, rename, and directory sync.
+
+
+- CI follow-up for receipt directory-sync regression: push run `48569126666` initially failed both Go 1.23 and Windows native Automation jobs. Job log download returned `BlobNotFound`, so root cause is unknown. Failed-job rerun was requested successfully and the run was queued at the last check. No pass is claimed. Devlog: `docs/DEVLOG_2026-12-10_RECEIPT_DIRECTORY_SYNC_REOPEN.md`.
