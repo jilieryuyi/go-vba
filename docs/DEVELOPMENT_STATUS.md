@@ -20365,3 +20365,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commits: `1843442f17ad62e587c71cf44cfa416e98e16028`, `fde16ff4152ce5aa8d12e26a6fa940f73bcb6155`, `c4bccc0bbf6e0f76e6941a00428e2b569c7a9d70`.
 - Workflow `48459609458`: Go 1.23 and Windows Automation jobs failed before exposing any steps/logs (`steps: null`, `logs_url: null`). Tests remain unverified; no local execution is claimed.
 - Next: cover ReadArray element/default Release failures and retry; then cover StageArray failure/partial callback ownership and nested UDT/object-array snapshots.
+
+
+- Added `TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnContextClose`: injects three consecutive native Release failures while tearing down the original/current Stage copies and metadata-default snapshot; verifies the invocation retains the remaining cleanup obligation and `EvaluationContext.Close` retries it to zero outstanding leases. Commit: `7c026107e4ecd7c8e81b9787ac47ca32b8feb066`.
