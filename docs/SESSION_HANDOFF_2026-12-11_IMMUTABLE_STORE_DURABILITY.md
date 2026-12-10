@@ -113,3 +113,14 @@ Date: 2026-12-11
 - Recovery must reconcile the snapshot/WAL overlap into exactly one sequence-1 entry. This tests the critical publication-before-truncation crash boundary using a real process exit.
 - Commit: `21737aa1ddee4156820d7e77638bac8ecbe54767`.
 - Validation: no local Go test or race run performed. CI status is checked separately; no pass is claimed.
+
+
+## Subprocess crash after WAL truncate, before file sync
+
+- Added `TestHostArgumentTransactionRegistryWALProcessCrashAfterTruncateBeforeSync`.
+- The child process appends sequence 1, publishes the real synced snapshot, then injects a truncate operation that actually truncates the WAL and immediately exits with code 75. The subsequent WAL file Sync in Checkpoint is never reached.
+- The parent verifies the stale writer lease, performs evidence-backed stale-lease cleanup, and reopens the store. Recovery must obtain the acknowledged entry from the already-published snapshot despite the empty WAL.
+- The test then runs Checkpoint again, closes, reopens a second time, and verifies that the single record remains stable. This adds an explicit idempotence check after recovery.
+- This is a process-crash boundary test, not a simulated power-loss test: process termination does not discard the operating system page cache.
+- Commit: `c7b49e22c2901966ab372838de8a81558842c775`.
+- Validation: no local Go test or race run performed. CI status is checked separately; no pass is claimed.
