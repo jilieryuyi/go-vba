@@ -25,3 +25,5 @@ This remains a VBA runtime ownership/lifecycle concern. It does not add Office d
 A second regression, `TestForeignOwnerContextCloseReleasesOnlyItsOwnClassReferences`, now closes the actual receiving EvaluationContexts rather than directly closing their Environments. Two receiving Contexts store the same Class instance. Closing the first releases exactly its own lease; the declaring Context remains blocked at 1/1 and the instance stays alive. Closing the second releases the final lease, after which retrying the declaring Context Close disposes the instance.
 
 This verifies the public Context teardown path and its ordering with the foreign-owner registry, not only the lower-level Environment.Close path.
+
+The receiving-Context regression also exercises the opposite teardown ordering: the declaring Context first calls Close while both foreign owners remain (2/2), then a receiver closes (1/1), and the declaring Context retries while the second receiver is still alive. Only after the second receiver closes (0/0) may the declaring Context finish disposal. This covers the retry barrier across multiple Close passes in the public lifecycle API.
