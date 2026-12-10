@@ -311,6 +311,7 @@ type classHostTransactionCoordinator struct {
 	stageErr      error
 	rollbackErr   error
 	closeErrors   []error
+	stagedClass   *classInstance
 }
 
 func (c *classHostTransactionCoordinator) Identity() string {
@@ -336,6 +337,11 @@ func (tx *classHostTransaction) Read(_ context.Context, _ runtime.HostArgumentTr
 }
 
 func (tx *classHostTransaction) Stage(_ context.Context, _ runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	if object, objectErr := value.Object(); objectErr == nil {
+		if instance, ok := object.(*classInstance); ok {
+			tx.coordinator.stagedClass = instance
+		}
+	}
 	next, err := runtime.CloneOwnedObjectReferencesFor(value, tx.owner)
 	if err != nil {
 		return err
@@ -583,5 +589,115 @@ func TestInvokePublicProcedureWithHostTransactionRollsBackClassReplacement(t *te
 	}
 	if !instance.disposed {
 		t.Fatal("original Host Class was not disposed after storage release")
+	}
+}
+
+
+// A failed Stage may have partially retained an object before returning an
+// error. If Rollback and the first Close both fail, the transaction cleanup
+// callback must keep that lease alive until EvaluationContext.Close retries it.
+func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
+	stageFailure := errors.New("adapter Stage failed after retaining candidate")
+	rollbackFailure := errors.New("adapter Rollback could not discard staged Class")
+	closeFailure := errors.New("adapter Close could not release transaction")
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"RetryClassBefore", "RetryClassAfter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	module := &ast.Module{
+		Name: "HostClassTransactionCleanupRetry",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Replace",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set item = New RetryClassAfter"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register cleanup retry module: %v", err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("New RetryClassBefore"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	initialObject, err := initial.Object()
+	if err != nil {
+		t.Fatalf("read initial Class: %v", err)
+	}
+	initialInstance, ok := initialObject.(*classInstance)
+	if !ok {
+		t.Fatalf("initial object type = %T, want *classInstance", initialObject)
+	}
+	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:D4")
+	if err != nil {
+		t.Fatalf("initialize Host storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release initial caller reference: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{
+		storage: storage,
+		stageErr: stageFailure,
+		rollbackErr: rollbackFailure,
+		closeErrors: []error{closeFailure, nil},
+	}
+	reference := &classHostTransactionalReference{
+		storage: storage,
+		coordinator: coordinator,
+		location: runtime.HostArgumentTransactionLocation{Identity: "sheet1:D4", Handle: "opaque:D4"},
+	}
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(
+		"HostClassTransactionCleanupRetry",
+		"Replace",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	for _, cause := range []error{stageFailure, rollbackFailure, closeFailure} {
+		if !errors.Is(invokeErr, cause) {
+			t.Fatalf("invocation error %v does not preserve cause %v", invokeErr, cause)
+		}
+	}
+	stagedInstance := coordinator.stagedClass
+	if stagedInstance == nil {
+		t.Fatal("transaction did not capture the staged real Class instance")
+	}
+	if stagedInstance.className() != "RetryClassAfter" {
+		t.Fatalf("staged Class = %q, want RetryClassAfter", stagedInstance.className())
+	}
+	if stagedInstance.disposed {
+		t.Fatal("staged Class was disposed despite failed Rollback and Close")
+	}
+	// CloseAdmission has been called, but the staged object lease remains
+	// outstanding until the retained cleanup callback succeeds.
+	if stagedInstance.disposed {
+		t.Fatal("staged Class disposed before the retained cleanup retry")
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/0/1/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release original Host storage: %v", err)
+	}
+	if !initialInstance.disposed {
+		t.Fatal("original Host Class was not released after persistent storage closed")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context.Close retrying failed transaction cleanup: %v", err)
+	}
+	if coordinator.closeCalls != 2 {
+		t.Fatalf("transaction Close calls after Context retry = %d, want 2", coordinator.closeCalls)
+	}
+	if stagedInstance.disposed {
+		t.Fatal("staged Class remained alive after successful transaction Close retry")
+	}
+	if !ctx.closed {
+		t.Fatal("EvaluationContext did not finish closing after transaction cleanup retry")
 	}
 }
