@@ -475,6 +475,34 @@ type publicHostArgumentTransactionAdapter struct {
 	// pendingStageCleanup keeps callback snapshots whose native Release failed.
 	// Close retries these leases without losing successful sibling releases.
 	pendingStageCleanup []runtime.Variant
+
+	// Lifecycle state is guarded by mu. Once Close is requested, no new
+	// transaction operation may enter, even when cleanup or the underlying
+	// Host Close callback needs a retry.
+	lifecycleCond *sync.Cond
+	activeOperations int
+	closeRequested bool
+	closeInProgress bool
+	closed bool
+}
+
+func (t *publicHostArgumentTransactionAdapter) beginOperation(name string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.closeRequested || t.closeInProgress || t.closed {
+		return fmt.Errorf("%w: transaction adapter cannot %s after Close has been requested", ErrInvalidHostArgumentTransaction, name)
+	}
+	t.activeOperations++
+	return nil
+}
+
+func (t *publicHostArgumentTransactionAdapter) endOperation() {
+	t.mu.Lock()
+	t.activeOperations--
+	if t.activeOperations == 0 && t.lifecycleCond != nil {
+		t.lifecycleCond.Broadcast()
+	}
+	t.mu.Unlock()
 }
 
 func (t *publicHostArgumentTransactionAdapter) claimStageShape(identity string, array bool) error {
@@ -494,6 +522,10 @@ func (t *publicHostArgumentTransactionAdapter) claimStageShape(identity string, 
 }
 
 func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
+	if err := t.beginOperation("Read"); err != nil {
+		return runtime.Variant{}, err
+	}
+	defer t.endOperation()
 	value, err := callPublicHostTransactionResult("Read", func() (Value, error) {
 		return t.transaction.Read(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
 	}, Value{})
@@ -504,6 +536,10 @@ func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, locatio
 }
 
 func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
+	if err := t.beginOperation("Stage"); err != nil {
+		return err
+	}
+	defer t.endOperation()
 	if err := t.claimStageShape(location.Identity, false); err != nil {
 		return err
 	}
@@ -513,6 +549,10 @@ func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, locati
 }
 
 func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
+	if err := t.beginOperation("ReadArray"); err != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err
+	}
+	defer t.endOperation()
 	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
 	if !ok { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
 	var value Value
@@ -542,6 +582,10 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 }
 
 func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
+	if err := t.beginOperation("StageArray"); err != nil {
+		return err
+	}
+	defer t.endOperation()
 	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
 	if !ok { return fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
 	converted := metadata.Clone()
@@ -640,23 +684,65 @@ func callPublicHostTransactionCallback(name string, callback func() error) error
 }
 
 func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error {
+	if err := t.beginOperation("Commit"); err != nil {
+		return err
+	}
+	defer t.endOperation()
 	return callPublicHostTransactionCallback("Commit", func() error {
 		return t.transaction.Commit(ctx)
 	})
 }
 
 func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) error {
+	if err := t.beginOperation("Rollback"); err != nil {
+		return err
+	}
+	defer t.endOperation()
 	return callPublicHostTransactionCallback("Rollback", func() error {
 		return t.transaction.Rollback(ctx)
 	})
 }
 
 func (t *publicHostArgumentTransactionAdapter) Close() error {
-	cleanupErr := t.retryPendingStageCleanup()
+	t.mu.Lock()
+	if t.closed {
+		t.mu.Unlock()
+		return nil
+	}
+	if t.closeInProgress {
+		t.mu.Unlock()
+		return fmt.Errorf("%w: transaction adapter Close is already in progress", ErrInvalidHostArgumentTransaction)
+	}
+	t.closeRequested = true
+	t.closeInProgress = true
+	if t.lifecycleCond == nil {
+		t.lifecycleCond = sync.NewCond(&t.mu)
+	}
+	for t.activeOperations > 0 {
+		t.lifecycleCond.Wait()
+	}
+	t.mu.Unlock()
+
+	// Do not close the underlying Host transaction while callback-snapshot
+	// leases remain unreleased. The adapter remains terminal to new operations,
+	// and a later Close call retries the pending cleanup.
+	if cleanupErr := t.retryPendingStageCleanup(); cleanupErr != nil {
+		t.mu.Lock()
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return cleanupErr
+	}
 	closeErr := callPublicHostTransactionCallback("Close", func() error {
 		return t.transaction.Close()
 	})
-	return errors.Join(cleanupErr, closeErr)
+
+	t.mu.Lock()
+	t.closeInProgress = false
+	if closeErr == nil {
+		t.closed = true
+	}
+	t.mu.Unlock()
+	return closeErr
 }
 
 func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value runtime.Variant) {
