@@ -99,7 +99,7 @@ func (owner *ObjectReferenceOwnerToken) ensureAcquisitionsDoneLocked() {
 
 func (owner *ObjectReferenceOwnerToken) closeAcquisitionsIfDrainedLocked() {
 	owner.ensureAcquisitionsDoneLocked()
-	if owner.closed && owner.acquiring == 0 && !owner.acquisitionsDoneClosed {
+	if owner.closed && owner.acquiring == 0 && owner.cloning == 0 && !owner.acquisitionsDoneClosed {
 		close(owner.acquisitionsDone)
 		owner.acquisitionsDoneClosed = true
 	}
@@ -136,7 +136,7 @@ func (owner *ObjectReferenceOwnerToken) ensureDoneLocked() {
 
 func (owner *ObjectReferenceOwnerToken) closeDoneIfDrainedLocked() {
 	owner.ensureDoneLocked()
-	if owner.closed && owner.active == 0 && owner.acquiring == 0 && !owner.doneClosed {
+	if owner.closed && owner.active == 0 && owner.acquiring == 0 && owner.cloning == 0 && !owner.doneClosed {
 		close(owner.done)
 		owner.doneClosed = true
 	}
@@ -229,7 +229,7 @@ func (owner *ObjectReferenceOwnerToken) RetryPendingCleanups() error {
 		return nil
 	}
 	owner.mu.Lock()
-	if !owner.closed || owner.acquiring != 0 {
+	if !owner.closed || owner.acquiring != 0 || owner.cloning != 0 {
 		owner.mu.Unlock()
 		return ErrObjectReferenceAcquisitionsInProgress
 	}
@@ -269,6 +269,36 @@ type ownerTokenLease struct {
 	lease   ObjectReferenceLease
 	closed  bool
 	closing bool
+}
+
+// beginClone reserves the complete owner-aware clone transaction, not just
+// individual Host Retain callbacks. This closes the gap where the last Retain
+// has returned but a later tree-copy/rollback step has not yet registered its
+// pending cleanup handle.
+func (owner *ObjectReferenceOwnerToken) beginClone() error {
+	if owner == nil {
+		return ErrObjectReferenceOwnerClosed
+	}
+	owner.mu.Lock()
+	defer owner.mu.Unlock()
+	if owner.closed {
+		return ErrObjectReferenceOwnerClosed
+	}
+	owner.cloning++
+	return nil
+}
+
+func (owner *ObjectReferenceOwnerToken) endClone() {
+	if owner == nil {
+		return
+	}
+	owner.mu.Lock()
+	if owner.cloning > 0 {
+		owner.cloning--
+	}
+	owner.closeAcquisitionsIfDrainedLocked()
+	owner.closeDoneIfDrainedLocked()
+	owner.mu.Unlock()
 }
 
 // beginRetain reserves an in-flight acquisition before invoking Host code.
