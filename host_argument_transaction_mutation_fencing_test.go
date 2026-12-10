@@ -109,6 +109,16 @@ func TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary(t *testing.T) {
 		store:receipts, highWater:leases, leaseValidator:leases,
 		token:fence1.OwnershipToken, epoch:fence1.FencingEpoch,
 	}
+	initial := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Sequence: mutation.Sequence,
+		RecoveryFencingEpoch: fence1.FencingEpoch,
+		State: HostArgumentTransactionMutationReceiptApplying,
+		ObservedState: cloneHostArgumentTransactionStateCondition(mutation.ExpectedBefore),
+	}
+	if err := guard1.Save(ctx, request, initial); err != nil { t.Fatalf("save initial Applying receipt: %v", err) }
 
 	oldResult := make(chan error, 1)
 	go func() {
