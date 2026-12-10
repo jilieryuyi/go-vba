@@ -163,14 +163,25 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	data, err := os.ReadFile(path)
 	if err != nil { return err }
 	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
-	if err := json.Unmarshal(data, &record); err == nil {
-		if (record.Version != 1 && record.Version != 2) || record.Domain != request.DomainIdentity ||
-			record.OperationID != string(request.OperationID) || record.Fingerprint != request.Fingerprint || record.Token == "" || (record.Version == 2 && record.Epoch == 0) {
-			return fmt.Errorf("govba: recovery lease marker identity mismatch; refusing stale cleanup")
-		}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&record); err != nil {
+		return fmt.Errorf("govba: invalid recovery lease marker; refusing stale cleanup: %w", err)
 	}
-	// A truncated marker can result from process death during initial write.
-	// Explicit external verification remains the authority for its removal.
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("govba: recovery lease marker contains trailing JSON; refusing stale cleanup")
+		}
+		return fmt.Errorf("govba: recovery lease marker has invalid trailing data; refusing stale cleanup: %w", err)
+	}
+	if (record.Version != 1 && record.Version != 2) || record.Domain != request.DomainIdentity ||
+		record.OperationID != string(request.OperationID) || record.Fingerprint != request.Fingerprint ||
+		record.Token == "" || (record.Version == 2 && record.Epoch == 0) {
+		return fmt.Errorf("govba: recovery lease marker identity mismatch; refusing stale cleanup")
+	}
+	// Explicit external verification remains the authority for removal, but
+	// it never overrides structural or operation-identity validation.
 	if err := os.Remove(path); err != nil { return fmt.Errorf("govba: remove verified stale recovery lease: %w", err) }
 	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil { return fmt.Errorf("govba: persist stale recovery lease removal: %w", err) }
 	return nil
