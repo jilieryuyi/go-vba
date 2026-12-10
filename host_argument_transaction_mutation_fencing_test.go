@@ -92,9 +92,8 @@ func TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary(t *testing.T) {
 
 	owner1, err := leases.Acquire(ctx, request)
 	if err != nil { t.Fatal(err) }
-	p1 := owner1.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
-	e1 := owner1.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
-	fence1 := HostArgumentTransactionMutationFence{OwnershipToken:p1.OwnershipToken(), FencingEpoch:e1.FencingEpoch()}
+	fence1, err := NewHostArgumentTransactionMutationFence(owner1)
+	if err != nil { t.Fatal(err) }
 	if fence1.FencingEpoch != 1 { t.Fatalf("epoch1=%d; want 1", fence1.FencingEpoch) }
 
 	mutation := newBatchMutation(1, "before", "after")
@@ -140,9 +139,8 @@ func TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary(t *testing.T) {
 	owner2, err := leases.Acquire(ctx, request)
 	if err != nil { t.Fatal(err) }
 	defer func(){ if err:=owner2.Release(); err!=nil { t.Errorf("release owner2: %v",err) } }()
-	p2 := owner2.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
-	e2 := owner2.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
-	fence2 := HostArgumentTransactionMutationFence{OwnershipToken:p2.OwnershipToken(), FencingEpoch:e2.FencingEpoch()}
+	fence2, err := NewHostArgumentTransactionMutationFence(owner2)
+	if err != nil { t.Fatal(err) }
 	if fence2.FencingEpoch != 2 { t.Fatalf("epoch2=%d; want 2", fence2.FencingEpoch) }
 
 	external, err := NewHostArgumentTransactionStateCondition(true, []byte("external-change"))
@@ -203,9 +201,9 @@ func TestFencedMutationAppliesOnceForCurrentHostOwner(t *testing.T) {
 	owner, err := leases.Acquire(ctx, request)
 	if err != nil { t.Fatal(err) }
 	defer func(){ if err:=owner.Release(); err!=nil { t.Errorf("release owner: %v",err) } }()
-	token := owner.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
-	epoch := owner.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
-	fence := HostArgumentTransactionMutationFence{OwnershipToken:token, FencingEpoch:epoch}
+	fence, err := NewHostArgumentTransactionMutationFence(owner)
+	if err != nil { t.Fatal(err) }
+	token, epoch := fence.OwnershipToken, fence.FencingEpoch
 
 	mutation := newBatchMutation(1, "before", "after")
 	host := &atomicFenceTestHost{state:*mutation.ExpectedBefore}
