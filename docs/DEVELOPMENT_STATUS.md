@@ -20577,3 +20577,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Extended `TestEvaluationContextRetainsInFlightCloneCleanupHandoff` to call `EvaluationContext.Close` while an external retry is blocked inside Release. The first Close must return `runtime.ErrObjectReferenceReleaseInProgress`, preserve the single queue entry/retained marker/dependency token, and leave queue/token diagnostics consistent; after the external retry completes, a second Close drains the completed handle and completes the original token without another Release. Test: `2b7c00a`; devlog: `246a001`. Local Go test/race validation remains unavailable.
+
+
+- Follow-up plan: `docs/DEVLOG_2026-12-10_ENVIRONMENT_CLEANUP_DEPENDENCY_FOLLOWUP.md` records the next bounded test batch for concurrent child cleanup retries, token isolation after panic/joined errors, parent teardown gating, and reentrant Close idempotency. This is a plan only; implementation and Go/CI validation are not claimed.
