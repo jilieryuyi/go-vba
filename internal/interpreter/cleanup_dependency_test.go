@@ -2354,9 +2354,11 @@ func TestCleanupDependencyValidateRejectsOneSidedEdges(t *testing.T) {
 		name string
 		inject func(*CleanupDependencyRegistry, uint64, uint64)
 		repair func(*CleanupDependencyRegistry, uint64)
+		expectedSnapshotEdges int
 	}{
 		{
 			name: "forward edge missing reverse index",
+			expectedSnapshotEdges: 1,
 			inject: func(r *CleanupDependencyRegistry, dependent, prerequisite uint64) {
 				r.mustCompleteBefore[dependent] = map[uint64]struct{}{prerequisite: {}}
 			},
@@ -2388,8 +2390,8 @@ func TestCleanupDependencyValidateRejectsOneSidedEdges(t *testing.T) {
 				t.Fatalf("Validate() error = %v, want ErrCleanupDependencyInvariant", err)
 			}
 			_, edges, _, snapshotErr := registry.SnapshotWithDependencies()
-			if !errors.Is(snapshotErr, ErrCleanupDependencyInvariant) || len(edges) != 1 {
-				t.Fatalf("snapshot edges=%d error=%v, want one diagnostic edge and invariant error", len(edges), snapshotErr)
+			if !errors.Is(snapshotErr, ErrCleanupDependencyInvariant) || len(edges) != tt.expectedSnapshotEdges {
+				t.Fatalf("snapshot edges=%d error=%v, want %d diagnostic edge(s) and invariant error", len(edges), snapshotErr, tt.expectedSnapshotEdges)
 			}
 
 			tt.repair(registry, dependent.id)
