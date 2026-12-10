@@ -84,13 +84,13 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 		return nil, fmt.Errorf("govba: create staging writer marker: %w", err)
 	}
 	if err := writeAll(file, data); err != nil {
-		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, file, fmt.Errorf("govba: write staging writer marker: %w", err))
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, file, fmt.Errorf("govba: write staging writer marker: %w", err))
 	}
 	if err := file.Sync(); err != nil {
 		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, file, fmt.Errorf("govba: sync staging writer marker: %w", err))
 	}
 	if err := file.Close(); err != nil {
-		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, nil, fmt.Errorf("govba: close staging writer marker: %w", err))
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, data, nil, fmt.Errorf("govba: close staging writer marker: %w", err))
 	}
 	if err := syncWALSnapshotDirectory(root); err != nil {
 		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, nil, fmt.Errorf("govba: persist staging writer marker: %w", err))
@@ -101,14 +101,26 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 }
 
 
-func abortHostArgumentTransactionStagingWriterMarker(path, root string, file *os.File, cause error) error {
+func abortHostArgumentTransactionStagingWriterMarker(path, root string, expected []byte, file *os.File, cause error) error {
 	if file != nil {
 		if err := file.Close(); err != nil {
 			cause = errors.Join(cause, fmt.Errorf("govba: close failed staging writer marker: %w", err))
 		}
 	}
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		cause = errors.Join(cause, fmt.Errorf("govba: remove failed staging writer marker: %w", err))
+	current, readErr := os.ReadFile(path)
+	switch {
+	case errors.Is(readErr, os.ErrNotExist):
+		// The marker is already absent; still sync the directory below.
+	case readErr != nil:
+		cause = errors.Join(cause, fmt.Errorf("govba: inspect failed staging writer marker before cleanup: %w", readErr))
+		return cause
+	case !bytes.Equal(current, expected):
+		// Never delete a marker that no longer belongs to this acquisition.
+		return errors.Join(cause, fmt.Errorf("govba: staging writer marker changed during failed acquisition; refusing cleanup of %s", path))
+	default:
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			cause = errors.Join(cause, fmt.Errorf("govba: remove failed staging writer marker: %w", err))
+		}
 	}
 	if err := syncWALSnapshotDirectory(root); err != nil {
 		cause = errors.Join(cause, fmt.Errorf("govba: persist failed staging writer marker cleanup: %w", err))
