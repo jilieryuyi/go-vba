@@ -76,3 +76,12 @@ The registry change handles in-process generation bookkeeping only. It does not 
 The Linux helper anchors the directory being modified, but marker-name replacement between the relative read and `unlinkat` remains a separate race. This is not a claim of complete race-free marker ownership. Windows remains on the conservative identity-checked fallback pending native handle-relative implementation and validation.
 
 - Linux-only regression coverage also verifies cleanup refuses a symlink at the marker name and leaves the symlink target untouched (`TestStagingWriterMarkerRemovalRejectsSymlinkMarker`). Commits: `46d22684a22daa4700a1b78f2eeb20b8b762632e`, `b742e5d655b6f80784cdda84ace3c04a134cd148`.
+
+## Linux cleanup verifies the marker directory-entry identity before unlink
+
+- After opening the marker with `openat(O_NOFOLLOW)`, cleanup now requires a regular file, reads its contents, and compares the current path entry with the opened file using `os.SameFile` immediately before `unlinkat`.
+- The staging root pathname is revalidated again before unlinking. This detects root replacement and marker replacement that occurs during the read phase.
+- Added `TestStagingWriterMarkerRemovalRejectsNonRegularMarker` to ensure a directory cannot stand in for a lease marker.
+- Commits: `cc10b707cd61e24522fd6e3103399894cd4e93f7`, `e9de792f2a5224d3e5a8d1da05642d6926c62f88`.
+
+The identity check and `unlinkat` are still separate operations. A hostile concurrent process can theoretically replace the directory entry in the remaining interval; this is narrower detection, not atomic compare-and-unlink.
