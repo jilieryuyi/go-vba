@@ -6103,3 +6103,5 @@ Date: 2026-12-10
 - Commits: `7706b46` (tests), `8e3153d` (Windows staging-file close fix), with devlog below.
 - These are deterministic fixture tests, not process-kill/power-loss durability proofs. File Sync and Directory Sync still need separate failure seams.
 - Latest CI for these commits must be inspected before claiming validation.
+
+- Review correction: rollback snapshot is captured before mutation while holding the fixture transaction mutex, then passed into the commit helper. This avoids accidentally snapshotting already-mutated state. Commit `7af4b3f`.
