@@ -20298,3 +20298,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - No workflow run was returned for the new code commit at lookup time. The earlier failed run `48450552305` was explicitly re-run using GitHub Actions; its two failed jobs are currently queued under new job IDs `148826934239` (Go 1.23) and `148826934747` (Windows native Automation). Results and logs are pending.
 - No local Go execution was performed. Do not report this regression as passing until CI completes.
 - Next: inspect the re-run logs and fix any confirmed failure; then test native retained-reference ownership across public ReadArray/StageArray and callback-failure cleanup.
+
+
+## 2026-12-10 — CI rerun diagnosis: no runner was assigned
+
+- Re-ran failed jobs for workflow `48450552305` (attempt 2). Both jobs failed again almost immediately: Go 1.23 job `148826934239` ran from 01:45:36Z to 01:45:38Z; Windows Automation job `148826934747` had the same timestamps.
+- Direct GitHub Actions Jobs API reports `runner_id: 0`, empty `runner_name`, and `steps: []` for both jobs. This is evidence that no runner was assigned and no workflow step executed; the failures are CI infrastructure/runner scheduling failures, not evidence of a Go compile or test failure.
+- The log endpoint still returns BlobNotFound because no job logs were produced. Keep code validation marked pending; do not attribute these failures to the newly added tests.
+- Next: investigate repository Actions runner availability/permissions or wait for a functioning runner; once a job actually starts and has steps, inspect logs and run the focused/full/race/vet checks. Then continue native object-reference ownership through public ReadArray/StageArray.
