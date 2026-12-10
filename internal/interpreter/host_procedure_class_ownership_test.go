@@ -1340,3 +1340,69 @@ func TestHostTransactionCommitPanicAfterPublicationRetainsRealClass(t *testing.T
 		t.Fatal("Class instances were not disposed after Host storage and Context released ownership")
 	}
 }
+
+
+// The retained cleanup callback is itself idempotent: after one retry closes
+// the transaction successfully, repeated callback invocations must not call
+// adapter Close again or release the staged Class twice.
+func TestHostTransactionCloseRetryCallbackIsIdempotent(t *testing.T) {
+	closeFailure := errors.New("first adapter Close attempt failed")
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	if err := ctx.RegisterClassModule(&ast.Module{Name: "IdempotentCloseClass", Kind: ast.ClassModule}); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New IdempotentCloseClass"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("Class object type = %T, want *classInstance", object)
+	}
+	tx := &classHostTransaction{
+		coordinator: &classHostTransactionCoordinator{
+			closeErrors: []error{closeFailure},
+		},
+		owner:     runtime.NewObjectReferenceOwnerToken(),
+		staged:    runtime.Empty(),
+		hasStaged: false,
+	}
+	tx.staged, err = runtime.CloneOwnedObjectReferencesFor(value, tx.owner)
+	if err != nil {
+		t.Fatalf("clone Class into transaction owner: %v", err)
+	}
+	tx.hasStaged = true
+	if err := ctx.ReleaseObject(value); err != nil {
+		t.Fatalf("release caller Class reference: %v", err)
+	}
+	if err := tx.Close(); !errors.Is(err, closeFailure) {
+		t.Fatalf("first Close error = %v, want injected failure", err)
+	}
+	if instance.disposed {
+		t.Fatal("Class was disposed while first Close failure retained the staged lease")
+	}
+	scope := &hostArgumentTransactionScope{transaction: tx, closeErr: closeFailure}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("failed Close did not produce a retained cleanup callback")
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("first cleanup callback invocation: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("Class was not disposed after successful retry")
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("second cleanup callback invocation: %v", err)
+	}
+	if tx.coordinator.closeCalls != 2 {
+		t.Fatalf("adapter Close calls = %d, want exactly 2 (initial failure + one successful retry)", tx.coordinator.closeCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
