@@ -590,3 +590,72 @@ func TestEnvironmentStorageOfInterfaceProjectionsUsesOwnerToken(t *testing.T) {
 		})
 	}
 }
+
+func TestByRefBorrowerAssignmentUsesStorageOwnersContext(t *testing.T) {
+	source := &EvaluationContext{}
+	instance := &classInstance{context: source, references: 1}
+	storageContext := &EvaluationContext{}
+	borrowerContext := &EvaluationContext{}
+	storage := NewEnvironment()
+	if err := bindEnvironmentOwnerContext(storageContext, storage); err != nil { t.Fatal(err) }
+	if err := storage.Declare("object", runtime.Nothing(), false); err != nil { t.Fatal(err) }
+	cell, err := storage.findVariable("object")
+	if err != nil { t.Fatal(err) }
+	borrower := NewEnvironment()
+	if err := bindEnvironmentOwnerContext(borrowerContext, borrower); err != nil { t.Fatal(err) }
+	if err := borrower.BindReference("alias", cell); err != nil { t.Fatal(err) }
+	if err := borrower.Assign("alias", runtime.ObjectValue(instance), ast.SetAssignment); err != nil { t.Fatal(err) }
+	if got := storage.objectReferenceOwnerToken().OwnerIdentity(); got != storageContext {
+		t.Fatalf("storage owner identity = %p, want %p", got, storageContext)
+	}
+	if got := borrower.objectReferenceOwnerToken().OwnerIdentity(); got != borrowerContext {
+		t.Fatalf("borrower owner identity = %p, want %p", got, borrowerContext)
+	}
+	if owners, references := source.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("ByRef foreign pin counts = %d/%d, want 1/1", owners, references)
+	}
+	if err := borrower.Close(); err != nil { t.Fatal(err) }
+	if err := storage.Close(); err != nil { t.Fatal(err) }
+	if owners, references := source.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("ByRef owner pin remained: %d/%d", owners, references)
+	}
+}
+
+func TestEnvironmentArrayReDimPreserveAndEraseKeepForeignOwnerPinsBalanced(t *testing.T) {
+	source := &EvaluationContext{}
+	instance := &classInstance{context: source, references: 1}
+	ownerContext := &EvaluationContext{}
+	environment := NewEnvironment()
+	if err := bindEnvironmentOwnerContext(ownerContext, environment); err != nil { t.Fatal(err) }
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.ObjectValue(instance)); err != nil { t.Fatal(err) }
+	if err := environment.Declare("items", array, false); err != nil { t.Fatal(err) }
+	if owners, references := source.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("initial array pins = %d/%d, want 1/1", owners, references)
+	}
+	if err := runtime.CloseOwnedObjectReferences(array); err != nil { t.Fatal(err) }
+
+	snapshot, err := environment.GetOwned("items")
+	if err != nil { t.Fatal(err) }
+	resized, err := snapshot.ReDim([]runtime.ArrayBound{{Lower: 0, Upper: 2}}, true)
+	if err != nil { t.Fatal(err) }
+	if err := environment.Assign("items", resized, ast.LetAssignment); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(snapshot); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(resized); err != nil { t.Fatal(err) }
+	if owners, references := source.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("ReDim Preserve pins = %d/%d, want 1/1", owners, references)
+	}
+
+	afterResize, err := environment.GetOwned("items")
+	if err != nil { t.Fatal(err) }
+	erased, err := afterResize.EraseArray(false)
+	if err != nil { t.Fatal(err) }
+	if err := environment.Assign("items", erased, ast.LetAssignment); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(afterResize); err != nil { t.Fatal(err) }
+	if err := runtime.CloseOwnedObjectReferences(erased); err != nil { t.Fatal(err) }
+	if owners, references := source.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("Erase left foreign array pins: %d/%d", owners, references)
+	}
+	if err := environment.Close(); err != nil { t.Fatal(err) }
+}
