@@ -356,3 +356,27 @@ func TestStagingWriterLeaseRefusesReleaseAfterRootReplacement(t *testing.T) {
 		t.Fatalf("release after restoring original root: %v", err)
 	}
 }
+
+
+// Root identity checks must reject a replacement directory at the same path.
+func TestStagingWriterRootIdentityRejectsPathReplacement(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyHostArgumentTransactionStagingRootIdentity(root, original); err == nil || !strings.Contains(err.Error(), "root directory changed") {
+		t.Fatalf("identity check = %v, want root directory changed", err)
+	}
+}
