@@ -37,3 +37,10 @@ The current GitHub Actions jobs have been failing before runner assignment (empt
 The integration scenario exposed another important boundary condition: a successor may observe `ExpectedAfter` and therefore skip the Host Apply call. If it does so, the Host never learns the successor's newer epoch; a delayed request from the previous owner could still carry an epoch the Host has not yet been taught to reject.
 
 For lease-backed recovery, the executor now performs the fenced Host Apply even when the observed state is already `ExpectedAfter`. The Host transaction must treat this as a business no-op while advancing its fencing high-water and reconciling the idempotency receipt atomically. The integration test now asserts that successor recovery advances the Host ledger epoch to 2 while keeping the effect count at one.
+
+
+## Explicit Host fencing barrier
+
+A no-op mutation call is not sufficient to fence every recovery path: a successor can encounter only terminal Applied receipts and return before visiting any mutation. Added the optional `HostArgumentTransactionFencingEpochAdvancer` capability and exposed it through the atomic bridge. The lease-backed batch coordinator invokes it immediately after validating and advancing the GoVBA lease epoch, both during prepared-batch recovery and before commit-decision auditing.
+
+The Host must serialize this barrier with its fenced mutation method. Once the barrier returns, any delayed lower-epoch mutation must be rejected even if the successor performs no business mutation. The conformance fixture implements a monotonic barrier, and `TestAtomicFencedHostLedgerEpochBarrierIsMonotonic` covers equal-epoch retry and stale-epoch rejection. The end-to-end test now performs a third recovery with an already Applied receipt and verifies the Host high-water still advances to epoch 3 without another effect.
