@@ -20,6 +20,8 @@ const (
 	transactionStoreStatusObjectPathNotFound = 0xC000003A
 	transactionStoreStatusAccessDenied = 0xC0000022
 	transactionStoreStatusNotSupported = 0xC00000BB
+	transactionStoreStatusInvalidDeviceRequest = 0xC0000010
+	transactionStoreStatusNotImplemented = 0xC0000002
 	transactionStoreStatusPending = 0x00000103
 	
 	transactionStoreFileListDirectory = 0x0001
@@ -98,7 +100,7 @@ func windowsTransactionStoreNTStatusError(operation, name string, status uintptr
 		sentinel = os.ErrNotExist
 	case transactionStoreStatusAccessDenied:
 		sentinel = os.ErrPermission
-	case transactionStoreStatusNotSupported:
+	case transactionStoreStatusNotSupported, transactionStoreStatusInvalidDeviceRequest, transactionStoreStatusNotImplemented:
 		sentinel = errors.ErrUnsupported
 	}
 	if sentinel != nil {
@@ -421,10 +423,16 @@ func publishHostArgumentTransactionStoreFileWithHook(root string, expected os.Fi
 	return publishHostArgumentTransactionStoreEntryWithHook(temp, dir, targetName, data, nativeWindowsTransactionStorePublicationOps(), crashHook)
 }
 
-func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
+func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) (retErr error) {
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
-	if err != nil { return err }
-	_ = dir.Close()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close Windows transaction store directory after sync: %w", closeErr))
+		}
+	}()
 	// Match the repository-wide !unix durability contract: Windows does not
 	// claim directory-entry flush support through Go's portable file API.
 	return syncWALSnapshotDirectory(root)
