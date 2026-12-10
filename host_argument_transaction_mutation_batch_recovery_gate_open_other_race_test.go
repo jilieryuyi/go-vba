@@ -72,3 +72,50 @@ func TestRecoveryGatePortableConcurrentFirstOpenSharesCreatedFile(t *testing.T) 
 		t.Fatalf("recovery gate has unexpected mode %v", info.Mode())
 	}
 }
+
+func TestRecoveryGatePortableRejectsDirectory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "recovery.gate")
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	if file, err := openHostArgumentTransactionMutationBatchRecoveryGateFile(path); err == nil {
+		if file != nil {
+			_ = file.Close()
+		}
+		t.Fatal("portable opener accepted a directory as a recovery gate")
+	}
+
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("directory disappeared after rejection: %v", err)
+	}
+	if !info.IsDir() {
+		t.Fatalf("rejected directory was replaced: mode=%v", info.Mode())
+	}
+}
+
+func TestRecoveryGatePortableOpensExistingRegularFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "recovery.gate")
+	if err := os.WriteFile(path, []byte("gate"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	file, err := openHostArgumentTransactionMutationBatchRecoveryGateFile(path)
+	if err != nil {
+		t.Fatalf("open existing regular gate: %v", err)
+	}
+	defer file.Close()
+
+	opened, err := file.Stat()
+	if err != nil {
+		t.Fatalf("stat opened gate: %v", err)
+	}
+	pathInfo, err := os.Lstat(path)
+	if err != nil {
+		t.Fatalf("lstat gate path: %v", err)
+	}
+	if !opened.Mode().IsRegular() || !os.SameFile(opened, pathInfo) {
+		t.Fatalf("opened descriptor does not match regular gate path: opened=%v path=%v", opened.Mode(), pathInfo.Mode())
+	}
+}
