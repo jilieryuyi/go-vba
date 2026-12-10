@@ -153,6 +153,17 @@ func abortHostArgumentTransactionStagingWriterMarker(path, root string, expected
 }
 
 
+func verifyHostArgumentTransactionStagingRootIdentity(root string, expected os.FileInfo) error {
+	current, err := os.Stat(root)
+	if err != nil {
+		return fmt.Errorf("govba: inspect staging writer root: %w", err)
+	}
+	if !current.IsDir() || expected == nil || !os.SameFile(expected, current) {
+		return fmt.Errorf("govba: staging writer root directory changed; refusing marker mutation at %s", root)
+	}
+	return nil
+}
+
 func verifyHostArgumentTransactionStagingWriterRoot(l *hostArgumentTransactionStagingWriterLease) error {
 	current, err := os.Stat(l.root)
 	if err != nil {
