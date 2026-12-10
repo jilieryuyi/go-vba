@@ -527,3 +527,40 @@ func TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries(t 
 		t.Fatal("owner-token full drain did not close after Environment cleanup")
 	}
 }
+
+
+func TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRelease(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	state, source := newPartialCloneCleanupSource()
+
+	// The Environment is the operation owner, so its queue must retain the
+	// failed rollback handle. The Context also retains the same handle to keep
+	// its cross-phase dependency graph aware of the outstanding cleanup.
+	err := ctx.rootVariables.Declare("shared", source, false)
+	if !errors.Is(err, errPartialCloneForEnvironment) || !errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("Environment Declare error = %v, want clone and rollback Release errors", err)
+	}
+	if len(ctx.rootVariables.pendingCloneCleanup) != 1 {
+		t.Fatalf("Environment pending handles = %d, want 1", len(ctx.rootVariables.pendingCloneCleanup))
+	}
+	pending := ctx.rootVariables.pendingCloneCleanup[0]
+	ctx.retainPendingCloneCleanup(pending)
+	if len(ctx.pendingCloneCleanup) != 1 || ctx.pendingCloneCleanup[0].cleanup != pending {
+		t.Fatal("Context did not retain the exact Environment rollback handle")
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Context Close: %v", err)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("Host Release attempts = %d, want 2 (initial rollback plus one successful retry)", state.attempts)
+	}
+	if len(ctx.pendingCloneCleanup) != 0 || len(ctx.rootVariables.pendingCloneCleanup) != 0 {
+		t.Fatalf("pending queues after Close: Context=%d Environment=%d, want 0/0",
+			len(ctx.pendingCloneCleanup), len(ctx.rootVariables.pendingCloneCleanup))
+	}
+	if !ctx.closed || !ctx.rootVariables.closeComplete.Load() {
+		t.Fatalf("final lifecycle state: Context closed=%v Environment complete=%v, want true/true",
+			ctx.closed, ctx.rootVariables.closeComplete.Load())
+	}
+}
