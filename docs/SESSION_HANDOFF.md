@@ -5354,3 +5354,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `28e7558` (mixed graph test) and `2078936` (align retry assertion with the injected second-lease failure).
 - No local Go test execution is available in this session. CI must be checked before reporting validation.
 - Next: exercise the same mixed ownership boundary through an actual Host array transaction ReadArray/StageArray path, including cleanup after callback failure; avoid introducing implicit ownership of ordinary Host values.
+
+
+## 2026-12-10 — Mixed Host/native Variant array ownership
+
+- Latest code change: `772e96bb1e03304021917702c1fa6b0846655637` adds `TestCloneOwnedObjectReferencesMixedHostAndNativeArrayRollback`.
+- It verifies array traversal preserves ordinary Host object identity and does not treat a Host object's `Close` method as ownership; only values implementing `ObjectReferenceOwner` acquire leases. Partial retain failure rolls back in reverse order and keeps only failed native release retryable.
+- Documentation commits: `7c291b29b5ccf6232079fd0917a5efdc275b3fa3` (plan), `fbefedda02bfaed9cb6489f0bc434563be9f41ce` (status).
+- Validation is pending: push workflow lookup returned no runs and no local Go execution was performed.
+- Next complete slice: run focused/full/race/vet checks with actionable Go 1.23 logs; then add equivalent public Host array bridge tests for ReadArray/StageArray, including callback failure and cleanup retry. Preserve ordinary Host identity and release only explicit native leases.
