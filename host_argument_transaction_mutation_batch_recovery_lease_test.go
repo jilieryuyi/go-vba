@@ -381,3 +381,21 @@ func TestRecoveryGateConcurrentAcquisitionHasSingleWinner(t *testing.T) {
 	}
 }
 
+func TestRecoveryGateAcquisitionFailsClosedOnAbandonedRetiredGate(t *testing.T) {
+	root := t.TempDir()
+	leasePath := filepath.Join(root, "operation.recovery-lock")
+	tombstone := leasePath + ".gate.released-interrupted"
+	if err := os.Mkdir(tombstone, 0700); err != nil { t.Fatal(err) }
+	owner := []byte(`{"version":1,"pid":123,"hostname":"old-host","token":"old-token","created_at":"2026-12-10T00:00:00Z"}`)
+	if err := os.WriteFile(filepath.Join(tombstone, "owner.json"), owner, 0600); err != nil { t.Fatal(err) }
+	if _, err := acquireFileHostArgumentTransactionRecoveryGate(leasePath); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+		t.Fatalf("acquire with abandoned retired gate=%v; want recovery-owned", err)
+	}
+	if _, err := os.Stat(tombstone); err != nil {
+		t.Fatalf("abandoned retired gate was modified: %v", err)
+	}
+	if _, err := os.Stat(leasePath + ".gate"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed acquisition left a new active gate: %v", err)
+	}
+}
+
