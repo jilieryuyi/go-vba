@@ -34,3 +34,13 @@ Path-based filesystem operations still cannot provide the same race-free guarant
 - Commits: `f6a386679202422385ceb67c3a846aeedb818608`, `05e277dee1902cf70417d098751d8159fc2cb555`, `25403cccc71693f1426cc2043cf06c033433ead9`, `d9c843de6bf0495b1dbad712cebdd39104c55ad2`.
 
 The check narrows pathname replacement windows but is not equivalent to unlinkat/openat-style operations anchored to a directory handle. It does not claim race-free protection against an actively malicious concurrent filesystem actor.
+
+## Failed lease-acquisition rollback root fencing
+
+- Lease acquisition now carries the original `os.FileInfo` into rollback cleanup.
+- `abortHostArgumentTransactionStagingWriterMarker` checks that the path still resolves to the captured directory before reading the marker and again before removing it.
+- If the root path was replaced, rollback preserves the replacement marker and joins the original acquisition failure with the root-identity diagnostic.
+- Added `TestAbortStagingWriterMarkerRefusesReplacedRoot`; existing rollback tests now pass the captured root identity.
+- Commits: `07a8d6d9c240084d1dbdc623120a6f3e61632f0c`, `65f4b20866a64dc9add242554efe36804ccc4a86`.
+
+This remains pathname-based validation with a residual race between the final identity check and unlink. A directory-handle-relative implementation is still the stronger follow-up.
