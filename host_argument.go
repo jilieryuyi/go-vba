@@ -960,16 +960,17 @@ const (
 	hostCleanupOwnerDependentStageInFlight = "host-argument-transaction.dependent-stage-snapshot.in-flight"
 )
 
-func (t *publicHostArgumentTransactionAdapter) registerCleanupTokenLocked(owner string) *interpreter.CleanupDependencyToken {
+func (t *publicHostArgumentTransactionAdapter) registerCleanupTokenLocked(owner string) (*interpreter.CleanupDependencyToken, error) {
 	if t.cleanupDependencies == nil {
 		t.cleanupDependencies = interpreter.NewCleanupDependencyRegistry()
 	}
 	token, err := t.cleanupDependencies.Register(owner)
 	if err != nil {
-		t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("register Host cleanup dependency token: %w", err))
-		return nil
+		err = fmt.Errorf("register Host cleanup dependency token: %w", err)
+		t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, err)
+		return nil, err
 	}
-	return token
+	return token, nil
 }
 
 func transferHostCleanupToken(token *interpreter.CleanupDependencyToken, from, to string) error {
@@ -979,37 +980,42 @@ func transferHostCleanupToken(token *interpreter.CleanupDependencyToken, from, t
 	return token.TransferFrom(from, to)
 }
 
-func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value runtime.Variant) {
+func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value runtime.Variant) error {
 	t.mu.Lock()
+	defer t.mu.Unlock()
+	token, err := t.registerCleanupTokenLocked(hostCleanupOwnerStage)
 	t.pendingStageCleanup = append(t.pendingStageCleanup, value)
-	t.pendingStageCleanupTokens = append(t.pendingStageCleanupTokens, t.registerCleanupTokenLocked(hostCleanupOwnerStage))
-	t.mu.Unlock()
+	t.pendingStageCleanupTokens = append(t.pendingStageCleanupTokens, token)
+	return err
 }
 
-func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanup(value runtime.Variant, prerequisite *interpreter.CleanupDependencyToken) {
+func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanup(value runtime.Variant, prerequisite *interpreter.CleanupDependencyToken) error {
 	t.mu.Lock()
-	token := t.registerCleanupTokenLocked(hostCleanupOwnerDependentStage)
+	defer t.mu.Unlock()
+	token, registerErr := t.registerCleanupTokenLocked(hostCleanupOwnerDependentStage)
+	var linkErr error
 	if token != nil && prerequisite != nil && t.cleanupDependencies != nil {
 		if err := t.cleanupDependencies.AddCleanupDependency(prerequisite, token); err != nil {
-			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("link Host clone rollback to dependent Stage snapshot: %w", err))
+			linkErr = fmt.Errorf("link Host clone rollback to dependent Stage snapshot: %w", err)
+			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, linkErr)
 		}
 	}
 	t.pendingDependentStageCleanup = append(t.pendingDependentStageCleanup, value)
 	t.pendingDependentStageCleanupTokens = append(t.pendingDependentStageCleanupTokens, token)
-	t.mu.Unlock()
+	return errors.Join(registerErr, linkErr)
 }
 
-func (t *publicHostArgumentTransactionAdapter) retainPendingCloneCleanup(err error) *interpreter.CleanupDependencyToken {
+func (t *publicHostArgumentTransactionAdapter) retainPendingCloneCleanup(err error) (*interpreter.CleanupDependencyToken, error) {
 	var pending *runtime.PendingObjectReferenceCleanup
 	if !errors.As(err, &pending) || pending == nil {
-		return nil
+		return nil, nil
 	}
 	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.pendingCloneCleanup = append(t.pendingCloneCleanup, pending)
-	token := t.registerCleanupTokenLocked(hostCleanupOwnerClone)
+	token, registerErr := t.registerCleanupTokenLocked(hostCleanupOwnerClone)
 	t.pendingCloneCleanupTokens = append(t.pendingCloneCleanupTokens, token)
-	t.mu.Unlock()
-	return token
+	return token, registerErr
 }
 
 func retryPendingCloneCleanupHandle(handle *runtime.PendingObjectReferenceCleanup) (err error) {
