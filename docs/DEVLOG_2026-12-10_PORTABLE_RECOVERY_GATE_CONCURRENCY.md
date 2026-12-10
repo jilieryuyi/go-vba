@@ -19,3 +19,7 @@ The test and source are committed, but no local Go toolchain execution was avail
 ## Follow-up review
 
 A follow-up build-constraint audit found that the earlier portable symlink test used `!linux`, while the corresponding implementation intentionally excludes Linux, Darwin, and the BSD family. The test constraint has been aligned with the implementation so unsupported platform combinations do not compile a test against a missing helper.
+
+## Additional file-type coverage
+
+The portable opener regression suite also verifies that an existing directory is rejected without replacing it, and that an existing regular gate file is opened through a descriptor that still identifies the same filesystem object.
