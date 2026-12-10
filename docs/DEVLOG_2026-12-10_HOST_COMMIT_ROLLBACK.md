@@ -65,3 +65,5 @@ More importantly, ambiguous-commit reconciliation now compares the reopened snap
 Added `TestAtomicMutationTestStoreDoesNotMistakeOldSnapshotForPublishedMutation` to preserve this distinction when a prior committed snapshot already exists. This is a test-fixture correction, not production storage code.
 
 Implementation commit: `388f33d`.
+
+The workflow for `388f33d` ran as `48570806557`; Go 1.23 (`149237991581`) and Windows native Automation (`149237992257`) both failed. Step summaries were empty and both log downloads returned `BlobNotFound`. The result is recorded as unexplained; no test pass is claimed.
