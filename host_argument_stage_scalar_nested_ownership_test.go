@@ -271,3 +271,113 @@ func TestPublicHostTransactionScalarStageHostRetentionOutlivesCallbackSnapshot(t
 			owner.retains, owner.releases)
 	}
 }
+
+
+// scalarStageRollbackRetryOwner injects one native Release failure so the
+// transaction can prove that a failed Rollback keeps its Host-owned lease.
+type scalarStageRollbackRetryOwner struct {
+	retains int
+	releases int
+	failNextRelease bool
+}
+
+type scalarStageRollbackRetryLease struct {
+	owner *scalarStageRollbackRetryOwner
+}
+
+func (owner *scalarStageRollbackRetryOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	owner.retains++
+	return &scalarStageRollbackRetryLease{owner: owner}, nil
+}
+
+func (lease *scalarStageRollbackRetryLease) Close() error {
+	if lease.owner.failNextRelease {
+		lease.owner.failNextRelease = false
+		return errors.New("injected Host staging Release failure")
+	}
+	lease.owner.releases++
+	return nil
+}
+
+type scalarStageRollbackRetryTransaction struct {
+	*bridgeTestTransaction
+	retained runtime.Variant
+	stageErr error
+	rollbackCalls int
+	closeCalls int
+}
+
+func (tx *scalarStageRollbackRetryTransaction) Stage(_ context.Context, _ HostArgumentLocation, value Value) error {
+	owned, err := runtime.CloneOwnedObjectReferences(value.inner)
+	if err != nil {
+		return err
+	}
+	tx.retained = owned
+	return tx.stageErr
+}
+
+func (tx *scalarStageRollbackRetryTransaction) Rollback(context.Context) error {
+	tx.rollbackCalls++
+	if tx.retained.Kind() == runtime.EmptyKind {
+		return nil
+	}
+	if err := runtime.CloseOwnedObjectReferences(tx.retained); err != nil {
+		return err
+	}
+	tx.retained = runtime.Variant{}
+	return nil
+}
+
+func (tx *scalarStageRollbackRetryTransaction) Close() error {
+	tx.closeCalls++
+	if tx.retained.Kind() == runtime.EmptyKind {
+		return nil
+	}
+	if err := runtime.CloseOwnedObjectReferences(tx.retained); err != nil {
+		return err
+	}
+	tx.retained = runtime.Variant{}
+	return nil
+}
+
+func TestPublicHostTransactionScalarStageFailureRollbackReleaseRetriesAtClose(t *testing.T) {
+	owner := &scalarStageRollbackRetryOwner{}
+	callbackErr := errors.New("injected scalar Stage failure")
+	tx := &scalarStageRollbackRetryTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		stageErr: callbackErr,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+
+	if err := adapter.Stage(context.Background(), location, Value{inner: runtime.ObjectValue(owner)}); !errors.Is(err, callbackErr) {
+		t.Fatalf("Stage error = %v, want injected callback error", err)
+	}
+	if owner.retains != 2 || owner.releases != 1 {
+		t.Fatalf("native Retain/Release after Stage = %d/%d, want 2/1 (Host copy plus callback snapshot)", owner.retains, owner.releases)
+	}
+
+	owner.failNextRelease = true
+	rollbackErr := adapter.Rollback(context.Background())
+	if rollbackErr == nil || !strings.Contains(rollbackErr.Error(), "injected Host staging Release failure") {
+		t.Fatalf("Rollback error = %v, want injected Host staging Release failure", rollbackErr)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("native releases after failed Rollback = %d, want callback snapshot only", owner.releases)
+	}
+	if tx.rollbackCalls != 1 {
+		t.Fatalf("Host Rollback calls = %d, want 1", tx.rollbackCalls)
+	}
+
+	// Close is the transaction's retry boundary. The retained graph must still
+	// be present after Rollback's failed Release and must not be dropped.
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("adapter Close retry: %v", err)
+	}
+	if owner.retains != 2 || owner.releases != 2 {
+		t.Fatalf("final native Retain/Release = %d/%d, want balanced 2/2", owner.retains, owner.releases)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
+	}
+}
