@@ -455,3 +455,20 @@ The lookup is read-only and may safely report a result created by an earlier
 owner. The subsequent state transition remains protected by the current
 registry fencing epoch. Host publication itself must continue to enforce
 token + epoch atomically.
+
+
+### Typed publication receipt and payload binding
+
+For stronger recovery guarantees, implement
+`HostArgumentTransactionStagedPublicationReceiptLookupFunc` and use
+`RecoverStagedHostArgumentTransactionCommitWithLeaseAndReceipt`. A durable
+receipt contains schema version, domain identity, OperationID, request
+fingerprint, payload SHA-256, committed state, and the stable result token.
+
+Persist the receipt atomically in the same Host transaction as the business
+mutations. Compute it with
+`NewHostArgumentTransactionStagedPublicationReceipt`; recovery validates
+the full operation identity and recomputes the digest from the exact staged
+payload before accepting the result. A mismatched receipt is rejected and
+must never trigger a fallback publish. A not-found lookup must return a zero
+receipt and `found=false`.
