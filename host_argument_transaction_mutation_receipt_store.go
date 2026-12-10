@@ -51,6 +51,8 @@ func OpenFileHostArgumentTransactionMutationReceiptStore(root string) (*FileHost
 	if err := os.MkdirAll(absolute, 0700); err != nil {
 		return nil, fmt.Errorf("govba: create receipt directory: %w", err)
 	}
+	absolute, err = filepath.EvalSymlinks(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: canonicalize receipt directory: %w", err) }
 	rootInfo, err := os.Stat(absolute)
 	if err != nil { return nil, fmt.Errorf("govba: inspect receipt directory after open: %w", err) }
 	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: receipt path %q is not a directory", absolute) }
