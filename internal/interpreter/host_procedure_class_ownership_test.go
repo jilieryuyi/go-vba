@@ -50,7 +50,8 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 
 	hostContext := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	writer := &variable{name: "hostByRefWriter"}
-	stage := &hostProcedureStage{cells: []*variable{writer}}
+	busySibling := &variable{name: "hostByRefBusySibling", value: value.Clone()}
+	stage := &hostProcedureStage{cells: []*variable{writer, busySibling}}
 	if err := stage.initializeOwned(hostContext, value); err != nil {
 		t.Fatalf("initialize Host ByRef stage: %v", err)
 	}
@@ -68,8 +69,25 @@ func TestHostProcedureStagePinsRealClassInstanceUntilCleanup(t *testing.T) {
 		t.Fatalf("replacement object type = %T, want *classInstance", secondObject)
 	}
 
+	// A busy alias sibling rejects publication. The candidate's temporary
+	// Host lease must be released while the original stage remains unchanged.
+	busySibling.accessMu.Lock()
+	rejectedErr := stage.assignAndPublish(writer, secondValue)
+	busySibling.accessMu.Unlock()
+	if !errors.Is(rejectedErr, ErrVariableBusy) {
+		t.Fatalf("replace with busy alias sibling = %v, want ErrVariableBusy", rejectedErr)
+	}
+	secondInstance.referenceMu.Lock()
+	referencesAfterRejectedCandidate := secondInstance.references
+	secondInstance.referenceMu.Unlock()
+	if referencesAfterRejectedCandidate != 1 {
+		t.Fatalf("replacement references after rejected publication = %d, want caller-only reference (1)", referencesAfterRejectedCandidate)
+	}
+	if owners, references := source.foreignClassOwnerCounts(); owners != 1 || references != 2 {
+		t.Fatalf("foreign owners/references after rejected publication = %d/%d, want 1/2", owners, references)
+	}
 	if err := stage.assignAndPublish(writer, secondValue); err != nil {
-		t.Fatalf("replace staged Class instance: %v", err)
+		t.Fatalf("replace staged Class instance after retry: %v", err)
 	}
 	instance.referenceMu.Lock()
 	firstReferences := instance.references
