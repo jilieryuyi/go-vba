@@ -7194,3 +7194,13 @@ Date: 2026-12-11
 - Commits: `250b27641d7f3390d23c06e39428c362e01b7246` (production fix), `ace5289e3469c6e6153562441b2f7a43545ce669` (regression test).
 - Validation remains pending CI; no local Go test/race/vet/gofmt execution is available.
 - Follow-up: inspect Environment-owned Clone rollback queue for equivalent completed-handle stale entries and strengthen its diagnostics/identity invariants without changing retry semantics.
+
+
+## 2026-12-11 — Environment Clone Rollback stale-handle cleanup
+
+- Audited the Environment-owned Clone Rollback queue. The same `PendingObjectReferenceCleanup` handle is also registered in the Environment owner-token diagnostic registry; a secondary owner can successfully retry that exact handle before the ordered Environment queue drains it.
+- Environment.Close now checks the handle's authoritative `Status()` before retrying. A completed handle is removed from the queue's deduplication set and discarded. A handle still in progress or still pending is not skipped and continues through the existing retry path, preserving retry ownership and failure semantics.
+- Added `TestEnvironmentCloseDiscardsExternallyCompletedCloneRollbackHandle`: inject one failed rollback release, transfer the exact handle to the Environment queue, complete it through a secondary Retry, then Close. The test asserts no extra release attempt, empty queue and owner diagnostic registry, closed Done notification, and completed Environment teardown.
+- Commits: `53272c43ae6f39d4bfdf7197e2066e85f71f16c0` (production fix), `5cab8c527d494ec6ef03c7a27dacb48d300c4442` (regression test).
+- Validation: no local Go test/race/vet/gofmt execution is available. Inspect CI job steps/logs before treating the workflow conclusion as a test result.
+- Follow-up: exercise the narrow concurrent window where a secondary Retry completes after Environment's status preflight but before its own Retry call; confirm the runtime handle serializes this race and that duplicate Retry is idempotent.
