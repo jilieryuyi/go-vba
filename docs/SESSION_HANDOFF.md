@@ -1,3 +1,12 @@
+## 2026-12-10 — Child Environment shared clone rollback handoff
+
+- Added `TestChildEnvironmentSharedCloneRollbackHandleSurvivesContextRetryAndReentrantHandoff` to `internal/interpreter/environment_pending_clone_cleanup_test.go`.
+- The regression creates a child Environment beneath the Context project Environment and places one exact `PendingObjectReferenceCleanup` handle in both the child Environment queue and Context clone-cleanup queue.
+- First Context.Close reaches the Context clone cleanup phase before Environment teardown. The retry fails; its Host Release callback re-enters `retainPendingCloneCleanup` with the same handle. The existing deduplication marker must prevent a duplicate queue entry and preserve the original Context cleanup token.
+- Second Context.Close succeeds on the handle; only then may child and parent Environment teardown complete. Assertions cover 3 Host Release attempts total (initial rollback, failed Context retry, successful retry), one stable Context token, dependency drain, child Owner Token registry pruning, and child/parent/context completion.
+- Test and docs are committed but not executed. Latest CI must be checked; do not claim test success without a workflow result.
+- Next: inspect reentrant registration during Environment's own detached `pendingCloneCleanup` batch, including a callback registering a distinct second handle and re-registering the same first handle. Verify prepend order, set membership, and no loss/duplicate retry. Then exercise Context callback transfer after its Clone phase has already drained, ensuring teardown stops and resumes without bypassing the child/parent dependency chain.
+
 ## 2026-12-10 — Shared Context/Environment clone rollback handle regression
 
 - Added `TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRelease` to `internal/interpreter/environment_pending_clone_cleanup_test.go`.
