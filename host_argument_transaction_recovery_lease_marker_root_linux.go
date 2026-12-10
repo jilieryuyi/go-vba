@@ -40,5 +40,5 @@ func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string) e
 	if err != nil { return err }
 	defer dir.Close()
 	if err := syscall.Unlinkat(int(dir.Fd()), name); err != nil { return err }
-	return dir.Sync()
+	return nil
 }
