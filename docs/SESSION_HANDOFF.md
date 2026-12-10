@@ -6669,3 +6669,12 @@ Date: 2026-12-11
 - Commit: `7e74af84924e2461f5be372b4eda60bd8cd868c8`.
 - Validation: no local test/format/build execution yet. The CI run for this commit was queued at the time of this handoff update; prior recent runs reported failed with `steps: null` and no downloadable logs/artifacts, so they remain non-diagnostic. The Windows source formatting issue is still unresolved.
 - Next: obtain actionable CI output and restore gofmt before adding more native changes. Add deterministic close-error injection coverage if the read/list operations are refactored behind narrow file-operation seams; do not introduce broad abstractions solely for testability.
+
+
+## Windows directory-open cleanup error preservation — 2026-12-11
+
+- Added `closeWindowsTransactionStoreFileOnError` and used it in `openHostArgumentTransactionStoreDirectoryPlatform`. Directory `Stat`, identity validation, handle metadata lookup, and reparse-point rejection now preserve both the primary validation/metadata error and any failure to close the already-open directory handle. Previously these branches discarded `Close` errors.
+- Added a Windows unit test that closes a temporary file first, then exercises the helper with an injected already-closed handle condition; it asserts the primary sentinel and close-context error are both retained. This validates aggregation behavior, not a real OS close failure during directory validation.
+- Commits: implementation `e56e0f9af54f2fca894a1ac3527a371bbd5cda38`; regression test `3ecfc015c2a74701436a1bef98a8387db44ef6eb`.
+- Validation: no local Windows test execution. CI diagnostic issue remains unresolved; recent jobs have no step list or logs. The Windows source still contains legacy non-gofmt sections, so formatting is not claimed clean. Local Go 1.23.2 and gofmt are installed, but the environment cannot resolve github.com to clone the repository; the fetched GitHub file content is not mounted into the local checkout.
+- Next: establish a path to run gofmt against the actual checked-out repository and capture actionable CI logs. Avoid broad refactoring; continue auditing early-return cleanup and native handle ownership with focused tests.
