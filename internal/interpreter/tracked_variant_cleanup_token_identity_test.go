@@ -99,3 +99,83 @@ func TestTrackedVariantCleanupPreservesTokenIdentityAcrossRetry(t *testing.T) {
 		})
 	}
 }
+
+
+type externallyCompletedVariantObject struct {
+	releases int
+}
+
+func (*externallyCompletedVariantObject) VBATypeName() string { return "ExternallyCompletedVariant" }
+func (o *externallyCompletedVariantObject) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &externallyCompletedVariantObject{}, nil
+}
+func (o *externallyCompletedVariantObject) Close() error {
+	o.releases++
+	return nil
+}
+
+func TestTrackedVariantQueuesDiscardExternallyCompletedTokens(t *testing.T) {
+	tests := []struct {
+		name string
+		owner string
+		enqueue func(*EvaluationContext, runtime.Variant) *trackedVariantCleanup
+		queueLen func(*EvaluationContext) int
+	}{
+		{
+			name: "temporary Variant",
+			owner: cleanupOwnerVariant,
+			enqueue: func(ctx *EvaluationContext, value runtime.Variant) *trackedVariantCleanup {
+				entry := ctx.trackVariantCleanup(value)
+				ctx.pendingVariantCleanup = append(ctx.pendingVariantCleanup, entry)
+				return &ctx.pendingVariantCleanup[len(ctx.pendingVariantCleanup)-1]
+			},
+			queueLen: func(ctx *EvaluationContext) int { return len(ctx.pendingVariantCleanup) },
+		},
+		{
+			name: "persistent LValue",
+			owner: cleanupOwnerLValue,
+			enqueue: func(ctx *EvaluationContext, value runtime.Variant) *trackedVariantCleanup {
+				entry := ctx.trackLValueCleanup(value)
+				ctx.pendingLValueCleanup = append(ctx.pendingLValueCleanup, entry)
+				return &ctx.pendingLValueCleanup[len(ctx.pendingLValueCleanup)-1]
+			},
+			queueLen: func(ctx *EvaluationContext) int { return len(ctx.pendingLValueCleanup) },
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			object := &externallyCompletedVariantObject{}
+			entry := test.enqueue(ctx, runtime.ObjectValue(object))
+			if entry.token == nil || entry.token.Owner() != test.owner {
+				t.Fatalf("tracked token = %#v, want owner %q", entry.token, test.owner)
+			}
+
+			// A borrower/proxy owner releases the graph before Context.Close
+			// reaches the fallback queue and then discharges the shared token.
+			if err := object.Close(); err != nil {
+				t.Fatalf("external owner release: %v", err)
+			}
+			if !entry.token.Complete() {
+				t.Fatal("external owner failed to complete cleanup token")
+			}
+
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("Close should discard completed queue entry: %v", err)
+			}
+			if object.releases != 1 {
+				t.Fatalf("object release count = %d, want exactly 1", object.releases)
+			}
+			if test.queueLen(ctx) != 0 || !ctx.closed {
+				t.Fatalf("queue length=%d closed=%v, want 0/true", test.queueLen(ctx), ctx.closed)
+			}
+			if pending := ctx.cleanupDependencies.Pending(); pending != 0 {
+				t.Fatalf("pending cleanup tokens = %d, want 0", pending)
+			}
+			if err := ctx.ValidateCleanup(); err != nil {
+				t.Fatalf("final cleanup validation: %v", err)
+			}
+		})
+	}
+}
