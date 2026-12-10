@@ -8241,3 +8241,13 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Assert all acquired object references are released after `EvaluationContext.Close`.
 - [ ] Run the focused test and confirm the expected lease counts; this session cannot execute Go tests.
 - [ ] If the test exposes a leak, repair receiver ownership with the existing cleanup-dependency and retry queues rather than adding a finalizer or silently discarding a failed Release.
+
+
+## 2026-12-11 — Own and release evaluated With receiver temporaries
+
+- [x] Keep the original evaluated receiver Variant alive separately from the borrowed With-stack snapshot; Variant.Clone intentionally strips ownership metadata.
+- [x] Release the original receiver graph when the With scope exits, including when the body returns an error or panics.
+- [x] Transfer a failed receiver release to the existing tracked Variant cleanup queue so EvaluationContext.Close can retry it.
+- [x] Add a Host lease regression test that injects one Release failure and verifies the With statement reports it, retains exactly one retry obligation, and context teardown successfully retries the same lease.
+- [ ] Run focused With tests and the full interpreter suite; GitHub Actions results are not yet available for this change.
+- [ ] Extend coverage to nested With receivers and resumable error continuations to ensure receiver ownership is not duplicated or prematurely released.
