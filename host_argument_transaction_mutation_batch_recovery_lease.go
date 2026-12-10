@@ -627,7 +627,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFenc
 	if err := request.Validate(); err != nil { return 0, err }
 	if err := ctx.Err(); err != nil { return 0, err }
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, s.rootIdentity); err != nil { return 0, err }
-	data, err := readRecoveryEpochFile(hostArgumentTransactionMutationBatchRecoveryEpochPath(s.root, request))
+	data, err := readRecoveryEpochFileAtRecoveryRoot(s.root, s.rootIdentity, filepath.Base(hostArgumentTransactionMutationBatchRecoveryEpochPath(s.root, request)))
 	if errors.Is(err, os.ErrNotExist) { return 0, nil }
 	if err != nil { return 0, fmt.Errorf("govba: read current recovery fencing epoch: %w", err) }
 	if len(data) != 8 { return 0, fmt.Errorf("govba: corrupt recovery fencing epoch counter") }
