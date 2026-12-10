@@ -15,11 +15,11 @@ func TestWALSnapshotPublicationRefusesReplacementWAL(t *testing.T) {
 		t.Fatal(err)
 	}
 	walPath := filepath.Join(root, "registry.wal")
-	wal, err := OpenHostArgumentTransactionRegistryWAL(walPath)
+	walFile, err := os.OpenFile(walPath, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer wal.Close()
+	defer walFile.Close()
 
 	moved := root + ".original"
 	if err := os.Rename(root, moved); err != nil {
@@ -37,7 +37,7 @@ func TestWALSnapshotPublicationRefusesReplacementWAL(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = writeAtomicWALSnapshotRelativeToWAL(walPath, wal.file, snapshotPath, []byte("must not publish"))
+	err = writeAtomicWALSnapshotRelativeToWAL(walPath, walFile, snapshotPath, []byte("must not publish"))
 	if err == nil {
 		t.Fatal("snapshot publication unexpectedly accepted a replacement WAL")
 	}
