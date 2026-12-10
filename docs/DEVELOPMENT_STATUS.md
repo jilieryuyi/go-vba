@@ -1,3 +1,6 @@
+
+
+- CI update: Actions run `48546819136` completed with both Go 1.23 jobs failing. GitHub again returned `steps: null` and `logs_url: null`; the failure reason remains unavailable. The new test is not verified as passing.
 ## 2026-12-10 — Public object Variant Rollback failure and Close retry
 
 - Extended the external public Session transaction fixture with injected Rollback failures and a retryable sequence of Close outcomes.
