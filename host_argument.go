@@ -583,16 +583,17 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 
 	// Release in reverse acquisition order: metadata default, then array tree.
 	defaultCloseErr := runtime.CloseOwnedObjectReferences(stagedDefault)
+	arrayCloseErr := runtime.CloseOwnedObjectReferences(staged)
+	// Keep pending values in acquisition order (array first, metadata default
+	// second); Close retries them in reverse acquisition/release order.
+	if arrayCloseErr != nil {
+		// Successful sibling releases are already marked in the Variant tree.
+		t.retainPendingStageCleanup(staged)
+		arrayCloseErr = fmt.Errorf("release Host array stage callback snapshot: %w", arrayCloseErr)
+	}
 	if defaultCloseErr != nil {
 		t.retainPendingStageCleanup(stagedDefault)
 		defaultCloseErr = fmt.Errorf("release Host array stage metadata snapshot: %w", defaultCloseErr)
-	}
-	arrayCloseErr := runtime.CloseOwnedObjectReferences(staged)
-	if arrayCloseErr != nil {
-		// Preserve the snapshot itself so Close can retry only outstanding
-		// leases; successful releases are idempotently marked in the Variant tree.
-		t.retainPendingStageCleanup(staged)
-		arrayCloseErr = fmt.Errorf("release Host array stage callback snapshot: %w", arrayCloseErr)
 	}
 	return errors.Join(stageErr, defaultCloseErr, arrayCloseErr)
 }
