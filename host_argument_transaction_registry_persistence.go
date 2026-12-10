@@ -63,9 +63,15 @@ func ValidateHostArgumentTransactionRegistryRecord(record HostArgumentTransactio
 		return fmt.Errorf("%w: commit evidence must be normalized", ErrHostArgumentTransactionRecordCorrupt)
 	}
 	commitEvidenceCount := 0
-	if commitAuthority != "" { commitEvidenceCount++ }
-	if commitReference != "" { commitEvidenceCount++ }
-	if commitDigest != "" { commitEvidenceCount++ }
+	if commitAuthority != "" {
+		commitEvidenceCount++
+	}
+	if commitReference != "" {
+		commitEvidenceCount++
+	}
+	if commitDigest != "" {
+		commitEvidenceCount++
+	}
 	if commitEvidenceCount != 0 && commitEvidenceCount != 3 {
 		return fmt.Errorf("%w: commit evidence fields must be complete", ErrHostArgumentTransactionRecordCorrupt)
 	}
@@ -115,7 +121,9 @@ func ValidateHostArgumentTransactionRegistryRecord(record HostArgumentTransactio
 		if partialAbortEvidence || r.ResultToken != "" {
 			return fmt.Errorf("%w: Unknown record has incomplete or terminal metadata", ErrHostArgumentTransactionRecordCorrupt)
 		}
-		if commitEvidenceCount != 0 || r.CommitEvidenceFencingEpoch != 0 { return fmt.Errorf("%w: Unknown record cannot contain commit evidence", ErrHostArgumentTransactionRecordCorrupt) }
+		if commitEvidenceCount != 0 || r.CommitEvidenceFencingEpoch != 0 {
+			return fmt.Errorf("%w: Unknown record cannot contain commit evidence", ErrHostArgumentTransactionRecordCorrupt)
+		}
 		if r.CommitDecisionRecorded && hasAbortEvidence {
 			return fmt.Errorf("%w: Unknown record cannot combine a commit decision with abort evidence", ErrHostArgumentTransactionRecordCorrupt)
 		}
