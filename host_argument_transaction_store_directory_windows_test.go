@@ -311,3 +311,35 @@ func TestWindowsTransactionStoreOrphanCleanupPreservesPublishedTarget(t *testing
 		}
 	}
 }
+
+func TestWindowsTransactionStagingStoreOpenReclaimsOrphanTemps(t *testing.T) {
+	root := t.TempDir()
+	orphanNames := []string{
+		".govba-txn-0123456789abcdef0123456789abcdef.tmp",
+		".govba-stage-abcdef0123456789abcdef0123456789.tmp",
+	}
+	for _, name := range orphanNames {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("orphan"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	committed := filepath.Join(root, "committed.stage")
+	if err := os.WriteFile(committed, []byte("committed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenFileHostArgumentTransactionStagingStore(root)
+	if err != nil {
+		t.Fatalf("open staging store with orphan temps: %v", err)
+	}
+	for _, name := range orphanNames {
+		if _, err := os.Stat(filepath.Join(root, name)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("orphan %q still exists or stat failed unexpectedly: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(committed); err != nil {
+		t.Fatalf("committed staging payload was removed: %v", err)
+	}
+	if store == nil {
+		t.Fatal("staging store was not returned")
+	}
+}
