@@ -369,3 +369,78 @@ func TestAtomicFencedHostLedgerBarrierRejectsDelayedMutation(t *testing.T) {
 		t.Fatalf("delayed owner caused %d effects, want zero", ledger.effects)
 	}
 }
+
+
+// TestAtomicFencedHostLedgerBarrierSerializesWithConcurrentDelayedMutation
+// stresses the Host's single commit boundary when lease handoff races a
+// request already queued by the former owner. The old request may linearize
+// before the barrier, but once the barrier returns every subsequent old-epoch
+// request must be rejected.
+func TestAtomicFencedHostLedgerBarrierSerializesWithConcurrentDelayedMutation(t *testing.T) {
+	const rounds = 64
+	for round := 0; round < rounds; round++ {
+		request := newCoordinatorTestRequest(t, fmt.Sprintf("atomic-host-ledger-barrier-race-%d", round))
+		mutation := atomicLedgerMutation(t, 1, "sheet6!A1", "before", "after")
+		ledger := newAtomicFencedHostLedgerFixture()
+		ledger.seed(request, mutation, *mutation.ExpectedBefore)
+		bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		start := make(chan struct{})
+		results := make(chan error, 2)
+		go func() {
+			<-start
+			results <- bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 1)
+		}()
+		go func() {
+			<-start
+			results <- bridge.AdvanceFencingEpoch(context.Background(), request, 2)
+		}()
+		close(start)
+
+		first, second := <-results, <-results
+		barrierErr := first
+		if errors.Is(first, ErrHostArgumentTransactionMutationStaleFencingEpoch) || first == nil {
+			// Identify the barrier result by checking whether it is an error:
+			// the stale result can only belong to Apply; a successful result
+			// may belong to either operation, so inspect the ledger high-water.
+			ledger.mu.Lock()
+			epoch := ledger.epochs[atomicLedgerOperationScope(request)]
+			ledger.mu.Unlock()
+			if epoch != 2 {
+				t.Fatalf("round %d: Host epoch=%d, want barrier epoch 2", round, epoch)
+			}
+			barrierErr = nil
+		}
+		if barrierErr != nil && second == nil {
+			barrierErr = nil
+		}
+		if barrierErr != nil {
+			t.Fatalf("round %d: concurrent barrier did not succeed: results=(%v, %v)", round, first, second)
+		}
+		if first != nil && !errors.Is(first, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+			t.Fatalf("round %d: unexpected first result: %v", round, first)
+		}
+		if second != nil && !errors.Is(second, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+			t.Fatalf("round %d: unexpected second result: %v", round, second)
+		}
+
+		// Regardless of which operation won the race, the completed barrier
+		// establishes a permanent rejection boundary for the former owner.
+		if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 1); !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+			t.Fatalf("round %d: delayed epoch-1 retry after barrier = %v, want stale epoch", round, err)
+		}
+		ledger.mu.Lock()
+		epoch := ledger.epochs[atomicLedgerOperationScope(request)]
+		effects := ledger.effects
+		ledger.mu.Unlock()
+		if epoch != 2 {
+			t.Fatalf("round %d: final Host epoch=%d, want 2", round, epoch)
+		}
+		if effects > 1 {
+			t.Fatalf("round %d: effects=%d, want at most one pre-barrier effect", round, effects)
+		}
+	}
+}
