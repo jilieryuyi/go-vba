@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync"
 	"testing"
 )
@@ -127,4 +128,43 @@ func TestAtomicMutationAdapterRejectsInvalidFenceAndMutation(t *testing.T) {
 		t.Fatalf("invalid mutation error=%v; want invalid payload", err)
 	}
 	if host.applied != 0 { t.Fatalf("Host apply count=%d; invalid inputs must not reach mutation", host.applied) }
+}
+
+
+func TestAtomicMutationAdapterIntegratesWithLeaseBackedBatchCoordinator(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-coordinator")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, _, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
+	if err != nil { t.Fatal(err) }
+
+	mutation := newBatchMutation(1, "before", "after")
+	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error)}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
+	if err != nil { t.Fatal(err) }
+	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
+		registry, manifestStore, receiptStore, adapter, leaseStore,
+	)
+	if err != nil { t.Fatal(err) }
+	receipts, _, err := coordinator.RecoverPreparedBatch(ctx, request, []HostArgumentTransactionMutation{mutation})
+	if err != nil { t.Fatalf("recover through atomic Host adapter: %v", err) }
+	if len(receipts) != 1 || receipts[0].State != HostArgumentTransactionMutationReceiptApplied {
+		t.Fatalf("recovery receipts=%+v; want one Applied receipt", receipts)
+	}
+	persisted, err := receiptStore.Load(ctx, request, mutation.Sequence)
+	if err != nil { t.Fatal(err) }
+	if persisted.RecoveryFencingEpoch != 1 || persisted.State != HostArgumentTransactionMutationReceiptApplied {
+		t.Fatalf("persisted receipt=%+v; want Applied at epoch 1", persisted)
+	}
+	if host.applied != 1 || host.epoch != 1 || host.token == "" || host.lastKey == "" {
+		t.Fatalf("Host transaction state: applied=%d owner=(%q,%d) idempotencyKey=%q", host.applied, host.token, host.epoch, host.lastKey)
+	}
 }
