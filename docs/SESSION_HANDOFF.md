@@ -5981,3 +5981,14 @@ Date: 2026-12-10
 
 - Checklist snapshot from the current `docs/DEVELOPMENT_PLAN.md`: 2,401 / 3,813 = 62.97% task completion. This is checklist delivery progress only, not a VBA/Office compatibility percentage.
 - Latest docs commit Actions Run `48563415423` also completed Failure before any steps on both Go and Windows jobs; job logs are unavailable (BlobNotFound).
+
+
+# Recovery coordinator fencing consolidation
+
+Date: 2026-12-10
+
+- `host_argument_transaction_mutation_batch_coordinator.go` now derives lease proof with `NewHostArgumentTransactionMutationFence` and reuses `hostArgumentTransactionFencedMutationAdapter` from `host_argument_transaction_mutation_fencing.go`. The duplicate coordinator-only adapter was removed.
+- The lease integration regression now asserts a non-empty token reaches the Host adapter and is retained with epoch 1. A separate test rejects a different token at the same accepted epoch.
+- Commits: `6c2e1d3`, `5054b2f`, `e82c0d6`, `8cadcac`, `4df31cc`.
+- No Actions run was returned for the inspected final code commit; do not claim test or compile success.
+- Next: validate the focused test set and full suite when Actions runner is available; then implement a real Host-owned durable transaction for accepted token/epoch + compare-and-apply + idempotency receipt. The in-memory test adapter is contract coverage only, not production proof.
