@@ -1,3 +1,11 @@
+## 2026-12-10 — Environment Close overlap serialization
+
+- Added `TestEnvironmentConcurrentCloseDoesNotDuplicateReleaseOrCompleteEarly` in `internal/interpreter/environment_parent_lifecycle_regression_test.go`.
+- The test blocks the first Environment-owned Host Release callback, invokes a second Close concurrently, and verifies the overlapping call returns `ErrEnvironmentClosing` without issuing a duplicate Release or publishing `closeComplete` early.
+- After unblocking the callback, the first Close must complete, and subsequent Close remains idempotent.
+- Commit: `65acd7d`.
+- Validation: committed regression test; local Go execution is unavailable in this workflow. CI status is checked separately and must not be interpreted as a test pass when runners do not start.
+
 ## 2026-12-10 — Concurrent pending-cleanup registration deduplication
 
 - Added `TestOwnerTokenPendingCleanupRegistryDeduplicatesConcurrentRegistrationAfterAdmissionClose`.
