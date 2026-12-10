@@ -194,3 +194,52 @@ func TestMapErrorUnclassifiedFirstJoinBranchDoesNotHideTypedHostError(t *testing
 		t.Fatal("outer adapter diagnostic was lost from cause chain")
 	}
 }
+
+
+func TestMapErrorNestedJoinKeepsPrimaryRuntimeErrorAndAllCleanupCauses(t *testing.T) {
+	primaryCause := errors.New("procedure body failure")
+	firstCleanupCause := errors.New("rollback failure")
+	secondCleanupCause := errors.New("close failure")
+	primary := &RuntimeError{
+		Number:      35,
+		Description: "Sub or Function not defined",
+		Source:      "Module1.Worker",
+		Cause:       primaryCause,
+		CallStack:   []ErrorFrame{{Procedure: "Module1.Worker"}},
+	}
+	rollback := NewHostError(440, "rollback automation failure", "Office.Transaction.Rollback", "", 0, firstCleanupCause)
+	closeErr := NewHostError(91, "close object failure", "Office.Range.Close", "", 0, secondCleanupCause)
+
+	// The operation error is nested under both a join and a single-error
+	// wrapper. Cleanup failures are retained, but must not replace error 35.
+	inner := errors.Join(fmt.Errorf("execution wrapper: %w", primary), rollback)
+	outer := fmt.Errorf("evaluation teardown: %w", errors.Join(inner, closeErr))
+
+	mapped := MapError(outer)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 35 || mapped.Description != primary.Description || mapped.Source != primary.Source {
+		t.Fatalf("primary runtime metadata = %#v, want error 35 from procedure execution", mapped)
+	}
+	for _, cause := range []error{primaryCause, firstCleanupCause, secondCleanupCause} {
+		if !errors.Is(mapped, cause) {
+			t.Errorf("mapped cause chain lost %v", cause)
+		}
+	}
+	var gotRollback *HostError
+	if !errors.As(mapped, &gotRollback) || gotRollback.Source != "Office.Transaction.Rollback" {
+		t.Fatalf("rollback HostError not retained: %#v", gotRollback)
+	}
+	var gotClose *HostError
+	if !errors.As(mapped, &gotClose) || gotClose.Source != "Office.Range.Close" {
+		t.Fatalf("close HostError not retained: %#v", gotClose)
+	}
+
+	// RuntimeError values are copied at the mapping boundary. Mutating the
+	// returned stack must not mutate the error object supplied by the caller.
+	mapped.CallStack[0].Procedure = "mutated"
+	if primary.CallStack[0].Procedure != "Module1.Worker" {
+		t.Fatal("mapped CallStack aliases the original RuntimeError")
+	}
+}
