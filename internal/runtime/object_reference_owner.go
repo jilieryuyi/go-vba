@@ -73,8 +73,9 @@ func (owner *ObjectReferenceOwnerToken) CloseAdmission() int {
 }
 
 // AcquisitionsDone returns a stable notification channel that closes once
-// admission is closed and every Retain callback that reserved admission has
-// finished. It deliberately does not wait for active leases to be released.
+// admission is closed and every owner-aware clone transaction has finished,
+// including rollback and pending-cleanup registration after the final Retain.
+// It deliberately does not wait for active leases to be released.
 // Shutdown should wait on this channel before retrying registered rollback
 // cleanup, then release ordinary owned values and observe Done for full drain.
 func (owner *ObjectReferenceOwnerToken) AcquisitionsDone() <-chan struct{} {
@@ -223,7 +224,7 @@ func (owner *ObjectReferenceOwnerToken) PruneCompletedPendingCleanups() int {
 
 // RetryPendingCleanups retries every rollback cleanup registered with this
 // owner. Failed handles remain registered for a later shutdown retry. The
-// caller should close admission and wait for in-flight acquisitions first.
+// caller must close admission and wait for AcquisitionsDone first.
 func (owner *ObjectReferenceOwnerToken) RetryPendingCleanups() error {
 	if owner == nil {
 		return nil
