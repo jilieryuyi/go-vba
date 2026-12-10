@@ -17,39 +17,15 @@ import (
 // temporary file is created. Renameat and fsync then operate on the same
 // directory descriptor, so a later pathname replacement cannot redirect the
 // snapshot publication into a different directory.
-func writeAtomicWALSnapshotRelativeToWAL(walPath string, walFile *os.File, snapshotPath string, data []byte) error {
-	if walFile == nil || filepath.Dir(walPath) != filepath.Dir(snapshotPath) ||
+func writeAtomicWALSnapshotRelativeToWAL(directory *os.File, walPath string, walFile *os.File, snapshotPath string, data []byte) error {
+	if directory == nil || walFile == nil || filepath.Dir(walPath) != filepath.Dir(snapshotPath) ||
 		filepath.Base(walPath) == "." || filepath.Base(walPath) == string(filepath.Separator) ||
 		filepath.Base(snapshotPath) == "." || filepath.Base(snapshotPath) == string(filepath.Separator) {
 		return fmt.Errorf("govba: invalid WAL checkpoint paths")
 	}
-	dirPath := filepath.Dir(walPath)
-	dirFD, err := syscall.Open(dirPath, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
-	if err != nil {
-		return fmt.Errorf("govba: open WAL checkpoint directory: %w", err)
-	}
-	dir := os.NewFile(uintptr(dirFD), dirPath)
-	defer dir.Close()
-
-	walFD, err := syscall.Openat(dirFD, filepath.Base(walPath), syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return fmt.Errorf("%w: reopen WAL relative to checkpoint directory: %v", ErrHostArgumentTransactionWALPathReplaced, err)
-	}
-	openedWAL := os.NewFile(uintptr(walFD), walPath)
-	openedInfo, statErr := openedWAL.Stat()
-	closeErr := openedWAL.Close()
-	if statErr != nil {
-		return fmt.Errorf("govba: inspect WAL relative to checkpoint directory: %w", statErr)
-	}
-	if closeErr != nil {
-		return fmt.Errorf("govba: close WAL identity handle: %w", closeErr)
-	}
-	liveInfo, err := walFile.Stat()
-	if err != nil {
-		return fmt.Errorf("govba: inspect open WAL before checkpoint: %w", err)
-	}
-	if !openedInfo.Mode().IsRegular() || !os.SameFile(liveInfo, openedInfo) {
-		return ErrHostArgumentTransactionWALPathReplaced
+	dirFD := int(directory.Fd())
+	if err := verifyHostArgumentTransactionWALAtDirectory(directory, walPath, walFile, nil); err != nil {
+		return err
 	}
 
 	var nonce [16]byte
@@ -96,7 +72,7 @@ func writeAtomicWALSnapshotRelativeToWAL(walPath string, walFile *os.File, snaps
 		return fmt.Errorf("govba: publish WAL snapshot relative to directory: %w", err)
 	}
 	published = true
-	if err := dir.Sync(); err != nil {
+	if err := directory.Sync(); err != nil {
 		return fmt.Errorf("govba: sync WAL checkpoint directory: %w", err)
 	}
 	return nil
