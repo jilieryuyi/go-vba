@@ -19,8 +19,9 @@ This covers both directions of queue registration (clone -> stage and stage -> c
 
 ## Validation
 
-- GitHub Actions results are pending inspection for this commit.
-- No local test execution is claimed. Recent workflow runs have failed both Go 1.23 test jobs and Windows native Automation jobs while returning no step details; no passing status is claimed.
+- GitHub Actions run `48489514638` for code commit `2be36d0` completed with `failure`.
+- Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` jobs failed. GitHub's job summary returned no step details, and the job-log download endpoint returned `BlobNotFound`, so the failure cause remains unavailable.
+- No local test execution is claimed; no passing status is claimed.
 - Race, vet, and Windows runtime behavior remain unverified.
 
 ## Next
