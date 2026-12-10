@@ -15,8 +15,10 @@ var ErrCleanupDiagnosticsInvalid = errors.New("cleanup diagnostics report incons
 // outstanding work after a successful fallback cleanup.
 //
 // The method is intended for tests, diagnostics, and Host adapter health
-// checks at lifecycle boundaries. Like CleanupDiagnostics, it must not be
-// treated as a synchronization barrier against concurrent Context operations.
+// checks at quiescent lifecycle boundaries. Close temporarily detaches cleanup
+// batches while invoking callbacks, so validation during those callbacks may
+// observe transient queue/token count mismatches. Like CleanupDiagnostics, this
+// method is not a synchronization barrier against concurrent Context operations.
 func (c *EvaluationContext) ValidateCleanup() error {
 	if c == nil {
 		return nil
