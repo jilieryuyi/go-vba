@@ -7095,3 +7095,13 @@ Date: 2026-12-11
 - Implementation commit: `3674695e7378f3d2467777d41470d4193048ff46`.
 - Regression test commit: `80044b4e2841afd017dd0938e469c15644103543`.
 - Validation: changes are present on `main`; full `go test`, race tests, and gofmt have not been run in this environment. CI jobs have historically failed before exposing runner steps/logs; no test pass is claimed.
+
+
+## 2026-12-11 — Root-relative Recovery Gate cross-process regression
+
+- Added `TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess` in `host_argument_transaction_mutation_batch_recovery_gate_test.go`.
+- The parent process acquires the gate through `acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot`; a separately started test process opens the same lease store and attempts acquisition through the same root-relative API.
+- The child must time out while the parent owns the gate. This exercises the root-relative production path across process boundaries, rather than testing only the legacy pathname opener.
+- Commit: `7c366fc2df8c5c3121f35deb453b3b997ca966fc`.
+- Validation: no workflow run was returned for this commit, and no local Go execution is available in this workflow. The regression is committed but **not verified as passing**.
+- Next: obtain actionable Linux/Windows CI execution; then add deterministic root-replacement tests around the root-relative acquisition path and audit remaining recovery store operations for any pathname-based access that bypasses the captured root identity.
