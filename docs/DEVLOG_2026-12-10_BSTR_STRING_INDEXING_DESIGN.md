@@ -49,6 +49,23 @@ The two one-code-unit Mid results above cannot be represented losslessly by a Go
 - Tests prove that UTF-16 code-unit slicing is lossless even when a slice splits a surrogate pair.
 - Full Go 1.23 tests, race detector, vet, and Windows Automation tests pass before this work is marked complete.
 
-## Current status
+## Implementation progress — 2026-12-10
 
-Design record only. No runtime representation or intrinsic behavior is changed by this document. The current implementation still has code-point indexing in `Left`, `Right`, `Mid`, and string-search start positions.
+The first implementation slice is now committed:
+
+- `Variant` stores an owned UTF-16 code-unit payload for String values while retaining the existing Go string compatibility field.
+- Added `StringFromUTF16`, `TextUTF16`, and `UTF16Len`.
+- `Variant.Clone` deep-copies the UTF-16 payload.
+- `Len` and `LenB` use the lossless UTF-16 payload.
+- `Left`, `Right`, and `Mid` slice UTF-16 code units and return `StringFromUTF16`, including slices that contain an isolated surrogate.
+- `VariantToAutomationBSTR` and `AutomationBSTRToVariant` preserve exact code units.
+- Added regression tests for surrogate-pair splitting, clone ownership, and BSTR round trips.
+
+The legacy `Text()` accessor remains source-compatible and returns a Go UTF-8 view. It cannot represent an isolated surrogate and therefore displays U+FFFD for that code unit; callers requiring exact fidelity must use `TextUTF16()`.
+
+## Remaining work
+
+- Migrate `InStr` and `InStrRev` to UTF-16 positions without losing their compare-mode behavior.
+- Audit `Replace`, `Split`, `Join`, `StrReverse`, `AscW`, `ChrW`, concatenation, and string conversions.
+- Audit all direct Variant string construction and text access paths for payload synchronization.
+- Run the full Go test suite, race detector, vet, and Windows Automation tests. CI has not yet reported a run for this implementation batch.
