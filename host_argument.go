@@ -1099,9 +1099,18 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry Host transaction clone rollback cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			t.mu.Lock()
-			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("%w: completed Clone Rollback token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
-			t.mu.Unlock()
+			// The cleanup callback may have re-entered the registry and attached
+			// a new dependent obligation while the resource was being released.
+			// Keep the already-released handle: Retry is idempotent, and retaining
+			// the queue entry lets a later pass discharge the token after blockers
+			// complete instead of orphaning a pending registry obligation.
+			completionErr := fmt.Errorf("%w: completed Clone Rollback token is still blocked", interpreter.ErrCleanupDependencyBlocked)
+			if transferErr := transferHostCleanupToken(token, hostCleanupOwnerCloneInFlight, hostCleanupOwnerClone); transferErr != nil {
+				completionErr = errors.Join(completionErr, fmt.Errorf("restore Clone Rollback cleanup ownership after blocked completion: %w", transferErr))
+			}
+			remaining = append(remaining, handle)
+			remainingTokens = append(remainingTokens, token)
+			result = errors.Join(result, completionErr)
 		}
 	}
 	reversePendingCloneCleanup(remaining, remainingTokens)
@@ -1153,9 +1162,16 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry Host array stage snapshot cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			t.mu.Lock()
-			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("%w: Stage snapshot token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
-			t.mu.Unlock()
+			// Release is idempotent on an already-closed Variant. Preserve the
+			// queue entry when a re-entrant callback adds a dependency before
+			// Complete, so the token can be discharged on a later pass.
+			completionErr := fmt.Errorf("%w: completed Stage snapshot token is still blocked", interpreter.ErrCleanupDependencyBlocked)
+			if transferErr := transferHostCleanupToken(token, hostCleanupOwnerStageInFlight, hostCleanupOwnerStage); transferErr != nil {
+				completionErr = errors.Join(completionErr, fmt.Errorf("restore Stage snapshot cleanup ownership after blocked completion: %w", transferErr))
+			}
+			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
+			result = errors.Join(result, completionErr)
 		}
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
@@ -1207,9 +1223,13 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry dependent Host array stage snapshot cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			t.mu.Lock()
-			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("%w: dependent Stage snapshot token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
-			t.mu.Unlock()
+			completionErr := fmt.Errorf("%w: completed dependent Stage snapshot token is still blocked", interpreter.ErrCleanupDependencyBlocked)
+			if transferErr := transferHostCleanupToken(token, hostCleanupOwnerDependentStageInFlight, hostCleanupOwnerDependentStage); transferErr != nil {
+				completionErr = errors.Join(completionErr, fmt.Errorf("restore dependent Stage cleanup ownership after blocked completion: %w", transferErr))
+			}
+			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
+			result = errors.Join(result, completionErr)
 		}
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
