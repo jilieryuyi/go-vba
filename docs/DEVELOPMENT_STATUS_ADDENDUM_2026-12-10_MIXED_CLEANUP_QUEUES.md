@@ -77,3 +77,8 @@ Regression coverage:
 Latest implementation commits: `e659a6b`, `de9836b`, `124aee7`, `1b95243`, `fcdae2d`.
 
 Latest test-fixture correction: `a44e71a` sets the injected Release-failure budget to cover the partial metadata rollback, both nested array-snapshot leaves, and the first adapter retry. This ensures the regression actually observes the blocked state before the successful retry.
+
+CI diagnostics for the dependency-ordering batch:
+- Workflow run `48502538080` reports failure for both Go 1.23 and Windows native Automation jobs.
+- Both jobs expose `steps: null` and `logs_url: null`; downloading the job log returns GitHub storage `BlobNotFound`.
+- This is not sufficient evidence to attribute the failure to the new code or to claim a test pass. Local Go test execution was not available in this work session.
