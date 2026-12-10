@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // ErrHostArgumentTransactionIdempotencyUnsupported indicates that a caller
@@ -283,12 +284,23 @@ func (e *HostArgumentTransactionRejectedCleanupError) TransferCleanupTo(owner Ho
 	e.transferInProgress = true
 	e.mu.Unlock()
 
-	err := callRetainHostArgumentTransactionCleanup(owner, e.retryCleanupFromOwner)
+	// The owner may retain the callback and still return an error or panic.
+	// Keep it inert until registration has returned successfully so a failed
+	// transfer cannot leave two parties believing they own the same Close.
+	var activated atomic.Bool
+	ownerCleanup := func() error {
+		if !activated.Load() {
+			return ErrHostArgumentTransactionCleanupInProgress
+		}
+		return e.retryCleanupFromOwner()
+	}
+	err := callRetainHostArgumentTransactionCleanup(owner, ownerCleanup)
 
 	e.mu.Lock()
 	e.transferInProgress = false
 	if err == nil {
 		e.transferred = true
+		activated.Store(true)
 	}
 	e.mu.Unlock()
 	if err != nil {
