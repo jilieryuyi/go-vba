@@ -200,7 +200,7 @@ func (tx *retainingScalarStageTransaction) Stage(_ context.Context, _ HostArgume
 
 func (tx *retainingScalarStageTransaction) Rollback(context.Context) error {
 	tx.rollbackCalls++
-	if tx.retained.Kind() == runtime.VariantEmpty {
+	if tx.retained.Kind() == runtime.EmptyKind {
 		return nil
 	}
 	err := runtime.CloseOwnedObjectReferences(tx.retained)
@@ -210,7 +210,7 @@ func (tx *retainingScalarStageTransaction) Rollback(context.Context) error {
 
 func (tx *retainingScalarStageTransaction) Close() error {
 	tx.closeCalls++
-	if tx.retained.Kind() == runtime.VariantEmpty {
+	if tx.retained.Kind() == runtime.EmptyKind {
 		return nil
 	}
 	err := runtime.CloseOwnedObjectReferences(tx.retained)
