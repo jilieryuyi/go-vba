@@ -801,3 +801,46 @@ func TestPublicHostTransactionAdapterClassifiesInvalidArrayMetadata(t *testing.T
 		t.Fatalf("valid scalar stage after invalid metadata = %v", err)
 	}
 }
+
+type mutatingBridgeArrayStageTransaction struct {
+	*bridgeTestTransaction
+	mutatedValue int64
+	mutatedBounds []ArrayBound
+}
+
+func (t *mutatingBridgeArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
+	if err := value.SetArrayAt([]int64{0}, Long(99)); err != nil {
+		return err
+	}
+	metadata.Bounds[0].Lower = 10
+	t.mutatedValue, _ = value.ArrayAt([]int64{0})
+	t.mutatedBounds = append([]ArrayBound(nil), metadata.Bounds...)
+	return nil
+}
+
+func TestPublicHostTransactionAdapterStageArrayPassesIsolatedSnapshot(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	original, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Long(1))
+	if err != nil { t.Fatal(err) }
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Long(1),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	underlying := &mutatingBridgeArrayStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	if err := adapter.StageArray(context.Background(), location, original, metadata); err != nil {
+		t.Fatalf("StageArray: %v", err)
+	}
+	got, err := original.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	gotInt, _ := got.Int64()
+	if gotInt != 1 {
+		t.Fatalf("caller array element after Host mutation = %d, want 1", gotInt)
+	}
+	if metadata.Bounds[0].Lower != 0 {
+		t.Fatalf("caller metadata lower bound after Host mutation = %d, want 0", metadata.Bounds[0].Lower)
+	}
+	if underlying.mutatedValue != 99 || len(underlying.mutatedBounds) != 1 || underlying.mutatedBounds[0].Lower != 10 {
+		t.Fatalf("Host callback did not observe its own mutable snapshot: value=%d bounds=%#v", underlying.mutatedValue, underlying.mutatedBounds)
+	}
+}
