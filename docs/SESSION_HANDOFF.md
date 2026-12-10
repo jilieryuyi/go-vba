@@ -1,3 +1,17 @@
+# Immutable store durability capabilities
+
+Date: 2026-12-11
+
+- Added durability capability APIs for the immutable mutation Manifest and Host Commit Evidence stores.
+- Added `InspectHostArgumentTransactionDurabilityWithStores`, extending diagnostics across Receipt Journal, Recovery Lease, optional WAL, Manifest, and Commit Evidence.
+- Unified the directory-sync support predicate for receipt-backed immutable stores.
+- Commits: methods `f561106e57598c92a78d3fbaa10a79ebaf588d91`, `4d611ea7f7611347e7434f3e0151ebab6f004046`; shared predicate `178a2b5c449cddaa84bdb7666415f2cec7aeb4cf`; diagnostics `1637f531e3b159e0087cb34abe73f068033af91b`; tests `ce59f4decf7e04da9986e72c2c8801fd02cb0749`.
+- Devlog: `docs/DEVLOG_2026-12-11_IMMUTABLE_STORE_DURABILITY.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_IMMUTABLE_STORE_DURABILITY.md`.
+- Dedicated handoff: `docs/SESSION_HANDOFF_2026-12-11_IMMUTABLE_STORE_DURABILITY.md`.
+- Validation remains pending; no compile/test/race/vet/platform success is claimed.
+- Next: separate configured, open/closed, and capability state; review external directory removal and add platform-specific assertions.
+
 # WAL durability diagnostics
 
 Date: 2026-12-11
