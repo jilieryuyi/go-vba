@@ -62,7 +62,9 @@ func (w *HostArgumentTransactionRegistryWAL) Checkpoint() (uint64, error) {
 	}
 	publishSnapshot := w.publishSnapshot
 	if publishSnapshot == nil {
-		publishSnapshot = writeAtomicWALSnapshot
+		publishSnapshot = func(snapshotPath string, data []byte) error {
+			return writeAtomicWALSnapshotRelativeToWAL(w.path, w.file, snapshotPath, data)
+		}
 	}
 	if err := publishSnapshot(w.path+".snapshot", envelope); err != nil {
 		return 0, err
