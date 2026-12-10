@@ -6105,3 +6105,6 @@ Date: 2026-12-10
 - Latest CI for these commits must be inspected before claiming validation.
 
 - Review correction: rollback snapshot is captured before mutation while holding the fixture transaction mutex, then passed into the commit helper. This avoids accidentally snapshotting already-mutated state. Commit `7af4b3f`.
+
+- Added pre-publication failure coverage after temp write, after temp-file Sync, and before rename, plus non-Windows directory-sync error reconciliation. Commit `ea9b9d7`; details in `docs/DEVLOG_2026-12-10_HOST_COMMIT_ROLLBACK.md`.
+- Directory-sync error injection occurs after the real Sync call; this validates error-path reconciliation, not actual kernel/filesystem failure or crash durability. Close syscall failure remains un-injected.
