@@ -249,3 +249,53 @@ func TestFileTransactionStagingStorePublicationWinsCancellationRace(t *testing.T
 		t.Fatalf("published payload = %q, want %q", got, payload)
 	}
 }
+
+
+func TestFileTransactionStagingStorePreservesCancellationAndLeaseReleaseErrors(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(t.TempDir(), "staging"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "staging-cancel-release-error")
+	marker := filepath.Join(store.root, ".govba-staging.writer-lock")
+	lease, err := acquireHostArgumentTransactionStagingWriterLease(store.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalMarker, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.release(); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store.crashHook = func(boundary string) {
+		if boundary != hostArgumentTransactionStagingAfterTempCreate {
+			return
+		}
+		cancel()
+		if err := os.WriteFile(marker, []byte("foreign marker"), 0600); err != nil {
+			t.Errorf("replace lease marker in fault hook: %v", err)
+		}
+	}
+	saveErr := store.Save(ctx, request, []byte("not published"))
+	if !errors.Is(saveErr, context.Canceled) {
+		t.Fatalf("Save error = %v, want context canceled", saveErr)
+	}
+	if saveErr == nil || !strings.Contains(saveErr.Error(), "staging writer marker changed") {
+		t.Fatalf("Save error = %v, want joined lease-release marker error", saveErr)
+	}
+
+	// Restore the owned marker so the zero-reference lease entry can retry
+	// cleanup on the next acquire instead of leaving the test's root locked.
+	if err := os.WriteFile(marker, originalMarker, 0600); err != nil {
+		t.Fatal(err)
+	}
+	store.crashHook = nil
+	if err := store.Save(context.Background(), request, []byte("retry after cleanup")); err != nil {
+		t.Fatalf("Save after lease cleanup retry: %v", err)
+	}
+}
