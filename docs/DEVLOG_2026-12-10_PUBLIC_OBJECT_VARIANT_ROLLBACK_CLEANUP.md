@@ -53,3 +53,14 @@ The fixture preserves the earlier invocation-cleanup Close error, then exercises
 - Test commits: `d7e8f22`, corrected callback sequence in `12715b7`.
 - CI for `12715b7`: queued at documentation update time; previous CI runs fail almost immediately before exposing job steps or runner details. Do not claim test success until a runner executes it.
 - Next: use the Actions run details/logs to determine whether CI is failing before checkout/runner allocation or during Go tests; continue auditing adapter-owned native object lease accounting.
+
+## Cleanup dependency edge/owner reconciliation
+
+Hardened `publicHostArgumentTransactionAdapter.validateCleanupQueueLedger`. It now cross-checks each dependency edge's dependent and prerequisite IDs against the same atomic pending-token snapshot, and verifies that both edge owner labels exactly match the owners recorded for those IDs. A missing endpoint, empty label, or stale/mismatched owner now fails closed before the underlying Host transaction Close callback can run.
+
+Added `TestPublicHostTransactionCleanupLedgerValidatesDependencyEdgeOwnership`, which builds a real Stage-snapshot prerequisite and Clone-Rollback dependent, places both obligations in their corresponding adapter retry queues, and verifies the complete queue/token/edge ledger is accepted and remains registry-valid.
+
+- Implementation commit: `34b6cd5`.
+- Regression test commit: `c9028be`.
+- CI run `48548723287` failed before allocating a runner (both jobs have empty runner names and zero steps). This is not evidence of a Go test failure; local execution remains unavailable in this workflow.
+- Next: strengthen fault-injection coverage for cleanup dependency handoff/queue reconciliation, and investigate repository Actions execution availability independently from code validation.
