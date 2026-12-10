@@ -336,6 +336,10 @@ type hostProcedureStage struct {
 	arrayMetadata runtime.ArrayArgumentMetadata
 	originalArrayMetadata runtime.ArrayArgumentMetadata
 	transactionalArray bool
+	// sourceMetadataDefault is transferred by a transactional ReadArray. It
+	// remains owned until the stage has finished and is released with the
+	// other source snapshot values.
+	sourceMetadataDefault *runtime.Variant
 }
 
 func (s *hostProcedureStage) snapshot() runtime.Variant {
@@ -367,6 +371,14 @@ func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime
 		return fmt.Errorf("retain staged Host ByRef snapshot: %w", err)
 	}
 	s.original, s.value = original, current
+	// Read/ReadArray transaction adapters transfer their owned snapshot to
+	// this stage. Ordinary borrowed Host values contain no owned leases, so
+	// CloseOwnedObjectReferences remains a no-op for those inputs.
+	s.retired = append(s.retired, value)
+	if s.sourceMetadataDefault != nil {
+		s.retired = append(s.retired, *s.sourceMetadataDefault)
+		s.sourceMetadataDefault = nil
+	}
 	return nil
 }
 
@@ -795,10 +807,12 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					if snapshotErr := validateHostArrayReadSnapshot(parameter, value, transactionalMetadata); snapshotErr != nil {
 						return runtime.Variant{}, updated, snapshotErr
 					}
+					metadataDefault := transactionalMetadata.ElementDefault
 					stage = &hostProcedureStage{
 						reference: input.Reference,
 						inputIndex: inputIndex, arrayMetadata: transactionalMetadata.Clone(),
 						originalArrayMetadata: transactionalMetadata.Clone(), transactionalArray: true,
+						sourceMetadataDefault: &metadataDefault,
 					}
 				} else {
 					// Array versioning is negotiated only across wrappers for the
