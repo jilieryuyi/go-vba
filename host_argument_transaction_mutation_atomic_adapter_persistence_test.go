@@ -23,6 +23,7 @@ type durableAtomicMutationTestStore struct {
 	epoch uint64
 	outcomes map[string]bool
 	applied int
+	persistErr error
 }
 
 type durableAtomicMutationTestSnapshot struct {
@@ -54,6 +55,7 @@ func openDurableAtomicMutationTestStore(path string, initial HostArgumentTransac
 }
 
 func (s *durableAtomicMutationTestStore) persistLocked() error {
+	if s.persistErr != nil { return s.persistErr }
 	snapshot := durableAtomicMutationTestSnapshot{State:s.state, Token:s.token, Epoch:s.epoch, Outcomes:s.outcomes, Applied:s.applied}
 	data, err := json.Marshal(snapshot)
 	if err != nil { return err }
@@ -72,6 +74,21 @@ func (s *durableAtomicMutationTestStore) persistLocked() error {
 	closeErr := dir.Close()
 	if syncErr != nil { return syncErr }
 	return closeErr
+}
+
+// commitLocked models a Host transaction: an unsuccessful durable commit
+// restores every in-memory field so a failed transaction cannot leak a
+// partially-applied mutation to subsequent observers in this fixture.
+func (s *durableAtomicMutationTestStore) commitLocked() error {
+	previousState, previousToken, previousEpoch, previousApplied := s.state, s.token, s.epoch, s.applied
+	previousOutcomes := make(map[string]bool, len(s.outcomes))
+	for key, value := range s.outcomes { previousOutcomes[key] = value }
+	if err := s.persistLocked(); err != nil {
+		s.state, s.token, s.epoch, s.applied = previousState, previousToken, previousEpoch, previousApplied
+		s.outcomes = previousOutcomes
+		return err
+	}
+	return nil
 }
 
 func (s *durableAtomicMutationTestStore) ObserveMutation(ctx context.Context, _ HostArgumentTransactionOperationRequest, _ HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
@@ -95,13 +112,13 @@ func (s *durableAtomicMutationTestStore) ApplyMutationAtomically(ctx context.Con
 	}
 	if s.outcomes[key] {
 		if epochAdvanced {
-			return s.persistLocked()
+			return s.commitLocked()
 		}
 		return nil
 	}
 	if s.state == *mutation.ExpectedAfter {
 		s.outcomes[key] = true
-		return s.persistLocked()
+		return s.commitLocked()
 	}
 	if s.state != *mutation.ExpectedBefore {
 		return ErrHostArgumentTransactionMutationReceiptConflict
@@ -109,7 +126,7 @@ func (s *durableAtomicMutationTestStore) ApplyMutationAtomically(ctx context.Con
 	s.state = *mutation.ExpectedAfter
 	s.applied++
 	s.outcomes[key] = true
-	return s.persistLocked()
+	return s.commitLocked()
 }
 
 type durableAtomicMutationTestAdapter struct {
@@ -160,5 +177,44 @@ func TestAtomicMutationAdapterRestoresIdempotencyLedgerAcrossStoreReopen(t *test
 	}
 	if len(reopenedStore.outcomes) != 1 {
 		t.Fatalf("reopened idempotency outcomes=%d; want one durable outcome", len(reopenedStore.outcomes))
+	}
+}
+
+
+func TestAtomicMutationTestStoreRollsBackMemoryWhenDurableCommitFails(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-commit-rollback")
+	mutation := newBatchMutation(1, "before", "after")
+	path := filepath.Join(t.TempDir(), "host-state.json")
+	store, err := openDurableAtomicMutationTestStore(path, *mutation.ExpectedBefore)
+	if err != nil { t.Fatal(err) }
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+
+	store.persistErr = errors.New("injected durable commit failure")
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); !errors.Is(err, store.persistErr) {
+		t.Fatalf("Apply error=%v; want injected commit failure", err)
+	}
+	if store.state != *mutation.ExpectedBefore || store.token != "" || store.epoch != 0 || store.applied != 0 || len(store.outcomes) != 0 {
+		t.Fatalf("failed transaction leaked in-memory changes: state=%+v token=%q epoch=%d applied=%d outcomes=%d",
+			store.state, store.token, store.epoch, store.applied, len(store.outcomes))
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed initial commit left durable snapshot: stat err=%v", err)
+	}
+
+	store.persistErr = nil
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-one", 1); err != nil {
+		t.Fatalf("retry after failed commit: %v", err)
+	}
+	if store.state != *mutation.ExpectedAfter || store.applied != 1 || len(store.outcomes) != 1 {
+		t.Fatalf("successful retry state=%+v applied=%d outcomes=%d; want ExpectedAfter/1/1",
+			store.state, store.applied, len(store.outcomes))
+	}
+	reopened, err := openDurableAtomicMutationTestStore(path, *mutation.ExpectedBefore)
+	if err != nil { t.Fatal(err) }
+	if reopened.state != *mutation.ExpectedAfter || reopened.applied != 1 || len(reopened.outcomes) != 1 {
+		t.Fatalf("reopened snapshot state=%+v applied=%d outcomes=%d; want ExpectedAfter/1/1",
+			reopened.state, reopened.applied, len(reopened.outcomes))
 	}
 }
