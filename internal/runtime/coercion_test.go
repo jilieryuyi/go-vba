@@ -257,3 +257,38 @@ func TestConvertDateToStringAndNumeric(t *testing.T) {
 		t.Fatalf("Date to Currency scaled = %d, want 452925000", value)
 	}
 }
+
+
+func TestStringCoercionRejectsUnpairedUTF16Surrogates(t *testing.T) {
+	invalid := StringFromUTF16([]uint16{'1', 0xD800})
+	for _, tc := range []struct {
+		name   string
+		target Kind
+	}{
+		{name: "Boolean", target: BooleanKind},
+		{name: "Double", target: DoubleKind},
+		{name: "Date", target: DateKind},
+		{name: "Decimal", target: DecimalKind},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := Convert(invalid, tc.target); err == nil {
+				t.Fatalf("Convert(invalid UTF-16, %v) unexpectedly succeeded", tc.target)
+			}
+		})
+	}
+}
+
+func TestStringCoercionAcceptsValidSupplementaryUTF16(t *testing.T) {
+	value := StringFromUTF16([]uint16{'1', 0xD83D, 0xDE00})
+	if _, err := Convert(value, DoubleKind); err == nil {
+		t.Fatal("numeric conversion should reject a valid but non-numeric supplementary character")
+	}
+	boolean, err := Convert(StringFromUTF16([]uint16{'T', 'r', 'u', 'e'}), BooleanKind)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := boolean.Bool()
+	if !got {
+		t.Fatal("Boolean conversion of valid UTF-16 True should be true")
+	}
+}
