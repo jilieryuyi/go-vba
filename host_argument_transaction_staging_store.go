@@ -153,7 +153,7 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	}
 	data, err := json.Marshal(envelope)
 	if err != nil { return fmt.Errorf("govba: encode staging payload: %w", err) }
-	if existing, readErr := os.ReadFile(path); readErr == nil {
+	if existing, readErr := readHostArgumentTransactionStagingFileAtRoot(s.root, filepath.Base(path), s.rootInfo); readErr == nil {
 		return validateExistingHostArgumentTransactionStaging(existing, request, payload)
 	} else if !errors.Is(readErr, os.ErrNotExist) {
 		return fmt.Errorf("govba: inspect staging payload: %w", readErr)
@@ -184,7 +184,7 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	// overwrite a different payload for the same operation.
 	if err := os.Link(tempName, path); err != nil {
 		if errors.Is(err, os.ErrExist) {
-			existing, readErr := os.ReadFile(path)
+			existing, readErr := readHostArgumentTransactionStagingFileAtRoot(s.root, filepath.Base(path), s.rootInfo)
 			if readErr != nil { return fmt.Errorf("govba: read concurrently-created staging payload: %w", readErr) }
 			return validateExistingHostArgumentTransactionStaging(existing, request, payload)
 		}
@@ -242,7 +242,7 @@ func (s *FileHostArgumentTransactionStagingStore) Load(ctx context.Context, requ
 	path, err := s.operationPath(request)
 	if err != nil { return nil, err }
 	if err := s.verifyRootIdentity(); err != nil { return nil, err }
-	data, err := os.ReadFile(path)
+	data, err := readHostArgumentTransactionStagingFileAtRoot(s.root, filepath.Base(path), s.rootInfo)
 	if errors.Is(err, os.ErrNotExist) { return nil, ErrHostArgumentTransactionStagingNotFound }
 	if err != nil { return nil, fmt.Errorf("govba: read staging payload: %w", err) }
 	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterLoadRead)
