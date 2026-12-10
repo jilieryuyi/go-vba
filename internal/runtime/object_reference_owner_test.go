@@ -148,6 +148,9 @@ func TestCloneOwnedObjectReferencesForRollsBackLeaseWhenAdmissionClosesDuringRet
 
 	<-owner.entered
 	acquisitionsDone := token.AcquisitionsDone()
+	if err := token.RetryPendingCleanups(); !errors.Is(err, ErrObjectReferenceAcquisitionsInProgress) {
+		t.Fatalf("RetryPendingCleanups before admission close = %v, want acquisitions-in-progress error", err)
+	}
 	if pending := token.CloseAdmission(); pending != 1 {
 		t.Fatalf("CloseAdmission while retain callback is blocked = %d, want 1 in-flight acquisition", pending)
 	}
@@ -155,6 +158,9 @@ func TestCloneOwnedObjectReferencesForRollsBackLeaseWhenAdmissionClosesDuringRet
 	case <-acquisitionsDone:
 		t.Fatal("AcquisitionsDone closed while Retain callback was still in flight")
 	default:
+	}
+	if err := token.RetryPendingCleanups(); !errors.Is(err, ErrObjectReferenceAcquisitionsInProgress) {
+		t.Fatalf("RetryPendingCleanups during in-flight Retain = %v, want acquisitions-in-progress error", err)
 	}
 	close(owner.resume)
 
