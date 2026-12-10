@@ -93,3 +93,13 @@ Date: 2026-12-11
 - The checkpoint may capture sequence 1 or 2 depending on lock order. The pre-existing checkpointer must subsequently refresh and expose both records in order; no acknowledged append may disappear behind a checkpoint from another handle.
 - Commit: `5fa617d258225a0952375b53a3dbdb38c42a1820`.
 - Validation: no local Go test or race run performed. Prior CI retry on run 21970 ended in failure; the available job metadata did not include usable step/log details. The latest commit's CI state must be checked separately.
+
+
+## Subprocess crash after acknowledged WAL append
+
+- Added `TestWALWriterLeaseProcessCrashPreservesAcknowledgedAppend`.
+- A child process opens the WAL, appends sequence 1, receives the successful append acknowledgement, and exits via `os.Exit` without calling `Close`.
+- The parent verifies the stale writer lease blocks reopening, removes it only after observing the child process exit and supplying explicit verification evidence, then reopens the WAL and checks that the acknowledged sequence-1 record survived.
+- This exercises a real process boundary rather than simulating a crash by returning from a test helper. It validates append durability and the intentional fail-closed stale-lease recovery procedure together.
+- Commit: `7e6831f77368cf80a71d8f9c99526521381175fe`.
+- Validation: not run locally; GitHub Actions status is checked separately. No test pass is claimed.
