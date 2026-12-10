@@ -5390,3 +5390,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - This establishes that no GitHub Actions runner was assigned and no test/build step ran. The BlobNotFound log response is consistent with absent job logs. Do not treat this as a code regression or a passing test; code validation remains pending.
 - Status update commit: `6ba658abb096f4e3c52f8116d79ead101ceb6d3d`.
 - Next: resolve/await Actions runner availability and rerun on a job that actually starts; then inspect Go compile/test output. Continue public array bridge native-reference ownership tests only after validation infrastructure is actionable.
+
+
+## 2026-12-10 — ReadArray now returns an owned native-reference snapshot
+
+- `host_argument.go`: `publicHostArgumentTransactionAdapter.ReadArray` now calls `runtime.CloneOwnedObjectReferences(value.inner)` instead of `value.inner.Clone()`. The latter is a semantic copy that clears native object leases; it was insufficient for an independently lived transaction snapshot.
+- Added `TestPublicHostTransactionAdapterReadArrayRetainsNativeObjectReferences` in `host_argument_transaction_adapter_test.go`. It asserts two independent leases exist after source construction + ReadArray, then snapshot close and source close each release exactly one.
+- Implementation commit `f2ca068f27ecae35b73f04e96ddf76b26e0648d6`; test commit `367c66046ea9bcccd33d354e002df064e67acdf7`; plan commit `c7d40c1fad07a86751ed9f3eb3ebbc61e4315017`; status commit `5ce1810408285d5df8d3145056f9663ac1276459`.
+- CI runs `48451964253` and `48452011798` both have `runner_id: 0`, empty runner names, zero steps, and ~2-second failure. No test ran; validation remains pending.
+- Local Go execution is unavailable. Next: review StageArray callback ownership contract before changing it; test native owner behavior on callback success/failure and partial-release retry when the intended lifetime is established.
