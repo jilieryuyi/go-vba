@@ -1,3 +1,21 @@
+# Environment Close admission and concurrent clone cleanup
+
+Date: 2026-12-11
+
+Latest lifecycle regression addenda:
+- `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_CONCURRENT_CLOSE.md` — reject a concurrent Close while the first Close owns an in-flight clone rollback retry.
+- `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_DECLARATION_CLONE_ADMISSION.md` — reject Close while Declare is inside an external object clone callback.
+
+Commits:
+- `df75d5d52e9c7378da9727058e6233d27ae94e73` — concurrent Close during rollback retry regression.
+- `4dbcfcad91072d68e6eb584b9170714faa108e37` — document the concurrent Close regression.
+- `145da8f0d351dba410787b31e0a4d529d52291a6` — in-flight declaration clone admission regression.
+- `9a6a06252c231998515c07164e8c485f87aab05e` — document declaration clone admission coverage.
+
+Validation status: the corresponding GitHub Actions runs terminate as failures immediately; job steps are unavailable and job-log downloads return 404. The tests have not been executed locally in this workflow. Do not treat the new coverage as passing until CI can execute the jobs and publish logs/results.
+
+---
+
 # Public Session multidimensional ReDim Preserve
 
 Date: 2026-12-10
