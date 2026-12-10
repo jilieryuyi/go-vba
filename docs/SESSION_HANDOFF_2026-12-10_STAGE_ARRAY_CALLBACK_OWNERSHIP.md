@@ -34,3 +34,18 @@ GitHub Actions run `48453481252` for `e3932a74` completed with failure before ru
 3. Add a Host transaction fixture that independently retains the staged callback value, then prove its retained lease survives callback return and is released by transaction Rollback/Close.
 4. Review concurrency between StageArray and Close; either enforce sequential lifecycle at the adapter or synchronize pending cleanup and terminal state.
 5. Once a runner is available, run focused tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` under Go 1.23, then Windows native Automation.
+## Follow-up coverage added
+
+After the initial callback-lifetime implementation, the adapter tests now additionally cover:
+
+- Native object references nested inside UDT fields in an array element. The callback sees the same object identity while the independent snapshot lease is active; the callback and source leases are released separately.
+- A native object reference stored in `ArrayArgumentMetadata.ElementDefault`. The callback receives a metadata default whose native reference is independently retained and released.
+- A transaction implementation that deliberately retains its own `CloneOwnedObjectReferences` snapshot during StageArray. The transaction-owned lease remains active after the callback snapshot and interpreter source are released, then is released by transaction Close.
+
+Follow-up commits:
+
+- `55a77448` — UDT field object ownership regression.
+- `68543361` — metadata ElementDefault object ownership regression.
+- `28278380` — transaction-owned staged snapshot lifetime regression.
+
+Actions runs `48453812097`, `48453846583`, and `48453938096` still fail before runner allocation (`runner_id=0`, zero steps) for both Go 1.23 and Windows Automation. Compilation and test execution remain unverified.
