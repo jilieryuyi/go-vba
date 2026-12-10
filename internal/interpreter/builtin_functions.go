@@ -755,9 +755,7 @@ func builtinInStr(arguments []runtime.Variant, moduleMode semantic.CompareMode) 
 		return runtime.Variant{}, err
 	}
 	if compare == -1 { compare = int64(moduleMode) }
-	if compare == 1 {
-		haystack, needle = strings.ToLower(haystack), strings.ToLower(needle)
-	} else if compare == 2 {
+	if compare == 2 {
 		return runtime.Variant{}, ErrUnsupportedCompare
 	} else if compare != 0 {
 		return runtime.Variant{}, fmt.Errorf("InStr: unsupported compare mode %d", compare)
@@ -768,10 +766,13 @@ func builtinInStr(arguments []runtime.Variant, moduleMode semantic.CompareMode) 
 	runes := []rune(haystack)
 	prefix := string(runes[:start-1])
 	tail := string(runes[start-1:])
-	found := strings.Index(tail, needle)
-	if found < 0 {
-		return runtime.Long(0), nil
+	if compare == 1 {
+		found, _, ok := findFoldedSubstring(tail, needle, 0)
+		if !ok { return runtime.Long(0), nil }
+		return runtime.Long(int32(utf8.RuneCountInString(prefix) + utf8.RuneCountInString(tail[:found]) + 1)), nil
 	}
+	found := strings.Index(tail, needle)
+	if found < 0 { return runtime.Long(0), nil }
 	return runtime.Long(int32(utf8.RuneCountInString(prefix) + utf8.RuneCountInString(tail[:found]) + 1)), nil
 }
 
@@ -821,17 +822,14 @@ func builtinReplace(arguments []runtime.Variant, moduleMode semantic.CompareMode
 	}
 	prefix, suffix := string(runes[:start-1]), string(runes[start-1:])
 	if compare == 1 {
-		lowerFind := strings.ToLower(find)
 		var b strings.Builder
 		replaced := int64(0)
 		for len(suffix) > 0 && (count < 0 || replaced < count) {
-			idx := strings.Index(strings.ToLower(suffix), lowerFind)
-			if idx < 0 {
-				break
-			}
+			idx, end, ok := findFoldedSubstring(suffix, find, 0)
+			if !ok { break }
 			b.WriteString(suffix[:idx])
 			b.WriteString(replacement)
-			suffix = suffix[idx+len(find):]
+			suffix = suffix[end:]
 			replaced++
 		}
 		suffix = b.String() + suffix
@@ -1175,10 +1173,51 @@ func builtinInStrRev(arguments []runtime.Variant, moduleMode semantic.CompareMod
 	if needle == "" { return runtime.Long(int32(start)), nil }
 	runes := []rune(haystack)
 	prefix := string(runes[:start])
-	if compare == 1 { prefix, needle = strings.ToLower(prefix), strings.ToLower(needle) }
+	if compare == 1 {
+		found, _, ok := findLastFoldedSubstring(prefix, needle)
+		if !ok { return runtime.Long(0), nil }
+		return runtime.Long(int32(utf8.RuneCountInString(prefix[:found]) + 1)), nil
+	}
 	found := strings.LastIndex(prefix, needle)
 	if found < 0 { return runtime.Long(0), nil }
 	return runtime.Long(int32(utf8.RuneCountInString(prefix[:found]) + 1)), nil
+}
+
+
+// findFoldedSubstring finds a case-insensitive match without changing the
+// source string. Returned offsets are byte offsets into the original UTF-8
+// string, so callers can safely slice and preserve the original spelling.
+func findFoldedSubstring(value, needle string, start int) (int, int, bool) {
+	if start < 0 || start > len(value) { return 0, 0, false }
+	if needle == "" { return start, start, true }
+	needleRunes := utf8.RuneCountInString(needle)
+	for offset := start; offset < len(value); {
+		end := offset
+		for count := 0; count < needleRunes && end < len(value); count++ {
+			_, size := utf8.DecodeRuneInString(value[end:])
+			end += size
+		}
+		if utf8.RuneCountInString(value[offset:end]) == needleRunes && strings.EqualFold(value[offset:end], needle) {
+			return offset, end, true
+		}
+		_, size := utf8.DecodeRuneInString(value[offset:])
+		offset += size
+	}
+	return 0, 0, false
+}
+
+func findLastFoldedSubstring(value, needle string) (int, int, bool) {
+	if needle == "" { return len(value), len(value), true }
+	lastStart, lastEnd := 0, 0
+	found := false
+	for offset := 0; offset < len(value); {
+		start, end, ok := findFoldedSubstring(value, needle, offset)
+		if !ok { break }
+		lastStart, lastEnd, found = start, end, true
+		_, size := utf8.DecodeRuneInString(value[start:])
+		offset = start + size
+	}
+	return lastStart, lastEnd, found
 }
 
 func builtinMathUnary(name string, operation func(float64) float64) BuiltinFunction {
