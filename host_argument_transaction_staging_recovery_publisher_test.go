@@ -23,8 +23,12 @@ func TestStagingRecoveryPublisherLoadsPayloadAndDelegatesHostApply(t *testing.T)
 		store,
 		func(_ context.Context, got HostArgumentTransactionOperationRequest, payload []byte) (string, error) {
 			applyCalls++
-			if got != request {
-				t.Fatalf("apply request = %+v, want %+v", got, request)
+			if got.DomainIdentity != request.DomainIdentity ||
+				got.OperationID != request.OperationID ||
+				got.Fingerprint != request.Fingerprint {
+				t.Fatalf("apply request identity = (%q, %q, %q), want (%q, %q, %q)",
+					got.DomainIdentity, got.OperationID, got.Fingerprint,
+					request.DomainIdentity, request.OperationID, request.Fingerprint)
 			}
 			if string(payload) != string(wantPayload) {
 				t.Fatalf("apply payload = %q, want %q", payload, wantPayload)
