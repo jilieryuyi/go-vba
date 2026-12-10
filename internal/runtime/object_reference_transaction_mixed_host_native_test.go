@@ -97,3 +97,50 @@ func TestCloneOwnedObjectReferencesMixedHostAndNativeGraphRollback(t *testing.T)
 		t.Fatalf("native lease close calls after retry = %#v, want lease 1 once and partial lease 2 twice", state.closeCalls)
 	}
 }
+
+
+func TestCloneOwnedObjectReferencesMixedHostAndNativeArrayRollback(t *testing.T) {
+	state := &mixedHostNativeState{closeCalls: make(map[int]int)}
+	hostObject := &mixedOrdinaryHostObject{state: state}
+	nativeOwner := &mixedHostNativeOwner{state: state, failAt: 2}
+
+	// Exercise the same ownership boundary through an array container: ordinary
+	// Host values preserve identity, while native values acquire independent
+	// leases. The second native occurrence returns a partial lease and fails.
+	source := Array([]Variant{
+		ObjectValue(nativeOwner),
+		ObjectValue(hostObject),
+		ObjectValue(nativeOwner),
+	})
+
+	_, err := CloneOwnedObjectReferences(source)
+	if err == nil {
+		t.Fatal("CloneOwnedObjectReferences succeeded; want partial native Retain failure")
+	}
+	if state.retains != 2 {
+		t.Fatalf("native Retain calls = %d, want 2", state.retains)
+	}
+	if want := []int{2, 1}; !reflect.DeepEqual(state.closeOrder, want) {
+		t.Fatalf("array rollback order = %v, want %v", state.closeOrder, want)
+	}
+	if state.hostCloses != 0 {
+		t.Fatalf("ordinary Host object Close calls during array rollback = %d, want 0", state.hostCloses)
+	}
+
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(err, &pending) {
+		t.Fatalf("clone error = %v, want PendingObjectReferenceCleanup", err)
+	}
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry array native cleanup: %v", err)
+	}
+	if want := []int{2, 1, 2}; !reflect.DeepEqual(state.closeOrder, want) {
+		t.Fatalf("array release order after retry = %v, want %v", state.closeOrder, want)
+	}
+	if state.hostCloses != 0 {
+		t.Fatalf("ordinary Host object Close calls after array retry = %d, want 0", state.hostCloses)
+	}
+	if state.closeCalls[1] != 1 || state.closeCalls[2] != 2 {
+		t.Fatalf("array native lease close calls after retry = %#v, want lease 1 once and partial lease 2 twice", state.closeCalls)
+	}
+}
