@@ -33,3 +33,10 @@ No local Go checkout is available in this execution, so `gofmt`, focused tests, 
 Added `TestEnvironmentCloneCleanupRetentionDuringDetachedRetryPreservesBothBatches`. The first cleanup handle blocks inside its Release callback after Environment.Close detaches the batch. A second goroutine then transfers a distinct retry handle into the live queue. After the first callback is released, the test verifies the failed older handle and the callback-era handle are both retained for the next Close pass, neither is retried prematurely, and both owner tokens drain after the retry.
 
 The test commit is `f59529b780d9defddc4121fa6bf3e13376c5784c`. Actions run `48468326450` again returned both Go 1.23 jobs as failed with `steps=null` and `logs_url=null`; no runner steps or test output are available. Validation remains unverified.
+
+
+## Follow-up: concurrent distinct-handle registration
+
+Added `TestEnvironmentPendingCloneCleanupConcurrentDistinctHandles`. It creates 32 independent failed clone-rollback handles, transfers them concurrently into one Environment, verifies that all 32 queue entries and deduplication entries are retained, and then verifies Close retries every handle exactly once and drains every owner token. This complements the same-handle contention test: one covers deduplication under contention, the other covers loss/corruption risks when all concurrent registrations are distinct.
+
+Test commit: `1a803da3be8c5b6499fbd58acb5c740ee1b639a8`. No workflow run was returned for this commit at the time of this update; no test result is claimed. Local Go validation remains unavailable.
