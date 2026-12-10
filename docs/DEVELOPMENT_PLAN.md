@@ -8080,3 +8080,13 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 
 
 - [x] Exercise WAL pathname removal/replacement through the mutating Append entry point and assert that replacement bytes remain untouched.
+
+
+## 2026-12-11 — WAL checkpoint directory-relative publication
+
+- [x] On Linux, pin checkpoint publication to an opened parent-directory descriptor and verify the active WAL inode through `openat` before publishing.
+- [x] Create snapshot temp files, rename the snapshot, clean up failed temps, and sync the directory through the same directory descriptor.
+- [x] Keep a clearly scoped portable fallback for non-Linux platforms without claiming equivalent race resistance.
+- [x] Add a Linux test proving a replaced WAL directory/entry is rejected without modifying a replacement snapshot.
+- [ ] Extend the same directory-handle discipline to snapshot loading/removal and WAL open/recovery paths.
+- [ ] Add Linux adversarial race tests around directory rename during publication and verify crash consistency on an initialized CI runner.
