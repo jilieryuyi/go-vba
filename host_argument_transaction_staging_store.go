@@ -37,6 +37,7 @@ type HostArgumentTransactionStagingStore interface {
 // adapter's serialization contract.
 type FileHostArgumentTransactionStagingStore struct {
 	root string
+	rootInfo os.FileInfo
 
 	// crashHook is an internal deterministic fault-injection seam used by
 	// subprocess tests. Production stores leave it nil.
@@ -93,7 +94,24 @@ func OpenFileHostArgumentTransactionStagingStore(root string) (*FileHostArgument
 	if err := os.MkdirAll(absolute, 0700); err != nil { return nil, fmt.Errorf("govba: create staging directory: %w", err) }
 	absolute, err = filepath.EvalSymlinks(absolute)
 	if err != nil { return nil, fmt.Errorf("govba: canonicalize staging directory: %w", err) }
-	return &FileHostArgumentTransactionStagingStore{root: absolute}, nil
+	rootInfo, err := os.Stat(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: inspect staging directory: %w", err) }
+	if !rootInfo.IsDir() { return nil, fmt.Errorf("%w: staging root is not a directory", ErrInvalidHostArgumentTransaction) }
+	return &FileHostArgumentTransactionStagingStore{root: absolute, rootInfo: rootInfo}, nil
+}
+
+func (s *FileHostArgumentTransactionStagingStore) verifyRootIdentity() error {
+	if s == nil || s.root == "" || s.rootInfo == nil {
+		return fmt.Errorf("%w: staging store root identity is unavailable", ErrInvalidHostArgumentTransaction)
+	}
+	current, err := os.Stat(s.root)
+	if err != nil {
+		return fmt.Errorf("govba: inspect staging store root: %w", err)
+	}
+	if !current.IsDir() || !os.SameFile(s.rootInfo, current) {
+		return fmt.Errorf("govba: staging store root directory changed; refusing operation at %s", s.root)
+	}
+	return nil
 }
 
 func (s *FileHostArgumentTransactionStagingStore) operationPath(request HostArgumentTransactionOperationRequest) (string, error) {
@@ -108,6 +126,7 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	if err := ctx.Err(); err != nil { return err }
 	path, err := s.operationPath(request)
 	if err != nil { return err }
+	if err := s.verifyRootIdentity(); err != nil { return err }
 	lock := hostArgumentTransactionStagingLock(path)
 	lock.Lock()
 	defer lock.Unlock()
@@ -215,6 +234,7 @@ func (s *FileHostArgumentTransactionStagingStore) Load(ctx context.Context, requ
 	if err := ctx.Err(); err != nil { return nil, err }
 	path, err := s.operationPath(request)
 	if err != nil { return nil, err }
+	if err := s.verifyRootIdentity(); err != nil { return nil, err }
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) { return nil, ErrHostArgumentTransactionStagingNotFound }
 	if err != nil { return nil, fmt.Errorf("govba: read staging payload: %w", err) }
