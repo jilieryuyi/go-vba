@@ -5144,3 +5144,17 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 - Code/test commit `af8914c` triggered Actions run `48436291598`. Both Linux and Windows jobs completed as failure, but the jobs endpoint returned null steps and the steps endpoint returned empty arrays; no test command ran and no source-level diagnostic is available.
 - Do not mark the foreign-owner implementation as verified. Next work should first complete the module/static Environment owner-identity audit and add end-to-end project-reference tests, then validate once a runner or local checkout is available.
+## 2026-12-10 — Host ByRef stages own nested object references
+
+- Audited `runtime.Variant.Clone()`: it deliberately clears `objectLease`, `objectOwned`, and `objectClose`. It is a borrowed value clone, not an independent object-reference owner.
+- `hostProcedureStage` now creates a dedicated `ObjectReferenceOwnerToken` with no declaring-Context identity and acquires two independent owner-aware Variant trees for the original Host snapshot and current staged value. This keeps Class/Host object references alive during the VBA call and while rollback remains possible.
+- Every successful ByRef write acquires a new owned tree before publication. The previous staged tree is retained in `retired` until invocation cleanup; failed alias publication releases the candidate immediately, retaining it for cleanup retry if Release fails.
+- Invocation teardown closes owner admission and releases current, original, and retired Variant trees. Failed/panicking release is transferred to the EvaluationContext Host-lease cleanup queue for retry. Failed clone rollback handles are transferred to the existing clone-cleanup queue.
+- Write-back and transaction staging continue to consume borrowed snapshots while the stage owner keeps the underlying objects alive.
+- Tests added:
+  - `TestHostProcedureStageOwnsNestedObjectReferencesUntilCleanup` covers an object nested inside an Array inside a UDT, including replacement and balanced owner lease counts.
+  - `TestHostProcedureStageRetainsFailedObjectReleaseForContextRetry` injects a failed Release and verifies the context retry drains the owner token.
+  - `TestHostProcedureStageReleasesCandidateWhenAliasPublicationFails` verifies a rejected candidate is released without changing the prior staged value or leaking a lease.
+- Commits: `2437679`, `e8c0065`, `c2257ba`, `58c6cc9`, `59b4fcc`, `c74fe3c`, `7f234ba`, `a4e75ee`.
+- Actions run `48442209512` failed with Go 1.23 and Windows jobs exposing `steps: null` and no logs. The latest test commit had no run returned at inspection. No local Go test/race/vet execution is available; no pass is claimed.
+- Remaining audit: validate actual `classInstance` foreign-owner pin behavior through end-to-end Host ByRef invocation (not only a token-aware fake), ensure transaction/legacy adapters retain values they commit, and test panic during release plus repeated invocation teardown. Keep the Office kernel boundary unchanged.
