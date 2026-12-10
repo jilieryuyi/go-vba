@@ -413,3 +413,49 @@ func TestEnvironmentCloseRetriesOwnerRegisteredRollbackAndPrunesRegistry(t *test
 		t.Fatalf("Host retain/release calls = %d/%d, want 1/2", state.retains, state.closes)
 	}
 }
+
+
+type environmentLValueExternalReleaseObject struct {
+	releases int
+}
+
+func (*environmentLValueExternalReleaseObject) VBATypeName() string { return "EnvironmentLValueExternalRelease" }
+func (o *environmentLValueExternalReleaseObject) Close() error {
+	o.releases++
+	return nil
+}
+
+func TestEnvironmentCloseSkipsExternallyCompletedLValueSnapshot(t *testing.T) {
+	env := NewEnvironment()
+	object := &environmentLValueExternalReleaseObject{}
+	if err := env.retainLValueSnapshot(runtime.ObjectValue(object)); err != nil {
+		t.Fatalf("retain indexed l-value snapshot: %v", err)
+	}
+	if len(env.lvalueCleanup) != 1 || env.lvalueCleanup[0].token == nil {
+		t.Fatalf("l-value cleanup entries = %+v, want one tokenized snapshot", env.lvalueCleanup)
+	}
+	token := env.lvalueCleanup[0].token
+
+	// A borrower/proxy owner releases the shared snapshot before Environment
+	// teardown drains its fallback queue.
+	if err := object.Close(); err != nil {
+		t.Fatalf("external owner release: %v", err)
+	}
+	if !token.Complete() {
+		t.Fatal("external owner failed to complete indexed l-value token")
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close should discard stale snapshot entry: %v", err)
+	}
+	if object.releases != 1 {
+		t.Fatalf("snapshot release count = %d, want exactly 1", object.releases)
+	}
+	if len(env.lvalueCleanup) != 0 || !env.closeComplete.Load() {
+		t.Fatalf("remaining l-value entries=%d closeComplete=%v, want 0/true",
+			len(env.lvalueCleanup), env.closeComplete.Load())
+	}
+	if pending := env.cleanupDependencies.Pending(); pending != 0 {
+		t.Fatalf("Environment cleanup tokens pending = %d, want 0", pending)
+	}
+}
