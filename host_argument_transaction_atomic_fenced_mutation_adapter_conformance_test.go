@@ -88,9 +88,9 @@ func (h *atomicFencedHostLedgerFixture) ApplyMutationWithIdempotencyKeyAndFencin
 	defer h.mu.Unlock()
 	scope := atomicLedgerOperationScope(request)
 	if epoch < h.epochs[scope] { return ErrHostArgumentTransactionMutationStaleFencingEpoch }
-	if epoch > h.epochs[scope] { h.epochs[scope] = epoch }
 	if previous, exists := h.receipts[key]; exists {
 		if previous != digest { return fmt.Errorf("idempotency key reused for different mutation content") }
+		if epoch > h.epochs[scope] { h.epochs[scope] = epoch }
 		return nil
 	}
 
@@ -99,12 +99,15 @@ func (h *atomicFencedHostLedgerFixture) ApplyMutationWithIdempotencyKeyAndFencin
 	if !exists { return fmt.Errorf("fixture state not seeded") }
 	if current == *mutation.ExpectedAfter {
 		// A state already at the desired value is reconciled without an effect.
+		// Advance the epoch only when this transaction also commits a receipt.
+		if epoch > h.epochs[scope] { h.epochs[scope] = epoch }
 		h.receipts[key] = digest
 		return nil
 	}
 	if current != *mutation.ExpectedBefore {
 		return ErrHostArgumentTransactionMutationReceiptConflict
 	}
+	if epoch > h.epochs[scope] { h.epochs[scope] = epoch }
 	h.states[location] = *mutation.ExpectedAfter
 	h.receipts[key] = digest
 	h.effects++
@@ -241,4 +244,43 @@ func TestAtomicFencedHostLedgerFailsClosedOnThirdState(t *testing.T) {
 	}
 	if ledger.effects != 0 { t.Fatalf("effects=%d, want zero on third-state conflict", ledger.effects) }
 	if len(ledger.receipts) != 0 { t.Fatalf("receipts=%d, want no success receipt", len(ledger.receipts)) }
+}
+
+func TestAtomicFencedHostLedgerRejectedMutationDoesNotAdvanceEpoch(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-rollback-epoch")
+	mutation := atomicLedgerMutation(t, 7, "sheet3!A1", "before", "after")
+	thirdState, err := NewHostArgumentTransactionStateCondition(true, []byte("unexpected"))
+	if err != nil { t.Fatal(err) }
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, mutation, thirdState)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil { t.Fatal(err) }
+
+	err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 20)
+	if !errors.Is(err, ErrHostArgumentTransactionMutationReceiptConflict) {
+		t.Fatalf("third-state error=%v, want receipt conflict", err)
+	}
+	scope := atomicLedgerOperationScope(request)
+	ledger.mu.Lock()
+	epoch := ledger.epochs[scope]
+	ledger.mu.Unlock()
+	if epoch != 0 { t.Fatalf("rejected transaction advanced epoch to %d, want unchanged zero", epoch) }
+}
+
+func TestAtomicFencedHostLedgerKeyConflictDoesNotAdvanceEpoch(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-rollback-key-conflict")
+	first := atomicLedgerMutation(t, 8, "sheet3!A2", "before", "after")
+	conflict := atomicLedgerMutation(t, 8, "sheet3!A2", "before", "other")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, first, *first.ExpectedBefore)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil { t.Fatal(err) }
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, first, 3); err != nil { t.Fatal(err) }
+	err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, conflict, 30)
+	if err == nil { t.Fatal("same key with different content was accepted") }
+	scope := atomicLedgerOperationScope(request)
+	ledger.mu.Lock()
+	epoch := ledger.epochs[scope]
+	ledger.mu.Unlock()
+	if epoch != 3 { t.Fatalf("rejected key conflict advanced epoch to %d, want 3", epoch) }
 }
