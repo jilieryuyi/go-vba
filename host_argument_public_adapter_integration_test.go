@@ -16,6 +16,9 @@ type publicAliasStore struct {
 	readCount   int
 	stageCount  int
 	commitCount int
+	rollbackCount int
+	stageErr error
+	lastStaged govba.Value
 	locations   []govba.HostArgumentLocation
 }
 
@@ -64,14 +67,15 @@ func (tx *publicAliasTransaction) Read(context.Context, govba.HostArgumentLocati
 func (tx *publicAliasTransaction) Stage(_ context.Context, _ govba.HostArgumentLocation, value govba.Value) error {
 	tx.store.stageCount++
 	tx.staged = value.Clone()
-	return nil
+	tx.store.lastStaged = value.Clone()
+	return tx.store.stageErr
 }
 func (tx *publicAliasTransaction) Commit(context.Context) error {
 	tx.store.value = tx.staged.Clone()
 	tx.store.commitCount++
 	return nil
 }
-func (*publicAliasTransaction) Rollback(context.Context) error { return nil }
+func (tx *publicAliasTransaction) Rollback(context.Context) error { tx.store.rollbackCount++; return nil }
 func (tx *publicAliasTransaction) Close() error {
 	if tx.closed { return errors.New("transaction closed twice") }
 	tx.closed = true
@@ -276,6 +280,80 @@ End Sub`); err != nil {
 	same, err := writtenObject.Is(objectValue)
 	if err != nil || !same {
 		t.Fatalf("nested object identity preserved = %t, err=%v; want true", same, err)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
+
+
+func TestExternalSessionObjectVariantStageFailureRollsBackWithoutPublishing(t *testing.T) {
+	stageFailure := errors.New("injected object Variant Stage failure")
+	session := govba.NewSession()
+	if err := session.RegisterClassModule("TransactionalNestedObject", `Public Sub Ping()
+End Sub`); err != nil {
+		t.Fatalf("register object class: %v", err)
+	}
+	object, err := session.NewObject("TransactionalNestedObject")
+	if err != nil {
+		t.Fatalf("create nested object: %v", err)
+	}
+	objectValue := govba.Object(object)
+	inner := govba.UserDefinedValue("InnerRecord", map[string]govba.Value{"Reference": objectValue})
+	initial := govba.UserDefinedValue("OuterRecord", map[string]govba.Value{
+		"Nested": inner,
+		"Counter": govba.Long(4),
+	})
+	store := &publicAliasStore{value: initial, stageErr: stageFailure}
+	coordinator := &publicAliasCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("sheet1!D8", "opaque-D8")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference := &publicAliasReference{coordinator: coordinator, location: location}
+	if err := session.RegisterModule("TransactionalObjectVariant", `Public Sub UpdateRecord(ByRef record As Variant)
+    record.Counter = record.Counter + 3
+End Sub`); err != nil {
+		t.Fatalf("register procedure: %v", err)
+	}
+
+	_, _, err = session.InvokePublicProcedureWithHostArgumentsContext(
+		context.Background(), "TransactionalObjectVariant", "UpdateRecord",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if !errors.Is(err, stageFailure) {
+		t.Fatalf("invocation error = %v, want Stage failure", err)
+	}
+	if store.beginCount != 1 || store.readCount != 1 || store.stageCount != 1 ||
+		store.commitCount != 0 || store.rollbackCount != 1 {
+		t.Fatalf("transaction counts Begin/Read/Stage/Commit/Rollback = %d/%d/%d/%d/%d; want 1/1/1/0/1",
+			store.beginCount, store.readCount, store.stageCount, store.commitCount, store.rollbackCount)
+	}
+	currentCounter, err := store.value.Field("Counter")
+	if err != nil {
+		t.Fatalf("read persisted Counter after rollback: %v", err)
+	}
+	if got, err := currentCounter.Int64(); err != nil || got != 4 {
+		t.Fatalf("persisted Counter after rollback = %d, err=%v; want original 4", got, err)
+	}
+	stagedCounter, err := store.lastStaged.Field("Counter")
+	if err != nil {
+		t.Fatalf("read attempted staged Counter: %v", err)
+	}
+	if got, err := stagedCounter.Int64(); err != nil || got != 7 {
+		t.Fatalf("attempted staged Counter = %d, err=%v; want 7", got, err)
+	}
+	stagedNested, err := store.lastStaged.Field("Nested")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stagedObject, err := stagedNested.Field("Reference")
+	if err != nil {
+		t.Fatal(err)
+	}
+	same, err := stagedObject.Is(objectValue)
+	if err != nil || !same {
+		t.Fatalf("staged object identity preserved = %t, err=%v; want true", same, err)
 	}
 	if err := session.Close(); err != nil {
 		t.Fatalf("close Session: %v", err)
