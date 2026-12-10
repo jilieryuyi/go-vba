@@ -21343,3 +21343,11 @@ Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and
 - Hardened the failure-path cleanup helper: a nil file is a no-op; missing unlink/close operations become explicit errors instead of panics; failure of unlink does not suppress the close attempt.
 - Added regressions proving unlink and close failures are both discoverable with `errors.Is`, and that missing cleanup callbacks are diagnosed while the available cleanup operation still runs.
 - Windows-only tests are committed but have not been executed locally. The recent Actions jobs still fail before exposing steps/logs; no test pass is claimed.
+
+
+## Windows orphan staging-file recovery — 2026-12-11
+
+- Added strict recognition of the exact staging-name format (fixed prefix, 32 lowercase hexadecimal characters, fixed suffix); unrelated lookalike names are excluded.
+- Added recovery cleanup that enumerates through the verified directory handle, opens each candidate relative to that handle with DELETE access and OPEN_REPARSE_POINT semantics, rejects directories/reparse points, and unlinks by handle. A missing candidate is treated as an idempotent concurrent-recovery outcome.
+- Added Windows-only tests proving a stale staging file is removed while an immutable committed record and a non-protocol lookalike file are preserved.
+- Validation remains pending: this is Windows-only code and has not been executed or cross-compiled in this environment. CI has not supplied actionable logs.
