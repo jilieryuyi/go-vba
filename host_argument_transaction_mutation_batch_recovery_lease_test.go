@@ -872,3 +872,42 @@ func TestFileRecoveryLeaseStoreDirectorySyncCapability(t *testing.T) {
 	var nilStore *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore
 	if nilStore.DirectorySyncSupported() { t.Fatal("nil store must not report directory sync support") }
 }
+
+
+func TestRecoveryLeaseOrphanTempCleanupRetriesDirectorySyncAfterUnlink(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "orphan-cleanup-directory-sync-retry")
+	orphan := filepath.Join(root, ".recovery-lease-"+store.operationKey(request)+"-orphan.tmp")
+	if err := os.WriteFile(orphan, []byte("abandoned temp"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := 0
+	store.syncDir = func(dir string) error {
+		calls++
+		if calls == 1 {
+			return errors.New("injected orphan cleanup directory sync failure")
+		}
+		return syncWALSnapshotDirectory(dir)
+	}
+	if err := store.cleanupOrphanRecoveryLeaseTemps(request); err == nil ||
+		!strings.Contains(err.Error(), "injected orphan cleanup directory sync failure") {
+		t.Fatalf("first cleanup error=%v; want injected directory sync failure", err)
+	}
+	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("orphan temp should be unlinked before sync failure: %v", err)
+	}
+
+	// The second pass finds no temp to remove, but must still sync the parent
+	// directory to make the first pass's unlink durable.
+	if err := store.cleanupOrphanRecoveryLeaseTemps(request); err != nil {
+		t.Fatalf("cleanup retry: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("directory sync calls=%d; want 2", calls)
+	}
+}
