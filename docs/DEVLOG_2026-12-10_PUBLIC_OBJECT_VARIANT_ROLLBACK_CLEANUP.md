@@ -111,3 +111,11 @@ The tests inject a dependency from inside the native Release callback, precisely
 Implementation commit: `80f5952`.
 Test commits: `38adcc2`, `43c145e`.
 GitHub Actions run `48550764133` failed immediately with empty steps and `runner_id=0`; no Go test output was produced. Tests have not been run locally, so passing status is not claimed.
+
+## Partial failure across sibling dependent Stage snapshots
+
+Added `TestDependentStageSiblingCleanupFailureDoesNotRepeatSuccessfulRelease`.
+
+The test creates two dependent Stage snapshots sharing one Clone Rollback prerequisite. One native Release callback fails on its first attempt while the sibling succeeds. It verifies that the successful sibling is removed and its Token completed, the failed sibling alone remains queued with its original owner, and the shared Clone Rollback prerequisite remains blocked. A later retry releases only the failed sibling; the successful sibling's native Release is not repeated. The dependency registry validates after both the partial and final drain.
+
+Test commit: `0a54971`.
