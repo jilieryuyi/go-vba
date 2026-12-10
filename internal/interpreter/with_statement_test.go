@@ -1257,3 +1257,81 @@ func TestNestedWithPropertyGetReceiversReleaseAtTheirOwnScopeExit(t *testing.T) 
 		t.Fatalf("object references unbalanced after context close: AddRef=%d Release=%d", state.retains, state.releases)
 	}
 }
+
+
+func TestWithPropertyGetReceiverRemainsOwnedAcrossResumeNextContinuation(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	holderModule := &ast.Module{
+		Name: "WithResumeLeaseHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set mValue = newValue")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &withLeaseProbeState{value: 5}
+	probe := runtime.ObjectValue(&withLeaseProbeObject{state: state})
+	holder, err := ctx.Evaluate(parseExpressionForContext("New WithResumeLeaseHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	for name, value := range map[string]runtime.Variant{"probe": probe, "holder": holder} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatalf("declare %s: %v", name, err)
+		}
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = probe")); err != nil {
+		t.Fatalf("store probe: %v", err)
+	}
+	module := &ast.Module{
+		Name: "WithResumeLeaseProgram",
+		Declarations: []ast.Declaration{
+			procedure("RunWithResumeLease", ast.SubProcedure, nil, nil,
+				"On Error GoTo Failed\n"+
+					"With holder.Value\n"+
+					"  Err.Raise 765, \"with.resume.lease\", \"resume inside With\"\n"+
+					"  .Value = .Value + 2\n"+
+					"End With\n"+
+					"GoTo Finished\n"+
+					"Failed:\n"+
+					"Resume Next\n"+
+					"Finished:\n"+
+					"completed = 1"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register program module: %v", err)
+	}
+	if err := ctx.DeclareVariable("completed", runtime.Long(0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("RunWithResumeLease")); err != nil {
+		t.Fatalf("Resume Next should continue inside With: %v", err)
+	}
+	state.mu.Lock()
+	gotValue := state.value
+	liveAfterResume := state.retains - state.releases
+	state.mu.Unlock()
+	if gotValue != 7 {
+		t.Fatalf("probe.Value after Resume Next = %d, want 7", gotValue)
+	}
+	if liveAfterResume < 3 {
+		t.Fatalf("live object references after Resume Next = %d, want source, holder field, and suspended With owner", liveAfterResume)
+	}
+	if len(ctx.pendingVariantCleanup) == 0 {
+		t.Fatal("suspended With receiver owner was not retained for context cleanup")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.retains != state.releases {
+		t.Fatalf("object references unbalanced after context close: AddRef=%d Release=%d", state.retains, state.releases)
+	}
+}
