@@ -1,7 +1,9 @@
 package govba
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -122,14 +124,77 @@ func TestFileStagingStoreCrashMarkerRequiresVerifiedCleanup(t *testing.T) {
 
 func TestRemoveVerifiedStaleStagingWriterLeaseRequiresEvidence(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, ".govba-staging.writer-lock"), []byte("partial"), 0600); err != nil {
+	markerPath := filepath.Join(root, ".govba-staging.writer-lock")
+	partial := []byte("partial")
+	if err := os.WriteFile(markerPath, partial, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, ""); err == nil {
 		t.Fatal("stale staging marker removal unexpectedly accepted empty verification")
 	}
-	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "operator verified no writer remains; marker is partial"); err != nil {
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "operator verified no writer remains; marker is partial"); err == nil {
+		t.Fatal("malformed marker was removed despite operator verification")
+	}
+	got, err := os.ReadFile(markerPath)
+	if err != nil || !bytes.Equal(got, partial) {
+		t.Fatalf("malformed marker changed: data=%q err=%v", got, err)
+	}
+}
+
+func TestRemoveVerifiedStaleStagingWriterLeaseRejectsMalformedAndForeignMarkers(t *testing.T) {
+	tests := []struct {
+		name string
+		mutate func(*hostArgumentTransactionStagingWriterMarker, string)
+	}{
+		{name: "empty marker", mutate: func(m *hostArgumentTransactionStagingWriterMarker, _ string) { *m = hostArgumentTransactionStagingWriterMarker{} }},
+		{name: "unsupported version", mutate: func(m *hostArgumentTransactionStagingWriterMarker, _ string) { m.Version = 2 }},
+		{name: "missing pid", mutate: func(m *hostArgumentTransactionStagingWriterMarker, _ string) { m.PID = 0 }},
+		{name: "foreign root", mutate: func(m *hostArgumentTransactionStagingWriterMarker, _ string) { m.Root = "/foreign/root" }},
+		{name: "invalid token", mutate: func(m *hostArgumentTransactionStagingWriterMarker, _ string) { m.Token = "not-a-token" }},
+		{name: "invalid timestamp", mutate: func(m *hostArgumentTransactionStagingWriterMarker, _ string) { m.CreatedAt = "yesterday" }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			token := strings.Repeat("a", 32)
+			marker := hostArgumentTransactionStagingWriterMarker{
+				Version: 1, PID: 123, Token: token, Root: root,
+				CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			}
+			test.mutate(&marker, root)
+			data, err := json.Marshal(marker)
+			if err != nil { t.Fatal(err) }
+			path := filepath.Join(root, ".govba-staging.writer-lock")
+			if err := os.WriteFile(path, data, 0600); err != nil { t.Fatal(err) }
+			err = RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "operator independently verified no writer can access this directory")
+			if err == nil { t.Fatal("invalid marker was removed") }
+			got, readErr := os.ReadFile(path)
+			if readErr != nil || !bytes.Equal(got, data) {
+				t.Fatalf("invalid marker changed: data=%q err=%v", got, readErr)
+			}
+		})
+	}
+}
+
+func TestRemoveVerifiedStaleStagingWriterLeaseRemovesWellFormedMarkerAndOrphan(t *testing.T) {
+	root := t.TempDir()
+	orphan := filepath.Join(root, ".govba-stage-0123456789abcdef0123456789abcdef.tmp")
+	if err := os.WriteFile(orphan, []byte("orphan"), 0600); err != nil { t.Fatal(err) }
+	marker := hostArgumentTransactionStagingWriterMarker{
+		Version: 1, PID: 123, Token: strings.Repeat("b", 32), Root: root,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	data, err := json.Marshal(marker)
+	if err != nil { t.Fatal(err) }
+	markerPath := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.WriteFile(markerPath, data, 0600); err != nil { t.Fatal(err) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "operator verified the recorded writer process is gone"); err != nil {
 		t.Fatal(err)
+	}
+	for _, path := range []string{markerPath, orphan} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("verified stale artifact %q remains: %v", path, err)
+		}
 	}
 }
 
