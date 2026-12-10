@@ -57,3 +57,25 @@ The duplicate-key regression tests initially used backslash-escaped quotes insid
 Commit: `bbff298`.
 
 The correction is important: malformed-JSON rejection and duplicate-key rejection are now distinct test cases. CI has been triggered for this commit; results are pending and no passing test claim is made.
+
+## Cross-process operation gate
+
+The file-backed store now uses one stable gate path per domain/operation identity. Acquisition, owner validation, release, and verified stale cleanup all take this same gate before reading or changing the lease marker; fencing epoch allocation is consequently serialized with acquisition as well.
+
+Platform implementations:
+- Unix targets (Linux, macOS, FreeBSD, OpenBSD, NetBSD, DragonFly): non-blocking `flock`, retried with context cancellation.
+- Windows: non-blocking `LockFileEx`, retried with context cancellation.
+- Other targets fail closed instead of silently falling back to an unsafe lock-file protocol.
+
+The gate file is persistent and is not removed during unlock. The kernel releases the advisory lock when the process closes the handle or exits, avoiding an orphaned O_EXCL gate marker. A small reference-counted in-process semaphore complements the OS lock, ensuring same-process callers serialize consistently even on platforms whose byte-range locking semantics are process-scoped.
+
+Regression coverage verifies that Acquire observes gate contention and context cancellation, stale cleanup blocks behind the gate, and Release waits for the same gate. The existing competing-process test continues to cover process-level lease exclusion.
+
+This provides serialization among cooperating processes using the same local/shared filesystem and gate path. It does not turn an arbitrary network filesystem into a distributed lock service: correctness still depends on that filesystem honoring the platform's advisory-lock semantics. The Host adapter must continue enforcing fencing token/epoch atomically at the actual mutation boundary.
+
+Commits:
+- `eecb327`, `0ae6679`: integrate a shared operation gate into lease transitions and retain its exact path in each lease.
+- `4a9343d`, `8b03167`, `3a2f4e5`: add Unix, Windows, and fail-closed fallback lock implementations.
+- `5511b2b`, `718b18d`, `c6b3bd5`: cover gate cancellation and serialization for Acquire, stale cleanup, and Release.
+- `76b7df6`, `c514aa5`: add same-process keyed serialization and correct cancellation/refcount handling.
+- `ee0adaa`, `e3131e3`: constrain platform build tags to implementations that are actually provided.
