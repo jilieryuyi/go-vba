@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -238,8 +239,9 @@ func TestMapErrorNestedJoinKeepsPrimaryRuntimeErrorAndAllCleanupCauses(t *testin
 
 	// RuntimeError values are copied at the mapping boundary. Mutating the
 	// returned stack must not mutate the error object supplied by the caller.
+	originalFrame := primary.CallStack[0]
 	mapped.CallStack[0] = ErrorFrame{}
-	if len(primary.CallStack) != 1 || primary.CallStack[0] != (ErrorFrame{}) {
+	if !reflect.DeepEqual(primary.CallStack[0], originalFrame) {
 		t.Fatal("mapped CallStack aliases the original RuntimeError")
 	}
 }
