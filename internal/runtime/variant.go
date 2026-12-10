@@ -84,8 +84,10 @@ func (state *objectReferenceCloseState) close(release func() error) (result erro
 	state.closing = true
 	state.mu.Unlock()
 
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			state.mu.Lock()
 			state.closing = false
 			state.mu.Unlock()
@@ -100,6 +102,7 @@ func (state *objectReferenceCloseState) close(release func() error) (result erro
 		state.closed = true
 	}
 	state.mu.Unlock()
+	completed = true
 	return result
 }
 
@@ -273,8 +276,10 @@ func (state *objectReferenceCleanupState) drainPending(allowClosing, allowMutati
 	// drained. Restore the entire batch and clear the in-progress flag before
 	// propagating the panic; successfully closed leaves are idempotent, while
 	// failed and not-yet-visited leaves remain retryable.
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			state.mu.Lock()
 			state.pending = append(work, state.pending...)
 			state.draining = false
@@ -300,6 +305,7 @@ func (state *objectReferenceCleanupState) drainPending(allowClosing, allowMutati
 	state.pending = append(remaining, state.pending...)
 	state.draining = false
 	state.mu.Unlock()
+	completed = true
 	return result
 }
 
