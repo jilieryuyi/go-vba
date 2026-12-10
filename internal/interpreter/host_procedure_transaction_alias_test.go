@@ -476,11 +476,13 @@ type hostStageReferenceOwner struct {
 	mu sync.Mutex
 	active int
 	releases int
+	failNextRelease bool
 }
 
 type hostStageReferenceLease struct {
 	owner *hostStageReferenceOwner
-	once sync.Once
+	mu sync.Mutex
+	closed bool
 }
 
 func (o *hostStageReferenceOwner) RetainObjectReferenceFor(*runtime.ObjectReferenceOwnerToken) (runtime.ObjectReferenceLease, error) {
@@ -492,12 +494,18 @@ func (o *hostStageReferenceOwner) RetainObjectReferenceFor(*runtime.ObjectRefere
 
 func (l *hostStageReferenceLease) Close() error {
 	if l == nil || l.owner == nil { return nil }
-	l.once.Do(func() {
-		l.owner.mu.Lock()
-		l.owner.active--
-		l.owner.releases++
-		l.owner.mu.Unlock()
-	})
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed { return nil }
+	l.owner.mu.Lock()
+	defer l.owner.mu.Unlock()
+	if l.owner.failNextRelease {
+		l.owner.failNextRelease = false
+		return errors.New("injected Host stage Release failure")
+	}
+	l.owner.active--
+	l.owner.releases++
+	l.closed = true
 	return nil
 }
 
@@ -538,5 +546,30 @@ func TestHostProcedureStageOwnsNestedObjectReferencesUntilCleanup(t *testing.T) 
 		if active != 0 || releases != wantReleases {
 			t.Errorf("%s object leases = (active=%d, releases=%d), want (0, %d)", name, active, releases, wantReleases)
 		}
+	}
+}
+
+func TestHostProcedureStageRetainsFailedObjectReleaseForContextRetry(t *testing.T) {
+	object := &hostStageReferenceOwner{failNextRelease: true}
+	value := runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})
+	context := &EvaluationContext{}
+	stage := &hostProcedureStage{}
+	if err := stage.initializeOwned(context, value); err != nil {
+		t.Fatalf("initialize stage ownership: %v", err)
+	}
+	if err := stage.closeOwned(context); err == nil {
+		t.Fatal("close stage ownership succeeded, want injected release failure")
+	}
+	if len(context.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending Host cleanup count = %d, want 1", len(context.pendingHostLeaseCleanup))
+	}
+	if _, outstanding := stage.owner.Status(); outstanding != 1 {
+		t.Fatalf("owner outstanding after partial cleanup = %d, want 1", outstanding)
+	}
+	if err := context.pendingHostLeaseCleanup[0].cleanup(); err != nil {
+		t.Fatalf("retry pending Host stage cleanup: %v", err)
+	}
+	if closed, outstanding := stage.owner.Status(); !closed || outstanding != 0 {
+		t.Fatalf("owner after retry = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
 	}
 }
