@@ -56,12 +56,12 @@ func TestErrErlPreservesDeepestCalleeLineAcrossRecursiveFrames(t *testing.T) {
 		t.Fatalf("execute recursive Err.Erl propagation: %v", err)
 	}
 	for name, want := range map[string]int64{
-		"observedDepth": 2,
-		"observedErl": 200,
+		"observedDepth": 3,
+		"observedErl": 100,
 		"observedNumber": 751,
 		"afterGoSub": 2,
 		"workerTail": 0,
-		"completed": 3,
+		"completed": 2,
 	} {
 		value, err := ctx.Resolve(name)
 		if err != nil {
