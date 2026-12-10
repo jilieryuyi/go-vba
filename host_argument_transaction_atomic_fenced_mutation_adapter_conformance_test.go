@@ -290,6 +290,7 @@ func TestAtomicFencedHostLedgerKeyConflictDoesNotAdvanceEpoch(t *testing.T) {
 // the Host has durably committed but before GoVBA can publish Applied.
 type commitThenCancelAtomicHostAdapter struct {
 	inner *atomicFencedHostLedgerFixture
+	cancel context.CancelFunc
 	cancelAfterCommit bool
 }
 
@@ -313,13 +314,17 @@ func (a *commitThenCancelAtomicHostAdapter) ApplyMutationWithIdempotencyKeyAndFe
 	}
 	if a.cancelAfterCommit {
 		a.cancelAfterCommit = false
+		if a.cancel != nil {
+			a.cancel()
+		}
 		return context.Canceled
 	}
 	return nil
 }
 
 func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *testing.T) {
-	ctx := context.Background()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	root := t.TempDir()
 	request := newCoordinatorTestRequest(t, "atomic-host-commit-before-receipt-recovery")
 	registry := NewMemoryHostArgumentTransactionOperationRegistry()
@@ -336,7 +341,7 @@ func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *t
 	mutation := atomicLedgerMutation(t, 1, "sheet4!A1", "before", "after")
 	ledger := newAtomicFencedHostLedgerFixture()
 	ledger.seed(request, mutation, *mutation.ExpectedBefore)
-	host := &commitThenCancelAtomicHostAdapter{inner: ledger, cancelAfterCommit: true}
+	host := &commitThenCancelAtomicHostAdapter{inner: ledger, cancel: cancel, cancelAfterCommit: true}
 	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(host)
 	if err != nil { t.Fatal(err) }
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
@@ -360,7 +365,7 @@ func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *t
 	// The first coordinator released its lease. A successor gets epoch 2,
 	// re-observes ExpectedAfter, and completes the GoVBA receipt without
 	// repeating the Host effect.
-	receipts, audit, err := coordinator.RecoverPreparedBatch(ctx, request, []HostArgumentTransactionMutation{mutation})
+	receipts, audit, err := coordinator.RecoverPreparedBatch(context.Background(), request, []HostArgumentTransactionMutation{mutation})
 	if err != nil { t.Fatalf("successor recovery: %v", err) }
 	if len(receipts) != 1 || receipts[0].State != HostArgumentTransactionMutationReceiptApplied ||
 		receipts[0].RecoveryFencingEpoch != 2 {
