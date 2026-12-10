@@ -1,3 +1,11 @@
+## 2026-12-10 — Cleanup token ownership handoff races
+
+- Added `TestCleanupDependencyTransferFromRacesCompletionWithoutLosingOwnership`: 250 concurrent races between an expected-owner transfer and token completion. It verifies that transfer either wins and the subsequent completion discharges the receiving owner's obligation, or completion wins and the stale transfer is rejected as completed.
+- Added `TestCleanupDependencyConcurrentTransferFromHasSingleWinningOwner`: 250 concurrent transfers from the same expected owner to two destinations. Exactly one transfer may win; the loser must observe an owner mismatch, and the registry must retain exactly one obligation under the winning owner.
+- Both tests validate registry invariants and ensure no token is lost or duplicated.
+- Commit: `e6f5611`.
+- Validation: regression tests committed; local Go execution is unavailable in this workflow. CI status is checked separately.
+
 ## 2026-12-10 — Cleanup dependency registry mutation races
 
 - Added `TestCleanupDependencyConcurrentAddAndCompletePreservesAtomicOrdering`: 250 concurrent races between adding a dependent→prerequisite edge and completing the prerequisite. The only accepted outcomes are an admitted edge that blocks prerequisite completion until the dependent finishes, or a completed prerequisite that causes the late edge insertion to be rejected as unknown.
