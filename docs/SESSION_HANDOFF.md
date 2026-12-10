@@ -6758,3 +6758,14 @@ Date: 2026-12-11
 - Status addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WINDOWS_CROSS_PROCESS_STAGING_RECOVERY.md`.
 - Validation is pending. The test has not been executed on Windows; no compile, formatting, or test pass is claimed.
 - Next: obtain a real Windows runner result, then add the complementary cross-process recovery-success case after a clean writer release.
+
+
+## Strict stale staging lease marker validation — 2026-12-11
+
+- Fixed a fail-open branch in `RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease`: malformed JSON previously skipped field validation but still proceeded with operator-authorized cleanup.
+- Stale cleanup now requires a successfully decoded marker with supported version, positive PID, exact canonical root, 32 lowercase hexadecimal token, and valid RFC3339Nano timestamp. Invalid markers are preserved and cleanup aborts. No PID liveness inference was added.
+- Implementation commit: `758aeb25facc75c302d8d4fc7e2c62bbd5c7b911`.
+- Regression tests commit: `5e5a368ef38abfbcc8e044246b82647f8d938b51`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STRICT_STAGING_LEASE_MARKER_VALIDATION.md`.
+- Validation is pending; no test or formatting pass is claimed.
+- Next: inspect the new Actions run and obtain actionable logs, then run targeted tests on Linux and Windows plus the full matrix.
