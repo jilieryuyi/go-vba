@@ -36,3 +36,8 @@ Extended the same test fixture with two deterministic boundaries:
 The staging file is explicitly closed on the injected pre-rename failure so cleanup is portable to Windows.
 
 These remain deterministic test-fixture scenarios. The post-rename test establishes visible-snapshot reconciliation, not survival across power loss or a filesystem crash. File Sync and Directory Sync failures still need independent, real-operation seam coverage.
+
+
+## Transaction snapshot timing correction
+
+A review of the expanded fixture found that rollback snapshots must be captured before any mutation, not inside the commit helper after state has already been changed. The fixture now captures state, ownership token, fencing epoch, applied count, and a copy of the idempotency map immediately after acquiring the transaction mutex; the commit helper receives that pre-mutation snapshot. On persistence error it either restores that snapshot (pre-publication failure) or reloads the visible new snapshot (post-rename ambiguity). This correction is included in commit `7af4b3f`.
