@@ -9,6 +9,7 @@ import (
 )
 
 var _ HostArgumentTransactionFencedMutationAdapter = (*batchMutationTestAdapter)(nil)
+var _ HostArgumentTransactionLeaseFencedMutationAdapter = (*batchMutationTestAdapter)(nil)
 
 // This is the minimum behavioral contract expected of every Host implementation
 // used by lease-backed mutation recovery. Epoch acceptance and compare-and-apply
@@ -84,7 +85,7 @@ func TestLeaseBoundAdapterRejectsDelayedEpochAfterSuccessorAccepted(t *testing.T
 	appliedAfterSuccessor := len(adapter.applied)
 
 	// A delayed worker still carries its immutable epoch-1 lease-bound adapter.
-	stale := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, epoch: 1}
+	stale := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, token: "owner-1", epoch: 1}
 	if err := stale.ApplyMutation(ctx, request, mutation); !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
 		t.Fatalf("delayed epoch-1 apply error=%v; want stale fencing epoch", err)
 	}
@@ -210,7 +211,7 @@ func TestReceiptHandoffRaceConvergesWhenNewOwnerUpgradesStaleApplyingReceipt(t *
 		states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore},
 	}
 	leaseBoundAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{
-		fenced: adapter, epoch: secondEpoch,
+		fenced: adapter, token: "owner-2", epoch: secondEpoch,
 	}
 	recovered, err := ReconcileHostArgumentTransactionMutation(ctx, successor, request, mutation, leaseBoundAdapter)
 	if err != nil { t.Fatalf("successor recovery from stale Applying receipt: %v", err) }
@@ -279,7 +280,7 @@ func TestReceiptAndHostRecoveryConvergeAcrossStoreReopenAfterHostEffect(t *testi
 		store: reopenedReceiptStore, highWater: leaseStore, leaseValidator: leaseStore,
 		token: secondToken, epoch: secondEpoch,
 	}
-	successorAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, epoch: secondEpoch}
+	successorAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, token: "owner-2", epoch: secondEpoch}
 	recovered, err := ReconcileHostArgumentTransactionMutation(ctx, secondGuard, request, mutation, successorAdapter)
 	if err != nil { t.Fatalf("recover after journal reopen: %v", err) }
 	if recovered.State != HostArgumentTransactionMutationReceiptApplied || recovered.RecoveryFencingEpoch != secondEpoch {
@@ -346,7 +347,7 @@ func TestApplyingReceiptRecoversAfterReopenWhenHostEffectNeverStarted(t *testing
 	adapter := &batchMutationTestAdapter{
 		states: map[uint64]HostArgumentTransactionStateCondition{mutation.Sequence: *mutation.ExpectedBefore},
 	}
-	successorAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, epoch: secondEpoch}
+	successorAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, token: "owner-2", epoch: secondEpoch}
 	got, err := ReconcileHostArgumentTransactionMutation(ctx, secondGuard, request, mutation, successorAdapter)
 	if err != nil { t.Fatalf("successor recovery before Host effect: %v", err) }
 	if got.State != HostArgumentTransactionMutationReceiptApplied || got.RecoveryFencingEpoch != secondEpoch {
@@ -407,7 +408,7 @@ func TestTerminalConflictReceiptIsNotSilentlyReopenedBySuccessor(t *testing.T) {
 	adapter := &batchMutationTestAdapter{
 		states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore},
 	}
-	successorAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, epoch: secondEpoch}
+	successorAdapter := hostArgumentTransactionLeaseBoundMutationAdapter{fenced: adapter, token: "owner-2", epoch: secondEpoch}
 	got, err := ReconcileHostArgumentTransactionMutation(ctx, secondGuard, request, mutation, successorAdapter)
 	if err != nil { t.Fatalf("terminal conflict should remain a readable fail-closed result: %v", err) }
 	if got.State != HostArgumentTransactionMutationReceiptConflictState || got.RecoveryFencingEpoch != firstEpoch {
@@ -421,4 +422,25 @@ func TestTerminalConflictReceiptIsNotSilentlyReopenedBySuccessor(t *testing.T) {
 	if !sameHostArgumentTransactionMutationReceipt(persisted, conflict) {
 		t.Fatalf("terminal conflict changed during successor recovery: %+v", persisted)
 	}
+}
+
+
+func TestFencedMutationAdapterRejectsWrongTokenAtSameEpoch(t *testing.T) {
+	mutation := newBatchMutation(1, "before", "after")
+	adapter := &batchMutationTestAdapter{
+		states: map[uint64]HostArgumentTransactionStateCondition{1: *mutation.ExpectedBefore},
+	}
+	request := newCoordinatorTestRequest(t, "fenced-adapter-token-binding")
+	ctx := context.Background()
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "successor-token", 2); err != nil {
+		t.Fatalf("successor mutation: %v", err)
+	}
+	stateAfterSuccessor := adapter.states[1]
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "former-owner-token", 2); !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("same-epoch wrong-token error=%v; want stale owner rejection", err)
+	}
+	if !reflect.DeepEqual(adapter.states[1], stateAfterSuccessor) {
+		t.Fatalf("wrong token changed Host state: got %+v, want %+v", adapter.states[1], stateAfterSuccessor)
+	}
+	if len(adapter.applied) != 1 { t.Fatalf("Host effects=%v; want only successor effect", adapter.applied) }
 }
