@@ -199,6 +199,19 @@ func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
 	return nil
 }
 
+// cleanupHostArgumentTransactionStoreEntry always closes the staging handle
+// and preserves unlink/close failures for the caller.
+func cleanupHostArgumentTransactionStoreEntry(file *os.File, unlink func(*os.File) error) error {
+	var cleanupErr error
+	if err := unlink(file); err != nil {
+		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("unlink staging entry: %w", err))
+	}
+	if err := file.Close(); err != nil {
+		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("close staging handle: %w", err))
+	}
+	return cleanupErr
+}
+
 // Publication creates, flushes, links, and deletes the staging entry using
 // handles rooted at the already-open directory. The destination is never
 // replaced; a collision is reported as os.ErrExist.
@@ -226,11 +239,8 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 		}
 		// Do not hide cleanup failures: callers must be able to distinguish a
 		// clean abort from a possibly leaked staging entry or uncertain handle.
-		if cleanupErr := unlinkHostArgumentTransactionStoreEntryAt(temp); cleanupErr != nil {
+		if cleanupErr := cleanupHostArgumentTransactionStoreEntry(temp, unlinkHostArgumentTransactionStoreEntryAt); cleanupErr != nil {
 			retErr = errors.Join(retErr, fmt.Errorf("govba: cleanup Windows transaction staging entry: %w", cleanupErr))
-		}
-		if closeErr := temp.Close(); closeErr != nil {
-			retErr = errors.Join(retErr, fmt.Errorf("govba: close Windows transaction staging entry: %w", closeErr))
 		}
 	}()
 
