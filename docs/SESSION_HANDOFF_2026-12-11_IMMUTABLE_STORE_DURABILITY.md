@@ -103,3 +103,13 @@ Date: 2026-12-11
 - This exercises a real process boundary rather than simulating a crash by returning from a test helper. It validates append durability and the intentional fail-closed stale-lease recovery procedure together.
 - Commit: `7e6831f77368cf80a71d8f9c99526521381175fe`.
 - Validation: not run locally; GitHub Actions status is checked separately. No test pass is claimed.
+
+
+## Subprocess crash after snapshot publication, before WAL truncation
+
+- Added `TestHostArgumentTransactionRegistryWALProcessCrashAfterSnapshotPublishBeforeTruncate`.
+- A child process appends sequence 1, then enters Checkpoint. Its injected snapshot publisher completes the real atomic snapshot write, including rename and directory sync, and exits immediately before returning to Checkpoint. Therefore the process dies with both the complete snapshot and the original complete WAL still present.
+- The parent observes the child exit, verifies that the stale writer lease blocks reopen, removes the lease with explicit process-exit evidence, and reopens the journal.
+- Recovery must reconcile the snapshot/WAL overlap into exactly one sequence-1 entry. This tests the critical publication-before-truncation crash boundary using a real process exit.
+- Commit: `21737aa1ddee4156820d7e77638bac8ecbe54767`.
+- Validation: no local Go test or race run performed. CI status is checked separately; no pass is claimed.
