@@ -400,6 +400,7 @@ Every implementation task should have an ID from the development plan. A change 
 - [Nested constructor rollback ownership](docs/DEVELOPMENT_STATUS.md) | Child cleanup retained after later Host adapter panic
 
 ## Latest development addenda
+- [Concurrent successor/stale-owner Host mutation race](docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_OWNER_HANDOFF_RACE.md) | Epoch-1/epoch-2 handoff race, stale-owner rejection, and exactly-once side effect
 - [Concurrent atomic Host mutation deduplication](docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_CONCURRENCY.md) | 16 concurrent duplicate requests, one Host side effect under the atomic idempotency contract
 - [Atomic Host mutation observation validation](docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_OBSERVE_VALIDATION.md) | Reject nil/canceled contexts and invalid requests or payloads before read-side Host observation
 - [Nested typed-object array ReDim/Erase ownership](docs/DEVLOG_2026-12-10_NESTED_TYPED_OBJECT_ARRAY_REDIM_ERASE.md) | Preserve retained class instances, release truncated elements, and Erase nested dynamic array fields
