@@ -20602,3 +20602,14 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - String runtime hardening: fixed Like compiler import and error-93 mapping for invalid character ranges; made text-mode `InStr`, `InStrRev`, and `Replace` use Unicode-fold matching against original UTF-8 byte offsets; fixed `Replace` empty-find/zero-count handling to avoid a non-terminating loop. Regression tests added. See `docs/DEVLOG_2026-12-10_STRING_RUNTIME_HARDENING.md`. Commits `731fe42`, `450b61f`, `8933f7b`, `0752fdf`, `24b83e7`, `812c2c9`, `78eb6c2`, `bcde935`, `cfd0d21`. Tests not executed in this environment.
 
 - String runtime follow-up: fixed InStr's compare-mode validation so explicit vbTextCompare and module Option Compare Text work; Len now counts UTF-16 code units (LenB already counts UTF-16 bytes for String). Added tests for Unicode-fold search and supplementary-plane lengths. Left/Right/Mid and search start indexing still need a BSTR-compatible UTF-16 representation decision. Commits `1763de7`, `a8cfb26`, `1f50bb8`, `f42be6c`. Tests not executed in this environment.
+
+
+## 2026-12-10 — Reentrant clone-cleanup callback panic and FIFO restoration
+
+- Added `TestEnvironmentCloneCleanupDetachedBatchReconcilesAfterReentrantPanic` in `internal/interpreter/environment_pending_clone_cleanup_test.go`.
+- The first detached cleanup callback re-registers its own active handle, transfers a distinct third handle, and then panics. A second pre-existing handle also fails during the same detached batch.
+- The regression verifies panic recovery is converted into a retryable error; the active handle is not duplicated; the detached failed handles are restored ahead of callback-enqueued work in FIFO order; queue and deduplication-set membership agree; and the Environment cannot complete while any obligation remains.
+- A second Close must drain all three handles exactly once per successful release and leave both queue and set empty.
+- Commit: `6a75604f9f3012ed1bc554e63fa6e08cf64d9476`.
+- Validation: not executed. The latest Actions run for the previous main commit (run `48542677475`) failed before exposing job steps or logs (`steps: null`, `logs_url: null`). Do not claim this regression or the full suite passes until a runner executes it.
+- Next: obtain an actionable Go 1.23 runner, then run the focused Environment cleanup tests, `go test ./...`, `go test -race ./...`, and `go vet ./...`. After validation, continue the remaining Host ByRef object-bearing staged Variant ownership audit.
