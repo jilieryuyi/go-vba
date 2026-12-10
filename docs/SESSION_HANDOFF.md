@@ -1,3 +1,16 @@
+# Receipt sync failure, reopen, and idempotent retry
+
+Date: 2026-12-11
+
+- Added `TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutDuplicateVersion`.
+- The test injects a directory-sync failure after the Applied receipt frame is published, opens a fresh receipt-store handle, verifies the terminal receipt, retries the same fenced Save through that handle under the still-active lease, and asserts exactly two journal versions (Applying and Applied).
+- Code commit: `4b33112e84695a9fc057fd0b6f43365fd92567af`.
+- Devlog: `docs/DEVLOG_2026-12-11_RECEIPT_SYNC_FAILURE_REOPEN_RETRY.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_RECEIPT_SYNC_FAILURE_REOPEN_RETRY.md`.
+- Dedicated handoff: `docs/SESSION_HANDOFF_2026-12-11_RECEIPT_SYNC_FAILURE_REOPEN_RETRY.md`.
+- Validation remains pending; no gofmt, compile, test, race, vet, or platform success is claimed.
+- Next: expose receipt-journal directory-sync capability and clarify atomic visibility versus power-loss durability, especially on Windows where the current receipt directory sync helper is a no-op.
+
 # Fenced receipt journal reopen integration
 
 Date: 2026-12-11
