@@ -8105,3 +8105,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 
 
 - [ ] Pin writer-lease marker creation and release to the retained WAL directory so a directory rename cannot split lease coordination from the journal inode.
+
+## 2026-12-11 — Recovery Lease backing-directory identity
+
+- [x] Capture the canonical backing directory identity when opening the Recovery Lease store.
+- [x] Enforce the captured identity in Acquire, CurrentFencingEpoch, active-lease validation, stale cleanup, and lease Release; retain it in issued lease objects.
+- [x] Add a replacement-directory regression covering all operations and proving replacement contents remain unchanged.
+- [ ] Run gofmt, focused tests, go test ./..., go test -race ./..., go vet ./..., and Windows/Linux CI with actionable runner logs.
