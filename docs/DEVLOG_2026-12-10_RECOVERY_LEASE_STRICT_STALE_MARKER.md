@@ -79,3 +79,24 @@ Commits:
 - `5511b2b`, `718b18d`, `c6b3bd5`: cover gate cancellation and serialization for Acquire, stale cleanup, and Release.
 - `76b7df6`, `c514aa5`: add same-process keyed serialization and correct cancellation/refcount handling.
 - `ee0adaa`, `e3131e3`: constrain platform build tags to implementations that are actually provided.
+
+### Gate verification follow-up
+
+The operation gate now also has a reference-counted, context-aware in-process semaphore. This is intentional: OS byte-range lock behavior can be process-scoped on Windows, so the local semaphore prevents same-process callers from accidentally treating the same process as an independent lock owner. The gate registry drops entries when the final waiter/holder exits.
+
+The store canonicalizes its root directory with `EvalSymlinks`, reducing the chance that two store instances in one process address the same gate through different directory aliases.
+
+Additional tests cover:
+- stale cleanup blocking while another caller holds the operation gate;
+- Release blocking on that same gate;
+- a child process timing out while the parent holds the gate.
+
+Commits:
+- `76b7df6`, `c514aa5`: keyed in-process gate serialization and cancellation/refcount correction.
+- `ee0adaa`, `e3131e3`: narrow platform build constraints and explicit unsupported-platform failure.
+- `c6b3bd5`: Release serialization regression.
+- `9b80108`: canonicalize the store root.
+- `cecb588`: cross-process gate contention regression.
+- `d43a256`: normalize Go imports.
+
+Validation limitation: this environment cannot resolve `github.com` from the local shell, so a fresh checkout and local Go test run could not be performed here. GitHub Actions jobs for the pushed commits continue to return failed job metadata without step details or retrievable logs (the log endpoint reports BlobNotFound). The code is committed, but compilation, race tests, and native Windows execution remain unverified.
