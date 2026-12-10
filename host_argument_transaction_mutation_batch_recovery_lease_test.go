@@ -391,15 +391,25 @@ func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T
 	if err := os.WriteFile(path, []byte(marker), 0600); err != nil { t.Fatal(err) }
 	// The marker represents a former owner whose termination was verified
 	// out-of-band; do not acquire a live lease in this cleanup test.
-	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor confirmed former owner stopped"); err != nil {
-		t.Fatalf("strictly valid stale marker cleanup: %v", err)
+	syncCalls := 0
+	store.syncDir = func(dir string) error {
+		syncCalls++
+		if syncCalls == 1 { return errors.New("injected stale cleanup directory sync failure") }
+		return syncWALSnapshotDirectory(dir)
 	}
-	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) { t.Fatalf("valid stale marker remains: %v", err) }
-	// Retrying after an unlink whose directory sync outcome was uncertain
-	// must re-sync the parent directory and then succeed idempotently.
-	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor confirmed former owner stopped"); err != nil {
-		t.Fatalf("idempotent stale cleanup retry: %v", err)
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor confirmed former owner stopped"); err == nil || !strings.Contains(err.Error(), "injected stale cleanup directory sync failure") {
+		t.Fatalf("first stale cleanup error=%v; want injected directory sync failure", err)
 	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) { t.Fatalf("marker should be unlinked before sync failure: %v", err) }
+	// Retry must sync the parent directory even though the marker is absent.
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor confirmed former owner stopped"); err != nil {
+		t.Fatalf("stale cleanup retry: %v", err)
+	}
+	if syncCalls != 2 { t.Fatalf("directory sync calls=%d; want 2", syncCalls) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor confirmed former owner stopped"); err != nil {
+		t.Fatalf("idempotent stale cleanup: %v", err)
+	}
+	if syncCalls != 3 { t.Fatalf("idempotent cleanup should re-confirm directory durability; sync calls=%d, want 3", syncCalls) }
 }
 
 
