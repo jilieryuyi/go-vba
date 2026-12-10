@@ -52,10 +52,18 @@ func TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention(t *testing.
 
 	// Arrays preserve element order, making the first successful acquisition
 	// precede the disposed leaf deterministically.
-	graph := runtime.Array([]runtime.Variant{
-		runtime.ObjectValue(first),
-		runtime.Array([]runtime.Variant{runtime.ObjectValue(second)}),
+	nestedArray, err := runtime.ArrayWithBounds(
+		[]runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		runtime.ObjectValue(second),
+	)
+	if err != nil {
+		t.Fatalf("construct nested Array: %v", err)
+	}
+	record := runtime.UserDefinedValue("RetentionRecord", map[string]runtime.Variant{
+		"A":      runtime.ObjectValue(first),
+		"Nested": nestedArray,
 	})
+	graph := runtime.Array([]runtime.Variant{record})
 	owner := runtime.NewObjectReferenceOwnerToken()
 	if _, err := runtime.CloneOwnedObjectReferencesFor(graph, owner); err == nil {
 		t.Fatal("recursive retention succeeded despite a disposed nested Class")
