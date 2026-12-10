@@ -101,7 +101,7 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 		return nil, fmt.Errorf("govba: encode staging writer marker: %w", err)
 	}
 	path := filepath.Join(root, ".govba-staging.writer-lock")
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	file, err := createHostArgumentTransactionStagingMarkerAtRoot(root, filepath.Base(path), rootInfo, 0600)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
 			existing, readErr := os.ReadFile(path)
