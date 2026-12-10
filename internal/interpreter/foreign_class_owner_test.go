@@ -23,8 +23,21 @@ func (l *foreignOwnerTestLease) Close() error {
 	return nil
 }
 
+type foreignOwnerPanicLease struct {
+	calls int
+}
+
+func (l *foreignOwnerPanicLease) Close() error {
+	l.calls++
+	if l.calls == 1 {
+		panic("release panic")
+	}
+	return nil
+}
+
 func TestEnvironmentOwnerTokenCarriesDeclaringContextIdentity(t *testing.T) {
 	context := NewEvaluationContext(semantic.ModuleOptions{})
+	t.Cleanup(func() { _ = context.Close() })
 	token := context.Variables.objectReferenceOwnerToken()
 	if token.OwnerIdentity() != context {
 		t.Fatal("root Environment owner token does not identify its EvaluationContext")
@@ -37,6 +50,7 @@ func TestForeignClassOwnerLeaseRetainsPinUntilReleaseSucceeds(t *testing.T) {
 	underlying := &foreignOwnerTestLease{failures: 1}
 	context.addForeignClassOwner(owner)
 	lease := &foreignClassOwnerLease{context: context, owner: owner, lease: underlying}
+
 	if err := lease.Close(); err == nil {
 		t.Fatal("expected first release to fail")
 	}
@@ -66,6 +80,7 @@ func TestForeignClassOwnerCountsTrackIndependentOwners(t *testing.T) {
 	context.addForeignClassOwner(first)
 	context.addForeignClassOwner(first)
 	context.addForeignClassOwner(second)
+
 	owners, references := context.foreignClassOwnerCounts()
 	if owners != 2 || references != 3 {
 		t.Fatalf("unexpected counts: owners=%d references=%d", owners, references)
@@ -81,6 +96,7 @@ func TestEvaluationContextCloseWaitsForForeignClassOwnerRelease(t *testing.T) {
 	context := NewEvaluationContext(semantic.ModuleOptions{})
 	owner := runtime.NewObjectReferenceOwnerToken()
 	context.addForeignClassOwner(owner)
+
 	err := context.Close()
 	if !errors.Is(err, ErrForeignClassOwnerReferences) {
 		t.Fatalf("Close error = %v, want foreign-owner blocker", err)
@@ -90,9 +106,11 @@ func TestEvaluationContextCloseWaitsForForeignClassOwnerRelease(t *testing.T) {
 		t.Fatalf("Close retry after foreign release: %v", err)
 	}
 }
+
 func TestClassInstanceRetainObjectReferenceForClassifiesOwnerIdentity(t *testing.T) {
 	context := &EvaluationContext{}
 	instance := &classInstance{context: context, references: 1}
+
 	foreignOwner := runtime.NewObjectReferenceOwnerToken()
 	foreignLease, err := instance.RetainObjectReferenceFor(foreignOwner)
 	if err != nil {
@@ -121,13 +139,6 @@ func TestClassInstanceRetainObjectReferenceForClassifiesOwnerIdentity(t *testing
 		t.Fatalf("release same-context lease: %v", err)
 	}
 }
-type foreignOwnerPanicLease struct { calls int }
-
-func (l *foreignOwnerPanicLease) Close() error {
-	l.calls++
-	if l.calls == 1 { panic("release panic") }
-	return nil
-}
 
 func TestForeignClassOwnerLeaseKeepsPinAfterReleasePanic(t *testing.T) {
 	context := &EvaluationContext{}
@@ -135,16 +146,21 @@ func TestForeignClassOwnerLeaseKeepsPinAfterReleasePanic(t *testing.T) {
 	underlying := &foreignOwnerPanicLease{}
 	context.addForeignClassOwner(owner)
 	lease := &foreignClassOwnerLease{context: context, owner: owner, lease: underlying}
+
 	func() {
 		defer func() {
-			if recovered := recover(); recovered == nil { t.Fatal("expected Release panic") }
+			if recovered := recover(); recovered == nil {
+				t.Fatal("expected Release panic")
+			}
 		}()
 		_ = lease.Close()
 	}()
 	if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
 		t.Fatalf("panic lost foreign pin: owners=%d references=%d", owners, references)
 	}
-	if err := lease.Close(); err != nil { t.Fatalf("retry after panic: %v", err) }
+	if err := lease.Close(); err != nil {
+		t.Fatalf("retry after panic: %v", err)
+	}
 	if owners, references := context.foreignClassOwnerCounts(); owners != 0 || references != 0 {
 		t.Fatalf("successful retry retained pin: owners=%d references=%d", owners, references)
 	}
@@ -155,25 +171,41 @@ func TestForeignOwnerIdentityWithNonComparableValueDoesNotPanic(t *testing.T) {
 	instance := &classInstance{context: context, references: 1}
 	owner := runtime.NewObjectReferenceOwnerToken()
 	owner.SetOwnerIdentity([]string{"not", "comparable"})
+
 	lease, err := instance.RetainObjectReferenceFor(owner)
-	if err != nil { t.Fatalf("retain with non-comparable identity: %v", err) }
+	if err != nil {
+		t.Fatalf("retain with non-comparable identity: %v", err)
+	}
 	if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
 		t.Fatalf("non-comparable identity was not treated as foreign: owners=%d references=%d", owners, references)
 	}
-	if err := lease.Close(); err != nil { t.Fatalf("release: %v", err) }
+	if err := lease.Close(); err != nil {
+		t.Fatalf("release: %v", err)
+	}
 }
+
 func TestCrossContextEnvironmentReferenceBlocksDeclaringContextClose(t *testing.T) {
 	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{Name: "ForeignPinnedClass", Kind: ast.ClassModule}
-	if err := declaring.RegisterClassModule(classModule); err != nil { t.Fatalf("register Class: %v", err) }
+	if err := declaring.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
 	value, err := declaring.Evaluate(parseExpressionForContext("New ForeignPinnedClass"))
-	if err != nil { t.Fatalf("construct Class: %v", err) }
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
 	object, err := value.Object()
-	if err != nil { t.Fatalf("read Class object: %v", err) }
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
 	instance, ok := object.(*classInstance)
-	if !ok { t.Fatalf("Class object type = %T", object) }
+	if !ok {
+		t.Fatalf("Class object type = %T", object)
+	}
 	classStatic, err := instance.procedureStaticEnvironment("static-member")
-	if err != nil { t.Fatalf("create Class Static Environment: %v", err) }
+	if err != nil {
+		t.Fatalf("create Class Static Environment: %v", err)
+	}
 	if got := classStatic.objectReferenceOwnerToken().OwnerIdentity(); got != declaring {
 		t.Fatalf("Class Static Environment owner identity = %T, want declaring EvaluationContext", got)
 	}
@@ -195,23 +227,37 @@ func TestCrossContextEnvironmentReferenceBlocksDeclaringContextClose(t *testing.
 		t.Fatalf("declaring Class was disposed while foreign Environment still owned it: %v", err)
 	}
 
-	if err := environment.Close(); err != nil { t.Fatalf("close receiving Environment: %v", err) }
-	if err := declaring.Close(); err != nil { t.Fatalf("retry declaring Close after receiver release: %v", err) }
+	if err := environment.Close(); err != nil {
+		t.Fatalf("close receiving Environment: %v", err)
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("retry declaring Close after receiver release: %v", err)
+	}
 }
+
 func TestContextManagedModuleAndStaticEnvironmentsCarryOwnerIdentity(t *testing.T) {
 	context := NewEvaluationContext(semantic.ModuleOptions{})
 	module := &ast.Module{Name: "OwnerIdentityModule", Kind: ast.StandardModule}
-	if err := context.RegisterModule(module); err != nil { t.Fatalf("register module: %v", err) }
+	if err := context.RegisterModule(module); err != nil {
+		t.Fatalf("register module: %v", err)
+	}
 	moduleState := context.modules[normalizeIdentifier(module.Name)]
-	if moduleState == nil { t.Fatal("registered module state is missing") }
+	if moduleState == nil {
+		t.Fatal("registered module state is missing")
+	}
 	if got := moduleState.variables.objectReferenceOwnerToken().OwnerIdentity(); got != context {
 		t.Fatalf("module Environment owner identity = %T, want declaring EvaluationContext", got)
 	}
+
 	procedure := &ast.ProcedureDeclaration{Name: "StaticProcedure"}
 	staticEnvironment, err := context.procedureStaticEnvironment(procedure, moduleState.variables, moduleState)
-	if err != nil { t.Fatalf("create module Static Environment: %v", err) }
+	if err != nil {
+		t.Fatalf("create module Static Environment: %v", err)
+	}
 	if got := staticEnvironment.objectReferenceOwnerToken().OwnerIdentity(); got != context {
 		t.Fatalf("module Static Environment owner identity = %T, want declaring EvaluationContext", got)
 	}
-	if err := context.Close(); err != nil { t.Fatalf("close context: %v", err) }
+	if err := context.Close(); err != nil {
+		t.Fatalf("close context: %v", err)
+	}
 }
