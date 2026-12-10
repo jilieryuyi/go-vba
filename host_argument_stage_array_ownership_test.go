@@ -994,3 +994,141 @@ func TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic(t *te
 		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
 	}
 }
+
+
+type crossQueueCloneRegistrationOwner struct {
+	adapter *publicHostArgumentTransactionAdapter
+	stage   runtime.Variant
+	closed  bool
+}
+
+type crossQueueCloneRegistrationLease struct {
+	owner *crossQueueCloneRegistrationOwner
+}
+
+func (owner *crossQueueCloneRegistrationOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &crossQueueCloneRegistrationLease{owner: owner}, nil
+}
+
+func (lease *crossQueueCloneRegistrationLease) Close() error {
+	if lease.owner.closed {
+		return nil
+	}
+	lease.owner.closed = true
+	lease.owner.adapter.retainPendingStageCleanup(lease.owner.stage)
+	return nil
+}
+
+type crossQueueStageRegistrationOwner struct {
+	adapter     *publicHostArgumentTransactionAdapter
+	cloneErr    error
+	registered  bool
+}
+
+type crossQueueStageRegistrationLease struct {
+	owner *crossQueueStageRegistrationOwner
+}
+
+func (owner *crossQueueStageRegistrationOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return &crossQueueStageRegistrationLease{owner: owner}, nil
+}
+
+func (lease *crossQueueStageRegistrationLease) Close() error {
+	if !lease.owner.registered {
+		lease.owner.registered = true
+		lease.owner.adapter.retainPendingCloneCleanup(lease.owner.cloneErr)
+	}
+	return nil
+}
+
+func TestPublicHostTransactionAdapterCloseDrainsCrossQueueReentrantCleanupInSeparatePasses(t *testing.T) {
+	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+
+	// Prepare a second, independent clone rollback handle. Its first rollback
+	// Release fails, leaving a handle that the stage cleanup callback can add.
+	stageRollbackOwner := &partialCloneFailureOwner{
+		failAt:          2,
+		releaseFailures: 1,
+	}
+	stageRollbackSource := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(stageRollbackOwner),
+		runtime.ObjectValue(&failingObjectReferenceOwner{}),
+	})
+	_, stageRollbackErr := runtime.CloneOwnedObjectReferences(stageRollbackSource)
+	if stageRollbackErr == nil {
+		t.Fatal("prepare stage-triggered clone rollback: expected nested Retain failure")
+	}
+	var stagePending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(stageRollbackErr, &stagePending) || stagePending == nil {
+		t.Fatalf("stage-triggered clone error = %v, want pending cleanup handle", stageRollbackErr)
+	}
+
+	// Releasing the initial clone rollback registers a stage snapshot. Releasing
+	// that snapshot registers the second clone rollback, crossing both queues
+	// within one Close pass.
+	stageOwner := &crossQueueStageRegistrationOwner{
+		adapter:  adapter,
+		cloneErr: stageRollbackErr,
+	}
+	stageSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(stageOwner))
+	if err != nil {
+		t.Fatalf("clone stage snapshot: %v", err)
+	}
+	initialCloneOwner := &crossQueueCloneRegistrationOwner{
+		adapter: adapter,
+		stage:   stageSnapshot,
+	}
+	initialCloneSource := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(initialCloneOwner),
+		runtime.ObjectValue(&failingObjectReferenceOwner{}),
+	})
+	_, initialCloneErr := runtime.CloneOwnedObjectReferences(initialCloneSource)
+	if initialCloneErr == nil {
+		t.Fatal("prepare initial clone rollback: expected nested Retain failure")
+	}
+	var initialPending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(initialCloneErr, &initialPending) || initialPending == nil {
+		t.Fatalf("initial clone error = %v, want pending cleanup handle", initialCloneErr)
+	}
+	adapter.retainPendingCloneCleanup(initialCloneErr)
+
+	firstCloseErr := adapter.Close()
+	if firstCloseErr == nil || !strings.Contains(firstCloseErr.Error(), "cleanup registered during Close") {
+		t.Fatalf("first Close error = %v, want cross-queue reentrant cleanup barrier", firstCloseErr)
+	}
+	if !initialCloneOwner.closed {
+		t.Fatal("initial clone rollback callback did not register stage cleanup")
+	}
+	if !stageOwner.registered {
+		t.Fatal("stage snapshot Release did not register clone rollback cleanup")
+	}
+	adapter.mu.Lock()
+	clonePending, stagePendingCount := len(adapter.pendingCloneCleanup), len(adapter.pendingStageCleanup)
+	adapter.mu.Unlock()
+	if clonePending != 1 || stagePendingCount != 0 {
+		t.Fatalf("queues after cross-queue pass = clone:%d stage:%d, want 1 and 0", clonePending, stagePendingCount)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after cross-queue registration = %d, want 0", tx.closeCalls)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after cross-queue registration: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after draining both queues = %d, want 1", tx.closeCalls)
+	}
+	adapter.mu.Lock()
+	clonePending, stagePendingCount = len(adapter.pendingCloneCleanup), len(adapter.pendingStageCleanup)
+	adapter.mu.Unlock()
+	if clonePending != 0 || stagePendingCount != 0 {
+		t.Fatalf("queues after successful Close = clone:%d stage:%d, want 0 and 0", clonePending, stagePendingCount)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("idempotent third Close: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
+	}
+}
