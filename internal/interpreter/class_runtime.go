@@ -1628,6 +1628,9 @@ func (c *EvaluationContext) newClassInstanceDefinition(definition *classDefiniti
 		withEventsUnsubs:     make(map[string][]func()),
 		withEventsGeneration: make(map[string]uint64),
 	}
+	instance.fields.cleanupTokenMu.Lock()
+	instance.fields.ownerContext = c
+	instance.fields.cleanupTokenMu.Unlock()
 	if err := c.registerClassInstanceCleanup(instance); err != nil {
 		return runtime.Variant{}, fmt.Errorf("register Class instance cleanup dependency: %w", err)
 	}
