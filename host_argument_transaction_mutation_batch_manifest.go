@@ -194,10 +194,11 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) validateRootIden
 }
 
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) syncRoot() error {
+	if s.syncDirectory == nil {
+		return syncHostArgumentTransactionStoreDirectory(s.root, s.rootIdentity)
+	}
 	if err := s.validateRootIdentity(); err != nil { return err }
-	syncDirectory := s.syncDirectory
-	if syncDirectory == nil { syncDirectory = syncHostArgumentTransactionReceiptDirectory }
-	return syncDirectory(s.root)
+	return s.syncDirectory(s.root)
 }
 
 func sameHostArgumentTransactionMutationBatchManifest(a,b HostArgumentTransactionMutationBatchManifest) bool {
