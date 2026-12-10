@@ -18,14 +18,16 @@ type ObjectReferenceOwnerToken struct {
 	closed        bool
 	active        int
 	acquiring     int
-	done          chan struct{}
-	doneClosed    bool
-	pending       []*PendingObjectReferenceCleanup
+	done                 chan struct{}
+	doneClosed           bool
+	acquisitionsDone     chan struct{}
+	acquisitionsDoneClosed bool
+	pending              []*PendingObjectReferenceCleanup
 }
 
 // NewObjectReferenceOwnerToken creates an open owner identity.
 func NewObjectReferenceOwnerToken() *ObjectReferenceOwnerToken {
-	return &ObjectReferenceOwnerToken{done: make(chan struct{})}
+	return &ObjectReferenceOwnerToken{done: make(chan struct{}), acquisitionsDone: make(chan struct{})}
 }
 
 // SetOwnerIdentity associates the receiving Environment's lifecycle owner.
@@ -60,10 +62,44 @@ func (owner *ObjectReferenceOwnerToken) CloseAdmission() int {
 	}
 	owner.mu.Lock()
 	owner.closed = true
+	owner.closeAcquisitionsIfDrainedLocked()
 	owner.closeDoneIfDrainedLocked()
 	active := owner.active + owner.acquiring
 	owner.mu.Unlock()
 	return active
+}
+
+// AcquisitionsDone returns a stable notification channel that closes once
+// admission is closed and every Retain callback that reserved admission has
+// finished. It deliberately does not wait for active leases to be released.
+// Shutdown should wait on this channel before retrying registered rollback
+// cleanup, then release ordinary owned values and observe Done for full drain.
+func (owner *ObjectReferenceOwnerToken) AcquisitionsDone() <-chan struct{} {
+	if owner == nil {
+		done := make(chan struct{})
+		close(done)
+		return done
+	}
+	owner.mu.Lock()
+	owner.ensureAcquisitionsDoneLocked()
+	owner.closeAcquisitionsIfDrainedLocked()
+	done := owner.acquisitionsDone
+	owner.mu.Unlock()
+	return done
+}
+
+func (owner *ObjectReferenceOwnerToken) ensureAcquisitionsDoneLocked() {
+	if owner.acquisitionsDone == nil {
+		owner.acquisitionsDone = make(chan struct{})
+	}
+}
+
+func (owner *ObjectReferenceOwnerToken) closeAcquisitionsIfDrainedLocked() {
+	owner.ensureAcquisitionsDoneLocked()
+	if owner.closed && owner.acquiring == 0 && !owner.acquisitionsDoneClosed {
+		close(owner.acquisitionsDone)
+		owner.acquisitionsDoneClosed = true
+	}
 }
 
 // Done returns a channel closed after admission has been closed, all in-flight
@@ -92,6 +128,7 @@ func (owner *ObjectReferenceOwnerToken) ensureDoneLocked() {
 	if owner.done == nil {
 		owner.done = make(chan struct{})
 	}
+	owner.ensureAcquisitionsDoneLocked()
 }
 
 func (owner *ObjectReferenceOwnerToken) closeDoneIfDrainedLocked() {
@@ -229,6 +266,7 @@ func (owner *ObjectReferenceOwnerToken) finishRetain(lease ObjectReferenceLease)
 	owner.acquiring--
 	owner.active++
 	closed := owner.closed
+	owner.closeAcquisitionsIfDrainedLocked()
 	owner.mu.Unlock()
 	tracked := &ownerTokenLease{owner: owner, lease: lease}
 	if closed {
@@ -245,6 +283,7 @@ func (owner *ObjectReferenceOwnerToken) cancelRetain() error {
 	owner.mu.Lock()
 	owner.acquiring--
 	closed := owner.closed
+	owner.closeAcquisitionsIfDrainedLocked()
 	owner.closeDoneIfDrainedLocked()
 	owner.mu.Unlock()
 	if closed {
