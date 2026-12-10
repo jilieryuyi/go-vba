@@ -43,6 +43,8 @@ type hostArgumentTransactionFencedMutationAdapter struct {
 	fence HostArgumentTransactionMutationFence
 }
 
+func (a hostArgumentTransactionFencedMutationAdapter) FencingEpoch() uint64 { return a.fence.FencingEpoch }
+
 func (a hostArgumentTransactionFencedMutationAdapter) ObserveMutation(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
