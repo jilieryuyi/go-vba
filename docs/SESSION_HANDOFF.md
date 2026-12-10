@@ -6112,3 +6112,13 @@ Date: 2026-12-10
 - Added injected post-Close/pre-rename failure and hardened ambiguous recovery to accept a disk snapshot only if the entire persisted image matches the intended transaction. Added regression proving a previous valid snapshot is not mistaken for the current commit. Commit `388f33d`.
 
 - CI for `388f33d`: run `48570806557`, both Go 1.23 and Windows native Automation jobs failed; step summaries empty and logs return `BlobNotFound`. Root cause unknown; no pass claimed.
+
+# Recovery fencing epoch zero-counter guard
+
+Date: 2026-12-11
+
+- Rejected an existing eight-byte zero recovery epoch counter in both `CurrentFencingEpoch` and the epoch allocator. A missing counter remains the only representation of the initial zero high-water; a present zero counter is treated as corruption to prevent silently reusing epoch 1 after a reset.
+- Added `TestRecoveryEpochRejectsPersistedZeroHighWater` for read and Acquire paths, including assertions that the invalid counter remains unchanged and no lease marker is published.
+- Commits: `a7c38f8` (implementation), `98a1554` (test), `DEVLOG_2026-12-11_RECOVERY_EPOCH_ZERO_GUARD.md` (detail).
+- Validation is pending. No Go test, race, vet, or Windows Automation pass is claimed.
+- Next: test rollback/replacement of an existing nonzero counter across store reopen and ensure receipt/registry recovery rejects stale epochs consistently. This does not solve malicious restoration of an older nonzero snapshot.
