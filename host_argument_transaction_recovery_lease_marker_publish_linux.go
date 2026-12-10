@@ -1,0 +1,48 @@
+//go:build linux
+
+package govba
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"syscall"
+	"unsafe"
+)
+
+// publishRecoveryLeaseMarkerAtRoot creates and syncs a private marker inode,
+// then links it into place without replacement. Both names are resolved
+// relative to the same verified directory descriptor.
+func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempName, finalName string, data []byte) error {
+	for _, name := range []string{tempName, finalName} {
+		if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
+			return fmt.Errorf("govba: invalid recovery lease entry name")
+		}
+	}
+	dir, err := openVerifiedRecoveryRoot(root, expected)
+	if err != nil { return err }
+	defer dir.Close()
+
+	fd, err := syscall.Openat(int(dir.Fd()), tempName, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0600)
+	if err != nil { return fmt.Errorf("govba: create recovery lease temp file: %w", err) }
+	tmp := os.NewFile(uintptr(fd), tempName)
+	published := false
+	defer func() {
+		_ = tmp.Close()
+		if !published { _ = syscall.Unlinkat(int(dir.Fd()), tempName) }
+	}()
+	if err := writeAll(tmp, data); err != nil { return fmt.Errorf("govba: write recovery lease: %w", err) }
+	if err := tmp.Sync(); err != nil { return fmt.Errorf("govba: sync recovery lease: %w", err) }
+	if err := tmp.Close(); err != nil { return fmt.Errorf("govba: close recovery lease temp: %w", err) }
+
+	oldPtr, err := syscall.BytePtrFromString(tempName)
+	if err != nil { return err }
+	newPtr, err := syscall.BytePtrFromString(finalName)
+	if err != nil { return err }
+	_, _, errno := syscall.Syscall6(syscall.SYS_LINKAT, dir.Fd(), uintptr(unsafe.Pointer(oldPtr)), dir.Fd(), uintptr(unsafe.Pointer(newPtr)), 0, 0)
+	if errno != 0 { return errno }
+	published = true
+	if err := syscall.Unlinkat(int(dir.Fd()), tempName); err != nil { return fmt.Errorf("govba: remove published recovery lease temp name: %w", err) }
+	if err := dir.Sync(); err != nil { return fmt.Errorf("govba: persist recovery lease publication: %w", err) }
+	return nil
+}
