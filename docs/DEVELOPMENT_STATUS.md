@@ -20686,3 +20686,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commit: `ca06e37`; status/devlog update follows.
 - Validation: CI pending; local Go test execution unavailable in this workflow. No passing-test claim.
 - Next: make adapter-owned staged object snapshot release responsibilities observable in a public test fixture, including failed Rollback and retryable Close, then resolve the recurring CI runner/log availability issue.
+
+## 2026-12-10 — Host transaction Close panic retry
+
+- Extended `TestExternalSessionObjectVariantRollbackFailureRetainsCloseRetry` so the underlying Host transaction `Close` callback panics during the first explicit `Session.Close` retry. The panic carries a sentinel error, which must remain discoverable through `errors.Is`; the next retry succeeds and subsequent Session.Close is idempotent.
+- The test preserves the initial invocation-cleanup Close failure and asserts Commit=0, Rollback=1, and exactly three underlying Close calls.
+- Test commits: `d7e8f22`; callback sequence correction: `12715b7`.
+- CI run `48548199206` was queued when this status was prepared. Earlier runs fail within seconds without useful step/runner diagnostics; validation remains pending.
+- Next: diagnose the Actions failure boundary, then add a public native-lease balance regression for nested scalar/array object graphs across repeated cleanup failures.
