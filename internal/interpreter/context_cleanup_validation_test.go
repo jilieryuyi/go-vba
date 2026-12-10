@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/semantic"
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 func TestValidateCleanupAcceptsEmptyAndConsistentContext(t *testing.T) {
@@ -74,4 +75,48 @@ func TestValidateCleanupRejectsForeignAndCompletedEnvironmentTokens(t *testing.T
 			t.Fatalf("ValidateCleanup error = %v, want stale token diagnostic", err)
 		}
 	})
+}
+
+
+func TestValidateCleanupReportsUntrackedCloneRollbackHandle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	lease := &validationCloneLease{fail: true}
+	_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&validationCloneOwner{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want partial acquisition failure")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) {
+		t.Fatalf("clone error = %T (%v), want PendingObjectReferenceCleanup", cloneErr, cloneErr)
+	}
+
+	// Model the registration-failure fallback: the cleanup handle remains
+	// queued even though no diagnostic dependency token could be attached.
+	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, trackedCloneCleanup{cleanup: pending})
+	err := ctx.ValidateCleanup()
+	if !errors.Is(err, ErrCleanupDiagnosticsInvalid) {
+		t.Fatalf("ValidateCleanup error = %v, want ErrCleanupDiagnosticsInvalid", err)
+	}
+	if !strings.Contains(err.Error(), "clone-rollback") || !strings.Contains(err.Error(), "missing token") {
+		t.Fatalf("ValidateCleanup error %q does not identify untracked clone rollback", err)
+	}
+}
+
+type validationCloneLease struct {
+	fail bool
+}
+
+func (lease *validationCloneLease) Close() error {
+	if lease.fail {
+		return errors.New("injected clone rollback release failure")
+	}
+	return nil
+}
+
+type validationCloneOwner struct {
+	lease *validationCloneLease
+}
+
+func (owner *validationCloneOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return owner.lease, errors.New("injected partial clone acquisition failure")
 }
