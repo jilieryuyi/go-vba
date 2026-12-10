@@ -5051,3 +5051,8 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - A second retry must release the fresh obligation exactly once and return the queue/in-flight/outstanding counts to zero.
 - Test commit: `543e9bda`; status commit: `50313784`.
 - Next: extend this to mixed batches where an older obligation fails while a callback registers newer work; assert failed older entries remain ahead of new entries in retry storage and that reverse-release order remains deterministic.
+
+## 2026-12-10 — O2.3 code commit CI observation
+
+- Code/test commit `af8914c` triggered Actions run `48436291598`. Both Linux and Windows jobs completed as failure, but the jobs endpoint returned null steps and the steps endpoint returned empty arrays; no test command ran and no source-level diagnostic is available.
+- Do not mark the foreign-owner implementation as verified. Next work should first complete the module/static Environment owner-identity audit and add end-to-end project-reference tests, then validate once a runner or local checkout is available.
