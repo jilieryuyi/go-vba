@@ -1,0 +1,97 @@
+package runtime
+
+import (
+	"errors"
+	"sync"
+	"testing"
+)
+
+type ownerRegistryRetryLease struct {
+	mu      sync.Mutex
+	calls   int
+	entered chan struct{}
+	resume  chan struct{}
+}
+
+func (lease *ownerRegistryRetryLease) Close() error {
+	lease.mu.Lock()
+	lease.calls++
+	call := lease.calls
+	lease.mu.Unlock()
+	switch call {
+	case 1:
+		return errors.New("initial rollback release failure")
+	case 2:
+		close(lease.entered)
+		<-lease.resume
+		return nil
+	default:
+		return errors.New("unexpected duplicate release")
+	}
+}
+
+type ownerRegistryRetrySource struct {
+	lease *ownerRegistryRetryLease
+}
+
+func (source *ownerRegistryRetrySource) RetainObjectReference() (ObjectReferenceLease, error) {
+	return source.lease, errors.New("injected retain failure")
+}
+
+func (lease *ownerRegistryRetryLease) callCount() int {
+	lease.mu.Lock()
+	defer lease.mu.Unlock()
+	return lease.calls
+}
+
+func TestOwnerTokenPendingCleanupRegistryPreservesInFlightRetry(t *testing.T) {
+	lease := &ownerRegistryRetryLease{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryRetrySource{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want pending cleanup", cloneErr)
+	}
+
+	owner := NewObjectReferenceOwnerToken()
+	owner.registerPendingCleanup(pending)
+	if handles, refs := owner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("initial pending status = (%d,%d), want (1,1)", handles, refs)
+	}
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- pending.Retry() }()
+	<-lease.entered
+
+	if handles, refs := owner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("in-flight pending status = (%d,%d), want (1,1)", handles, refs)
+	}
+	if removed := owner.PruneCompletedPendingCleanups(); removed != 0 {
+		t.Fatalf("PruneCompletedPendingCleanups removed %d in-flight handle(s), want 0", removed)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("registry after in-flight prune = (%d,%d), want (1,1)", handles, refs)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("Release calls while retry is blocked = %d, want 2", got)
+	}
+
+	close(lease.resume)
+	if err := <-retryDone; err != nil {
+		t.Fatalf("pending retry: %v", err)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("completed pending status = (%d,%d), want (0,0)", handles, refs)
+	}
+	if removed := owner.PruneCompletedPendingCleanups(); removed != 1 {
+		t.Fatalf("completed prune removed %d handle(s), want 1", removed)
+	}
+	if got := lease.callCount(); got != 2 {
+		t.Fatalf("final Release calls = %d, want exactly 2", got)
+	}
+}
