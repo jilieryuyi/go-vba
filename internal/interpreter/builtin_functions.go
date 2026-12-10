@@ -769,101 +769,38 @@ func builtinReplace(arguments []runtime.Variant, moduleMode semantic.CompareMode
 }
 
 func builtinSplit(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Split", arguments, 1, 4); err != nil {
-		return runtime.Variant{}, err
-	}
-	value, err := builtinStringArgument("Split", arguments[0])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	delimiter := " "
-	limit := int64(-1)
-	compare := int64(0)
-	if len(arguments) > 1 {
-		delimiter, err = builtinStringArgument("Split", arguments[1])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-	}
-	if len(arguments) > 2 {
-		limit, err = builtinIntegerArgument("Split", arguments[2])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-	}
-	if len(arguments) > 3 {
-		compare, err = builtinIntegerArgument("Split", arguments[3])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-	}
-	if limit < -1 || (compare != 0 && compare != 1) {
-		return runtime.Variant{}, fmt.Errorf("Split: invalid limit or compare argument")
-	}
-	parts := splitVBAString(value, delimiter, compare, limit)
+	if err := requireBuiltinArity("Split", arguments, 1, 4); err != nil { return runtime.Variant{}, err }
+	value, err := builtinStringUTF16Argument("Split", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
+	delimiter := []uint16{' '}
+	limit, compare := int64(-1), int64(0)
+	if len(arguments) > 1 { delimiter, err = builtinStringUTF16Argument("Split", arguments[1]); if err != nil { return runtime.Variant{}, err } }
+	if len(arguments) > 2 { limit, err = builtinIntegerArgument("Split", arguments[2]); if err != nil { return runtime.Variant{}, err } }
+	if len(arguments) > 3 { compare, err = builtinIntegerArgument("Split", arguments[3]); if err != nil { return runtime.Variant{}, err } }
+	if limit < -1 || (compare != 0 && compare != 1) { return runtime.Variant{}, fmt.Errorf("Split: invalid limit or compare argument") }
+	parts := splitVBAUTF16(value, delimiter, compare, limit)
 	values := make([]runtime.Variant, len(parts))
-	for i, part := range parts {
-		values[i] = runtime.String(part)
-	}
+	for i, part := range parts { values[i] = runtime.StringFromUTF16(part) }
 	return runtime.Array(values), nil
 }
 
-// splitVBAString applies the VBA Split delimiter and limit rules. Text
-// comparison is performed at UTF-8 rune boundaries so case folding never
-// corrupts byte offsets in the original string.
-func splitVBAString(value, delimiter string, compare, limit int64) []string {
-	if limit == 0 {
-		return []string{}
-	}
-	if delimiter == "" {
-		return []string{value}
-	}
-	if compare == 0 {
-		parts := strings.Split(value, delimiter)
-		if limit > 0 && int64(len(parts)) > limit {
-			return append(parts[:limit-1], strings.Join(parts[limit-1:], delimiter))
-		}
-		return parts
-	}
-	if compare != 1 {
-		return []string{}
-	}
-	parts := make([]string, 0)
+// splitVBAUTF16 preserves exact code units in every returned element.
+func splitVBAUTF16(value, delimiter []uint16, compare, limit int64) [][]uint16 {
+	if limit == 0 { return [][]uint16{} }
+	if len(delimiter) == 0 { return [][]uint16{append([]uint16(nil), value...)} }
+	parts := make([][]uint16, 0)
 	start := 0
 	for start <= len(value) {
-		if limit > 0 && int64(len(parts)) == limit-1 {
-			parts = append(parts, value[start:])
-			return parts
+		if limit > 0 && int64(len(parts)) == limit-1 { parts = append(parts, append([]uint16(nil), value[start:]...)); return parts }
+		match := -1
+		for i := start; i+len(delimiter) <= len(value); i++ {
+			if utf16UnitsMatch(value[i:i+len(delimiter)], delimiter, compare == 1) { match = i; break }
 		}
-		matchStart, matchEnd := findTextDelimiter(value, delimiter, start)
-		if matchStart < 0 {
-			parts = append(parts, value[start:])
-			return parts
-		}
-		parts = append(parts, value[start:matchStart])
-		start = matchEnd
+		if match < 0 { parts = append(parts, append([]uint16(nil), value[start:]...)); return parts }
+		parts = append(parts, append([]uint16(nil), value[start:match]...))
+		start = match + len(delimiter)
 	}
 	return parts
-}
-
-// findTextDelimiter locates a case-insensitive delimiter without converting
-// the source to lowercase (which can change UTF-8 byte lengths).
-func findTextDelimiter(value, delimiter string, start int) (int, int) {
-	delimiterRunes := utf8.RuneCountInString(delimiter)
-	for offset := start; offset < len(value); {
-		end := offset
-		for count := 0; count < delimiterRunes && end < len(value); count++ {
-			_, size := utf8.DecodeRuneInString(value[end:])
-			end += size
-		}
-		if utf8.RuneCountInString(value[offset:end]) == delimiterRunes &&
-			strings.EqualFold(value[offset:end], delimiter) {
-			return offset, end
-		}
-		_, size := utf8.DecodeRuneInString(value[offset:])
-		offset += size
-	}
- 	return -1, -1
 }
 
 // builtinFilter implements VBA Filter for one-dimensional arrays of strings.
@@ -949,32 +886,24 @@ func builtinFilter(arguments []runtime.Variant, moduleMode semantic.CompareMode)
 }
 
 func builtinJoin(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("Join", arguments, 1, 2); err != nil {
-		return runtime.Variant{}, err
-	}
-	if arguments[0].Kind() != runtime.ArrayKind {
-		return runtime.Variant{}, runtime.ErrTypeMismatch
-	}
-	delimiter := " "
+	if err := requireBuiltinArity("Join", arguments, 1, 2); err != nil { return runtime.Variant{}, err }
+	if arguments[0].Kind() != runtime.ArrayKind { return runtime.Variant{}, runtime.ErrTypeMismatch }
+	delimiter := []uint16{' '}
 	var err error
-	if len(arguments) > 1 {
-		delimiter, err = builtinStringArgument("Join", arguments[1])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
-	}
+	if len(arguments) > 1 { delimiter, err = builtinStringUTF16Argument("Join", arguments[1]); if err != nil { return runtime.Variant{}, err } }
 	values, err := arguments[0].Elements()
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	parts := make([]string, len(values))
+	if err != nil { return runtime.Variant{}, err }
+	parts := make([][]uint16, len(values))
+	total := 0
 	for i, value := range values {
-		parts[i], err = builtinStringArgument("Join", value)
-		if err != nil {
-			return runtime.Variant{}, err
-		}
+		parts[i], err = builtinStringUTF16Argument("Join", value)
+		if err != nil { return runtime.Variant{}, err }
+		total += len(parts[i])
 	}
-	return runtime.String(strings.Join(parts, delimiter)), nil
+	if len(parts) > 1 { total += (len(parts)-1)*len(delimiter) }
+	result := make([]uint16, 0, total)
+	for i, part := range parts { if i > 0 { result = append(result, delimiter...) }; result = append(result, part...) }
+	return runtime.StringFromUTF16(result), nil
 }
 
 // builtinSpace implements VBA Space(number), returning exactly number spaces.
@@ -993,25 +922,21 @@ func builtinStringRepeat(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("String", arguments, 2, 2); err != nil { return runtime.Variant{}, err }
 	count, err := builtinIntegerArgument("String", arguments[0]); if err != nil { return runtime.Variant{}, err }
 	if count < 0 { return runtime.Variant{}, fmt.Errorf("String: %w", runtime.ErrInvalidProcedureCall) }
-	if count == 0 { return runtime.String(""), nil }
-	var character string
-	switch arguments[1].Kind() {
-	case runtime.StringKind:
-		character, err = arguments[1].Text()
-		if err == nil {
-			runes := []rune(character)
-			if len(runes) == 0 { return runtime.String(strings.Repeat(" ", int(count))), nil }
-			character = string(runes[0])
-		}
-	default:
-		code, codeErr := builtinIntegerArgument("String", arguments[1])
-		if codeErr != nil { return runtime.Variant{}, codeErr }
-		if code < -32768 || code > 65535 { return runtime.Variant{}, runtime.ErrOverflow }
-		character = string(utf16.Decode([]uint16{uint16(code)}))
-	}
-	if err != nil { return runtime.Variant{}, err }
 	if count > int64(int(^uint(0)>>1)) { return runtime.Variant{}, runtime.ErrOverflow }
-	return runtime.String(strings.Repeat(character, int(count))), nil
+	if count == 0 { return runtime.StringFromUTF16(nil), nil }
+	var character []uint16
+	if arguments[1].Kind() == runtime.StringKind {
+		units, unitErr := arguments[1].TextUTF16(); if unitErr != nil { return runtime.Variant{}, unitErr }
+		if len(units) == 0 { character = []uint16{' '} } else { character = units[:1] }
+	} else {
+		code, codeErr := builtinIntegerArgument("String", arguments[1]); if codeErr != nil { return runtime.Variant{}, codeErr }
+		if code < -32768 || code > 65535 { return runtime.Variant{}, runtime.ErrOverflow }
+		character = []uint16{uint16(code)}
+	}
+	if len(character) > 0 && count > int64(int(^uint(0)>>1))/int64(len(character)) { return runtime.Variant{}, runtime.ErrOverflow }
+	result := make([]uint16, 0, int(count)*len(character))
+	for i := int64(0); i < count; i++ { result = append(result, character...) }
+	return runtime.StringFromUTF16(result), nil
 }
 
 func builtinStrReverse(arguments []runtime.Variant) (runtime.Variant, error) {
