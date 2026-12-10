@@ -1217,3 +1217,41 @@ func TestPublicHostTransactionAdapterRetriesFailedStageArraySnapshotReleaseOnClo
 		t.Fatalf("final release attempts/successes = %d/%d, want 3/2", owner.releaseAttempts, owner.releases)
 	}
 }
+
+type udtNativeStageTransaction struct {
+	*bridgeTestTransaction
+	owner *bridgeNativeReferenceOwner
+	retainsDuringCallback int
+	observedObject runtime.Object
+}
+
+func (transaction *udtNativeStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, _ HostArrayArgumentMetadata) error {
+	transaction.retainsDuringCallback = transaction.owner.retains
+	udt, err := value.inner.ArrayAt([]int64{0})
+	if err != nil { return err }
+	field, err := udt.Field("Native")
+	if err != nil { return err }
+	transaction.observedObject, err = field.Object()
+	return err
+}
+
+func TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesInsideUDTFields(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &bridgeNativeReferenceOwner{}
+	udt := runtime.UserDefinedValueWithIdentity("Record", "module.Record", map[string]runtime.Variant{
+		"Native": runtime.ObjectValue(owner),
+	})
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := source.SetArrayAt([]int64{0}, udt); err != nil { t.Fatalf("populate UDT array: %v", err) }
+	if owner.retains != 1 { t.Fatalf("source UDT retains = %d, want 1", owner.retains) }
+	underlying := &udtNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Nothing(), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+	if err := adapter.StageArray(context.Background(), location, source, metadata); err != nil { t.Fatalf("StageArray: %v", err) }
+	if underlying.retainsDuringCallback != 2 { t.Fatalf("retains during callback = %d, want source plus nested UDT field snapshot (2)", underlying.retainsDuringCallback) }
+	if underlying.observedObject != owner { t.Fatal("UDT field object identity changed across StageArray snapshot") }
+	if owner.releases != 1 { t.Fatalf("releases after StageArray = %d, want callback UDT field lease released once", owner.releases) }
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
+	if owner.releases != 2 { t.Fatalf("final releases = %d, want 2", owner.releases) }
+}
