@@ -314,6 +314,7 @@ type classHostTransactionCoordinator struct {
 	stagePanic    any
 	commitErr     error
 	commitPanic   any
+	commitPanicBeforePublication bool
 	commitPublishesBeforeError bool
 	rollbackErr   error
 	rollbackPanic any
@@ -390,6 +391,9 @@ func (tx *classHostTransaction) Commit(context.Context) error {
 	tx.coordinator.commitCalls++
 	if tx.coordinator.commitErr != nil && !tx.coordinator.commitPublishesBeforeError {
 		return tx.coordinator.commitErr
+	}
+	if tx.coordinator.commitPanicBeforePublication {
+		panic(tx.coordinator.commitPanic)
 	}
 	if err := tx.coordinator.storage.Write(tx.staged); err != nil {
 		return err
@@ -1404,5 +1408,112 @@ func TestHostTransactionCloseRetryCallbackIsIdempotent(t *testing.T) {
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
+
+
+// A Commit panic is conservatively outcome-unknown even when this test adapter
+// happens to panic before its publication point. The interpreter cannot infer
+// that fact from a panic crossing the adapter boundary and must not Rollback.
+func TestHostTransactionCommitPanicBeforePublicationIsStillUnknown(t *testing.T) {
+	commitPanic := errors.New("adapter Commit panicked before publication")
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"CommitPanicBefore", "CommitPanicAfter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("New CommitPanicBefore"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	initialObject, err := initial.Object()
+	if err != nil {
+		t.Fatalf("read initial Class: %v", err)
+	}
+	initialInstance, ok := initialObject.(*classInstance)
+	if !ok {
+		t.Fatalf("initial object type = %T, want *classInstance", initialObject)
+	}
+	replacement, err := ctx.Evaluate(parseExpressionForContext("New CommitPanicAfter"))
+	if err != nil {
+		t.Fatalf("construct replacement Class: %v", err)
+	}
+	replacementObject, err := replacement.Object()
+	if err != nil {
+		t.Fatalf("read replacement Class: %v", err)
+	}
+	replacementInstance, ok := replacementObject.(*classInstance)
+	if !ok {
+		t.Fatalf("replacement object type = %T, want *classInstance", replacementObject)
+	}
+	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:J11")
+	if err != nil {
+		t.Fatalf("initialize Host storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release initial caller reference: %v", err)
+	}
+	if err := ctx.ReleaseObject(replacement); err != nil {
+		t.Fatalf("release replacement caller reference: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{
+		storage: storage,
+		commitPanic: commitPanic,
+		commitPanicBeforePublication: true,
+	}
+	tx := &classHostTransaction{coordinator: coordinator, owner: runtime.NewObjectReferenceOwnerToken()}
+	tx.staged, err = runtime.CloneOwnedObjectReferencesFor(runtime.ObjectValue(replacementInstance), tx.owner)
+	if err != nil {
+		t.Fatalf("retain replacement in transaction: %v", err)
+	}
+	tx.hasStaged = true
+	scope := &hostArgumentTransactionScope{
+		ctx: context.Background(),
+		transaction: tx,
+		state: hostArgumentTransactionActive,
+	}
+	if err := scope.commit(); !errors.Is(err, commitPanic) || !errors.Is(err, runtime.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("Commit error = %v, want unknown outcome and panic cause", err)
+	}
+	finishErr := scope.finish(nil)
+	if !errors.Is(finishErr, commitPanic) || !errors.Is(finishErr, runtime.ErrHostArgumentCommitOutcomeUnknown) {
+		t.Fatalf("finish error = %v, want preserved Commit panic", finishErr)
+	}
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(finishErr, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError", finishErr)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateCommitOutcomeUnknown ||
+		!outcome.CommitAttempted || outcome.CommitSucceeded || !outcome.CommitOutcomeUnknown ||
+		outcome.RollbackAttempted || !outcome.CloseAttempted || !outcome.CloseSucceeded {
+		t.Fatalf("transaction outcome = %+v, want unknown Commit and successful Close without Rollback", outcome)
+	}
+	if coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 1/0/1", coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	hostObject, err := storage.value.Object()
+	if err != nil {
+		t.Fatalf("read Host value after pre-publication panic: %v", err)
+	}
+	hostInstance, ok := hostObject.(*classInstance)
+	if !ok || hostInstance != initialInstance {
+		t.Fatalf("Host Class after pre-publication panic = %T (%v), want original Class", hostObject, hostInstance)
+	}
+	if initialInstance.disposed {
+		t.Fatal("original Host Class was disposed after unknown Commit outcome")
+	}
+	if !replacementInstance.disposed {
+		t.Fatal("unpublished replacement Class was not released by successful transaction Close")
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release persistent Host Class: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+	if !initialInstance.disposed {
+		t.Fatal("original Class was not disposed after Host storage release")
 	}
 }
