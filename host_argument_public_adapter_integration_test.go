@@ -511,6 +511,7 @@ func TestExternalSessionObjectVariantRollbackFailureRetainsCloseRetry(t *testing
 	stageFailure := errors.New("injected object Variant Stage failure")
 	rollbackFailure := errors.New("Host could not discard private staged object graph")
 	closeFailure := errors.New("Host transaction Close temporarily failed")
+	sessionCloseFailure := errors.New("Session cleanup retry temporarily failed")
 	session := govba.NewSession()
 	if err := session.RegisterClassModule("RollbackRetryObject", `Public Sub Ping()
 End Sub`); err != nil {
@@ -527,7 +528,7 @@ End Sub`); err != nil {
 		value: initial,
 		stageErr: stageFailure,
 		rollbackErr: rollbackFailure,
-		closeErrors: []error{closeFailure, nil},
+		closeErrors: []error{closeFailure, sessionCloseFailure, nil},
 	}
 	coordinator := &publicAliasCoordinator{store: store}
 	location, err := govba.NewHostArgumentLocation("sheet1!G11", "opaque-G11")
@@ -566,11 +567,23 @@ End Sub`); err != nil {
 	if err != nil || !same {
 		t.Fatalf("retained staged object identity = %t, err=%v; want true", same, err)
 	}
-	if err := session.Close(); err != nil {
-		t.Fatalf("Session.Close should retry only pending transaction Close: %v", err)
+	if err := session.Close(); !errors.Is(err, sessionCloseFailure) {
+		t.Fatalf("first Session.Close error = %v; want retained cleanup failure", err)
 	}
 	if store.rollbackCount != 1 || store.commitCount != 0 || store.closeCount != 2 {
-		t.Fatalf("after cleanup retry Commit/Rollback/Close = %d/%d/%d; want 0/1/2", store.commitCount, store.rollbackCount, store.closeCount)
+		t.Fatalf("after first Session.Close retry Commit/Rollback/Close = %d/%d/%d; want 0/1/2", store.commitCount, store.rollbackCount, store.closeCount)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("second Session.Close should retry the same pending transaction Close: %v", err)
+	}
+	if store.rollbackCount != 1 || store.commitCount != 0 || store.closeCount != 3 {
+		t.Fatalf("after second Session.Close retry Commit/Rollback/Close = %d/%d/%d; want 0/1/3", store.commitCount, store.rollbackCount, store.closeCount)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("Session.Close after successful cleanup should be idempotent: %v", err)
+	}
+	if store.closeCount != 3 {
+		t.Fatalf("idempotent Session.Close called transaction Close again: %d, want 3", store.closeCount)
 	}
 	if len(store.closeErrors) != 0 { t.Fatalf("unconsumed Close failures: %d", len(store.closeErrors)) }
 }
