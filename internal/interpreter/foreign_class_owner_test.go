@@ -4,6 +4,7 @@ import (
 	"errors"
 	goruntime "runtime"
 	"testing"
+	"sync"
 	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -364,5 +365,64 @@ func TestRetainObjectReferenceForRacingContextCloseIsAdmittedAtomically(t *testi
 
 	if _, err := instance.RetainObjectReferenceFor(owner); !errors.Is(err, ErrEvaluationContextClosed) {
 		t.Fatalf("Retain after Context teardown = %v, want context-closed", err)
+	}
+}
+
+func TestClassInstanceConcurrentForeignRetainAndRelease(t *testing.T) {
+	const workers = 64
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	instance := &classInstance{context: context, references: 1}
+
+	type result struct {
+		lease runtime.ObjectReferenceLease
+		err   error
+	}
+	results := make(chan result, workers)
+	var wait sync.WaitGroup
+	wait.Add(workers)
+	for i := 0; i < workers; i++ {
+		go func() {
+			defer wait.Done()
+			owner := runtime.NewObjectReferenceOwnerToken()
+			lease, err := instance.RetainObjectReferenceFor(owner)
+			results <- result{lease: lease, err: err}
+		}()
+	}
+	wait.Wait()
+	close(results)
+
+	leases := make([]runtime.ObjectReferenceLease, 0, workers)
+	for item := range results {
+		if item.err != nil {
+			t.Fatalf("concurrent retain: %v", item.err)
+		}
+		if item.lease == nil {
+			t.Fatal("concurrent retain returned nil lease")
+		}
+		leases = append(leases, item.lease)
+	}
+	if len(leases) != workers {
+		t.Fatalf("retained %d leases, want %d", len(leases), workers)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != workers || references != workers {
+		t.Fatalf("concurrent retain counts = owners:%d references:%d, want %d/%d", owners, references, workers, workers)
+	}
+
+	wait.Add(workers)
+	for _, lease := range leases {
+		lease := lease
+		go func() {
+			defer wait.Done()
+			if err := lease.Close(); err != nil {
+				t.Errorf("concurrent lease release: %v", err)
+			}
+		}()
+	}
+	wait.Wait()
+	if owners, references := context.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("concurrent release left pins: owners=%d references=%d", owners, references)
+	}
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close after concurrent releases: %v", err)
 	}
 }
