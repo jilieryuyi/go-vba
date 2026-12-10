@@ -187,3 +187,59 @@ func TestAtomicMutationAdapterIntegratesWithLeaseBackedBatchCoordinator(t *testi
 		t.Fatalf("Host transaction state: applied=%d owner=(%q,%d) idempotencyKey=%q", host.applied, host.token, host.epoch, host.lastKey)
 	}
 }
+
+
+func TestAtomicMutationAdapterConcurrentDuplicateRequestsApplyOnce(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-concurrent-idempotency")
+	mutation := newBatchMutation(1, "before", "after")
+	host := &atomicMutationStoreTestHost{
+		state: *mutation.ExpectedBefore,
+		outcomes: make(map[string]error),
+	}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const workers = 16
+	start := make(chan struct{})
+	errs := make(chan error, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs <- adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-token", 1)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent idempotent apply: %v", err)
+		}
+	}
+	if host.calls != workers {
+		t.Fatalf("Host transaction calls=%d; want %d serialized attempts", host.calls, workers)
+	}
+	if host.applied != 1 {
+		t.Fatalf("Host side effects=%d; want exactly one", host.applied)
+	}
+	if host.state != *mutation.ExpectedAfter {
+		t.Fatalf("Host state=%+v; want ExpectedAfter", host.state)
+	}
+	if host.epoch != 1 || host.token != "owner-token" {
+		t.Fatalf("Host owner=(%q,%d); want (owner-token,1)", host.token, host.epoch)
+	}
+	expectedKey, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host.lastKey != expectedKey {
+		t.Fatalf("Host idempotency key=%q; want %q", host.lastKey, expectedKey)
+	}
+}
