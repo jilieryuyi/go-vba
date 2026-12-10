@@ -263,16 +263,31 @@ func (t *CleanupDependencyToken) Complete() bool {
 	defer r.mu.Unlock()
 	if dependent.completed || prerequisite.completed || r.pending[dependent.id] != dependent || r.pending[prerequisite.id] != prerequisite { return ErrCleanupDependencyUnknown }
 	if _, ok := r.mustCompleteBefore[dependent.id][prerequisite.id]; ok { return nil }
+	// Use an explicit worklist rather than recursive DFS. Cleanup graphs are
+	// assembled from runtime-owned resources and can be much deeper than a
+	// typical call stack should be asked to traverse.
 	visited := make(map[uint64]struct{})
-	var reaches func(uint64) bool
-	reaches = func(id uint64) bool {
-		if id == dependent.id { return true }
-		if _, ok := visited[id]; ok { return false }
+	worklist := []uint64{prerequisite.id}
+	reachesDependent := false
+	for len(worklist) > 0 {
+		last := len(worklist) - 1
+		id := worklist[last]
+		worklist = worklist[:last]
+		if id == dependent.id {
+			reachesDependent = true
+			break
+		}
+		if _, ok := visited[id]; ok {
+			continue
+		}
 		visited[id] = struct{}{}
-		for next := range r.mustCompleteBefore[id] { if reaches(next) { return true } }
-		return false
+		for next := range r.mustCompleteBefore[id] {
+			if _, seen := visited[next]; !seen {
+				worklist = append(worklist, next)
+			}
+		}
 	}
-	if reaches(prerequisite.id) {
+	if reachesDependent {
 		r.recordEventLocked(CleanupDependencyEvent{TokenID: dependent.id, Action: "dependency-rejected", FromOwner: dependent.owner, ToOwner: prerequisite.owner, Error: ErrCleanupDependencyCycle.Error()})
 		return ErrCleanupDependencyCycle
 	}
