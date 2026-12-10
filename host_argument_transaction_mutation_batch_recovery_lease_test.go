@@ -316,8 +316,8 @@ func TestFileMutationBatchRecoveryLeaseReleaseCanRetryAfterGateContention(t *tes
 	}
 	if err := releaseGate(); err != nil { t.Fatal(err) }
 	if err := lease.Release(); err != nil { t.Fatalf("Release retry: %v", err) }
-	if _, err := store.Acquire(context.Background(), request); err != nil {
-		t.Fatalf("Acquire after retried release: %v", err)
-	}
+	reacquired, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatalf("Acquire after retried release: %v", err) }
+	if err := reacquired.Release(); err != nil { t.Fatal(err) }
 }
 
