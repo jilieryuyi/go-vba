@@ -6748,3 +6748,13 @@ Date: 2026-12-11
 - Fixed malformed escaped line separator in the Windows import block (`runtime` / `strings`).
 - Crash-left writer markers require explicit external verification and `RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease`; do not add PID/age-based auto-expiry. Startup now intentionally refuses to proceed while an unverified marker exists.
 - CI run `48631413211` reports both jobs failed but no steps/logs are available. Do not claim compile/test success. Next: inspect actual GitHub raw workflow/check-run diagnostics; validate with a runner when available, run gofmt, and add a controlled cross-process test proving recovery blocks while a writer lease is held and succeeds after verified release.
+
+
+## Windows cross-process staging recovery exclusion — 2026-12-11
+
+- Added `TestWindowsStagingStoreReopenRecoveryWaitsForCrossProcessWriterLease` to exercise the Windows startup recovery path while a separate child process holds the staging writer lease.
+- The test creates an exact-name orphan temp after the child signals lease acquisition, verifies a second store open fails with `ErrHostArgumentTransactionStagingWriterOwned` and preserves the orphan, then releases the child and verifies a subsequent open removes the orphan.
+- Test commit: `0607c795e42072efa5e5ff83594aef627dc7911d`.
+- Status addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WINDOWS_CROSS_PROCESS_STAGING_RECOVERY.md`.
+- Validation is pending. The test has not been executed on Windows; no compile, formatting, or test pass is claimed.
+- Next: obtain a real Windows runner result, then add the complementary cross-process recovery-success case after a clean writer release.
