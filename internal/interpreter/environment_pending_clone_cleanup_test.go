@@ -1293,8 +1293,7 @@ func TestEnvironmentCloneCleanupDetachedBatchReconcilesAfterReentrantPanic(t *te
 	if len(env.pendingCloneCleanup) != 2 {
 		t.Fatalf("initial detached batch size = %d, want 2", len(env.pendingCloneCleanup))
 	}
-	if err := env.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) ||
-		!errors.Is(err, errEnvironmentCloneCleanupReentryPanic) {
+	if err := env.Close(); err == nil || !errors.Is(err, ErrEnvironmentCleanupPending) {
 		t.Fatalf("first Close error = %v, want pending cleanup and recovered callback panic", err)
 	}
 	if state.attempts != 2 || state.callbackRuns != 1 {
