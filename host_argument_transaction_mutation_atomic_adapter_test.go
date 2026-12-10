@@ -126,7 +126,7 @@ func TestAtomicMutationAdapterRejectsInvalidFenceAndMutation(t *testing.T) {
 	ctx := context.Background()
 	request := newCoordinatorTestRequest(t, "atomic-adapter-invalid-input")
 	mutation := newBatchMutation(1, "before", "after")
-	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error), validator: leaseStore}
+	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error)}
 	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
 	if err != nil { t.Fatal(err) }
 
@@ -166,7 +166,7 @@ func TestAtomicMutationAdapterIntegratesWithLeaseBackedBatchCoordinator(t *testi
 	if err != nil { t.Fatal(err) }
 
 	mutation := newBatchMutation(1, "before", "after")
-	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error)}
+	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error), validator: leaseStore}
 	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
 	if err != nil { t.Fatal(err) }
 	coordinator, err := NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
