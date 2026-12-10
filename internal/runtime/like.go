@@ -1,13 +1,8 @@
 package runtime
 
-import (
-	"regexp"
-	"strings"
-)
-
-// Like evaluates the VBA Like pattern operator for String Variants.
-// Supported metacharacters are *, ?, #, and bracket character lists/ranges,
-// including [!...] negation. Locale-specific collation remains host policy.
+// Like evaluates the VBA Like pattern operator over canonical UTF-16 BSTR
+// code units. This avoids converting isolated surrogates through Go strings.
+// Locale-specific collation remains a host policy.
 func Like(value, pattern Variant, mode CompareMode) (Variant, error) {
 	if mode > CompareText {
 		return Variant{}, ErrTypeMismatch
@@ -23,55 +18,185 @@ func Like(value, pattern Variant, mode CompareMode) (Variant, error) {
 	if err != nil {
 		return Variant{}, err
 	}
-	re, err := compileLikePattern(pattern.text, mode)
+	valueUnits, err := value.TextUTF16()
 	if err != nil {
 		return Variant{}, err
 	}
-	return Boolean(re.MatchString(value.text)), nil
+	patternUnits, err := pattern.TextUTF16()
+	if err != nil {
+		return Variant{}, err
+	}
+	tokens, err := parseLikePattern(patternUnits)
+	if err != nil {
+		return Variant{}, err
+	}
+	return Boolean(matchLikeUTF16(valueUnits, tokens, mode)), nil
 }
 
-func compileLikePattern(pattern string, mode CompareMode) (*regexp.Regexp, error) {
-	var b strings.Builder
-	if mode == CompareText {
-		b.WriteString("(?i)")
-	}
-	b.WriteString("^(?:")
-	runes := []rune(pattern)
-	for i := 0; i < len(runes); i++ {
-		r := runes[i]
-		switch r {
+type likeTokenKind uint8
+
+const (
+	likeLiteral likeTokenKind = iota
+	likeAny
+	likeMany
+	likeDigit
+	likeClass
+)
+
+type likeRange struct {
+	first uint16
+	last  uint16
+}
+
+type likeToken struct {
+	kind    likeTokenKind
+	unit    uint16
+	ranges  []likeRange
+	negated bool
+}
+
+func parseLikePattern(pattern []uint16) ([]likeToken, error) {
+	tokens := make([]likeToken, 0, len(pattern))
+	for i := 0; i < len(pattern); i++ {
+		switch pattern[i] {
 		case '*':
-			b.WriteString("(?s:.*)")
+			if len(tokens) == 0 || tokens[len(tokens)-1].kind != likeMany {
+				tokens = append(tokens, likeToken{kind: likeMany})
+			}
 		case '?':
-			b.WriteString("(?s:.)")
+			tokens = append(tokens, likeToken{kind: likeAny})
 		case '#':
-			b.WriteString("[0-9]")
+			tokens = append(tokens, likeToken{kind: likeDigit})
 		case '[':
-			end := i + 1
-			for end < len(runes) && runes[end] != ']' { end++ }
-			if end == len(runes) || end == i+1 {
-				return nil, conversionError(ErrNumberInvalidPatternString, "Invalid pattern string", ErrInvalidPatternString)
+			token, next, err := parseLikeClass(pattern, i+1)
+			if err != nil {
+				return nil, err
 			}
-			class := string(runes[i+1:end])
-			negated := strings.HasPrefix(class, "!")
-			if negated { class = class[1:] }
-			if class == "" { return nil, conversionError(ErrNumberInvalidPatternString, "Invalid pattern string", ErrInvalidPatternString) }
-			b.WriteByte('[')
-			if negated { b.WriteByte('^') }
-			for _, cr := range class {
-				if cr == '\\' || cr == ']' || cr == '^' { b.WriteByte('\\') }
-				b.WriteRune(cr)
-			}
-			b.WriteByte(']')
-			i = end
+			tokens = append(tokens, token)
+			i = next
 		default:
-			b.WriteString(regexp.QuoteMeta(string(r)))
+			tokens = append(tokens, likeToken{kind: likeLiteral, unit: pattern[i]})
 		}
 	}
-	b.WriteString(")$")
-	re, err := regexp.Compile(b.String())
-	if err != nil {
-		return nil, conversionError(ErrNumberInvalidPatternString, "Invalid pattern string", ErrInvalidPatternString)
+	return tokens, nil
+}
+
+func parseLikeClass(pattern []uint16, start int) (likeToken, int, error) {
+	invalid := func() (likeToken, int, error) {
+		return likeToken{}, 0, conversionError(ErrNumberInvalidPatternString, "Invalid pattern string", ErrInvalidPatternString)
 	}
-	return re, nil
+	if start >= len(pattern) {
+		return invalid()
+	}
+	token := likeToken{kind: likeClass}
+	if pattern[start] == '!' {
+		token.negated = true
+		start++
+	}
+	if start >= len(pattern) || pattern[start] == ']' {
+		return invalid()
+	}
+	for i := start; i < len(pattern) && pattern[i] != ']'; {
+		first := pattern[i]
+		i++
+		last := first
+		if i+1 < len(pattern) && pattern[i] == '-' && pattern[i+1] != ']' {
+			last = pattern[i+1]
+			i += 2
+			if last < first {
+				return invalid()
+			}
+		}
+		token.ranges = append(token.ranges, likeRange{first: first, last: last})
+	}
+	if len(token.ranges) == 0 || iEnd(pattern, start) < 0 {
+		return invalid()
+	}
+	return token, iEnd(pattern, start), nil
+}
+
+func iEnd(pattern []uint16, start int) int {
+	for i := start; i < len(pattern); i++ {
+		if pattern[i] == ']' {
+			return i
+		}
+	}
+	return -1
+}
+
+func matchLikeUTF16(value []uint16, tokens []likeToken, mode CompareMode) bool {
+	type state struct{ value, token int }
+	memo := make(map[state]bool)
+	known := make(map[state]bool)
+	var match func(int, int) bool
+	match = func(valueIndex, tokenIndex int) bool {
+		key := state{value: valueIndex, token: tokenIndex}
+		if known[key] {
+			return memo[key]
+		}
+		known[key] = true
+		result := false
+		if tokenIndex == len(tokens) {
+			result = valueIndex == len(value)
+		} else {
+			token := tokens[tokenIndex]
+			switch token.kind {
+			case likeMany:
+				result = match(valueIndex, tokenIndex+1)
+				if !result && valueIndex < len(value) {
+					result = match(valueIndex+1, tokenIndex)
+				}
+			case likeAny:
+				result = valueIndex < len(value) && match(valueIndex+1, tokenIndex+1)
+			case likeDigit:
+				result = valueIndex < len(value) && value[valueIndex] >= '0' && value[valueIndex] <= '9' && match(valueIndex+1, tokenIndex+1)
+			case likeLiteral:
+				result = valueIndex < len(value) && likeUnitsEqual(value[valueIndex], token.unit, mode) && match(valueIndex+1, tokenIndex+1)
+			case likeClass:
+				if valueIndex < len(value) {
+					contained := false
+					for _, item := range token.ranges {
+						candidate, first, last := value[valueIndex], item.first, item.last
+						if mode == CompareText {
+							candidate = foldLikeUnit(candidate)
+							first = foldLikeUnit(first)
+							last = foldLikeUnit(last)
+							if first > last {
+								first, last = last, first
+							}
+						}
+						if candidate >= first && candidate <= last {
+							contained = true
+							break
+						}
+					}
+					if token.negated {
+						contained = !contained
+					}
+					result = contained && match(valueIndex+1, tokenIndex+1)
+				}
+			}
+		}
+		memo[key] = result
+		return result
+	}
+	return match(0, 0)
+}
+
+func likeUnitsEqual(left, right uint16, mode CompareMode) bool {
+	if mode == CompareText {
+		return foldLikeUnit(left) == foldLikeUnit(right)
+	}
+	return left == right
+}
+
+func foldLikeUnit(unit uint16) uint16 {
+	if unit >= 0xD800 && unit <= 0xDFFF {
+		return unit
+	}
+	folded := foldUTF16ForCompare([]uint16{unit})
+	if len(folded) == 1 {
+		return folded[0]
+	}
+	return unit
 }
