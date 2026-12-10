@@ -484,3 +484,4 @@ Every implementation task should have an ID from the development plan. A change 
 - [Reentrant cleanup registration barrier](host_argument_stage_array_ownership_test.go) | Ensures a cleanup task registered during a detached Release retry is drained on a later Close pass before Host Close can run.
 
 - [VBA String UTF-16 storage and indexing design](docs/DEVLOG_2026-12-10_BSTR_STRING_INDEXING_DESIGN.md) | Lossless BSTR representation, code-unit indexing, and migration acceptance criteria
+- [Variant UTF-16 empty-payload clone preservation](docs/DEVLOG_2026-12-10_VARIANT_UTF16_EMPTY_CLONE.md) | Preserve allocated-empty versus nil UTF-16 storage through Variant.Clone
