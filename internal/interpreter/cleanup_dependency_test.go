@@ -1697,3 +1697,64 @@ func TestRequireCleanupTokenReadyBlocksPrerequisiteBeforeCallback(t *testing.T) 
 	if !prerequisite.Complete() { t.Fatal("prerequisite completion failed") }
 	if err := registry.Validate(); err != nil { t.Fatal(err) }
 }
+
+
+func TestCleanupDependencyTransferFromConcurrentStaleHandoffsHasSingleWinner(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	token, err := registry.Register("environment:source")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const contenders = 64
+	start := make(chan struct{})
+	errs := make([]error, contenders)
+	var workers sync.WaitGroup
+	workers.Add(contenders)
+	for i := 0; i < contenders; i++ {
+		i := i
+		go func() {
+			defer workers.Done()
+			<-start
+			errs[i] = token.TransferFrom("environment:source", fmt.Sprintf("context:retry:%02d", i))
+		}()
+	}
+	close(start)
+	workers.Wait()
+
+	winners := 0
+	for i, transferErr := range errs {
+		if transferErr == nil {
+			winners++
+			continue
+		}
+		if !errors.Is(transferErr, ErrCleanupDependencyOwnerMismatch) {
+			t.Errorf("contender %d transfer error = %v, want owner mismatch", i, transferErr)
+		}
+	}
+	if winners != 1 {
+		t.Fatalf("successful stale-owner transfers = %d, want exactly one", winners)
+	}
+	if got := token.Owner(); !strings.HasPrefix(got, "context:retry:") {
+		t.Fatalf("token owner after competing transfers = %q, want winning retry owner", got)
+	}
+	if got := registry.PendingFor("environment:source"); got != 0 {
+		t.Fatalf("source owner count after transfer = %d, want 0", got)
+	}
+	if got := registry.Pending(); got != 1 {
+		t.Fatalf("pending token count after transfer = %d, want 1", got)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after concurrent transfers: %v", err)
+	}
+
+	if err := token.TransferFrom("environment:source", "context:stale"); !errors.Is(err, ErrCleanupDependencyOwnerMismatch) {
+		t.Fatalf("stale second handoff error = %v, want owner mismatch", err)
+	}
+	if !token.Complete() {
+		t.Fatal("complete token after handoff")
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("registry invariant after completion: %v", err)
+	}
+}
