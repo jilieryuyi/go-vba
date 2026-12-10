@@ -42,3 +42,14 @@ Commits:
 - `89bbbcf424ccb079af99918c311346bedcfb5e9f` — add panic(nil) retry regression.
 
 Validation remains pending; no local Go test execution is available, and the repository's Actions runs have not produced usable job logs.
+
+
+## Extended panic(nil) audit
+
+The same recovery anti-pattern was present in the shared owned-reference close state and Variant pending-cleanup drain state. Both now use explicit completion flags so panic(nil) cannot strand a resource in closing or draining.
+
+Added `TestObjectReferenceCloseStateRestoresRetryAfterPanicNil` to verify the close callback can be retried after panic(nil).
+
+Additional commits:
+- `f18e77aeee7659e873d896e426ce22a9c5c7d75c` — make shared close and pending-drain recovery nil-safe.
+- `a96a4fe4882439a7fe8fa53d5cce18cc13ce28da` — add close-state panic(nil) regression.
