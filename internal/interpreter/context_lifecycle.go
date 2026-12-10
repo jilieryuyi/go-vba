@@ -358,6 +358,12 @@ func (c *EvaluationContext) retainPendingCloneCleanup(cleanup *runtime.PendingOb
 	if c == nil || cleanup == nil {
 		return
 	}
+	// Cleanup may have been discharged by another owner while its original
+	// error is still propagating. Never recreate a dependency token for a
+	// completed obligation; an in-flight retry remains transferable.
+	if _, _, complete := cleanup.Status(); complete {
+		return
+	}
 	if c.cloneCleanupRetained == nil {
 		c.cloneCleanupRetained = make(map[*runtime.PendingObjectReferenceCleanup]struct{})
 	}
