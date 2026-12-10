@@ -124,7 +124,6 @@ func (owner *validationCloneOwner) RetainObjectReference() (runtime.ObjectRefere
 	return owner.lease, errors.New("injected partial clone acquisition failure")
 }
 
-
 func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 	t.Run("queue handle without retained marker", func(t *testing.T) {
 		ctx := NewEvaluationContext(semantic.ModuleOptions{})
@@ -151,6 +150,7 @@ func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 		if retryErr := pending.Retry(); retryErr != nil {
 			t.Fatalf("release test rollback handle: %v", retryErr)
 		}
+		token.Complete()
 	})
 
 	t.Run("duplicate queue handle", func(t *testing.T) {
@@ -183,6 +183,8 @@ func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 		if retryErr := pending.Retry(); retryErr != nil {
 			t.Fatalf("release test rollback handle: %v", retryErr)
 		}
+		first.Complete()
+		second.Complete()
 	})
 
 	t.Run("nil retained handle", func(t *testing.T) {
