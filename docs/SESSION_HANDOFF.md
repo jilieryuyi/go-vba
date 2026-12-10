@@ -1,3 +1,11 @@
+## 2026-12-10 — O2.4 follow-up tests and CI retry
+
+- Added an end-to-end regression that constructs a real Class in one EvaluationContext, stores it through Environment.Declare in an Environment bound to a second Context, verifies the declaring Context.Close is blocked and the Class remains alive, then closes the receiving Environment and retries declaring Close.
+- Added owner-identity assertions for module variables, module procedure Static storage, and Class procedure Static storage. Owner identity binding now occurs when these Environments are created, before owner-token publication.
+- Added regression coverage for non-comparable token identity values and panic-then-success Release retry; formatted the new test file and helper source.
+- Additional commits: dedf98b (formatted and expanded tests), b069a2b (helper formatting).
+- Reran failed Actions run 48437024330. It failed again with both Go 1.23 jobs returning null steps and empty step lists; run 48437464063 has the same result. No logs or source diagnostics were available. This is an infrastructure/runner failure signal, not evidence that the code compiles or tests pass.
+- Still outstanding: run gofmt and Go 1.23 tests/race/vet in a functioning runner; confirm the new end-to-end test passes; add retain-vs-Close and simultaneous Release stress tests.
 ## 2026-12-10 — O2.4 owner propagation audit and cross-Context regression coverage
 
 - Fixed an interface-comparison panic hazard: owner identity is now type-asserted to *EvaluationContext before pointer comparison. Arbitrary non-comparable values stored through the opaque identity API are safely classified as foreign.
