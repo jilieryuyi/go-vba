@@ -1211,3 +1211,150 @@ func TestEvaluationContextMultipleChildCloneRollbacksGateSharedParentAcrossRetri
 		t.Fatalf("final dependency ledger: %v", err)
 	}
 }
+
+
+var errEnvironmentCloneCleanupReentryPanic = errors.New("environment clone cleanup reentry panic")
+
+type environmentCloneBatchPanicState struct {
+	env          *Environment
+	first        *runtime.PendingObjectReferenceCleanup
+	thirdErr     error
+	attempts     int
+	callbackRuns int
+}
+
+type environmentCloneBatchPanicObject struct {
+	state *environmentCloneBatchPanicState
+}
+
+func (object *environmentCloneBatchPanicObject) Close() error {
+	state := object.state
+	state.attempts++
+	if state.attempts == 1 {
+		return errPartialCloneRelease
+	}
+	if state.attempts == 2 {
+		state.callbackRuns++
+		// The active handle is still in the deduplication set even though its
+		// queue entry is detached. Re-registering it must be a no-op, while a
+		// distinct handle is appended to the live queue before this callback
+		// panics.
+		state.env.retainPendingCloneCleanup(state.first)
+		state.env.retainPendingCloneCleanup(state.thirdErr)
+		panic(errEnvironmentCloneCleanupReentryPanic)
+	}
+	return nil
+}
+
+type environmentCloneBatchPanicSource struct {
+	state *environmentCloneBatchPanicState
+}
+
+func (source *environmentCloneBatchPanicSource) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &environmentCloneBatchPanicObject{state: source.state}, errPartialCloneForEnvironment
+}
+
+func TestEnvironmentCloneCleanupDetachedBatchReconcilesAfterReentrantPanic(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentCloneBatchPanicState{env: env}
+	firstErr := env.Declare("first", runtime.ObjectValue(&environmentCloneBatchPanicSource{state: state}), false)
+	if !errors.Is(firstErr, errPartialCloneForEnvironment) || !errors.Is(firstErr, errPartialCloneRelease) {
+		t.Fatalf("first Declare error = %v, want clone and rollback Release errors", firstErr)
+	}
+	if len(env.pendingCloneCleanup) != 1 {
+		t.Fatalf("initial queue length = %d, want 1", len(env.pendingCloneCleanup))
+	}
+	state.first = env.pendingCloneCleanup[0]
+
+	// Keep a second, older-than-callback handle in the detached batch. It
+	// fails once during Close so the restoration order is observable.
+	secondOwner := runtime.NewObjectReferenceOwnerToken()
+	secondState, secondSource := newPartialCloneCleanupSource()
+	secondState.failures = 2
+	_, secondErr := runtime.CloneOwnedObjectReferencesFor(secondSource, secondOwner)
+	if !errors.Is(secondErr, errPartialCloneForEnvironment) || !errors.Is(secondErr, errPartialCloneRelease) {
+		t.Fatalf("second clone error = %v, want clone and rollback Release errors", secondErr)
+	}
+	secondOwner.CloseAdmission()
+	var second *runtime.PendingObjectReferenceCleanup
+	if !errors.As(secondErr, &second) || second == nil {
+		t.Fatalf("second clone error %T (%v) has no pending handle", secondErr, secondErr)
+	}
+	env.retainPendingCloneCleanup(secondErr)
+
+	thirdOwner := runtime.NewObjectReferenceOwnerToken()
+	thirdState, thirdSource := newPartialCloneCleanupSource()
+	_, state.thirdErr = runtime.CloneOwnedObjectReferencesFor(thirdSource, thirdOwner)
+	if !errors.Is(state.thirdErr, errPartialCloneForEnvironment) || !errors.Is(state.thirdErr, errPartialCloneRelease) {
+		t.Fatalf("third clone error = %v, want clone and rollback Release errors", state.thirdErr)
+	}
+	thirdOwner.CloseAdmission()
+
+	if len(env.pendingCloneCleanup) != 2 {
+		t.Fatalf("initial detached batch size = %d, want 2", len(env.pendingCloneCleanup))
+	}
+	if err := env.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) ||
+		!errors.Is(err, errEnvironmentCloneCleanupReentryPanic) {
+		t.Fatalf("first Close error = %v, want pending cleanup and recovered callback panic", err)
+	}
+	if state.attempts != 2 || state.callbackRuns != 1 {
+		t.Fatalf("panicking callback attempts/runs = %d/%d, want 2/1", state.attempts, state.callbackRuns)
+	}
+	if secondState.attempts != 2 || thirdState.attempts != 1 {
+		t.Fatalf("other Release attempts after first Close = second:%d third:%d, want 2/1",
+			secondState.attempts, thirdState.attempts)
+	}
+
+	var first *runtime.PendingObjectReferenceCleanup
+	if !errors.As(firstErr, &first) || first == nil {
+		t.Fatalf("first clone error %T (%v) has no pending handle", firstErr, firstErr)
+	}
+	if len(env.pendingCloneCleanup) != 3 {
+		t.Fatalf("restored queue length = %d, want 3", len(env.pendingCloneCleanup))
+	}
+	wantOrder := []*runtime.PendingObjectReferenceCleanup{first, second, func() *runtime.PendingObjectReferenceCleanup {
+		var pending *runtime.PendingObjectReferenceCleanup
+		if !errors.As(state.thirdErr, &pending) {
+			t.Fatal("third clone error has no pending handle")
+		}
+		return pending
+	}()}
+	for i, want := range wantOrder {
+		if env.pendingCloneCleanup[i] != want {
+			t.Fatalf("restored queue[%d] = %p, want FIFO handle %p", i, env.pendingCloneCleanup[i], want)
+		}
+		if _, exists := env.pendingCloneCleanupSet[want]; !exists {
+			t.Fatalf("restored handle %d is missing from deduplication set", i)
+		}
+	}
+	if len(env.pendingCloneCleanupSet) != len(wantOrder) {
+		t.Fatalf("restored deduplication set size = %d, want %d", len(env.pendingCloneCleanupSet), len(wantOrder))
+	}
+	if env.closeComplete.Load() {
+		t.Fatal("Environment completed while panic-recovered and callback-enqueued cleanup remains")
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("second Close after recovered callback panic: %v", err)
+	}
+	if state.attempts != 3 || secondState.attempts != 3 || thirdState.attempts != 2 {
+		t.Fatalf("final Release attempts first/second/third = %d/%d/%d, want 3/3/2",
+			state.attempts, secondState.attempts, thirdState.attempts)
+	}
+	if len(env.pendingCloneCleanup) != 0 || len(env.pendingCloneCleanupSet) != 0 {
+		t.Fatalf("final queue/set sizes = %d/%d, want 0/0",
+			len(env.pendingCloneCleanup), len(env.pendingCloneCleanupSet))
+	}
+	if !env.closeComplete.Load() {
+		t.Fatal("Environment did not complete after all retry handles drained")
+	}
+	for name, owner := range map[string]*runtime.ObjectReferenceOwnerToken{
+		"second": secondOwner, "third": thirdOwner,
+	} {
+		select {
+		case <-owner.Done():
+		default:
+			t.Errorf("%s owner token did not drain", name)
+		}
+	}
+}
