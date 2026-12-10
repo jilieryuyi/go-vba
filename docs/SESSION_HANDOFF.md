@@ -5214,3 +5214,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Added `TestHostTransactionPartialBeginRetainsRealClassUntilCloseRetry`: Begin acquires a real Class lease and returns both a transaction handle and an error; the interpreter skips Rollback for the partially opened transaction, attempts Close once, retains the exact handle after Close failure, and releases the Class only when Context.Close retries successfully.
 - Additional code commit: `8acd88b` (partial Begin cleanup with real Class).
 - Workflow `48444924382` for the unknown-Commit test and `48445097355` for the partial-Begin test both completed as Failed; their job payloads again contain empty steps and no downloadable logs. No test result is inferred from those runs.
+
+## 2026-12-10 — Host transaction panic and repeated cleanup retry
+
+- Added `TestHostTransactionStagePanicReleasesRetainedRealClass`: the adapter retains a real replacement Class and then panics in Stage; the interpreter converts the panic to an error, performs Rollback/Close, releases the staged Class, and leaves persistent Host storage on the original Class.
+- Extended `TestHostTransactionRetainsRealClassUntilFailedCleanupRetry` to force two consecutive Close failures after the initial invocation failure. The first `EvaluationContext.Close` retry must retain the exact cleanup callback and Class lease; the second retry succeeds and only then disposes the staged Class and completes context teardown.
+- Code commits: `d92a668` (Stage panic regression), `cd51f2b` (multi-retry fixture), `e03156d` (retry-cause assertion correction).
+- Workflow `48445500513` failed both Go 1.23 jobs; job payloads again returned empty steps and no downloadable logs. These results do not establish whether compilation or tests failed. No local Go test, race, vet, or gofmt run is claimed.
+- Next: add panic-after-retain cases for Rollback and Close; verify panic recovery preserves structured `HostArgumentTransactionOutcome` flags and error causes; then validate with a working Go toolchain/checkout.
