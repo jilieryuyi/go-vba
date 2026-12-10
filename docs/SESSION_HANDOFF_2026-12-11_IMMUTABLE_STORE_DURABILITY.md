@@ -17,3 +17,13 @@ Date: 2026-12-11
 2. Review behavior when the backing directory is externally removed after open.
 3. Add explicit platform-specific capability tests.
 4. Run formatting, compilation, full tests, race, vet, and cross-platform builds.
+
+
+## Configured-state semantics regression
+
+- Added `TestDurabilityInspectionKeepsConfiguredCapabilitiesAfterBackingRootsDisappear`.
+- The test captures diagnostics for Receipt Journal, Recovery Lease, immutable Manifest, and Host Commit Evidence stores, removes their backing directories, and verifies that configured flags and implementation-capability fields remain stable.
+- This is intentional: the diagnostics API performs no filesystem I/O. Configured state is not a live availability probe, and capability flags are not a durability guarantee for a particular filesystem.
+- Commit: `519dbc0ee58e0f3110afdbfc159f1fdb5e134d45` (test); `4713647e3978602bd80e1db7618d1e2a44c28ccd` (devlog).
+- Validation not run; no test pass is claimed.
+- Next: add build-tagged Unix / !unix directory-sync capability assertions.
