@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -51,4 +52,21 @@ func removeHostArgumentTransactionStagingTempAtRoot(root, name string, expectedR
 		return err
 	}
 	return nil
+}
+
+ 
+func createHostArgumentTransactionStagingTempAtRoot(root string, expectedRoot os.FileInfo) (*os.File, string, error) {
+	if err := verifyHostArgumentTransactionStagingRootIdentity(root, expectedRoot); err != nil {
+		return nil, "", err
+	}
+	file, err := os.CreateTemp(root, ".govba-stage-*.tmp")
+	if err != nil {
+		return nil, "", err
+	}
+	name := filepath.Base(file.Name())
+	if err := verifyHostArgumentTransactionStagingRootIdentity(root, expectedRoot); err != nil {
+		_ = file.Close()
+		return nil, "", errors.Join(err, removeHostArgumentTransactionStagingTempAtRoot(root, name, expectedRoot))
+	}
+	return file, name, nil
 }
