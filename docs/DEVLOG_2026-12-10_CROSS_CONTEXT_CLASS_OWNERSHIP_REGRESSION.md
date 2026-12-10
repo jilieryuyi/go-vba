@@ -27,3 +27,9 @@ A second regression, `TestForeignOwnerContextCloseReleasesOnlyItsOwnClassReferen
 This verifies the public Context teardown path and its ordering with the foreign-owner registry, not only the lower-level Environment.Close path.
 
 The receiving-Context regression also exercises the opposite teardown ordering: the declaring Context first calls Close while both foreign owners remain (2/2), then a receiver closes (1/1), and the declaring Context retries while the second receiver is still alive. Only after the second receiver closes (0/0) may the declaring Context finish disposal. This covers the retry barrier across multiple Close passes in the public lifecycle API.
+
+## In-flight foreign release barrier
+
+Added `TestDeclaringContextCloseCannotPassForeignLeaseWhileReceiverReleaseIsInFlight`. The receiving Context releases its final foreign Class reference. The Class_Terminate callback completes, but an owned field object's Close is deliberately blocked. While the underlying Class disposal is still in flight, the declaring Context attempts Close and must still observe the foreign owner at 1/1. Only after field cleanup completes may the receiving lease close, drop the foreign pin to 0/0, and allow the declaring Context's retry to finish. The test also asserts Class_Terminate is not replayed.
+
+This exercises the precise interval between the underlying lease's start and the foreign wrapper's successful completion; the owner pin must cover the entire disposal, not merely the reference-count decrement or Class_Terminate callback.
