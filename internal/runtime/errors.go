@@ -382,7 +382,7 @@ func firstJoinedPrimaryBranch(err error) error {
 		// fallback) is not enough evidence to displace a typed HostError in a
 		// later branch; retain the established typed-error discovery behavior.
 		primary := causes[0]
-		if hasTypedRuntimeOrHostError(primary) || classifyError(primary) != 440 {
+		if hasExplicitErrorClassification(primary) {
 			return primary
 		}
 		return nil
@@ -391,6 +391,26 @@ func firstJoinedPrimaryBranch(err error) error {
 		return firstJoinedPrimaryBranch(wrapped.Unwrap())
 	}
 	return nil
+}
+
+// hasExplicitErrorClassification distinguishes a genuinely classified VBA
+// error 440 from the generic 440 fallback used for unknown adapter errors.
+// A recognized HRESULT that maps to Automation error 440 is still an
+// authoritative operation result and must not be displaced by cleanup.
+func hasExplicitErrorClassification(err error) bool {
+	if err == nil {
+		return false
+	}
+	if hasTypedRuntimeOrHostError(err) {
+		return true
+	}
+	var hresultProvider interface{ HRESULT() int32 }
+	if errors.As(err, &hresultProvider) {
+		if _, ok := VBAErrorNumberFromHRESULT(int64(hresultProvider.HRESULT())); ok {
+			return true
+		}
+	}
+	return classifyError(err) != 440
 }
 
 func hasTypedRuntimeOrHostError(err error) bool {
