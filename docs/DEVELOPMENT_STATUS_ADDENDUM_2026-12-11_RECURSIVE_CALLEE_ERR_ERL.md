@@ -1,0 +1,33 @@
+# Development status addendum — recursive callee Err.Erl propagation
+
+Date: 2026-12-11
+
+## Change
+
+Added `internal/interpreter/recursive_callee_err_erl_propagation_test.go`.
+
+The regression test creates three recursive activations. The deepest activation disables its local error handler and invokes a leaf procedure that raises error 751 on numbered line 100. The error must cross the procedure boundary and be observed by the next activation's handler.
+
+The handler checks:
+
+- `Err.Erl` remains 100, rather than becoming the caller's numbered call line 200.
+- `Err.Number` remains 751.
+- The handling activation is depth 2.
+- `Resume Next` continues the caller after the failed recursive call.
+- All recursive activations complete and procedure/recovery frames are restored.
+
+The caller then executes its own leaf call, exercising a second failure after the first recovery and ensuring the active handler can process it.
+
+## Commit
+
+- `25379830912ab1574745f8bacdebd6019ea30f28` — recursive callee Err.Erl propagation regression test.
+
+## Validation
+
+This test has been committed but has not been executed in this session. Prior Actions runs continue to report failures with missing step details; that is not evidence of a Go test assertion failure or success.
+
+## Next
+
+- Verify recursive handler re-entry and exact error-handler activation counts.
+- Exercise the same propagation path with a GoSub frame in the receiving activation.
+- Inspect and change production line-selection logic only if a failing test establishes a concrete regression.
