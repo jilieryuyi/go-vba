@@ -472,3 +472,30 @@ the full operation identity and recomputes the digest from the exact staged
 payload before accepting the result. A mismatched receipt is rejected and
 must never trigger a fallback publish. A not-found lookup must return a zero
 receipt and `found=false`.
+
+
+### Atomic publish-or-load (preferred)
+
+New adapters should implement
+`HostArgumentTransactionStagedPayloadAtomicPublisher` and use
+`RecoverStagedHostArgumentTransactionCommitWithAtomicPublisher`. Its
+`PublishOrLoadStagedPayload` method replaces the unsafe two-call pattern of
+lookup followed by publish.
+
+The Host must serialize the receipt lookup and create-if-absent decision in
+the same durable transaction as the business effects:
+
+- If a committed receipt already exists for the operation identity, return it
+  without applying the payload again. This read path may return the receipt
+  even when the caller's lease token is no longer the original owner.
+- If no receipt exists, atomically validate the current ownership token and
+  fencing epoch, apply the payload, and create the receipt.
+- The receipt must bind the exact payload digest and stable result token.
+- Competing workers must observe one receipt and at most one application.
+  A stale owner must never create a new receipt or apply effects.
+
+A separate lookup followed by a publisher is not sufficient to guarantee
+at-most-once application: two workers can both observe not-found. The atomic
+Host method is the required boundary for that guarantee. Its implementation
+must use the Host's real transaction/uniqueness primitive, not a process-local
+mutex when multiple Host processes can write the same domain.
