@@ -6091,3 +6091,15 @@ Date: 2026-12-10
 - Next: diagnose runner/job configuration or retrieve actionable CI output, then extend fault injection to temp-write/file-sync/rename/directory-sync boundaries with explicit old/new snapshot expectations.
 
 - CI result for Host rollback test commit `99b226a`: workflow `48569650346` completed with both Go 1.23 (`149233853706`) and Windows native Automation (`149233853911`) failed. Step summaries were empty and log downloads unavailable. Cause remains unknown; repository CI is red/unexplained. See `docs/DEVLOG_2026-12-10_HOST_COMMIT_ROLLBACK.md`.
+
+
+# Host rename failure-window regressions
+
+Date: 2026-12-10
+
+- Added `TestAtomicMutationTestStoreRollsBackBeforeRenameFailure` and `TestAtomicMutationTestStoreReconcilesAmbiguousPostRenameCommit`.
+- Pre-rename failure restores the prior in-memory state and permits a clean retry.
+- Post-rename failure returns durability uncertainty but reloads the visible complete snapshot, preventing an idempotent retry from applying the side effect twice.
+- Commits: `7706b46` (tests), `8e3153d` (Windows staging-file close fix), with devlog below.
+- These are deterministic fixture tests, not process-kill/power-loss durability proofs. File Sync and Directory Sync still need separate failure seams.
+- Latest CI for these commits must be inspected before claiming validation.
