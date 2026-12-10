@@ -39,3 +39,9 @@ This exercises the precise interval between the underlying lease's start and the
 Added `TestForeignClassOwnerPinSurvivesFieldCleanupPanicAndRetry`. A receiving Context owns the final foreign Class reference, whose Class instance contains an owned field object that panics on its first `Close` and succeeds on retry. The first receiving Context teardown must retain the foreign owner pin (1 owner / 1 reference); the declaring Context must remain blocked. Retrying the receiver cleanup must finish the field release, leave `Class_Terminate` at exactly one invocation, release the foreign pin (0/0), and permit the declaring Context to close.
 
 This complements the existing synthetic foreign-lease panic test by exercising the complete path through Class field Environment cleanup, Context.Close retry queues, and the foreign owner wrapper.
+
+## Concurrent receiving Context teardown with a single cleanup panic
+
+Added `TestConcurrentForeignReceiversKeepOnlyFailedOwnerPinnedAfterCleanupPanic`. Two independent receiving Contexts concurrently release references to the same declaring-Context Class instance. Its final field release panics exactly once. The test requires exactly one receiver teardown to complete and exactly one to remain retryable; the successful receiver's owner pin must be removed while the failed receiver's pin remains (1 owner / 1 reference). Retrying only the failed receiver must finish the field release, keep Class_Terminate at one invocation, drop ownership to 0/0, and permit declaring Context teardown.
+
+This combines concurrent lease decrement, final-reference disposal, panic recovery, per-receiver owner-token accounting, and retry. It specifically guards against either leaking the already-completed receiver pin or dropping the still-pending receiver pin.
