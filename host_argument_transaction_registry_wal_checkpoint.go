@@ -131,7 +131,7 @@ func writeAtomicWALSnapshot(path string, data []byte) error {
 // rename, a directory-sync error is reported without attempting rollback,
 // because the new name may already be visible and WAL truncation is forbidden.
 func writeAtomicWALSnapshotWithOps(path string, data []byte, ops hostArgumentTransactionWALSnapshotFileOps) error {
-	file, err := os.CreateTemp(filepath.Dir(path), ".wal-snapshot-*.tmp")
+	file, err := os.CreateTemp(filepath.Dir(path), walSnapshotTempPatternPrefix(path)+"*.tmp")
 	if err != nil {
 		return fmt.Errorf("govba: create WAL snapshot temp: %w", err)
 	}
@@ -336,6 +336,44 @@ func scanWALSnapshotJSONValue(decoder *json.Decoder, token json.Token, depth int
 		}
 	default:
 		return fmt.Errorf("unexpected JSON delimiter %q", delimiter)
+	}
+	return nil
+}
+
+
+func walSnapshotTempPatternPrefix(snapshotPath string) string {
+	return "." + filepath.Base(snapshotPath) + "-"
+}
+
+// cleanupStaleWALSnapshotTemps requires the exclusive writer lease and path
+// lock. It only removes regular temp files belonging to this snapshot.
+func cleanupStaleWALSnapshotTemps(snapshotPath string) error {
+	pattern := filepath.Join(filepath.Dir(snapshotPath), walSnapshotTempPatternPrefix(snapshotPath)+"*.tmp")
+	matches, err := filepath.Glob(pattern)
+	if err != nil {
+		return fmt.Errorf("govba: enumerate stale WAL snapshot temps: %w", err)
+	}
+	removed := false
+	for _, candidate := range matches {
+		info, err := os.Lstat(candidate)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return fmt.Errorf("govba: inspect stale WAL snapshot temp %s: %w", candidate, err)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("govba: refusing to remove non-regular WAL snapshot temp %s", candidate)
+		}
+		if err := os.Remove(candidate); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("govba: remove stale WAL snapshot temp %s: %w", candidate, err)
+		}
+		removed = true
+	}
+	if removed {
+		if err := syncWALSnapshotDirectory(filepath.Dir(snapshotPath)); err != nil {
+			return fmt.Errorf("govba: persist stale WAL snapshot temp cleanup: %w", err)
+		}
 	}
 	return nil
 }
