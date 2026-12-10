@@ -10,7 +10,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"\n\t"strings"
+	"runtime"
+	"strings"
 	"syscall"
 	"unsafe"
 )
