@@ -763,13 +763,13 @@ func TestPublicHostTransactionAdapterCloseDefersReentrantCleanupUntilNextPass(t 
 
 
 type reentrantCloneCleanupOwner struct {
-	adapter *publicHostArgumentTransactionAdapter
-	pending error
+	adapter    *publicHostArgumentTransactionAdapter
+	pending    error
 	registered bool
 }
 
 type reentrantCloneCleanupLease struct {
-	owner *reentrantCloneCleanupOwner
+	owner  *reentrantCloneCleanupOwner
 	closed bool
 }
 
