@@ -427,3 +427,31 @@ The older `RecoverStagedHostArgumentTransactionCommit` remains available for
 single-process or externally coordinated integrations. It does not itself
 provide cross-process lease fencing; callers must not treat it as equivalent
 to the strict API.
+
+
+## Recovering an ambiguous Host publication
+
+For crash windows where Host publication may have committed but the process
+lost the acknowledgement before persisting `Committed`, implement the durable
+publication lookup used by
+`RecoverStagedHostArgumentTransactionCommitWithLeaseAndLookup`.
+
+The lookup is keyed by the full stable operation identity
+(`DomainIdentity`, `OperationID`, and request fingerprint) and returns
+`(resultToken, found, error)`. It must consult the Host's authoritative,
+durable publication record—not an in-memory cache or a transport receipt.
+When `found` is true, the result token must be non-empty and stable for that
+operation. When `found` is false, the result token must be empty.
+
+The coordinator invokes lookup only after acquiring the current recovery lease
+and durably advancing the registry fencing epoch. If the Host proves the
+operation was already published, GoVBA records that durable result without
+calling the publisher again. If no result exists, it invokes the publisher
+with the current token and epoch. The publisher must still be idempotent by
+OperationID because a crash can occur after lookup returns not-found and
+before or during publication.
+
+The lookup is read-only and may safely report a result created by an earlier
+owner. The subsequent state transition remains protected by the current
+registry fencing epoch. Host publication itself must continue to enforce
+token + epoch atomically.
