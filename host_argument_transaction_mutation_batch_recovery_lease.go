@@ -121,7 +121,7 @@ func acquireFileHostArgumentTransactionRecoveryGate(leasePath string) (func() er
 	}, nil
 }
 
-func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (result HostArgumentTransactionMutationBatchRecoveryLease, retErr error) {
 	if s == nil || s.root == "" || ctx == nil {
 		return nil, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction)
 	}
@@ -131,7 +131,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	path := s.leasePath(request)
 	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(path)
 	if err != nil { return nil, err }
-	defer func() { _ = releaseGate() }()
+	defer func() { retErr = errors.Join(retErr, releaseGate()) }()
 	if err := ctx.Err(); err != nil { return nil, err }
 
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
@@ -196,7 +196,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	store *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore,
 	request HostArgumentTransactionOperationRequest,
 	verification string,
-) error {
+) (retErr error) {
 	if store == nil || store.root == "" || verification == "" {
 		return fmt.Errorf("%w: lease store and explicit stale-owner verification are required", ErrInvalidHostArgumentTransaction)
 	}
@@ -204,7 +204,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	path := store.leasePath(request)
 	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(path)
 	if err != nil { return err }
-	defer func() { _ = releaseGate() }()
+	defer func() { retErr = errors.Join(retErr, releaseGate()) }()
 	data, err := os.ReadFile(path)
 	if err != nil { return err }
 	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
