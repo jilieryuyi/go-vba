@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestLikeLiteralClosingBracketInCharacterClass(t *testing.T) {
 	tests := []struct {
@@ -40,6 +43,32 @@ func TestLikeLiteralClosingBracketRequiresTerminator(t *testing.T) {
 	for _, pattern := range []string{"[]", "[!]"} {
 		if _, err := Like(String("]"), String(pattern), CompareBinary); err == nil {
 			t.Fatalf("Like pattern %q should be rejected as unterminated", pattern)
+		}
+	}
+}
+
+func TestLikeMatcherHandlesLongValuesWithoutRecursiveBacktracking(t *testing.T) {
+	value := strings.Repeat("a", 100000)
+	tests := []struct {
+		pattern string
+		want    bool
+	}{
+		{pattern: "*", want: true},
+		{pattern: "a*", want: true},
+		{pattern: "*a", want: true},
+		{pattern: "*b", want: false},
+	}
+	for _, test := range tests {
+		got, err := Like(String(value), String(test.pattern), CompareBinary)
+		if err != nil {
+			t.Fatalf("Like(long value, %q): %v", test.pattern, err)
+		}
+		matched, err := got.Bool()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if matched != test.want {
+			t.Fatalf("Like(long value, %q) = %v, want %v", test.pattern, matched, test.want)
 		}
 	}
 }
