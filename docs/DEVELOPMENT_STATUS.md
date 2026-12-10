@@ -1,3 +1,12 @@
+## 2026-12-10 — Sibling Clone Rollback retries preserve shared-parent dependency
+
+- Added `TestEvaluationContextMultipleChildCloneRollbacksGateSharedParentAcrossRetries`.
+- Two module Environments share the EvaluationContext root and both retain failed partial Clone Rollback handles. Their first teardown attempts transfer distinct Environment tokens to the retry owner while preserving both child→root dependency edges.
+- The test then drives asymmetric recovery: one child succeeds while its sibling fails again. It verifies the completed child's token is discharged exactly once, the sibling retains its original retry token, and the shared root remains pending.
+- A final retry releases the remaining child and then the root; the dependency registry must validate throughout and finish with zero pending tokens.
+- Commit: `ee8fe3f`.
+- Validation: regression test committed; local Go execution is unavailable in this workflow. CI status is checked separately.
+
 ## 2026-12-10 — Child retry dependency gates managed parent teardown
 
 - Added `TestTrackedChildEnvironmentRetryBlocksManagedParentUntilTokenCompletes`.
