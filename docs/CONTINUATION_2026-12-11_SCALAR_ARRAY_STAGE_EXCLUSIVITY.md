@@ -16,7 +16,7 @@ The Runtime contract-test adapter already enforced the array-then-scalar directi
 
 ## Validation
 
-The change is committed to main. It has not been executed in a local Go toolchain in this editing pass. CI must confirm compilation and execution, especially that zero-value `ArrayArgumentMetadata` is valid for the chosen one-element array fixture.
+The change is committed to main. The regression fixtures use an allocated one-element `Array` Variant and matching inclusive bounds metadata. The change has not been executed in a local Go toolchain in this editing pass.
 
 ## Next
 
