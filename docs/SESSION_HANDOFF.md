@@ -6621,3 +6621,16 @@ Date: 2026-12-11
 
 
 - CI check for the cross-compilation workflow commit `5d5af268`: run `48626010173` completed as failure, but both jobs again expose `steps: null` and `logs_url: null`. No artifacts or diagnostic logs were available. Therefore neither the existing suite nor the newly added cross-compilation steps have an observed result.
+
+
+## Windows NTSTATUS mapping and native access/layout audit — 2026-12-11
+
+- Added `windowsTransactionStoreNTStatusError` and routed all four native NtCreateFile/NtSetInformationFile failure paths through it. Known statuses map to Go sentinels: name collision -> `os.ErrExist`; missing object/path -> `os.ErrNotExist`; access denied -> `os.ErrPermission`; unsupported operation -> `errors.ErrUnsupported`. The returned error also retains the exact NTSTATUS for diagnosis. Unknown statuses are deliberately not guessed into a Go sentinel.
+- Added Windows-only tests for each mapping and for unknown-status non-misclassification.
+- Replaced magic directory/staging access masks with named constants. The directory handle requests list-directory and add-file rights alongside read-attributes/synchronize; staging requests delete (required by FileDispositionInformation), write-data, read/write attributes, and synchronize. Microsoft documents DELETE as required for FileDispositionInformation and defines FILE_ADD_FILE / FILE_LIST_DIRECTORY semantics. Whether FILE_WRITE_ATTRIBUTES is strictly needed for this exact FileLinkInformation implementation remains subject to real Windows validation; do not claim the mask is proven minimal.
+- Extended Windows layout tests to check `UNICODE_STRING`, `OBJECT_ATTRIBUTES`, `IO_STATUS_BLOCK`, and `FILE_LINK_INFORMATION` offsets/sizes under both 32-bit and 64-bit pointer models. CI's Windows amd64/arm64 cross-compile step can compile these tests, but no run result is available yet.
+- Windows publication now also reports directory-handle Close errors instead of silently discarding them. A close error after successful publication is an ambiguous outcome; callers must reconcile the target before retrying.
+- Microsoft references: [NTSTATUS values](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-erref/596a1078-e883-4972-9bbc-49e60bebca55), [NtCreateFile](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntcreatefile), [NtSetInformationFile](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/content/ntifs/nf-ntifs-ntsetinformationfile), [file access rights](https://learn.microsoft.com/en-us/windows/win32/fileio/file-access-rights-constants).
+- Commits: NTSTATUS mapping `9d1c589c5c3852fa81393cb06a0aeccf7dce0655`; Windows publication directory-close reporting `bbaa35d7920c674f004dc372406a41ac5ac4b961`; named access rights `e36975e95ff7c17be7e1d9becf299d5512923095`; native structure layout tests `4f35dd8617ae7c0a6d922ba6a3f99eda24077646`.
+- No workflow run was returned for the latest commit. No tests are claimed to pass.
+- Next: use the newly actionable diagnostics/artifact workflow to establish a real test result; verify the Windows `NtCreateFile` IO_STATUS_BLOCK completion status handling and exact access mask on NTFS; test unsupported hard-link filesystems and preserve `errors.ErrUnsupported` mapping where the filesystem reports STATUS_NOT_SUPPORTED.
