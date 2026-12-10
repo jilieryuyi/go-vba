@@ -291,3 +291,14 @@ func TestEvaluateArrayIndexExpressionsRejectsNilAndConversionErrors(t *testing.T
 		t.Fatal("non-numeric subscript must fail Long conversion")
 	}
 }
+
+
+func TestEvaluateExpressionLikeUsesModuleCompareOption(t *testing.T) {
+	binary := evalSource(t, `"Alpha" Like "a*"`, nil, semantic.ModuleOptions{Compare: semantic.CompareBinary})
+	binaryMatch, err := binary.Bool()
+	if err != nil || binaryMatch { t.Fatalf("Binary Like result = %v, %v; want false", binaryMatch, err) }
+
+	text := evalSource(t, `"Alpha" Like "a*"`, nil, semantic.ModuleOptions{Compare: semantic.CompareText})
+	textMatch, err := text.Bool()
+	if err != nil || !textMatch { t.Fatalf("Text Like result = %v, %v; want true", textMatch, err) }
+}
