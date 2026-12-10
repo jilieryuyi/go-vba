@@ -63,13 +63,16 @@ The first implementation slice is now committed:
 - `InStr` and `InStrRev` report UTF-16 code-unit positions and search the stored payload directly.
 - `StrReverse`, `AscB`, and `ChrB` now operate on UTF-16 code units.
 - `Replace` performs matching and replacement over UTF-16 units, preserving unmatched isolated surrogates.
-- Added regression tests for surrogate-pair splitting, clone ownership, and BSTR round trips.
+- `Split` returns array elements backed by exact UTF-16 slices; `Join` concatenates exact code units and checks output-capacity overflow.
+- `Trim`, `LTrim`, and `RTrim` trim their existing whitespace set without converting through Go strings.
+- `Filter` searches UTF-16 payloads and clones matching values without losing isolated surrogates.
+- `String(number, character)` now constructs repeated UTF-16 code units directly.
+- Added regression tests for search positions, split/join, trim/filter, byte and wide-character intrinsics, replacement, and surrogate preservation.
 
 The legacy `Text()` accessor remains source-compatible and returns a Go UTF-8 view. It cannot represent an isolated surrogate and therefore displays U+FFFD for that code unit; callers requiring exact fidelity must use `TextUTF16()`.
 
 ## Remaining work
 
-- Migrate `InStr` and `InStrRev` to UTF-16 positions without losing their compare-mode behavior.
-- Audit `Replace`, `Split`, `Join`, `StrReverse`, `AscW`, `ChrW`, concatenation, and string conversions.
-- Audit all direct Variant string construction and text access paths for payload synchronization.
-- Run the full Go test suite, race detector, vet, and Windows Automation tests. CI has not yet reported a run for this implementation batch.
+- Audit `StrComp`, `LCase`/`UCase`, concatenation, coercion, and string conversions for lossy Go-string round trips.
+- Audit all direct Variant string construction and text access paths, especially assignment, ByRef/ByVal, arrays, and collections.
+- Obtain actionable GitHub Actions diagnostics and run the full Go test suite, race detector, vet, and Windows Automation tests. Recent workflow runs report failure but expose no steps or downloadable logs through the current GitHub connection, so runtime verification remains outstanding.
