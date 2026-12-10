@@ -1,3 +1,9 @@
+## 2026-12-10 — assignment replacement and stored interface projection tests
+
+- Added `TestEnvironmentAssignmentReplacementUpdatesForeignOwnerPins`: Assign from Nothing to a foreign Class object acquires one pin; replacing it with Nothing releases that pin before Environment.Close.
+- Added `TestEnvironmentStorageOfInterfaceProjectionsUsesOwnerToken`: stores both classInterfaceView and externalInterfaceView through Environment.Declare, asserting generic Variant cloning dispatches to the token-aware forwarding methods and Environment.Close clears the underlying Class pin.
+- Test commit: `0fea2a2`. No Actions run was returned for this commit at the time of inspection. The previous run 48438536123 remains failed with null job steps/no logs. These tests are committed but unverified.
+- The owner-path audit now covers direct storage, Array/UDT nesting, interface projection forwarding, assignment replacement, Retain-vs-Close admission, and concurrent lease release. Remaining validation requires Go 1.23 execution plus `go test -race`; next inspect array element mutation and ByRef proxy write paths for owner propagation.
 ## 2026-12-10 — interface projection and nested Variant owner audit
 
 - Audited `runtime.CloneOwnedObjectReferencesFor`: it recursively visits Array defaults/elements and UDT fields, passing the same receiving `ObjectReferenceOwnerToken` to every object leaf. Environment declaration and replacement both call this owner-aware clone path.
