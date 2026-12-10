@@ -262,11 +262,14 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 	if len(pendingTokens) != 2 || len(edges) != 1 {
 		t.Fatalf("Host dependency snapshot tokens=%d edges=%d, want 2/1", len(pendingTokens), len(edges))
 	}
-	if edges[0].DependentID != adapter.pendingDependentStageCleanupTokens[0].ID() ||
-		edges[0].PrerequisiteID != adapter.pendingCloneCleanupTokens[0].ID() ||
-		edges[0].DependentOwner != hostCleanupOwnerDependentStage ||
-		edges[0].PrerequisiteOwner != hostCleanupOwnerClone {
+	if edges[0].DependentID != adapter.pendingCloneCleanupTokens[0].ID() ||
+		edges[0].PrerequisiteID != adapter.pendingDependentStageCleanupTokens[0].ID() ||
+		edges[0].DependentOwner != hostCleanupOwnerClone ||
+		edges[0].PrerequisiteOwner != hostCleanupOwnerDependentStage {
 		t.Fatalf("unexpected Host cleanup dependency edge: %+v", edges[0])
+	}
+	if !pendingTokens[0].Ready || pendingTokens[1].Ready {
+		t.Fatalf("Host cleanup readiness must allow Clone Rollback and block dependent Stage: %+v", pendingTokens)
 	}
 	if err := adapter.cleanupDependencies.Validate(); err != nil {
 		t.Fatalf("cleanup dependency registry invalid before Close: %v", err)
@@ -549,11 +552,14 @@ func TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup(t *tes
 	if len(pendingTokens) != 2 || len(edges) != 1 {
 		t.Fatalf("Host dependency snapshot tokens=%d edges=%d, want 2/1", len(pendingTokens), len(edges))
 	}
-	if edges[0].DependentID != adapter.pendingDependentStageCleanupTokens[0].ID() ||
-		edges[0].PrerequisiteID != adapter.pendingCloneCleanupTokens[0].ID() ||
-		edges[0].DependentOwner != hostCleanupOwnerDependentStage ||
-		edges[0].PrerequisiteOwner != hostCleanupOwnerClone {
+	if edges[0].DependentID != adapter.pendingCloneCleanupTokens[0].ID() ||
+		edges[0].PrerequisiteID != adapter.pendingDependentStageCleanupTokens[0].ID() ||
+		edges[0].DependentOwner != hostCleanupOwnerClone ||
+		edges[0].PrerequisiteOwner != hostCleanupOwnerDependentStage {
 		t.Fatalf("unexpected Host cleanup dependency edge: %+v", edges[0])
+	}
+	if !pendingTokens[0].Ready || pendingTokens[1].Ready {
+		t.Fatalf("Host cleanup readiness must allow Clone Rollback and block dependent Stage: %+v", pendingTokens)
 	}
 	if err := adapter.cleanupDependencies.Validate(); err != nil {
 		t.Fatalf("ReadArray cleanup dependency registry invalid before Close: %v", err)
