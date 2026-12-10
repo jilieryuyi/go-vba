@@ -371,3 +371,41 @@ func TestFileTransactionStagingStoreRevalidatesRootBeforePublish(t *testing.T) {
 		}
 	}
 }
+
+
+func TestFileTransactionStagingStoreRevalidatesRootAfterLoadRead(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("renaming a directory containing an open lease marker is not portable on Windows")
+	}
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	store, err := OpenFileHostArgumentTransactionStagingStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "staging-root-replacement-during-load")
+	if err := store.Save(context.Background(), request, []byte("original-payload")); err != nil {
+		t.Fatal(err)
+	}
+	displaced := filepath.Join(parent, "staging-original")
+	store.crashHook = func(boundary string) {
+		if boundary != hostArgumentTransactionStagingAfterLoadRead {
+			return
+		}
+		if err := os.Rename(root, displaced); err != nil {
+			t.Fatalf("rename opened staging root: %v", err)
+		}
+		if err := os.Mkdir(root, 0700); err != nil {
+			t.Fatalf("create replacement staging root: %v", err)
+		}
+	}
+	if _, err := store.Load(context.Background(), request); err == nil || !strings.Contains(err.Error(), "staging store root directory changed") {
+		t.Fatalf("Load error = %v, want staging root identity change", err)
+	}
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(displaced, root); err != nil {
+		t.Fatal(err)
+	}
+}
