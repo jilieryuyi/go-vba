@@ -7006,3 +7006,15 @@ Date: 2026-12-11
 - Commit: `34bbf0df089c7e0a885f9e080f0af45c011cf2b8`.
 - Validation pending: no local Go toolchain run was performed. The previous CI job logs were unavailable (`BlobNotFound`); do not claim this new regression or the full suite passed until verified.
 - Next: inspect CI infrastructure/log retrieval, run focused interpreter cleanup tests plus `go test ./...`, `go test -race ./...`, and then extend dependency integration to callback reentrancy that transfers new work while a detached Close batch is being drained.
+
+
+## Cleanup ledger validation API — 2026-12-11
+
+- Added `EvaluationContext.ValidateCleanup()` and sentinel `ErrCleanupDiagnosticsInvalid` in `internal/interpreter/context_cleanup_validation.go`.
+- The validator consumes the detached `CleanupDiagnostics` snapshot and aggregates live consistency defects: dependency-registry invariant failures, queue/token count mismatches, missing/foreign/duplicated/misowned queue tokens, and Environment slots retaining foreign or completed/unregistered tokens.
+- Historical `RegistrationErrors` are intentionally not treated as current corruption: registration may have degraded while a fallback cleanup path subsequently discharged the resource. The API is a point-in-time diagnostic, not a concurrency barrier.
+- Added tests for a clean Context, a consistent pending Enumerator, duplicate/misplaced queue token, foreign Environment registry token, and a completed token still attached to an Environment slot.
+- Commits: `7e9f806dbd99d49c0e56122756c214ca80dea0b8` (validator) and `e3987042190b139b55366c399478af31e5c77d7f` (tests).
+- CI run `48663253406` failed both Go 1.23 jobs. Job records contain no steps/log URLs; fetching the Linux job log returned `BlobNotFound` 404. The workflow `.github/workflows/ci.yml` already uploads test/runner logs as 14-day artifacts, but this pass did not retrieve those artifacts. Failure cause remains unknown; do not attribute it to the changes.
+- Validation pending: no local Go toolchain available in this pass. Run gofmt, focused tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` before treating the API as verified.
+- Next: expose validator coverage through public package tests where appropriate, then review whether `CleanupDiagnostics` itself can take a consistent snapshot during concurrent Host callback registration; do not add locking across callbacks or turn diagnostics into a teardown admission barrier.
