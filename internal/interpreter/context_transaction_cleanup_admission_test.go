@@ -54,3 +54,38 @@ func TestTransactionCleanupTransferSurvivesRejectedCloseAndRetries(t *testing.T)
 		t.Fatalf("cleanup error history = %v, want original transient failure", got)
 	}
 }
+
+func TestTransactionCleanupTransferRejectedAfterCloseSealsAdmission(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	attempts := 0
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error {
+		attempts++
+		if attempts == 1 {
+			return errors.New("retry transaction cleanup")
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("initial cleanup transfer: %v", err)
+	}
+
+	if err := ctx.Close(); !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("Close with failed transaction cleanup = %v, want ErrHostCleanupPending", err)
+	}
+	if !ctx.closingState.Load() || ctx.closed {
+		t.Fatalf("failed Close state: closing=%v closed=%v, want sealed and open", ctx.closingState.Load(), ctx.closed)
+	}
+
+	if err := ctx.RetainHostArgumentTransactionCleanup(func() error { return nil }); !errors.Is(err, ErrEvaluationContextClosed) {
+		t.Fatalf("late cleanup transfer after admission seal = %v, want ErrEvaluationContextClosed", err)
+	}
+	if len(ctx.pendingTransactionCleanup) != 1 {
+		t.Fatalf("pending transaction cleanup after rejected late transfer = %d, want original 1", len(ctx.pendingTransactionCleanup))
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Close: %v", err)
+	}
+	if !ctx.closed || attempts != 2 || len(ctx.pendingTransactionCleanup) != 0 {
+		t.Fatalf("final state: closed=%v attempts=%d pending=%d", ctx.closed, attempts, len(ctx.pendingTransactionCleanup))
+	}
+}
