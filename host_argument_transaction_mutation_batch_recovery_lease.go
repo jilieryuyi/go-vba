@@ -171,8 +171,44 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	}
 	// A truncated marker can result from process death during initial write.
 	// Explicit external verification remains the authority for its removal.
+	// Persist an audit record before deleting the marker, so even a crash
+	// between verification and cleanup leaves an attributable record.
+	if err := persistVerifiedStaleRecoveryLeaseAudit(store.root, request, data, verification); err != nil {
+		return fmt.Errorf("govba: persist stale recovery lease audit: %w", err)
+	}
 	if err := os.Remove(path); err != nil { return fmt.Errorf("govba: remove verified stale recovery lease: %w", err) }
 	if err := syncWALSnapshotDirectory(filepath.Dir(path)); err != nil { return fmt.Errorf("govba: persist stale recovery lease removal: %w", err) }
+	return nil
+}
+
+type hostArgumentTransactionStaleRecoveryLeaseAudit struct {
+	Version int `json:"version"`
+	Domain string `json:"domain"`
+	OperationID string `json:"operation_id"`
+	Fingerprint string `json:"fingerprint"`
+	MarkerSHA256 string `json:"marker_sha256"`
+	Verification string `json:"verification"`
+	RecordedAt string `json:"recorded_at"`
+}
+
+func persistVerifiedStaleRecoveryLeaseAudit(root string, request HostArgumentTransactionOperationRequest, marker []byte, verification string) error {
+	markerDigest := sha256.Sum256(marker)
+	nonce := make([]byte, 16)
+	if _, err := rand.Read(nonce); err != nil { return fmt.Errorf("generate audit identifier: %w", err) }
+	path := filepath.Join(root, "stale-lease-cleanup-"+hex.EncodeToString(nonce)+".json")
+	record := hostArgumentTransactionStaleRecoveryLeaseAudit{
+		Version: 1, Domain: request.DomainIdentity, OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint, MarkerSHA256: hex.EncodeToString(markerDigest[:]),
+		Verification: verification, RecordedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	data, err := json.Marshal(record)
+	if err != nil { return fmt.Errorf("encode audit record: %w", err) }
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil { return fmt.Errorf("create audit record: %w", err) }
+	if err := writeAll(file, data); err != nil { _ = file.Close(); _ = os.Remove(path); return fmt.Errorf("write audit record: %w", err) }
+	if err := file.Sync(); err != nil { _ = file.Close(); _ = os.Remove(path); return fmt.Errorf("sync audit record: %w", err) }
+	if err := file.Close(); err != nil { _ = os.Remove(path); return fmt.Errorf("close audit record: %w", err) }
+	if err := syncWALSnapshotDirectory(root); err != nil { return fmt.Errorf("sync audit directory: %w", err) }
 	return nil
 }
 
