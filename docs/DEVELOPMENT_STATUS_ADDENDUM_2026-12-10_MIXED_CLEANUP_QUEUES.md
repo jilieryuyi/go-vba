@@ -33,3 +33,14 @@ The GitHub connector currently reports no commit status entries for the latest c
 - Inspect the next cleanup edge: when one queue succeeds while the other queue's callback registers new work into the already-drained queue.
 - Add a mixed success/failure/reentrant-registration regression to prove the final queue barrier catches both same-queue and cross-queue additions.
 - Restore actionable CI logs and run focused tests before broad validation.
+
+## Cross-queue reentrant registration follow-up
+
+Added `TestPublicHostTransactionCloseBarrierCatchesCrossQueueRegistration` to `host_argument_transaction_mixed_cleanup_test.go`.
+
+The staged-snapshot Release callback registers a pending clone rollback after the Clone queue has already been processed in that Close pass. The test asserts that the final queue barrier detects the new Clone obligation, withholds Host Close, and allows a subsequent Close to drain it before closing the Host transaction.
+
+Validation update:
+- GitHub Actions run `48500568104` was created for this change.
+- Both Go 1.23 and Windows native Automation jobs reported failure, but GitHub returned `steps: null` and `logs_url: null`; downloading either job log returned `BlobNotFound`.
+- The failure therefore cannot be attributed to a source/test assertion from available evidence. No passing CI or local Go test result is claimed.
