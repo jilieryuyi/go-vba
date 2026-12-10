@@ -131,7 +131,12 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	path := s.leasePath(request)
 	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(path)
 	if err != nil { return nil, err }
-	defer func() { retErr = errors.Join(retErr, releaseGate()) }()
+	defer func() {
+		if gateErr := releaseGate(); gateErr != nil {
+			result = nil
+			retErr = errors.Join(retErr, gateErr)
+		}
+	}()
 	if err := ctx.Err(); err != nil { return nil, err }
 
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
