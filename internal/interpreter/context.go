@@ -1137,6 +1137,17 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr
 	// Establish cleanup before validating the receiver kind so rejected values
 	// cannot leak nested object references.
 	defer func() {
+		// A nested Resume continuation snapshots the active With stack and may
+		// replay its remaining statements after this scope has unwound. Keep the
+		// receiver's owning graph alive until context teardown in that case;
+		// the continuation stack itself is deliberately borrowed and Clone
+		// cannot extend a Host lease. This is a conservative transfer: the
+		// tracked Variant queue releases it exactly once during Close.
+		var continuation *resumeContinuationError
+		if errors.As(resultErr, &continuation) && continuation != nil {
+			c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(receiver))
+			return
+		}
 		if cleanupErr := closeOwnedObjectReferencesSafely(receiver); cleanupErr != nil {
 			c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(receiver))
 			resultErr = errors.Join(resultErr, fmt.Errorf("release With receiver temporary: %w", cleanupErr))
