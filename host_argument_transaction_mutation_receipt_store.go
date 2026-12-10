@@ -22,6 +22,7 @@ const hostArgumentTransactionMutationReceiptJournalVersion uint32 = 1
 
 type FileHostArgumentTransactionMutationReceiptStore struct {
 	root string
+	rootIdentity os.FileInfo
 
 	// These narrow seams make publication-boundary failures deterministic in
 	// tests. Production stores leave them nil and use the OS operations below.
@@ -50,13 +51,17 @@ func OpenFileHostArgumentTransactionMutationReceiptStore(root string) (*FileHost
 	if err := os.MkdirAll(absolute, 0700); err != nil {
 		return nil, fmt.Errorf("govba: create receipt directory: %w", err)
 	}
-	return &FileHostArgumentTransactionMutationReceiptStore{root: absolute}, nil
+	rootInfo, err := os.Stat(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: inspect receipt directory after open: %w", err) }
+	if !rootInfo.IsDir() { return nil, fmt.Errorf("govba: receipt path %q is not a directory", absolute) }
+	return &FileHostArgumentTransactionMutationReceiptStore{root: absolute, rootIdentity: rootInfo}, nil
 }
 
 func (s *FileHostArgumentTransactionMutationReceiptStore) journalPrefix(request HostArgumentTransactionOperationRequest, sequence uint64) (string, error) {
 	if s == nil || s.root == "" {
 		return "", fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction)
 	}
+	if err := s.validateRoot(); err != nil { return "", err }
 	if err := request.Validate(); err != nil {
 		return "", err
 	}
@@ -120,17 +125,20 @@ func decodeHostArgumentTransactionMutationReceipt(data []byte, request HostArgum
 	return envelope.Receipt, nil
 }
 
+func (s *FileHostArgumentTransactionMutationReceiptStore) validateRoot() error {
+	if s == nil || s.root == "" { return fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction) }
+	info, err := os.Stat(s.root)
+	if err != nil { return fmt.Errorf("govba: inspect receipt directory %q: %w", s.root, err) }
+	if !info.IsDir() { return fmt.Errorf("govba: receipt path %q is not a directory", s.root) }
+	if s.rootIdentity != nil && !os.SameFile(s.rootIdentity, info) { return fmt.Errorf("govba: receipt directory %q no longer identifies the directory opened by this store", s.root) }
+	return nil
+}
+
 func (s *FileHostArgumentTransactionMutationReceiptStore) versions(prefix string) ([]uint64, error) {
 	if s == nil || strings.TrimSpace(s.root) == "" {
 		return nil, fmt.Errorf("%w: receipt store is required", ErrInvalidHostArgumentTransaction)
 	}
-	info, err := os.Stat(s.root)
-	if err != nil {
-		return nil, fmt.Errorf("govba: inspect receipt directory: %w", err)
-	}
-	if !info.IsDir() {
-		return nil, fmt.Errorf("govba: receipt path is not a directory: %s", s.root)
-	}
+	if err := s.validateRoot(); err != nil { return nil, err }
 	matches, err := filepath.Glob(prefix + ".*.receipt")
 	if err != nil {
 		return nil, fmt.Errorf("govba: list receipt journal: %w", err)
@@ -363,5 +371,6 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) syncRoot() error {
 	if syncDirectory == nil {
 		syncDirectory = syncHostArgumentTransactionReceiptDirectory
 	}
+	if err := s.validateRoot(); err != nil { return err }
 	return syncDirectory(s.root)
 }
