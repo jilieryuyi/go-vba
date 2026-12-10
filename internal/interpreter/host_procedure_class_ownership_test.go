@@ -235,6 +235,14 @@ func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *tes
 	if err != nil {
 		t.Fatalf("construct initial Class: %v", err)
 	}
+	initialObject, err := initial.Object()
+	if err != nil {
+		t.Fatalf("read initial Class object: %v", err)
+	}
+	initialInstance, ok := initialObject.(*classInstance)
+	if !ok {
+		t.Fatalf("initial object type = %T, want *classInstance", initialObject)
+	}
 	hostReference, err := newClassHostArgumentReference(initial, "workbook:sheet1:A1")
 	if err != nil {
 		t.Fatalf("initialize Host object storage: %v", err)
