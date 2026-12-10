@@ -323,6 +323,7 @@ type hostProcedureStage struct {
 	mu sync.Mutex
 	owner *runtime.ObjectReferenceOwnerToken
 	retired []runtime.Variant
+	sourceSnapshots []runtime.Variant
 	context *EvaluationContext
 	reference runtime.ArgumentReference
 	original runtime.Variant
@@ -398,9 +399,9 @@ func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime
 	// Read/ReadArray transaction adapters transfer their owned snapshot to
 	// this stage. Ordinary borrowed Host values contain no owned leases, so
 	// CloseOwnedObjectReferences remains a no-op for those inputs.
-	s.retired = append(s.retired, value)
+	s.sourceSnapshots = append(s.sourceSnapshots, value)
 	if s.sourceMetadataDefault != nil {
-		s.retired = append(s.retired, *s.sourceMetadataDefault)
+		s.sourceSnapshots = append(s.sourceSnapshots, *s.sourceMetadataDefault)
 		s.sourceMetadataDefault = nil
 	}
 	return nil
@@ -419,11 +420,15 @@ func (s *hostProcedureStage) closeOwned(c *EvaluationContext) error {
 	if s == nil || s.owner == nil { return nil }
 	s.owner.CloseAdmission()
 	s.mu.Lock()
-	values := make([]runtime.Variant, 0, len(s.retired)+2)
+	values := make([]runtime.Variant, 0, len(s.sourceSnapshots)+len(s.retired)+2)
+	// Source snapshots were acquired before the stage's original/current
+	// copies, so place them first: reverse teardown releases them last.
+	values = append(values, s.sourceSnapshots...)
 	values = append(values, s.value, s.original)
 	values = append(values, s.retired...)
 	s.value, s.original = runtime.Empty(), runtime.Empty()
 	s.retired = nil
+	s.sourceSnapshots = nil
 	s.mu.Unlock()
 	var result error
 	for i := len(values)-1; i >= 0; i-- {
