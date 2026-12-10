@@ -7085,3 +7085,13 @@ Date: 2026-12-11
 - Existing `TestContextCloseRetriesEnumeratorBeforeReleasingDependentHostLease` continues to cover lease-first acquisition. Both paths now have direct regression coverage.
 - Test commit: `e7a701c02f42df482c4b7640a8146f43dcf77f8c`.
 - Validation: source was pushed and retrieved from GitHub. Full Go tests and gofmt remain unexecuted in this environment; do not claim a test pass. Recent CI jobs still return no runner steps or logs, so their failure cannot be attributed to this change.
+
+ 
+## Deep cleanup dependency graph cycle detection — 2026-12-11
+
+- Replaced recursive DFS in `CleanupDependencyRegistry.AddCleanupDependency` with an explicit worklist and visited set. The edge direction and cycle rejection semantics are unchanged: a dependent must complete before its prerequisite.
+- Motivation: dependency graphs are built from runtime-owned cleanup obligations, so an unusually deep but valid chain should not consume one Go call frame per edge during cycle checks.
+- Added `TestCleanupDependencyCycleDetectionHandlesDeepChains`: constructs a 12,000-token acyclic chain, validates it, attempts the closing edge and expects `ErrCleanupDependencyCycle`, revalidates the unchanged graph, then completes tokens in dependency order.
+- Implementation commit: `3674695e7378f3d2467777d41470d4193048ff46`.
+- Regression test commit: `80044b4e2841afd017dd0938e469c15644103543`.
+- Validation: changes are present on `main`; full `go test`, race tests, and gofmt have not been run in this environment. CI jobs have historically failed before exposing runner steps/logs; no test pass is claimed.
