@@ -189,6 +189,12 @@ func (g *hostArgumentTransactionMutationBatchRecoveryGate) Close() error {
 
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	root string
+	syncDir func(string) error // injectable in package tests; nil uses filesystem sync
+}
+
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) syncDirectory(path string) error {
+	if s != nil && s.syncDir != nil { return s.syncDir(path) }
+	return syncWALSnapshotDirectory(path)
 }
 
 type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
@@ -199,6 +205,7 @@ type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 	epoch uint64
 	mu sync.Mutex
 	released bool
+	syncDir func(string) error
 }
 
 // OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore opens a
@@ -336,7 +343,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err := syncWALSnapshotDirectory(s.root); err != nil {
 		return nil, fmt.Errorf("govba: persist recovery lease publication: %w", err)
 	}
-	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, gatePath:s.gatePath(request), data:data, token:hex.EncodeToString(token), epoch:epoch}
+	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, gatePath:s.gatePath(request), data:data, token:hex.EncodeToString(token), epoch:epoch, syncDir:s.syncDirectory}
 	if err := ctx.Err(); err != nil { return nil, errors.Join(err, lease.Release()) }
 	return lease, nil
 }
@@ -359,7 +366,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 
 	current, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(l.path)
 	if errors.Is(err, os.ErrNotExist) {
-		if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
+		if err := l.syncDir(filepath.Dir(l.path)); err != nil {
 			return err
 		}
 		l.released = true
@@ -403,7 +410,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 		// A previous cleanup may have unlinked the marker but failed while
 		// syncing its parent directory. Re-sync on retry before reporting
 		// success so the caller can establish durable removal.
-		if syncErr := syncWALSnapshotDirectory(filepath.Dir(path)); syncErr != nil {
+		if syncErr := store.syncDirectory(filepath.Dir(path)); syncErr != nil {
 			return fmt.Errorf("govba: persist previously removed stale recovery lease: %w", syncErr)
 		}
 		return nil
