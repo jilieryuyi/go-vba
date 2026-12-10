@@ -76,6 +76,11 @@ const hostArgumentTransactionStagingLockStripeCount = 256
 
 var hostArgumentTransactionStagingLocks [hostArgumentTransactionStagingLockStripeCount]sync.Mutex
 
+// Recovery excludes all in-process Save operations while it inspects and
+// removes abandoned temporary entries. Save uses a read lock; startup recovery
+// takes the write lock before acquiring the cross-process writer lease.
+var hostArgumentTransactionStagingRecoveryGate sync.RWMutex
+
 func hostArgumentTransactionStagingLock(path string) *sync.Mutex {
 	h := fnv.New64a()
 	_, _ = h.Write([]byte(path))
@@ -127,6 +132,8 @@ func (s *FileHostArgumentTransactionStagingStore) operationPath(request HostArgu
 func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, request HostArgumentTransactionOperationRequest, payload []byte) (saveErr error) {
 	if ctx == nil { return fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction) }
 	if err := ctx.Err(); err != nil { return err }
+	hostArgumentTransactionStagingRecoveryGate.RLock()
+	defer hostArgumentTransactionStagingRecoveryGate.RUnlock()
 	path, err := s.operationPath(request)
 	if err != nil { return err }
 	if err := s.verifyRootIdentity(); err != nil { return err }
