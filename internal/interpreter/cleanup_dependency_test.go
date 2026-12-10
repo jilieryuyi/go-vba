@@ -2227,3 +2227,72 @@ func TestCleanupDependencyValidateRejectsConsistentCycle(t *testing.T) {
 	}
 	if err := registry.Validate(); err != nil { t.Fatalf("Validate after fixture repair: %v", err) }
 }
+
+
+func TestCleanupDependencyValidateRejectsEmptyIndexBuckets(t *testing.T) {
+	tests := []struct {
+		name string
+		inject func(*CleanupDependencyRegistry, *CleanupDependencyToken, *CleanupDependencyToken)
+		remove func(*CleanupDependencyRegistry, uint64)
+	}{
+		{
+			name: "nil forward bucket",
+			inject: func(r *CleanupDependencyRegistry, dependent, _ *CleanupDependencyToken) {
+				r.mustCompleteBefore[dependent.id] = nil
+			},
+			remove: func(r *CleanupDependencyRegistry, id uint64) { delete(r.mustCompleteBefore, id) },
+		},
+		{
+			name: "empty forward bucket",
+			inject: func(r *CleanupDependencyRegistry, dependent, _ *CleanupDependencyToken) {
+				r.mustCompleteBefore[dependent.id] = map[uint64]struct{}{}
+			},
+			remove: func(r *CleanupDependencyRegistry, id uint64) { delete(r.mustCompleteBefore, id) },
+		},
+		{
+			name: "nil reverse bucket",
+			inject: func(r *CleanupDependencyRegistry, _, prerequisite *CleanupDependencyToken) {
+				r.dependentsByPrerequisite[prerequisite.id] = nil
+			},
+			remove: func(r *CleanupDependencyRegistry, id uint64) { delete(r.dependentsByPrerequisite, id) },
+		},
+		{
+			name: "empty reverse bucket",
+			inject: func(r *CleanupDependencyRegistry, _, prerequisite *CleanupDependencyToken) {
+				r.dependentsByPrerequisite[prerequisite.id] = map[uint64]struct{}{}
+			},
+			remove: func(r *CleanupDependencyRegistry, id uint64) { delete(r.dependentsByPrerequisite, id) },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			registry := NewCleanupDependencyRegistry()
+			dependent, err := registry.Register("owner:dependent")
+			if err != nil { t.Fatal(err) }
+			prerequisite, err := registry.Register("owner:prerequisite")
+			if err != nil { t.Fatal(err) }
+
+			tt.inject(registry, dependent, prerequisite)
+			if err := registry.Validate(); !errors.Is(err, ErrCleanupDependencyInvariant) {
+				t.Fatalf("Validate() error = %v, want ErrCleanupDependencyInvariant", err)
+			}
+			_, _, _, snapshotErr := registry.SnapshotWithDependencies()
+			if !errors.Is(snapshotErr, ErrCleanupDependencyInvariant) {
+				t.Fatalf("SnapshotWithDependencies() error = %v, want ErrCleanupDependencyInvariant", snapshotErr)
+			}
+
+			tt.remove(registry, dependent.id)
+			tt.remove(registry, prerequisite.id)
+			if err := registry.Validate(); err != nil {
+				t.Fatalf("Validate() after removing injected empty bucket: %v", err)
+			}
+			if !dependent.Complete() || !prerequisite.Complete() {
+				t.Fatal("failed to complete tokens after fixture repair")
+			}
+			if err := registry.Validate(); err != nil {
+				t.Fatalf("final Validate(): %v", err)
+			}
+		})
+	}
+}
