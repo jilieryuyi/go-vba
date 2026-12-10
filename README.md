@@ -400,6 +400,7 @@ Every implementation task should have an ID from the development plan. A change 
 - [Nested constructor rollback ownership](docs/DEVELOPMENT_STATUS.md) | Child cleanup retained after later Host adapter panic
 
 ## Latest development addenda
+- [Mixed ByRef/ByVal nested UDT array semantics](docs/DEVLOG_2026-12-10_MIXED_NESTED_UDT_ARRAY_PASSING.md) | Same nested dynamic-array value passed through writable and snapshot parameters
 - [Nested UDT array ByRef writeback](docs/DEVLOG_2026-12-10_NESTED_UDT_ARRAY_BYREF.md) | Nested record array-field mutation forwarded across procedure frames
 - [Nested UDT array ByVal snapshot regression](docs/DEVLOG_2026-12-10_NESTED_UDT_ARRAY_BYVAL.md) | Recursive UDT → UDT → dynamic-array isolation at VBA call boundaries
 - [Variable clone-cleanup batch panic handoff](docs/DEVLOG_2026-12-10_VARIABLE_CLONE_BATCH_PANIC.md) | Reentrant dedup, distinct-handle preservation, panic recovery, and FIFO retry
