@@ -78,6 +78,29 @@ func containsNTStatus(message string, status uint32) bool {
 	return false
 }
 
+
+func TestWindowsTransactionStoreCloseOnErrorPreservesPrimaryAndCloseErrors(t *testing.T) {
+	file, err := os.CreateTemp(t.TempDir(), "closed-handle-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	primary := errors.New("primary metadata failure")
+	got := closeWindowsTransactionStoreFileOnError(file, "test operation", primary)
+	if !errors.Is(got, primary) {
+		t.Fatalf("error=%v, want primary error preserved", got)
+	}
+	if got == primary {
+		t.Fatal("expected close failure to be joined with primary error")
+	}
+	if !strings.Contains(got.Error(), "close Windows transaction store handle") {
+		t.Fatalf("error=%v, want close failure context", got)
+	}
+}
+
 func TestWindowsTransactionStoreNativeCallChecksCompletionStatus(t *testing.T) {
 	tests := []struct {
 		name string
