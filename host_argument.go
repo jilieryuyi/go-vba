@@ -564,17 +564,37 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	if cloneErr != nil {
 		return fmt.Errorf("clone Host array stage snapshot ownership: %w", cloneErr)
 	}
+	stagedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
+	if defaultCloneErr != nil {
+		if closeErr := runtime.CloseOwnedObjectReferences(staged); closeErr != nil {
+			t.retainPendingStageCleanup(staged)
+			defaultCloneErr = errors.Join(defaultCloneErr, fmt.Errorf("release partial Host array stage snapshot: %w", closeErr))
+		}
+		return fmt.Errorf("clone Host array stage metadata ownership: %w", defaultCloneErr)
+	}
+	hostMetadata := hostArrayMetadataFromRuntime(converted)
+	// Preserve the independently retained default value for the synchronous
+	// callback; the generic metadata converter intentionally makes a semantic
+	// clone and therefore is not suitable for this borrowed ownership boundary.
+	hostMetadata.ElementDefault = Value{inner: stagedDefault}
 	stageErr := callPublicHostTransactionCallback("StageArray", func() error {
-		return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged}, hostArrayMetadataFromRuntime(converted))
+		return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged}, hostMetadata)
 	})
-	closeErr := runtime.CloseOwnedObjectReferences(staged)
-	if closeErr != nil {
-		// Preserve the snapshot itself so Close can retry only the outstanding
+
+	// Release in reverse acquisition order: metadata default, then array tree.
+	defaultCloseErr := runtime.CloseOwnedObjectReferences(stagedDefault)
+	if defaultCloseErr != nil {
+		t.retainPendingStageCleanup(stagedDefault)
+		defaultCloseErr = fmt.Errorf("release Host array stage metadata snapshot: %w", defaultCloseErr)
+	}
+	arrayCloseErr := runtime.CloseOwnedObjectReferences(staged)
+	if arrayCloseErr != nil {
+		// Preserve the snapshot itself so Close can retry only outstanding
 		// leases; successful releases are idempotently marked in the Variant tree.
 		t.retainPendingStageCleanup(staged)
-		closeErr = fmt.Errorf("release Host array stage callback snapshot: %w", closeErr)
+		arrayCloseErr = fmt.Errorf("release Host array stage callback snapshot: %w", arrayCloseErr)
 	}
-	return errors.Join(stageErr, closeErr)
+	return errors.Join(stageErr, defaultCloseErr, arrayCloseErr)
 }
 
 func callPublicHostTransactionResult[T any](name string, callback func() (T, error), zero T) (value T, err error) {
