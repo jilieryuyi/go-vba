@@ -289,3 +289,36 @@ func TestAbortStagingWriterMarkerDoesNotRemoveReplacement(t *testing.T) {
 		t.Fatalf("replacement marker = %q, want %q", got, foreign)
 	}
 }
+
+
+func TestStagingWriterLeaseCanonicalizesSymlinkAliases(t *testing.T) {
+	root := t.TempDir()
+	alias := filepath.Join(t.TempDir(), "staging-alias")
+	if err := os.Symlink(root, alias); err != nil {
+		t.Skipf("directory symlinks unavailable: %v", err)
+	}
+	first, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := acquireHostArgumentTransactionStagingWriterLease(alias)
+	if err != nil {
+		t.Fatalf("acquire through symlink alias: %v", err)
+	}
+	if first != second {
+		t.Fatal("canonical-equivalent roots did not share the in-process lease")
+	}
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := first.release(); err != nil {
+		t.Fatalf("release first reference: %v", err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("marker removed while alias reference remains: %v", err)
+	}
+	if err := second.release(); err != nil {
+		t.Fatalf("release final reference: %v", err)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("marker remains after final release: %v", err)
+	}
+}
