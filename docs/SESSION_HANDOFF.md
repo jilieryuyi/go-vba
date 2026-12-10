@@ -7144,3 +7144,13 @@ Date: 2026-12-11
 - This adds direct coverage for the closeActive single-teardown-owner guard and its interaction with retry ownership. It does not change production behavior.
 - Validation: source/test committed; no local Go test, race, vet, or gofmt run is available. CI must be inspected; no pass is claimed.
 - Next: extend the reentrancy matrix to callback-driven admission attempts across host lease, enumerator, transaction and environment cleanup; then audit ownership transfer when a callback completes an obligation through a second owner.
+
+
+## 2026-12-11 — Reentrant cleanup queue handoff coverage
+
+- Extended `context_close_reentrant_callback_test.go` with `TestContextCloseReentrantQueueHandoffRetainsNewObligation`.
+- Table-driven coverage exercises both the Enumerator and Host Lease queues. Each callback recursively calls `Context.Close` (which must return `ErrEvaluationContextCloseReentrant`) and transfers a fresh retry obligation into its currently executing queue.
+- The outer Close must stop with `ErrHostCleanupPending`, retain exactly one new queue entry, and leave `ValidateCleanup` clean. A later Close must invoke the transferred callback exactly once, drain the queue, and finish teardown.
+- Commit: `50e477c5e01db37737a92f7e822b138ae3df06bc`.
+- No production code change was needed: the existing detached-batch and retry-queue handoff protocol is the behavior under test. No local Go test/race/vet/gofmt run is available; CI status is recorded separately and is not treated as a pass without executable job steps/logs.
+- Next: test cross-queue handoff in both directions while nested Close is attempted, especially Enumerator -> Host Lease and Host Lease -> Enumerator; then inspect ownership/token identity under a callback that completes an obligation through a second owner.
