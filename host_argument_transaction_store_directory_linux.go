@@ -30,6 +30,7 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 // verified directory descriptor. O_NOFOLLOW and O_NONBLOCK prevent a swapped
 // symlink or FIFO from redirecting or hanging the reader.
 func readHostArgumentTransactionStoreFile(root string, expected os.FileInfo, name string) ([]byte, error) {
+	if err := validateHostArgumentTransactionStoreEntryName(name); err != nil { return nil, err }
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return nil, err }
 	defer dir.Close()
@@ -55,6 +56,7 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 // relative to a verified directory descriptor. linkat provides atomic
 // no-replace publication; unlinkat never re-resolves the root pathname.
 func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
+	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil { return err }
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return err }
 	defer dir.Close()
