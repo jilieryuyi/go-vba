@@ -238,20 +238,15 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	defer gate.Close()
 
 	path := s.leasePath(request)
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		if errors.Is(err, os.ErrExist) {
-			existing, readErr := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
-			if readErr != nil { return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, readErr) }
-			return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, string(existing))
-		}
-		return nil, fmt.Errorf("govba: create mutation batch recovery lease: %w", err)
-	}
-	cleanup := func() { _ = file.Close(); _ = os.Remove(path); _ = syncWALSnapshotDirectory(s.root) }
 	token := make([]byte, 24)
-	if _, err := rand.Read(token); err != nil { cleanup(); return nil, fmt.Errorf("govba: create recovery lease token: %w", err) }
+	if _, err := rand.Read(token); err != nil {
+		return nil, fmt.Errorf("govba: create recovery lease token: %w", err)
+	}
+	// Allocate the fencing epoch before exposing the ownership marker. A crash
+	// here may consume an epoch, but cannot leave a partial marker that blocks
+	// every future owner.
 	epoch, err := incrementHostArgumentTransactionMutationBatchRecoveryEpoch(s.root, request)
-	if err != nil { cleanup(); return nil, err }
+	if err != nil { return nil, err }
 	hostname, _ := os.Hostname()
 	record := hostArgumentTransactionMutationBatchRecoveryLeaseRecord{
 		Version: 2, Domain: request.DomainIdentity, OperationID: string(request.OperationID),
@@ -259,11 +254,43 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 		Token: hex.EncodeToString(token), Epoch: epoch, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
 	}
 	data, err := json.Marshal(record)
-	if err != nil { cleanup(); return nil, fmt.Errorf("govba: encode recovery lease: %w", err) }
-	if err := writeAll(file, data); err != nil { cleanup(); return nil, fmt.Errorf("govba: write recovery lease: %w", err) }
-	if err := file.Sync(); err != nil { cleanup(); return nil, fmt.Errorf("govba: sync recovery lease: %w", err) }
-	if err := file.Close(); err != nil { _ = os.Remove(path); _ = syncWALSnapshotDirectory(s.root); return nil, fmt.Errorf("govba: close recovery lease: %w", err) }
-	if err := syncWALSnapshotDirectory(s.root); err != nil { _ = os.Remove(path); _ = syncWALSnapshotDirectory(s.root); return nil, fmt.Errorf("govba: persist recovery lease directory entry: %w", err) }
+	if err != nil { return nil, fmt.Errorf("govba: encode recovery lease: %w", err) }
+
+	// Build and sync a complete record under a private temporary name first.
+	// The final marker becomes visible only through an atomic no-replace link.
+	tmp, err := os.CreateTemp(s.root, ".recovery-lease-*.tmp")
+	if err != nil { return nil, fmt.Errorf("govba: create recovery lease temp file: %w", err) }
+	tmpPath := tmp.Name()
+	tmpOpen := true
+	cleanupTemp := func() {
+		if tmpOpen { _ = tmp.Close(); tmpOpen = false }
+		_ = os.Remove(tmpPath)
+	}
+	if err := tmp.Chmod(0600); err != nil { cleanupTemp(); return nil, fmt.Errorf("govba: secure recovery lease temp file: %w", err) }
+	if err := writeAll(tmp, data); err != nil { cleanupTemp(); return nil, fmt.Errorf("govba: write recovery lease: %w", err) }
+	if err := tmp.Sync(); err != nil { cleanupTemp(); return nil, fmt.Errorf("govba: sync recovery lease: %w", err) }
+	if err := tmp.Close(); err != nil {
+		tmpOpen = false
+		_ = os.Remove(tmpPath)
+		return nil, fmt.Errorf("govba: close recovery lease temp file: %w", err)
+	}
+	tmpOpen = false
+	if err := ctx.Err(); err != nil { cleanupTemp(); return nil, err }
+	if err := os.Link(tmpPath, path); err != nil {
+		cleanupTemp()
+		if errors.Is(err, os.ErrExist) {
+			existing, readErr := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
+			if readErr != nil { return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, readErr) }
+			return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, string(existing))
+		}
+		return nil, fmt.Errorf("govba: publish mutation batch recovery lease without replacement: %w", err)
+	}
+	// Once the link succeeds the marker is complete and must not be removed
+	// merely because a later durability operation reports an ambiguous error.
+	_ = os.Remove(tmpPath)
+	if err := syncWALSnapshotDirectory(s.root); err != nil {
+		return nil, fmt.Errorf("govba: persist recovery lease publication: %w", err)
+	}
 	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, gatePath:s.gatePath(request), data:data, token:hex.EncodeToString(token), epoch:epoch}
 	if err := ctx.Err(); err != nil { return nil, errors.Join(err, lease.Release()) }
 	return lease, nil
