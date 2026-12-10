@@ -37,6 +37,12 @@ func (c *EvaluationContext) ValidateCleanup() error {
 			ErrCleanupDiagnosticsInvalid, diagnostics.CloneCleanupCompletedHandles,
 		))
 	}
+	if diagnostics.CloneCleanupRetainedWithoutQueue > 0 {
+		result = errors.Join(result, fmt.Errorf(
+			"%w: clone cleanup retained set contains %d handles absent from the retry queue",
+			ErrCleanupDiagnosticsInvalid, diagnostics.CloneCleanupRetainedWithoutQueue,
+		))
+	}
 	if diagnostics.CloneCleanupNilRetainedHandles > 0 {
 		result = errors.Join(result, fmt.Errorf(
 			"%w: clone cleanup retained set contains %d nil handles",
