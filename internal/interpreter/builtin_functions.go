@@ -688,59 +688,36 @@ func builtinStrComp(arguments []runtime.Variant, moduleMode semantic.CompareMode
 }
 
 func builtinInStr(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
-	if err := requireBuiltinArity("InStr", arguments, 2, 4); err != nil {
-		return runtime.Variant{}, err
-	}
-	start := int64(1)
-	compare := int64(-1)
-	index := 0
+	if err := requireBuiltinArity("InStr", arguments, 2, 4); err != nil { return runtime.Variant{}, err }
+	start, compare, index := int64(1), int64(-1), 0
 	if len(arguments) >= 3 {
 		var err error
 		start, err = builtinIntegerArgument("InStr", arguments[0])
-		if err != nil {
-			return runtime.Variant{}, err
-		}
+		if err != nil { return runtime.Variant{}, err }
 		index = 1
 	}
 	if len(arguments) == 4 {
 		var err error
 		compare, err = builtinIntegerArgument("InStr", arguments[3])
-		if err != nil {
-			return runtime.Variant{}, err
+		if err != nil { return runtime.Variant{}, err }
+	}
+	if start < 1 { return runtime.Variant{}, fmt.Errorf("InStr: %w", runtime.ErrTypeMismatch) }
+	haystack, err := builtinStringUTF16Argument("InStr", arguments[index])
+	if err != nil { return runtime.Variant{}, err }
+	needle, err := builtinStringUTF16Argument("InStr", arguments[index+1])
+	if err != nil { return runtime.Variant{}, err }
+	if compare == -1 { compare = int64(moduleMode) }
+	if compare == 2 { return runtime.Variant{}, ErrUnsupportedCompare }
+	if compare != 0 && compare != 1 { return runtime.Variant{}, fmt.Errorf("InStr: unsupported compare mode %d", compare) }
+	if start > int64(len(haystack))+1 { return runtime.Long(0), nil }
+	if len(needle) == 0 { return runtime.Long(int32(start)), nil }
+	first := int(start-1)
+	for i := first; i+len(needle) <= len(haystack); i++ {
+		if utf16UnitsMatch(haystack[i:i+len(needle)], needle, compare == 1) {
+			return runtime.Long(int32(i+1)), nil
 		}
 	}
-	if start < 1 {
-		return runtime.Variant{}, fmt.Errorf("InStr: %w", runtime.ErrTypeMismatch)
-	}
-	haystack, err := builtinStringArgument("InStr", arguments[index])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	needle, err := builtinStringArgument("InStr", arguments[index+1])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	if compare == -1 { compare = int64(moduleMode) }
-	if compare == 2 {
-		return runtime.Variant{}, ErrUnsupportedCompare
-	}
-	if compare != 0 && compare != 1 {
-		return runtime.Variant{}, fmt.Errorf("InStr: unsupported compare mode %d", compare)
-	}
-	if start > int64(utf8.RuneCountInString(haystack))+1 {
-		return runtime.Long(0), nil
-	}
-	runes := []rune(haystack)
-	prefix := string(runes[:start-1])
-	tail := string(runes[start-1:])
-	if compare == 1 {
-		found, _, ok := findFoldedSubstring(tail, needle, 0)
-		if !ok { return runtime.Long(0), nil }
-		return runtime.Long(int32(utf8.RuneCountInString(prefix) + utf8.RuneCountInString(tail[:found]) + 1)), nil
-	}
-	found := strings.Index(tail, needle)
-	if found < 0 { return runtime.Long(0), nil }
-	return runtime.Long(int32(utf8.RuneCountInString(prefix) + utf8.RuneCountInString(tail[:found]) + 1)), nil
+	return runtime.Long(0), nil
 }
 
 func builtinReplace(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
@@ -1060,18 +1037,13 @@ func builtinStringRepeat(arguments []runtime.Variant) (runtime.Variant, error) {
 }
 
 func builtinStrReverse(arguments []runtime.Variant) (runtime.Variant, error) {
-	if err := requireBuiltinArity("StrReverse", arguments, 1, 1); err != nil {
-		return runtime.Variant{}, err
+	if err := requireBuiltinArity("StrReverse", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
+	units, err := builtinStringUTF16Argument("StrReverse", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
+	for left, right := 0, len(units)-1; left < right; left, right = left+1, right-1 {
+		units[left], units[right] = units[right], units[left]
 	}
-	value, err := builtinStringArgument("StrReverse", arguments[0])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	runes := []rune(value)
-	for left, right := 0, len(runes)-1; left < right; left, right = left+1, right-1 {
-		runes[left], runes[right] = runes[right], runes[left]
-	}
-	return runtime.String(string(runes)), nil
+	return runtime.StringFromUTF16(units), nil
 }
 
 // builtinAscB returns the low-order byte of the first UTF-16 code unit.
@@ -1081,11 +1053,8 @@ func builtinAscB(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("AscB", arguments, 1, 1); err != nil {
 		return runtime.Variant{}, err
 	}
-	value, err := builtinStringArgument("AscB", arguments[0])
-	if err != nil {
-		return runtime.Variant{}, err
-	}
-	units := utf16.Encode([]rune(value))
+	units, err := builtinStringUTF16Argument("AscB", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
 	if len(units) == 0 {
 		return runtime.Variant{}, runtime.ErrTypeMismatch
 	}
@@ -1104,7 +1073,7 @@ func builtinChrB(arguments []runtime.Variant) (runtime.Variant, error) {
 	if value < 0 || value > 255 {
 		return runtime.Variant{}, runtime.ErrOverflow
 	}
-	return runtime.String(string(rune(value))), nil
+	return runtime.StringFromUTF16([]uint16{uint16(value)}), nil
 }
 
 // builtinAscW returns the first UTF-16 code unit as a signed VBA Integer.
@@ -1127,39 +1096,45 @@ func builtinChrW(arguments []runtime.Variant) (runtime.Variant, error) {
 // InStrRev searches backwards; the optional start argument precedes both strings.
 func builtinInStrRev(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
 	if err := requireBuiltinArity("InStrRev", arguments, 2, 4); err != nil { return runtime.Variant{}, err }
-	haystack, err := builtinStringArgument("InStrRev", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	needle, err := builtinStringArgument("InStrRev", arguments[1]); if err != nil { return runtime.Variant{}, err }
+	haystack, err := builtinStringUTF16Argument("InStrRev", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
+	needle, err := builtinStringUTF16Argument("InStrRev", arguments[1])
+	if err != nil { return runtime.Variant{}, err }
 	start, compare := int64(-1), int64(-1)
 	if len(arguments) >= 3 {
-		start, err = builtinIntegerArgument("InStrRev", arguments[2]); if err != nil { return runtime.Variant{}, err }
+		start, err = builtinIntegerArgument("InStrRev", arguments[2])
+		if err != nil { return runtime.Variant{}, err }
 	}
 	if len(arguments) == 4 {
-		compare, err = builtinIntegerArgument("InStrRev", arguments[3]); if err != nil { return runtime.Variant{}, err }
+		compare, err = builtinIntegerArgument("InStrRev", arguments[3])
+		if err != nil { return runtime.Variant{}, err }
 	}
 	if compare == -1 { compare = int64(moduleMode) }
 	if compare == 2 { return runtime.Variant{}, ErrUnsupportedCompare }
 	if compare != 0 && compare != 1 { return runtime.Variant{}, fmt.Errorf("InStrRev: unsupported compare mode %d", compare) }
-	length := int64(utf8.RuneCountInString(haystack))
+	length := int64(len(haystack))
 	if start == -1 || start > length { start = length }
 	if start < 0 { return runtime.Variant{}, fmt.Errorf("InStrRev: %w", runtime.ErrTypeMismatch) }
 	if start == 0 { return runtime.Long(0), nil }
-	if needle == "" { return runtime.Long(int32(start)), nil }
-	runes := []rune(haystack)
-	prefix := string(runes[:start])
-	if compare == 1 {
-		found, _, ok := findLastFoldedSubstring(prefix, needle)
-		if !ok { return runtime.Long(0), nil }
-		return runtime.Long(int32(utf8.RuneCountInString(prefix[:found]) + 1)), nil
+	if len(needle) == 0 { return runtime.Long(int32(start)), nil }
+	last := int(start)-len(needle)
+	for i := last; i >= 0; i-- {
+		if utf16UnitsMatch(haystack[i:i+len(needle)], needle, compare == 1) {
+			return runtime.Long(int32(i+1)), nil
+		}
 	}
-	found := strings.LastIndex(prefix, needle)
-	if found < 0 { return runtime.Long(0), nil }
-	return runtime.Long(int32(utf8.RuneCountInString(prefix[:found]) + 1)), nil
+	return runtime.Long(0), nil
 }
 
+func utf16UnitsMatch(left, right []uint16, fold bool) bool {
+	if len(left) != len(right) { return false }
+	if !fold {
+		for i := range left { if left[i] != right[i] { return false } }
+		return true
+	}
+	return strings.EqualFold(string(utf16.Decode(left)), string(utf16.Decode(right)))
+}
 
-// findFoldedSubstring finds a case-insensitive match without changing the
-// source string. Returned offsets are byte offsets into the original UTF-8
-// string, so callers can safely slice and preserve the original spelling.
 func findFoldedSubstring(value, needle string, start int) (int, int, bool) {
 	if start < 0 || start > len(value) { return 0, 0, false }
 	if needle == "" { return start, start, true }
