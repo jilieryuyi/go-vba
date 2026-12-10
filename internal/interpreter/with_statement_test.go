@@ -1641,7 +1641,7 @@ func TestWithNestedIndexedPropertyReceiverEvaluatesEachGetterOnce(t *testing.T) 
 	}
 	rootModule := &ast.Module{
 		Name: "WithNestedIndexedRoot", Kind: ast.ClassModule,
-		Declarations: []*ast.VariableDeclaration{{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mCollection", Type: objectType}}}},
+		Declarations: []ast.Declaration{&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mCollection", Type: objectType}}}},
 	}
 	rootModule.Declarations = append(rootModule.Declarations,
 		&ast.ProcedureDeclaration{
