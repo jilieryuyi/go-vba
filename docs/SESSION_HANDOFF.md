@@ -5256,3 +5256,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - These are adapter-boundary integration regressions, complementing existing runtime-only nested Array/UDT clone rollback tests. The interpreter Host ownership suite now contains fifteen tests.
 - Code commit: `0fc6a2a`. Workflow `48446890794` completed Failed; job logs/steps still need inspection and no local test pass is claimed.
 - Next: add failure-injection coverage for partial recursive retention and cleanup retry through the Host transaction fixture, then verify array metadata/array transaction paths preserve the same ownership invariants.
+
+## 2026-12-10 — Nested Host object graph Close retry
+
+- Added `TestHostTransactionNestedArrayUDTCommitSurvivesCloseRetry`.
+- The test commits two real Class instances nested in UDT/Array values to persistent Host storage, injects a first transaction Close failure, and verifies both Class instances remain alive while the failed Close obligation is retried.
+- The retained cleanup callback succeeds on retry and is idempotent on repeated invocation. Transaction Close is called exactly twice (initial failure plus successful retry); the committed Host value continues owning both Class instances until Host storage itself closes.
+- The interpreter Host Class ownership suite now contains sixteen test functions. This is source-level coverage only; no local Go test result is available.
+- Code commit: `9d2b313`. Workflow result will be checked separately; previous runs exposed no job steps/logs, so do not infer a code failure from a bare Failed conclusion.
+- Next: exercise nested Array/UDT ownership with Host array transactions, including atomic value-plus-declaration-metadata staging and rollback.
