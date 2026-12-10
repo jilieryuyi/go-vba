@@ -21209,3 +21209,11 @@ Date: 2026-12-10
 - Non-Linux builds use explicit portable helpers based on Go's path APIs and do not claim the Linux race-resistance guarantee.
 - Added Linux regressions proving snapshot publication and reads remain anchored to the original directory after its pathname is replaced, and that snapshot symlinks are not followed.
 - This does not yet convert every WAL mutation/recovery operation (notably tail truncation, append writes, and cleanup) to directory-relative APIs; those remain separate hardening work.
+
+
+## 2026-12-11 — WAL directory pinning and snapshot-read CI status
+
+- Linux WAL handles now retain their parent directory descriptor from open through close. WAL entry verification, snapshot stat/read, normal checkpoint publication, and compact checkpoint publication are anchored to that descriptor.
+- Linux snapshot opens use `openat` with `O_NOFOLLOW|O_NONBLOCK`, reject non-regular files, and read from the opened descriptor. Tests cover a directory pathname replacement for both snapshot read and publication, plus symlink rejection.
+- CI run `48605832469` for test commit `3def68d9369cc1f4b98c23e4f6417ed6e326705b` again reported both Go 1.23 and Windows native Automation jobs failed with `steps=null` and `logs_url=null`. This provides no actionable compile/test output; no pass is claimed.
+- Plan checklist after this batch: 2,426 / 3,852 (62.98%); checklist completion only, not language compatibility.
