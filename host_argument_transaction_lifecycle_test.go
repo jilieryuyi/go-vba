@@ -132,3 +132,50 @@ func TestPublicHostTransactionTerminalCallbacksContainPanics(t *testing.T) {
 		})
 	}
 }
+
+
+// Concurrent Close callers must not race the underlying Host Close callback.
+// The first caller owns the close attempt; a second caller receives a stable
+// in-progress error and must not invoke Host Close a second time.
+func TestPublicHostTransactionConcurrentCloseHasSingleCallbackOwner(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	callbackCalls := 0
+	fixture := &transactionLifecycleFixture{
+		close: func() error {
+			callbackCalls++
+			close(entered)
+			<-release
+			return nil
+		},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+
+	firstResult := make(chan error, 1)
+	go func() {
+		firstResult <- adapter.Close()
+	}()
+
+	<-entered
+	secondErr := adapter.Close()
+	if secondErr == nil || !strings.Contains(secondErr.Error(), "Close is already in progress") {
+		t.Fatalf("concurrent second Close error = %v, want already-in-progress error", secondErr)
+	}
+	if callbackCalls != 1 {
+		t.Fatalf("Host Close callback calls while first caller is blocked = %d, want 1", callbackCalls)
+	}
+
+	close(release)
+	if err := <-firstResult; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if callbackCalls != 1 {
+		t.Fatalf("Host Close callback calls after first Close = %d, want 1", callbackCalls)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("idempotent Close after concurrent attempt: %v", err)
+	}
+	if callbackCalls != 1 {
+		t.Fatalf("Host Close callback calls after idempotent Close = %d, want 1", callbackCalls)
+	}
+}
