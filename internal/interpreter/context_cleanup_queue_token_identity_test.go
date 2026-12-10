@@ -1,8 +1,10 @@
 package interpreter
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
