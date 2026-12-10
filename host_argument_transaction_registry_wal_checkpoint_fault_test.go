@@ -152,3 +152,61 @@ func TestHostArgumentTransactionRegistryWALCheckpointDirectorySyncFailureKeepsWA
 		t.Fatalf("reopened entries = (%+v, %v), want original record", recovered, err)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALProcessCrashAfterSnapshotPublishBeforeTruncate(t *testing.T) {
+	if path := os.Getenv("GOVBA_WAL_CHECKPOINT_PUBLISH_CRASH_PATH"); path != "" {
+		wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+		if err != nil {
+			os.Exit(2)
+		}
+		record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-process-crash-overlap")
+		if sequence, err := wal.Append(record); err != nil || sequence != 1 {
+			os.Exit(3)
+		}
+		wal.publishSnapshot = func(snapshotPath string, data []byte) error {
+			if err := writeAtomicWALSnapshot(snapshotPath, data); err != nil {
+				os.Exit(4)
+			}
+			// The snapshot has been renamed and its directory synced. Exit
+			// before Checkpoint can truncate the still-complete WAL.
+			os.Exit(74)
+			return nil
+		}
+		_, _ = wal.Checkpoint()
+		os.Exit(5)
+	}
+
+	path := filepath.Join(t.TempDir(), "checkpoint-crash.wal")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHostArgumentTransactionRegistryWALProcessCrashAfterSnapshotPublishBeforeTruncate$")
+	cmd.Env = append(os.Environ(), "GOVBA_WAL_CHECKPOINT_PUBLISH_CRASH_PATH="+path)
+	runErr := cmd.Run()
+	exitErr, ok := runErr.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 74 {
+		t.Fatalf("checkpoint crash helper error = %v, want exit 74", runErr)
+	}
+
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); !errors.Is(err, ErrHostArgumentTransactionWALWriterOwned) {
+		t.Fatalf("open with crashed checkpoint writer lease = %v, want writer-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(
+		path,
+		"test harness observed child exit after snapshot publication and before WAL truncation",
+	); err != nil {
+		t.Fatalf("remove verified stale writer lease: %v", err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen snapshot/WAL overlap after process crash: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 ||
+		entries[0].Record.Resolution.OperationID != "checkpoint-process-crash-overlap" {
+		t.Fatalf("recovered entries = %+v, want exactly one copy of sequence 1", entries)
+	}
+}
