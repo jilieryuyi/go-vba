@@ -1,8 +1,8 @@
 package interpreter
 
 import (
-	"testing"
 	"errors"
+	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -36,13 +36,14 @@ func TestMixedByValAndByRefNestedUDTTypedObjectArrayOwnership(t *testing.T) {
 			&ast.UserTypeDeclaration{Name: recordType.Name, Fields: []*ast.VariableDeclarator{
 				{Name: "Items", Type: &ast.TypeReference{Name: className, IsObject: true}, IsArray: true},
 			}},
-			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: recordType}}},
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "source", Type: recordType}, {Name: "observedDisposed", Type: &ast.TypeReference{Name: "Boolean"}}}},
 			procedure("ReplaceMixedNestedObjectArray", ast.SubProcedure, []*ast.Parameter{
 				{Name: "snapshot", Type: recordType, Passing: ast.ByVal},
 				{Name: "writable", Type: recordType, Passing: ast.ByRef},
 			}, nil,
-				"Set snapshot.Items(0) = Nothing\n"+
-					"Set writable.Items(0) = New "+className),
+				"Set writable.Items(0) = New "+className+"\n"+
+					"observedDisposed = OriginalDisposed()\n"+
+					"Set snapshot.Items(0) = Nothing"),
 		},
 	}
 	if err := ctx.RegisterModule(module); err != nil {
