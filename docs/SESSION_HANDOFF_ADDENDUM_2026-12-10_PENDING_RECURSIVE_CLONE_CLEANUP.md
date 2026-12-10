@@ -28,6 +28,7 @@ The fixtures assert Retain/Release deltas and source-value ownership after the a
 - `d20c0b9` — generalize retryable clone cleanup to scalar and array Read/Stage paths.
 - `209ab20` — add ReadArray partial recursive clone rollback regression.
 - `d1076af` — contain cleanup retry panics without losing pending handles.
+- `3f3e2e6` — verify pending clone cleanup survives a failed Close retry and is released on a later Close.
 - `1338bbc` — update implementation plan/status.
 
 ## Validation
@@ -37,7 +38,7 @@ Latest relevant Actions run: `48478167224`. Both Go 1.23 and Windows native Auto
 ## Next work
 
 1. Obtain actionable runner output and run the focused StageArray/ReadArray regressions.
-2. Add a retry-fails-again and retry-panic regression to verify clone cleanup handles remain registered across multiple adapter Close calls.
+2. Add a dedicated retry-panic regression to verify panic conversion and pending-handle retention across adapter Close calls.
 3. Cover metadata-default clone failure after the array snapshot clone succeeded, including simultaneous pending cleanup in both trees.
 4. Audit other adapter call sites for lost `PendingObjectReferenceCleanup` handles.
 5. Run full Go 1.23 tests, race, vet, gofmt, and Windows Automation.
