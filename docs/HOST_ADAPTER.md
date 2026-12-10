@@ -499,3 +499,15 @@ at-most-once application: two workers can both observe not-found. The atomic
 Host method is the required boundary for that guarantee. Its implementation
 must use the Host's real transaction/uniqueness primitive, not a process-local
 mutex when multiple Host processes can write the same domain.
+
+
+The idempotency uniqueness key must be stable across retries and should be
+scoped by `DomainIdentity + OperationID`. Do not include the fingerprint or
+payload digest in the uniqueness key: doing so would permit a conflicting
+payload to create a second receipt for the same operation. When the key
+already exists, compare the stored receipt's domain, OperationID, fingerprint,
+and payload digest with the incoming request. Return the existing receipt only
+when every field matches; otherwise return a conflict (the GoVBA recovery
+wrapper rejects a mismatched receipt with
+`ErrHostArgumentTransactionFingerprintMismatch`). A conflict must never
+overwrite the original receipt or apply any additional business effects.
