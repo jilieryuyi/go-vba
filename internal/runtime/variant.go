@@ -1304,10 +1304,13 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	// A Host Release callback may panic. Restore the complete detached batch
 	// before propagating the panic: successfully released leaves are safe to
 	// encounter again because each owned leaf remembers its closed state.
-	// Without this recovery boundary the handle would remain permanently
-	// marked retrying and the detached references would be lost.
+	// Use an explicit completion flag rather than recovered != nil: with
+	// GODEBUG=panicnil=1, recover returns nil for panic(nil), but the detached
+	// batch still has to be restored and the retry state reset.
+	completed := false
 	defer func() {
-		if recovered := recover(); recovered != nil {
+		if !completed {
+			recovered := recover()
 			p.mu.Lock()
 			p.values = append(original, p.values...)
 			p.inFlight = 0
@@ -1334,6 +1337,7 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	p.inFlight = 0
 	p.retrying = false
 	p.mu.Unlock()
+	completed = true
 	return result
 }
 
