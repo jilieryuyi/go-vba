@@ -883,6 +883,9 @@ const (
 	hostCleanupOwnerClone = "host-argument-transaction.clone-rollback"
 	hostCleanupOwnerStage = "host-argument-transaction.stage-snapshot"
 	hostCleanupOwnerDependentStage = "host-argument-transaction.dependent-stage-snapshot"
+	hostCleanupOwnerCloneInFlight = "host-argument-transaction.clone-rollback.in-flight"
+	hostCleanupOwnerStageInFlight = "host-argument-transaction.stage-snapshot.in-flight"
+	hostCleanupOwnerDependentStageInFlight = "host-argument-transaction.dependent-stage-snapshot.in-flight"
 )
 
 func (t *publicHostArgumentTransactionAdapter) registerCleanupTokenLocked(owner string) *interpreter.CleanupDependencyToken {
@@ -895,6 +898,13 @@ func (t *publicHostArgumentTransactionAdapter) registerCleanupTokenLocked(owner 
 		return nil
 	}
 	return token
+}
+
+func transferHostCleanupToken(token *interpreter.CleanupDependencyToken, from, to string) error {
+	if token == nil {
+		return nil
+	}
+	return token.TransferFrom(from, to)
 }
 
 func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value runtime.Variant) {
@@ -973,16 +983,26 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 		handle := pending[i]
 		var token *interpreter.CleanupDependencyToken
 		if i < len(tokens) { token = tokens[i] }
+		if err := transferHostCleanupToken(token, hostCleanupOwnerClone, hostCleanupOwnerCloneInFlight); err != nil {
+			remaining = append(remaining, handle)
+			remainingTokens = append(remainingTokens, token)
+			result = errors.Join(result, fmt.Errorf("transfer Host Clone Rollback cleanup ownership: %w", err))
+			continue
+		}
 		if err := retryPendingCloneCleanupHandle(handle); err != nil {
-			if token != nil { token.RecordFailure(err) }
+			if token != nil {
+				token.RecordFailure(err)
+				if transferErr := transferHostCleanupToken(token, hostCleanupOwnerCloneInFlight, hostCleanupOwnerClone); transferErr != nil {
+					err = errors.Join(err, fmt.Errorf("return Host Clone Rollback cleanup ownership: %w", transferErr))
+				}
+			}
 			remaining = append(remaining, handle)
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry Host transaction clone rollback cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			invariantErr := fmt.Errorf("%w: completed Clone Rollback token could not be discharged", interpreter.ErrCleanupDependencyInvariant)
-			result = errors.Join(result, invariantErr)
-			remaining = append(remaining, handle)
-			remainingTokens = append(remainingTokens, token)
+			t.mu.Lock()
+			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("%w: completed Clone Rollback token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
+			t.mu.Unlock()
 		}
 	}
 	reversePendingCloneCleanup(remaining, remainingTokens)
@@ -1011,15 +1031,26 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 		value := pending[i]
 		var token *interpreter.CleanupDependencyToken
 		if i < len(tokens) { token = tokens[i] }
+		if err := transferHostCleanupToken(token, hostCleanupOwnerStage, hostCleanupOwnerStageInFlight); err != nil {
+			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
+			result = errors.Join(result, fmt.Errorf("transfer Host Stage snapshot cleanup ownership: %w", err))
+			continue
+		}
 		if err := closeHostStageSnapshot(value); err != nil {
-			if token != nil { token.RecordFailure(err) }
+			if token != nil {
+				token.RecordFailure(err)
+				if transferErr := transferHostCleanupToken(token, hostCleanupOwnerStageInFlight, hostCleanupOwnerStage); transferErr != nil {
+					err = errors.Join(err, fmt.Errorf("return Host Stage snapshot cleanup ownership: %w", transferErr))
+				}
+			}
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry Host array stage snapshot cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			result = errors.Join(result, fmt.Errorf("%w: Stage snapshot token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
-			remaining = append(remaining, value)
-			remainingTokens = append(remainingTokens, token)
+			t.mu.Lock()
+			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("%w: Stage snapshot token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
+			t.mu.Unlock()
 		}
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
@@ -1054,15 +1085,26 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup
 			remainingTokens = append(remainingTokens, token)
 			continue
 		}
+		if err := transferHostCleanupToken(token, hostCleanupOwnerDependentStage, hostCleanupOwnerDependentStageInFlight); err != nil {
+			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
+			result = errors.Join(result, fmt.Errorf("transfer dependent Host Stage cleanup ownership: %w", err))
+			continue
+		}
 		if err := closeHostStageSnapshot(value); err != nil {
-			if token != nil { token.RecordFailure(err) }
+			if token != nil {
+				token.RecordFailure(err)
+				if transferErr := transferHostCleanupToken(token, hostCleanupOwnerDependentStageInFlight, hostCleanupOwnerDependentStage); transferErr != nil {
+					err = errors.Join(err, fmt.Errorf("return dependent Host Stage cleanup ownership: %w", transferErr))
+				}
+			}
 			remaining = append(remaining, value)
 			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry dependent Host array stage snapshot cleanup: %w", err))
 		} else if token != nil && !token.Complete() {
-			result = errors.Join(result, fmt.Errorf("%w: dependent Stage snapshot token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
-			remaining = append(remaining, value)
-			remainingTokens = append(remainingTokens, token)
+			t.mu.Lock()
+			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("%w: dependent Stage snapshot token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
+			t.mu.Unlock()
 		}
 	}
 	reversePendingStageCleanup(remaining, remainingTokens)
