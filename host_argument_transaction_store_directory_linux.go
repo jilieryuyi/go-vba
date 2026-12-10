@@ -4,6 +4,7 @@ package govba
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"syscall"
 )
