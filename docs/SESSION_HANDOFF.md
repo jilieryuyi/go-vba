@@ -6211,3 +6211,15 @@ Date: 2026-12-11
 - Still outstanding: atomically couple verified evidence to Registry WAL and implement a constrained Unknown -> Committed transition. Indeterminate remains non-replayable.
 - Detailed record: `docs/DEVLOG_2026-12-11_DURABLE_HOST_COMMIT_EVIDENCE_STORE.md`.
 - Validation pending; no Go test/race/vet/platform pass is claimed.
+
+# Verified Unknown-to-Committed recovery
+
+Date: 2026-12-11
+
+- Registry resolution now persists Host commit evidence binding fields (authority, reference, manifest digest, evidence epoch) in the same durable record as Committed state.
+- Added optional `HostArgumentTransactionCommitEvidenceRegistry` and WAL method `ResolveUnknownHostArgumentTransactionAsCommittedWithEvidence`.
+- The Host verifier runs outside Registry locks; after verification, the WAL adapter rechecks Unknown state and the exact persisted fencing epoch, then appends Committed, irreversible commit marker, result token, and evidence metadata together.
+- Only Host outcome `committed` is accepted. Stale epochs, non-committed outcomes, and verifier errors do not mutate Registry state.
+- Added WAL close/reopen and guard tests.
+- Detailed log: `docs/DEVLOG_2026-12-11_VERIFIED_UNKNOWN_TO_COMMITTED.md`.
+- Validation remains pending. The previous Actions run failed on both jobs almost immediately, with no readable job logs or uploaded diagnostics; cause not established. Do not claim tests passed until a new run completes.
