@@ -400,6 +400,7 @@ Every implementation task should have an ID from the development plan. A change 
 - [Nested constructor rollback ownership](docs/DEVELOPMENT_STATUS.md) | Child cleanup retained after later Host adapter panic
 
 ## Latest development addenda
+- [Context clone rollback panic handoff](docs/DEVLOG_2026-12-10_CONTEXT_CLONE_BATCH_PANIC.md) | Distinct callback-enqueued rollback handle, panic recovery, FIFO restoration, and token identity
 - [Environment detached clone-batch panic regression](docs/DEVLOG_2026-12-10_ENVIRONMENT_DETACHED_CLONE_PANIC.md) | Reentrant same-handle deduplication, distinct-handle transfer, panic recovery, and FIFO retry restoration
 - [Environment clone cleanup panic handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-10_ENVIRONMENT_CLONE_PANIC.md) | Current implementation, validation evidence, and next lifecycle audit
 - [Class field access invocation leases](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-09_CLASS_FIELD_ACCESS_LEASES.md) | Direct scalar and indexed array field operations now participate in disposal admission
