@@ -347,6 +347,10 @@ func TestHostArgumentTransactionRegistryWALProcessCrashDuringSnapshotTempWrite(t
 	if err != nil {
 		t.Fatalf("reopen after partial snapshot temp crash: %v", err)
 	}
+	tempsAfterRecovery, globErr := filepath.Glob(filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".snapshot-*.tmp"))
+	if globErr != nil || len(tempsAfterRecovery) != 0 {
+		t.Fatalf("stale snapshot temps after reopen = %v, err=%v; want none", tempsAfterRecovery, globErr)
+	}
 	defer reopened.Close()
 	entries, err := reopened.Entries()
 	if err != nil || len(entries) != 1 || entries[0].Sequence != 1 ||
