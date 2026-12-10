@@ -199,3 +199,47 @@ func TestAuditWALRegistryCommitDecisionWithIncompleteReceiptsAfterReopen(t *test
 		t.Fatalf("audit changed WAL resolution: %+v", after)
 	}
 }
+
+
+func TestAuditFlagsConflictReceiptAfterCommitDecision(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "commit-decided-conflict-receipt")
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutation := newBatchMutation(1, "before", "after")
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{mutation})
+	if err != nil { t.Fatal(err) }
+	if err := manifestStore.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
+
+	observed := *mutation.ExpectedBefore
+	applying := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint, Sequence: 1,
+		State: HostArgumentTransactionMutationReceiptApplying, ObservedState: &observed,
+	}
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, applying); err != nil { t.Fatal(err) }
+	conflict := applying
+	conflict.State = HostArgumentTransactionMutationReceiptConflictState
+	if err := AdvanceHostArgumentTransactionMutationReceipt(ctx, receiptStore, request, conflict); err != nil { t.Fatal(err) }
+
+	audit, err := AuditHostArgumentTransactionMutationBatch(ctx, registry, manifestStore, receiptStore, request)
+	if !errors.Is(err, ErrHostArgumentTransactionMutationBatchInconsistent) {
+		t.Fatalf("audit error=%v; want irreversible-decision conflict inconsistency", err)
+	}
+	if audit.Status != HostArgumentTransactionMutationBatchAuditInconsistent ||
+		audit.Resolution.State != HostArgumentTransactionResolutionCommitDecided ||
+		audit.Progress.Conflicts != 1 || len(audit.Findings) < 2 {
+		t.Fatalf("audit=%+v", audit)
+	}
+}
