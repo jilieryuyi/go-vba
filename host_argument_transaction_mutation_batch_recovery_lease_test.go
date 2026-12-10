@@ -483,3 +483,31 @@ func TestFileMutationBatchRecoveryRejectsZeroPersistedFencingEpoch(t *testing.T)
 		}
 	}
 }
+
+
+func TestFileMutationBatchRecoveryFencingEpochExhaustionFailsClosed(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "epoch-counter-exhausted")
+	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
+	maxUint64 := []byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}
+	if err := os.WriteFile(path, maxUint64, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Acquire(context.Background(), request); err == nil {
+		t.Fatal("Acquire wrapped an exhausted fencing epoch counter")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != string(maxUint64) {
+		t.Fatalf("exhausted fencing counter changed: %v", data)
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("epoch exhaustion left a lease marker: %v", err)
+	}
+}
