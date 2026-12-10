@@ -5535,3 +5535,5 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Commits: `53afbad` (initial regression), `f6ae253` (gofmt-clean rewrite), plus `DEVLOG_2026-12-10_MULTI_CONTEXT_CLASS_OWNERSHIP.md`.
 - No workflow run was returned for the test commit at inspection time. Existing CI failure diagnostics remain incomplete; no test pass is claimed.
 - Next: add a deterministic retain-vs-owner-Close race test at the Context boundary, then inspect Host Ledger transaction recovery and cross-process idempotency.
+
+- Added `TestForeignClassRetainRacingDeclaringContextCloseHasLinearizedOutcome` (32 synchronized iterations): only admitted-retain/Close-blocked or Close-wins/retain-rejected outcomes are accepted. Commit: `15e7b8f`.
