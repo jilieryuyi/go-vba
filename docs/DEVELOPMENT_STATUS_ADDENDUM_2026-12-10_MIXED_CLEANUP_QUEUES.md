@@ -100,3 +100,9 @@ Regression tests now verify both StageArray and ReadArray paths:
 - Successful retries leave a valid registry with zero pending tokens.
 
 Implementation commits for this integration: `1bdf0ed`, `83ba4be`, `88b2464`, `c6fa3ef`, `590a90f`, `595d18c`, `70701c5`.
+
+CI diagnostics for the registry integration:
+- Code/test commit `70701c5` triggered workflow run `48503704388`.
+- Both Go 1.23 and Windows native Automation jobs report failure, but both expose `steps: null` and `logs_url: null`.
+- Direct job-log retrieval returns GitHub storage `BlobNotFound`. A retry of the preceding run also produced the same no-step/no-log failure.
+- No local Go test execution was available in this session. The new integration and regression assertions therefore remain unverified by an executable test result; no passing status is claimed.
