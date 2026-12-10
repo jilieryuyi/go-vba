@@ -282,13 +282,10 @@ func (lease *ownerRegistryCallbackLease) Close() error {
 func TestOwnerTokenRetryRetainsCleanupRegisteredReentrantlyDuringBatch(t *testing.T) {
 	var secondPending *PendingObjectReferenceCleanup
 	secondLease := &ownerRegistryCallbackLease{}
-	_, secondErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryRetrySource{
-		lease: &ownerRegistryRetryLease{entered: make(chan struct{}), resume: make(chan struct{})},
-	}))
 	// Build the second pending handle with an independent callback lease so
 	// its first failed rollback is retained before the owner starts closing.
 	secondSource := &ownerRegistryCallbackSource{lease: secondLease}
-	_, secondErr = CloneOwnedObjectReferences(ObjectValue(secondSource))
+	_, secondErr := CloneOwnedObjectReferences(ObjectValue(secondSource))
 	if !errors.As(secondErr, &secondPending) || secondPending == nil {
 		t.Fatalf("second clone error = %v, want pending cleanup", secondErr)
 	}
