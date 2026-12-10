@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
 type hostileTransactionLifecycleError struct {
