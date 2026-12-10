@@ -376,8 +376,19 @@ func isWindowsTransactionStoreTempName(name string) bool {
 // opened, before it is handed to callers. It reclaims both transaction-publish
 // and durable staging-store temp files left by a prior process.
 func recoverHostArgumentTransactionStagingTemps(root string, expected os.FileInfo) error {
-	_, err := cleanupHostArgumentTransactionStoreOrphanTemps(root, expected)
-	return err
+	hostArgumentTransactionStagingRecoveryGate.Lock()
+	defer hostArgumentTransactionStagingRecoveryGate.Unlock()
+
+	// The marker lease serializes recovery against writers in other processes.
+	// A pre-existing marker is not assumed stale: without external proof that
+	// its owner is gone, opening fails closed instead of deleting live temps.
+	lease, err := acquireHostArgumentTransactionStagingWriterLease(root)
+	if err != nil {
+		return fmt.Errorf("govba: acquire staging recovery lease: %w", err)
+	}
+	_, cleanupErr := cleanupHostArgumentTransactionStoreOrphanTemps(root, expected)
+	releaseErr := lease.release()
+	return errors.Join(cleanupErr, releaseErr)
 }
 
 // cleanupHostArgumentTransactionStoreOrphanTemps removes only protocol-owned
