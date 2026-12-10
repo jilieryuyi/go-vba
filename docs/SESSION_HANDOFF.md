@@ -1,3 +1,12 @@
+## 2026-12-10 — Public object-bearing Variant Commit outcome coverage
+
+- Extended the external public Session integration fixture with deterministic Commit failure injection. Definitive errors leave the backing store unchanged; unknown-outcome errors can simulate publication having occurred before the adapter loses confirmation.
+- Added `TestExternalSessionObjectVariantDefinitiveCommitFailureDoesNotPublish`: the VBA-mutated object-bearing Variant is staged, Commit fails definitively, persisted data remains unchanged, and the adapter does not attempt Rollback after the Commit attempt.
+- Added `TestExternalSessionObjectVariantUnknownCommitPreservesPublishedObjectGraph`: Commit returns `ErrHostArgumentCommitOutcomeUnknown` after simulated publication. The test checks the sentinel and underlying cause, no automatic Rollback, the possibly-published updated scalar, and preserved nested object identity.
+- Commit: `c1cc97f`.
+- Validation: pending CI. The prior Actions jobs have been failing without step logs; no test pass is claimed.
+- Next: cover Rollback and Close failures after object-bearing Variant Stage errors, including retained cleanup obligations and safe retry semantics; then obtain actionable Go 1.23 execution.
+
 ## 2026-12-10 — Public Session object-bearing Variant ByRef and Stage rollback
 
 - Added an external-package integration test, `TestExternalSessionByRefWritesBackNestedObjectBearingVariant`, which calls the public Session Host ByRef API with a Variant UDT containing a nested Host object. It verifies VBA changes the scalar UDT field, Host Write occurs once, and the nested object identity survives write-back.
