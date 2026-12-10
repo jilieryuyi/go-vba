@@ -84,26 +84,36 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 		return nil, fmt.Errorf("govba: create staging writer marker: %w", err)
 	}
 	if err := writeAll(file, data); err != nil {
-		_ = file.Close()
-		_ = os.Remove(path)
-		return nil, fmt.Errorf("govba: write staging writer marker: %w", err)
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, file, fmt.Errorf("govba: write staging writer marker: %w", err))
 	}
 	if err := file.Sync(); err != nil {
-		_ = file.Close()
-		_ = os.Remove(path)
-		return nil, fmt.Errorf("govba: sync staging writer marker: %w", err)
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, file, fmt.Errorf("govba: sync staging writer marker: %w", err))
 	}
 	if err := file.Close(); err != nil {
-		_ = os.Remove(path)
-		return nil, fmt.Errorf("govba: close staging writer marker: %w", err)
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, nil, fmt.Errorf("govba: close staging writer marker: %w", err))
 	}
 	if err := syncWALSnapshotDirectory(root); err != nil {
-		_ = os.Remove(path)
-		return nil, fmt.Errorf("govba: persist staging writer marker: %w", err)
+		return nil, abortHostArgumentTransactionStagingWriterMarker(path, root, nil, fmt.Errorf("govba: persist staging writer marker: %w", err))
 	}
 	lease := &hostArgumentTransactionStagingWriterLease{root: root, path: path, data: data}
 	hostArgumentTransactionStagingWriterLeases.byRoot[root] = &hostArgumentTransactionStagingWriterLeaseEntry{lease: lease, refs: 1}
 	return lease, nil
+}
+
+
+func abortHostArgumentTransactionStagingWriterMarker(path, root string, file *os.File, cause error) error {
+	if file != nil {
+		if err := file.Close(); err != nil {
+			cause = errors.Join(cause, fmt.Errorf("govba: close failed staging writer marker: %w", err))
+		}
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		cause = errors.Join(cause, fmt.Errorf("govba: remove failed staging writer marker: %w", err))
+	}
+	if err := syncWALSnapshotDirectory(root); err != nil {
+		cause = errors.Join(cause, fmt.Errorf("govba: persist failed staging writer marker cleanup: %w", err))
+	}
+	return cause
 }
 
 func removeHostArgumentTransactionStagingWriterMarkerLocked(l *hostArgumentTransactionStagingWriterLease) error {
