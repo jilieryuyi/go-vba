@@ -1,3 +1,18 @@
+# Recovery lease durability capabilities
+
+Date: 2026-12-11
+
+- Added `HostArgumentTransactionMutationBatchRecoveryLeaseDurability` and `FileHostArgumentTransactionMutationBatchRecoveryLeaseStore.DurabilityCapabilities()`.
+- Reports atomic no-replace publication, file-content sync (lease marker and epoch data), and directory-entry sync independently.
+- Nil/unopened stores report zero capabilities; directory-entry support follows the existing platform-aware lease directory-sync helper.
+- Receipt Journal and Recovery Lease now expose matching durability dimensions.
+- Commits: API `ccb5345c18394c2bf237886c753ada587936c712`; tests `abaecdeff2cd88036d811d82a405febde08cc176`.
+- Devlog: `docs/DEVLOG_2026-12-11_RECOVERY_LEASE_DURABILITY_CAPABILITIES.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_RECOVERY_LEASE_DURABILITY_CAPABILITIES.md`.
+- Dedicated handoff: `docs/SESSION_HANDOFF_2026-12-11_RECOVERY_LEASE_DURABILITY_CAPABILITIES.md`.
+- Validation remains pending. Capability flags describe implementation behavior, not end-to-end filesystem or hardware guarantees.
+- Next: provide a shared adapter-facing diagnostic snapshot for receipt and lease stores, then continue Windows directory durability investigation.
+
 # Structured receipt durability capabilities
 
 Date: 2026-12-11
