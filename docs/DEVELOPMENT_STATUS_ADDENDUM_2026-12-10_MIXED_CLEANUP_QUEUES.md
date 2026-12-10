@@ -106,3 +106,19 @@ CI diagnostics for the registry integration:
 - Both Go 1.23 and Windows native Automation jobs report failure, but both expose `steps: null` and `logs_url: null`.
 - Direct job-log retrieval returns GitHub storage `BlobNotFound`. A retry of the preceding run also produced the same no-step/no-log failure.
 - No local Go test execution was available in this session. The new integration and regression assertions therefore remain unverified by an executable test result; no passing status is claimed.
+
+## Queue/token ledger reconciliation
+
+A further Host Close invariant now reconciles the retry payload queues with the dependency registry:
+
+- Every queued cleanup payload must have exactly one non-nil token.
+- Each token must still be owned by the queue that stores its payload.
+- Registry owner counts must exactly match queue lengths.
+- No in-flight token may remain when Host Close is considered.
+- Unknown registry owners and payload queues without a registry are rejected.
+
+The validation is performed after retry callbacks have completed and immediately before the underlying Host transaction Close callback. It prevents a bookkeeping defect (for example, a lost token slice entry) from silently allowing an untracked native lease to cross the Close boundary.
+
+Regression coverage: `TestHostCleanupLedgerRejectsMissingQueueTokenAndRecovers`. It deliberately detaches a Stage token, verifies that the ledger detects the mismatch, restores the exact token, then exercises a one-shot Release panic and successful subsequent Close retry.
+
+Implementation commits: `b4cee86`, `5802f1e`, `5453b31`, `6d75f42`.
