@@ -862,17 +862,11 @@ func TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback(t *testing.T) 
 	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 
-	deferredLease := &countingHostCleanupLease{}
-	deferredErr := makePendingCloneCleanupForTest(t, &panicOnceObjectReferenceOwner{
-		lease: &panicOnceObjectReferenceLease{onClose: func() error {
-			return nil
-		}},
-	})
-	// Use a distinct, observable lease for the callback-registered obligation.
-	deferredErr = makePendingCloneCleanupForTest(t, &orderedRetryOwner{
+	// Prepare an independent retryable obligation that the Release callback
+	// will register after Close has detached its current clone-cleanup batch.
+	deferredErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{
 		lease: &orderedRetryLease{id: "callback-registered", calls: new([]string)},
 	})
-	_ = deferredLease
 
 	callbackLease := &reentrantHostCleanupLease{}
 	callbackLease.onClose = func() error {
