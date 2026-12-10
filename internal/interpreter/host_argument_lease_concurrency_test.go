@@ -12,6 +12,8 @@ type blockingHostArgumentLeaseReference struct {
 	entered chan struct{}
 	resume  chan struct{}
 	attempts atomic.Int32
+	reenter func() error
+	reentrantResult chan error
 }
 
 func (*blockingHostArgumentLeaseReference) Read() (runtime.Variant, error) {
@@ -25,6 +27,9 @@ func (r *blockingHostArgumentLeaseReference) AcquireArgumentLease() (func() erro
 	return func() error {
 		r.attempts.Add(1)
 		close(r.entered)
+		if r.reenter != nil {
+			r.reentrantResult <- r.reenter()
+		}
 		<-r.resume
 		return nil
 	}, nil
@@ -34,6 +39,7 @@ func TestHostArgumentLeaseReleaseRejectsConcurrentAndReentrantAttempt(t *testing
 	reference := &blockingHostArgumentLeaseReference{
 		entered: make(chan struct{}),
 		resume:  make(chan struct{}),
+		reentrantResult: make(chan error, 1),
 	}
 	release, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{{
 		key: "identity:blocking-release", reference: reference,
@@ -51,8 +57,17 @@ func TestHostArgumentLeaseReleaseRejectsConcurrentAndReentrantAttempt(t *testing
 		t.Fatal("first release callback did not start")
 	}
 
+	reference.reenter = release
 	if err := release(); err == nil {
 		t.Fatal("concurrent release unexpectedly succeeded while first release was in progress")
+	}
+	select {
+	case err := <-reference.reentrantResult:
+		if err == nil {
+			t.Fatal("reentrant release unexpectedly succeeded while first release was in progress")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("reentrant release did not return")
 	}
 	if got := reference.attempts.Load(); got != 1 {
 		t.Fatalf("release callback attempts during overlap = %d, want 1", got)
