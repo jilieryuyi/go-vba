@@ -920,26 +920,18 @@ func TestEnvironmentCloneCleanupRetentionDuringDetachedRetryPreservesBothBatches
 	if err := <-closeResult; !errors.Is(err, ErrEnvironmentCleanupPending) {
 		t.Fatalf("first Close = %v, want pending callback-era cleanup", err)
 	}
+	var firstPending, secondPending *runtime.PendingObjectReferenceCleanup
+	_ = errors.As(firstErr, &firstPending)
+	_ = errors.As(secondErr, &secondPending)
 	env.pendingCloneCleanupMu.Lock()
 	queueCount := len(env.pendingCloneCleanup)
 	firstStillTracked := false
 	secondStillTracked := false
 	for _, cleanup := range env.pendingCloneCleanup {
-		if cleanup == nil {
-			continue
-		}
-		if cleanup == func() *runtime.PendingObjectReferenceCleanup {
-			var pending *runtime.PendingObjectReferenceCleanup
-			_ = errors.As(firstErr, &pending)
-			return pending
-		}() {
+		if cleanup == firstPending {
 			firstStillTracked = true
 		}
-		if cleanup == func() *runtime.PendingObjectReferenceCleanup {
-			var pending *runtime.PendingObjectReferenceCleanup
-			_ = errors.As(secondErr, &pending)
-			return pending
-		}() {
+		if cleanup == secondPending {
 			secondStillTracked = true
 		}
 	}
