@@ -7073,3 +7073,6 @@ Date: 2026-12-11
 - Added `TestValidateCleanupRejectsRetainedCloneHandleMissingFromQueue`, using a real Runtime `PendingObjectReferenceCleanup` created by partial clone rollback failure.
 - Commits: `f04b2a8507375e912cf777b874c34ddf4368feb7` (diagnostic inventory), `bcc6d0dc3631bb800e81745e491f454cf6698939` (validator), `d619355bc56d4271620cce21e6830e857dd1eb25` (regression test).
 - Validation: GitHub source retrieval confirms the changes are present. A full local `go test` remains unavailable because this container cannot resolve/fetch GitHub; CI outcomes must be inspected separately and no test pass is claimed.
+
+- Added `TestValidateCleanupAcceptsQueuedRetainedCloneHandle` to guard against false positives for the valid queue-plus-retained-marker state. The diagnostic struct was gofmt-aligned after adding the new field.
+- Follow-up commits: `f88e13ea86e9e419590e1985ebe7e63a193fd6ba` (formatting) and `86e43d2f5ac422213ca9830fc89ea66c019c2c03` (valid-state regression test).
