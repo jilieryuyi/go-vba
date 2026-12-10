@@ -124,3 +124,14 @@ Date: 2026-12-11
 - This is a process-crash boundary test, not a simulated power-loss test: process termination does not discard the operating system page cache.
 - Commit: `c7b49e22c2901966ab372838de8a81558842c775`.
 - Validation: no local Go test or race run performed. CI status is checked separately; no pass is claimed.
+
+
+## Subprocess crash during temporary snapshot write
+
+- Added `TestHostArgumentTransactionRegistryWALProcessCrashDuringSnapshotTempWrite`.
+- The child process first durably appends sequence 1, then begins Checkpoint with the real atomic snapshot writer. Its injected write operation writes only half of the temporary snapshot and exits immediately, leaving the temporary file behind and never reaching file sync, close, or rename.
+- The parent verifies the orphaned temporary file exists, confirms the stale writer lease blocks reopening, removes the lease with observed child-exit evidence, and reopens the journal.
+- Recovery must ignore the unpublished temporary artifact and recover the acknowledged record from the intact WAL.
+- The test deliberately records the current behavior that the orphaned temp file remains; automatic stale-temp cleanup is a separate follow-up and must only run under the exclusive writer lease.
+- Commit: `fb59fa6fffe16dc8db30fc311b3846cea9dc19db`.
+- Validation: no local Go test or race run performed. CI status is checked separately; no pass is claimed.
