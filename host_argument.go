@@ -472,6 +472,9 @@ type publicHostArgumentTransactionAdapter struct {
 	// A failed Stage attempt remains reserved: callers must terminate the
 	// transaction rather than retry the same location through another API.
 	stagedShapes map[string]bool // true = array, false = scalar
+	// pendingStageCleanup keeps callback snapshots whose native Release failed.
+	// Close retries these leases without losing successful sibling releases.
+	pendingStageCleanup []runtime.Variant
 }
 
 func (t *publicHostArgumentTransactionAdapter) claimStageShape(identity string, array bool) error {
@@ -566,6 +569,9 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	})
 	closeErr := runtime.CloseOwnedObjectReferences(staged)
 	if closeErr != nil {
+		// Preserve the snapshot itself so Close can retry only the outstanding
+		// leases; successful releases are idempotently marked in the Variant tree.
+		t.retainPendingStageCleanup(staged)
 		closeErr = fmt.Errorf("release Host array stage callback snapshot: %w", closeErr)
 	}
 	return errors.Join(stageErr, closeErr)
@@ -625,9 +631,43 @@ func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) err
 }
 
 func (t *publicHostArgumentTransactionAdapter) Close() error {
-	return callPublicHostTransactionCallback("Close", func() error {
+	cleanupErr := t.retryPendingStageCleanup()
+	closeErr := callPublicHostTransactionCallback("Close", func() error {
 		return t.transaction.Close()
 	})
+	return errors.Join(cleanupErr, closeErr)
+}
+
+func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value runtime.Variant) {
+	t.mu.Lock()
+	t.pendingStageCleanup = append(t.pendingStageCleanup, value)
+	t.mu.Unlock()
+}
+
+func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error {
+	t.mu.Lock()
+	pending := t.pendingStageCleanup
+	t.pendingStageCleanup = nil
+	t.mu.Unlock()
+
+	remaining := make([]runtime.Variant, 0, len(pending))
+	var result error
+	for i := len(pending) - 1; i >= 0; i-- {
+		value := pending[i]
+		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+			remaining = append(remaining, value)
+			result = errors.Join(result, fmt.Errorf("retry Host array stage snapshot cleanup: %w", err))
+		}
+	}
+	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
+		remaining[left], remaining[right] = remaining[right], remaining[left]
+	}
+	if len(remaining) > 0 {
+		t.mu.Lock()
+		t.pendingStageCleanup = append(remaining, t.pendingStageCleanup...)
+		t.mu.Unlock()
+	}
+	return result
 }
 
 type publicHostArgumentLeaseAdapter struct {
