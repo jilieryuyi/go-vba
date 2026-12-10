@@ -8051,6 +8051,7 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add a test-only Host ledger model that commits fencing high-water, idempotency receipt, expected-state comparison, and state mutation under one critical section.
 - [x] Verify same-key replay does not repeat the modeled effect.
 - [x] Reject same-key/different-mutation reuse.
+- [x] Reconcile an already-ExpectedAfter state without a repeated effect; fail closed on a third state.
 - [x] Verify stale fencing epochs cannot overwrite a newer owner's state.
 - [x] Exercise 24 concurrent retries and assert one modeled effect/receipt.
 - [ ] Replace the in-memory model with adapter-specific database/Office integration tests that exercise the real Host transaction boundary and crash durability.
