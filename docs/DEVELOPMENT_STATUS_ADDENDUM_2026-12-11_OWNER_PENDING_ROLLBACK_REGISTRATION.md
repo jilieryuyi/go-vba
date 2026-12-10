@@ -29,3 +29,16 @@ This complements `TestOwnerAcquisitionsDoneWaitsForCloneRollbackAfterAdmissionCl
 ## Validation
 
 Not run locally. The repository's recent GitHub Actions runs are failing without populated job steps or downloadable artifacts. This regression remains unverified until Go test output is available.
+
+
+## Follow-up: panic(nil) during pending cleanup retry
+
+A review found that `PendingObjectReferenceCleanup.Retry` used `recover() != nil` to detect a panic. Under `GODEBUG=panicnil=1`, `panic(nil)` makes `recover()` return nil, which could leave the cleanup handle permanently marked as retrying and its detached batch unavailable.
+
+The retry boundary now uses an explicit completion flag, matching the lifecycle-safe pattern used elsewhere. Added `TestPendingObjectReferenceCleanupRetryRestoresBatchAfterPanicNil`, which verifies that the handle becomes retryable and a subsequent Release succeeds.
+
+Commits:
+- `2ce8e2895efa622cab77bc525587609f8d1b27a5` — restore pending cleanup state after any panic, including panic(nil).
+- `89bbbcf424ccb079af99918c311346bedcfb5e9f` — add panic(nil) retry regression.
+
+Validation remains pending; no local Go test execution is available, and the repository's Actions runs have not produced usable job logs.
