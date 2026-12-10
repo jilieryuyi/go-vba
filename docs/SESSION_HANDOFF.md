@@ -1,3 +1,13 @@
+# Mutation receipt epoch guard coverage
+
+Date: 2026-12-10
+
+- Added `host_argument_transaction_mutation_receipt_epoch_guard_test.go` covering stale high-water rejection, inactive lease rejection, and successful publication at the active epoch. Each rejection asserts the underlying receipt store is not called.
+- Code commit: `d6af5e09954cf3fe1a1aeb76706fe24dd1fc74c5`.
+- Detailed record: `docs/DEVLOG_2026-12-10_MUTATION_RECEIPT_EPOCH_GUARD_TESTS.md`.
+- Validation is pending; do not claim the tests passed until a runner executes them.
+- Next: add crash/reopen coverage around receipt journal publication and reconcile receipt epoch with WAL operation epoch. Host-side fencing must remain atomic with the actual Host mutation.
+
 # Registry cross-process mutation fence
 
 Date: 2026-12-10
