@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -122,6 +123,42 @@ func TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateOpenFailure(t *tes
 	}
 	if err := lease.Release(); err != nil {
 		t.Fatalf("repeated Release after success: %v", err)
+	}
+}
+
+func TestFileMutationBatchRecoveryLeaseConcurrentReleaseIsIdempotent(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-concurrent-release")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const callers = 32
+	start := make(chan struct{})
+	errs := make(chan error, callers)
+	var wg sync.WaitGroup
+	wg.Add(callers)
+	for i := 0; i < callers; i++ {
+		go func() {
+			defer wg.Done()
+			<-start
+			errs <- lease.Release()
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Errorf("concurrent Release: %v", err)
+		}
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("concurrent Release left lease marker: %v", err)
 	}
 }
 
