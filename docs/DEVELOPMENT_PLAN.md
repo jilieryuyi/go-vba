@@ -8251,3 +8251,13 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add a Host lease regression test that injects one Release failure and verifies the With statement reports it, retains exactly one retry obligation, and context teardown successfully retries the same lease.
 - [ ] Run focused With tests and the full interpreter suite; GitHub Actions results are not yet available for this change.
 - [ ] Extend coverage to nested With receivers and resumable error continuations to ensure receiver ownership is not duplicated or prematurely released.
+
+
+## 2026-12-11 — Nested With and Resume continuation ownership
+
+- [x] Add a nested Property Get receiver test proving inner and outer With leases are both released at their respective scope exits.
+- [x] Detect when executeWith returns a resumeContinuationError that captured the active With stack.
+- [x] Transfer the receiver's owned Variant graph to the existing tracked Variant cleanup queue in that case, keeping the borrowed continuation stack valid through Resume replay.
+- [x] Add a Resume Next integration test that faults inside a Property Get-backed With, resumes into the remaining leading-dot statement, and verifies the receiver owner remains tracked until Context.Close.
+- [ ] Run the focused tests and full interpreter suite; CI job logs are currently unavailable, so no passing result is claimed.
+- [ ] Refine the conservative lifetime so the continuation owner can be released immediately when recovery is consumed or abandoned, rather than at context teardown.
