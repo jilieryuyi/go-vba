@@ -511,7 +511,7 @@ func (l *hostStageReferenceLease) Close() error {
 
 func TestHostProcedureStageOwnsNestedObjectReferencesUntilCleanup(t *testing.T) {
 	object := &hostStageReferenceOwner{}
-	first := runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})
+	first := runtime.UserDefinedValue("Holder", map[string]runtime.Variant{"Items": runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})})
 	writer := &variable{name: "writer"}
 	stage := &hostProcedureStage{cells: []*variable{writer}}
 
@@ -523,7 +523,7 @@ func TestHostProcedureStageOwnsNestedObjectReferencesUntilCleanup(t *testing.T) 
 	}
 
 	secondObject := &hostStageReferenceOwner{}
-	second := runtime.Array([]runtime.Variant{runtime.ObjectValue(secondObject)})
+	second := runtime.UserDefinedValue("Holder", map[string]runtime.Variant{"Items": runtime.Array([]runtime.Variant{runtime.ObjectValue(secondObject)})})
 	if err := stage.assignAndPublish(writer, second); err != nil {
 		t.Fatalf("replace staged array: %v", err)
 	}
@@ -551,7 +551,7 @@ func TestHostProcedureStageOwnsNestedObjectReferencesUntilCleanup(t *testing.T) 
 
 func TestHostProcedureStageRetainsFailedObjectReleaseForContextRetry(t *testing.T) {
 	object := &hostStageReferenceOwner{failNextRelease: true}
-	value := runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})
+	value := runtime.UserDefinedValue("Holder", map[string]runtime.Variant{"Items": runtime.Array([]runtime.Variant{runtime.ObjectValue(object)})})
 	context := &EvaluationContext{}
 	stage := &hostProcedureStage{}
 	if err := stage.initializeOwned(context, value); err != nil {
