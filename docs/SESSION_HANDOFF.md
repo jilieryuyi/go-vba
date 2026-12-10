@@ -6006,3 +6006,5 @@ Date: 2026-12-10
 - Commits: `a42d66a`, `76e729e`, `de92382`, `60151d2`.
 - Validation is not yet run; do not claim compilation, tests, race, vet, or Windows Automation passed.
 - Next: implement the store contract in the concrete Office Host integration with durable atomic commit, then exercise crash-after-Host-commit-before-receipt-save and separate-process takeover.
+
+- Updated task checklist after atomic Host adapter work: 2,409 completed / 3,828 total = 62.93%. This measures Markdown checklist items only, not VBA or Office compatibility.
