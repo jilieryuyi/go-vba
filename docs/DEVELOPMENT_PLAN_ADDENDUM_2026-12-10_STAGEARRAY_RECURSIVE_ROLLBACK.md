@@ -108,3 +108,12 @@ The test commit `c869a6194758f9a36c4eec21699c978511399f17` triggered Actions run
 ### CI status — staged array Commit failure regression
 
 Actions run `48482502248` for test commit `52c7fa9f4ebb363c3b48eadde2b6ac6213835fae` completed with failure in both Go 1.23 jobs. The job payload again exposes `steps: null`, so no failing step or test can be identified. Failed jobs were re-run to request fresh diagnostics. This does not establish whether the new test compiles or passes; validation remains pending.
+
+
+## P10-SA-3 — Host-owned nested array references outlive callback leases
+
+- [x] Added `TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases` in `host_argument_stage_array_ownership_test.go`.
+- [x] The simulated Host callback clones both the staged array and `ElementDefault` into Host-owned storage using `CloneOwnedObjectReferences`.
+- [x] The test verifies nested scalar-object and object-array edges preserve identity after adapter Close, and that callback snapshot cleanup does not release Host-owned leases.
+- [x] It checks separate cleanup phases: callback snapshots, Host-owned graph, and source graph, with exact aggregate Retain/Release accounting.
+- [ ] Execute focused and full validation; GitHub Actions has not supplied usable job-step logs for recent commits.
