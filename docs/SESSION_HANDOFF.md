@@ -7046,3 +7046,11 @@ Date: 2026-12-11
 - The clone-retention tests now discharge their synthetic dependency tokens after retrying the Runtime cleanup handles, keeping each fixture internally tidy.
 - Commits: `56e0668a11b672fcd22db2edae1a308d90b3a3b1` (quiescence contract) and `9763813f6afe2701b4f5143d843fcd49a0603bcc` (fixture token completion).
 - No Go test run has completed in this environment. `go version` is available locally, but outbound GitHub DNS is unavailable, so the complete repository cannot be cloned for `go test`, race detection, vet, or full-tree gofmt. The latest GitHub Actions run records still report failure without step logs or artifacts; this does not identify a source failure.
+
+
+## Cross-queue missing-token coverage — 2026-12-11
+
+- Added `TestValidateCleanupReportsMissingTokensAcrossEveryQueue`, constructing one untracked pending entry in each Context cleanup queue: Host lease, Enumerator, transaction, Clone rollback, Variant, persistent LValue, and procedure frame.
+- The regression requires `ValidateCleanup` to identify every queue rather than silently accepting missing dependency tokens in less frequently exercised queues.
+- Commit: `bffedafa9d4eca538c4310fec369ccdb0d6d7c52`.
+- Validation remains pending; CI job logs and artifacts are still unavailable, and the local environment cannot retrieve the full repository from GitHub.
