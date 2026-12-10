@@ -21198,3 +21198,5 @@ Date: 2026-12-10
 - Non-Linux builds retain the existing portable atomic temp/rename implementation and are explicitly not claimed to have the Linux directory-handle race guarantees.
 - Added a Linux regression test that replaces the WAL directory and WAL entry, then verifies checkpoint publication refuses the replacement and leaves a replacement snapshot untouched.
 - The existing injectable `publishSnapshot` seam remains intact for fault-injection tests. CI and local toolchain results must be checked separately; this entry records implementation, not a test pass.
+
+- CI for regression commit `920ac9f24bd1bfe04c346e47530e895ca1894212`: run `48604681739` again completed both Go 1.23 and Windows native Automation jobs as failed, but both exposed no steps and no log URL. The new Linux-only code therefore has not yet received an executable CI verdict; no test pass is claimed.
