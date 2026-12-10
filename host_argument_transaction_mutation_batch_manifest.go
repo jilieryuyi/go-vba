@@ -114,6 +114,13 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) DurabilityCapabi
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) path(request HostArgumentTransactionOperationRequest) (string,error) {
 	if s == nil || s.root == "" { return "", fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction) }
 	if err := request.Validate(); err != nil { return "",err }
+	info, err := os.Stat(s.root)
+	if err != nil {
+		return "", fmt.Errorf("govba: inspect mutation batch manifest directory %q: %w", s.root, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("govba: mutation batch manifest path %q is not a directory", s.root)
+	}
 	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	return filepath.Join(s.root, hex.EncodeToString(key[:])+".manifest"),nil
 }
