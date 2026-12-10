@@ -7204,3 +7204,13 @@ Date: 2026-12-11
 - Commits: `53272c43ae6f39d4bfdf7197e2066e85f71f16c0` (production fix), `5cab8c527d494ec6ef03c7a27dacb48d300c4442` (regression test).
 - Validation: no local Go test/race/vet/gofmt execution is available. Inspect CI job steps/logs before treating the workflow conclusion as a test result.
 - Follow-up: exercise the narrow concurrent window where a secondary Retry completes after Environment's status preflight but before its own Retry call; confirm the runtime handle serializes this race and that duplicate Retry is idempotent.
+
+
+## 2026-12-11 — Environment-first Clone Rollback retry race
+
+- Added `TestExternalCloneRetryCannotStealEnvironmentInFlightRetry` to complement the existing external-owner-first race test.
+- The regression lets Environment.Close pass its status preflight and enter the blocking Host Release callback. A secondary owner then calls Retry on the same handle and must receive `ErrObjectReferenceReleaseInProgress`; it cannot execute another Release or take over the Environment's detached retry batch.
+- After the callback is released, Environment.Close completes, a subsequent Retry is idempotent, and the release count remains exactly two (the initial injected failure plus one successful retry).
+- Test commit: `b9c00e8a8b137521d2640f35be9700a46d0ae4aa`.
+- Together with `TestEnvironmentClosePreservesCloneCleanupRetainedDuringExternalRetry` and the runtime-level concurrent Retry test, both owner orderings now have deterministic regression coverage.
+- Validation: no local Go test/race/vet/gofmt execution is available. CI status must be inspected for actual runner steps and logs; no test pass is claimed.
