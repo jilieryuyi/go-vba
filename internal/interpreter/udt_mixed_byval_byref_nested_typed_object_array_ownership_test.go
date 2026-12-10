@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"testing"
+	"errors"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -13,6 +14,15 @@ import (
 // owning slot is replaced.
 func TestMixedByValAndByRefNestedUDTTypedObjectArrayOwnership(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	var original *classInstance
+	if err := ctx.RegisterBuiltinFunction("OriginalDisposed", func([]runtime.Variant) (runtime.Variant, error) {
+		if original == nil {
+			return runtime.Empty(), errors.New("original object has not been initialized")
+		}
+		return runtime.Boolean(original.isDisposed()), nil
+	}); err != nil {
+		t.Fatalf("register disposal probe: %v", err)
+	}
 	className := "MixedNestedArrayLeaseObject"
 	if err := ctx.RegisterClassModule(&ast.Module{Name: className, Kind: ast.ClassModule}); err != nil {
 		t.Fatalf("register object class: %v", err)
@@ -53,7 +63,7 @@ func TestMixedByValAndByRefNestedUDTTypedObjectArrayOwnership(t *testing.T) {
 	if err != nil {
 		t.Fatalf("extract original object: %v", err)
 	}
-	original, ok := beforeObject.(*classInstance)
+	original, ok = beforeObject.(*classInstance)
 	if !ok {
 		t.Fatalf("original object type = %T, want *classInstance", beforeObject)
 	}
@@ -65,6 +75,20 @@ func TestMixedByValAndByRefNestedUDTTypedObjectArrayOwnership(t *testing.T) {
 		"ReplaceMixedNestedObjectArray source, source",
 	)); err != nil {
 		t.Fatalf("invoke mixed ByVal/ByRef procedure: %v", err)
+	}
+	if original.isDisposed() {
+		t.Fatal("ByVal snapshot failed to retain the original after ByRef replaced the caller slot")
+	}
+	observedCell, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("observedDisposed")
+	if err != nil {
+		t.Fatalf("read in-call disposal observation: %v", err)
+	}
+	observed, err := observedCell.Bool()
+	if err != nil {
+		t.Fatalf("decode in-call disposal observation: %v", err)
+	}
+	if observed {
+		t.Fatal("original object was disposed before the ByVal snapshot released its slot")
 	}
 	if !original.isDisposed() {
 		t.Fatal("original object remains alive after both the ByVal snapshot and ByRef caller slot released it")
