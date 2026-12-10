@@ -20,3 +20,7 @@
 - [ ] Run focused and full tests on a functioning runner.
 - [ ] Extend the same failure path to nested arrays and adapter StageArray cleanup.
 - [ ] Verify teardown integrates pending cleanup with EvaluationContext lifecycle.
+
+## Owner-token shutdown regression
+
+Added `TestOwnerTokenWaitsForPendingRecursiveCloneRollbackCleanup`. The test performs an owner-aware recursive clone, injects a later Retain failure and a rollback Release failure, closes owner admission, and asserts the owner token's Done channel remains open while the pending lease exists. After `PendingObjectReferenceCleanup.Retry` succeeds, Done closes and outstanding ownership reaches zero. This establishes the contract between retryable clone rollback and owner-token teardown; it does not yet prove every EvaluationContext path registers and retries pending cleanup automatically.
