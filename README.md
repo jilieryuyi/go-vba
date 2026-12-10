@@ -355,6 +355,8 @@ Every implementation task should have an ID from the development plan. A change 
 
 ## Recent teardown work
 
+| [Environment clone-cleanup queue synchronization](docs/DEVLOG_2026-12-10_ENVIRONMENT_CLONE_CLEANUP_QUEUE_SYNCHRONIZATION.md) | Synchronize retry-handle registration, detached-batch retry, and cleanup diagnostics under concurrent Environment readers |
+
 | Work item | Scope | Plan |
 |---|---|---|
 | [Context.Close concurrent admission stress](docs/DEVLOG_2026-12-10_CONTEXT_CLOSE_ADMISSION_STRESS.md) | 32-contender single-owner regression and atomic completion publication checks | — |
