@@ -71,6 +71,9 @@ func (tx *contractTransaction) Read(_ context.Context, location HostArgumentTran
 
 func (tx *contractTransaction) Stage(_ context.Context, location HostArgumentTransactionLocation, value Variant) error {
 	if tx.terminal || tx.closed || !tx.allowed[location.Identity] { return errors.New("invalid transaction stage") }
+	if _, exists := tx.stagedArrays[location.Identity]; exists {
+		return errors.New("transaction location already staged as an array")
+	}
 	tx.staged[location.Identity] = value.Clone()
 	return nil
 }
@@ -714,4 +717,42 @@ func TestHostOperationContractConcurrentReservationHasSingleOwner(t *testing.T) 
 	}
 	close(coordinator.allowBegin)
 	if err := <-firstResult; err != nil { t.Fatalf("first reservation: %v", err) }
+}
+
+func TestHostTransactionContractRejectsScalarArrayDoubleStage(t *testing.T) {
+	coordinator := newContractCoordinator()
+	initial, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 1}}, Long(0))
+	if err != nil { t.Fatal(err) }
+	coordinator.arrays["shared"] = initial
+	coordinator.metadata["shared"] = ArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}}
+	coordinator.versions["shared"] = 1
+
+	t.Run("scalar then array", func(t *testing.T) {
+		tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity: "shared"}})
+		if err != nil { t.Fatal(err) }
+		if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity: "shared"}, Long(7)); err != nil { t.Fatal(err) }
+		arrayTx := tx.(HostArgumentArrayTransaction)
+		if err := arrayTx.StageArray(context.Background(), HostArgumentTransactionLocation{Identity: "shared"}, initial, ArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}}); err == nil {
+			t.Fatal("accepted one Host location staged through both scalar and array views")
+		}
+		if err := tx.Rollback(context.Background()); err != nil { t.Fatal(err) }
+		if err := tx.Close(); err != nil { t.Fatal(err) }
+	})
+	t.Run("array then scalar", func(t *testing.T) {
+		tx, err := coordinator.Begin(context.Background(), "book", []HostArgumentTransactionLocation{{Identity: "shared"}})
+		if err != nil { t.Fatal(err) }
+		arrayTx := tx.(HostArgumentArrayTransaction)
+		if err := arrayTx.StageArray(context.Background(), HostArgumentTransactionLocation{Identity: "shared"}, initial, ArrayArgumentMetadata{ElementDefault: Long(0), Bounds: []ArrayBound{{Lower: 0, Upper: 1}}}); err != nil { t.Fatal(err) }
+		if err := tx.Stage(context.Background(), HostArgumentTransactionLocation{Identity: "shared"}, Long(9)); err == nil {
+			t.Fatal("accepted one Host location staged through both array and scalar views")
+		}
+		if err := tx.Rollback(context.Background()); err != nil { t.Fatal(err) }
+		if err := tx.Close(); err != nil { t.Fatal(err) }
+	})
+	coordinator.mu.Lock()
+	defer coordinator.mu.Unlock()
+	if _, exists := coordinator.values["shared"]; exists { t.Fatal("rejected mixed staging published a scalar value") }
+	bounds, err := coordinator.arrays["shared"].ArrayBounds()
+	if err != nil { t.Fatal(err) }
+	if fmt.Sprint(bounds) != fmt.Sprint([]ArrayBound{{Lower: 0, Upper: 1}}) { t.Fatalf("array bounds changed: %v", bounds) }
 }
