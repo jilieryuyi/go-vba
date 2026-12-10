@@ -31,6 +31,18 @@ func (e *ForeignClassOwnerReferencesError) Is(target error) bool {
 	return target == ErrForeignClassOwnerReferences
 }
 
+func bindEnvironmentOwnerContext(context *EvaluationContext, environment *Environment) error {
+	if context == nil || environment == nil {
+		return nil
+	}
+	environment.cleanupTokenMu.Lock()
+	defer environment.cleanupTokenMu.Unlock()
+	if environment.ownerContext != nil && environment.ownerContext != context {
+		return ErrCleanupDependencyOwnerMismatch
+	}
+	environment.ownerContext = context
+	return nil
+}
 func (c *EvaluationContext) addForeignClassOwner(owner *runtime.ObjectReferenceOwnerToken) {
 	if c == nil || owner == nil {
 		return
