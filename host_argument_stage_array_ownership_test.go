@@ -445,6 +445,86 @@ func TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases(t *testing.T) {
 	if owner.releases != 12 { t.Fatalf("final native releases = %d, want 12", owner.releases) }
 }
 
+type commitFailureNestedArrayHostTransaction struct {
+	*bridgeTestTransaction
+	commitErr error
+	storedArray runtime.Variant
+	storedDefault runtime.Variant
+	closeCalls int
+}
+
+func (tx *commitFailureNestedArrayHostTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
+	arrayCopy, err := runtime.CloneOwnedObjectReferences(value.inner)
+	if err != nil { return err }
+	defaultCopy, err := runtime.CloneOwnedObjectReferences(metadata.ElementDefault.inner)
+	if err != nil {
+		_ = runtime.CloseOwnedObjectReferences(arrayCopy)
+		return err
+	}
+	tx.storedArray, tx.storedDefault = arrayCopy, defaultCopy
+	return nil
+}
+
+func (tx *commitFailureNestedArrayHostTransaction) Commit(context.Context) error { return tx.commitErr }
+
+func (tx *commitFailureNestedArrayHostTransaction) Close() error {
+	tx.closeCalls++
+	if tx.storedArray.Kind() != runtime.NothingKind {
+		if err := runtime.CloseOwnedObjectReferences(tx.storedArray); err != nil { return err }
+		tx.storedArray = runtime.Nothing()
+	}
+	if tx.storedDefault.Kind() != runtime.NothingKind {
+		if err := runtime.CloseOwnedObjectReferences(tx.storedDefault); err != nil { return err }
+		tx.storedDefault = runtime.Nothing()
+	}
+	return nil
+}
+
+func TestStageArrayCommitFailureRetriesHostOwnedNestedGraphReleaseBeforeCloseCompletes(t *testing.T) {
+	commitErr := errors.New("injected definitive Host Commit failure")
+	owner := &retryScalarStageNativeOwner{}
+	arrayDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+			"Reference": runtime.Nothing(),
+			"References": func() runtime.Variant {
+				v, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+				if err != nil { t.Fatal(err) }
+				return v
+			}(),
+		}),
+	})
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, arrayDefault)
+	if err != nil { t.Fatal(err) }
+	element := makeNestedOwnedUDT(owner)
+	if err := source.SetArrayAt([]int64{0}, element); err != nil { t.Fatalf("set nested UDT element: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil { t.Fatalf("close temporary element: %v", err) }
+	metadataDefault := makeNestedOwnedUDT(owner)
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: metadataDefault, Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+	tx := &commitFailureNestedArrayHostTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, commitErr: commitErr}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	if err := adapter.StageArray(context.Background(), location, source, metadata); err != nil { t.Fatalf("StageArray: %v", err) }
+	if owner.retains != 12 || owner.releases != 4 { t.Fatalf("after StageArray retain/release = %d/%d, want 12/4", owner.retains, owner.releases) }
+	if err := adapter.Commit(context.Background()); !errors.Is(err, commitErr) { t.Fatalf("Commit error = %v, want injected error", err) }
+	// Inject the failure only after the callback has completed: this fault belongs
+	// to the Host's persistent staged graph, not the adapter's callback snapshot.
+	owner.failuresRemaining = 1
+	firstCloseErr := adapter.Close()
+	if firstCloseErr == nil || !strings.Contains(firstCloseErr.Error(), "injected native lease release failure") {
+		t.Fatalf("first Close error = %v, want retryable Host-owned Release failure", firstCloseErr)
+	}
+	if tx.closeCalls != 1 { t.Fatalf("Host Close attempts after first failure = %d, want 1", tx.closeCalls) }
+	if owner.releases >= 12 { t.Fatalf("all native leases released despite injected failure: releases=%d", owner.releases) }
+	if err := adapter.Close(); err != nil { t.Fatalf("retry adapter/Host Close: %v", err) }
+	if tx.closeCalls != 2 { t.Fatalf("Host Close attempts after retry = %d, want 2", tx.closeCalls) }
+	if owner.releases != 8 { t.Fatalf("releases after Host-owned graph retry = %d, want 8", owner.releases) }
+	if err := adapter.Close(); err != nil { t.Fatalf("idempotent Close after success: %v", err) }
+	if tx.closeCalls != 2 { t.Fatalf("Host Close attempts after idempotent Close = %d, want 2", tx.closeCalls) }
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil { t.Fatalf("close source metadata default: %v", err) }
+	if owner.releases != 12 { t.Fatalf("final native releases = %d, want 12", owner.releases) }
+}
+
 func TestCloneOwnedObjectReferencesPreservesPartialNestedRollbackCleanup(t *testing.T) {
 	owner := &partialCloneFailureOwner{}
 	source := runtime.UserDefinedValueWithIdentity("NestedRecord", "module.NestedRecord", map[string]runtime.Variant{
