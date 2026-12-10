@@ -270,15 +270,19 @@ func TestRollbackAndCloseFailuresAreRetainedByEvaluationContext(t *testing.T) {
 
 type concurrentTransactionClose struct {
 	runtime.HostArgumentTransaction
-	calls   atomic.Int32
-	entered chan struct{}
-	release chan struct{}
+	calls      atomic.Int32
+	entered    chan struct{}
+	release    chan struct{}
+	panicFirst bool
 }
 
 func (tx *concurrentTransactionClose) Close() error {
 	call := tx.calls.Add(1)
 	switch call {
 	case 1:
+		if tx.panicFirst {
+			panic(errors.New("initial Close panicked"))
+		}
 		return errors.New("initial Close failed")
 	case 2:
 		close(tx.entered)
@@ -327,6 +331,40 @@ func TestHostArgumentTransactionCloseRetrySerializesConcurrentCallbacks(t *testi
 	}
 	if got := tx.calls.Load(); got != 2 {
 		t.Fatalf("underlying Close calls = %d, want initial attempt plus exactly one retry", got)
+	}
+	if !scope.closeSucceeded || scope.closeErr != nil {
+		t.Fatalf("final Close state: succeeded=%v err=%v", scope.closeSucceeded, scope.closeErr)
+	}
+}
+
+
+func TestHostArgumentTransactionClosePanicCanBeRetriedExactlyOnce(t *testing.T) {
+	tx := &concurrentTransactionClose{
+		panicFirst: true,
+		entered:    make(chan struct{}),
+		release:    make(chan struct{}),
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx:         context.Background(),
+		transaction: tx,
+		state:       hostArgumentTransactionActive,
+	}
+	firstErr := scope.close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "Host transaction Close panicked") {
+		t.Fatalf("initial Close error = %v, want panic converted to cleanup error", firstErr)
+	}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("panic during Close did not retain a retry callback")
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("retry after Close panic: %v", err)
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("completed retry should be idempotent: %v", err)
+	}
+	if got := tx.calls.Load(); got != 2 {
+		t.Fatalf("underlying Close calls = %d, want one panic and one successful retry", got)
 	}
 	if !scope.closeSucceeded || scope.closeErr != nil {
 		t.Fatalf("final Close state: succeeded=%v err=%v", scope.closeSucceeded, scope.closeErr)
