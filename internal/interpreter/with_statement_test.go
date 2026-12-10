@@ -1415,3 +1415,94 @@ func TestWithPropertyGetReceiverRemainsOwnedWhenResumeContinuationIsAbandoned(t 
 		t.Fatalf("object references unbalanced after abandoned continuation cleanup: AddRef=%d Release=%d", state.retains, state.releases)
 	}
 }
+
+
+func TestWithIndexedPropertyReceiverEvaluatesIndexAndGetterExactlyOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	indexCalls, getterCalls := 0, 0
+	if err := ctx.RegisterBuiltinFunction("NextWithIndex", func([]runtime.Variant) (runtime.Variant, error) {
+		indexCalls++
+		return runtime.Long(1), nil
+	}); err != nil {
+		t.Fatalf("register index function: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("RecordWithGetter", func([]runtime.Variant) (runtime.Variant, error) {
+		getterCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register getter counter: %v", err)
+	}
+
+	longType := &ast.TypeReference{Name: "Long"}
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	childModule := &ast.Module{
+		Name: "WithSingleEvaluationChild",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Value", Type: longType}}},
+		},
+	}
+	holderModule := &ast.Module{
+		Name: "WithSingleEvaluationHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body: parseStatementsForContext("RecordWithGetter()\nSet Item = mChild"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{
+					{Name: "index", Type: longType, Passing: ast.ByVal},
+					{Name: "value", Type: objectType, Passing: ast.ByVal},
+				},
+				Body: parseStatementsForContext("Set mChild = value"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{childModule, holderModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+	child, err := ctx.Evaluate(parseExpressionForContext("New WithSingleEvaluationChild"))
+	if err != nil {
+		t.Fatalf("create child: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New WithSingleEvaluationHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("child", child); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Item(1) = child")); err != nil {
+		t.Fatalf("initialize indexed property: %v", err)
+	}
+
+	if err := ctx.Execute(parseStatementsForContext(
+		"With holder.Item(NextWithIndex())\n" +
+			"  .Value = 42\n" +
+			"End With",
+	)); err != nil {
+		t.Fatalf("execute With over indexed Property Get: %v", err)
+	}
+	if indexCalls != 1 || getterCalls != 1 {
+		t.Fatalf("receiver side effects: index=%d getter=%d, want exactly 1/1", indexCalls, getterCalls)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("child.Value"))
+	if err != nil {
+		t.Fatalf("read child value: %v", err)
+	}
+	if got, valueErr := value.Int64(); valueErr != nil || got != 42 {
+		t.Fatalf("child.Value = %v (%v), want 42", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 || ctx.executeDepth != 0 || ctx.callDepth != 0 {
+		t.Fatalf("execution scopes leaked: with=%d cells=%d execute=%d call=%d",
+			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth)
+	}
+}
