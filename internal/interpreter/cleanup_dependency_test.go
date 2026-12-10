@@ -1834,3 +1834,47 @@ func TestCleanupDependencyTransferFromRacesWithCompletionAtomically(t *testing.T
 		}
 	}
 }
+
+
+func TestCleanupDependencySnapshotWithDependenciesIsAtomicDetachedAndOrdered(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	dependentB, err := registry.Register("stage:b")
+	if err != nil { t.Fatalf("register dependent B: %v", err) }
+	prerequisite, err := registry.Register("clone:rollback")
+	if err != nil { t.Fatalf("register prerequisite: %v", err) }
+	dependentA, err := registry.Register("stage:a")
+	if err != nil { t.Fatalf("register dependent A: %v", err) }
+	if err := registry.AddCleanupDependency(dependentB, prerequisite); err != nil {
+		t.Fatalf("add dependency B: %v", err)
+	}
+	if err := registry.AddCleanupDependency(dependentA, prerequisite); err != nil {
+		t.Fatalf("add dependency A: %v", err)
+	}
+
+	tokens, edges, events, err := registry.SnapshotWithDependencies()
+	if err != nil { t.Fatalf("snapshot registry: %v", err) }
+	if len(tokens) != 3 || len(edges) != 2 || len(events) < 5 {
+		t.Fatalf("snapshot sizes tokens=%d edges=%d events=%d, want 3/2/at least 5", len(tokens), len(edges), len(events))
+	}
+	if tokens[0].ID != dependentB.ID() || tokens[1].ID != prerequisite.ID() || tokens[2].ID != dependentA.ID() {
+		t.Fatalf("tokens are not ID ordered: %+v", tokens)
+	}
+	if edges[0].DependentID != dependentB.ID() || edges[0].PrerequisiteID != prerequisite.ID() ||
+		edges[1].DependentID != dependentA.ID() || edges[1].PrerequisiteID != prerequisite.ID() {
+		t.Fatalf("edges are not deterministically ordered: %+v", edges)
+	}
+	if edges[0].DependentOwner != "stage:b" || edges[0].PrerequisiteOwner != "clone:rollback" {
+		t.Fatalf("edge owners were not captured: %+v", edges[0])
+	}
+
+	// Returned diagnostic slices are detached from the registry's state.
+	tokens[0].Owner = "corrupted"
+	edges[0].DependentOwner = "corrupted"
+	events[0].Action = "corrupted"
+	nextTokens, nextEdges, nextEvents, err := registry.SnapshotWithDependencies()
+	if err != nil { t.Fatalf("second snapshot: %v", err) }
+	if nextTokens[0].Owner != "stage:b" || nextEdges[0].DependentOwner != "stage:b" || nextEvents[0].Action == "corrupted" {
+		t.Fatalf("mutating snapshot changed registry state: tokens=%+v edges=%+v events=%+v", nextTokens, nextEdges, nextEvents)
+	}
+	if err := registry.Validate(); err != nil { t.Fatalf("registry invariant: %v", err) }
+}
