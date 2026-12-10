@@ -1,3 +1,10 @@
+## 2026-12-10 — Preserve dependency-link error identity
+
+- Strengthened the stale-prerequisite regression to assert that `Close` preserves `interpreter.ErrCleanupDependencyUnknown` through its wrapped error chain.
+- The test also validates the dependency registry after the rejected edge, distinguishing a rejected link (valid registry, unsafe adapter cleanup state) from registry corruption.
+- Test commit: `3c31876`.
+- Validation: GitHub Actions run `20936` reported both jobs failed, but the Jobs API returned no step details or log URLs. No test success is claimed.
+
 ## 2026-12-10 — Preserve dependent Stage payload on dependency-link failure
 
 - Added `TestHostAdapterRetainsDependentStagePayloadWhenDependencyLinkFails`.
