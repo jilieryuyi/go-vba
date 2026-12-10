@@ -5405,6 +5405,7 @@ func newOwnedObjectArrayTransactionFixture(t *testing.T, readMetadata runtime.Ar
 	if err != nil { t.Fatal(err) }
 	if err := value.SetArrayAt([]int64{0}, runtime.ObjectValue(object)); err != nil { t.Fatal(err) }
 	metadata := runtime.ArrayArgumentMetadata{ElementDefault:runtime.ObjectValue(object), Bounds:bounds}
+	readMetadata.ElementDefault = runtime.ObjectValue(object)
 	base := &atomicHostTransactionCoordinator{
 		arrayValues: map[string]runtime.Variant{"array-owned":value},
 		arrayMetadata: map[string]runtime.ArrayArgumentMetadata{"array-owned":metadata},
@@ -5442,7 +5443,6 @@ func TestHostProcedureTransactionalReadArrayReleasesOwnedElementAndDefaultSnapsh
 }
 
 func TestHostProcedureTransactionalReadArrayReleasesSnapshotsWhenMetadataValidationFails(t *testing.T) {
-	bounds := []runtime.ArrayBound{{Lower:0, Upper:0}}
 	// The Host's preflight declaration is valid, but the atomic ReadArray
 	// snapshot returns different bounds. Both owned outputs must be released
 	// even though the interpreter rejects the snapshot before creating a stage.
@@ -5463,5 +5463,4 @@ func TestHostProcedureTransactionalReadArrayReleasesSnapshotsWhenMetadataValidat
 	if active != 0 || releases != 2 {
 		t.Fatalf("object leases after rejected ReadArray snapshot = (active=%d, releases=%d), want (0, 2)", active, releases)
 	}
-	_ = bounds
 }
