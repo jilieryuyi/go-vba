@@ -110,6 +110,14 @@ type HostArgumentOperationCoordinator interface {
 // shape per transaction: Stage and HostArgumentArrayTransaction.StageArray
 // cannot both target the same location, regardless of call order. GoVBA's
 // public adapter enforces this rule and rejects the second, conflicting shape.
+// The value passed to Stage is a borrowed callback-scoped snapshot. The
+// public adapter gives the callback an independent native-object lease and
+// releases that snapshot after Stage returns, including when Stage returns an
+// error or panics. A transaction that retains staged data after the callback
+// returns must acquire and own its own native object references before
+// returning; it must release those references on Rollback or Close, including
+// through retryable cleanup after a failed release. It must not retain the
+// borrowed Value or assume the callback-scoped lease transfers to it.
 // A Commit error that does not wrap
 // ErrHostArgumentCommitOutcomeUnknown is a definitive failure and must leave
 // storage unchanged. If the adapter cannot determine whether publication
