@@ -7134,3 +7134,13 @@ Date: 2026-12-11
 - Commits: `1cc31956c0806c2b2e73e08d2ecf43146ce61f0a` (initial regression) and `14ac42c71e5fa2a57e3dfd3e9639fb0095d81983` (correct snapshot cardinality expectation for reverse-only corruption).
 - CI for the prior sparse-graph test commit `f539e05935808671ae08164dd38534fd951d5413` reports both jobs failed with `steps: null` and `logs_url: null`; no test execution is evidenced. No local Go test/gofmt/race/vet run is available.
 - Next: continue callback reentrancy and ownership-transfer audit; restore actionable CI before claiming verification.
+
+
+## 2026-12-11 — Reentrant Context.Close callback ownership regression
+
+- Added `TestContextCloseCallbackReentryDoesNotStealRetryOwnership` in `context_close_reentrant_callback_test.go`.
+- A retained transaction cleanup callback calls `Context.Close` recursively, then returns an injected first-attempt failure. The test requires the nested call to return `ErrEvaluationContextCloseReentrant`, the outer call to retain its original token/queue ownership, `ValidateCleanup` to accept the quiescent retry state, and a later Close to retry exactly once and finish teardown.
+- Commit: `1c76c2715cd1a9b71dd716696e9a03d0dbc293af`.
+- This adds direct coverage for the closeActive single-teardown-owner guard and its interaction with retry ownership. It does not change production behavior.
+- Validation: source/test committed; no local Go test, race, vet, or gofmt run is available. CI must be inspected; no pass is claimed.
+- Next: extend the reentrancy matrix to callback-driven admission attempts across host lease, enumerator, transaction and environment cleanup; then audit ownership transfer when a callback completes an obligation through a second owner.
