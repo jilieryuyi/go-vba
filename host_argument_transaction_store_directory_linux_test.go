@@ -55,3 +55,25 @@ func TestTransactionStoreDirectoryListingUsesOpenedDirectory(t *testing.T) {
 	if len(entries) != 2 { t.Fatalf("entries=%d, want 2", len(entries)) }
 	if _, err := listHostArgumentTransactionStoreDirectory(root, nil); err != nil { t.Fatalf("nil identity compatibility path: %v", err) }
 }
+
+func TestTransactionStorePublicationIsDirectoryRelativeAndNoReplace(t *testing.T) {
+	root := t.TempDir()
+	info, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+	if err := publishHostArgumentTransactionStoreFile(root, info, "record", []byte("first")); err != nil { t.Fatal(err) }
+	got, err := readHostArgumentTransactionStoreFile(root, info, "record")
+	if err != nil || string(got) != "first" { t.Fatalf("published record=%q err=%v", got, err) }
+
+	if err := publishHostArgumentTransactionStoreFile(root, info, "record", []byte("second")); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("second publication error=%v, want os.ErrExist", err)
+	}
+	got, err = readHostArgumentTransactionStoreFile(root, info, "record")
+	if err != nil || string(got) != "first" { t.Fatalf("no-replace publication changed record=%q err=%v", got, err) }
+
+	entries, err := listHostArgumentTransactionStoreDirectory(root, info)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 1 || entries[0].Name() != "record" {
+		t.Fatalf("temporary entry leaked after publication: %#v", entries)
+	}
+	if err := syncHostArgumentTransactionStoreDirectory(root, info); err != nil { t.Fatalf("sync pinned directory: %v", err) }
+}
