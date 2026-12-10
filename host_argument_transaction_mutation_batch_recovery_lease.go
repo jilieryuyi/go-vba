@@ -226,6 +226,39 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) gatePath(re
 	return filepath.Join(s.root, s.operationKey(request) + ".recovery-gate")
 }
 
+// cleanupOrphanRecoveryLeaseTemps removes only this operation's abandoned
+// pre-publication files. The operation gate guarantees no live publisher for
+// this key can be using one of these names while cleanup runs.
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) cleanupOrphanRecoveryLeaseTemps(request HostArgumentTransactionOperationRequest) error {
+	entries, err := os.ReadDir(s.root)
+	if err != nil { return fmt.Errorf("govba: list recovery lease directory: %w", err) }
+	prefix := ".recovery-lease-" + s.operationKey(request) + "-"
+	removed := false
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") { continue }
+		path := filepath.Join(s.root, name)
+		info, err := os.Lstat(path)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) { continue }
+			return fmt.Errorf("govba: inspect orphan recovery lease temp %s: %w", name, err)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("govba: refusing to remove non-regular recovery lease temp %s", name)
+		}
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("govba: remove orphan recovery lease temp %s: %w", name, err)
+		}
+		removed = true
+	}
+	if removed {
+		if err := syncWALSnapshotDirectory(s.root); err != nil {
+			return fmt.Errorf("govba: persist orphan recovery lease temp cleanup: %w", err)
+		}
+	}
+	return nil
+}
+
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
 	if s == nil || s.root == "" || ctx == nil {
 		return nil, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction)
@@ -237,6 +270,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err != nil { return nil, err }
 	defer gate.Close()
 
+	if err := s.cleanupOrphanRecoveryLeaseTemps(request); err != nil { return nil, err }
 	path := s.leasePath(request)
 	token := make([]byte, 24)
 	if _, err := rand.Read(token); err != nil {
@@ -258,7 +292,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 
 	// Build and sync a complete record under a private temporary name first.
 	// The final marker becomes visible only through an atomic no-replace link.
-	tmp, err := os.CreateTemp(s.root, ".recovery-lease-*.tmp")
+	tmp, err := os.CreateTemp(s.root, ".recovery-lease-"+s.operationKey(request)+"-*.tmp")
 	if err != nil { return nil, fmt.Errorf("govba: create recovery lease temp file: %w", err) }
 	tmpPath := tmp.Name()
 	tmpOpen := true
