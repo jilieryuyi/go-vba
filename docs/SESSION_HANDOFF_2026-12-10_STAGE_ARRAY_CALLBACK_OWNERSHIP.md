@@ -135,3 +135,12 @@ These commits have not yet been validated by an executing CI runner. Review of t
 
 Additional scalar Stage coverage:
 - `729a1fe5` verifies the callback-scoped native snapshot is released after both a returned callback error and a recovered callback panic; the caller's original lease remains independently owned.
+
+## Scalar Stage cleanup retry parity
+
+Added a retryable native-reference lease fixture and a regression test for the scalar callback snapshot. The test injects two consecutive release failures: the immediate post-callback cleanup fails, the first Adapter Close retries and fails again, and the second Close succeeds. It asserts that the underlying Host transaction is not closed until the pending native lease is successfully released, and that the caller's source lease remains independently owned.
+
+Commit:
+- `cfa7c441` — verify scalar Stage cleanup retries gate Host transaction Close.
+
+The regression test is committed but has not yet run in CI.
