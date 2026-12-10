@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -1652,11 +1651,10 @@ func normalizeFixedLengthString(value runtime.Variant, length int) (runtime.Vari
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	text, err := converted.Text()
+	units, err := converted.TextUTF16()
 	if err != nil {
 		return runtime.Variant{}, err
 	}
-	units := utf16.Encode([]rune(text))
 	if len(units) > length {
 		units = units[:length]
 	} else if len(units) < length {
@@ -1666,7 +1664,7 @@ func normalizeFixedLengthString(value runtime.Variant, length int) (runtime.Vari
 			units[i] = 0x20
 		}
 	}
-	return runtime.String(string(utf16.Decode(units))), nil
+	return runtime.StringFromUTF16(units), nil
 }
 
 // normalizeFixedLengthStringArray rebuilds an array with every stored element
