@@ -40,6 +40,16 @@ type HostArgumentTransactionFencedMutationAdapter interface {
 	ApplyMutationWithFencingEpoch(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, uint64) error
 }
 
+// HostArgumentTransactionLeaseFencedMutationAdapter is the strict lease-backed
+// Host boundary. It receives both the unforgeable lease token and monotonic
+// epoch. The adapter must atomically validate the token as the current owner,
+// reject stale epochs, and compare-and-apply within the same Host transaction.
+// A preflight token check followed by a separate write is not sufficient.
+type HostArgumentTransactionLeaseFencedMutationAdapter interface {
+	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
+	ApplyMutationWithLease(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, string, uint64) error
+}
+
 type hostArgumentTransactionMutationFencingEpochProvider interface {
 	FencingEpoch() uint64
 }
