@@ -245,7 +245,11 @@ func TestAbortStagingWriterMarkerPreservesCauseAndPersistsRemoval(t *testing.T) 
 		t.Fatal(err)
 	}
 	cause := errors.New("injected marker write failure")
-	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, []byte("partial marker"), file, cause)
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, rootInfo, []byte("partial marker"), file, cause)
 	if !errors.Is(gotErr, cause) {
 		t.Fatalf("cleanup error = %v, want original cause preserved", gotErr)
 	}
@@ -274,7 +278,11 @@ func TestAbortStagingWriterMarkerDoesNotRemoveReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	cause := errors.New("injected directory sync failure")
-	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, original, nil, cause)
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, rootInfo, original, nil, cause)
 	if !errors.Is(gotErr, cause) {
 		t.Fatalf("cleanup error = %v, want original cause preserved", gotErr)
 	}
@@ -378,5 +386,46 @@ func TestStagingWriterRootIdentityRejectsPathReplacement(t *testing.T) {
 	}
 	if err := verifyHostArgumentTransactionStagingRootIdentity(root, original); err == nil || !strings.Contains(err.Error(), "root directory changed") {
 		t.Fatalf("identity check = %v, want root directory changed", err)
+	}
+}
+
+
+// Failed acquisition rollback must not touch a replacement root at the same path.
+func TestAbortStagingWriterMarkerRefusesReplacedRoot(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "staging")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	owned := []byte("owned marker")
+	if err := os.WriteFile(marker, owned, 0600); err != nil {
+		t.Fatal(err)
+	}
+	displaced := filepath.Join(parent, "staging-original")
+	if err := os.Rename(root, displaced); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".govba-staging.writer-lock"), owned, 0600); err != nil {
+		t.Fatal(err)
+	}
+	cause := errors.New("injected acquisition failure")
+	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, rootInfo, owned, nil, cause)
+	if !errors.Is(gotErr, cause) || !strings.Contains(gotErr.Error(), "root directory changed") {
+		t.Fatalf("rollback error = %v, want cause and root identity error", gotErr)
+	}
+	got, err := os.ReadFile(filepath.Join(root, ".govba-staging.writer-lock"))
+	if err != nil {
+		t.Fatalf("replacement marker was removed: %v", err)
+	}
+	if string(got) != string(owned) {
+		t.Fatalf("replacement marker = %q, want %q", got, owned)
 	}
 }
