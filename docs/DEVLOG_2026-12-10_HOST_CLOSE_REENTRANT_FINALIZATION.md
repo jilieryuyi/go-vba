@@ -1,0 +1,23 @@
+# Host Close reentrant cleanup finalization
+
+## Problem
+
+The transaction adapter already retried cleanup queues before invoking the underlying Host transaction's `Close`. A final queue check prevented a Release callback from registering new work during those retry passes and then allowing Host teardown to proceed.
+
+That check did not cover the Host `Close` callback itself. A Host implementation may release native resources during Close, and those releases can re-enter adapter-owned cleanup registration. The old implementation would then mark the adapter closed even though a new cleanup obligation had arrived after the pre-Close check. Because subsequent adapter Close calls were idempotent, that obligation could become unreachable.
+
+## Change
+
+- Track `hostCloseComplete` separately from adapter `closed`.
+- After a successful underlying Host Close, inspect both pending cleanup queues while holding the adapter lifecycle mutex.
+- If the Host callback registered cleanup, return a retryable barrier error and leave the adapter not-closed.
+- A later Close drains the new cleanup and does not invoke the already-successful underlying Host Close a second time.
+- Keep the existing behavior when the underlying Host Close itself fails: it remains retryable and may be called again.
+
+## Regression
+
+`TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose` makes the underlying Host Close register a cleanup item. It verifies the first Close reports the barrier, the adapter records Host Close completion without claiming full closure, the second Close drains the item without repeating Host Close, and a third Close is idempotent.
+
+## Validation
+
+The change and regression are committed to the work branch. They have not been executed locally in this session. Do not claim gofmt, focused tests, full tests, race tests, or vet passed until a usable Go runner reports those results. Recent repository Actions runs have frequently failed before exposing job steps or logs; that infrastructure state is not evidence of a source-level test failure.
