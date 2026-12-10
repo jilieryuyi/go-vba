@@ -472,6 +472,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFenc
 	if err != nil { return 0, fmt.Errorf("govba: read current recovery fencing epoch: %w", err) }
 	if len(data) != 8 { return 0, fmt.Errorf("govba: corrupt recovery fencing epoch counter") }
 	epoch := binary.BigEndian.Uint64(data)
+	if epoch == 0 { return 0, fmt.Errorf("govba: corrupt zero recovery fencing epoch counter") }
 	if err := ctx.Err(); err != nil { return 0, err }
 	return epoch, nil
 }
@@ -483,6 +484,7 @@ func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, req
 	if err == nil {
 		if len(data) != 8 { return 0, fmt.Errorf("govba: corrupt recovery fencing epoch file %s", path) }
 		current = binary.BigEndian.Uint64(data)
+		if current == 0 { return 0, fmt.Errorf("govba: corrupt zero recovery fencing epoch file %s", path) }
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return 0, fmt.Errorf("govba: read recovery fencing epoch: %w", err)
 	}
