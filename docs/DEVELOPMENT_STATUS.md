@@ -21371,3 +21371,23 @@ Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and
 - Expanded the exact temp-name predicate to accept both .govba-txn-<32 lowercase hex>.tmp and .govba-stage-<32 lowercase hex>.tmp; unrelated committed .stage files and lookalike names remain outside the cleanup scope.
 - Added Windows startup regression coverage for both temp families and preservation of a committed staging payload. Linux and other non-Windows builds define an explicit no-op platform hook; their recovery policy is unchanged.
 - Validation remains pending. No Windows runtime, Linux test, formatting, or cross-compilation success is claimed.
+
+
+# Staging orphan recovery lease and in-process exclusion
+
+Date: 2026-12-11
+
+## Changes
+
+- Windows staging-store startup recovery now takes the same cross-process writer lease used by Save before enumerating or deleting temporary entries. A pre-existing writer marker is treated as owned/unknown, never presumed stale; opening fails closed and leaves all temp files untouched.
+- Added a process-wide recovery RW gate: Save holds a read lock for its full operation, while startup recovery takes the write lock. This prevents recovery in one store instance from deleting a temp currently being written by another Save in the same process. Cross-process exclusion is provided by the marker lease.
+- Added a Windows regression proving that a pre-existing writer marker prevents startup cleanup and that the candidate temp and marker remain unchanged.
+- Repaired an escaped newline in the Windows import block introduced in the previous integration commit.
+
+## Operational boundary
+
+A crash can leave the writer marker behind. The system intentionally does not infer staleness from PID or age. An operator must establish that no writer can still access the directory and then use `RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease` with an explicit verification record before reopening the store. This favors preserving potentially live data over automatic cleanup.
+
+## Validation
+
+GitHub Actions run `48631413211` failed for both Go and Windows jobs before exposing any steps or logs (`steps: null`, `logs_url: null`). This is not evidence of a source compilation or test failure. No local formatting, compile, or test pass is claimed.
