@@ -177,26 +177,18 @@ func acquireFileHostArgumentTransactionRecoveryGate(leasePath string) (func() er
 				releaseErr = fmt.Errorf("govba: recovery transition gate owner changed; refusing removal: %s", gatePath)
 				return
 			}
-			nonce := make([]byte, 16)
-			if _, err := rand.Read(nonce); err != nil {
-				releaseErr = fmt.Errorf("govba: generate released gate name: %w", err)
+			if err := os.Remove(ownerPath); err != nil {
+				releaseErr = fmt.Errorf("govba: remove recovery transition gate owner: %w", err)
 				return
 			}
-			releasedPath := gatePath + ".released-" + hex.EncodeToString(nonce)
-			if err := os.Rename(gatePath, releasedPath); err != nil {
-				releaseErr = fmt.Errorf("govba: retire recovery transition gate: %w", err)
+			if err := syncWALSnapshotDirectory(gatePath); err != nil {
+				releaseErr = fmt.Errorf("govba: persist recovery transition gate owner removal: %w", err)
 				return
 			}
-			if err := syncWALSnapshotDirectory(filepath.Dir(leasePath)); err != nil {
-				releaseErr = fmt.Errorf("govba: persist retired recovery transition gate: %w", err)
-				return
-			}
-			if err := os.Remove(filepath.Join(releasedPath, "owner.json")); err != nil {
-				releaseErr = fmt.Errorf("govba: remove retired recovery transition gate owner: %w", err)
-				return
-			}
-			if err := os.Remove(releasedPath); err != nil {
-				releaseErr = fmt.Errorf("govba: remove retired recovery transition gate: %w", err)
+			// Keep the active gate pathname present until the directory is empty.
+			// A crash before Remove leaves an empty gate that blocks new owners.
+			if err := os.Remove(gatePath); err != nil {
+				releaseErr = fmt.Errorf("govba: remove recovery transition gate: %w", err)
 				return
 			}
 			if err := syncWALSnapshotDirectory(filepath.Dir(leasePath)); err != nil {
