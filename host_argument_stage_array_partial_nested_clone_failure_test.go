@@ -1008,8 +1008,12 @@ func TestHostAdapterRetainsDependentStagePayloadWhenDependencyLinkFails(t *testi
 		t.Fatal("cleanupDependencyErr is nil, want failed dependency link recorded")
 	}
 
-	if err := adapter.Close(); err == nil {
-		t.Fatal("Close succeeded, want dependency-link invariant failure")
+	closeErr := adapter.Close()
+	if !errors.Is(closeErr, interpreter.ErrCleanupDependencyUnknown) {
+		t.Fatalf("Close error = %v, want the original stale-prerequisite dependency error", closeErr)
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("registry invariant after rejected dependency link: %v", err)
 	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("underlying Host Close calls = %d, want 0 after failed dependency link", tx.closeCalls)
