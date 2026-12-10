@@ -5976,3 +5976,5 @@ Date: 2026-12-10
 - Added `TestFencedMutationAppliesOnceForCurrentHostOwner` to cover successful epoch-current compare/apply and same-owner retry without a duplicate write.
 
 - Added `NewHostArgumentTransactionMutationFence` to derive the token/epoch pair from one acquired lease and fail closed when either provider is absent; both fencing tests now use this constructor.
+
+- Latest checked test commit: `81be616755cb0a02f3ceb4ee0ce3bd944d63cc42`. Actions Run `48563260350` completed Failure on both jobs, but each job had `steps=null` and no log URL; log retrieval returned BlobNotFound. Treat validation as blocked by runner/log infrastructure, not as a confirmed code test failure.
