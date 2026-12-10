@@ -806,3 +806,50 @@ func TestEvaluationContextConcurrentEnvironmentCloseKeepsSingleCleanupToken(t *t
 		t.Fatalf("cleanup dependency registry invariant: %v", err)
 	}
 }
+
+
+func TestTrackedEnvironmentCleanupTransfersSameTokenToRetryOwnerAfterReleaseFailure(t *testing.T) {
+	environment := NewEnvironment()
+	state := &parentChildReleaseState{failures: 1}
+	if err := environment.Declare("retry-owned", runtime.ObjectValue(&parentChildReleaseObject{state: state}), false); err != nil {
+		t.Fatalf("Declare retry-owned object: %v", err)
+	}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+
+	if err := ctx.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironment); err == nil {
+		t.Fatal("first tracked close should preserve the injected Host Release failure")
+	}
+	token := environment.contextCleanupToken
+	if token == nil {
+		t.Fatal("failed Environment close lost its context cleanup token")
+	}
+	if token.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("token owner after failed close = %q, want %q", token.Owner(), cleanupOwnerEnvironmentRetry)
+	}
+	if ctx.cleanupDependencies.Pending() != 1 ||
+		ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) != 1 {
+		t.Fatalf("registry after failed close: pending=%d retry-owner=%d, want 1/1",
+			ctx.cleanupDependencies.Pending(), ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry))
+	}
+	if environment.closeComplete.Load() || state.attempts != 1 {
+		t.Fatalf("failed close state: complete=%v Release attempts=%d, want false/1",
+			environment.closeComplete.Load(), state.attempts)
+	}
+
+	if err := ctx.closeTrackedEnvironmentAs(environment, cleanupOwnerEnvironmentRetry); err != nil {
+		t.Fatalf("retry tracked Environment close: %v", err)
+	}
+	if state.attempts != 2 || !environment.closeComplete.Load() {
+		t.Fatalf("successful retry state: Release attempts=%d complete=%v, want 2/true",
+			state.attempts, environment.closeComplete.Load())
+	}
+	if environment.contextCleanupToken != nil || environment.contextCleanupRegistry != nil {
+		t.Fatal("successful retry retained the Environment cleanup token attachment")
+	}
+	if ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("pending cleanup tokens after retry = %d, want 0", ctx.cleanupDependencies.Pending())
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup dependency registry invariant after retry: %v", err)
+	}
+}
