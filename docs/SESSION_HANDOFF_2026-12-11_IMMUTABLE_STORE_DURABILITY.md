@@ -135,3 +135,13 @@ Date: 2026-12-11
 - The test deliberately records the current behavior that the orphaned temp file remains; automatic stale-temp cleanup is a separate follow-up and must only run under the exclusive writer lease.
 - Commit: `fb59fa6fffe16dc8db30fc311b3846cea9dc19db`.
 - Validation: no local Go test or race run performed. CI status is checked separately; no pass is claimed.
+
+
+## Scoped stale snapshot temporary-file cleanup
+
+- Snapshot temporary names are now scoped to the target snapshot basename instead of sharing the generic `.wal-snapshot-*.tmp` namespace. This prevents cleanup for one WAL from matching another WAL's in-progress temporary artifact in the same directory.
+- WAL open now performs stale-temp cleanup only after acquiring the exclusive writer lease and process-local path lock, before opening/replaying the journal.
+- Cleanup uses `Lstat`, removes only regular files matching that snapshot's private prefix, fails closed on unexpected file types, and syncs the containing directory after removals.
+- Added tests proving cleanup is path-scoped and rejects non-regular artifacts. The real subprocess partial-write crash test now verifies that reopening removes the orphaned temp file while recovering the acknowledged WAL entry.
+- Commits: temp naming `daa6b4f`; open-time cleanup `43e3abe`; test glob updates `dc0cb8e`, `56c880d`, `a2dcae9`; cleanup tests `c9a9dad`; subprocess assertion `59bbe23`.
+- Validation: no local Go test or race run performed. CI status is checked separately; no pass is claimed.
