@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -8,8 +9,9 @@ import (
 )
 
 type hostCloseReentrantCleanupOwner struct {
-	retains  int
-	releases int
+	retains         int
+	releases        int
+	releaseFailures int
 }
 
 type hostCloseReentrantCleanupLease struct {
@@ -25,6 +27,10 @@ func (owner *hostCloseReentrantCleanupOwner) RetainObjectReference() (runtime.Ob
 func (lease *hostCloseReentrantCleanupLease) Close() error {
 	if lease.closed {
 		return nil
+	}
+	if lease.owner.releaseFailures > 0 {
+		lease.owner.releaseFailures--
+		return errors.New("injected reentrant cleanup Release failure")
 	}
 	lease.closed = true
 	lease.owner.releases++
@@ -97,5 +103,52 @@ func TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose(t *test
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
+	}
+}
+
+
+func TestPublicHostTransactionAdapterRetriesFailedReentrantHostCloseCleanup(t *testing.T) {
+	owner := &hostCloseReentrantCleanupOwner{releaseFailures: 1}
+	tx := &reentrantHostCloseCleanupTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		owner: owner,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	tx.adapter = adapter
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup registered during Host Close") {
+		t.Fatalf("first Close error = %v, want reentrant cleanup barrier", firstErr)
+	}
+	if tx.closeCalls != 1 || owner.retains != 1 || owner.releases != 0 {
+		t.Fatalf("after Host Close callback: close=%d retain=%d release=%d, want 1/1/0", tx.closeCalls, owner.retains, owner.releases)
+	}
+
+	secondErr := adapter.Close()
+	if secondErr == nil || !strings.Contains(secondErr.Error(), "injected reentrant cleanup Release failure") {
+		t.Fatalf("second Close error = %v, want injected cleanup Release failure", secondErr)
+	}
+	if tx.closeCalls != 1 || owner.releases != 0 {
+		t.Fatalf("after failed cleanup retry: close=%d releases=%d, want 1/0", tx.closeCalls, owner.releases)
+	}
+	adapter.mu.Lock()
+	pending := len(adapter.pendingStageCleanup)
+	closed := adapter.closed
+	adapter.mu.Unlock()
+	if pending != 1 || closed {
+		t.Fatalf("state after failed cleanup retry = (pending=%d, closed=%v), want (1, false)", pending, closed)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("third Close should finish pending cleanup: %v", err)
+	}
+	if tx.closeCalls != 1 || owner.releases != 1 {
+		t.Fatalf("after successful cleanup retry: close=%d releases=%d, want 1/1", tx.closeCalls, owner.releases)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("final idempotent Close: %v", err)
+	}
+	if tx.closeCalls != 1 || owner.releases != 1 {
+		t.Fatalf("final counts: close=%d releases=%d, want 1/1", tx.closeCalls, owner.releases)
 	}
 }
