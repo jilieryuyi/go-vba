@@ -420,10 +420,12 @@ func (c *EvaluationContext) retainPendingEnumeratorCleanup(release func() error)
 
 // RetainHostArgumentTransactionCleanup transfers a retryable rejected-Begin
 // cleanup obligation to this context. The callback is queued for Close; it is
-// never invoked inline. A context that has entered teardown refuses new
-// transfers, including between failed Close attempts, so the caller keeps
-// ownership. EvaluationContext lifecycle methods must be called serially; the
-// context is not goroutine-safe.
+// never invoked inline. Transfers are rejected after admission is sealed and
+// after teardown has completed. An operation admitted before a competing
+// Close claim may still transfer its partial-Begin cleanup while Close is
+// failing to seal around that active operation. EvaluationContext lifecycle
+// methods otherwise require caller serialization; the context is not
+// generally goroutine-safe.
 func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() error) error {
 	if c == nil || cleanup == nil {
 		return fmt.Errorf("%w: context and cleanup callback are required", ErrEvaluationContextClosed)
