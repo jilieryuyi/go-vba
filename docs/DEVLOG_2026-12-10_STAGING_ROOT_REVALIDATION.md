@@ -95,3 +95,13 @@ The identity check and `unlinkat` are still separate operations. A hostile concu
 - Commits: `a6278351969aee11bd32dbc850e43427ad13be0c`, `7f742cdf8acc38aad32555219d3f096f2a7f8e52`, `32c6f4cd2658fa4af30dddf8dbd8b3b2c90ba5d7`, `f0f945bc54a947588ff19888bdb6acd636000401`.
 
 This anchors creation to the directory inode opened by the helper. It does not yet convert marker writes, staging payload Save/Load, or all directory durability operations to handle-relative I/O.
+
+## Staging payload reads use a verified root directory handle on Linux
+
+- Added `readHostArgumentTransactionStagingFileAtRoot` with Linux and portable implementations.
+- Linux opens the staging root using `O_DIRECTORY|O_NOFOLLOW`, verifies the opened directory identity, then opens the payload with `openat(O_NOFOLLOW)`. It rejects non-regular payload entries and reads from the opened file descriptor.
+- `Save` now uses the helper when checking an existing immutable operation payload and when resolving a concurrent publication. `Load` uses it for payload retrieval.
+- Added Linux tests proving symlink payloads and a replaced root directory are rejected.
+- Commits: `6d32bf55e396a24315e75c1f9cbfff5707d0d339`, `ab955091082f977e6ba3afdd9d17f63566da76bd`, `bf6b206aa0a9cc0cf3a31bb307a9b11ee180fc16`, `7c577e9b18268dd4d52ea16c699be9b98190115d`.
+
+The Save temporary-file creation, hard-link publication, and cleanup still use path-based APIs. This change secures reads against root-path substitution and symlink payloads on Linux, but is not yet a complete handle-relative staging-store implementation.
