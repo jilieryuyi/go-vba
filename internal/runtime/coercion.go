@@ -146,7 +146,7 @@ func Convert(value Variant, target Kind) (Variant, error) {
 	}
 }
 
- // stringForCoercion converts a BSTR to a Go string only when its UTF-16
+// stringForCoercion converts a BSTR to a Go string only when its UTF-16
  // payload contains valid surrogate pairs. Parsing invalid UTF-16 through
  // utf16.Decode would silently replace isolated surrogates with U+FFFD.
 func stringForCoercion(value Variant) (string, error) {
