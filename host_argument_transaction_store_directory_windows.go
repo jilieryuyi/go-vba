@@ -132,10 +132,21 @@ var transactionStoreNtCreateFile = transactionStoreNTDLL.NewProc("NtCreateFile")
 var transactionStoreNtSetInformationFile = transactionStoreNTDLL.NewProc("NtSetInformationFile")
 
 func closeWindowsTransactionStoreFileOnError(file *os.File, operation string, primary error) error {
+	return closeWindowsTransactionStoreFileOnErrorWith(file, operation, primary, func(file *os.File) error {
+		return file.Close()
+	})
+}
+
+// The close callback makes cleanup-error aggregation deterministic to test;
+// production callers always use os.File.Close through the wrapper above.
+func closeWindowsTransactionStoreFileOnErrorWith(file *os.File, operation string, primary error, closeFile func(*os.File) error) error {
 	if file == nil {
 		return primary
 	}
-	if closeErr := file.Close(); closeErr != nil {
+	if closeFile == nil {
+		return errors.Join(primary, fmt.Errorf("govba: close Windows transaction store handle after %s: missing close operation", operation))
+	}
+	if closeErr := closeFile(file); closeErr != nil {
 		return errors.Join(primary, fmt.Errorf("govba: close Windows transaction store handle after %s: %w", operation, closeErr))
 	}
 	return primary
