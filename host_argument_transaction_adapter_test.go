@@ -1255,3 +1255,32 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNativeReferencesInsideUDTF
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
 	if owner.releases != 2 { t.Fatalf("final releases = %d, want 2", owner.releases) }
 }
+
+type metadataDefaultNativeStageTransaction struct {
+	*bridgeTestTransaction
+	owner *bridgeNativeReferenceOwner
+	retainsDuringCallback int
+	observedObject runtime.Object
+}
+
+func (transaction *metadataDefaultNativeStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, _ Value, metadata HostArrayArgumentMetadata) error {
+	transaction.retainsDuringCallback = transaction.owner.retains
+	var err error
+	transaction.observedObject, err = metadata.ElementDefault.inner.Object()
+	return err
+}
+
+func TestPublicHostTransactionAdapterStageArrayRetainsNativeMetadataDefault(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &bridgeNativeReferenceOwner{}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	underlying := &metadataDefaultNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.ObjectValue(owner), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+	if err := adapter.StageArray(context.Background(), location, source, metadata); err != nil { t.Fatalf("StageArray: %v", err) }
+	if underlying.retainsDuringCallback != 1 { t.Fatalf("retains during callback = %d, want one metadata-default lease", underlying.retainsDuringCallback) }
+	if underlying.observedObject != owner { t.Fatal("metadata default native object identity changed") }
+	if owner.releases != 1 { t.Fatalf("metadata default releases = %d, want 1 after callback", owner.releases) }
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
+}
