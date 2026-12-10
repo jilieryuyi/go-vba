@@ -1,0 +1,94 @@
+package govba
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+type panicReleaseStageArrayTransaction struct {
+	*bridgeTestTransaction
+	closeCalls int
+}
+
+func (tx *panicReleaseStageArrayTransaction) StageArray(context.Context, HostArgumentLocation, Value, HostArrayArgumentMetadata) error {
+	panic("injected StageArray panic")
+}
+
+func (tx *panicReleaseStageArrayTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+func TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable(t *testing.T) {
+	owner := &partialCloneFailureOwner{}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+
+	source, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		t.Fatalf("construct source array: %v", err)
+	}
+	element := makeNestedOwnedUDT(owner)
+	if err := source.SetArrayAt([]int64{0}, element); err != nil {
+		t.Fatalf("set nested source element: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil {
+		t.Fatalf("close temporary nested element: %v", err)
+	}
+
+	metadataDefault := makeNestedOwnedUDT(owner)
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: metadataDefault,
+		Bounds:         bounds,
+	}
+	tx := &panicReleaseStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+
+	baselineRetains, baselineReleases := owner.retainCalls, owner.releases
+	owner.releaseFailures = 1 // Fail the first callback-snapshot release only.
+
+	err = adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
+		Identity: "sheet1!A1",
+		Handle:   &struct{}{},
+	}, source, metadata)
+	if err == nil || !strings.Contains(err.Error(), "injected StageArray panic") {
+		t.Fatalf("StageArray error = %v, want callback panic", err)
+	}
+	if owner.retainCalls-baselineRetains != 4 {
+		t.Fatalf("callback snapshot Retain delta = %d, want 4 nested object edges", owner.retainCalls-baselineRetains)
+	}
+	if owner.releases-baselineReleases != 3 {
+		t.Fatalf("callback snapshot Release delta = %d, want 3 successful releases with one pending", owner.releases-baselineReleases)
+	}
+	if got := len(adapter.pendingStageCleanup); got != 1 {
+		t.Fatalf("pending callback snapshot cleanup values = %d, want 1", got)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", tx.closeCalls)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("adapter Close after callback panic and release failure: %v", err)
+	}
+	if owner.releases-baselineReleases != 4 {
+		t.Fatalf("callback snapshot Release delta after retry = %d, want 4", owner.releases-baselineReleases)
+	}
+	if len(adapter.pendingStageCleanup) != 0 {
+		t.Fatalf("pending callback snapshot cleanup values after retry = %d, want 0", len(adapter.pendingStageCleanup))
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after cleanup retry = %d, want 1", tx.closeCalls)
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close source array: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil {
+		t.Fatalf("close metadata default: %v", err)
+	}
+	if owner.releases-baselineReleases != 8 {
+		t.Fatalf("final Release delta = %d, want 8 (four callback and four source leases)", owner.releases-baselineReleases)
+	}
+}
