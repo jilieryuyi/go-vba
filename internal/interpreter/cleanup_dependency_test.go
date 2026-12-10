@@ -1990,3 +1990,98 @@ func TestCleanupDependencyConcurrentOppositeEdgesRejectsExactlyOneCycle(t *testi
 		}
 	}
 }
+
+
+func TestCleanupDependencyTransferFromRacesCompletionWithoutLosingOwnership(t *testing.T) {
+	for iteration := 0; iteration < 250; iteration++ {
+		registry := NewCleanupDependencyRegistry()
+		token, err := registry.Register("owner:source")
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		transferResult := make(chan error, 1)
+		completeResult := make(chan bool, 1)
+		go func() {
+			<-start
+			transferResult <- token.TransferFrom("owner:source", "owner:receiver")
+		}()
+		go func() {
+			<-start
+			completeResult <- token.Complete()
+		}()
+		close(start)
+
+		transferErr := <-transferResult
+		completed := <-completeResult
+		switch {
+		case transferErr == nil:
+			if !completed {
+				t.Fatalf("iteration %d: completion failed after successful transfer", iteration)
+			}
+			if token.Owner() != "" || registry.Pending() != 0 {
+				t.Fatalf("iteration %d: completed transferred token remains owned: owner=%q pending=%d", iteration, token.Owner(), registry.Pending())
+			}
+		case errors.Is(transferErr, ErrCleanupDependencyCompleted):
+			if !completed {
+				t.Fatalf("iteration %d: transfer observed completion but completion result was false", iteration)
+			}
+			if token.Owner() != "" || registry.Pending() != 0 {
+				t.Fatalf("iteration %d: completed token retained: owner=%q pending=%d", iteration, token.Owner(), registry.Pending())
+			}
+		default:
+			t.Fatalf("iteration %d: TransferFrom error = %v, want success or completed", iteration, transferErr)
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("iteration %d: registry invariant: %v", iteration, err)
+		}
+	}
+}
+
+func TestCleanupDependencyConcurrentTransferFromHasSingleWinningOwner(t *testing.T) {
+	for iteration := 0; iteration < 250; iteration++ {
+		registry := NewCleanupDependencyRegistry()
+		token, err := registry.Register("owner:source")
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		results := make(chan error, 2)
+		for _, destination := range []string{"owner:left", "owner:right"} {
+			destination := destination
+			go func() {
+				<-start
+				results <- token.TransferFrom("owner:source", destination)
+			}()
+		}
+		close(start)
+		firstErr, secondErr := <-results, <-results
+		successes, mismatches := 0, 0
+		for _, err := range []error{firstErr, secondErr} {
+			switch {
+			case err == nil:
+				successes++
+			case errors.Is(err, ErrCleanupDependencyOwnerMismatch):
+				mismatches++
+			default:
+				t.Fatalf("iteration %d: transfer error = %v, want success or owner mismatch", iteration, err)
+			}
+		}
+		if successes != 1 || mismatches != 1 {
+			t.Fatalf("iteration %d: transfer results=(%v, %v), want one winner and one stale-owner rejection", iteration, firstErr, secondErr)
+		}
+		owner := token.Owner()
+		if owner != "owner:left" && owner != "owner:right" {
+			t.Fatalf("iteration %d: final token owner=%q, want one destination", iteration, owner)
+		}
+		if registry.Pending() != 1 || registry.PendingFor(owner) != 1 {
+			t.Fatalf("iteration %d: ownership ledger inconsistent: pending=%d ownerCount=%d", iteration, registry.Pending(), registry.PendingFor(owner))
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("iteration %d: registry invariant: %v", iteration, err)
+		}
+		if !token.Complete() || registry.Pending() != 0 {
+			t.Fatalf("iteration %d: failed to complete winning owner token", iteration)
+		}
+	}
+}
