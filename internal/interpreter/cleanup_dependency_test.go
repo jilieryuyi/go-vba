@@ -1866,6 +1866,9 @@ func TestCleanupDependencySnapshotWithDependenciesIsAtomicDetachedAndOrdered(t *
 	if edges[0].DependentOwner != "stage:b" || edges[0].PrerequisiteOwner != "clone:rollback" {
 		t.Fatalf("edge owners were not captured: %+v", edges[0])
 	}
+	if !tokens[0].Ready || tokens[1].Ready || !tokens[2].Ready {
+		t.Fatalf("readiness projection incorrect: dependent tokens should be ready, prerequisite blocked: %+v", tokens)
+	}
 
 	// Returned diagnostic slices are detached from the registry's state.
 	tokens[0].Owner = "corrupted"
