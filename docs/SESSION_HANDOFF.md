@@ -6995,3 +6995,14 @@ Date: 2026-12-11
 - Next: inspect broader context teardown ordering and retry semantics across pending Variant, clone, LValue, Host lease, and enumerator cleanup queues; ensure retry order respects registered cleanup dependencies and that repeated `Close` remains safe after partial success.
 
 - CI observation after this change: push workflow run `48662548574` completed with both `Windows native Automation (Go 1.23)` and `Test (Go 1.23)` jobs failing. GitHub job-log retrieval returned `BlobNotFound` (404), and the jobs endpoint exposed no step details. The failure cannot be attributed to this regression or to platform setup without logs; investigate the workflow/artifact retention path and reproduce with a local Go 1.23 runner before changing implementation.
+
+
+## Context teardown dependency integration — 2026-12-11
+
+- Added `internal/interpreter/context_cleanup_dependency_order_test.go` with `TestContextCloseRetriesEnumeratorBeforeReleasingDependentHostLease`.
+- The integration test registers a Host ByRef lease before its dependent For Each enumerator, injects one enumerator-close failure, and verifies `EvaluationContext.Close` does not release the backing lease while the enumerator token remains pending.
+- It then retries Close and asserts the enumerator is retried before the lease, both dependency tokens complete, the cleanup registry validates, and the context reaches its closed state.
+- This covers the cross-layer dependency direction where acquisition order differs from required teardown order; it exercises the actual Context cleanup queues rather than only the standalone dependency registry.
+- Commit: `34bbf0df089c7e0a885f9e080f0af45c011cf2b8`.
+- Validation pending: no local Go toolchain run was performed. The previous CI job logs were unavailable (`BlobNotFound`); do not claim this new regression or the full suite passed until verified.
+- Next: inspect CI infrastructure/log retrieval, run focused interpreter cleanup tests plus `go test ./...`, `go test -race ./...`, and then extend dependency integration to callback reentrancy that transfers new work while a detached Close batch is being drained.
