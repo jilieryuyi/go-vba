@@ -400,6 +400,7 @@ Every implementation task should have an ID from the development plan. A change 
 - [Nested constructor rollback ownership](docs/DEVELOPMENT_STATUS.md) | Child cleanup retained after later Host adapter panic
 
 ## Latest development addenda
+- [Durable staged-payload recovery fixture](docs/DEVLOG_2026-12-10_DURABLE_STAGED_PAYLOAD_RECOVERY_FIXTURE.md) | Reopen the file-backed staging store and WAL registry, reload the payload by OperationID, and verify the durable Host receipt is not republished
 - [Nested typed-object array ReDim/Erase ownership](docs/DEVLOG_2026-12-10_NESTED_TYPED_OBJECT_ARRAY_REDIM_ERASE.md) | Preserve retained class instances, release truncated elements, and Erase nested dynamic array fields
 - [ByRef nested typed-object array writeback](docs/DEVLOG_2026-12-10_BYREF_NESTED_TYPED_OBJECT_ARRAY.md) | Forwarded ByRef replacement updates the nested UDT array and releases its final object owner
 - [ByVal nested typed-object array isolation](docs/DEVLOG_2026-12-10_BYVAL_NESTED_TYPED_OBJECT_ARRAY.md) | Nested UDT object-array element replacement remains local to the ByVal snapshot
