@@ -5407,3 +5407,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Checked push workflow run `48456573650` for `efff113c`: both Go 1.23 and Windows Automation jobs failed immediately with `steps: null` and `logs_url: null`. No runner steps executed and no source-level diagnostic is available. Do not claim formatting, compilation, tests, race, or vet passed.
 - Recomputed the current DEVELOPMENT_PLAN checkbox ratio from the default-branch file: 2377 completed / 3775 registered tasks = 62.97%. This is task-list delivery ratio only, not VBA compatibility.
 - Ownership review boundary: the callback snapshot is owned by the adapter only for the synchronous Stage callback. A Host transaction that retains the staged Variant beyond callback return must acquire and own its own object-reference lease; the adapter closes its independent callback lease immediately after the callback. Next implementation audit: verify replacement/rollback of object-bearing values in the internal Host procedure Stage cell, including failed alias publication and retry, so discarded tentative Variants cannot leak or prematurely release native references. Add Class-reference, object-array, and UDT-nested object regressions before claiming lifecycle completeness.
+
+
+## 2026-12-10 — Rejected Host Stage candidate Release retry regression
+
+- Added `TestHostProcedureStageRetainsRejectedCandidateUntilReleaseRetry` to `internal/interpreter/host_procedure_transaction_alias_test.go`.
+- Scenario: the stage owns original/current snapshots; a new object-bearing candidate is cloned for publication; alias publication is rejected because a sibling variable is busy; the candidate Release fails twice (once during rejection and once during stage teardown). The test asserts the prior staged object remains canonical, original snapshot leases are released, only the candidate lease remains outstanding, and EvaluationContext retry releases that lease exactly once.
+- Test commits: `02337965f337bb5b77284697df91f781fe92a4a5`, followed by import correction `a2fbc59ee79e591f5ac2bd675c95e5c3b16b5d93`. Status/plan commits: `c7e574b3057f35fbd67c782979285f9ea9b20ea4`, `df1ae4c953e45fc84b256c8ddd88a9100c7cff42`.
+- Workflow run `48457412175`: both Go 1.23 and Windows Automation jobs failed before any step (`steps: null`, no logs). Validation remains pending; no test/compile/race/vet pass is claimed.
+- Current DEVELOPMENT_PLAN checklist ratio: 2381/3780 (62.99%); this is task registration progress, not VBA compatibility.
+- Next: validate on an assigned runner. Then test object-bearing successful replacement cleanup failures and object-bearing arrays/UDT through full Host ByRef execution, preserving the same ownership distinction for ordinary Host objects.
