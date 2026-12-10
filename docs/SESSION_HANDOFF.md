@@ -6061,3 +6061,15 @@ Date: 2026-12-10
 - Scope: sequential reopen contract fixture only. Its mutex is process-local; it does not prove multi-process transaction isolation or production Office Host durability.
 - No Go test/race/CI pass is claimed without runner evidence.
 - Next: add crash-point tests for persistence before/after rename and directory sync; define a production Host store implementation boundary and multi-process acceptance suite.
+
+
+# Receipt directory-sync failure recovery
+
+Date: 2026-12-10
+
+- Added `TestFileMutationReceiptStoreReopenResyncsPublishedReceiptAfterDirectorySyncFailure`.
+- The test injects failure after the immutable receipt link is published, reopens a fresh receipt-store instance, confirms the receipt is visible, then verifies an identical Save retries `syncRoot` without creating a new journal version.
+- Commits: `3ddb639` (test), `2338378` (devlog).
+- This covers deterministic journal-level publication/sync ambiguity, not power-loss or filesystem crash durability.
+- No test/race/CI success is claimed without runner evidence.
+- Next: strengthen the Host test fixture's transaction rollback behavior on persistence errors and add crash-point recovery around temp write, file sync, rename, and directory sync.
