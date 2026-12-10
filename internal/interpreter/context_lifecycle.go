@@ -436,7 +436,13 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	if c.closedState.Load() {
 		return ErrEvaluationContextClosed
 	}
-	if c.closeActive.Load() {
+	// Close claims closeActive before it takes operationMu. An operation
+	// that already owns an operation lease may still need to transfer a
+	// partially-created transaction's cleanup obligation during that window.
+	// Close cannot detach queues while activeOperations is non-zero: its seal
+	// attempt will fail under this same mutex. Permit that in-flight transfer,
+	// but continue rejecting reentrant transfers when no operation is active.
+	if c.closeActive.Load() && c.activeOperations == 0 {
 		return ErrEvaluationContextCloseReentrant
 	}
 	if c.closingState.Load() {
