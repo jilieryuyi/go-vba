@@ -1,6 +1,9 @@
 package govba
 
 import (
+	"bytes"
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -149,5 +152,49 @@ func TestRegistryWALPoisonedLifecycleState(t *testing.T) {
 	state := wal.State()
 	if !state.Configured || !state.Open || state.Closed || !state.Poisoned {
 		t.Fatalf("poisoned WAL state=%+v", state)
+	}
+}
+
+
+func TestRegistryWALRejectsRemovedOrReplacedPath(t *testing.T) {
+	for _, mode := range []string{"removed", "replaced"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			path := filepath.Join(root, "registry.wal")
+			wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer wal.Close()
+
+			moved := path + ".original"
+			if err := os.Rename(path, moved); err != nil {
+				t.Fatal(err)
+			}
+			var replacement []byte
+			if mode == "replaced" {
+				replacement = []byte("replacement must remain untouched")
+				if err := os.WriteFile(path, replacement, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			if _, err := wal.Entries(); !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+				t.Fatalf("Entries error=%v; want path-replaced error", err)
+			}
+			state := wal.State()
+			if !state.Configured || !state.Open || !state.Poisoned {
+				t.Fatalf("WAL state after path loss=%+v", state)
+			}
+			if mode == "replaced" {
+				got, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(got, replacement) {
+					t.Fatalf("replacement file changed: got %q", got)
+				}
+			}
+		})
 	}
 }
