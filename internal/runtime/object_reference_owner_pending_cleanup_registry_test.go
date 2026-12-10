@@ -178,8 +178,9 @@ func TestOwnerTokenConcurrentRetryDoesNotDoubleReleasePendingCleanup(t *testing.
 	owner := NewObjectReferenceOwnerToken()
 	owner.registerPendingCleanup(pending)
 	owner.CloseAdmission()
-	if _, active := owner.Status(); !owner.closed || active != 0 {
-		t.Fatalf("owner status before retry = closed:%v active:%d, want true/0", owner.closed, active)
+	closed, active := owner.Status()
+	if !closed || active != 0 {
+		t.Fatalf("owner status before retry = closed:%v active:%d, want true/0", closed, active)
 	}
 
 	firstDone := make(chan error, 1)
