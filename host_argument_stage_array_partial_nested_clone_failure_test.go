@@ -273,6 +273,16 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after cleanup = %d, want 1", tx.closeCalls)
 	}
+	if adapter.cleanupDependencies == nil {
+		t.Fatal("cleanup dependency registry was not initialized")
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup dependency registry is inconsistent after Close: %v", err)
+	}
+	if pending := adapter.cleanupDependencies.Pending(); pending != 0 {
+		t.Fatalf("cleanup dependency registry pending obligations = %d, want 0", pending)
+	}
+
 
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
@@ -517,6 +527,16 @@ func TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup(t *tes
 		t.Fatalf("final cleanup state: clone=%d dependent-stage=%d Host Close=%d",
 			len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup), tx.closeCalls)
 	}
+	if adapter.cleanupDependencies == nil {
+		t.Fatal("cleanup dependency registry was not initialized")
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup dependency registry is inconsistent after Close: %v", err)
+	}
+	if pending := adapter.cleanupDependencies.Pending(); pending != 0 {
+		t.Fatalf("cleanup dependency registry pending obligations = %d, want 0", pending)
+	}
+
 	if owner.releases != baseline+3 {
 		t.Fatalf("new releases after ordered cleanup = %d, want 3 (rollback, snapshot, metadata owner?)", owner.releases-baseline)
 	}
