@@ -353,3 +353,55 @@ func TestMemoryHostArgumentTransactionRegistryFencedAbortRequiresEvidenceAndCurr
 		t.Fatalf("evidence-backed fenced abort = (%+v, %v)", aborted, err)
 	}
 }
+
+
+func TestMemoryHostArgumentTransactionRegistryRejectsZeroFencingEpoch(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-zero-fencing-epoch")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 0); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("zero epoch advance = (%+v, %v), want invalid transaction", got, err)
+	}
+	if got, err := registry.CompareAndTransitionWithFencingEpoch("workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "", 0); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("zero epoch transition = (%+v, %v), want invalid transaction", got, err)
+	}
+	if got, err := registry.ResolveUnknownHostArgumentTransactionAsAbortedWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionAbortEvidence{Authority: "host-wal", Reference: "checkpoint-0"}, 0,
+	); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("zero epoch abort = (%+v, %v), want invalid transaction", got, err)
+	}
+	current, err := registry.Get("workbook", id, registryTestFingerprint)
+	if err != nil || current.State != HostArgumentTransactionResolutionPrepared || current.RecoveryFencingEpoch != 0 {
+		t.Fatalf("zero epoch calls changed operation: (%+v, %v)", current, err)
+	}
+}
+
+func TestMemoryHostArgumentTransactionRegistryFencedMethodsRejectFingerprintMismatch(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "operation-fenced-fingerprint")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	otherFingerprint := strings.Repeat("a", 64)
+	if got, err := registry.AdvanceFencingEpoch("workbook", id, otherFingerprint, 1); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("mismatched epoch advance = (%+v, %v), want fingerprint mismatch", got, err)
+	}
+	if got, err := registry.CompareAndTransitionWithFencingEpoch("workbook", id, otherFingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, "", 1); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("mismatched fenced transition = (%+v, %v), want fingerprint mismatch", got, err)
+	}
+	if got, err := registry.ResolveUnknownHostArgumentTransactionAsAbortedWithFencingEpoch(
+		"workbook", id, otherFingerprint,
+		HostArgumentTransactionAbortEvidence{Authority: "host-wal", Reference: "checkpoint-1"}, 1,
+	); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) {
+		t.Fatalf("mismatched fenced abort = (%+v, %v), want fingerprint mismatch", got, err)
+	}
+	current, err := registry.Get("workbook", id, registryTestFingerprint)
+	if err != nil || current.State != HostArgumentTransactionResolutionPrepared || current.RecoveryFencingEpoch != 0 {
+		t.Fatalf("mismatched fingerprint calls changed operation: (%+v, %v)", current, err)
+	}
+}
