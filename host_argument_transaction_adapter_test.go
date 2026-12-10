@@ -944,3 +944,53 @@ func TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdenti
 		t.Fatalf("ordinary Host object's Close calls after snapshot verification = %d, want 0", hostObject.closeCalls)
 	}
 }
+
+
+func TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentity(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	hostObject := &closeableBridgeHostObject{}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(hostObject)); err != nil { t.Fatal(err) }
+	hostValue := Value{inner: source}
+	hostMetadata := HostArrayArgumentMetadata{
+		ElementDefault: Nothing(),
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	underlying := &sharedBridgeArrayReadTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		source: hostValue,
+		metadata: hostMetadata,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	snapshot, metadata, err := adapter.ReadArray(context.Background(), location)
+	if err != nil { t.Fatalf("ReadArray: %v", err) }
+	if len(metadata.Bounds) != 1 || metadata.Bounds[0].Lower != 0 || metadata.Bounds[0].Upper != 0 {
+		t.Fatalf("ReadArray metadata = %+v, want one zero-based element", metadata)
+	}
+	element, err := snapshot.inner.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	gotObject, err := element.Object()
+	if err != nil { t.Fatal(err) }
+	if gotObject != hostObject {
+		t.Fatal("ReadArray snapshot did not preserve the original ordinary Host object identity")
+	}
+	if hostObject.closeCalls != 0 {
+		t.Fatalf("ordinary Host object's Close calls after ReadArray = %d, want 0", hostObject.closeCalls)
+	}
+
+	if err := snapshot.inner.SetArrayAt([]int64{0}, runtime.Long(99)); err != nil {
+		t.Fatalf("mutate returned snapshot: %v", err)
+	}
+	sourceElement, err := underlying.source.inner.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	sourceObject, err := sourceElement.Object()
+	if err != nil { t.Fatal(err) }
+	if sourceObject != hostObject {
+		t.Fatal("mutating ReadArray snapshot changed the Host source array")
+	}
+	if hostObject.closeCalls != 0 {
+		t.Fatalf("ordinary Host object's Close calls after snapshot mutation = %d, want 0", hostObject.closeCalls)
+	}
+}
