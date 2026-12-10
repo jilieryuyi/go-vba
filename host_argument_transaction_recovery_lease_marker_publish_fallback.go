@@ -19,6 +19,5 @@ func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempNam
 	if err := tmp.Close(); err != nil { _ = os.Remove(tmpPath); return err }
 	if err := os.Link(tmpPath, finalPath); err != nil { _ = os.Remove(tmpPath); return err }
 	if err := os.Remove(tmpPath); err != nil { return err }
-	if err := syncWALSnapshotDirectory(root); err != nil { return err }
 	return nil
 }
