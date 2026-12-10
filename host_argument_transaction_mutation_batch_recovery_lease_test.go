@@ -122,6 +122,13 @@ func TestMutationBatchRecoveryCoordinatorUsesLeaseStore(t *testing.T) {
 	if len(adapter.leaseEpochs) != 1 || adapter.leaseEpochs[0] != 1 {
 		t.Fatalf("Host adapter fencing epochs=%v; want [1]", adapter.leaseEpochs)
 	}
+	if len(adapter.leaseTokens) != 1 || adapter.leaseTokens[0] == "" {
+		t.Fatalf("Host adapter lease tokens=%v; want one non-empty owner token", adapter.leaseTokens)
+	}
+	leaseKey := request.DomainIdentity + "\x00" + string(request.OperationID)
+	if adapter.acceptedTokens[leaseKey] != adapter.leaseTokens[0] {
+		t.Fatalf("Host accepted token=%q; forwarded token=%q", adapter.acceptedTokens[leaseKey], adapter.leaseTokens[0])
+	}
 	persisted, err := receiptStore.Load(context.Background(), request, 1)
 	if err != nil { t.Fatal(err) }
 	if persisted.RecoveryFencingEpoch != 1 { t.Fatalf("receipt fencing epoch=%d; want 1", persisted.RecoveryFencingEpoch) }
