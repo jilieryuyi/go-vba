@@ -20278,3 +20278,13 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - GitHub Actions lookup for the code commit returned no push workflow runs. No local Go execution was performed; the test is implemented but unverified. Do not report a passing build.
 - Plan checklist after this batch: 2370/3762 (63.00%). This is registered task delivery ratio, not VBA compatibility.
 - Next: validate this test with an actionable Go 1.23 runner, then extend mixed ownership through the public Host `ReadArray`/`StageArray` bridge, including callback failure and cleanup retry.
+
+
+## 2026-12-10 — Public Host array staging preserves ordinary object identity
+
+- Added `TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdentity` to `host_argument_transaction_adapter_test.go`.
+- The test places an ordinary closeable Host object in a one-element Host array, stages it through the public transaction adapter, mutates the callback's isolated array snapshot, and verifies the callback sees the exact original Host object identity while the caller's array remains unchanged. It also verifies the ordinary Host object's `Close` is never called.
+- Code commit: `274a9444ee3594ba47d71771732a3a5839fbcbc4`. Plan commit: `61bdba42953d56974e2f167d0559b5350829d763`.
+- Important validation result: GitHub Actions run `48450552305` was created for the code commit and completed with failure in both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`. Job log download returned BlobNotFound and step summaries were empty, so the root cause is unknown. Do not claim the test passes or assume the failure is caused by this test until actionable logs are obtained.
+- Current plan checklist before this section: 2370/3762 (63.00%); this section adds three completed implementation/test items and two open validation items. The ratio is task registration progress, not VBA compatibility.
+- Next: obtain actionable diagnostics for run `48450552305`, fix the actual failure, then add the matching ReadArray object-identity/ownership regression and run focused, full, race, and vet checks.
