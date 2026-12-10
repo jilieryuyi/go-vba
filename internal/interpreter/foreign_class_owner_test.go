@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
@@ -160,4 +161,35 @@ func TestForeignOwnerIdentityWithNonComparableValueDoesNotPanic(t *testing.T) {
 		t.Fatalf("non-comparable identity was not treated as foreign: owners=%d references=%d", owners, references)
 	}
 	if err := lease.Close(); err != nil { t.Fatalf("release: %v", err) }
+}
+func TestCrossContextEnvironmentReferenceBlocksDeclaringContextClose(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{Name: "ForeignPinnedClass", Kind: ast.ClassModule}
+	if err := declaring.RegisterClassModule(classModule); err != nil { t.Fatalf("register Class: %v", err) }
+	value, err := declaring.Evaluate(parseExpressionForContext("New ForeignPinnedClass"))
+	if err != nil { t.Fatalf("construct Class: %v", err) }
+	object, err := value.Object()
+	if err != nil { t.Fatalf("read Class object: %v", err) }
+	instance, ok := object.(*classInstance)
+	if !ok { t.Fatalf("Class object type = %T", object) }
+
+	receiving := NewEvaluationContext(semantic.ModuleOptions{})
+	environment := NewEnvironment()
+	if _, err := receiving.ensureEnvironmentCleanupToken(environment, cleanupOwnerEnvironment); err != nil {
+		t.Fatalf("register receiving Environment: %v", err)
+	}
+	if err := environment.Declare("foreign", value, false); err != nil {
+		t.Fatalf("store cross-context Class reference: %v", err)
+	}
+
+	err = declaring.Close()
+	if !errors.Is(err, ErrForeignClassOwnerReferences) {
+		t.Fatalf("declaring Close = %v, want foreign-owner blocker", err)
+	}
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("declaring Class was disposed while foreign Environment still owned it: %v", err)
+	}
+
+	if err := environment.Close(); err != nil { t.Fatalf("close receiving Environment: %v", err) }
+	if err := declaring.Close(); err != nil { t.Fatalf("retry declaring Close after receiver release: %v", err) }
 }
