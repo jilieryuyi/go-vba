@@ -2153,3 +2153,41 @@ func TestCleanupDependencyConcurrentMultiDependentAdmissionRacesPrerequisiteComp
 		if pending := registry.Pending(); pending != 0 { t.Fatalf("iteration %d: pending tokens after drain = %d, want 0", iteration, pending) }
 	}
 }
+
+
+func TestCleanupDependencyCycleDetectionHandlesDeepChains(t *testing.T) {
+	const depth = 12000
+	registry := NewCleanupDependencyRegistry()
+	tokens := make([]*CleanupDependencyToken, depth)
+	for i := range tokens {
+		token, err := registry.Register(fmt.Sprintf("deep-owner:%d", i))
+		if err != nil {
+			t.Fatalf("register token %d: %v", i, err)
+		}
+		tokens[i] = token
+	}
+	// Build a long acyclic chain in an order that makes each insertion cheap;
+	// the final edge would close a cycle and requires traversing the full chain.
+	for i := 0; i < len(tokens)-1; i++ {
+		if err := registry.AddCleanupDependency(tokens[i], tokens[i+1]); err != nil {
+			t.Fatalf("add chain edge %d -> %d: %v", i, i+1, err)
+		}
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("valid deep dependency chain rejected: %v", err)
+	}
+	if err := registry.AddCleanupDependency(tokens[len(tokens)-1], tokens[0]); !errors.Is(err, ErrCleanupDependencyCycle) {
+		t.Fatalf("closing deep chain cycle error = %v, want ErrCleanupDependencyCycle", err)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("rejected cycle corrupted dependency registry: %v", err)
+	}
+	for i, token := range tokens {
+		if !token.Complete() {
+			t.Fatalf("complete token %d in dependency order", i)
+		}
+	}
+	if got := registry.Pending(); got != 0 {
+		t.Fatalf("pending tokens after ordered completion = %d, want 0", got)
+	}
+}
