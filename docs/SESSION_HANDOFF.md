@@ -1,3 +1,14 @@
+# Receipt directory removal after open
+
+Date: 2026-12-11
+
+- Fixed FileHostArgumentTransactionMutationReceiptStore.versions so it validates that the configured root still exists and is a directory before globbing journal frames.
+- Previously, filepath.Glob on a removed directory returned an empty result, causing Load to misreport a missing receipt instead of exposing the lost backing directory. Save also lacked an early, consistent directory-state error.
+- Added TestFileMutationReceiptStoreReportsRemovedDirectory covering both Load and Save after external removal; both must preserve errors.Is(err, os.ErrNotExist).
+- Commits: implementation c96a493f6090ceab3a6a567cd9d0950ca16239e7; regression bfae8e253303595c40051bb374ba6321111f4893.
+- Validation remains pending; no formatting, compile, test, race, vet, or platform pass is claimed.
+- Next: add platform-specific directory-sync capability assertions and decide whether the diagnostics snapshot should distinguish configured/open state from durability capability without introducing filesystem I/O.
+
 # Immutable store durability capabilities
 
 Date: 2026-12-11
