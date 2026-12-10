@@ -765,35 +765,20 @@ func TestRemoveVerifiedStaleStagingWriterLeaseRejectsAmbiguousJSON(t *testing.T)
 
 
 func TestRemoveVerifiedStaleStagingWriterLeaseRejectsDuplicateJSONKeys(t *testing.T) {
-	root := t.TempDir()
-	marker := hostArgumentTransactionStagingWriterMarker{
-		Version: 1, PID: 123, Token: strings.Repeat("d", 32), Root: root,
-		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
-	}
-	encoded, err := json.Marshal(marker)
-	if err != nil {
-		t.Fatal(err)
-	}
 	tests := []struct {
 		name string
-		data []byte
 	}{
-		{name: "duplicate version", data: bytes.Replace(encoded, []byte(`"version":1`), []byte(`"version":1,"version":1`), 1)},
-		{name: "duplicate token", data: bytes.Replace(encoded, []byte(`"token":"`), []byte(`"token":"`), 1)},
+		{name: "duplicate version"},
+		{name: "duplicate token"},
 	}
-	tests[1].data = bytes.Replace(encoded, []byte(`"token":"`), []byte(`"token":"`), 1)
-	// Insert a second token key after the existing token value.
-	tokenEnd := bytes.Index(tests[1].data, []byte(`","root"`))
-	if tokenEnd < 0 {
-		t.Fatal("could not locate token field boundary")
-	}
-	tests[1].data = append(tests[1].data[:tokenEnd+1], append([]byte(`"token":"`+strings.Repeat("d", 32)+`",`), tests[1].data[tokenEnd+1:]...)...)
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			caseRoot := t.TempDir()
-			caseMarker := marker
-			caseMarker.Root = caseRoot
-			data, err := json.Marshal(caseMarker)
+			root := t.TempDir()
+			marker := hostArgumentTransactionStagingWriterMarker{
+				Version: 1, PID: 123, Token: strings.Repeat("d", 32), Root: root,
+				CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+			}
+			data, err := json.Marshal(marker)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -801,17 +786,13 @@ func TestRemoveVerifiedStaleStagingWriterLeaseRejectsDuplicateJSONKeys(t *testin
 			case "duplicate version":
 				data = bytes.Replace(data, []byte(`"version":1`), []byte(`"version":1,"version":1`), 1)
 			case "duplicate token":
-				boundary := bytes.Index(data, []byte(`","root"`))
-				if boundary < 0 {
-					t.Fatal("could not locate token field boundary")
-				}
-				data = append(data[:boundary+1], append([]byte(`"token":"`+strings.Repeat("d", 32)+`",`), data[boundary+1:]...)...)
+				data = bytes.Replace(data, []byte(`,"root":`), []byte(`,"token":"`+strings.Repeat("d", 32)+`","root":`), 1)
 			}
-			path := filepath.Join(caseRoot, ".govba-staging.writer-lock")
+			path := filepath.Join(root, ".govba-staging.writer-lock")
 			if err := os.WriteFile(path, data, 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(caseRoot, "operator verified no writer can access this directory"); err == nil {
+			if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "operator verified no writer can access this directory"); err == nil {
 				t.Fatal("duplicate-key marker was accepted for cleanup")
 			}
 			got, err := os.ReadFile(path)
