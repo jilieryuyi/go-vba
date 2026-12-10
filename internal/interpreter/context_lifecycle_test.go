@@ -2371,7 +2371,10 @@ func TestEvaluationContextTransactionCleanupAdmissionSerializesWithCloseSeal(t *
 
 func TestEvaluationContextAcceptsTransactionCleanupTransferDuringActiveOperationCloseAttempt(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
-	ctx.activeOperations = 1
+	releaseOperation, err := ctx.beginOperation()
+	if err != nil {
+		t.Fatalf("begin operation: %v", err)
+	}
 	ctx.closeActive.Store(true) // Close has claimed teardown but has not sealed admission.
 	attempts := 0
 
@@ -2385,10 +2388,10 @@ func TestEvaluationContextAcceptsTransactionCleanupTransferDuringActiveOperation
 		t.Fatalf("pending transaction cleanup entries = %d, want 1", len(ctx.pendingTransactionCleanup))
 	}
 
-	// The in-flight operation finishes; the failed Close attempt releases its
-	// claim. A later Close must still own and execute the transferred callback.
-	ctx.activeOperations = 0
+	// Model the failed Close seal releasing its claim, then finish the real
+	// operation lease. A later Close must own and execute the callback.
 	ctx.closeActive.Store(false)
+	releaseOperation()
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("Close after operation completion: %v", err)
 	}
