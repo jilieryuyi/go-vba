@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 func readHostArgumentTransactionStagingFileAtRoot(root, name string, expectedRoot os.FileInfo) ([]byte, error) {
@@ -69,4 +70,27 @@ func createHostArgumentTransactionStagingTempAtRoot(root string, expectedRoot os
 		return nil, "", errors.Join(err, removeHostArgumentTransactionStagingTempAtRoot(root, name, expectedRoot))
 	}
 	return file, name, nil
+}
+
+ 
+// removeOrphanHostArgumentTransactionStagingTempsAtRoot is the portable
+// identity-checked fallback. Linux uses directory-descriptor-relative cleanup.
+func removeOrphanHostArgumentTransactionStagingTempsAtRoot(root string, expectedRoot os.FileInfo) error {
+	if err := verifyHostArgumentTransactionStagingRootIdentity(root, expectedRoot); err != nil { return err }
+	entries, err := os.ReadDir(root)
+	if err != nil { return fmt.Errorf("govba: enumerate staging temp entries: %w", err) }
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, ".govba-stage-") || !strings.HasSuffix(name, ".tmp") { continue }
+		path := filepath.Join(root, name)
+		info, err := os.Lstat(path)
+		if err != nil { return fmt.Errorf("govba: inspect orphan staging temp %q: %w", name, err) }
+		if !info.Mode().IsRegular() { return fmt.Errorf("govba: orphan staging temp %q is not a regular file", name) }
+		if err := verifyHostArgumentTransactionStagingRootIdentity(root, expectedRoot); err != nil { return err }
+		current, err := os.Lstat(path)
+		if err != nil { return err }
+		if !os.SameFile(info, current) { return fmt.Errorf("govba: orphan staging temp %q changed during cleanup", name) }
+		if err := os.Remove(path); err != nil { return fmt.Errorf("govba: remove orphan staging temp %q: %w", name, err) }
+	}
+	return syncWALSnapshotDirectory(root)
 }
