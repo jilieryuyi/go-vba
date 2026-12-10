@@ -532,3 +532,45 @@ func TestObjectReferenceOwnerAcquisitionsDoneDoesNotWaitForActiveLeases(t *testi
 		t.Fatal("Done did not close after active lease release")
 	}
 }
+
+
+func TestOwnerTokenPrunesCleanupCompletedByEnvironmentQueue(t *testing.T) {
+	state := &ownerTokenTestState{}
+	owner := &ownerTokenTestOwner{state: state}
+	token := NewObjectReferenceOwnerToken()
+	cloned, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+	if err != nil {
+		t.Fatalf("clone: %v", err)
+	}
+	cleanup := &PendingObjectReferenceCleanup{values: []Variant{cloned}}
+	token.registerPendingCleanup(cleanup)
+	if handles, references := token.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("registered cleanup = (%d, %d), want (1, 1)", handles, references)
+	}
+
+	token.CloseAdmission()
+	select {
+	case <-token.AcquisitionsDone():
+	default:
+		t.Fatal("acquisitions did not drain after CloseAdmission")
+	}
+	// Environment.Close owns the ordered retry queue and may complete this
+	// handle before asking the token to prune its diagnostic registry.
+	if err := CloseOwnedObjectReferences(cloned); err != nil {
+		t.Fatalf("external cleanup queue release: %v", err)
+	}
+	if removed := token.PruneCompletedPendingCleanups(); removed != 1 {
+		t.Fatalf("pruned handles = %d, want 1", removed)
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("pending cleanup after prune = (%d, %d), want (0, 0)", handles, references)
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("owner token did not drain after externally completed cleanup was pruned")
+	}
+	if state.closes != 1 {
+		t.Fatalf("Host Release calls = %d, want 1", state.closes)
+	}
+}
