@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -44,4 +45,28 @@ func TestWindowsTransactionStoreDirectoryEnumerationUsesHandle(t *testing.T) {
 	entries, err := listHostArgumentTransactionStoreDirectory(root, info)
 	if err != nil { t.Fatal(err) }
 	if len(entries) != 2 { t.Fatalf("entries=%d, want 2", len(entries)) }
+}
+
+func TestWindowsTransactionStorePublicationIsRelativeAndNoReplace(t *testing.T) {
+	root := t.TempDir()
+	info, err := os.Stat(root)
+	if err != nil { t.Fatal(err) }
+
+	if err := publishHostArgumentTransactionStoreFile(root, info, "immutable.record", []byte("first")); err != nil {
+		t.Fatalf("publish first record: %v", err)
+	}
+	got, err := readHostArgumentTransactionStoreFile(root, info, "immutable.record")
+	if err != nil || string(got) != "first" { t.Fatalf("read published record=%q err=%v", got, err) }
+
+	if err := publishHostArgumentTransactionStoreFile(root, info, "immutable.record", []byte("second")); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("second publication error=%v, want os.ErrExist", err)
+	}
+	got, err = readHostArgumentTransactionStoreFile(root, info, "immutable.record")
+	if err != nil || string(got) != "first" { t.Fatalf("no-replace publication changed record=%q err=%v", got, err) }
+
+	entries, err := listHostArgumentTransactionStoreDirectory(root, info)
+	if err != nil { t.Fatal(err) }
+	if len(entries) != 1 || entries[0].Name() != "immutable.record" {
+		t.Fatalf("temporary entry leaked after publication: %#v", entries)
+	}
 }
