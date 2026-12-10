@@ -20342,3 +20342,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Test commits: `28af3382ecb37c4f962b7fa4f50572e35bdc6a95`, `6b53642e316b23a02495082cf39ba6ac468f759a`, `64e7faa8be6145f4a261b384a63c6404b7a1683a`.
 - No push workflow was visible immediately after the final test commit; validation remains pending. No local Go test, race, or vet result is claimed.
 - Next: validate this regression on an assigned runner; then continue mixed native/ordinary object coverage through full Host ByRef Array and UDT assignment and StageArray callback success/failure paths.
+
+
+
+## 2026-12-10 — Preserve and release Host transaction Read snapshots
+
+- Found an ownership mismatch: the public transaction adapter returns independently retained object-reference snapshots from `Read` and `ReadArray`, but `hostArgumentTransactionScope.read/readArray` applied semantic `Variant.Clone()`. That strips native leases and discarded the transferred ownership handle.
+- Changed the transaction scope to preserve the returned owned snapshots. `hostProcedureStage.initializeOwned` retains its own original/current copies, records the transferred source snapshot (and transactional array metadata default) for teardown, and releases transferred sources if cloning fails.
+- Added an invocation-level cleanup safety net that registers successful transaction read snapshots immediately, so validation failures before Stage creation still release them; failed releases remain queued for EvaluationContext retry. Stage cleanup runs first; shared leaf close states make the safety-net retry idempotent.
+- Added `TestHostProcedureStageClosesTransferredOwnedReadSnapshot`, proving the transferred lease plus two stage-owned leases are all released exactly once.
+- Code commits: `81dbfa897ba267e9be6e5a6f88e0d0eb13525034`, `e135d877a8a3e470c5414f0512e9b3f572fd4f75`, `d6375188021b1412ce2ec4fd824db3d09a88d1c3`, `3e36d58c563d43bb4f44e2ca5414de59d0c8305a`, `4ada3650cd2d5e836b018a754e68e1a918b1da42`, `9a2b392c668cf0419778823b379b2fd21e6bd1d8`; regression test `b4a718101f553e435ff3250742663244bd9f71fa`.
+- Workflow `48458934036`: Go 1.23 and Windows Automation jobs failed with `steps: null` and no logs. No source-level test/compile result is available; validation remains unverified.
+- Next: add end-to-end Host transaction ReadArray tests with native object references in both elements and metadata defaults, including metadata-validation failure and Release-retry paths; then run focused/full/race/vet/Windows validation when runners execute.
