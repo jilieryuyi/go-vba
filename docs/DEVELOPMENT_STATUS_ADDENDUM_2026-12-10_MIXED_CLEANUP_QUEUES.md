@@ -71,7 +71,9 @@ The public Host transaction adapter now preserves reverse-acquisition cleanup or
 
 Regression coverage:
 - `TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues` now asserts that a failed later metadata clone blocks release of the earlier array snapshot until retry succeeds.
-- `TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup` covers the equivalent ReadArray ownership path.
+- `TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup` covers the equivalent ReadArray ownership path. Both tests inject failures into every nested snapshot leaf and the first prerequisite retry, then verify that the dependent snapshot remains pending until the prerequisite succeeds.
 - The final Close barrier includes the dependent snapshot queue.
 
 Latest implementation commits: `e659a6b`, `de9836b`, `124aee7`, `1b95243`, `fcdae2d`.
+
+Latest test-fixture correction: `a44e71a` sets the injected Release-failure budget to cover the partial metadata rollback, both nested array-snapshot leaves, and the first adapter retry. This ensures the regression actually observes the blocked state before the successful retry.
