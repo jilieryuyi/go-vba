@@ -426,3 +426,84 @@ func TestClassInstanceConcurrentForeignRetainAndRelease(t *testing.T) {
 		t.Fatalf("Close after concurrent releases: %v", err)
 	}
 }
+
+func TestClassInterfaceViewForwardsForeignOwnerToken(t *testing.T) {
+	context := &EvaluationContext{}
+	instance := &classInstance{context: context, references: 1}
+	view := &classInterfaceView{instance: instance, interfaceName: "ITest"}
+	owner := runtime.NewObjectReferenceOwnerToken()
+
+	lease, err := view.RetainObjectReferenceFor(owner)
+	if err != nil {
+		t.Fatalf("interface view retain: %v", err)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("interface view did not preserve foreign owner token: owners=%d references=%d", owners, references)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("interface view release: %v", err)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("interface view release left foreign pin: owners=%d references=%d", owners, references)
+	}
+}
+
+func TestExternalInterfaceViewForwardsForeignOwnerToken(t *testing.T) {
+	context := &EvaluationContext{}
+	instance := &classInstance{context: context, references: 1}
+	view := &externalInterfaceView{instance: instance, interfaceName: "IExternal"}
+	owner := runtime.NewObjectReferenceOwnerToken()
+
+	lease, err := view.RetainObjectReferenceFor(owner)
+	if err != nil {
+		t.Fatalf("external interface view retain: %v", err)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("external interface view did not preserve foreign owner token: owners=%d references=%d", owners, references)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatalf("external interface view release: %v", err)
+	}
+	if owners, references := context.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("external interface view release left foreign pin: owners=%d references=%d", owners, references)
+	}
+}
+
+func TestEnvironmentNestedVariantStorageUsesReceivingOwnerToken(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{Name: "NestedForeignClass", Kind: ast.ClassModule}
+	if err := declaring.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := declaring.Evaluate(parseExpressionForContext("New NestedForeignClass"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+
+	receiving := NewEvaluationContext(semantic.ModuleOptions{})
+	environment := NewEnvironment()
+	if _, err := receiving.ensureEnvironmentCleanupToken(environment, cleanupOwnerEnvironment); err != nil {
+		t.Fatalf("register receiving Environment: %v", err)
+	}
+	arrayValue := runtime.Array([]runtime.Variant{value})
+	if err := environment.Declare("nestedArray", arrayValue, false); err != nil {
+		t.Fatalf("declare nested array: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("nested array owner counts = %d/%d, want 1/1", owners, references)
+	}
+	if err := environment.Close(); err != nil {
+		t.Fatalf("close nested array Environment: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("nested array release left pins: %d/%d", owners, references)
+	}
+
+	udtValue := runtime.UserDefinedValue("ForeignHolder", map[string]runtime.Variant{"Object": value})
+	if err := environment.Declare("nestedUDT", udtValue, false); err == nil {
+		t.Fatal("declare into closed Environment unexpectedly succeeded")
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("close declaring Context: %v", err)
+	}
+}
