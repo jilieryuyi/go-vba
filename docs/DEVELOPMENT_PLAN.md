@@ -8065,3 +8065,11 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Define ambiguous cancellation/commit retry semantics and fail-closed third-state behavior.
 - [x] Document why GoVBA journals, leases, and preflight fencing cannot make arbitrary Office/COM effects atomic.
 - [ ] Implement and run conformance tests against a concrete transactional database or Office Host adapter, including crash-before/after-commit and multi-process races.
+
+
+## 2026-12-10 — Atomic fixture rollback semantics
+
+- [x] Defer fencing high-water advancement until the modeled Host transaction succeeds.
+- [x] Preserve high-water on same-key/different-content and third-state rejection.
+- [x] Add regression tests for rejected operations not partially committing fencing metadata.
+- [ ] Run focused/full tests, race, vet, gofmt, and Windows Automation on a functioning Go 1.23 runner.
