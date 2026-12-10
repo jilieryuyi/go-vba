@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"testing"
+	"testing"\n\t"sync"
 )
 
 func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
@@ -345,5 +345,39 @@ func TestRecoveryGateReleaseRefusesChangedOwnerMetadata(t *testing.T) {
 	}
 	if err := os.Remove(ownerPath); err != nil { t.Fatal(err) }
 	if err := os.Remove(gatePath); err != nil { t.Fatal(err) }
+}
+
+func TestRecoveryGateConcurrentAcquisitionHasSingleWinner(t *testing.T) {
+	leasePath := filepath.Join(t.TempDir(), "operation.recovery-lock")
+	const contenders = 32
+	start := make(chan struct{})
+	results := make(chan func() error, contenders)
+	errorsSeen := make(chan error, contenders)
+	var wg sync.WaitGroup
+	for i := 0; i < contenders; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			release, err := acquireFileHostArgumentTransactionRecoveryGate(leasePath)
+			if err != nil { errorsSeen <- err; return }
+			results <- release
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+	close(errorsSeen)
+	winners := 0
+	for release := range results {
+		winners++
+		if err := release(); err != nil { t.Errorf("release winning gate: %v", err) }
+	}
+	if winners != 1 { t.Fatalf("gate winners=%d; want exactly one", winners) }
+	for err := range errorsSeen {
+		if !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+			t.Errorf("losing contender error=%v; want recovery-owned", err)
+		}
+	}
 }
 
