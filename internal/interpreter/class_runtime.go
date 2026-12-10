@@ -4093,6 +4093,10 @@ func (o *classInstance) procedureStaticEnvironment(key string) (*Environment, er
 	if err != nil {
 		return nil, err
 	}
+	if err := bindEnvironmentOwnerContext(o.context, environment); err != nil {
+		_ = environment.Close()
+		return nil, err
+	}
 	if o.staticLocals == nil {
 		o.staticLocals = make(map[string]*Environment)
 	}
