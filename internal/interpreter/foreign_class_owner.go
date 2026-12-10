@@ -43,6 +43,7 @@ func bindEnvironmentOwnerContext(context *EvaluationContext, environment *Enviro
 	environment.ownerContext = context
 	return nil
 }
+
 func (c *EvaluationContext) addForeignClassOwner(owner *runtime.ObjectReferenceOwnerToken) {
 	if c == nil || owner == nil {
 		return
