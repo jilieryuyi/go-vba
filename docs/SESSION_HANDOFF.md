@@ -6014,3 +6014,5 @@ Date: 2026-12-10
 - CI remains blocked: runs `48564981840`, `48565236562`, `48565843957`, `48565886553` show both Go and Windows jobs failed with no steps; log fetch returns BlobNotFound. Run `48565236562` retry reproduced the issue; retry of `48565886553` was requested. No compilation/test pass is claimed.
 
 - Updated checklist snapshot after atomic adapter hardening: 2,411 completed / 3,831 total = 62.93%. This is checklist completion only, not VBA/Office compatibility. Retry of run `48565886553` completed as attempt 2 and reproduced the same no-steps/no-logs failure.
+
+- Latest test-fixture correction: commit `2a150f3` scopes the active-lease validator to the coordinator integration test (not the standalone invalid-input test). No Actions run was returned for this final correction at inspection time.
