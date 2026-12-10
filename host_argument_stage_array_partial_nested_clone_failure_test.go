@@ -712,25 +712,34 @@ func TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites(t 
 		t.Fatalf("register Stage cleanup dependency: %v", err)
 	}
 
-	if err := adapter.retryPendingStageCleanup(); !errors.Is(err, interpreter.ErrCleanupDependencyBlocked) {
-		t.Fatalf("first scheduler pass error = %v, want blocked prerequisite", err)
+	// Exercise the public lifecycle boundary: Close must run the ready
+	// dependent cleanup, retain its blocked prerequisite, and never close the
+	// underlying Host transaction while that prerequisite remains pending.
+	if err := adapter.Close(); !errors.Is(err, interpreter.ErrCleanupDependencyBlocked) {
+		t.Fatalf("first adapter Close = %v, want blocked prerequisite", err)
 	}
 	if firstLease.closes != 1 || secondLease.closes != 0 {
-		t.Fatalf("first pass releases = %d/%d, want ready dependent only (1/0)", firstLease.closes, secondLease.closes)
+		t.Fatalf("first Close releases = %d/%d, want ready dependent only (1/0)", firstLease.closes, secondLease.closes)
 	}
 	if len(adapter.pendingStageCleanup) != 1 || len(adapter.pendingStageCleanupTokens) != 1 ||
 		adapter.pendingStageCleanupTokens[0] != secondToken {
 		t.Fatalf("blocked Stage task was not retained: payloads=%d tokens=%d", len(adapter.pendingStageCleanup), len(adapter.pendingStageCleanupTokens))
 	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host transaction Close calls while prerequisite is pending = %d, want 0", tx.closeCalls)
+	}
 	if !secondToken.CanComplete() {
 		t.Fatal("Stage prerequisite did not become ready after dependent cleanup")
 	}
 
-	if err := adapter.retryPendingStageCleanup(); err != nil {
-		t.Fatalf("second scheduler pass: %v", err)
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second adapter Close after prerequisite became ready: %v", err)
 	}
 	if secondLease.closes != 1 || len(adapter.pendingStageCleanup) != 0 {
-		t.Fatalf("second pass releases=%d pending=%d, want 1/0", secondLease.closes, len(adapter.pendingStageCleanup))
+		t.Fatalf("second Close releases=%d pending=%d, want 1/0", secondLease.closes, len(adapter.pendingStageCleanup))
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host transaction Close calls after all cleanup drained = %d, want 1", tx.closeCalls)
 	}
 	if err := adapter.cleanupDependencies.Validate(); err != nil {
 		t.Fatalf("cleanup registry invariant after scheduler passes: %v", err)
