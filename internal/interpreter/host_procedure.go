@@ -321,6 +321,8 @@ func (r *hostArgumentLocationRegistry) forInput(inputIndex int) *hostArgumentLoc
 // storage location. Its mutex serializes writes forwarded through aliases.
 type hostProcedureStage struct {
 	mu sync.Mutex
+	owner *runtime.ObjectReferenceOwnerToken
+	retired []runtime.Variant
 	reference runtime.ArgumentReference
 	original runtime.Variant
 	value runtime.Variant
@@ -342,17 +344,91 @@ func (s *hostProcedureStage) snapshot() runtime.Variant {
 	return s.value.Clone()
 }
 
+func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime.Variant) error {
+	if s == nil || c == nil { return ErrUnknownVariable }
+	s.owner = runtime.NewObjectReferenceOwnerToken()
+	original, err := runtime.CloneOwnedObjectReferencesFor(value, s.owner)
+	if err != nil {
+		var pending *runtime.PendingObjectReferenceCleanup
+		if errors.As(err, &pending) { c.retainPendingCloneCleanup(pending) }
+		s.owner.CloseAdmission()
+		return fmt.Errorf("retain original Host ByRef snapshot: %w", err)
+	}
+	current, err := runtime.CloneOwnedObjectReferencesFor(value, s.owner)
+	if err != nil {
+		s.owner.CloseAdmission()
+		if closeErr := runtime.CloseOwnedObjectReferences(original); closeErr != nil {
+			c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(original) })
+		}
+		var pending *runtime.PendingObjectReferenceCleanup
+		if errors.As(err, &pending) { c.retainPendingCloneCleanup(pending) }
+		return fmt.Errorf("retain staged Host ByRef snapshot: %w", err)
+	}
+	s.original, s.value = original, current
+	return nil
+}
+
+func safeCloseHostStageValue(value runtime.Variant) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("Host ByRef staged object cleanup panicked: %v", recovered)
+		}
+	}()
+	return runtime.CloseOwnedObjectReferences(value)
+}
+
+func (s *hostProcedureStage) closeOwned(c *EvaluationContext) error {
+	if s == nil || s.owner == nil { return nil }
+	s.owner.CloseAdmission()
+	s.mu.Lock()
+	values := make([]runtime.Variant, 0, len(s.retired)+2)
+	values = append(values, s.value, s.original)
+	values = append(values, s.retired...)
+	s.value, s.original = runtime.Empty(), runtime.Empty()
+	s.retired = nil
+	s.mu.Unlock()
+	var result error
+	for i := len(values)-1; i >= 0; i-- {
+		if err := safeCloseHostStageValue(values[i]); err != nil {
+			result = errors.Join(result, err)
+		}
+	}
+	if result != nil && c != nil {
+		c.retainPendingHostLeaseCleanup(func() error {
+			var retryErr error
+			for i := len(values)-1; i >= 0; i-- {
+				retryErr = errors.Join(retryErr, safeCloseHostStageValue(values[i]))
+			}
+			return retryErr
+		})
+	}
+	return result
+}
+
 func (s *hostProcedureStage) assignAndPublish(writer *variable, value runtime.Variant) error {
 	if s == nil { return ErrUnknownVariable }
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous := s.value
-	next := value.Clone()
-	s.value = next
+	var next runtime.Variant
+	var err error
+	if s.owner != nil {
+		next, err = runtime.CloneOwnedObjectReferencesFor(value, s.owner)
+		if err != nil { return err }
+	} else {
+		next = value.Clone()
+	}
 	if err := publishStagedAliasGroup(s.cells, writer, next); err != nil {
-		s.value = previous
+		if s.owner != nil {
+			if closeErr := safeCloseHostStageValue(next); closeErr != nil {
+				// Retain the failed release in the invocation's stage owner.
+				s.retired = append(s.retired, next)
+				return errors.Join(err, fmt.Errorf("retain failed Host ByRef candidate cleanup: %w", closeErr))
+			}
+		}
 		return err
 	}
+	s.retired = append(s.retired, s.value)
+	s.value = next
 	return nil
 }
 
@@ -525,24 +601,29 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 	hostWritesCommitted := false
 	defer func() {
 		recovered := recover()
+		var stageCleanupErr error
+		for _, stage := range stages {
+			stageCleanupErr = errors.Join(stageCleanupErr, stage.closeOwned(c))
+		}
 		releaseErr := releaseLeases()
+		cleanupErr := errors.Join(stageCleanupErr, releaseErr)
 		if releaseErr != nil {
 			c.retainPendingHostLeaseCleanup(releaseLeases)
 		}
 		if recovered != nil {
-			if releaseErr != nil {
+			if cleanupErr != nil {
 				panic(&HostArgumentInvocationPanicError{
 					Value: recovered,
 					CleanupError: &HostArgumentLeaseReleaseError{
-						Cause: releaseErr, WritesCommitted: hostWritesCommitted,
+						Cause: cleanupErr, WritesCommitted: hostWritesCommitted,
 					},
 				})
 			}
 			panic(recovered)
 		}
-		if releaseErr != nil {
+		if cleanupErr != nil {
 			err = errors.Join(err, &HostArgumentLeaseReleaseError{
-				Cause: releaseErr, WritesCommitted: hostWritesCommitted,
+				Cause: cleanupErr, WritesCommitted: hostWritesCommitted,
 			})
 		}
 	}()
@@ -699,7 +780,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 						return runtime.Variant{}, updated, snapshotErr
 					}
 					stage = &hostProcedureStage{
-						reference: input.Reference, original: value.Clone(), value: value.Clone(),
+						reference: input.Reference,
 						inputIndex: inputIndex, arrayMetadata: transactionalMetadata.Clone(),
 						originalArrayMetadata: transactionalMetadata.Clone(), transactionalArray: true,
 					}
@@ -784,7 +865,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 						stageReference = candidate
 					}
 					stage = &hostProcedureStage{
-						reference: stageReference, original: value.Clone(), value: value.Clone(),
+						reference: stageReference,
 						inputIndex: inputIndex, arrayVersioned: candidate, arrayVersion: arrayVersion,
 						arrayMetadata: arrayMetadata.Clone(), originalArrayMetadata: arrayMetadata.Clone(),
 					}
@@ -857,6 +938,10 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					}
 				}
 					stage = &hostProcedureStage{reference: input.Reference, original: value.Clone(), value: value.Clone(), inputIndex: inputIndex, versioned: versioned, version: version}
+				}
+			}
+				if initErr := stage.initializeOwned(c, value); initErr != nil {
+					return runtime.Variant{}, updated, fmt.Errorf("initialize Host ByRef argument %s ownership: %w", parameter.Name, initErr)
 				}
 			}
 			stageByKey[key] = stage
