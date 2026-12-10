@@ -19,6 +19,7 @@ Added `TestAtomicMutationAdapterObserveRejectsInvalidInputsBeforeStore`. A spy s
 
 - `5c0b8d3` — validate atomic mutation observations.
 - `37a6893` — add boundary regression coverage.
+- `21220d7`, `37cbf51` — normalize Go formatting in the implementation and regression file.
 
 ## Validation status
 
