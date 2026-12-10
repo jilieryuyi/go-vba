@@ -449,13 +449,19 @@ func TestOwnerTokenWaitsForPendingRecursiveCloneRollbackCleanup(t *testing.T) {
 	default:
 	}
 
-	if err := pending.Retry(); err != nil {
-		t.Fatalf("retry pending clone cleanup: %v", err)
+	if handles, references := token.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("registered pending cleanup = (%d handles, %d references), want (1, 1)", handles, references)
+	}
+	if err := token.RetryPendingCleanups(); err != nil {
+		t.Fatalf("owner retry pending clone cleanup: %v", err)
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("registered pending cleanup after retry = (%d handles, %d references), want (0, 0)", handles, references)
 	}
 	select {
 	case <-token.Done():
 	default:
-		t.Fatal("owner token Done did not close after pending cleanup completed")
+		t.Fatal("owner token Done did not close after owner-managed cleanup completed")
 	}
 	if closed, outstanding := token.Status(); !closed || outstanding != 0 {
 		t.Fatalf("owner token after cleanup = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
