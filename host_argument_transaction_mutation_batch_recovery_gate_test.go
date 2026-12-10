@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"testing"
 	"time"
 )
@@ -85,4 +86,30 @@ func TestRecoveryLeaseReleaseWaitsForOperationGate(t *testing.T) {
 	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("Release left lease marker: %v", err)
 	}
+}
+
+
+func TestRecoveryLeaseGateSerializesCompetingProcess(t *testing.T) {
+	if root := os.Getenv("GOVBA_RECOVERY_GATE_PROCESS_ROOT"); root != "" {
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+		if err != nil { os.Exit(2) }
+		request := newCoordinatorTestRequest(t, "lease-gate-cross-process")
+		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+		defer cancel()
+		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, store.gatePath(request))
+		if gate != nil { _ = gate.Close() }
+		if errors.Is(err, context.DeadlineExceeded) { os.Exit(0) }
+		os.Exit(1)
+	}
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-gate-cross-process")
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
+	if err != nil { t.Fatal(err) }
+	cmd := exec.Command(os.Args[0], "-test.run=^TestRecoveryLeaseGateSerializesCompetingProcess$")
+	cmd.Env = append(os.Environ(), "GOVBA_RECOVERY_GATE_PROCESS_ROOT="+root)
+	output, runErr := cmd.CombinedOutput()
+	if runErr != nil { _ = gate.Close(); t.Fatalf("competing process did not observe held gate (output %q): %v", output, runErr) }
+	if err := gate.Close(); err != nil { t.Fatal(err) }
 }
