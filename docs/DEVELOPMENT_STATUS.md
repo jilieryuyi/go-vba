@@ -1,3 +1,6 @@
+
+
+- Follow-up correction: the test inspects both nested object paths from the outer UDT value (the helper traverses the `Nested` field itself), avoiding an incorrect extra level of traversal. Commit: `d2ac63a`.
 ## 2026-12-10 — Public ByRef object-bearing Variant write snapshot
 
 - Added `host_argument_reference_object_variant_test.go` with `TestPublicHostArgumentReferenceWritePreservesNestedObjectVariantGraph`.
