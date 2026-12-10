@@ -381,3 +381,71 @@ func TestRecoverStagedCommitWithLeaseMarksUnknownOnHostPublishFailure(t *testing
 	}
 	if _, err := os.Stat(leases.leasePath(request)); !errors.Is(err, os.ErrNotExist) { t.Fatalf("lease not released: %v", err) }
 }
+
+
+func TestRecoverStagedCommitWithLeaseUsesDurableHostResultWithoutRepublishing(t *testing.T) {
+	ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, _ := prepareFencedStagedCommitRecovery(t, "staged-commit-host-result-lookup")
+	lookupCalls, publishCalls := 0, 0
+	resolution, audit, err := RecoverStagedHostArgumentTransactionCommitWithLeaseAndLookup(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(gotCtx context.Context, got HostArgumentTransactionOperationRequest) (string, bool, error) {
+			lookupCalls++
+			if err := leases.ValidateActiveRecoveryLease(gotCtx, got, mustLeaseTokenForTest(t, leases, got), 1); err != nil {
+				t.Fatalf("lookup did not run under active lease: %v", err)
+			}
+			return "host-durable-result-42", true, nil
+		},
+		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload, string, uint64) (string, error) {
+			publishCalls++
+			return "unexpected-republish", nil
+		},
+	)
+	if err != nil { t.Fatal(err) }
+	if lookupCalls != 1 || publishCalls != 0 { t.Fatalf("lookup=%d publish=%d; want 1 and 0", lookupCalls, publishCalls) }
+	if resolution.State != HostArgumentTransactionResolutionCommitted || resolution.ResultToken != "host-durable-result-42" ||
+		audit.Status != HostArgumentTransactionMutationBatchAuditConsistent {
+		t.Fatalf("resolution=%+v audit=%+v", resolution, audit)
+	}
+	if _, err := os.Stat(leases.leasePath(request)); !errors.Is(err, os.ErrNotExist) { t.Fatalf("lease not released: %v", err) }
+}
+
+func TestRecoverStagedCommitWithLeasePublishesWhenHostResultMissing(t *testing.T) {
+	ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, _ := prepareFencedStagedCommitRecovery(t, "staged-commit-host-result-missing")
+	lookupCalls, publishCalls := 0, 0
+	resolution, _, err := RecoverStagedHostArgumentTransactionCommitWithLeaseAndLookup(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(context.Context, HostArgumentTransactionOperationRequest) (string, bool, error) {
+			lookupCalls++
+			return "", false, nil
+		},
+		func(_ context.Context, _ HostArgumentTransactionOperationRequest, _ HostArgumentTransactionPayload, token string, epoch uint64) (string, error) {
+			publishCalls++
+			if token == "" || epoch != 1 { t.Fatalf("token=%q epoch=%d", token, epoch) }
+			return "new-host-result", nil
+		},
+	)
+	if err != nil { t.Fatal(err) }
+	if lookupCalls != 1 || publishCalls != 1 || resolution.State != HostArgumentTransactionResolutionCommitted ||
+		resolution.ResultToken != "new-host-result" {
+		t.Fatalf("lookup=%d publish=%d resolution=%+v", lookupCalls, publishCalls, resolution)
+	}
+}
+
+func TestRecoverStagedCommitWithLeaseRejectsInconsistentHostLookup(t *testing.T) {
+	ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, _ := prepareFencedStagedCommitRecovery(t, "staged-commit-host-result-inconsistent")
+	publishCalls := 0
+	resolution, _, err := RecoverStagedHostArgumentTransactionCommitWithLeaseAndLookup(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(context.Context, HostArgumentTransactionOperationRequest) (string, bool, error) {
+			return "orphan-token", false, nil
+		},
+		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload, string, uint64) (string, error) {
+			publishCalls++
+			return "unexpected", nil
+		},
+	)
+	if !errors.Is(err, ErrInvalidHostArgumentTransaction) || publishCalls != 0 ||
+		resolution.State != HostArgumentTransactionResolutionUnknown {
+		t.Fatalf("resolution=%+v err=%v publish calls=%d", resolution, err, publishCalls)
+	}
+}
