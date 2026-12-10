@@ -243,7 +243,7 @@ func (e *HostArgumentTransactionRejectedCleanupError) RetryCleanup() error {
 
 	e.mu.Lock()
 	e.cleanupInProgress = false
-	if closeErr == nil && e.transaction == tx {
+	if closeErr == nil {
 		e.transaction = nil
 	}
 	e.mu.Unlock()
