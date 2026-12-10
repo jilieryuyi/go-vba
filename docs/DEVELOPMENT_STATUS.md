@@ -20730,3 +20730,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Confirms successful siblings are discharged exactly once, only the failed sibling remains queued, the shared prerequisite stays blocked until all siblings finish, and the registry remains valid throughout.
 - Test commit: `0a54971`.
 - CI has not yet produced Go test output; prior attempts terminated with no assigned runner.
+
+## 2026-12-10 — Multi-layer cleanup DAG recovery
+
+- Added a three-node Stage cleanup dependency chain with a first-attempt native Release failure at every level.
+- Verified six retry boundaries: downstream prerequisites remain blocked, only the next eligible node is attempted, token ownership remains with queued work until completion, and completed resources are not released again.
+- Registry invariants are checked after every pass; the final pending-token count must be zero.
+- Test commits: `0a3f649`, `3002698`, `8c1c664`.
+- CI runner allocation remains unavailable in recent runs; no Go test output has been produced.
