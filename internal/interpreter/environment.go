@@ -207,7 +207,14 @@ func (v *variable) currentDispatchRevision() (uint64, error) {
 // in assignValue; sibling aliases advance exactly once as their snapshots move.
 func publishStagedAliasGroup(cells []*variable, writer *variable, value runtime.Variant) error {
 	for _, cell := range cells {
-		if err := cell.publishStagedAliasSnapshot(value, cell != writer); err != nil {
+		// assignValue invokes this callback while holding the writer's
+		// accessMu. The writer already owns the new staged value and has
+		// advanced its revision, so publishing it again would self-conflict
+		// with TryLock in publishStagedAliasSnapshot.
+		if cell == writer {
+			continue
+		}
+		if err := cell.publishStagedAliasSnapshot(value, true); err != nil {
 			return err
 		}
 	}
