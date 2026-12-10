@@ -2191,6 +2191,10 @@ func (c *EvaluationContext) RegisterModule(module *ast.Module) (resultErr error)
 	if err != nil {
 		return fmt.Errorf("create module %s Environment: %w", module.Name, err)
 	}
+	if err := bindEnvironmentOwnerContext(c, moduleVariables); err != nil {
+		_ = moduleVariables.Close()
+		return fmt.Errorf("bind module %s Environment owner: %w", module.Name, err)
+	}
 	moduleCommitted := false
 	defer func() {
 		if moduleCommitted {
@@ -2982,6 +2986,10 @@ func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureD
 		if err != nil {
 			return nil, fmt.Errorf("create module Static Environment for %s.%s: %w", moduleState.module.Name, procedure.Name, err)
 		}
+		if err := bindEnvironmentOwnerContext(c, environment); err != nil {
+			_ = environment.Close()
+			return nil, fmt.Errorf("bind module Static Environment owner: %w", err)
+		}
 		if moduleState.staticLocals == nil {
 			moduleState.staticLocals = make(map[string]*Environment)
 		}
@@ -2994,6 +3002,10 @@ func (c *EvaluationContext) procedureStaticEnvironment(procedure *ast.ProcedureD
 	environment, err := NewChildEnvironmentChecked(parent)
 	if err != nil {
 		return nil, fmt.Errorf("create procedure Static Environment for %s: %w", procedure.Name, err)
+	}
+	if err := bindEnvironmentOwnerContext(c, environment); err != nil {
+		_ = environment.Close()
+		return nil, fmt.Errorf("bind procedure Static Environment owner: %w", err)
 	}
 	if c.staticLocals == nil {
 		c.staticLocals = make(map[*ast.ProcedureDeclaration]*Environment)
