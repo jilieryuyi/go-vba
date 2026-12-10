@@ -16,6 +16,8 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 - [Cleanup dependency index invariants and sparse graph coverage (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_INDEX_BUCKETS.md)
 
+- [One-sided cleanup dependency index regression (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ONE_SIDED_DEPENDENCY_INDEX.md)
+
 ## Project scope
 
 - VBA source loading and project/module representation
