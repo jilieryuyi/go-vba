@@ -1381,3 +1381,31 @@ func TestPublicHostTransactionAdapterCloseWaitsForStageArrayAndRejectsNewOperati
 	}
 	if err := adapter.beginOperation("post-close operation"); err == nil { t.Fatal("operation entered after adapter was closed") }
 }
+
+type countingCloseNativeStageTransaction struct {
+	noOpNativeStageTransaction
+	closeCalls int
+}
+
+func (transaction *countingCloseNativeStageTransaction) Close() error {
+	transaction.closeCalls++
+	return nil
+}
+
+func TestPublicHostTransactionAdapterDoesNotCloseHostWhileSnapshotCleanupFails(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &retryableBridgeNativeOwner{failuresRemaining: 2}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil { t.Fatal(err) }
+	transaction := &countingCloseNativeStageTransaction{noOpNativeStageTransaction: noOpNativeStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: transaction}
+	metadata := runtime.ArrayArgumentMetadata{ElementDefault: runtime.Nothing(), Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}}}
+	if err := adapter.StageArray(context.Background(), location, source, metadata); err == nil { t.Fatal("StageArray succeeded despite injected callback-snapshot Release failure") }
+	if err := adapter.Close(); err == nil { t.Fatal("first Close succeeded despite injected cleanup retry failure") }
+	if transaction.closeCalls != 0 { t.Fatalf("underlying Close calls after failed cleanup = %d, want 0", transaction.closeCalls) }
+	if err := adapter.beginOperation("operation after failed Close"); err == nil { t.Fatal("operation entered after terminal Close request") }
+	if err := adapter.Close(); err != nil { t.Fatalf("second Close retry: %v", err) }
+	if transaction.closeCalls != 1 { t.Fatalf("underlying Close calls after successful retry = %d, want 1", transaction.closeCalls) }
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
+}
