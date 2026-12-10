@@ -433,7 +433,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err := os.Link(tmpPath, path); err != nil {
 		cleanupTemp()
 		if errors.Is(err, os.ErrExist) {
-			existing, readErr := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
+			existing, readErr := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(path))
 			if readErr != nil { return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, readErr) }
 			return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, string(existing))
 		}
@@ -665,7 +665,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) PublishRece
 	defer gate.Close()
 	if err := ctx.Err(); err != nil { return err }
 
-	data, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(s.leasePath(request))
+	data, err := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(s.leasePath(request)))
 	if err != nil {
 		return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err)
 	}
