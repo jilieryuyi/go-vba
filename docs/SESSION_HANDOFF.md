@@ -6801,3 +6801,14 @@ Date: 2026-12-11
 - Tests: `aab78e659f68347de40ef619e8812c9a73e27fae`.
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_LIKE_LITERAL_CLOSING_BRACKET.md`.
 - Validation has not yet been run; do not claim CI or local test success.
+
+
+## Iterative VBA Like matcher — 2026-12-11
+
+- Replaced recursive memoized wildcard matching with rolling-row dynamic programming to avoid input-proportional recursion depth and per-state map allocation.
+- Added a 100,000-character regression case for wildcard matches and misses.
+- Preserved the preceding literal closing bracket character-class support and its regression tests.
+- Matcher: `117a522ce7ca6122f477b34422894030b8dc0b2e`.
+- Long-input tests: `93b8d072b4c382bbe4a6e433b59ea68bd273a04b`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ITERATIVE_LIKE_MATCHER.md`.
+- Local Go tests have not been executed; observe CI and do not claim success without actual job steps/results.
