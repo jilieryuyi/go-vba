@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/jilieryuyi/go-vba/internal/source"
 )
@@ -145,12 +146,43 @@ func Convert(value Variant, target Kind) (Variant, error) {
 	}
 }
 
+ // stringForCoercion converts a BSTR to a Go string only when its UTF-16
+ // payload contains valid surrogate pairs. Parsing invalid UTF-16 through
+ // utf16.Decode would silently replace isolated surrogates with U+FFFD.
+func stringForCoercion(value Variant) (string, error) {
+	units, err := value.TextUTF16()
+	if err != nil {
+		return "", err
+	}
+	runes := make([]rune, 0, len(units))
+	for i := 0; i < len(units); i++ {
+		unit := units[i]
+		switch {
+		case unit >= 0xD800 && unit <= 0xDBFF:
+			if i+1 >= len(units) || units[i+1] < 0xDC00 || units[i+1] > 0xDFFF {
+				return "", ErrTypeMismatch
+			}
+			runes = append(runes, utf16.DecodeRune(rune(unit), rune(units[i+1])))
+			i++
+		case unit >= 0xDC00 && unit <= 0xDFFF:
+			return "", ErrTypeMismatch
+		default:
+			runes = append(runes, rune(unit))
+		}
+	}
+	return string(runes), nil
+}
+
 func convertDate(value Variant) (Variant, error) {
 	switch value.kind {
 	case EmptyKind:
 		return DateFromOADate(0)
 	case StringKind:
-		return parseCDateText(strings.TrimSpace(value.text))
+		text, err := stringForCoercion(value)
+		if err != nil {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
+		}
+		return parseCDateText(strings.TrimSpace(text))
 	default:
 		n, err := numericFloat64(value)
 		if err != nil {
@@ -202,13 +234,18 @@ func convertBoolean(value Variant) (Variant, error) {
 	case BooleanKind:
 		return value.Clone(), nil
 	case StringKind:
-		switch strings.ToLower(strings.TrimSpace(value.text)) {
+		text, err := stringForCoercion(value)
+		if err != nil {
+			return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
+		}
+		text = strings.TrimSpace(text)
+		switch strings.ToLower(text) {
 		case "true":
 			return Boolean(true), nil
 		case "false":
 			return Boolean(false), nil
 		default:
-			n, err := strconv.ParseFloat(strings.TrimSpace(value.text), 64)
+			n, err := strconv.ParseFloat(text, 64)
 			if err != nil {
 				return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", err)
 			}
@@ -325,7 +362,11 @@ func numericFloat64(value Variant) (float64, error) {
 		f, _ := value.decimal.Float64()
 		return f, nil
 	case StringKind:
-		s := strings.TrimSpace(value.text)
+		text, err := stringForCoercion(value)
+		if err != nil {
+			return 0, err
+		}
+		s := strings.TrimSpace(text)
 		if s == "" {
 			return 0, ErrTypeMismatch
 		}
@@ -367,7 +408,11 @@ func numericRat(value Variant) (*big.Rat, error) {
 		}
 		return new(big.Rat).SetFloat64(value.real), nil
 	case StringKind:
-		r, ok := new(big.Rat).SetString(strings.TrimSpace(value.text))
+		text, err := stringForCoercion(value)
+		if err != nil {
+			return nil, err
+		}
+		r, ok := new(big.Rat).SetString(strings.TrimSpace(text))
 		if !ok {
 			return nil, ErrTypeMismatch
 		}
