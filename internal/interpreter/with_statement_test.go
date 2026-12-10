@@ -997,6 +997,8 @@ type withLeaseProbeState struct {
 	mu sync.Mutex
 	retains int
 	releases int
+	releaseAttempts int
+	releaseFailures int
 	value int64
 }
 
@@ -1012,8 +1014,13 @@ func (o *withLeaseProbeObject) RetainObjectReference() (runtime.ObjectReferenceL
 
 func (l *withLeaseProbe) Close() error {
 	l.state.mu.Lock()
+	defer l.state.mu.Unlock()
+	l.state.releaseAttempts++
+	if l.state.releaseFailures > 0 {
+		l.state.releaseFailures--
+		return errors.New("simulated Host Release failure")
+	}
 	l.state.releases++
-	l.state.mu.Unlock()
 	return nil
 }
 
@@ -1117,5 +1124,74 @@ func TestWithPropertyGetReceiverReleasesTemporaryObjectLeaseAfterBody(t *testing
 	defer state.mu.Unlock()
 	if state.retains != state.releases {
 		t.Fatalf("object references unbalanced after context close: AddRef=%d Release=%d", state.retains, state.releases)
+	}
+}
+
+
+func TestWithReceiverLeaseReleaseFailureIsRetainedForContextRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	holderModule := &ast.Module{
+		Name: "WithLeaseRetryHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value", ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue")},
+			&ast.ProcedureDeclaration{Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value", Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}}, Body: parseStatementsForContext("Set mValue = newValue")},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &withLeaseProbeState{value: 2}
+	probe := runtime.ObjectValue(&withLeaseProbeObject{state: state})
+	holder, err := ctx.Evaluate(parseExpressionForContext("New WithLeaseRetryHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("probe", probe); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = probe")); err != nil {
+		t.Fatalf("store probe: %v", err)
+	}
+	state.mu.Lock()
+	state.releaseFailures = 1
+	state.mu.Unlock()
+	err = ctx.Execute(parseStatementsForContext(
+		"With holder.Value\n" +
+			"  .Value = .Value + 3\n" +
+			"End With",
+	))
+	if err == nil || !strings.Contains(err.Error(), "simulated Host Release failure") {
+		t.Fatalf("With should report its failed receiver release, got %v", err)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending Variant cleanup entries = %d, want 1", len(ctx.pendingVariantCleanup))
+	}
+	state.mu.Lock()
+	valueAfterWith := state.value
+	attemptsAfterWith := state.releaseAttempts
+	releasesAfterWith := state.releases
+	state.mu.Unlock()
+	if valueAfterWith != 5 {
+		t.Fatalf("probe.Value after With = %d, want 5", valueAfterWith)
+	}
+	if attemptsAfterWith != 1 || releasesAfterWith != 0 {
+		t.Fatalf("release attempts/successes after With = %d/%d, want 1/0", attemptsAfterWith, releasesAfterWith)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry the retained With receiver lease: %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.releaseAttempts != 2 || state.releases != 1 {
+		t.Fatalf("release attempts/successes after retry = %d/%d, want 2/1", state.releaseAttempts, state.releases)
+	}
+	if state.retains != state.releases {
+		t.Fatalf("object references unbalanced after retry: AddRef=%d Release=%d", state.retains, state.releases)
 	}
 }
