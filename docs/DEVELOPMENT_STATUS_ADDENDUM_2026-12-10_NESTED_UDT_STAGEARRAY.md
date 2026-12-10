@@ -12,3 +12,7 @@
 Added `TestCloneOwnedObjectReferencesPreservesPartialNestedRollbackCleanup`. It constructs a nested UDT with two object fields, injects failure on the second Retain, then injects failure on rollback Release of the first acquired lease. The test asserts the returned error exposes `PendingObjectReferenceCleanup`, the pending count remains one, Retry completes exactly once, and closing the non-owning source value does not release clone-owned leases.
 
 This is test coverage of the existing atomic clone/rollback implementation; production code was not changed. GitHub Actions status is pending/unknown until the run for the latest test commit completes. No test pass is claimed.
+
+## Owner-token shutdown regression
+
+Added `TestOwnerTokenWaitsForPendingRecursiveCloneRollbackCleanup`. The test performs an owner-aware recursive clone, injects a later Retain failure and a rollback Release failure, closes owner admission, and asserts the owner token's Done channel remains open while the pending lease exists. After `PendingObjectReferenceCleanup.Retry` succeeds, Done closes and outstanding ownership reaches zero. This establishes the contract between retryable clone rollback and owner-token teardown; it does not yet prove every EvaluationContext path registers and retries pending cleanup automatically.
