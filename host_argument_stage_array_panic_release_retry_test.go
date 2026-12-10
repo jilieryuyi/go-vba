@@ -544,6 +544,19 @@ func TestStageCleanupRetriesMultiLayerDependencyDAGInOrderAcrossFailures(t *test
 		if got := len(adapter.pendingStageCleanup); got != wantQueues[pass] {
 			t.Fatalf("pass %d: pending Stage entries = %d, want %d", pass+1, got, wantQueues[pass])
 		}
+		completed := pass / 2
+		if pass%2 == 1 {
+			completed++
+		}
+		for i, token := range tokens {
+			wantOwner := hostCleanupOwnerStage
+			if i < completed {
+				wantOwner = ""
+			}
+			if got := token.Owner(); got != wantOwner {
+				t.Fatalf("pass %d: token %d owner = %q, want %q", pass+1, i, got, wantOwner)
+			}
+		}
 		if err := registry.Validate(); err != nil {
 			t.Fatalf("pass %d: dependency registry invariant: %v", pass+1, err)
 		}
