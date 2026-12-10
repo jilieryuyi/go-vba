@@ -637,7 +637,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) PublishRece
 	// gate. Checking only in CurrentFencingEpoch is too late: the gate open
 	// itself would already have modified the replacement directory.
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, s.rootIdentity); err != nil { return err }
-	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, s.root, s.rootIdentity, filepath.Base(s.gatePath(request)))
 	if err != nil { return err }
 	defer gate.Close()
 	if err := ctx.Err(); err != nil { return err }
