@@ -72,3 +72,85 @@ func TestLikeMatcherHandlesLongValuesWithoutRecursiveBacktracking(t *testing.T) 
 		}
 	}
 }
+
+
+func TestLikeIterativeMatcherMatchesReferenceExhaustively(t *testing.T) {
+	tokenSet := []likeToken{
+		{kind: likeLiteral, unit: 'a'},
+		{kind: likeLiteral, unit: 'b'},
+		{kind: likeAny},
+		{kind: likeMany},
+		{kind: likeDigit},
+		{kind: likeClass, ranges: []likeRange{{first: 'a', last: 'b'}}},
+		{kind: likeClass, ranges: []likeRange{{first: 'a', last: 'a'}}, negated: true},
+	}
+	values := enumerateLikeTestStrings([]uint16{'a', 'b', '1'}, 4)
+	var enumeratePatterns func([]likeToken, int)
+	enumeratePatterns = func(prefix []likeToken, remaining int) {
+		if len(prefix) > 0 {
+			for _, value := range values {
+				for _, mode := range []CompareMode{CompareBinary, CompareText} {
+					want := referenceMatchLikeUTF16(value, prefix, mode)
+					got := matchLikeUTF16(value, prefix, mode)
+					if got != want {
+						t.Fatalf("value=%q tokens=%#v mode=%d: got %v, want %v", string(value), prefix, mode, got, want)
+					}
+				}
+			}
+		}
+		if remaining == 0 {
+			return
+		}
+		for _, token := range tokenSet {
+			next := append(append([]likeToken(nil), prefix...), token)
+			enumeratePatterns(next, remaining-1)
+		}
+	}
+	enumeratePatterns(nil, 4)
+}
+
+func enumerateLikeTestStrings(alphabet []uint16, maxLength int) [][]uint16 {
+	values := [][]uint16{{}}
+	var extend func([]uint16, int)
+	extend = func(prefix []uint16, remaining int) {
+		if remaining == 0 {
+			return
+		}
+		for _, unit := range alphabet {
+			next := append(append([]uint16(nil), prefix...), unit)
+			values = append(values, next)
+			extend(next, remaining-1)
+		}
+	}
+	extend(nil, maxLength)
+	return values
+}
+
+func referenceMatchLikeUTF16(value []uint16, tokens []likeToken, mode CompareMode) bool {
+	type state struct{ value, token int }
+	memo := make(map[state]bool)
+	known := make(map[state]bool)
+	var match func(int, int) bool
+	match = func(valueIndex, tokenIndex int) bool {
+		key := state{value: valueIndex, token: tokenIndex}
+		if known[key] {
+			return memo[key]
+		}
+		known[key] = true
+		result := false
+		if tokenIndex == len(tokens) {
+			result = valueIndex == len(value)
+		} else if tokens[tokenIndex].kind == likeMany {
+			result = match(valueIndex, tokenIndex+1)
+			if !result && valueIndex < len(value) {
+				result = match(valueIndex+1, tokenIndex)
+			}
+		} else if valueIndex < len(value) {
+			result = likeTokenMatchesUnit(tokens[tokenIndex], value[valueIndex], mode) &&
+				match(valueIndex+1, tokenIndex+1)
+		}
+		memo[key] = result
+		return result
+	}
+	return match(0, 0)
+}
