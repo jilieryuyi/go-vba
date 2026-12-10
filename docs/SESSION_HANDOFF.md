@@ -5994,3 +5994,15 @@ Date: 2026-12-10
 - Next: validate the focused test set and full suite when Actions runner is available; then implement a real Host-owned durable transaction for accepted token/epoch + compare-and-apply + idempotency receipt. The in-memory test adapter is contract coverage only, not production proof.
 
 - Updated checklist snapshot after coordinator fencing work: 2,405 completed / 3,820 total = 62.96%. This is task-checklist completion only, not VBA or Office compatibility.
+
+
+# Reusable atomic Host mutation adapter
+
+Date: 2026-12-10
+
+- Added `HostArgumentTransactionAtomicMutationStore` and `HostArgumentTransactionAtomicMutationAdapter` in `host_argument_transaction_mutation_fencing.go`. The adapter derives the stable idempotency key, validates fence/request/mutation inputs, and delegates to a Host-owned atomic transaction.
+- Store contract requires token ownership validation, durable epoch high-water, idempotency lookup/recording, expected-state comparison, and side effect/conflict to commit atomically. The GoVBA adapter itself does not claim to implement that storage transaction.
+- Added `host_argument_transaction_mutation_atomic_adapter_test.go` covering stable key and exactly-once replay across a successor lease, stale-owner rejection, invalid input rejection, and coordinator integration.
+- Commits: `a42d66a`, `76e729e`, `de92382`, `60151d2`.
+- Validation is not yet run; do not claim compilation, tests, race, vet, or Windows Automation passed.
+- Next: implement the store contract in the concrete Office Host integration with durable atomic commit, then exercise crash-after-Host-commit-before-receipt-save and separate-process takeover.
