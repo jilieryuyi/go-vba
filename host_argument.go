@@ -551,9 +551,24 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	if err := t.claimStageShape(location.Identity, true); err != nil {
 		return err
 	}
-	return callPublicHostTransactionCallback("StageArray", func() error {
-		return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: value.Clone()}, hostArrayMetadataFromRuntime(converted))
+
+	// The Host callback receives an isolated, independently retained snapshot.
+	// Its lifetime is deliberately limited to this synchronous callback: a
+	// transaction that keeps the staged value must acquire its own references
+	// before returning. This keeps native wrappers alive during callback
+	// execution without transferring the interpreter's ownership to the Host.
+	staged, cloneErr := runtime.CloneOwnedObjectReferences(value)
+	if cloneErr != nil {
+		return fmt.Errorf("clone Host array stage snapshot ownership: %w", cloneErr)
+	}
+	stageErr := callPublicHostTransactionCallback("StageArray", func() error {
+		return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged}, hostArrayMetadataFromRuntime(converted))
 	})
+	closeErr := runtime.CloseOwnedObjectReferences(staged)
+	if closeErr != nil {
+		closeErr = fmt.Errorf("release Host array stage callback snapshot: %w", closeErr)
+	}
+	return errors.Join(stageErr, closeErr)
 }
 
 func callPublicHostTransactionResult[T any](name string, callback func() (T, error), zero T) (value T, err error) {
