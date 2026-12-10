@@ -313,3 +313,30 @@ func TestAtomicFencedHostLedgerKeyConflictDoesNotAdvanceEpoch(t *testing.T) {
 	ledger.mu.Unlock()
 	if epoch != 3 { t.Fatalf("rejected key conflict advanced epoch to %d, want 3", epoch) }
 }
+
+
+func TestAtomicFencedHostLedgerEpochBarrierIsMonotonic(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-epoch-barrier")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ctx := context.Background()
+
+	if err := ledger.AdvanceFencingEpoch(ctx, request, 4); err != nil {
+		t.Fatal(err)
+	}
+	if err := ledger.AdvanceFencingEpoch(ctx, request, 4); err != nil {
+		t.Fatalf("same epoch retry: %v", err)
+	}
+	if err := ledger.AdvanceFencingEpoch(ctx, request, 3); !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("stale epoch barrier error=%v, want stale fencing epoch", err)
+	}
+	scope := atomicLedgerOperationScope(request)
+	ledger.mu.Lock()
+	epoch := ledger.epochs[scope]
+	ledger.mu.Unlock()
+	if epoch != 4 {
+		t.Fatalf("Host fencing high-water=%d, want 4", epoch)
+	}
+	if ledger.effects != 0 || len(ledger.receipts) != 0 {
+		t.Fatalf("epoch barrier changed business state: effects=%d receipts=%d", ledger.effects, len(ledger.receipts))
+	}
+}
