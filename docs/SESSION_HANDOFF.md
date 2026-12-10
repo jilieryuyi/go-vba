@@ -5498,3 +5498,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Additional retry regression: `TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnContextClose` injects three consecutive Release failures during teardown, leaving two stage-owned leases pending after the invocation-level snapshot safety net closes the transferred source snapshots. `EvaluationContext.Close` retries the retained obligation and reaches zero outstanding leases. Commit: `7c026107e4ecd7c8e81b9787ac47ca32b8feb066`.
 
 CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: Go workflow run `48463723800` completed with failure for both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)`. Both jobs again expose `steps: null` and `logs_url: null`; fetching job logs returns `BlobNotFound`. This is not actionable evidence of a source-code test failure or a passing test. Local clone/test remains blocked by DNS resolution failure for github.com.
+
+
+## 2026-12-10 — Variant UTF-16 empty-payload clone preservation
+
+- Fixed `Variant.Clone` to use the shared `cloneUTF16Units` helper instead of `append([]uint16(nil), ...)`. This preserves allocated-empty versus nil UTF-16 payload shape while still detaching storage.
+- Added `TestVariantClonePreservesAllocatedEmptyUTF16String`.
+- Commits: `5a5a20b` (runtime fix), `e118941` (regression test).
+- GitHub Actions run `48539483927` failed with both Go 1.23 jobs returning `steps: null`, no logs URL, and no downloadable logs. No test, formatting, race, vet, or Windows Automation pass is claimed.
+- Next: audit direct UTF-16 payload copies and add nested Variant array/UDT clone shape regressions; then resume the cross-project Class ownership workstream after the clone ownership invariants are covered.
