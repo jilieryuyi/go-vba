@@ -1132,20 +1132,22 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr
 	if err != nil {
 		return err
 	}
-	if receiver.Kind() != runtime.ObjectKind && receiver.Kind() != runtime.UserDefinedKind {
-		return fmt.Errorf("%w: With expression must evaluate to an object", ErrUnsupportedExpression)
-	}
-	// Evaluate returns an owned temporary graph when a receiver expression
-	// invokes Property Get or another object-producing expression. The stack
-	// needs only a borrowed snapshot: Clone deliberately drops ownership
-	// metadata, so keep the original value here and release it at scope exit.
-	// If Release fails, transfer the exact graph to the context retry queue.
+	// Evaluate may produce an owned temporary graph even when the resulting
+	// value is not a legal With receiver (for example, an array expression).
+	// Establish cleanup before validating the receiver kind so rejected values
+	// cannot leak nested object references.
 	defer func() {
 		if cleanupErr := closeOwnedObjectReferencesSafely(receiver); cleanupErr != nil {
 			c.pendingVariantCleanup = append(c.pendingVariantCleanup, c.trackVariantCleanup(receiver))
 			resultErr = errors.Join(resultErr, fmt.Errorf("release With receiver temporary: %w", cleanupErr))
 		}
 	}()
+	if receiver.Kind() != runtime.ObjectKind && receiver.Kind() != runtime.UserDefinedKind {
+		return fmt.Errorf("%w: With expression must evaluate to an object", ErrUnsupportedExpression)
+	}
+	// The stack needs only a borrowed snapshot: Clone deliberately drops
+	// ownership metadata, so keep the original value here and release it at
+	// scope exit. If Release fails, transfer the exact graph to the retry queue.
 	var receiverCell *variable
 	if receiver.Kind() == runtime.UserDefinedKind {
 		// UDT With receivers must retain their original storage cell so leading-dot
