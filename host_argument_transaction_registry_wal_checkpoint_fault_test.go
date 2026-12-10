@@ -284,3 +284,73 @@ func TestHostArgumentTransactionRegistryWALProcessCrashAfterTruncateBeforeSync(t
 		t.Fatalf("entries after repeated checkpoint = (%+v, %v), want stable single record", finalEntries, err)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALProcessCrashDuringSnapshotTempWrite(t *testing.T) {
+	if path := os.Getenv("GOVBA_WAL_SNAPSHOT_TEMP_WRITE_CRASH_PATH"); path != "" {
+		wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+		if err != nil {
+			os.Exit(2)
+		}
+		record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "snapshot-temp-write-crash")
+		if sequence, err := wal.Append(record); err != nil || sequence != 1 {
+			os.Exit(3)
+		}
+		wal.publishSnapshot = func(snapshotPath string, data []byte) error {
+			ops := defaultHostArgumentTransactionWALSnapshotFileOps()
+			ops.write = func(file *os.File, content []byte) error {
+				n := len(content) / 2
+				if n == 0 {
+					n = 1
+				}
+				if _, err := file.Write(content[:n]); err != nil {
+					os.Exit(4)
+				}
+				// Leave a partially written temporary file behind. No rename
+				// occurred, so the existing snapshot (if any) remains intact.
+				os.Exit(76)
+				return nil
+			}
+			return writeAtomicWALSnapshotWithOps(snapshotPath, data, ops)
+		}
+		_, _ = wal.Checkpoint()
+		os.Exit(5)
+	}
+
+	path := filepath.Join(t.TempDir(), "snapshot-temp-write-crash.wal")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHostArgumentTransactionRegistryWALProcessCrashDuringSnapshotTempWrite$")
+	cmd.Env = append(os.Environ(), "GOVBA_WAL_SNAPSHOT_TEMP_WRITE_CRASH_PATH="+path)
+	runErr := cmd.Run()
+	exitErr, ok := runErr.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 76 {
+		t.Fatalf("snapshot temp-write crash helper error = %v, want exit 76", runErr)
+	}
+
+	temps, err := filepath.Glob(filepath.Join(filepath.Dir(path), ".wal-snapshot-*.tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(temps) != 1 {
+		t.Fatalf("orphaned snapshot temp files = %v, want exactly one crash artifact", temps)
+	}
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); !errors.Is(err, ErrHostArgumentTransactionWALWriterOwned) {
+		t.Fatalf("open with crashed snapshot publisher lease = %v, want writer-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(
+		path,
+		"test harness observed child exit during temporary snapshot write",
+	); err != nil {
+		t.Fatalf("remove verified stale writer lease: %v", err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after partial snapshot temp crash: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil || len(entries) != 1 || entries[0].Sequence != 1 ||
+		entries[0].Record.Resolution.OperationID != "snapshot-temp-write-crash" {
+		t.Fatalf("recovered entries = (%+v, %v), want intact WAL record", entries, err)
+	}
+}
