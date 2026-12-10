@@ -767,6 +767,10 @@ type partialCloneRollbackHostTransaction struct {
 	closeCalls int
 }
 
+func (tx *partialCloneRollbackHostTransaction) StageArray(context.Context, HostArgumentLocation, Value, HostArrayArgumentMetadata) error {
+	return errors.New("StageArray callback must not run after snapshot clone failure")
+}
+
 func (tx *partialCloneRollbackHostTransaction) Close() error {
 	tx.closeCalls++
 	return nil
