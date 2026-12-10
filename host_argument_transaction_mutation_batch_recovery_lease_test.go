@@ -399,3 +399,18 @@ func TestRecoveryGateAcquisitionFailsClosedOnAbandonedRetiredGate(t *testing.T) 
 	}
 }
 
+func TestRecoveryGateAcquisitionFailsClosedOnEmptyInterruptedGate(t *testing.T) {
+	root := t.TempDir()
+	leasePath := filepath.Join(root, "operation.recovery-lock")
+	gatePath := leasePath + ".gate"
+	if err := os.Mkdir(gatePath, 0700); err != nil { t.Fatal(err) }
+	// Models a crash after owner.json was removed but before the gate
+	// directory itself was removed.
+	if _, err := acquireFileHostArgumentTransactionRecoveryGate(leasePath); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+		t.Fatalf("acquire with empty interrupted gate=%v; want recovery-owned", err)
+	}
+	if _, err := os.Stat(gatePath); err != nil {
+		t.Fatalf("empty interrupted gate was removed: %v", err)
+	}
+}
+
