@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -244,11 +245,47 @@ func TestAbortStagingWriterMarkerPreservesCauseAndPersistsRemoval(t *testing.T) 
 		t.Fatal(err)
 	}
 	cause := errors.New("injected marker write failure")
-	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, file, cause)
+	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, []byte("partial marker"), file, cause)
 	if !errors.Is(gotErr, cause) {
 		t.Fatalf("cleanup error = %v, want original cause preserved", gotErr)
 	}
 	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("failed marker remains after cleanup: %v", err)
+	}
+}
+
+
+func TestAbortStagingWriterMarkerDoesNotRemoveReplacement(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	file, err := os.OpenFile(marker, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := []byte("our partial marker")
+	if _, err := file.Write(original); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	foreign := []byte("replacement owned by another writer")
+	if err := os.WriteFile(marker, foreign, 0600); err != nil {
+		t.Fatal(err)
+	}
+	cause := errors.New("injected directory sync failure")
+	gotErr := abortHostArgumentTransactionStagingWriterMarker(marker, root, original, nil, cause)
+	if !errors.Is(gotErr, cause) {
+		t.Fatalf("cleanup error = %v, want original cause preserved", gotErr)
+	}
+	if !strings.Contains(gotErr.Error(), "marker changed") {
+		t.Fatalf("cleanup error = %v, want ownership-change diagnostic", gotErr)
+	}
+	got, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatalf("replacement marker was removed: %v", err)
+	}
+	if string(got) != string(foreign) {
+		t.Fatalf("replacement marker = %q, want %q", got, foreign)
 	}
 }
