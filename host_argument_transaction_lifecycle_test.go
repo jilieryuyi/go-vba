@@ -349,7 +349,10 @@ func TestPublicHostTransactionCloseRetriesHostCloseError(t *testing.T) {
 	if !errors.Is(firstErr, sentinel) {
 		t.Fatalf("first Close error = %v, want sentinel", firstErr)
 	}
-	if adapter.closed {
+	adapter.mu.Lock()
+	closedAfterFailure := adapter.closed
+	adapter.mu.Unlock()
+	if closedAfterFailure {
 		t.Fatal("adapter marked closed after Host Close returned an error")
 	}
 	if err := adapter.beginOperation("test operation"); err == nil {
@@ -358,7 +361,10 @@ func TestPublicHostTransactionCloseRetriesHostCloseError(t *testing.T) {
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("second Close retry: %v", err)
 	}
-	if !adapter.closed {
+	adapter.mu.Lock()
+	closedAfterRetry := adapter.closed
+	adapter.mu.Unlock()
+	if !closedAfterRetry {
 		t.Fatal("adapter not marked closed after successful retry")
 	}
 	if calls != 2 {
