@@ -545,6 +545,10 @@ func TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRel
 		t.Fatalf("Environment pending handles = %d, want 1", len(root.pendingCloneCleanup))
 	}
 	pending := root.pendingCloneCleanup[0]
+	ownerToken := root.objectReferenceOwnerToken()
+	if handles, references := ownerToken.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("Environment owner-token registry = (%d, %d), want (1, 1)", handles, references)
+	}
 	ctx.retainPendingCloneCleanup(pending)
 	if len(ctx.pendingCloneCleanup) != 1 || ctx.pendingCloneCleanup[0].cleanup != pending {
 		t.Fatal("Context did not retain the exact Environment rollback handle")
@@ -559,6 +563,14 @@ func TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRel
 	if len(ctx.pendingCloneCleanup) != 0 || len(root.pendingCloneCleanup) != 0 {
 		t.Fatalf("pending queues after Close: Context=%d Environment=%d, want 0/0",
 			len(ctx.pendingCloneCleanup), len(root.pendingCloneCleanup))
+	}
+	if handles, references := ownerToken.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("owner-token registry after Context Close = (%d, %d), want (0, 0)", handles, references)
+	}
+	select {
+	case <-ownerToken.Done():
+	default:
+		t.Fatal("owner token did not drain after Context and Environment teardown")
 	}
 	if !ctx.closed || !root.closeComplete.Load() {
 		t.Fatalf("final lifecycle state: Context closed=%v Environment complete=%v, want true/true",
