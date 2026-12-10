@@ -142,3 +142,45 @@ func TestLoadAndVerifyCommitEvidenceRequiresAuthorityApproval(t *testing.T) {
 		t.Fatalf("verified load error=%v; want Host authority rejection", err)
 	}
 }
+
+
+func TestFileCommitEvidenceStoreRejectsBackingPathReplacedByFile(t *testing.T) {
+	ctx := context.Background()
+	root := filepath.Join(t.TempDir(), "evidence")
+	request := newCoordinatorTestRequest(t, "commit-evidence-directory-replaced")
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before", "after"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence := HostArgumentTransactionCommitEvidence{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		ManifestDigest: manifest.MutationDigest,
+		RecoveryFencingEpoch: 11,
+		Outcome: HostArgumentTransactionCommitOutcomeCommitted,
+		Authority: "host-primary",
+		Reference: "commit-log/1100",
+	}
+	store, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(root, []byte("replacement, not a directory"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.LoadHostArgumentTransactionCommitEvidence(ctx, request, manifest, 11); err == nil || errors.Is(err, ErrHostArgumentTransactionCommitEvidenceNotFound) {
+		t.Fatalf("Load after backing path replacement error=%v; want explicit path failure", err)
+	}
+	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err == nil || errors.Is(err, ErrHostArgumentTransactionCommitEvidenceNotFound) {
+		t.Fatalf("Save after backing path replacement error=%v; want explicit path failure", err)
+	}
+	if info, err := os.Stat(root); err != nil || info.IsDir() {
+		t.Fatalf("replacement file was unexpectedly recreated or changed: info=%v err=%v", info, err)
+	}
+}
