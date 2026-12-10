@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -1184,5 +1185,72 @@ func TestAutomationClonePanicErrorFormattingCannotRepanic(t *testing.T) {
 	message := err.Error()
 	if !strings.Contains(message, "formatting panicked") {
 		t.Fatalf("clone panic diagnostic = %q, want safe formatting fallback", message)
+	}
+}
+
+
+func TestVariantAutomationSafeArrayPreservesBSTRUTF16Units(t *testing.T) {
+	firstUnits := []uint16{'A', 0xD800, 0, 'Z'}
+	secondUnits := []uint16{0xDC00, 'B'}
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: -2, Upper: -1}}, Empty())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{-2}, StringFromUTF16(firstUnits)); err != nil {
+		t.Fatal(err)
+	}
+	if err := array.SetArrayAt([]int64{-1}, StringFromUTF16(secondUnits)); err != nil {
+		t.Fatal(err)
+	}
+
+	encoded, err := VariantToAutomationValue(array)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, ok := encoded.Value.([]AutomationValue)
+	if !ok || len(items) != 2 {
+		t.Fatalf("SAFEARRAY payload=%T (%v), want two AutomationValue elements", encoded.Value, encoded.Value)
+	}
+	for i, want := range [][]uint16{firstUnits, secondUnits} {
+		if items[i].VARTYPE != AutomationVTBSTR {
+			t.Fatalf("element %d VARTYPE=%#x, want VT_BSTR", i, items[i].VARTYPE)
+		}
+		payload, ok := items[i].Value.(AutomationBSTR)
+		if !ok {
+			t.Fatalf("element %d BSTR payload type=%T", i, items[i].Value)
+		}
+		if !reflect.DeepEqual(payload.Units, want) {
+			t.Fatalf("element %d UTF-16=%#v want %#v", i, payload.Units, want)
+		}
+	}
+
+	cloned, err := CloneOwnedAutomationValue(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clonedItems := cloned.Value.([]AutomationValue)
+	clonedBSTR := clonedItems[0].Value.(AutomationBSTR)
+	clonedBSTR.Units[0] = 'X'
+	if items[0].Value.(AutomationBSTR).Units[0] != 'A' {
+		t.Fatal("cloned SAFEARRAY BSTR aliases source UTF-16 storage")
+	}
+
+	decoded, err := AutomationValueToVariant(encoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, index := range [][]int64{{-2}, {-1}} {
+		value, err := decoded.ArrayAt(index)
+		if err != nil {
+			t.Fatalf("ArrayAt(%v): %v", index, err)
+		}
+		got, err := value.TextUTF16()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := [][]uint16{firstUnits, secondUnits}[i]
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("decoded element %d UTF-16=%#v want %#v", i, got, want)
+		}
 	}
 }
