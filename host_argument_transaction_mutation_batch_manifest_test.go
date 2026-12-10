@@ -343,3 +343,51 @@ func TestReconcileMutationBatchValidatesDependenciesBeforeManifestPublication(t 
 		})
 	}
 }
+
+
+func TestFileMutationBatchManifestStoreReportsRemovedBackingDirectory(t *testing.T) {
+	ctx := context.Background()
+	root := filepath.Join(t.TempDir(), "manifests")
+	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "manifest-directory-removed")
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before", "after"),
+	})
+	if err != nil { t.Fatal(err) }
+	if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+	if _, err := store.LoadBatchManifest(ctx, request); err == nil || errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestNotFound) {
+		t.Fatalf("Load after directory removal error=%v; want explicit filesystem failure", err)
+	}
+	if err := store.SaveBatchManifest(ctx, request, manifest); err == nil || errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestNotFound) {
+		t.Fatalf("Save after directory removal error=%v; want explicit filesystem failure", err)
+	}
+	if _, err := os.Stat(root); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("manifest directory was unexpectedly recreated: %v", err)
+	}
+}
+
+func TestFileMutationBatchManifestStoreRejectsBackingPathReplacedByFile(t *testing.T) {
+	ctx := context.Background()
+	parent := t.TempDir()
+	root := filepath.Join(parent, "manifests")
+	store, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "manifest-directory-replaced")
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before", "after"),
+	})
+	if err != nil { t.Fatal(err) }
+	if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(root, []byte("replacement sentinel"), 0600); err != nil { t.Fatal(err) }
+	if _, err := store.LoadBatchManifest(ctx, request); err == nil || errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestNotFound) {
+		t.Fatalf("Load after path replacement error=%v; want explicit structural failure", err)
+	}
+	if err := store.SaveBatchManifest(ctx, request, manifest); err == nil || errors.Is(err, ErrHostArgumentTransactionMutationBatchManifestNotFound) {
+		t.Fatalf("Save after path replacement error=%v; want explicit structural failure", err)
+	}
+	data, err := os.ReadFile(root)
+	if err != nil || string(data) != "replacement sentinel" {
+		t.Fatalf("replacement file changed: data=%q err=%v", data, err)
+	}
+}
