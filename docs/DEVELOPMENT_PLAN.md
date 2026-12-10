@@ -8073,3 +8073,14 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Preserve high-water on same-key/different-content and third-state rejection.
 - [x] Add regression tests for rejected operations not partially committing fencing metadata.
 - [ ] Run focused/full tests, race, vet, gofmt, and Windows Automation on a functioning Go 1.23 runner.
+
+
+## 2026-12-10 — Atomic bridge lease integration
+
+- [x] Make the atomic bridge implement both coordinator adapter interfaces without exposing an unfenced mutation path.
+- [x] Fail closed when callers invoke the bridge through ordinary unfenced `ApplyMutation`.
+- [x] Add an end-to-end recovery test using file-backed manifest, receipt, and lease stores.
+- [x] Simulate Host commit followed by caller-visible cancellation before GoVBA terminal receipt publication.
+- [x] Verify successor epoch recovery recognizes ExpectedAfter and does not repeat the Host effect.
+- [ ] Validate with Go 1.23 CI, race detector, vet, gofmt, and Windows Automation when a runner is available.
+- [ ] Replace the in-memory Host fixture with a concrete transactional database/Office Host implementation test.
