@@ -1132,3 +1132,81 @@ func TestPublicHostTransactionAdapterCloseDrainsCrossQueueReentrantCleanupInSepa
 		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
 	}
 }
+
+
+type metadataReleaseRetryStageArrayTransaction struct {
+	*bridgeTestTransaction
+	closeCalls int
+	stageCalls int
+}
+
+func (tx *metadataReleaseRetryStageArrayTransaction) StageArray(context.Context, HostArgumentLocation, Value, HostArrayArgumentMetadata) error {
+	tx.stageCalls++
+	return nil
+}
+
+func (tx *metadataReleaseRetryStageArrayTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+// The metadata default is acquired after the array snapshot and released
+// first. If that release fails, the adapter must retain the exact metadata
+// snapshot for retry and must not close the Host transaction prematurely.
+func TestStageArrayMetadataDefaultReleaseFailureRetriesBeforeHostClose(t *testing.T) {
+	owner := &partialCloneFailureOwner{}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	source, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		t.Fatalf("construct source array: %v", err)
+	}
+	if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil {
+		t.Fatalf("set source object: %v", err)
+	}
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.ObjectValue(owner),
+		Bounds:         bounds,
+	}
+	tx := &metadataReleaseRetryStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+
+	// StageArray releases metadata before the array. Fail the first release,
+	// which belongs to the metadata-default callback snapshot.
+	owner.releaseFailures = 1
+	if err := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
+		Identity: "sheet1!H12", Handle: &struct{}{},
+	}, source, metadata); err == nil {
+		t.Fatal("StageArray succeeded, want metadata-default Release failure")
+	}
+	if tx.stageCalls != 1 {
+		t.Fatalf("Host StageArray calls = %d, want 1", tx.stageCalls)
+	}
+	if len(adapter.pendingStageCleanup) != 1 {
+		t.Fatalf("pending Stage cleanup values = %d, want metadata snapshot only", len(adapter.pendingStageCleanup))
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls before metadata cleanup retry = %d, want 0", tx.closeCalls)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("successful callback snapshot releases = %d, want array snapshot's 1", owner.releases)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("adapter Close should retry metadata-default release: %v", err)
+	}
+	if len(adapter.pendingStageCleanup) != 0 {
+		t.Fatalf("pending Stage cleanup after retry = %d, want 0", len(adapter.pendingStageCleanup))
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after successful cleanup = %d, want 1", tx.closeCalls)
+	}
+	if owner.releases != 2 {
+		t.Fatalf("callback snapshot releases after retry = %d, want 2", owner.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close caller-owned source array: %v", err)
+	}
+	if owner.releases != owner.retainCalls {
+		t.Fatalf("final native Retain/Release counts = %d/%d, want balanced", owner.retainCalls, owner.releases)
+	}
+}
