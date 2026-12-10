@@ -160,6 +160,10 @@ func (a *HostArgumentTransactionAtomicMutationAdapter) ApplyMutationWithLease(ct
     if a == nil || isNilInterface(a.store) {
         return fmt.Errorf("%w: atomic Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
     }
+    if ctx == nil {
+        return fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+    }
+    if err := ctx.Err(); err != nil { return err }
     fence := HostArgumentTransactionMutationFence{OwnershipToken: token, FencingEpoch: epoch}
     if err := fence.Validate(); err != nil { return err }
     if err := request.Validate(); err != nil { return err }
