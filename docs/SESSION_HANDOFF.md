@@ -7164,3 +7164,13 @@ Date: 2026-12-11
 - Both paths assert nested Close rejection, exact callback counts, final closed state, and `ValidateCleanup` at stable boundaries.
 - Commit: `37c6b92e28a1a9387dbc95a5215154105190baa5`.
 - No production change. No local Go test/race/vet/gofmt run is available; inspect CI execution evidence before treating the test as verified.
+
+
+## 2026-12-11 — Stale queue entries after external cleanup completion
+
+- Added `CleanupDependencyToken.IsCompleted()`, which checks completion and registry membership under the registry mutex. This allows queue owners to distinguish an already-discharged obligation from a pending token that is merely blocked by dependents.
+- Updated the Enumerator, Host Lease, and rejected Host transaction cleanup drains in `EvaluationContext.Close`: when a queued token has already been completed by another owner, discard the stale queue entry without invoking the release callback a second time.
+- Added table-driven `TestContextCloseSkipsQueueEntryCompletedByExternalOwner`. It simulates an adapter/secondary owner executing the release and completing the shared token while the Context's queue entry remains present; Close must drain the stale entry, call the release exactly once overall, and leave the cleanup ledger valid.
+- Commits: `48419c54e45ae93ec25e2eb4d60e5adfe8a4fa60` (token completion query), `46fae4ec419196404de4c9c63335271b8a0f1ba9` (Close behavior), `6ac41954a94e6cd8635fc6c031173fa1909816e3` (regression test).
+- Validation: source changes are committed. No local Go test/race/vet/gofmt run is available. CI must be inspected for actual executed steps/logs; a job conclusion without runner steps is not evidence of test execution.
+- Next: audit every tracked cleanup queue (including Clone rollback, Variant, LValue, and Environment) for the same stale-completion race; then test owner transfer while a retry is in flight and ensure stale owners cannot complete or requeue the transferred token.
