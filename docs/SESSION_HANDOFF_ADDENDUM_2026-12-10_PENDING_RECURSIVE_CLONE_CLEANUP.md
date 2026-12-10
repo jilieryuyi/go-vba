@@ -90,3 +90,18 @@ The multi-handle regression was strengthened in commits `1bd74d7` and `bcb73ce`:
 - Asserted that a subsequent Close drains the remaining handle and invokes Host Close exactly once.
 
 This makes the test cover both retry ordering/failure isolation and the transaction-close barrier. It remains pending execution by a functioning Go test runner.
+
+
+## Committed transaction Close-retry integration regression
+
+Commit `930fc91` adds `TestCommittedTransactionCloseRetryIsRetainedByEvaluationContext` in `internal/interpreter/host_procedure_transaction_commit_state_test.go`.
+
+The regression covers the successful-Commit / failed-Close boundary:
+
+- Commit succeeds exactly once.
+- The first transaction Close fails and produces a retryable Close callback.
+- The callback is retained by `EvaluationContext` under the transaction cleanup owner.
+- Context teardown retries the same transaction Close and drains its cleanup token.
+- Rollback is never attempted after Commit, and Commit is never repeated during cleanup retry.
+
+The follow-up import correction is in `be560ae`. The test has not yet been executed because the current Actions runs expose no downloadable logs or diagnostics artifacts.
