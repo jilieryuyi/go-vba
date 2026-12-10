@@ -1346,3 +1346,30 @@ func TestVBAStringFunctionPreservesNumericSurrogateUnit(t *testing.T) {
 	want := []uint16{0xD800, 0xD800, 0xD800}
 	if !reflect.DeepEqual(units, want) { t.Fatalf("String units=%#v want %#v", units, want) }
 }
+
+
+func TestVBATrimPreservesIsolatedSurrogates(t *testing.T) {
+	source := runtime.StringFromUTF16([]uint16{' ', '\t', 0xD800, 'X', 0xDC00, '\n'})
+	got, err := builtinTrim(0)([]runtime.Variant{source})
+	if err != nil { t.Fatal(err) }
+	units, err := got.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	want := []uint16{0xD800, 'X', 0xDC00}
+	if !reflect.DeepEqual(units, want) { t.Fatalf("Trim units=%#v want %#v", units, want) }
+}
+
+func TestVBAFilterPreservesOriginalStringPayload(t *testing.T) {
+	source := runtime.Array([]runtime.Variant{
+		runtime.StringFromUTF16([]uint16{'A', 0xD800, 'B'}),
+		runtime.StringFromUTF16([]uint16{'C', 0xDC00, 'D'}),
+	})
+	filtered, err := builtinFilter([]runtime.Variant{source, runtime.String("B")}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	values, err := filtered.Elements()
+	if err != nil { t.Fatal(err) }
+	if len(values) != 1 { t.Fatalf("Filter returned %d values, want 1", len(values)) }
+	units, err := values[0].TextUTF16()
+	if err != nil { t.Fatal(err) }
+	want := []uint16{'A', 0xD800, 'B'}
+	if !reflect.DeepEqual(units, want) { t.Fatalf("Filter payload=%#v want %#v", units, want) }
+}
