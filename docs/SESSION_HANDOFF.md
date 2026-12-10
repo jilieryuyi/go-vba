@@ -6016,3 +6016,14 @@ Date: 2026-12-10
 - Updated checklist snapshot after atomic adapter hardening: 2,411 completed / 3,831 total = 62.93%. This is checklist completion only, not VBA/Office compatibility. Retry of run `48565886553` completed as attempt 2 and reproduced the same no-steps/no-logs failure.
 
 - Latest test-fixture correction: commit `2a150f3` scopes the active-lease validator to the coordinator integration test (not the standalone invalid-input test). No Actions run was returned for this final correction at inspection time.
+
+
+# Concurrent atomic Host mutation deduplication
+
+Date: 2026-12-10
+
+- Added `TestAtomicMutationAdapterConcurrentDuplicateRequestsApplyOnce`: 16 goroutines submit the same operation/mutation/fence concurrently. Every retry must return successfully while the Host-side effect is applied exactly once and the stable idempotency key/fence remain unchanged.
+- Test commit: `38305c5`; detailed record: `docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_CONCURRENCY.md`.
+- This is in-process contract-model concurrency coverage only. It does not prove process restart durability or a production Office Host transaction.
+- Validation remains pending; do not claim test, race, vet, or Windows Automation success without runner evidence.
+- Next: add concurrent stale-owner versus successor-owner races, then inject the Host-commit/receipt-publication crash window and verify recovery against a persistent Host idempotency outcome.
