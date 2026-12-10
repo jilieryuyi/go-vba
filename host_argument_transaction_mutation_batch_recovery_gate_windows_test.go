@@ -66,3 +66,18 @@ func TestWindowsRecoveryGateOpenRejectsReparsePoint(t *testing.T) {
 		t.Fatalf("reparse entry was replaced: mode=%v", info.Mode())
 	}
 }
+
+func TestWindowsRecoveryGateHandlePreventsRenameUntilClose(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "stable.recovery-gate")
+	file, err := openHostArgumentTransactionMutationBatchRecoveryGateFile(path)
+	if err != nil { t.Fatal(err) }
+	renamed := path + ".renamed"
+	if err := os.Rename(path, renamed); err == nil {
+		_ = file.Close()
+		t.Fatal("renamed gate while a non-delete-sharing handle was open")
+	}
+	if err := file.Close(); err != nil { t.Fatal(err) }
+	if err := os.Rename(path, renamed); err != nil {
+		t.Fatalf("rename gate after handle close: %v", err)
+	}
+}
