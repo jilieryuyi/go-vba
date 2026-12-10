@@ -1373,3 +1373,43 @@ func TestVBAFilterPreservesOriginalStringPayload(t *testing.T) {
 	want := []uint16{'A', 0xD800, 'B'}
 	if !reflect.DeepEqual(units, want) { t.Fatalf("Filter payload=%#v want %#v", units, want) }
 }
+
+func TestVBACaseFunctionsPreserveUnpairedSurrogates(t *testing.T) {
+	source := runtime.StringFromUTF16([]uint16{'a', 0xD800, 'Z', 0xDC00})
+	for _, tc := range []struct {
+		name string
+		fn BuiltinFunction
+		want []uint16
+	}{
+		{name: "LCase", fn: builtinCase(false), want: []uint16{'a', 0xD800, 'z', 0xDC00}},
+		{name: "UCase", fn: builtinCase(true), want: []uint16{'A', 0xD800, 'Z', 0xDC00}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.fn([]runtime.Variant{source})
+			if err != nil { t.Fatal(err) }
+			units, err := got.TextUTF16()
+			if err != nil { t.Fatal(err) }
+			if !reflect.DeepEqual(units, tc.want) { t.Fatalf("units=%#v want %#v", units, tc.want) }
+		})
+	}
+}
+
+func TestVBAStrCompUsesUTF16BinaryOrdering(t *testing.T) {
+	left := runtime.StringFromUTF16([]uint16{0xD800})
+	right := runtime.StringFromUTF16([]uint16{0xD801})
+	got, err := builtinStrComp([]runtime.Variant{left, right, runtime.Long(0)}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	value, err := got.Int64()
+	if err != nil { t.Fatal(err) }
+	if value >= 0 { t.Fatalf("StrComp result=%d, want negative ordering", value) }
+}
+
+func TestVBAStrCompTextModeCaseFoldPreservesSurrogates(t *testing.T) {
+	left := runtime.StringFromUTF16([]uint16{'A', 0xD800})
+	right := runtime.StringFromUTF16([]uint16{'a', 0xD800})
+	got, err := builtinStrComp([]runtime.Variant{left, right, runtime.Long(1)}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	value, err := got.Int64()
+	if err != nil { t.Fatal(err) }
+	if value != 0 { t.Fatalf("text StrComp result=%d, want 0", value) }
+}
