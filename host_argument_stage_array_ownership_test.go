@@ -341,6 +341,7 @@ type partialCloneFailureOwner struct {
 	retainCalls int
 	failAt int
 	releaseFailures int
+	releasePanics int
 	releases int
 }
 
@@ -360,6 +361,10 @@ func (owner *partialCloneFailureOwner) RetainObjectReference() (runtime.ObjectRe
 func (lease *partialCloneFailureLease) Close() error {
 	if lease.closed {
 		return nil
+	}
+	if lease.owner.releasePanics > 0 {
+		lease.owner.releasePanics--
+		panic("injected rollback Release panic")
 	}
 	if lease.owner.releaseFailures > 0 {
 		lease.owner.releaseFailures--
@@ -915,6 +920,72 @@ func TestPublicHostTransactionAdapterRetriesStageCleanupAfterReleasePanic(t *tes
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after successful cleanup retry = %d, want 1", tx.closeCalls)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("idempotent third Close: %v", err)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls)
+	}
+}
+
+
+func TestPublicHostTransactionAdapterRetriesCloneRollbackAfterReleasePanic(t *testing.T) {
+	rollbackOwner := &partialCloneFailureOwner{
+		failAt:        2,
+		releasePanics: 1,
+	}
+	rollbackSource := runtime.UserDefinedValueWithIdentity("RollbackRecord", "module.RollbackRecord", map[string]runtime.Variant{
+		"AReference": runtime.ObjectValue(rollbackOwner),
+		"BReference": runtime.ObjectValue(rollbackOwner),
+	})
+	_, rollbackErr := runtime.CloneOwnedObjectReferences(rollbackSource)
+	if rollbackErr == nil || !strings.Contains(rollbackErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("prepare pending rollback error = %v, want injected Retain failure", rollbackErr)
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(rollbackErr, &pending) {
+		t.Fatalf("rollback error %v does not expose pending cleanup", rollbackErr)
+	}
+	if got, retrying, complete := pending.Status(); got != 1 || retrying || complete {
+		t.Fatalf("pending rollback status = (%d, %v, %v), want (1, false, false)", got, retrying, complete)
+	}
+
+	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	adapter.retainPendingCloneCleanup(rollbackErr)
+
+	firstErr := adapter.Close()
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "Retry panicked") {
+		t.Fatalf("first Close error = %v, want recovered clone rollback Release panic", firstErr)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after clone rollback panic = %d, want 0", tx.closeCalls)
+	}
+	if got, retrying, complete := pending.Status(); got != 1 || retrying || complete {
+		t.Fatalf("pending rollback status after panic = (%d, %v, %v), want (1, false, false)", got, retrying, complete)
+	}
+	adapter.mu.Lock()
+	pendingCount := len(adapter.pendingCloneCleanup)
+	adapter.mu.Unlock()
+	if pendingCount != 1 {
+		t.Fatalf("adapter pending clone cleanup after panic = %d, want 1", pendingCount)
+	}
+	if rollbackOwner.releases != 0 {
+		t.Fatalf("rollback releases after panic = %d, want 0", rollbackOwner.releases)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after clone rollback panic: %v", err)
+	}
+	if got, retrying, complete := pending.Status(); got != 0 || retrying || !complete {
+		t.Fatalf("pending rollback status after retry = (%d, %v, %v), want (0, false, true)", got, retrying, complete)
+	}
+	if rollbackOwner.releases != 1 {
+		t.Fatalf("rollback releases after successful retry = %d, want 1", rollbackOwner.releases)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after clone rollback retry = %d, want 1", tx.closeCalls)
 	}
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("idempotent third Close: %v", err)
