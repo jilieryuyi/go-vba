@@ -53,8 +53,8 @@ func NewHostArgumentTransactionMutationBatchRecoveryCoordinatorWithLeaseStore(
 	if _, ok := registry.(HostArgumentTransactionFencedOperationRegistry); !ok {
 		return nil, fmt.Errorf("%w: lease-backed recovery requires an operation registry with atomic fencing-epoch transitions", ErrInvalidHostArgumentTransaction)
 	}
-	if _, ok := adapter.(HostArgumentTransactionFencedMutationAdapter); !ok {
-		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host-enforced fenced mutation adapter", ErrInvalidHostArgumentTransaction)
+	if _, ok := adapter.(HostArgumentTransactionLeaseFencedMutationAdapter); !ok {
+		return nil, fmt.Errorf("%w: lease-backed recovery requires a Host adapter that atomically enforces lease token and fencing epoch", ErrInvalidHostArgumentTransaction)
 	}
 	coordinator.leaseStore = leaseStore
 	return coordinator, nil
@@ -105,9 +105,9 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) RecoverPrepare
 		if _, err := fencedRegistry.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, provider.FencingEpoch()); err != nil {
 			return nil, HostArgumentTransactionMutationBatchAudit{}, errors.Join(err, lease.Release())
 		}
-		fenced := c.adapter.(HostArgumentTransactionFencedMutationAdapter)
+		fenced := c.adapter.(HostArgumentTransactionLeaseFencedMutationAdapter)
 		copy := *c
-		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, epoch: provider.FencingEpoch()}
+		copy.adapter = hostArgumentTransactionLeaseBoundMutationAdapter{fenced: fenced, token: tokenProvider.OwnershipToken(), epoch: provider.FencingEpoch()}
 		copy.receiptStore = hostArgumentTransactionEpochGuardedReceiptStore{store: c.receiptStore, highWater: highWater, leaseValidator: validator, token: tokenProvider.OwnershipToken(), epoch: provider.FencingEpoch()}
 		active = &copy
 	}
@@ -285,7 +285,8 @@ func (c *HostArgumentTransactionMutationBatchRecoveryCoordinator) recordCommitDe
 // capability to the Host's atomic mutation boundary. It never treats a local
 // lease check as a substitute for Host-side validation.
 type hostArgumentTransactionLeaseBoundMutationAdapter struct {
-	fenced HostArgumentTransactionFencedMutationAdapter
+	fenced HostArgumentTransactionLeaseFencedMutationAdapter
+	token string
 	epoch uint64
 }
 
@@ -296,6 +297,6 @@ func (a hostArgumentTransactionLeaseBoundMutationAdapter) ObserveMutation(ctx co
 }
 
 func (a hostArgumentTransactionLeaseBoundMutationAdapter) ApplyMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) error {
-	if a.epoch == 0 { return fmt.Errorf("%w: empty recovery fencing epoch", ErrInvalidHostArgumentTransaction) }
-	return a.fenced.ApplyMutationWithFencingEpoch(ctx, request, mutation, a.epoch)
+	if a.token == "" || a.epoch == 0 { return fmt.Errorf("%w: empty recovery lease token or fencing epoch", ErrInvalidHostArgumentTransaction) }
+	return a.fenced.ApplyMutationWithLease(ctx, request, mutation, a.token, a.epoch)
 }
