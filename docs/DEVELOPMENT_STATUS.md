@@ -21056,3 +21056,15 @@ Date: 2026-12-10
 - Production boundary unchanged: the test adapter models token/epoch acceptance in memory. A real Host implementation must durably enforce token ownership, epoch high-water, compare-and-apply, and idempotency in one resource-owned atomic transaction.
 
 - Updated checklist snapshot after coordinator fencing work: 2,405 completed / 3,820 total = 62.96%. This is task-checklist completion only, not VBA or Office compatibility.
+
+
+# Reusable atomic Host mutation adapter
+
+Date: 2026-12-10
+
+- Added `HostArgumentTransactionAtomicMutationStore`, the resource-owner transaction contract for atomically validating owner token, enforcing durable epoch high-water, deduplicating a stable idempotency key, comparing expected Host state, and applying or recording conflict.
+- Added `HostArgumentTransactionAtomicMutationAdapter`, which implements the strict lease-fenced adapter, validates request/mutation/fence inputs, derives `HostArgumentTransactionMutationIdempotencyKey`, and forwards all transaction inputs to the Host-owned store.
+- Added tests for stable idempotency key propagation, exactly-once behavior across a successor lease, stale-owner rejection, invalid input rejection, and end-to-end batch coordinator integration.
+- Commits: `a42d66a`, `76e729e`, `de92382`, `60151d2`.
+- Important boundary: this is a reusable adapter contract, not a production Office Host persistence implementation. The store implementation must provide durable atomicity; the test store uses an in-memory mutex.
+- Validation: no Go test, race, vet, or Windows Automation pass is claimed. Actions runs have not been returned for the inspected commits.
