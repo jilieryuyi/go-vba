@@ -683,3 +683,49 @@ func TestHostCleanupLedgerRejectsDuplicateTokenAcrossPayloads(t *testing.T) {
 		t.Fatal("failed to discharge test cleanup tokens")
 	}
 }
+
+
+func TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites(t *testing.T) {
+	firstLease := &panicOnceObjectReferenceLease{}
+	secondLease := &panicOnceObjectReferenceLease{}
+	firstOwner := &panicOnceObjectReferenceOwner{lease: firstLease}
+	secondOwner := &panicOnceObjectReferenceOwner{lease: secondLease}
+	firstSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(firstOwner))
+	if err != nil { t.Fatalf("prepare first Stage snapshot: %v", err) }
+	secondSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(secondOwner))
+	if err != nil { t.Fatalf("prepare second Stage snapshot: %v", err) }
+
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	adapter.retainPendingStageCleanup(firstSnapshot)
+	adapter.retainPendingStageCleanup(secondSnapshot)
+	firstToken := adapter.pendingStageCleanupTokens[0]
+	secondToken := adapter.pendingStageCleanupTokens[1]
+	if err := adapter.cleanupDependencies.AddCleanupDependency(firstToken, secondToken); err != nil {
+		t.Fatalf("register Stage cleanup dependency: %v", err)
+	}
+
+	if err := adapter.retryPendingStageCleanup(); !errors.Is(err, interpreter.ErrCleanupDependencyBlocked) {
+		t.Fatalf("first scheduler pass error = %v, want blocked prerequisite", err)
+	}
+	if firstLease.closes != 1 || secondLease.closes != 0 {
+		t.Fatalf("first pass releases = %d/%d, want ready dependent only (1/0)", firstLease.closes, secondLease.closes)
+	}
+	if len(adapter.pendingStageCleanup) != 1 || len(adapter.pendingStageCleanupTokens) != 1 ||
+		adapter.pendingStageCleanupTokens[0] != secondToken {
+		t.Fatalf("blocked Stage task was not retained: payloads=%d tokens=%d", len(adapter.pendingStageCleanup), len(adapter.pendingStageCleanupTokens))
+	}
+	if !secondToken.CanComplete() {
+		t.Fatal("Stage prerequisite did not become ready after dependent cleanup")
+	}
+
+	if err := adapter.retryPendingStageCleanup(); err != nil {
+		t.Fatalf("second scheduler pass: %v", err)
+	}
+	if secondLease.closes != 1 || len(adapter.pendingStageCleanup) != 0 {
+		t.Fatalf("second pass releases=%d pending=%d, want 1/0", secondLease.closes, len(adapter.pendingStageCleanup))
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup registry invariant after scheduler passes: %v", err)
+	}
+}
