@@ -50,6 +50,10 @@ func TestPublicHostArgumentReferenceWritePreservesNestedObjectVariantGraph(t *te
 	}
 
 	reference := &objectVariantWriteReference{}
+	defer func() {
+		_ = runtime.CloseOwnedObjectReferences(reference.value.inner)
+		_ = runtime.CloseOwnedObjectReferences(outer)
+	}()
 	adapter := &publicHostArgumentReference{reference: reference}
 	if err := adapter.Write(outer); err != nil {
 		t.Fatalf("public ByRef Write: %v", err)
