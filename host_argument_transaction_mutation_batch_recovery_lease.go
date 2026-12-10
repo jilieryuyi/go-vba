@@ -494,11 +494,34 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	return nil
 }
 
+// readRecoveryEpochFile rejects symlinks and non-regular files and verifies
+// that the opened descriptor still refers to the inode inspected by Lstat.
+// The nine-byte limit also detects counters with trailing data without
+// allowing an attacker-controlled file to be read without bound.
+func readRecoveryEpochFile(path string) ([]byte, error) {
+	before, err := os.Lstat(path)
+	if err != nil { return nil, err }
+	if !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("govba: recovery fencing epoch is not a regular file")
+	}
+	file, err := os.Open(path)
+	if err != nil { return nil, err }
+	defer file.Close()
+	after, err := file.Stat()
+	if err != nil { return nil, err }
+	if !after.Mode().IsRegular() || !os.SameFile(before, after) {
+		return nil, fmt.Errorf("govba: recovery fencing epoch changed during open")
+	}
+	data, err := io.ReadAll(io.LimitReader(file, 9))
+	if err != nil { return nil, err }
+	return data, nil
+}
+
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFencingEpoch(ctx context.Context, request HostArgumentTransactionOperationRequest) (uint64, error) {
 	if s == nil || s.root == "" || ctx == nil { return 0, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction) }
 	if err := request.Validate(); err != nil { return 0, err }
 	if err := ctx.Err(); err != nil { return 0, err }
-	data, err := readHostArgumentTransactionRecoveryEpochFile(hostArgumentTransactionMutationBatchRecoveryEpochPath(s.root, request))
+	data, err := readRecoveryEpochFile(hostArgumentTransactionMutationBatchRecoveryEpochPath(s.root, request))
 	if errors.Is(err, os.ErrNotExist) { return 0, nil }
 	if err != nil { return 0, fmt.Errorf("govba: read current recovery fencing epoch: %w", err) }
 	if len(data) != 8 { return 0, fmt.Errorf("govba: corrupt recovery fencing epoch counter") }
@@ -510,7 +533,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) CurrentFenc
 func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, request HostArgumentTransactionOperationRequest, syncDirectory func(string) error) (uint64, error) {
 	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
 	var current uint64
-	data, err := readHostArgumentTransactionRecoveryEpochFile(path)
+	data, err := readRecoveryEpochFile(path)
 	if err == nil {
 		if len(data) != 8 { return 0, fmt.Errorf("govba: corrupt recovery fencing epoch file %s", path) }
 		current = binary.BigEndian.Uint64(data)
