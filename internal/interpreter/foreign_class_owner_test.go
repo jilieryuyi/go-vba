@@ -812,29 +812,31 @@ func TestForeignOwnerContextCloseReleasesOnlyItsOwnClassReferences(t *testing.T)
 
 func TestDeclaringContextCloseCannotPassForeignLeaseWhileReceiverReleaseIsInFlight(t *testing.T) {
 	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
-	entered := make(chan struct{})
-	resume := make(chan struct{})
+	state := &blockingClassReleaseState{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
 	var resumeOnce sync.Once
-	unblock := func() { resumeOnce.Do(func() { close(resume) }) }
+	unblock := func() { resumeOnce.Do(func() { close(state.resume) }) }
 	t.Cleanup(unblock)
 	terminationCalls := 0
-
-	if err := declaring.RegisterBuiltinFunction("BlockForeignClassTerminate", func([]runtime.Variant) (runtime.Variant, error) {
+	if err := declaring.RegisterBuiltinFunction("RecordForeignClassTerminate", func([]runtime.Variant) (runtime.Variant, error) {
 		terminationCalls++
-		close(entered)
-		<-resume
 		return runtime.Empty(), nil
 	}); err != nil {
-		t.Fatalf("register blocking Class_Terminate callback: %v", err)
+		t.Fatalf("register Class_Terminate marker: %v", err)
 	}
 	if err := declaring.RegisterClassModule(&ast.Module{
 		Name: "ForeignReleaseInFlightProbe",
 		Kind: ast.ClassModule,
 		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "mResource", Type: &ast.TypeReference{Name: "Object", IsObject: true}},
+			}},
 			&ast.ProcedureDeclaration{
 				Kind: ast.SubProcedure,
 				Name: "Class_Terminate",
-				Body: parseStatementsForContext("BlockForeignClassTerminate()"),
+				Body: parseStatementsForContext("RecordForeignClassTerminate()"),
 			},
 		},
 	}); err != nil {
@@ -844,6 +846,15 @@ func TestDeclaringContextCloseCannotPassForeignLeaseWhileReceiverReleaseIsInFlig
 	if err != nil {
 		t.Fatalf("construct Class: %v", err)
 	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
+	instance := object.(*classInstance)
+	if err := instance.fields.Assign("mResource", runtime.ObjectValue(&blockingClassReleaseObject{state: state}), ast.SetAssignment); err != nil {
+		t.Fatalf("assign blocking field resource: %v", err)
+	}
+
 	receiver := NewEvaluationContext(semantic.ModuleOptions{})
 	if err := receiver.Variables.Declare("shared", value, false); err != nil {
 		t.Fatalf("store foreign Class reference: %v", err)
@@ -855,29 +866,31 @@ func TestDeclaringContextCloseCannotPassForeignLeaseWhileReceiverReleaseIsInFlig
 	receiverClose := make(chan error, 1)
 	go func() { receiverClose <- receiver.Close() }()
 	select {
-	case <-entered:
+	case <-state.entered:
 	case <-time.After(2 * time.Second):
-		t.Fatal("receiving Context Close did not enter the declaring Class_Terminate callback")
+		t.Fatal("receiving Context Close did not reach Class field cleanup")
+	}
+	if terminationCalls != 1 {
+		t.Fatalf("Class_Terminate calls before field cleanup blocks = %d, want 1", terminationCalls)
 	}
 
-	// The underlying Class lease has begun disposal, but the foreign wrapper
-	// must retain its owner pin until that callback and the complete disposal
-	// have succeeded. The declaring Context must still stop at its foreign
-	// owner barrier rather than racing ahead into its own teardown.
+	// The underlying Class lease has decremented its final reference and run
+	// Class_Terminate, but disposal is still closing the instance's fields.
+	// The foreign wrapper must retain its owner pin until that cleanup returns.
 	err = declaring.Close()
 	var blocker *ForeignClassOwnerReferencesError
 	if !errors.As(err, &blocker) || blocker.Owners != 1 || blocker.References != 1 {
-		t.Fatalf("declaring Context Close during receiver release = %v, want 1/1 foreign-owner blocker", err)
+		t.Fatalf("declaring Context Close during receiver cleanup = %v, want 1/1 foreign-owner blocker", err)
 	}
 
 	unblock()
 	select {
 	case err := <-receiverClose:
 		if err != nil {
-			t.Fatalf("receiving Context Close after Class_Terminate resumed: %v", err)
+			t.Fatalf("receiving Context Close after field cleanup resumed: %v", err)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("receiving Context Close did not finish after Class_Terminate resumed")
+		t.Fatal("receiving Context Close did not finish after field cleanup resumed")
 	}
 	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
 		t.Fatalf("foreign ownership after receiver Close = %d/%d, want 0/0", owners, references)
@@ -886,6 +899,6 @@ func TestDeclaringContextCloseCannotPassForeignLeaseWhileReceiverReleaseIsInFlig
 		t.Fatalf("retry declaring Context Close after receiver lease completed: %v", err)
 	}
 	if terminationCalls != 1 {
-		t.Fatalf("Class_Terminate calls = %d, want exactly one", terminationCalls)
+		t.Fatalf("Class_Terminate calls after declaring Close retry = %d, want exactly one", terminationCalls)
 	}
 }
