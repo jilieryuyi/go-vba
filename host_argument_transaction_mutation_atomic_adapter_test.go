@@ -1,0 +1,130 @@
+package govba
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+)
+
+// atomicMutationStoreTestHost models a Host-owned durable transaction with a
+// single serialization boundary for fencing, idempotency, compare, and apply.
+type atomicMutationStoreTestHost struct {
+	mu sync.Mutex
+	state HostArgumentTransactionStateCondition
+	token string
+	epoch uint64
+	outcomes map[string]error
+	applied int
+	lastKey string
+}
+
+func (h *atomicMutationStoreTestHost) ObserveMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, _ HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.state, nil
+}
+
+func (h *atomicMutationStoreTestHost) ApplyMutationAtomically(_ context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, key string, fence HostArgumentTransactionMutationFence) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	// This critical section represents the Host resource owner's transaction.
+	if fence.FencingEpoch < h.epoch || (fence.FencingEpoch == h.epoch && fence.OwnershipToken != h.token) {
+		return ErrHostArgumentTransactionMutationStaleFencingEpoch
+	}
+	if fence.FencingEpoch > h.epoch {
+		h.epoch, h.token = fence.FencingEpoch, fence.OwnershipToken
+	}
+	if prior, exists := h.outcomes[key]; exists {
+		return prior
+	}
+	if h.state == *mutation.ExpectedAfter {
+		h.outcomes[key] = nil
+		h.lastKey = key
+		return nil
+	}
+	if h.state != *mutation.ExpectedBefore {
+		h.outcomes[key] = ErrHostArgumentTransactionMutationReceiptConflict
+		h.lastKey = key
+		return ErrHostArgumentTransactionMutationReceiptConflict
+	}
+	h.state = *mutation.ExpectedAfter
+	h.applied++
+	h.outcomes[key] = nil
+	h.lastKey = key
+	return nil
+}
+
+func TestAtomicMutationAdapterDerivesStableIdempotencyKeyAndAppliesOnce(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-idempotency")
+	mutation := newBatchMutation(1, "before", "after")
+	host := &atomicMutationStoreTestHost{
+		state: *mutation.ExpectedBefore,
+		outcomes: make(map[string]error),
+	}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
+	if err != nil { t.Fatal(err) }
+
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-token", 1); err != nil {
+		t.Fatalf("first atomic apply: %v", err)
+	}
+	firstKey := host.lastKey
+	expectedKey, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+	if err != nil { t.Fatal(err) }
+	if firstKey == "" || firstKey != expectedKey {
+		t.Fatalf("Host idempotency key=%q; want stable key %q", firstKey, expectedKey)
+	}
+
+	// A retry from the same owner must use the same key and return the original
+	// outcome without applying the side effect again.
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-token", 1); err != nil {
+		t.Fatalf("idempotent retry: %v", err)
+	}
+	if host.lastKey != firstKey { t.Fatalf("retry key=%q; want %q", host.lastKey, firstKey) }
+	if host.applied != 1 { t.Fatalf("Host apply count=%d; want exactly one", host.applied) }
+	if host.state != *mutation.ExpectedAfter { t.Fatalf("Host state=%+v; want ExpectedAfter", host.state) }
+}
+
+func TestAtomicMutationAdapterRejectsStaleFenceBeforeDeduplication(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-stale-owner")
+	mutation := newBatchMutation(1, "before", "after")
+	host := &atomicMutationStoreTestHost{
+		state: *mutation.ExpectedBefore,
+		outcomes: make(map[string]error),
+	}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
+	if err != nil { t.Fatal(err) }
+
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-2", 2); err != nil {
+		t.Fatalf("current owner apply: %v", err)
+	}
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "owner-1", 1); !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("stale owner retry=%v; want stale fencing error", err)
+	}
+	if host.applied != 1 { t.Fatalf("Host apply count=%d; want exactly one", host.applied) }
+	if host.epoch != 2 || host.token != "owner-2" {
+		t.Fatalf("Host owner=(%q,%d); want (owner-2,2)", host.token, host.epoch)
+	}
+}
+
+func TestAtomicMutationAdapterRejectsInvalidFenceAndMutation(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-invalid-input")
+	mutation := newBatchMutation(1, "before", "after")
+	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error)}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
+	if err != nil { t.Fatal(err) }
+
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "", 1); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("empty token error=%v; want invalid transaction", err)
+	}
+	invalid := mutation
+	invalid.ExpectedBefore = nil
+	if err := adapter.ApplyMutationWithLease(ctx, request, invalid, "owner", 1); !errors.Is(err, ErrHostArgumentTransactionPayloadInvalid) {
+		t.Fatalf("invalid mutation error=%v; want invalid payload", err)
+	}
+	if host.applied != 0 { t.Fatalf("Host apply count=%d; invalid inputs must not reach mutation", host.applied) }
+}
