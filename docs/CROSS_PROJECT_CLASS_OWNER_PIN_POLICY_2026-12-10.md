@@ -149,3 +149,12 @@ Not yet verified or complete:
 - Write-back and transactional staging read a locked snapshot. A regression test verifies failed publication leaves both staged and sibling values unchanged, and a later retry publishes successfully.
 - Important remaining audit item: object-bearing Variant clone/replace/rollback ownership and cleanup. Mutex protection alone does not establish Class reference pin balance.
 - Commits `82a5b46`, `b3709dc`, `c1cbd75`, `83c57c4`, `39ef95f`. Actions run 48440660195 failed with null steps/no logs; earlier runs 48440394972, 48440454179, and 48440497714 were similarly opaque. No test pass is claimed.
+## Host ByRef staged object ownership — 2026-12-10
+
+- `Variant.Clone()` intentionally drops object ownership metadata. Host ByRef stages therefore must not treat it as a lifetime-owning copy.
+- Each `hostProcedureStage` now owns a dedicated owner token and separate owned snapshots for the Host original and current value. Successful replacements retain prior values until invocation cleanup so rollback and alias publication cannot observe a prematurely released object.
+- Candidate values are owner-aware cloned before alias publication. A failed publication releases the candidate; failed release is retained for retry. Invocation teardown closes owner admission and drains current/original/retired trees through retryable Context cleanup.
+- Regression coverage includes nested Array-in-UDT object references, failed Release retry, and candidate release after a busy sibling blocks atomic alias publication.
+- Commits: `2437679`, `e8c0065`, `c2257ba`, `58c6cc9`, `59b4fcc`, `c74fe3c`, `7f234ba`, `a4e75ee`.
+- Actions run `48442209512` failed with both jobs returning null steps/no logs. The latest test commit had no run returned at inspection. No Go test, race, or vet pass is claimed.
+- Follow-up gate: add end-to-end tests with a real VBA `classInstance` passed through Host ByRef, and verify Host transaction/legacy adapter commit ownership contracts before considering this lifecycle path complete.
