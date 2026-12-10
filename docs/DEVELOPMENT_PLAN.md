@@ -8077,3 +8077,6 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 
 - [x] Treat a missing WAL pathname as a path-identity violation; verify stale handles fail closed after removal and replacement without modifying replacement bytes.
 - [ ] Replace path-based WAL operations with directory-handle-relative operations where supported, including append, checkpoint publication/removal, and cleanup; retain explicit platform-specific fallbacks and tests.
+
+
+- [x] Exercise WAL pathname removal/replacement through the mutating Append entry point and assert that replacement bytes remain untouched.
