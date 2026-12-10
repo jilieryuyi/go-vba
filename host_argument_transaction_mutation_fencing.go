@@ -153,6 +153,18 @@ func (a *HostArgumentTransactionAtomicMutationAdapter) ObserveMutation(ctx conte
     if a == nil || isNilInterface(a.store) {
         return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: atomic Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
     }
+    if ctx == nil {
+        return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: context is required", ErrInvalidHostArgumentTransaction)
+    }
+    if err := ctx.Err(); err != nil {
+        return HostArgumentTransactionStateCondition{}, err
+    }
+    if err := request.Validate(); err != nil {
+        return HostArgumentTransactionStateCondition{}, err
+    }
+    if err := validateReconciliationMutation(mutation); err != nil {
+        return HostArgumentTransactionStateCondition{}, err
+    }
     return a.store.ObserveMutation(ctx, request, mutation)
 }
 
