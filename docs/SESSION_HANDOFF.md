@@ -6515,3 +6515,16 @@ Date: 2026-12-11
 - Non-Linux fallback still performs final file operations by pathname; Windows-native handle-relative implementation is not complete. Keep parent directory hierarchy trusted.
 - CI remains non-diagnostic: latest runs expose steps:null for both Linux and Windows jobs and no actionable logs. Do not claim tests passed.
 - Next: Windows handle-relative implementation; fault injection for write/fsync/linkat/unlinkat/dirsync; crash/reopen tests; actionable CI; gofmt/full/race/vet validation.
+
+
+## Windows directory-relative reads — 2026-12-11
+
+- Added Windows-specific directory handle opener with CreateFile(BACKUP_SEMANTICS|OPEN_REPARSE_POINT), identity validation, and root reparse-point rejection.
+- Added child open via NtCreateFile / OBJECT_ATTRIBUTES.RootDirectory using the verified directory handle; final reparse points and non-regular entries are rejected.
+- Directory enumeration now uses ReadDir on the opened handle.
+- Added Windows-only tests for normal reads, directory entry rejection, traversal, root replacement, and enumeration.
+- No external dependency added; Go 1.23 remains the module baseline.
+- Detail: docs/DEVLOG_2026-12-11_WINDOWS_DIRECTORY_RELATIVE_TRANSACTION_READS.md.
+- Important limits: Windows publication remains path-based; directory-entry sync remains explicitly unsupported. Linux is stronger; other non-Linux/non-Windows platforms retain pathname fallback.
+- Latest CI run 48621599257 / #22053 reports steps:null for both jobs and no logs. Do not claim Windows compilation/tests passed.
+- Next: Windows relative temp creation and no-replace handle-relative publication/cleanup; preserve unsupported directory-sync capability until a verified native flush exists; obtain actionable CI logs.
