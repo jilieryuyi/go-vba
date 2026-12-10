@@ -725,3 +725,56 @@ func TestMultipleReceivingContextsReleaseForeignClassOwnershipIndependently(t *t
 		t.Fatalf("declaring Close after final release: %v", err)
 	}
 }
+
+
+func TestForeignClassRetainRacingDeclaringContextCloseHasLinearizedOutcome(t *testing.T) {
+	for iteration := 0; iteration < 32; iteration++ {
+		declaring := NewEvaluationContext(semantic.ModuleOptions{})
+		receiving := NewEvaluationContext(semantic.ModuleOptions{})
+		instance := &classInstance{context: declaring, references: 1}
+		owner := runtime.NewObjectReferenceOwnerToken()
+		owner.SetOwnerIdentity(receiving)
+		start := make(chan struct{})
+		type retainResult struct {
+			lease runtime.ObjectReferenceLease
+			err   error
+		}
+		retained := make(chan retainResult, 1)
+		closed := make(chan error, 1)
+
+		go func() {
+			<-start
+			lease, err := instance.RetainObjectReferenceFor(owner)
+			retained <- retainResult{lease: lease, err: err}
+		}()
+		go func() {
+			<-start
+			closed <- declaring.Close()
+		}()
+		close(start)
+
+		retain := <-retained
+		closeErr := <-closed
+		if retain.err == nil {
+			if retain.lease == nil {
+				t.Fatalf("iteration %d: successful retain returned nil lease", iteration)
+			}
+			if !errors.Is(closeErr, ErrForeignClassOwnerReferences) {
+				t.Fatalf("iteration %d: Close after admitted retain = %v, want foreign-owner blocker", iteration, closeErr)
+			}
+			if err := retain.lease.Close(); err != nil {
+				t.Fatalf("iteration %d: release admitted lease: %v", iteration, err)
+			}
+			if err := declaring.Close(); err != nil {
+				t.Fatalf("iteration %d: Close after lease release: %v", iteration, err)
+			}
+		} else {
+			if !errors.Is(retain.err, ErrEvaluationContextClosed) {
+				t.Fatalf("iteration %d: rejected retain = %v, want closed Context", iteration, retain.err)
+			}
+			if closeErr != nil {
+				t.Fatalf("iteration %d: Close after rejected retain = %v, want success", iteration, closeErr)
+			}
+		}
+	}
+}
