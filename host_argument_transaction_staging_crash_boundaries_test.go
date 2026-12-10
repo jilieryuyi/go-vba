@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -65,6 +66,13 @@ func TestStagingCrashBoundarySubprocess(t *testing.T) {
 			}
 			if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(stageRoot, "test harness observed staging crash child exit 103"); err != nil {
 				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(stageRoot)
+			if err != nil { t.Fatal(err) }
+			for _, entry := range entries {
+				if strings.HasPrefix(entry.Name(), ".govba-stage-") && strings.HasSuffix(entry.Name(), ".tmp") {
+					t.Fatalf("orphan staging temp survived verified crash recovery: %s", entry.Name())
+				}
 			}
 			registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
 			if err != nil { t.Fatal(err) }
