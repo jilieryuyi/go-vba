@@ -53,3 +53,11 @@ Added `TestObjectReferenceCloseStateRestoresRetryAfterPanicNil` to verify the cl
 Additional commits:
 - `f18e77aeee7659e873d896e426ce22a9c5c7d75c` — make shared close and pending-drain recovery nil-safe.
 - `a96a4fe4882439a7fe8fa53d5cce18cc13ce28da` — add close-state panic(nil) regression.
+
+
+## Verify legacy panic(nil) semantics explicitly
+
+Added `internal/runtime/panicnil_lifecycle_subprocess_test.go`. It reruns the pending-cleanup retry and owned-reference close-state regressions in subprocesses with `GODEBUG=panicnil=1`. This matters because modern Go defaults convert `panic(nil)` into a non-nil runtime panic value; without the subprocess, the regression tests would not exercise the historical `recover() == nil` behavior.
+
+Commit:
+- `18690292edf3e354cb664671a4ff292960abdbe0` — add explicit legacy panicnil subprocess coverage.
