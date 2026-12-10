@@ -121,3 +121,8 @@ Not yet verified or complete:
 - Confirmed `classInterfaceView` forwards token-aware retention to its concrete Class instance. `externalInterfaceView` forwards to token-aware Host owners, retaining compatibility for legacy owner/Automation-clone implementations.
 - Added tests for both projection forwarding methods and for storing a Class object nested in an Array and UDT in a foreign Environment; each test asserts pin registration and release.
 - Actions run 48438536123 returned both Go 1.23 jobs failed with null steps/no logs. Test execution is not verified.
+## Assignment and projected interface storage tests — 2026-12-10
+
+- Added replacement coverage proving Environment.Assign acquires a foreign Class pin and replacing the value with Nothing releases it.
+- Added Environment.Declare coverage for both classInterfaceView and externalInterfaceView, proving their token-aware forwarding participates in generic owner-aware Variant cloning.
+- Latest commit `0fea2a2`; no Actions run was returned for it. Prior run `48438536123` failed without job steps/logs. No test pass is claimed.
