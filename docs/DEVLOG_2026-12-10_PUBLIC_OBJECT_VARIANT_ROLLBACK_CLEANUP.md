@@ -93,3 +93,21 @@ The regression constructs a real owned object-reference snapshot and a Clone Rol
 
 - Test commits: `8236748` and `7e23ed9` (the latter adds the required `errors` import).
 - The test has not been run locally; GitHub Actions runner allocation remains unavailable. No passing test result is claimed.
+
+## Retryable cleanup-token completion after callback re-entry
+
+Fixed a ledger recovery gap in all three Host cleanup queues (Clone Rollback, Stage snapshot, and dependent Stage snapshot).
+
+Previously, a cleanup callback could re-enter the cleanup registry and add a dependent obligation after the queue's `CanComplete` check but before `Complete`. The native resource release could therefore succeed while token completion was blocked. The old path recorded a sticky invariant error and dropped the payload from its queue, leaving a pending token without a retry entry.
+
+The new behavior restores the token from its in-flight owner to its queue owner and retains the payload whenever `Complete` is blocked. A later pass can retry the already-released handle/snapshot idempotently and complete the token after the newly registered blocker is discharged. A failed completion is treated as a retryable dependency block rather than a permanent registry corruption.
+
+Regression coverage:
+- `TestCloneRollbackTokenCompletionBlockRetainsRetryQueueEntry`
+- `TestStageSnapshotTokenCompletionBlockRetainsRetryQueueEntry` (covers both ordinary and dependent Stage queues)
+
+The tests inject a dependency from inside the native Release callback, precisely between the readiness check and token completion. They verify queue retention, owner restoration, successful convergence after blocker completion, and no duplicate native Release.
+
+Implementation commit: `80f5952`.
+Test commits: `38adcc2`, `43c145e`.
+GitHub Actions run `48550764133` failed immediately with empty steps and `runner_id=0`; no Go test output was produced. Tests have not been run locally, so passing status is not claimed.
