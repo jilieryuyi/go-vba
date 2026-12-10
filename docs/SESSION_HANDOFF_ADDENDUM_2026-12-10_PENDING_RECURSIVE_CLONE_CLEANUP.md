@@ -1,0 +1,44 @@
+# Session handoff — pending recursive clone cleanup ownership (2026-12-10)
+
+## Production fix
+
+The public Host transaction adapter previously lost retryable cleanup handles when `runtime.CloneOwnedObjectReferences` failed after a partial recursive Retain and its rollback Release also failed.
+
+The adapter now extracts `*runtime.PendingObjectReferenceCleanup` from clone errors with `errors.As`, stores the handle, and retries it during adapter Close before calling the underlying Host transaction Close. Failed retries remain registered for a later Close attempt.
+
+The shared path covers:
+- scalar Host Read snapshots;
+- scalar Host Stage snapshots;
+- array Host ReadArray value and metadata-default snapshots;
+- array Host StageArray value and metadata-default snapshots.
+
+The adapter waits for active operations to drain before retrying cleanup. Existing callback-snapshot Variant cleanup remains a separate queue and is processed after clone-rollback handles.
+
+## Regression coverage
+
+Added `host_argument_stage_array_partial_nested_clone_failure_test.go`:
+- StageArray: later nested Retain fails, rollback Release fails, Host callback is not invoked, adapter Close retries the retained cleanup handle, then Host Close runs.
+- ReadArray: the same partial recursive clone failure is retained and retried before Host Close; no partially owned value/metadata is returned.
+
+The fixtures assert Retain/Release deltas and source-value ownership after the adapter cleanup.
+
+## Commits
+
+- `667b476` — retain partial StageArray clone rollback cleanup.
+- `d20c0b9` — generalize retryable clone cleanup to scalar and array Read/Stage paths.
+- `209ab20` — add ReadArray partial recursive clone rollback regression.
+- `1338bbc` — update implementation plan/status.
+
+## Validation
+
+Latest relevant Actions run: `48478167224`. Both Go 1.23 and Windows native Automation jobs report failure, but both job records have `steps: null` and `logs_url: null`; fetching either job log returns `BlobNotFound`. This is not actionable evidence of a source-level failure and is not a passing test. No local Go test or formatting run is claimed.
+
+## Next work
+
+1. Obtain actionable runner output and run the focused StageArray/ReadArray regressions.
+2. Add a retry-fails-again regression to verify clone cleanup handles remain registered across multiple adapter Close calls.
+3. Cover metadata-default clone failure after the array snapshot clone succeeded, including simultaneous pending cleanup in both trees.
+4. Audit other adapter call sites for lost `PendingObjectReferenceCleanup` handles.
+5. Run full Go 1.23 tests, race, vet, gofmt, and Windows Automation.
+
+Keep the project scoped to the VBA runtime and host-neutral adapter. Office document behavior remains delegated to the user's existing Go Office kernel.
