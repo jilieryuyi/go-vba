@@ -115,3 +115,9 @@ Not yet verified or complete:
 - Added a 64-goroutine test that concurrently retains one Class instance under distinct foreign owner tokens, checks the exact registry counts, releases every lease concurrently, and confirms all foreign pins are cleared before Context.Close.
 - Commits: `dcd7738` plus import-order cleanup `fa3a011`.
 - No Actions run was returned for the latest commit; execution and race validation remain outstanding.
+## Interface and nested Variant audit — 2026-12-10
+
+- Confirmed recursive owner-aware cloning passes the receiving token through Array default values, Array elements, and UDT fields.
+- Confirmed `classInterfaceView` forwards token-aware retention to its concrete Class instance. `externalInterfaceView` forwards to token-aware Host owners, retaining compatibility for legacy owner/Automation-clone implementations.
+- Added tests for both projection forwarding methods and for storing a Class object nested in an Array and UDT in a foreign Environment; each test asserts pin registration and release.
+- Actions run 48438536123 returned both Go 1.23 jobs failed with null steps/no logs. Test execution is not verified.
