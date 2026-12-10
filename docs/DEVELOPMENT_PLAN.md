@@ -8054,3 +8054,15 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Run the focused coordinator/lease tests and full Go suite on an available runner; latest inspected commits have no returned Actions run.
 - [ ] Implement a production Host adapter whose durable accepted token/epoch and mutation outcome commit atomically with the Host side effect.
 - [ ] Add crash-after-Host-commit-before-receipt-save recovery test against that production adapter.
+
+
+## 2026-12-10 — Reusable atomic Host mutation adapter
+
+- [x] Define a resource-owner atomic mutation-store contract carrying request, mutation, stable idempotency key, and lease fence.
+- [x] Add a reusable adapter that validates inputs and derives the idempotency key before invoking the Host transaction.
+- [x] Test same-key replay across a successor lease without duplicating the Host side effect.
+- [x] Test stale-owner rejection, invalid input rejection, and lease-backed coordinator integration.
+- [ ] Implement the contract in the concrete Office Host adapter using durable transaction semantics.
+- [ ] Persist the accepted owner token/epoch and idempotency outcome in the same transaction as the Host mutation.
+- [ ] Add process-crash and separate-process integration tests against the concrete persistent Host implementation.
+- [ ] Run focused Go tests, full suite, race detector, vet, and Windows Automation on an initialized runner.
