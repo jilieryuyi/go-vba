@@ -120,3 +120,44 @@ func TestClassInstanceRetainObjectReferenceForClassifiesOwnerIdentity(t *testing
 		t.Fatalf("release same-context lease: %v", err)
 	}
 }
+type foreignOwnerPanicLease struct { calls int }
+
+func (l *foreignOwnerPanicLease) Close() error {
+	l.calls++
+	if l.calls == 1 { panic("release panic") }
+	return nil
+}
+
+func TestForeignClassOwnerLeaseKeepsPinAfterReleasePanic(t *testing.T) {
+	context := &EvaluationContext{}
+	owner := runtime.NewObjectReferenceOwnerToken()
+	underlying := &foreignOwnerPanicLease{}
+	context.addForeignClassOwner(owner)
+	lease := &foreignClassOwnerLease{context: context, owner: owner, lease: underlying}
+	func() {
+		defer func() {
+			if recovered := recover(); recovered == nil { t.Fatal("expected Release panic") }
+		}()
+		_ = lease.Close()
+	}()
+	if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("panic lost foreign pin: owners=%d references=%d", owners, references)
+	}
+	if err := lease.Close(); err != nil { t.Fatalf("retry after panic: %v", err) }
+	if owners, references := context.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("successful retry retained pin: owners=%d references=%d", owners, references)
+	}
+}
+
+func TestForeignOwnerIdentityWithNonComparableValueDoesNotPanic(t *testing.T) {
+	context := &EvaluationContext{}
+	instance := &classInstance{context: context, references: 1}
+	owner := runtime.NewObjectReferenceOwnerToken()
+	owner.SetOwnerIdentity([]string{"not", "comparable"})
+	lease, err := instance.RetainObjectReferenceFor(owner)
+	if err != nil { t.Fatalf("retain with non-comparable identity: %v", err) }
+	if owners, references := context.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("non-comparable identity was not treated as foreign: owners=%d references=%d", owners, references)
+	}
+	if err := lease.Close(); err != nil { t.Fatalf("release: %v", err) }
+}
