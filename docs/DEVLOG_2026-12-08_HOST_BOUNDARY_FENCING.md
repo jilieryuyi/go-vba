@@ -43,3 +43,29 @@ Commits:
 - `65bf6f2`: add same-epoch wrong-token rejection coverage.
 
 Validation remains pending because GitHub Actions job logs are unavailable; compile, race, and Windows-native execution have not been confirmed.
+
+
+## CommitDecided staged-payload recovery fencing (2026-12-10)
+
+Added `RecoverStagedHostArgumentTransactionCommitWithLease` as the strict
+crash-recovery entry point. It audits the immutable manifest and Applied
+receipts, loads the staged payload, acquires a cross-process recovery lease,
+publishes the lease epoch into the operation registry, and invokes the Host
+publisher with both ownership token and epoch. The existing lease recovery
+coordinator wraps registry transitions with
+`CompareAndTransitionWithFencingEpoch`, preventing an old worker from
+publishing a terminal registry state under a stale epoch.
+
+Regression coverage verifies that the Host publisher receives a non-empty
+token and positive epoch, can validate the active lease, observes the epoch
+already durably published before publication, and that the lease is released
+after success or publication failure. A failed publication leaves the
+operation in Unknown with its durable commit decision, allowing idempotent
+recovery rather than replaying VBA or reapplying individual mutations.
+
+The original `RecoverStagedHostArgumentTransactionCommit` remains for
+compatibility, but it is not the strict cross-process fenced path. Real Host
+adapters must enforce token + epoch atomically with payload publication and
+return the same durable result token for retries of one OperationID.
+
+Validation: source and tests committed; GitHub Actions results are pending.
