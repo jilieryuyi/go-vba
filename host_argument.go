@@ -617,13 +617,13 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	// when no current array element refers to that object.
 	ownedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
 	if defaultCloneErr != nil {
-		t.retainPendingCloneCleanup(defaultCloneErr)
+		cloneToken := t.retainPendingCloneCleanup(defaultCloneErr)
 		if cleanupErr := closeHostStageSnapshot(owned); cleanupErr != nil {
 			var pending *runtime.PendingObjectReferenceCleanup
 			if errors.As(defaultCloneErr, &pending) && pending != nil {
 				// Metadata default cloning follows the array snapshot clone;
 				// rollback must complete before releasing the earlier snapshot.
-				t.retainPendingDependentStageCleanup(owned)
+				t.retainPendingDependentStageCleanup(owned, cloneToken)
 			} else {
 				t.retainPendingStageCleanup(owned)
 			}
@@ -669,13 +669,13 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	}
 	stagedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
 	if defaultCloneErr != nil {
-		t.retainPendingCloneCleanup(defaultCloneErr)
+		cloneToken := t.retainPendingCloneCleanup(defaultCloneErr)
 		if closeErr := closeHostStageSnapshot(staged); closeErr != nil {
 			var pending *runtime.PendingObjectReferenceCleanup
 			if errors.As(defaultCloneErr, &pending) && pending != nil {
 				// The default clone was acquired after the array snapshot. Its
 				// rollback must finish before the earlier snapshot is released.
-				t.retainPendingDependentStageCleanup(staged)
+				t.retainPendingDependentStageCleanup(staged, cloneToken)
 			} else {
 				t.retainPendingStageCleanup(staged)
 			}
