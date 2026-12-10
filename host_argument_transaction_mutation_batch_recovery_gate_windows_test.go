@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -54,7 +55,7 @@ func TestWindowsRecoveryGateOpenRejectsReparsePoint(t *testing.T) {
 	if err := os.Symlink(target, gatePath); err != nil {
 		t.Skipf("Windows symlink privilege or Developer Mode unavailable: %v", err)
 	}
-	if _, err := store.Acquire(t.Context(), request); err == nil {
+	if _, err := store.Acquire(context.Background(), request); err == nil {
 		t.Fatal("Acquire accepted a recovery gate reparse point")
 	}
 	got, err := os.ReadFile(target)
