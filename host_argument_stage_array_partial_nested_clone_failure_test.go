@@ -267,6 +267,10 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 1 {
 		t.Fatalf("dependent cleanup was not retained: clone=%d dependent stage=%d", len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup))
 	}
+	if adapter.pendingCloneCleanupTokens[0].Owner() != hostCleanupOwnerClone ||
+		adapter.pendingDependentStageCleanupTokens[0].Owner() != hostCleanupOwnerDependentStage {
+		t.Fatal("failed cleanup ownership was not transferred back to its retry queues")
+	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close crossed a pending dependency: calls=%d, want 0", tx.closeCalls)
 	}
@@ -533,6 +537,10 @@ func TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup(t *tes
 	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 1 || tx.closeCalls != 0 {
 		t.Fatalf("first Close crossed dependency: clone=%d dependent-stage=%d Host Close=%d",
 			len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup), tx.closeCalls)
+	}
+	if adapter.pendingCloneCleanupTokens[0].Owner() != hostCleanupOwnerClone ||
+		adapter.pendingDependentStageCleanupTokens[0].Owner() != hostCleanupOwnerDependentStage {
+		t.Fatal("ReadArray failed cleanup ownership was not returned to retry queues")
 	}
 	if err := adapter.Close(); err != nil { t.Fatalf("second Close after prerequisite retry: %v", err) }
 	if len(adapter.pendingCloneCleanup) != 0 || len(adapter.pendingDependentStageCleanup) != 0 || tx.closeCalls != 1 {
