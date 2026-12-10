@@ -415,3 +415,52 @@ func TestCloneOwnedObjectReferencesPreservesPartialNestedRollbackCleanup(t *test
 		t.Fatalf("final releases = %d, want 1 (the rolled-back clone lease only)", owner.releases)
 	}
 }
+
+
+func TestOwnerTokenWaitsForPendingRecursiveCloneRollbackCleanup(t *testing.T) {
+	owner := &partialCloneFailureOwner{
+		failAt: 2,
+		releaseFailures: 1,
+	}
+	source := runtime.UserDefinedValueWithIdentity("NestedRecord", "module.NestedRecord", map[string]runtime.Variant{
+		"AReference": runtime.ObjectValue(owner),
+		"BReference": runtime.ObjectValue(owner),
+	})
+	token := runtime.NewObjectReferenceOwnerToken()
+
+	_, cloneErr := runtime.CloneOwnedObjectReferencesFor(source, token)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferencesFor succeeded, want injected second Retain failure")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) {
+		t.Fatalf("clone error %v does not expose pending cleanup", cloneErr)
+	}
+	if closed, outstanding := token.Status(); closed || outstanding != 1 {
+		t.Fatalf("owner token before shutdown = (closed=%v, outstanding=%d), want (false, 1)", closed, outstanding)
+	}
+
+	if outstanding := token.CloseAdmission(); outstanding != 1 {
+		t.Fatalf("CloseAdmission outstanding = %d, want 1", outstanding)
+	}
+	select {
+	case <-token.Done():
+		t.Fatal("owner token Done closed while rollback cleanup remained pending")
+	default:
+	}
+
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("retry pending clone cleanup: %v", err)
+	}
+	select {
+	case <-token.Done():
+	default:
+		t.Fatal("owner token Done did not close after pending cleanup completed")
+	}
+	if closed, outstanding := token.Status(); !closed || outstanding != 0 {
+		t.Fatalf("owner token after cleanup = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("underlying clone lease releases = %d, want 1", owner.releases)
+	}
+}
