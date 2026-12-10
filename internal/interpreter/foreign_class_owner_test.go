@@ -57,3 +57,16 @@ func TestForeignClassOwnerCountsTrackIndependentOwners(t *testing.T) {
 	owners, references = context.foreignClassOwnerCounts()
 	if owners != 2 || references != 2 { t.Fatalf("one release removed too many pins: owners=%d references=%d", owners, references) }
 }
+func TestEvaluationContextCloseWaitsForForeignClassOwnerRelease(t *testing.T) {
+	context := NewEvaluationContext(semantic.ModuleOptions{})
+	owner := runtime.NewObjectReferenceOwnerToken()
+	context.addForeignClassOwner(owner)
+	err := context.Close()
+	if !errors.Is(err, ErrForeignClassOwnerReferences) {
+		t.Fatalf("Close error = %v, want foreign-owner blocker", err)
+	}
+	context.releaseForeignClassOwner(owner)
+	if err := context.Close(); err != nil {
+		t.Fatalf("Close retry after foreign release: %v", err)
+	}
+}
