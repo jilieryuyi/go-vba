@@ -145,3 +145,6 @@ Date: 2026-12-11
 - Added tests proving cleanup is path-scoped and rejects non-regular artifacts. The real subprocess partial-write crash test now verifies that reopening removes the orphaned temp file while recovering the acknowledged WAL entry.
 - Commits: temp naming `daa6b4f`; open-time cleanup `43e3abe`; test glob updates `dc0cb8e`, `56c880d`, `a2dcae9`; cleanup tests `c9a9dad`; subprocess assertion `59bbe23`.
 - Validation: no local Go test or race run performed. CI status is checked separately; no pass is claimed.
+
+
+- Follow-up hardening: cleanup now enumerates the directory and compares literal filename prefixes/suffixes instead of passing a user-controlled basename through glob syntax. Added a path containing glob metacharacters to the scope test. Commits: `413d5d9`, `3a4fc8a`.
