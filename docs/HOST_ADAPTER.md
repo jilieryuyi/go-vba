@@ -396,3 +396,34 @@ GoVBA passes the acquired token and epoch through its lease-bound adapter
 directly to `ApplyMutationWithLease`. The Host adapter remains responsible for
 the atomic enforcement and for documenting whether its storage system can
 provide that guarantee across process restarts and concurrent clients.
+
+
+## Lease-fenced staged commit publication
+
+For crash recovery after `CommitDecided`, use
+`RecoverStagedHostArgumentTransactionCommitWithLease` rather than the
+legacy publisher-only recovery function when multiple processes can recover
+the same Host domain. Its publisher receives the staged payload, ownership
+token, and fencing epoch:
+
+```go
+func(
+    context.Context,
+    govba.HostArgumentTransactionOperationRequest,
+    govba.HostArgumentTransactionPayload,
+    string, // ownership token
+    uint64, // fencing epoch
+) (string, error)
+```
+
+The Host must atomically validate the current owner token and epoch while
+publishing the staged payload, and return a stable result token for the same
+OperationID. The coordinator holds the recovery lease until the operation
+registry has durably transitioned to Committed or Unknown. Registry transitions
+are also made through the epoch-fenced registry capability, so a stale worker
+cannot publish a terminal state using an older epoch.
+
+The older `RecoverStagedHostArgumentTransactionCommit` remains available for
+single-process or externally coordinated integrations. It does not itself
+provide cross-process lease fencing; callers must not treat it as equivalent
+to the strict API.
