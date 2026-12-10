@@ -22,8 +22,8 @@ func (f HostArgumentTransactionMutationFence) Validate() error {
 	return nil
 }
 
-// HostArgumentTransactionFencedMutationAdapter is the strong Host boundary
-// for recovery writes. ApplyMutationFenced MUST atomically:
+// HostArgumentTransactionLeaseFencedMutationAdapter is the strong Host boundary
+// for recovery writes. ApplyMutationWithLease MUST atomically:
 //   1. validate token and epoch against the Host's current accepted owner;
 //   2. reject an epoch lower than the Host's durable high-water mark;
 //   3. compare current state with ExpectedBefore / ExpectedAfter;
@@ -33,13 +33,13 @@ func (f HostArgumentTransactionMutationFence) Validate() error {
 // A lease-store check followed by an ordinary ApplyMutation is NOT an
 // implementation of this interface's contract. The Host (or a transaction
 // coordinator owning the mutated resource) must enforce the fence itself.
-type HostArgumentTransactionFencedMutationAdapter interface {
+type HostArgumentTransactionLeaseFencedMutationAdapter interface {
 	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
-	ApplyMutationFenced(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, HostArgumentTransactionMutationFence) error
+	ApplyMutationWithLease(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, HostArgumentTransactionMutationFence) error
 }
 
 type hostArgumentTransactionFencedMutationAdapter struct {
-	adapter HostArgumentTransactionFencedMutationAdapter
+	adapter HostArgumentTransactionLeaseFencedMutationAdapter
 	fence HostArgumentTransactionMutationFence
 }
 
@@ -58,7 +58,7 @@ func (a hostArgumentTransactionFencedMutationAdapter) ApplyMutation(
 	request HostArgumentTransactionOperationRequest,
 	mutation HostArgumentTransactionMutation,
 ) error {
-	return a.adapter.ApplyMutationFenced(ctx, request, mutation, a.fence)
+	return a.adapter.ApplyMutationWithLease(ctx, request, mutation, a.fence.OwnershipToken, a.fence.FencingEpoch)
 }
 
 // ReconcileHostArgumentTransactionMutationWithFence is the fenced counterpart
@@ -70,7 +70,7 @@ func ReconcileHostArgumentTransactionMutationWithFence(
 	store HostArgumentTransactionMutationReceiptStore,
 	request HostArgumentTransactionOperationRequest,
 	mutation HostArgumentTransactionMutation,
-	adapter HostArgumentTransactionFencedMutationAdapter,
+	adapter HostArgumentTransactionLeaseFencedMutationAdapter,
 	fence HostArgumentTransactionMutationFence,
 ) (HostArgumentTransactionMutationReceipt, error) {
 	if isNilInterface(adapter) {
@@ -92,7 +92,7 @@ func ReconcileHostArgumentTransactionMutationsWithFence(
 	store HostArgumentTransactionMutationReceiptStore,
 	request HostArgumentTransactionOperationRequest,
 	mutations []HostArgumentTransactionMutation,
-	adapter HostArgumentTransactionFencedMutationAdapter,
+	adapter HostArgumentTransactionLeaseFencedMutationAdapter,
 	fence HostArgumentTransactionMutationFence,
 ) ([]HostArgumentTransactionMutationReceipt, error) {
 	if isNilInterface(adapter) {
