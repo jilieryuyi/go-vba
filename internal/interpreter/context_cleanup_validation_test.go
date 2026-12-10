@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jilieryuyi/go-vba/internal/semantic"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
+	"github.com/jilieryuyi/go-vba/internal/semantic"
 )
 
 func TestValidateCleanupAcceptsEmptyAndConsistentContext(t *testing.T) {
@@ -77,7 +77,6 @@ func TestValidateCleanupRejectsForeignAndCompletedEnvironmentTokens(t *testing.T
 	})
 }
 
-
 func TestValidateCleanupReportsUntrackedCloneRollbackHandle(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{})
 	lease := &validationCloneLease{fail: true}
@@ -99,6 +98,10 @@ func TestValidateCleanupReportsUntrackedCloneRollbackHandle(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "clone-rollback") || !strings.Contains(err.Error(), "missing token") {
 		t.Fatalf("ValidateCleanup error %q does not identify untracked clone rollback", err)
+	}
+	lease.fail = false
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("release test cleanup handle: %v", err)
 	}
 }
 
