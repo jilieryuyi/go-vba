@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -626,4 +627,35 @@ func TestOwnerTokenWaitsForPendingRecursiveCloneRollbackCleanup(t *testing.T) {
 	if owner.releases != 1 {
 		t.Fatalf("underlying clone lease releases = %d, want 1", owner.releases)
 	}
+}
+
+type blockingHostCloseTransaction struct {
+	*bridgeTestTransaction
+	entered chan struct{}
+	release chan struct{}
+	closeCalls int
+	once sync.Once
+}
+
+func (tx *blockingHostCloseTransaction) Close() error {
+	tx.closeCalls++
+	tx.once.Do(func() { close(tx.entered) })
+	<-tx.release
+	return nil
+}
+
+func TestPublicHostTransactionAdapterRejectsConcurrentCloseAndPreservesIdempotence(t *testing.T) {
+	tx := &blockingHostCloseTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, entered: make(chan struct{}), release: make(chan struct{})}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	firstClose := make(chan error, 1)
+	go func() { firstClose <- adapter.Close() }()
+	<-tx.entered
+	concurrentErr := adapter.Close()
+	close(tx.release)
+	firstErr := <-firstClose
+	if !errors.Is(concurrentErr, ErrInvalidHostArgumentTransaction) { t.Fatalf("concurrent Close error = %v, want ErrInvalidHostArgumentTransaction", concurrentErr) }
+	if tx.closeCalls != 1 { t.Fatalf("Host Close calls while first Close is blocked = %d, want 1", tx.closeCalls) }
+	if firstErr != nil { t.Fatalf("first Close: %v", firstErr) }
+	if err := adapter.Close(); err != nil { t.Fatalf("idempotent Close: %v", err) }
+	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls) }
 }
