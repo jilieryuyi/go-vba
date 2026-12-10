@@ -7174,3 +7174,13 @@ Date: 2026-12-11
 - Commits: `48419c54e45ae93ec25e2eb4d60e5adfe8a4fa60` (token completion query), `46fae4ec419196404de4c9c63335271b8a0f1ba9` (Close behavior), `6ac41954a94e6cd8635fc6c031173fa1909816e3` (regression test).
 - Validation: source changes are committed. No local Go test/race/vet/gofmt run is available. CI must be inspected for actual executed steps/logs; a job conclusion without runner steps is not evidence of test execution.
 - Next: audit every tracked cleanup queue (including Clone rollback, Variant, LValue, and Environment) for the same stale-completion race; then test owner transfer while a retry is in flight and ensure stale owners cannot complete or requeue the transferred token.
+
+
+## 2026-12-11 — Extend stale-completion handling to Variant and LValue queues
+
+- Continued the audit beyond Host Lease, Enumerator, and Host Transaction. The Clone rollback, temporary Variant, and persistent LValue queues also retained tracked tokens and could encounter an obligation discharged by a secondary owner before Context.Close drained the stale queue entry.
+- Updated the Clone rollback drain to discard an already-completed token and clear the matching `cloneCleanupRetained` deduplication marker. Updated temporary Variant and persistent LValue drains to discard completed tokens without invoking object-reference release a second time.
+- Added `TestTrackedVariantQueuesDiscardExternallyCompletedTokens`, covering both temporary Variant and persistent LValue queues. The test simulates a borrower/proxy owner releasing the object graph and completing the token before Context.Close; Close must not release it again and must leave a valid empty cleanup ledger.
+- Commits: `d0120b4bd897f01e0da50020ccf673356c9ff97f` (queue handling) and `1488096649a206f74d6eb57e1a75c72019b08551` (regression coverage).
+- Validation: no local Go test/race/vet/gofmt execution is available. CI run results must be checked for actual steps and logs; a job failure with null steps/logs is inconclusive.
+- Remaining audit: Environment/procedure-frame token detachment, Clone rollback retry-handle identity, and whether diagnostics should report stale completed queue entries distinctly instead of treating them as valid pending queue ownership.
