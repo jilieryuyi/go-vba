@@ -172,6 +172,11 @@ func TestCrossContextEnvironmentReferenceBlocksDeclaringContextClose(t *testing.
 	if err != nil { t.Fatalf("read Class object: %v", err) }
 	instance, ok := object.(*classInstance)
 	if !ok { t.Fatalf("Class object type = %T", object) }
+	classStatic, err := instance.procedureStaticEnvironment("static-member")
+	if err != nil { t.Fatalf("create Class Static Environment: %v", err) }
+	if got := classStatic.objectReferenceOwnerToken().OwnerIdentity(); got != declaring {
+		t.Fatalf("Class Static Environment owner identity = %T, want declaring EvaluationContext", got)
+	}
 
 	receiving := NewEvaluationContext(semantic.ModuleOptions{})
 	environment := NewEnvironment()
