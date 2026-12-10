@@ -6596,3 +6596,13 @@ Date: 2026-12-11
 - Commits: Linux hook `8711e8824a07900274766ef74d572e01cd610edd`; subprocess tests `319425d95913bf9cd8d46b3d44ee49b395f6d4d1`.
 - CI run `48625414961` completed as failure for Linux Go 1.23 and Windows native Automation, but both jobs have `steps: null`, `logs_url: null`, and the run exposes no artifacts. This remains non-diagnostic; no source/test result is inferred.
 - Next: obtain an actionable CI execution path (or run builds/tests in a controlled environment), add Windows process-crash coverage using a Windows-specific per-call hook, and verify native NT operations on amd64/arm64 before describing the directory-relative Windows implementation as validated.
+
+
+## Windows directory-relative publication crash/reopen coverage — 2026-12-11
+
+- Added a per-call crash hook to Windows immutable publication. The production entry point supplies nil; subprocess tests can terminate at temp creation, after write, after file Sync, after native target link, and after staging unlink. No package-global mutable hooks were added.
+- Added Windows-only subprocess crash/reopen tests. The parent verifies target/staging-name presence at each boundary, checks the exact immutable target payload, and removes only the unique generated staging artifact after the child exits.
+- Made Windows cleanup close-error testing deterministic by extracting an injected close operation. The test now independently proves that both unlink and close failures are preserved, without relying on the platform-specific error from calling Close twice on the same handle.
+- Commits: Windows hook `c85fc9843b364ee18339143eb8d00b180fb81c7c`; subprocess tests `7ddf9e789cf6c667bdb3404b2ed5dae773b3bb96`; deterministic cleanup seam `39bb0972dd6925b0d161229cffc4617fc9752af5`; cleanup test `18ae267935f00c7f92ba8f1b52a2008fec03d995`.
+- No actionable CI run was returned for the latest test commit. Windows native NT calls and the new subprocess tests remain unverified on a real Windows runner; do not claim they pass.
+- Next: verify the Windows native information-class layouts and access rights against the SDK definitions, add compile-time layout assertions for supported Windows architectures, and get a CI run with readable logs. Then compare crash-boundary state machines across Linux and Windows and document filesystem-specific durability limits.
