@@ -37,6 +37,15 @@ func removeHostArgumentTransactionStagingMarkerAtRoot(root, name string, expecte
 		return err
 	}
 	marker := os.NewFile(uintptr(markerFD), name)
+	markerInfo, statErr := marker.Stat()
+	if statErr != nil {
+		_ = marker.Close()
+		return fmt.Errorf("govba: inspect opened staging marker: %w", statErr)
+	}
+	if !markerInfo.Mode().IsRegular() {
+		_ = marker.Close()
+		return fmt.Errorf("govba: staging writer marker is not a regular file; refusing to remove %s", name)
+	}
 	current, readErr := io.ReadAll(marker)
 	closeErr := marker.Close()
 	if readErr != nil {
@@ -47,6 +56,18 @@ func removeHostArgumentTransactionStagingMarkerAtRoot(root, name string, expecte
 	}
 	if !bytes.Equal(current, expectedData) {
 		return fmt.Errorf("govba: staging writer marker changed; refusing to remove %s", name)
+	}
+	// Re-check the directory entry against the opened file immediately before
+	// unlinkat. This detects replacement that occurred during the read phase.
+	entryInfo, err := os.Lstat(filepath.Join(root, name))
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(markerInfo, entryInfo) {
+		return fmt.Errorf("govba: staging writer marker identity changed; refusing to remove %s", name)
+	}
+	if err := verifyHostArgumentTransactionStagingRootIdentity(root, expectedRoot); err != nil {
+		return err
 	}
 	if err := syscall.Unlinkat(fd, name); err != nil {
 		return err
