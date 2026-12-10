@@ -263,3 +263,35 @@ func TestFileRecoveryLeaseValidatorRejectsDuplicateMarkerFields(t *testing.T) {
 		t.Fatalf("validator accepted duplicate epoch field: %v", err)
 	}
 }
+
+
+func TestFileMutationBatchRecoveryLeasePublishesCompleteMarkerAndReapsOrphanTemps(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-atomic-marker-publication")
+	prefix := ".recovery-lease-" + store.operationKey(request) + "-"
+	orphan := filepath.Join(root, prefix+"orphan.tmp")
+	unrelated := filepath.Join(root, ".recovery-lease-unrelated-orphan.tmp")
+	if err := os.WriteFile(orphan, []byte("incomplete pre-publication data"), 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(unrelated, []byte("belongs to another operation"), 0600); err != nil { t.Fatal(err) }
+
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	defer lease.Release()
+	if _, err := os.Lstat(orphan); !errors.Is(err, os.ErrNotExist) { t.Fatalf("orphan temp remains: %v", err) }
+	if got, err := os.ReadFile(unrelated); err != nil || string(got) != "belongs to another operation" {
+		t.Fatalf("unrelated temp changed: %q err=%v", got, err)
+	}
+	marker, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(store.leasePath(request))
+	if err != nil { t.Fatal(err) }
+	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(marker)
+	if err != nil { t.Fatalf("published marker is incomplete: %v", err) }
+	if record.Domain != request.DomainIdentity || record.OperationID != string(request.OperationID) ||
+		record.Fingerprint != request.Fingerprint || record.Token == "" || record.Epoch != lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch() {
+		t.Fatalf("published marker identity/epoch mismatch: %+v", record)
+	}
+	leftovers, err := filepath.Glob(filepath.Join(root, prefix+"*.tmp"))
+	if err != nil { t.Fatal(err) }
+	if len(leftovers) != 0 { t.Fatalf("successful Acquire left temp files: %v", leftovers) }
+}
