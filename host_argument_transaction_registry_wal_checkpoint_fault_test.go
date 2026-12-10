@@ -326,7 +326,7 @@ func TestHostArgumentTransactionRegistryWALProcessCrashDuringSnapshotTempWrite(t
 		t.Fatalf("snapshot temp-write crash helper error = %v, want exit 76", runErr)
 	}
 
-	temps, err := filepath.Glob(filepath.Join(filepath.Dir(path), ".wal-snapshot-*.tmp"))
+	temps, err := filepath.Glob(filepath.Join(filepath.Dir(path), ".registry.wal.snapshot-*.tmp"))
 	if err != nil {
 		t.Fatal(err)
 	}
