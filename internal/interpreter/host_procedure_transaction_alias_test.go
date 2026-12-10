@@ -477,6 +477,7 @@ type hostStageReferenceOwner struct {
 	active int
 	releases int
 	failNextRelease bool
+	failReleases int
 }
 
 type hostStageReferenceLease struct {
@@ -499,8 +500,11 @@ func (l *hostStageReferenceLease) Close() error {
 	if l.closed { return nil }
 	l.owner.mu.Lock()
 	defer l.owner.mu.Unlock()
-	if l.owner.failNextRelease {
+	if l.owner.failNextRelease || l.owner.failReleases > 0 {
 		l.owner.failNextRelease = false
+		if l.owner.failReleases > 0 {
+			l.owner.failReleases--
+		}
 		return errors.New("injected Host stage Release failure")
 	}
 	l.owner.active--
@@ -612,5 +616,71 @@ func TestHostProcedureStageReleasesCandidateWhenAliasPublicationFails(t *testing
 	originalObject.mu.Unlock()
 	if originalActive != 0 || originalReleases != 2 {
 		t.Fatalf("original stage leases = (active=%d, releases=%d), want (0, 2)", originalActive, originalReleases)
+	}
+}
+
+
+// A candidate rejected by alias publication is still owned by the stage until
+// its native Release succeeds. Repeated cleanup failures must move that exact
+// obligation to EvaluationContext retry without releasing the original value.
+func TestHostProcedureStageRetainsRejectedCandidateUntilReleaseRetry(t *testing.T) {
+	originalObject := &hostStageReferenceOwner{}
+	candidateObject := &hostStageReferenceOwner{failReleases: 2}
+	original := runtime.ObjectValue(originalObject)
+	writer := &variable{name: "writer"}
+	first := &variable{name: "first", value: runtime.Long(1)}
+	second := &variable{name: "second", value: runtime.Long(1)}
+	context := &EvaluationContext{}
+	stage := &hostProcedureStage{cells: []*variable{writer, first, second}}
+	if err := stage.initializeOwned(context, original); err != nil {
+		t.Fatalf("initialize stage ownership: %v", err)
+	}
+
+	second.accessMu.Lock()
+	err := stage.assignAndPublish(writer, runtime.ObjectValue(candidateObject))
+	second.accessMu.Unlock()
+	if !errors.Is(err, ErrVariableBusy) || !strings.Contains(err.Error(), "Host ByRef candidate cleanup") {
+		t.Fatalf("rejected candidate error = %v, want alias publication and cleanup failures", err)
+	}
+	if _, outstanding := stage.owner.Status(); outstanding != 3 {
+		t.Fatalf("owner outstanding after failed candidate release = %d, want original snapshots plus retained candidate (3)", outstanding)
+	}
+	candidateObject.mu.Lock()
+	candidateActive, candidateReleases := candidateObject.active, candidateObject.releases
+	candidateObject.mu.Unlock()
+	if candidateActive != 1 || candidateReleases != 0 {
+		t.Fatalf("candidate leases after failed release = (active=%d, releases=%d), want (1, 0)", candidateActive, candidateReleases)
+	}
+	if got, _ := stage.snapshot().Object(); got != originalObject {
+		t.Fatal("failed alias publication replaced the canonical staged object")
+	}
+
+	if err := stage.closeOwned(context); err == nil {
+		t.Fatal("stage cleanup succeeded, want second injected candidate Release failure")
+	}
+	if len(context.pendingHostLeaseCleanup) != 1 {
+		t.Fatalf("pending cleanup callbacks = %d, want one retained candidate cleanup", len(context.pendingHostLeaseCleanup))
+	}
+	if _, outstanding := stage.owner.Status(); outstanding != 1 {
+		t.Fatalf("owner outstanding after partial cleanup = %d, want only candidate lease (1)", outstanding)
+	}
+	originalObject.mu.Lock()
+	originalActive, originalReleases := originalObject.active, originalObject.releases
+	originalObject.mu.Unlock()
+	if originalActive != 0 || originalReleases != 2 {
+		t.Fatalf("original snapshot leases after cleanup = (active=%d, releases=%d), want (0, 2)", originalActive, originalReleases)
+	}
+
+	if err := context.pendingHostLeaseCleanup[0].cleanup(); err != nil {
+		t.Fatalf("retry rejected candidate cleanup: %v", err)
+	}
+	if closed, outstanding := stage.owner.Status(); !closed || outstanding != 0 {
+		t.Fatalf("owner after retry = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
+	}
+	candidateObject.mu.Lock()
+	candidateActive, candidateReleases = candidateObject.active, candidateObject.releases
+	candidateObject.mu.Unlock()
+	if candidateActive != 0 || candidateReleases != 1 {
+		t.Fatalf("candidate leases after retry = (active=%d, releases=%d), want (0, 1)", candidateActive, candidateReleases)
 	}
 }
