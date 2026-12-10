@@ -6879,3 +6879,12 @@ Date: 2026-12-11
 - Test commits: `6fb69ecfcc5c45431548a8c1b199d804504798ef` and `4b8b9bd5bdf39e80405ce4e658006bc418572a5d`.
 - No production semantics changed. Validation remains pending; no Go test or CI success is claimed.
 - Next: cover indexed/default-property and nested receiver chains, then confirm VBA error mapping and resume Select Case Null/Empty/Error conformance.
+
+
+## Indexed and nested With receivers — 2026-12-11
+
+- Added `TestWithIndexedArrayElementReceiverMutatesReferencedObject` for `With targets(2)`, proving the selected array element's object is the active receiver and mutations reach that object.
+- Added `TestWithNestedMemberReceiverUsesLeafObject` for `With parent.Child`, proving the leaf object rather than its parent receives implicit member access.
+- Test commit: `ce00cbc604a073a79e4211ac1c6c14edd9c78a9a`.
+- These are regression tests only; no production code changed. They have not been executed in this session, so do not report them as passing.
+- Next: test side-effect order in indexed/default-property receiver expressions and object-reference ownership across nested With scopes; then investigate Select Case Variant coercion and get actionable CI diagnostics.
