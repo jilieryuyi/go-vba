@@ -5441,3 +5441,14 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 
 
 - Contract clarification commit: `dbd46a5b9309fe7a9d0c4044ab3abb608d1d84fc` documents that Host transaction `Read` transfers the returned Variant's owned leases, while `ReadArray` transfers both the value leases and `ArrayArgumentMetadata.ElementDefault` leases. This makes the interpreter cleanup behavior explicit for third-party adapters.
+
+
+
+## 2026-12-10 — Transactional ReadArray object-lease tests
+
+- Added `ownedSnapshotArrayCoordinator` / `ownedSnapshotArrayTransaction` fixtures. Their `ReadArray` returns independently retained owned leases for both an object-bearing Variant array and its object-bearing metadata `ElementDefault`.
+- `TestHostProcedureTransactionalReadArrayReleasesOwnedElementAndDefaultSnapshots` exercises the public Host ByRef array invocation and verifies four leases are released: source element, source metadata default, original stage element, and current stage element.
+- `TestHostProcedureTransactionalReadArrayReleasesSnapshotsWhenMetadataValidationFails` deliberately returns bounds inconsistent with the preflight declaration. It verifies no Commit occurs and the two transferred source leases are still released despite rejection before Stage initialization.
+- Commits: `1843442f17ad62e587c71cf44cfa416e98e16028`, `fde16ff4152ce5aa8d12e26a6fa940f73bcb6155`, `c4bccc0bbf6e0f76e6941a00428e2b569c7a9d70`.
+- Workflow `48459609458` again reports both Go 1.23 and Windows Automation failures with no executed steps/logs. Do not claim compilation or test success.
+- Next: add failure injection to the ReadArray element and metadata-default Release paths, verify retry, then test StageArray failure/partial staging and nested UDT/object-array ownership.
