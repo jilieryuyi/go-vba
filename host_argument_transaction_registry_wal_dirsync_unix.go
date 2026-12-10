@@ -21,3 +21,7 @@ func syncWALSnapshotDirectory(path string) error {
 	}
 	return nil
 }
+
+// walSnapshotDirectorySyncSupported reports whether this build performs an
+// actual directory fsync after publishing or removing durable state.
+func walSnapshotDirectorySyncSupported() bool { return true }
