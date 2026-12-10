@@ -151,7 +151,7 @@ func createHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.F
 	var iosb transactionStoreIOStatusBlock
 	status, _, _ := transactionStoreNtCreateFile.Call(
 		uintptr(unsafe.Pointer(&handle)),
-		0x00120116, // GENERIC_WRITE | FILE_READ_ATTRIBUTES | SYNCHRONIZE
+		0x00100182, // FILE_WRITE_DATA | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | SYNCHRONIZE
 		uintptr(unsafe.Pointer(&oa)), uintptr(unsafe.Pointer(&iosb)), 0,
 		transactionStoreFileAttributeNormal,
 		transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
