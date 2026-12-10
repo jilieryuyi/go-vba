@@ -5232,3 +5232,10 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Next: test Commit panic after Host publication and validate the exact structured outcome; audit the adapter contract for idempotent Close and partial Stage behavior; then run the package and repository suites on a functioning Go checkout.
 - Added `TestHostTransactionCommitPanicAfterPublicationRetainsRealClass`: Commit publishes the replacement into persistent Host storage and then panics. The test verifies `ErrHostArgumentCommitOutcomeUnknown`, the panic cause, structured outcome flags, no Rollback, successful transaction Close, and persistent ownership of the published Class until Host storage is released.
 - Code commit: `f3f3e21`. Workflow status was not yet available at the time this handoff entry was written.
+
+## 2026-12-10 — retained transaction cleanup callback idempotence
+
+- Added `TestHostTransactionCloseRetryCallbackIsIdempotent`: a real Class is held by a transaction owner; the initial adapter Close fails; the retained cleanup callback succeeds once; invoking that same callback again is a no-op. The test checks exactly two adapter Close calls (one failed initial attempt and one successful retry) and verifies the Class is released only after the successful retry.
+- The real-Class Host transaction ownership test file now contains twelve tests. This addition validates the cleanup callback's own idempotence, in addition to the existing repeated `EvaluationContext.Close` retry coverage.
+- Code commit: `64d590a`. Workflow `48446008344` completed Failed with empty job steps/logs, so it provides no actionable compiler or test diagnostics. No local Go test/race/vet/gofmt result is claimed.
+- Next: test concurrent invocations of a retained cleanup callback if the cleanup registry permits concurrent execution; audit the registry's synchronization before adding concurrency assumptions. Continue mixed Variant/Array/UDT ownership coverage after checking the actual runtime value APIs.
