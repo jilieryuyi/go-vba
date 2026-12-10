@@ -269,7 +269,10 @@ func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *tes
 		t.Fatalf("committed Host object type = %T, want *classInstance", committedObject)
 	}
 	if committedInstance.className() != "HostClassAfter" {
-		t.Fatalf("committed Host class = %q, want HostClassAfter", committedInstance.className)
+		t.Fatalf("committed Host class = %q, want HostClassAfter", committedInstance.className())
+	}
+	if !initialInstance.disposed {
+		t.Fatal("replaced initial Class remains alive after Host committed the replacement and invocation cleanup")
 	}
 	if closed, outstanding := hostReference.owner.Status(); closed || outstanding != 1 {
 		t.Fatalf("Host storage owner after invocation = closed:%t outstanding:%d, want false/1", closed, outstanding)
