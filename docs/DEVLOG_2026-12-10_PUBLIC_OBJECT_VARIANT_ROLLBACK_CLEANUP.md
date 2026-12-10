@@ -33,3 +33,13 @@ Test repeated Session.Close after a transient cleanup failure and inspect the ow
 
 
 - CI update: Actions run `48546819136` completed with both Go 1.23 jobs failing. GitHub again returned `steps: null` and `logs_url: null`; the failure reason remains unavailable. The new test is not verified as passing.
+
+## Repeated Session.Close retry coverage
+
+Extended `TestExternalSessionObjectVariantRollbackFailureRetainsCloseRetry` to cover a second transient failure during `Session.Close` itself. The sequence is now: invocation cleanup Close fails, the first explicit Session.Close retry fails, the next Session.Close succeeds, and a subsequent Session.Close remains idempotent.
+
+The assertions require the same pending transaction Close obligation to survive both failures; Rollback remains exactly once and Commit remains zero. Transaction Close is called exactly three times, with no extra call after successful cleanup.
+
+- Commit: `ca06e37`.
+- Validation: CI triggered by the test commit; no local Go execution was available. Do not claim a passing test until the workflow provides actionable logs.
+- Next: audit whether adapter-owned staged object snapshots have a clearly documented release path after failed Rollback, and add an observable lease-balance regression where the public fixture can model owned native references.
