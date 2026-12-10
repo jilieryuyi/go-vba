@@ -78,3 +78,15 @@ Commit `c790649` adds `TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFa
 - A subsequent pass completes that handle without replaying the already-completed handle.
 
 The regression is committed but has not yet been confirmed by a successful test run.
+
+
+## Multi-handle Close-barrier strengthening
+
+The multi-handle regression was strengthened in commits `1bd74d7` and `bcb73ce`:
+
+- Corrected the first handle's injected failure budget so it fails once and succeeds on the next retry.
+- Exercised the public adapter `Close()` path rather than calling the internal retry helper directly.
+- Asserted that Host transaction Close is not called after a partial cleanup pass.
+- Asserted that a subsequent Close drains the remaining handle and invokes Host Close exactly once.
+
+This makes the test cover both retry ordering/failure isolation and the transaction-close barrier. It remains pending execution by a functioning Go test runner.
