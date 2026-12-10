@@ -237,3 +237,76 @@ func TestFileMutationReceiptStoreReopenResyncsPublishedReceiptAfterDirectorySync
 		t.Fatalf("recovery directory sync calls=%d; want 1", retrySyncCalls)
 	}
 }
+
+
+func TestFileMutationReceiptStoreConcurrentCompetingTerminalTransitions(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "receipts")
+	request := newCoordinatorTestRequest(t, "receipt-competing-terminal-transitions")
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte("before"))
+	if err != nil { t.Fatal(err) }
+	after, err := NewHostArgumentTransactionStateCondition(true, []byte("after"))
+	if err != nil { t.Fatal(err) }
+	unexpected, err := NewHostArgumentTransactionStateCondition(true, []byte("unexpected"))
+	if err != nil { t.Fatal(err) }
+
+	seed, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	applying := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplying, before)
+	if err := seed.Save(context.Background(), request, applying); err != nil { t.Fatal(err) }
+
+	applied := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptApplied, after)
+	conflict := newFileReceiptForTest(t, request, HostArgumentTransactionMutationReceiptConflictState, unexpected)
+	stores := make([]*FileHostArgumentTransactionMutationReceiptStore, 2)
+	for i := range stores {
+		stores[i], err = OpenFileHostArgumentTransactionMutationReceiptStore(root)
+		if err != nil { t.Fatal(err) }
+	}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	var wait sync.WaitGroup
+	wait.Add(2)
+	go func() {
+		defer wait.Done()
+		<-start
+		results <- stores[0].Save(context.Background(), request, applied)
+	}()
+	go func() {
+		defer wait.Done()
+		<-start
+		results <- stores[1].Save(context.Background(), request, conflict)
+	}()
+	close(start)
+	wait.Wait()
+	close(results)
+
+	var succeeded, rejected int
+	for saveErr := range results {
+		switch {
+		case saveErr == nil:
+			succeeded++
+		case errors.Is(saveErr, ErrHostArgumentTransactionMutationReceiptConflict):
+			rejected++
+		default:
+			t.Fatalf("unexpected competing terminal Save error: %v", saveErr)
+		}
+	}
+	if succeeded != 1 || rejected != 1 {
+		t.Fatalf("competing terminal outcomes: succeeded=%d rejected=%d; want exactly one winner", succeeded, rejected)
+	}
+
+	reopened, err := OpenFileHostArgumentTransactionMutationReceiptStore(root)
+	if err != nil { t.Fatal(err) }
+	got, err := reopened.Load(context.Background(), request, 1)
+	if err != nil { t.Fatal(err) }
+	if got.State != HostArgumentTransactionMutationReceiptApplied &&
+		got.State != HostArgumentTransactionMutationReceiptConflictState {
+		t.Fatalf("persisted terminal state=%q; want Applied or Conflict", got.State)
+	}
+	prefix, err := reopened.journalPrefix(request, 1)
+	if err != nil { t.Fatal(err) }
+	versions, err := reopened.versions(prefix)
+	if err != nil { t.Fatal(err) }
+	if len(versions) != 2 || versions[0] != 1 || versions[1] != 2 {
+		t.Fatalf("journal versions=%v; want contiguous [1 2]", versions)
+	}
+}
