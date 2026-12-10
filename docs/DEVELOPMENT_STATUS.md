@@ -21157,3 +21157,12 @@ Date: 2026-12-10
 - A proposed path-only identity check immediately before staging payload publication was not retained: when a directory is renamed, the existing temp-file cleanup path may no longer address the moved temp file. Correct end-to-end protection requires directory-handle-relative temp creation, publication, and cleanup rather than adding a check that can leave an orphaned temp file.
 - Commits: `9d39861fc5f34ce362aefb384da569bbc7330146`; the temporary payload-path guard was reverted in `ce52561c9ed2f0c177f2f537f38395c58448f259`.
 - Remaining limitation: hostile concurrent directory replacement after lease acquisition requires an OS-specific directory-handle implementation; current portable path-based store does not claim to eliminate that race.
+
+
+## 2026-12-10 — Pin file staging stores to their opened directory identity
+
+- `OpenFileHostArgumentTransactionStagingStore` now captures the canonical root directory identity after creation and canonicalization, and rejects roots that are not directories.
+- Both `Save` and `Load` verify that the configured root still refers to that same filesystem directory before accessing operation paths. A store instance therefore cannot silently switch to a replacement directory after its original root is renamed or replaced.
+- Added `TestFileTransactionStagingStoreRejectsReplacedRoot`, asserting both operations reject the replacement and leave it untouched.
+- Commits: `825335dd9446fee0033979e315311b8a3ea4581a`, `76b20ac6020d2896be4eb59a03df1594921d24f3`.
+- Limitation: this is a path-identity guard, not a directory-handle-relative I/O implementation; a hostile replacement can still race between validation and path-based file access. The latter remains a separate platform-specific implementation task.
