@@ -11,13 +11,13 @@ import (
 
 type nativeLeaseObservingArrayStageTransaction struct {
 	*bridgeTestTransaction
-	owner *retryScalarStageNativeOwner
+	owner                 *retryScalarStageNativeOwner
 	retainsDuringCallback int
-	observedElement any
-	observedDefault any
-	stageErr error
-	panicCallback bool
-	closeCalls int
+	observedElement       any
+	observedDefault       any
+	stageErr              error
+	panicCallback         bool
+	closeCalls            int
 }
 
 func (tx *nativeLeaseObservingArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
@@ -57,11 +57,11 @@ func newNativeArrayStageFixture(t *testing.T, owner *retryScalarStageNativeOwner
 	}
 	metadata := HostArrayArgumentMetadata{
 		ElementDefault: Value{inner: runtime.ObjectValue(owner)},
-		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Bounds:         []ArrayBound{{Lower: 0, Upper: 0}},
 	}
 	tx := &nativeLeaseObservingArrayStageTransaction{
 		bridgeTestTransaction: &bridgeTestTransaction{},
-		owner: owner,
+		owner:                 owner,
 	}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 	return array, metadata, tx, adapter
@@ -165,6 +165,6 @@ func TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPan
 func metadataToRuntimeForStageTest(metadata HostArrayArgumentMetadata) runtime.ArrayArgumentMetadata {
 	return runtime.ArrayArgumentMetadata{
 		ElementDefault: metadata.ElementDefault.inner,
-		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}},
+		Bounds:         []runtime.ArrayBound{{Lower: 0, Upper: 0}},
 	}
 }
