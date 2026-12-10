@@ -155,7 +155,20 @@ func Concat(left, right Variant) (Variant, error) {
 	if err != nil {
 		return Variant{}, err
 	}
-	as, _ := a.Text()
-	bs, _ := b.Text()
-	return String(as + bs), nil
+	leftUnits, err := a.TextUTF16()
+	if err != nil {
+		return Variant{}, err
+	}
+	rightUnits, err := b.TextUTF16()
+	if err != nil {
+		return Variant{}, err
+	}
+	maxInt := int(^uint(0) >> 1)
+	if len(rightUnits) > maxInt-len(leftUnits) {
+		return Variant{}, ErrOverflow
+	}
+	joined := make([]uint16, 0, len(leftUnits)+len(rightUnits))
+	joined = append(joined, leftUnits...)
+	joined = append(joined, rightUnits...)
+	return StringFromUTF16(joined), nil
 }
