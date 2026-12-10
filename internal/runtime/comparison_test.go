@@ -213,3 +213,31 @@ func TestLikeRejectsMalformedPatternsAndTypes(t *testing.T) {
 		t.Fatal("non-string operands must fail")
 	}
 }
+
+
+func TestLikeCoercesStringConvertibleVariants(t *testing.T) {
+	got, err := Like(Long(42), String("4#"), CompareBinary)
+	if err != nil { t.Fatal(err) }
+	matched, _ := got.Bool()
+	if !matched { t.Fatal("numeric Variant should be converted to its VBA string representation") }
+
+	got, err = Like(Empty(), String(""), CompareBinary)
+	if err != nil { t.Fatal(err) }
+	matched, _ = got.Bool()
+	if !matched { t.Fatal("Empty should convert to an empty string") }
+}
+
+func TestLikeInvalidPatternUsesVBAError93(t *testing.T) {
+	_, err := Like(String("x"), String("[abc"), CompareBinary)
+	var runtimeErr *RuntimeError
+	if !errors.As(err, &runtimeErr) || runtimeErr.Number != ErrNumberInvalidPatternString {
+		t.Fatalf("invalid pattern error = %v, want VBA error 93", err)
+	}
+}
+
+func TestLikeWildcardMatchesLineBreaks(t *testing.T) {
+	got, err := Like(String("a\nb"), String("a*b"), CompareBinary)
+	if err != nil { t.Fatal(err) }
+	matched, _ := got.Bool()
+	if !matched { t.Fatal("asterisk should match line breaks within a VBA string") }
+}
