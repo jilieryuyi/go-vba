@@ -44,3 +44,12 @@ The check narrows pathname replacement windows but is not equivalent to unlinkat
 - Commits: `07a8d6d9c240084d1dbdc623120a6f3e61632f0c`, `65f4b20866a64dc9add242554efe36804ccc4a86`.
 
 This remains pathname-based validation with a residual race between the final identity check and unlink. A directory-handle-relative implementation is still the stronger follow-up.
+
+## Same-process lease reuse validates root identity
+
+- The in-process lease fast path previously incremented the reference count and returned the cached lease without checking whether the canonical root path still named the directory captured by that lease.
+- Reuse now verifies the cached lease's root identity and confirms the newly observed root identity matches before incrementing references.
+- Added `TestStagingWriterLeaseReuseRejectsReplacedRoot`, which replaces the root while a lease is active and verifies a second acquire fails closed; after restoring the original directory, the original lease can still be released.
+- Commits: `703a41e8465615187cd47a7da1b2437715bc5d33`, `7dc7e8719a0fc3c2ff0c3d59b9d33424af3a5382`.
+
+This closes an in-process fast-path omission. It does not eliminate the pathname TOCTOU interval; directory-handle-relative operations remain the next hardening step.
