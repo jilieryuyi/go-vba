@@ -129,3 +129,15 @@ CI for the queue/token ledger regression commit `6d75f42`:
 - Both jobs again expose `steps: null` and `logs_url: null`; there is no diagnostic output establishing a source or test failure.
 - Failed jobs were re-run once; no successful test result has been observed at the time of this note.
 - Local `go test` was not executed in this session. The ledger reconciliation and new regression test remain unverified by an executable test result.
+
+## Atomic dependency-graph snapshots and Host ledger reconciliation
+
+The dependency registry now exposes `SnapshotWithDependencies()`, which captures pending token identities/owners, dependency edges, lifecycle events, and invariant validation under one registry lock. Token and edge slices are deterministically ordered and detached from registry state.
+
+The Host Adapter's queue-ledger validator now consumes this atomic graph snapshot rather than combining separate `Validate()` and `PendingOwners()` observations. This avoids reconciling queue payloads against owner counts captured from different registry moments. It also verifies that every dependency edge resolves to live token owners before the underlying Host Close boundary.
+
+Regression coverage:
+- `TestCleanupDependencySnapshotWithDependenciesIsAtomicDetachedAndOrdered` validates deterministic token/edge ordering, owner capture, detached snapshots, and event history.
+- `TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues` and `TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup` now assert the exact Host Clone Rollback -> dependent Stage Snapshot graph edge.
+
+Implementation commits: `49b4f0c`, `2d6241d`, `841766a`, `fe28fb7`.
