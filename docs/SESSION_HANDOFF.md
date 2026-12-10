@@ -5222,3 +5222,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Code commits: `d92a668` (Stage panic regression), `cd51f2b` (multi-retry fixture), `e03156d` (retry-cause assertion correction).
 - Workflow `48445500513` failed both Go 1.23 jobs; job payloads again returned empty steps and no downloadable logs. These results do not establish whether compilation or tests failed. No local Go test, race, vet, or gofmt run is claimed.
 - Next: add panic-after-retain cases for Rollback and Close; verify panic recovery preserves structured `HostArgumentTransactionOutcome` flags and error causes; then validate with a working Go toolchain/checkout.
+
+## 2026-12-10 — Rollback/Close panic recovery with real Class leases
+
+- Added `TestHostTransactionRollbackAndClosePanicsRetainRealClassForRetry`: VBA stages a real replacement Class and then fails; adapter Rollback panics before releasing the staged lease; adapter Close also panics on its first attempt. The test verifies both panic causes survive `errors.Is`, the structured `HostArgumentTransactionOutcome` reports RollbackFailed and unsuccessful Close, persistent Host storage remains unchanged, and Context.Close retries the same transaction handle to release the staged Class.
+- The Host transaction ownership suite now contains ten real-Class integration tests covering normal publication, rollback, Stage errors/panics, Begin partial failure, definitive/unknown Commit outcomes, and repeated/panicking cleanup.
+- Code commit: `f2cb923`.
+- Workflow `48445650416` completed Failed; both Go 1.23 jobs again exposed no steps or downloadable logs. This does not provide compiler/test diagnostics. Local Go validation remains unavailable in this environment.
+- Next: test Commit panic after Host publication and validate the exact structured outcome; audit the adapter contract for idempotent Close and partial Stage behavior; then run the package and repository suites on a functioning Go checkout.
