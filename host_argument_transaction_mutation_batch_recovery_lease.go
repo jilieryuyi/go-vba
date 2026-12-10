@@ -498,7 +498,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	if err != nil { return err }
 	defer gate.Close()
 	path := store.leasePath(request)
-	data, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
+	data, err := readRecoveryLeaseMarkerAtRoot(store.root, store.rootIdentity, filepath.Base(path))
 	if errors.Is(err, os.ErrNotExist) {
 		// A previous cleanup may have unlinked the marker but failed while
 		// syncing its parent directory. Re-sync on retry before reporting
