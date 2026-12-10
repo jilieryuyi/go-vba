@@ -44,8 +44,10 @@ func (s hostArgumentTransactionEpochGuardedReceiptStore) Save(ctx context.Contex
 	// The file-backed lease store can hold the same cross-process gate used
 	// by Acquire/Release while it validates ownership and publishes the
 	// receipt. Prefer this atomic path over separate preflight checks.
-	if publicationGuard, ok := s.leaseValidator.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore); ok {
-		if highWaterStore, sameStore := s.highWater.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore); sameStore && publicationGuard == highWaterStore {
+	if publicationGuard, ok := s.leaseValidator.(hostArgumentTransactionMutationReceiptPublicationGuard); ok {
+		leaseStore, concrete := s.leaseValidator.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore)
+		highWaterStore, sameStore := s.highWater.(*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore)
+		if concrete && sameStore && leaseStore == highWaterStore {
 			return publicationGuard.PublishReceiptWithActiveRecoveryLease(ctx, request, s.token, s.epoch, publish)
 		}
 	}
