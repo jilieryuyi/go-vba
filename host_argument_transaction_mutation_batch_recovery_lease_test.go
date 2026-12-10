@@ -1115,3 +1115,18 @@ func TestRecoveryEpochRejectsNonRegularCounterPath(t *testing.T) {
 		if lease != nil { t.Fatal("Acquire returned a lease after rejecting its epoch counter") }
 	})
 }
+
+
+func TestRecoveryEpochReaderBoundsCounterFileSize(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "oversized.recovery-epoch")
+	if err := os.WriteFile(path, make([]byte, 1024*1024), 0600); err != nil { t.Fatal(err) }
+	data, err := readRecoveryEpochFile(path)
+	if err != nil { t.Fatal(err) }
+	if len(data) != 9 {
+		t.Fatalf("reader returned %d bytes; want bounded 9-byte probe", len(data))
+	}
+	if len(data) == 8 {
+		t.Fatal("oversized counter was indistinguishable from a valid epoch")
+	}
+}
