@@ -1036,3 +1036,25 @@ func TestRecoveryLeaseCleanupRemovesOnlyOperationEpochTemps(t *testing.T) {
 		t.Fatalf("directory sync calls=%d; want 1", syncCalls)
 	}
 }
+
+
+func TestFileRecoveryLeaseValidatorRejectsMarkerBehindFencingHighWater(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-validator-high-water")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	defer lease.Release()
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	if epoch == ^uint64(0) { t.Fatal("unexpected exhausted epoch") }
+	advanced := make([]byte, 8)
+	binary.BigEndian.PutUint64(advanced, epoch+1)
+	epochPath := hostArgumentTransactionMutationBatchRecoveryEpochPath(store.root, request)
+	if err := os.WriteFile(epochPath, advanced, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ValidateActiveRecoveryLease(context.Background(), request, token, epoch); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("validator accepted marker epoch %d behind durable high-water %d: %v", epoch, epoch+1, err)
+	}
+}
