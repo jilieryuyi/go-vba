@@ -1,3 +1,11 @@
+## 2026-12-10 — Environment detached clone-batch reentrancy
+
+- Added `TestEnvironmentCloneCleanupDetachedBatchPreservesReentrantSameAndNewHandles` to `internal/interpreter/environment_pending_clone_cleanup_test.go`.
+- A failed clone rollback handle is queued in an Environment. During its retry callback, the callback re-registers the exact active handle and transfers a distinct pending cleanup handle created under a separate owner token.
+- Assertions verify: same-handle re-registration is deduplicated while the handle is in the detached batch; the distinct handle remains in the live queue for a later Close; the completed first handle is removed from the deduplication set; the new handle is not retried in the same detached batch; Environment remains incomplete until the second Close drains the new work; final queue and set are empty.
+- Test and documentation are committed but not executed. Check the latest CI run; do not claim success without a completed workflow.
+- Next: inspect panic/reentrant edge cases in the detached clone batch and verify the deduplication set is reconciled when a cleanup callback panics after registering a new handle. Also check whether a failed batch entry followed by a new registration of a distinct handle preserves FIFO/older-before-new ordering after restoration.
+ 
 ## 2026-12-10 — Child Environment shared clone rollback handoff
 
 - Added `TestChildEnvironmentSharedCloneRollbackHandleSurvivesContextRetryAndReentrantHandoff` to `internal/interpreter/environment_pending_clone_cleanup_test.go`.
