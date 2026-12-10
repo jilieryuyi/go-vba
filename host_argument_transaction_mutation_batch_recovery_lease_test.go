@@ -84,6 +84,47 @@ func TestFileMutationBatchRecoveryLeaseCrashRequiresVerifiedCleanup(t *testing.T
 	if err := lease.Release(); err != nil { t.Fatal(err) }
 }
 
+func TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterGateOpenFailure(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-release-retry")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gatePath := store.gatePath(request)
+	backupPath := gatePath + ".saved"
+	if err := os.Rename(gatePath, backupPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(gatePath, 0700); err != nil {
+		_ = os.Rename(backupPath, gatePath)
+		t.Fatal(err)
+	}
+	if err := lease.Release(); err == nil {
+		t.Fatal("Release succeeded while the operation gate path was a directory")
+	}
+	if err := os.Remove(gatePath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(backupPath, gatePath); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry after restoring gate: %v", err)
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("successful retry left recovery lease marker: %v", err)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("repeated Release after success: %v", err)
+	}
+}
+
 func TestMutationBatchRecoveryLeaseReleaseRefusesForeignMarker(t *testing.T) {
 	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
 	if err != nil { t.Fatal(err) }
