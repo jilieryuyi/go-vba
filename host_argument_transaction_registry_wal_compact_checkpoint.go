@@ -41,7 +41,11 @@ func (w *HostArgumentTransactionRegistryWAL) CompactCheckpoint() (uint64, error)
 	if err != nil { return 0, err }
 
 	publishSnapshot := w.publishSnapshot
-	if publishSnapshot == nil { publishSnapshot = writeAtomicWALSnapshot }
+	if publishSnapshot == nil {
+		publishSnapshot = func(snapshotPath string, data []byte) error {
+			return writeAtomicWALSnapshotRelativeToWAL(w.directory, w.path, w.file, snapshotPath, data)
+		}
+	}
 	if err := publishSnapshot(w.path+".snapshot", encoded); err != nil { return 0, err }
 
 	truncateFile := w.truncateFile
