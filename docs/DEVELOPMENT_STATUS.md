@@ -20678,3 +20678,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commit: `6a75604f9f3012ed1bc554e63fa6e08cf64d9476`.
 - Validation: not executed. The latest Actions run for the previous main commit (run `48542677475`) failed before exposing job steps or logs (`steps: null`, `logs_url: null`). Do not claim this regression or the full suite passes until a runner executes it.
 - Next: obtain an actionable Go 1.23 runner, then run the focused Environment cleanup tests, `go test ./...`, `go test -race ./...`, and `go vet ./...`. After validation, continue the remaining Host ByRef object-bearing staged Variant ownership audit.
+
+## 2026-12-10 — Repeated Session.Close cleanup retry
+
+- Extended `TestExternalSessionObjectVariantRollbackFailureRetainsCloseRetry` to inject two consecutive transaction Close failures: the failure during invocation cleanup and another during the first explicit `Session.Close`. The next `Session.Close` must retry the same pending Close successfully; a further call must be idempotent.
+- The regression asserts Commit remains uncalled, Rollback remains exactly once, transaction Close is called exactly three times, and successful cleanup is not repeated.
+- Test commit: `ca06e37`; status/devlog update follows.
+- Validation: CI pending; local Go test execution unavailable in this workflow. No passing-test claim.
+- Next: make adapter-owned staged object snapshot release responsibilities observable in a public test fixture, including failed Rollback and retryable Close, then resolve the recurring CI runner/log availability issue.
