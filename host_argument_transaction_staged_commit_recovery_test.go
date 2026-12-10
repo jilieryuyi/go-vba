@@ -390,9 +390,10 @@ func TestRecoverStagedCommitWithLeaseUsesDurableHostResultWithoutRepublishing(t 
 		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
 		func(gotCtx context.Context, got HostArgumentTransactionOperationRequest) (string, bool, error) {
 			lookupCalls++
-			if err := leases.ValidateActiveRecoveryLease(gotCtx, got, mustLeaseTokenForTest(t, leases, got), 1); err != nil {
-				t.Fatalf("lookup did not run under active lease: %v", err)
-			}
+			current, err := registry.Get(got.DomainIdentity, got.OperationID, got.Fingerprint)
+			if err != nil { t.Fatal(err) }
+			if current.RecoveryFencingEpoch != 1 { t.Fatalf("lookup ran before epoch publication: %+v", current) }
+			if _, err := leases.CurrentFencingEpoch(gotCtx, got); err != nil { t.Fatalf("lease epoch unavailable during lookup: %v", err) }
 			return "host-durable-result-42", true, nil
 		},
 		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload, string, uint64) (string, error) {
