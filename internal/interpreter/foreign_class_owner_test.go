@@ -520,3 +520,73 @@ func TestEnvironmentNestedVariantStorageUsesReceivingOwnerToken(t *testing.T) {
 		t.Fatalf("close declaring Context: %v", err)
 	}
 }
+
+func TestEnvironmentAssignmentReplacementUpdatesForeignOwnerPins(t *testing.T) {
+	declaring := &EvaluationContext{}
+	instance := &classInstance{context: declaring, references: 1}
+	receiving := &EvaluationContext{}
+	environment := NewEnvironment()
+	if err := bindEnvironmentOwnerContext(receiving, environment); err != nil {
+		t.Fatalf("bind receiving Environment: %v", err)
+	}
+	if err := environment.Declare("object", runtime.Nothing(), false); err != nil {
+		t.Fatalf("declare object variable: %v", err)
+	}
+	if err := environment.Assign("object", runtime.ObjectValue(instance), ast.SetAssignment); err != nil {
+		t.Fatalf("assign Class object: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("assignment did not acquire foreign pin: owners=%d references=%d", owners, references)
+	}
+	if err := environment.Assign("object", runtime.Nothing(), ast.SetAssignment); err != nil {
+		t.Fatalf("replace Class object with Nothing: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("replacement did not release foreign pin: owners=%d references=%d", owners, references)
+	}
+	if err := environment.Close(); err != nil {
+		t.Fatalf("close receiving Environment: %v", err)
+	}
+}
+
+func TestEnvironmentStorageOfInterfaceProjectionsUsesOwnerToken(t *testing.T) {
+	for _, testCase := range []struct {
+		name string
+		wrap func(*classInstance) runtime.Variant
+	}{
+		{
+			name: "class interface",
+			wrap: func(instance *classInstance) runtime.Variant {
+				return runtime.ObjectValue(&classInterfaceView{instance: instance, interfaceName: "ITest"})
+			},
+		},
+		{
+			name: "external interface",
+			wrap: func(instance *classInstance) runtime.Variant {
+				return runtime.ObjectValue(&externalInterfaceView{instance: instance, interfaceName: "ITest"})
+			},
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			declaring := &EvaluationContext{}
+			instance := &classInstance{context: declaring, references: 1}
+			receiving := &EvaluationContext{}
+			environment := NewEnvironment()
+			if err := bindEnvironmentOwnerContext(receiving, environment); err != nil {
+				t.Fatalf("bind receiving Environment: %v", err)
+			}
+			if err := environment.Declare("view", testCase.wrap(instance), false); err != nil {
+				t.Fatalf("declare interface view: %v", err)
+			}
+			if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+				t.Fatalf("interface storage owner counts = %d/%d, want 1/1", owners, references)
+			}
+			if err := environment.Close(); err != nil {
+				t.Fatalf("close receiving Environment: %v", err)
+			}
+			if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+				t.Fatalf("interface release left pins: %d/%d", owners, references)
+			}
+		})
+	}
+}
