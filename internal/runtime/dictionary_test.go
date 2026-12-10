@@ -420,3 +420,15 @@ func TestDictionaryPublicOperationsOnNilReceiverAreSafe(t *testing.T) {
 	d.RemoveAll()
 }
 
+
+
+func TestDictionaryRemoveClearsVacatedKeyBackingArraySlot(t *testing.T) {
+	d := NewDictionary()
+	if err := d.Add(String("keep"), Long(1)); err != nil { t.Fatal(err) }
+	if err := d.Add(String("release"), Long(2)); err != nil { t.Fatal(err) }
+	if err := d.Remove(String("release")); err != nil { t.Fatal(err) }
+	if len(d.keys) != 1 || cap(d.keys) < 2 { t.Fatalf("unexpected key storage len/cap = %d/%d", len(d.keys), cap(d.keys)) }
+	if got := d.keys[:cap(d.keys)][1]; got.Kind() != EmptyKind {
+		t.Fatalf("vacated key slot retained removed Variant: %v", got.Kind())
+	}
+}
