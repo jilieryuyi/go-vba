@@ -52,6 +52,23 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 }
 
 
+// cleanupHostArgumentTransactionStoreEntryAt closes the staging handle and
+// removes its directory entry, retaining both failures for the caller.
+func cleanupHostArgumentTransactionStoreEntryAt(dir, file *os.File, name string, unlink func(*os.File, string) error) error {
+	var cleanupErr error
+	if file != nil {
+		if err := file.Close(); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("close staging file: %w", err))
+		}
+	}
+	if name != "" {
+		if err := unlink(dir, name); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("unlink staging entry: %w", err))
+		}
+	}
+	return cleanupErr
+}
+
 // publishHostArgumentTransactionStoreFile stages and publishes a file entirely
 // relative to a verified directory descriptor. linkat provides atomic
 // no-replace publication; unlinkat never re-resolves the root pathname.
@@ -72,15 +89,8 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 	var tempName string
 	var temp *os.File
 	defer func() {
-		if temp != nil {
-			if closeErr := temp.Close(); closeErr != nil {
-				retErr = errors.Join(retErr, fmt.Errorf("govba: close transaction staging file: %w", closeErr))
-			}
-		}
-		if tempName != "" {
-			if unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(dir, tempName); unlinkErr != nil {
-				retErr = errors.Join(retErr, fmt.Errorf("govba: cleanup transaction staging entry: %w", unlinkErr))
-			}
+		if cleanupErr := cleanupHostArgumentTransactionStoreEntryAt(dir, temp, tempName, unlinkHostArgumentTransactionStoreEntryAt); cleanupErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: cleanup transaction staging entry: %w", cleanupErr))
 		}
 	}()
 
