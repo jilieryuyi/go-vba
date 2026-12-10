@@ -272,6 +272,15 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 
 	if err := s.cleanupOrphanRecoveryLeaseTemps(request); err != nil { return nil, err }
 	path := s.leasePath(request)
+	// Check the existing owner before allocating an epoch. A rejected contender
+	// must never advance the high-water mark and fence the currently active owner.
+	if _, statErr := os.Lstat(path); statErr == nil {
+		existing, readErr := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
+		if readErr != nil { return nil, fmt.Errorf("%w: %s (cannot read marker: %v)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, readErr) }
+		return nil, fmt.Errorf("%w: %s (%s)", ErrHostArgumentTransactionMutationBatchRecoveryOwned, path, string(existing))
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return nil, fmt.Errorf("govba: inspect existing recovery lease marker: %w", statErr)
+	}
 	token := make([]byte, 24)
 	if _, err := rand.Read(token); err != nil {
 		return nil, fmt.Errorf("govba: create recovery lease token: %w", err)
