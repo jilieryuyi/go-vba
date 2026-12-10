@@ -20368,3 +20368,15 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Added `TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnContextClose`: injects three consecutive native Release failures while tearing down the original/current Stage copies and metadata-default snapshot; verifies the invocation retains the remaining cleanup obligation and `EvaluationContext.Close` retries it to zero outstanding leases. Commit: `7c026107e4ecd7c8e81b9787ac47ca32b8feb066`.
+
+
+## 2026-12-10 — Environment clone-cleanup queue synchronization
+
+- Added pendingCloneCleanupMu to protect the Environment-level pending clone-cleanup queue and deduplication set. This closes a concurrent-reader mutation race: operations such as GetOwned can hold shared Environment dispatch leases while independently failing object-reference clones and transferring retry handles.
+- retainPendingCloneCleanup now serializes deduplication and queue insertion. Environment.Close detaches the active batch under the mutex, executes Release callbacks without holding the mutex, removes completed handles under the mutex, and prepends failed older handles ahead of callback-enqueued work.
+- The cleanup diagnostics snapshot and pending-queue count now use the same synchronization boundary. Variable-cell cleanup queues remain separate.
+- Added TestEnvironmentPendingCloneCleanupConcurrentRetentionDeduplicatesHandle, using 64 concurrent registrations of one handle and asserting a single queue/set entry, exactly one successful retry, and owner-token completion.
+- Code commits: 5eff699c07aa1a27361c6cdeb380d67ee60aace9; regression test: 50a80ed5df999086253bb4d9e2e10afccad757d1; devlog: 9cc90446a40f1c0b5091a44c7be98a4a91f3288b.
+- Actions run 48468149146 marked both Go 1.23 and Windows native Automation jobs failed, but both jobs returned steps=null and logs_url=null. No runner step executed and no source-level test result is available. No passing test is claimed.
+- Local gofmt, focused tests, go test ./..., go test -race ./..., and go vet ./... remain unverified.
+- Next: obtain an actionable runner; then add a concurrent distinct-handle retention case and verify queue/set consistency when one batch is retrying while another reader transfers a new handle.
