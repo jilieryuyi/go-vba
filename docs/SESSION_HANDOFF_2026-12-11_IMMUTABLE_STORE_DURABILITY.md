@@ -64,3 +64,13 @@ Date: 2026-12-11
 - Commit: `d67600f6975bb6d531c76317b18ef540747ad478`.
 - Validation: not run locally in this session. Previous GitHub Actions runs returned failed jobs with `steps=null` and no job log URL, so no source-level diagnosis is available yet.
 - Next: run the focused lifecycle test under `-race` and the full suite once a runner with usable logs is available; then extend the same race matrix to Append/Checkpoint/Close and verify path replacement behavior on Windows.
+
+
+## WAL Append/Close race recovery
+
+- Added `TestHostArgumentTransactionRegistryWALConcurrentAppendAndCloseIsRecoverable`.
+- The test races one append against `Close` on the same handle. The append is allowed to either complete durably before close or return the explicit closed error; no other result is accepted.
+- It reopens the journal and verifies the recovery outcome matches the append acknowledgement: an acknowledged sequence-1 record must be present; a rejected append must not appear.
+- This complements the 16-reader Entries/Close race test and checks that lifecycle serialization also preserves the durable acknowledgement boundary.
+- Commits: `038ff7bccb0d83129e7044db4f61418eba03cff3` (test), `28bfd25226bc30d009a7e16b169db36efeb30f68` (import normalization).
+- Validation: source changes are committed, but no local Go test or race run was available. The retry of the previous Actions run was accepted; the run's final result still needs to be checked. A new push workflow was not returned for the latest commit at the time this note was written.
