@@ -533,15 +533,17 @@ func (s *hostArgumentTransactionScope) retryCloseAfterFailure() func() error {
 		return nil
 	}
 	tx := s.transaction
-	completed := false
 	return func() error {
-		if completed {
+		if s.closeSucceeded {
 			return nil
 		}
-		if err := callHostTransactionClose(tx); err != nil {
-			return fmt.Errorf("retry Host transaction Close: %w", err)
+		err := callHostTransactionClose(tx)
+		if err != nil {
+			s.closeErr = fmt.Errorf("retry Host transaction Close: %w", err)
+			return s.closeErr
 		}
-		completed = true
+		s.closeSucceeded = true
+		s.closeErr = nil
 		return nil
 	}
 }
