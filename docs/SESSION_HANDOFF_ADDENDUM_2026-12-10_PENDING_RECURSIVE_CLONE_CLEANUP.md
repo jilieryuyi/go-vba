@@ -49,3 +49,10 @@ Keep the project scoped to the VBA runtime and host-neutral adapter. Office docu
 ## CI retry follow-up
 
 The failed jobs in run `48478412885` were explicitly re-run. The new attempt again reports both Go 1.23 and Windows Automation jobs as failed with `steps: null` and `logs_url: null`. The runner still provides no step-level evidence; this does not establish a source-level failure. The workflow definition already uploads diagnostic artifacts on `if: always()`, but the run reports no artifacts. Investigate repository Actions runner/installation permissions or GitHub execution service availability before treating these failures as code regressions.
+
+
+## Metadata-default failure regression added
+
+Commit `646a2de` adds `TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues`. It targets the branch where the array snapshot clone succeeds but recursive cloning of `ElementDefault` fails. The fixture injects a rollback Release failure and a separate snapshot cleanup Release failure, then asserts that both cleanup queues are retained and drained before the underlying Host transaction Close callback.
+
+This regression has been added to the repository but has not yet been confirmed by a successful CI or local test run. Its expected Retain ordering is based on the nested UDT fixture's two object-reference leaves in each cloned tree; verify this assumption against the first actionable Go test output.
