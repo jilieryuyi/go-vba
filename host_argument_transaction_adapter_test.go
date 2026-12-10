@@ -1661,6 +1661,7 @@ type nativeLeaseObservingScalarStageTransaction struct {
 	retainsDuringCallback int
 	observedObject any
 	stageErr error
+	mode string
 }
 
 func (t *nativeLeaseObservingScalarStageTransaction) Stage(_ context.Context, _ HostArgumentLocation, value Value) error {
@@ -1670,6 +1671,9 @@ func (t *nativeLeaseObservingScalarStageTransaction) Stage(_ context.Context, _ 
 		return err
 	}
 	t.observedObject = object
+	if t.mode == "panic" {
+		panic("injected scalar Stage panic")
+	}
 	return t.stageErr
 }
 
@@ -1703,5 +1707,44 @@ func TestPublicHostTransactionAdapterStageRetainsNativeObjectForCallbackOnly(t *
 	}
 	if owner.releases != 2 {
 		t.Fatalf("native releases after closing source = %d, want 2", owner.releases)
+	}
+}
+
+
+func TestPublicHostTransactionAdapterStageReleasesNativeSnapshotAfterCallbackFailure(t *testing.T) {
+	callbackErr := errors.New("injected scalar Stage error")
+	for _, mode := range []string{"error", "panic"} {
+		t.Run(mode, func(t *testing.T) {
+			location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+			owner := &bridgeNativeReferenceOwner{}
+			source := runtime.ObjectValue(owner)
+			underlying := &nativeLeaseObservingScalarStageTransaction{
+				bridgeTestTransaction: &bridgeTestTransaction{},
+				owner: owner,
+				stageErr: callbackErr,
+				mode: mode,
+			}
+			adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+			err := adapter.Stage(context.Background(), location, source)
+			if err == nil {
+				t.Fatal("Stage error = nil, want callback failure")
+			}
+			if mode == "error" && !errors.Is(err, callbackErr) {
+				t.Fatalf("Stage error = %v, want injected callback error", err)
+			}
+			if underlying.retainsDuringCallback != 2 {
+				t.Fatalf("native Retain calls during callback = %d, want 2", underlying.retainsDuringCallback)
+			}
+			if owner.releases != 1 {
+				t.Fatalf("native releases after failed callback = %d, want callback snapshot released once", owner.releases)
+			}
+			if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+				t.Fatalf("close caller-owned source: %v", err)
+			}
+			if owner.releases != 2 {
+				t.Fatalf("native releases after closing source = %d, want 2", owner.releases)
+			}
+		})
 	}
 }
