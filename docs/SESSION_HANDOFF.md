@@ -5537,3 +5537,13 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Next: add a deterministic retain-vs-owner-Close race test at the Context boundary, then inspect Host Ledger transaction recovery and cross-process idempotency.
 
 - Added `TestForeignClassRetainRacingDeclaringContextCloseHasLinearizedOutcome` (32 synchronized iterations): only admitted-retain/Close-blocked or Close-wins/retain-rejected outcomes are accepted. Commit: `15e7b8f`.
+
+
+## 2026-12-10 — Host transaction Unknown evidence consistency
+
+- Found a durable-record invariant gap: Unknown could carry both `CommitDecisionRecorded=true` and abort evidence, contradicting the irreversible commit-decision rule.
+- Fixed both durable registry-record validation and adapter recovery-resolution validation. Unknown permits complete abort evidence only before a commit decision; partial evidence and commit+abort combinations are rejected.
+- Added validation/marshal/unmarshal regression coverage. Commits: `2ac87a2` (durable validator), `04360ef` (test), `a0c7a63` (recovery validator), `07184b2` (fixture operation ID correction).
+- Detailed record: `docs/DEVLOG_2026-12-10_HOST_TRANSACTION_UNKNOWN_EVIDENCE.md`.
+- CI remains non-diagnostic; do not claim tests passed.
+- Next: audit fenced registry transition semantics and stale recovery worker races, especially the atomic relationship between epoch advancement and state transitions.
