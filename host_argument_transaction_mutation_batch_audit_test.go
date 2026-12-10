@@ -149,3 +149,53 @@ func TestMutationBatchProgressRejectsReceiptEpochRegressionAcrossSequences(t *te
 		t.Fatalf("progress lookup error=%v; want receipt fencing epoch conflict", err)
 	}
 }
+
+
+func TestAuditWALRegistryCommitDecisionWithIncompleteReceiptsAfterReopen(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "wal-commit-decision-incomplete-after-reopen")
+	walPath := filepath.Join(root, "registry.wal")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
+	if err != nil { t.Fatal(err) }
+	if _, created, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v", created, err)
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := registry.Close(); err != nil { t.Fatal(err) }
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(walPath)
+	if err != nil { t.Fatal(err) }
+	defer reopened.Close()
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	mutations := []HostArgumentTransactionMutation{
+		newBatchMutation(1, "before-one", "after-one"),
+		newBatchMutation(2, "before-two", "after-two", 1),
+	}
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, mutations)
+	if err != nil { t.Fatal(err) }
+	if err := manifestStore.SaveBatchManifest(ctx, request, manifest); err != nil { t.Fatal(err) }
+
+	audit, err := AuditHostArgumentTransactionMutationBatch(ctx, reopened, manifestStore, receiptStore, request)
+	if !errors.Is(err, ErrHostArgumentTransactionMutationBatchInconsistent) {
+		t.Fatalf("audit error=%v; want inconsistent durable state", err)
+	}
+	if audit.Status != HostArgumentTransactionMutationBatchAuditInconsistent ||
+		audit.Resolution.State != HostArgumentTransactionResolutionCommitDecided ||
+		!audit.Resolution.CommitDecisionRecorded || audit.Progress.Missing != 2 {
+		t.Fatalf("reopened WAL audit=%+v", audit)
+	}
+	// An irreversible decision without complete Applied receipts must remain
+	// unresolved; audit is read-only and must not manufacture missing receipts.
+	after, err := reopened.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil { t.Fatal(err) }
+	if after.State != HostArgumentTransactionResolutionCommitDecided || !after.CommitDecisionRecorded {
+		t.Fatalf("audit changed WAL resolution: %+v", after)
+	}
+}
