@@ -131,10 +131,41 @@ type HostArgumentTransactionRegistryWALDurability struct {
 	DirectoryEntrySync bool
 }
 
+// HostArgumentTransactionRegistryWALState is an instantaneous lifecycle
+// snapshot. Configured describes a successfully opened handle's identity;
+// Open, Closed, and Poisoned describe its current operational state.
+type HostArgumentTransactionRegistryWALState struct {
+	Configured bool
+	Open bool
+	Closed bool
+	Poisoned bool
+}
+
+// State returns a race-safe lifecycle snapshot without filesystem I/O.
+func (w *HostArgumentTransactionRegistryWAL) State() HostArgumentTransactionRegistryWALState {
+	if w == nil {
+		return HostArgumentTransactionRegistryWALState{}
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	state := HostArgumentTransactionRegistryWALState{
+		Configured: w.path != "" && w.file != nil,
+		Closed: w.closed,
+		Poisoned: w.poisoned,
+	}
+	state.Open = state.Configured && !state.Closed
+	return state
+}
+
 // DurabilityCapabilities reports the WAL's implementation capabilities.
 // A nil or unopened WAL reports no capabilities.
 func (w *HostArgumentTransactionRegistryWAL) DurabilityCapabilities() HostArgumentTransactionRegistryWALDurability {
-	if w == nil || w.path == "" || w.file == nil {
+	if w == nil {
+		return HostArgumentTransactionRegistryWALDurability{}
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.path == "" || w.file == nil {
 		return HostArgumentTransactionRegistryWALDurability{}
 	}
 	return HostArgumentTransactionRegistryWALDurability{
