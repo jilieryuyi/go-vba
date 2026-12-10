@@ -5182,3 +5182,4 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `5ad1338` (real Class replacement), `8459ca5` (rejected publication rollback), `1c35e62` (fixture avoids an unrelated borrowed object).
 - Go workflow run `48443607517` was queued at inspection. No test result is claimed until the job completes and its logs are inspected.
 - Next: add a full `InvokePublicProcedureWithHostArguments` path using a real Class value, then test adapter transaction commit/rollback ownership. Do not infer successful Host persistence from stage ownership alone.
+- CI result recheck: Go workflow run `48443607517` completed with both Go 1.23 and Windows native Automation jobs marked failed, but each job returned `steps: null` and `logs_url: null`. This provides no actionable compiler or test failure detail; do not claim tests passed or attribute the failure to this test.
