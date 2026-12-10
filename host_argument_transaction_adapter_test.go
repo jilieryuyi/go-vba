@@ -3,6 +3,7 @@ package govba
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -1454,4 +1455,111 @@ func TestPublicHostTransactionAdapterRetriesStageSnapshotAfterReleasePanic(t *te
 	if owner.releaseCalls != 2 { t.Fatalf("Release calls after Close retry = %d, want 2", owner.releaseCalls) }
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source: %v", err) }
 	if owner.releaseCalls != 3 { t.Fatalf("final Release calls = %d, want 3", owner.releaseCalls) }
+}
+
+
+type retryCloseHostTransaction struct {
+	noOpNativeStageTransaction
+	closeCalls int
+	firstErr error
+	firstPanic bool
+}
+
+func (transaction *retryCloseHostTransaction) Close() error {
+	transaction.closeCalls++
+	if transaction.closeCalls == 1 {
+		if transaction.firstPanic {
+			panic("injected Host Close panic")
+		}
+		return transaction.firstErr
+	}
+	return nil
+}
+
+func TestPublicHostTransactionAdapterRetriesHostCloseAfterErrorOrPanic(t *testing.T) {
+	for _, mode := range []string{"error", "panic"} {
+		t.Run(mode, func(t *testing.T) {
+			injected := errors.New("injected Host Close error")
+			transaction := &retryCloseHostTransaction{
+				noOpNativeStageTransaction: noOpNativeStageTransaction{
+					bridgeTestTransaction: &bridgeTestTransaction{},
+				},
+				firstErr: injected,
+				firstPanic: mode == "panic",
+			}
+			adapter := &publicHostArgumentTransactionAdapter{transaction: transaction}
+			firstErr := adapter.Close()
+			if firstErr == nil {
+				t.Fatal("first Close returned nil, want injected failure")
+			}
+			if mode == "error" && !errors.Is(firstErr, injected) {
+				t.Fatalf("first Close error = %v, want injected error", firstErr)
+			}
+			if mode == "panic" && !strings.Contains(firstErr.Error(), "Host transaction Close callback panicked") {
+				t.Fatalf("first Close error = %v, want recovered callback panic", firstErr)
+			}
+			if transaction.closeCalls != 1 {
+				t.Fatalf("Host Close calls after first attempt = %d, want 1", transaction.closeCalls)
+			}
+			if err := adapter.beginOperation("operation after failed Host Close"); err == nil {
+				t.Fatal("operation entered after terminal Close request")
+			}
+			if err := adapter.Close(); err != nil {
+				t.Fatalf("second Close retry: %v", err)
+			}
+			if transaction.closeCalls != 2 {
+				t.Fatalf("Host Close calls after retry = %d, want 2", transaction.closeCalls)
+			}
+			if err := adapter.Close(); err != nil {
+				t.Fatalf("idempotent Close after success: %v", err)
+			}
+			if transaction.closeCalls != 2 {
+				t.Fatalf("Host Close calls after idempotent Close = %d, want 2", transaction.closeCalls)
+			}
+		})
+	}
+}
+
+type blockingHostCloseTransaction struct {
+	noOpNativeStageTransaction
+	entered chan struct{}
+	release chan struct{}
+	closeCalls int
+}
+
+func (transaction *blockingHostCloseTransaction) Close() error {
+	transaction.closeCalls++
+	close(transaction.entered)
+	<-transaction.release
+	return nil
+}
+
+func TestPublicHostTransactionAdapterRejectsConcurrentClose(t *testing.T) {
+	transaction := &blockingHostCloseTransaction{
+		noOpNativeStageTransaction: noOpNativeStageTransaction{
+			bridgeTestTransaction: &bridgeTestTransaction{},
+		},
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: transaction}
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- adapter.Close() }()
+	<-transaction.entered
+	if err := adapter.Close(); err == nil {
+		t.Fatal("concurrent Close returned nil, want in-progress error")
+	}
+	if transaction.closeCalls != 1 {
+		t.Fatalf("Host Close calls during concurrent Close = %d, want 1", transaction.closeCalls)
+	}
+	close(transaction.release)
+	if err := <-firstDone; err != nil {
+		t.Fatalf("first Close: %v", err)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("idempotent Close after completion: %v", err)
+	}
+	if transaction.closeCalls != 1 {
+		t.Fatalf("Host Close calls after completion = %d, want 1", transaction.closeCalls)
+	}
 }
