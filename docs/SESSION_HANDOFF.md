@@ -5547,3 +5547,13 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Detailed record: `docs/DEVLOG_2026-12-10_HOST_TRANSACTION_UNKNOWN_EVIDENCE.md`.
 - CI remains non-diagnostic; do not claim tests passed.
 - Next: audit fenced registry transition semantics and stale recovery worker races, especially the atomic relationship between epoch advancement and state transitions.
+
+
+## 2026-12-10 — Registry fencing owner handoff regression
+
+- Added `TestMemoryHostArgumentTransactionRegistryFencingEpochHandoffRejectsOldOwner`.
+- The test advances a Prepared operation to CommitDecided under epoch 1, publishes epoch 2, then proves epoch 1 cannot publish Committed metadata or resolve Unknown as Aborted with evidence. It verifies the record remains CommitDecided at epoch 2 and that the successor can complete the commit.
+- Commit: `5228221`. Detailed record: `docs/DEVLOG_2026-12-10_REGISTRY_FENCING_HANDOFF.md`.
+- This covers Registry fencing only; Host mutation/publication still requires atomic token+epoch validation at the Host boundary.
+- CI has not been verified green; inspect diagnostics before claiming success.
+- Next: exercise real concurrent epoch-1 and epoch-2 transition attempts, then inspect WAL/file-backed registry implementations for exact parity with the in-memory fenced state machine.
