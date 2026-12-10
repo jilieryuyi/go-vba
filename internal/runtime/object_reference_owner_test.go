@@ -604,3 +604,62 @@ func TestObjectReferenceOwnerAcquisitionsDoneWaitsForWholeCloneTransaction(t *te
 		t.Fatal("Done remained open after transaction and lease counts drained")
 	}
 }
+
+
+func TestObjectReferenceOwnerDoneWaitsForNonOwnerLeaseRollbackCleanup(t *testing.T) {
+	partial := &partialAutomationCloneResult{failFirst: true}
+	token := NewObjectReferenceOwnerToken()
+	_, cloneErr := CloneOwnedObjectReferencesFor(
+		ObjectValue(&partialAutomationCloneObject{clone: partial}),
+		token,
+	)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferencesFor error = nil, want partial Automation clone failure")
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("registered rollback cleanup = (%d,%d), want (1,1)", handles, references)
+	}
+	if closed, outstanding := token.Status(); closed || outstanding != 0 {
+		t.Fatalf("owner status before shutdown = (closed %t, outstanding %d), want (false,0)", closed, outstanding)
+	}
+
+	token.CloseAdmission()
+	select {
+	case <-token.AcquisitionsDone():
+	default:
+		t.Fatal("AcquisitionsDone remained open after clone rollback was registered")
+	}
+	done := token.Done()
+	select {
+	case <-done:
+		t.Fatal("Done closed while a partial Automation clone still required rollback")
+	default:
+	}
+
+	if err := token.RetryPendingCleanups(); err == nil {
+		t.Fatal("first RetryPendingCleanups succeeded despite injected Release failure")
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 1 || references != 1 {
+		t.Fatalf("rollback cleanup after failed retry = (%d,%d), want (1,1)", handles, references)
+	}
+	select {
+	case <-done:
+		t.Fatal("Done closed after failed rollback retry")
+	default:
+	}
+
+	if err := token.RetryPendingCleanups(); err != nil {
+		t.Fatalf("second RetryPendingCleanups: %v", err)
+	}
+	if handles, references := token.PendingCleanupStatus(); handles != 0 || references != 0 {
+		t.Fatalf("rollback cleanup after success = (%d,%d), want (0,0)", handles, references)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("Done remained open after the non-owner rollback cleanup completed")
+	}
+	if partial.closeCalls != 3 {
+		t.Fatalf("partial Automation clone Close calls = %d, want 3", partial.closeCalls)
+	}
+}
