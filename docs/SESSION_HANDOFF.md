@@ -1,3 +1,14 @@
+# Recovery Lease lifecycle root guard
+
+Date: 2026-12-11
+
+- Added validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot and applied it before Acquire, CurrentFencingEpoch, ValidateActiveRecoveryLease, verified stale-lease cleanup, and lease Release enter the per-operation gate or inspect ownership state.
+- Missing/non-directory backing roots are now storage failures across the lease lifecycle, rather than being collapsed into stale-owner or absent-marker classifications. Release does not mark the lease object released when the backing root is unavailable.
+- Added TestRecoveryLeaseLifecycleRejectsUnavailableBackingRoot with subtests for Acquire after removal, active-lease validation after removal, Release after root replacement, and verified stale cleanup after root replacement. Replacement sentinels must remain unchanged.
+- Production commit: 2dc539aad474c6a7959df72724ff4ccaee518045; lifecycle test commit: c87f5e60ee3bbd7a711921d19e8a32f29662ff1f.
+- Validation pending; CI status must be checked and no test pass inferred from commits.
+- Next: investigate gate-file identity and cross-process locking under root replacement. A root check is a fail-fast guard, not a substitute for descriptor-relative filesystem operations against hostile concurrent path swaps.
+
 # Manifest and Recovery Lease backing-directory validation
 
 Date: 2026-12-11
