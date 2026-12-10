@@ -886,3 +886,61 @@ func TestPublicHostTransactionAdapterReadArrayReturnsIsolatedSnapshot(t *testing
 		t.Fatalf("Host metadata lower bound after caller mutation = %d, want 0", underlying.metadata.Bounds[0].Lower)
 	}
 }
+
+
+type closeableBridgeHostObject struct {
+	closeCalls int
+}
+
+func (object *closeableBridgeHostObject) Close() error {
+	object.closeCalls++
+	return nil
+}
+
+type observingBridgeArrayStageTransaction struct {
+	*bridgeTestTransaction
+	observedObject runtime.Object
+}
+
+func (transaction *observingBridgeArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, _ HostArrayArgumentMetadata) error {
+	element, err := value.inner.ArrayAt([]int64{0})
+	if err != nil { return err }
+	object, err := element.Object()
+	if err != nil { return err }
+	transaction.observedObject = object
+	return value.inner.SetArrayAt([]int64{0}, runtime.Long(99))
+}
+
+func TestPublicHostTransactionAdapterStageArrayPreservesOrdinaryHostObjectIdentity(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	hostObject := &closeableBridgeHostObject{}
+	array, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := array.SetArrayAt([]int64{0}, runtime.ObjectValue(hostObject)); err != nil { t.Fatal(err) }
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Nothing(),
+		Bounds: []runtime.ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	underlying := &observingBridgeArrayStageTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	if err := adapter.StageArray(context.Background(), location, Value{inner: array}, metadata); err != nil {
+		t.Fatalf("StageArray: %v", err)
+	}
+	if underlying.observedObject != hostObject {
+		t.Fatal("Host StageArray callback did not receive the original ordinary Host object identity")
+	}
+	if hostObject.closeCalls != 0 {
+		t.Fatalf("ordinary Host object's Close calls = %d, want 0", hostObject.closeCalls)
+	}
+	original, err := array.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	originalObject, err := original.Object()
+	if err != nil { t.Fatal(err) }
+	if originalObject != hostObject {
+		t.Fatal("StageArray callback mutation changed the caller's original Host array")
+	}
+	if hostObject.closeCalls != 0 {
+		t.Fatalf("ordinary Host object's Close calls after snapshot verification = %d, want 0", hostObject.closeCalls)
+	}
+}
