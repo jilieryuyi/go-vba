@@ -149,7 +149,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) readJournal(prefix str
 	if len(versions) == 0 { return HostArgumentTransactionMutationReceipt{}, 0, ErrHostArgumentTransactionMutationReceiptNotFound }
 	var previous HostArgumentTransactionMutationReceipt
 	for i, version := range versions {
-		data, readErr := os.ReadFile(receiptJournalPath(prefix, version))
+		data, readErr := readHostArgumentTransactionReceiptJournalFile(receiptJournalPath(prefix, version))
 		if readErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, fmt.Errorf("%w: read journal version %d: %v", ErrHostArgumentTransactionMutationReceiptCorrupt, version, readErr) }
 		current, decodeErr := decodeHostArgumentTransactionMutationReceipt(data, request, sequence)
 		if decodeErr != nil { return HostArgumentTransactionMutationReceipt{}, 0, decodeErr }
@@ -271,7 +271,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	}
 	if err := publishLink(tempName, target); err != nil {
 		if errors.Is(err, os.ErrExist) {
-			existing, readErr := os.ReadFile(target)
+			existing, readErr := readHostArgumentTransactionReceiptJournalFile(target)
 			if readErr != nil {
 				return fmt.Errorf("govba: read concurrent receipt: %w", readErr)
 			}
