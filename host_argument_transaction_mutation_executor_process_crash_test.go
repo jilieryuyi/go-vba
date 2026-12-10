@@ -62,11 +62,11 @@ func TestApplyingReceiptProcessCrashAfterHostCommitRecoversWithoutReplay(t *test
 		if err := childStore.Save(context.Background(), childRequest, applying); err != nil { os.Exit(93) }
 		// Model a Host transaction that committed successfully. The worker
 		// crashes before it can publish the terminal Applied receipt.
-		if err := os.WriteFile(childHost, []byte("after"), 0600); err != nil { os.Exit(94) }
+		if err := writeAndSyncMutationCrashHostState(childHost, []byte("after")); err != nil { os.Exit(94) }
 		os.Exit(73)
 	}
 
-	if err := os.WriteFile(hostPath, []byte("before"), 0600); err != nil { t.Fatal(err) }
+	if err := writeAndSyncMutationCrashHostState(hostPath, []byte("before")); err != nil { t.Fatal(err) }
 	cmd := exec.Command(os.Args[0], "-test.run=^TestApplyingReceiptProcessCrashAfterHostCommitRecoversWithoutReplay$")
 	cmd.Env = append(os.Environ(),
 		applyingCrashChildEnv+"=1",
@@ -134,7 +134,7 @@ func (a *retryingProcessBackedMutationAdapter) ApplyMutation(_ context.Context, 
 	if observed != *mutation.ExpectedBefore {
 		return ErrHostArgumentTransactionMutationReceiptConflict
 	}
-	return os.WriteFile(a.hostPath, []byte("after"), 0600)
+	return writeAndSyncMutationCrashHostState(a.hostPath, []byte("after"))
 }
 
 // This complements the post-commit crash test: after a process exits with an
@@ -207,4 +207,19 @@ func TestApplyingReceiptProcessCrashBeforeHostCommitRetriesFromExpectedBefore(t 
 	hostState, err := os.ReadFile(hostPath)
 	if err != nil { t.Fatal(err) }
 	if string(hostState) != "after" { t.Fatalf("Host state=%q; want after", hostState) }
+}
+
+
+// writeAndSyncMutationCrashHostState makes the test's Host-side state durable
+// before a simulated process exit. The file is created before the crash
+// window, so syncing the file is sufficient for this test's replacement model.
+func writeAndSyncMutationCrashHostState(path string, value []byte) error {
+	if err := os.WriteFile(path, value, 0600); err != nil { return err }
+	file, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil { return err }
+	if err := file.Sync(); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
 }
