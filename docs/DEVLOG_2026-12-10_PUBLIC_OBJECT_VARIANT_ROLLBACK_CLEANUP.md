@@ -43,3 +43,13 @@ The assertions require the same pending transaction Close obligation to survive 
 - Commit: `ca06e37`.
 - Validation: CI triggered by the test commit; no local Go execution was available. Do not claim a passing test until the workflow provides actionable logs.
 - Next: audit whether adapter-owned staged object snapshots have a clearly documented release path after failed Rollback, and add an observable lease-balance regression where the public fixture can model owned native references.
+
+## Close callback panic retry coverage
+
+Extended the repeated cleanup regression to inject a panic from the underlying Host transaction `Close` callback during an explicit `Session.Close` retry. The panic carries a sentinel error and must remain discoverable with `errors.Is`; the following retry must successfully close the same pending transaction, while a later Session.Close remains idempotent.
+
+The fixture preserves the earlier invocation-cleanup Close error, then exercises the panic on the first explicit retry and success on the next retry. Rollback remains exactly once and Commit remains zero.
+
+- Test commits: `d7e8f22`, corrected callback sequence in `12715b7`.
+- CI for `12715b7`: queued at documentation update time; previous CI runs fail almost immediately before exposing job steps or runner details. Do not claim test success until a runner executes it.
+- Next: use the Actions run details/logs to determine whether CI is failing before checkout/runner allocation or during Go tests; continue auditing adapter-owned native object lease accounting.
