@@ -1110,8 +1110,9 @@ func builtinChrB(arguments []runtime.Variant) (runtime.Variant, error) {
 // builtinAscW returns the first UTF-16 code unit as a signed VBA Integer.
 func builtinAscW(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("AscW", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
-	value, err := builtinStringArgument("AscW", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	units := utf16.Encode([]rune(value)); if len(units) == 0 { return runtime.Variant{}, runtime.ErrTypeMismatch }
+	units, err := builtinStringUTF16Argument("AscW", arguments[0])
+	if err != nil { return runtime.Variant{}, err }
+	if len(units) == 0 { return runtime.Variant{}, runtime.ErrTypeMismatch }
 	return runtime.Integer(int16(units[0])), nil
 }
 
@@ -1120,7 +1121,7 @@ func builtinChrW(arguments []runtime.Variant) (runtime.Variant, error) {
 	if err := requireBuiltinArity("ChrW", arguments, 1, 1); err != nil { return runtime.Variant{}, err }
 	value, err := builtinIntegerArgument("ChrW", arguments[0]); if err != nil { return runtime.Variant{}, err }
 	if value < -32768 || value > 65535 { return runtime.Variant{}, runtime.ErrOverflow }
-	return runtime.String(string(utf16.Decode([]uint16{uint16(value)}))), nil
+	return runtime.StringFromUTF16([]uint16{uint16(value)}), nil
 }
 
 // InStrRev searches backwards; the optional start argument precedes both strings.
