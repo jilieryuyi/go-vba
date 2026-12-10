@@ -231,7 +231,17 @@ func nativeWindowsTransactionStorePublicationOps() windowsTransactionStorePublic
 // publishHostArgumentTransactionStoreEntry is the failure-injectable staging
 // protocol. A failure after linking is intentionally returned as ambiguous:
 // cleanup is attempted, but callers must reconcile the immutable target.
-func publishHostArgumentTransactionStoreEntry(temp, dir *os.File, targetName string, data []byte, ops windowsTransactionStorePublicationOps) (retErr error) {
+func publishHostArgumentTransactionStoreEntry(temp, dir *os.File, targetName string, data []byte, ops windowsTransactionStorePublicationOps) error {
+	return publishHostArgumentTransactionStoreEntryWithHook(temp, dir, targetName, data, ops, nil)
+}
+
+// The per-call hook is used only by subprocess crash-boundary tests.
+func publishHostArgumentTransactionStoreEntryWithHook(temp, dir *os.File, targetName string, data []byte, ops windowsTransactionStorePublicationOps, crashHook func(string)) (retErr error) {
+	reached := func(boundary string) {
+		if crashHook != nil {
+			crashHook(boundary)
+		}
+	}
 	defer func() {
 		if temp == nil {
 			return
@@ -247,15 +257,19 @@ func publishHostArgumentTransactionStoreEntry(temp, dir *os.File, targetName str
 	} else if n != len(data) {
 		return io.ErrShortWrite
 	}
+	reached("after-write")
 	if err := ops.sync(temp); err != nil {
 		return fmt.Errorf("govba: sync Windows transaction temp: %w", err)
 	}
+	reached("after-file-sync")
 	if err := ops.link(temp, dir, targetName); err != nil {
 		return err
 	}
+	reached("after-target-link")
 	if err := ops.unlink(temp); err != nil {
 		return fmt.Errorf("govba: remove Windows published transaction temp: %w", err)
 	}
+	reached("after-staging-unlink")
 	// The staging name is gone. Do not attempt a second unlink if Close fails.
 	if err := temp.Close(); err != nil {
 		temp = nil
@@ -269,6 +283,17 @@ func publishHostArgumentTransactionStoreEntry(temp, dir *os.File, targetName str
 // handles rooted at the already-open directory. The destination is never
 // replaced; a collision is reported as os.ErrExist.
 func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
+	return publishHostArgumentTransactionStoreFileWithHook(root, expected, targetName, data, nil)
+}
+
+// publishHostArgumentTransactionStoreFileWithHook supplies deterministic
+// subprocess crash boundaries without introducing process-global test hooks.
+func publishHostArgumentTransactionStoreFileWithHook(root string, expected os.FileInfo, targetName string, data []byte, crashHook func(string)) error {
+	reached := func(boundary string) {
+		if crashHook != nil {
+			crashHook(boundary)
+		}
+	}
 	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil {
 		return err
 	}
@@ -293,12 +318,13 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 		if err != nil {
 			return err
 		}
+		reached("after-temp-create")
 		break
 	}
 	if temp == nil {
 		return fmt.Errorf("govba: unable to allocate unique Windows transaction temp entry")
 	}
-	return publishHostArgumentTransactionStoreEntry(temp, dir, targetName, data, nativeWindowsTransactionStorePublicationOps())
+	return publishHostArgumentTransactionStoreEntryWithHook(temp, dir, targetName, data, nativeWindowsTransactionStorePublicationOps(), crashHook)
 }
 
 func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
