@@ -1,3 +1,16 @@
+# Manifest and Recovery Lease backing-directory validation
+
+Date: 2026-12-11
+
+- Mutation Batch Manifest Store now validates its configured root with os.Stat before deriving a manifest path. Load no longer maps a removed backing directory to ErrHostArgumentTransactionMutationBatchManifestNotFound; Save also refuses a removed or non-directory root without recreating it.
+- Recovery Lease CurrentFencingEpoch now validates that the configured root exists and remains a directory before reading the epoch counter. A missing epoch file within a valid directory still means epoch zero; a missing or replaced root is an explicit storage failure.
+- Added manifest regressions for backing-directory removal and replacement by a regular file; both Load and Save must fail explicitly and must not recreate/overwrite the replacement.
+- Added Recovery Lease regressions proving CurrentFencingEpoch distinguishes a missing root from an absent epoch counter and rejects a regular-file replacement.
+- Manifest production commit: d556ddb824dc9812798f19fd1c2dbc05823ace1e; Recovery Lease production commit: eb54b82da35e1c9b1a9d89c4c49cf06cd0a8a271.
+- Manifest tests: 21f9fcae48ffac928bf878b148e72ac9163bfb77; Recovery Lease tests: 068043798ded9812bf846924919d82ad80fc7ceb.
+- Validation remains pending; no compile or test pass is claimed.
+- Next: audit lease marker operations and recovery cleanup for root replacement races, then unify root validation without weakening per-operation gate/fencing semantics.
+
 # Commit Evidence missing-directory classification fix
 
 Date: 2026-12-11
