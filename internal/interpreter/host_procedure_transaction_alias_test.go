@@ -362,3 +362,29 @@ func TestHostProcedureLegacyAliasesAcrossDistinctWrappersReadAndWriteOnce(t *tes
 		}
 	}
 }
+
+func TestPublishStagedAliasGroupSkipsWriterAlreadyLockedByAssignValue(t *testing.T) {
+	writer := &variable{name: "writer", value: runtime.Long(1)}
+	sibling := &variable{name: "sibling", value: runtime.Long(1)}
+	writer.revisionCounter().Add(1) // assignValue advances the writer before callback publication.
+	siblingRevision := sibling.revisionCounter().Load()
+
+	// writeValue is invoked while assignValue owns this lock. Re-entering
+	// publishStagedAliasSnapshot for the writer must not TryLock it again.
+	writer.accessMu.Lock()
+	err := publishStagedAliasGroup([]*variable{writer, sibling}, writer, runtime.Long(9))
+	writer.accessMu.Unlock()
+	if err != nil {
+		t.Fatalf("publish staged alias group while writer lock is held: %v", err)
+	}
+
+	if got, convErr := sibling.value.Int64(); convErr != nil || got != 9 {
+		t.Fatalf("sibling staged snapshot = %v (%v), want 9", sibling.value, convErr)
+	}
+	if got := sibling.revisionCounter().Load(); got != siblingRevision+1 {
+		t.Fatalf("sibling revision = %d, want %d", got, siblingRevision+1)
+	}
+	if got := writer.revisionCounter().Load(); got != 1 {
+		t.Fatalf("writer revision = %d, want 1 (already advanced by assignValue)", got)
+	}
+}
