@@ -135,3 +135,12 @@ Actions run `48482856475` for code commit `01b759e157ad638c8d7e52bd2fd1baa8189ff
 ### CI status — Commit failure with Host-owned nested cleanup retry
 
 Actions run `48483195210` for code commit `a78aec32b7a314ebe35fa16e127d99a78cd83ac0` completed with failure in both Go 1.23 jobs. The job payload reports `steps: null`; no test command or compiler output is available. The result does not establish a source-level failure or a passing test. Failed jobs were re-run to request fresh diagnostics.
+
+
+## P10-SA-3 — Concurrent adapter Close barrier
+
+- [x] Added `TestPublicHostTransactionAdapterRejectsConcurrentCloseAndPreservesIdempotence`.
+- [x] The first Close is held inside the underlying Host callback while a second Close races in.
+- [x] The second caller must receive `ErrInvalidHostArgumentTransaction`; it must not enter Host Close concurrently or trigger duplicate cleanup.
+- [x] After the first Close completes, another Close is idempotent and the Host callback count remains exactly one.
+- [ ] Run focused, race, full-suite, vet, and Windows Automation validation; recent Actions job logs remain unavailable.
