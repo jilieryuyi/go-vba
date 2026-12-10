@@ -1184,3 +1184,40 @@ func TestFileMutationBatchRecoveryLeaseDurabilityCapabilities(t *testing.T) {
 		t.Fatalf("unopened store capabilities=%+v; want zero capabilities", got)
 	}
 }
+
+
+func TestRecoveryLeaseCurrentEpochRejectsRemovedBackingDirectory(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "leases")
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-epoch-directory-removed")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	if err := lease.Release(); err != nil { t.Fatal(err) }
+	if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+	epoch, err := store.CurrentFencingEpoch(context.Background(), request)
+	if err == nil || !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("CurrentFencingEpoch after directory removal=(%d,%v); want wrapped os.ErrNotExist", epoch, err)
+	}
+}
+
+func TestRecoveryLeaseCurrentEpochRejectsBackingPathReplacedByFile(t *testing.T) {
+	parent := t.TempDir()
+	root := filepath.Join(parent, "leases")
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-epoch-directory-replaced")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	if err := lease.Release(); err != nil { t.Fatal(err) }
+	if err := os.RemoveAll(root); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(root, []byte("replacement sentinel"), 0600); err != nil { t.Fatal(err) }
+	epoch, err := store.CurrentFencingEpoch(context.Background(), request)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("CurrentFencingEpoch after path replacement=(%d,%v); want explicit structural failure", epoch, err)
+	}
+	data, err := os.ReadFile(root)
+	if err != nil || string(data) != "replacement sentinel" {
+		t.Fatalf("replacement file changed: data=%q err=%v", data, err)
+	}
+}
