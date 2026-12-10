@@ -6175,3 +6175,13 @@ Date: 2026-12-11
 - Detailed record: `docs/DEVLOG_2026-12-11_WAL_REOPEN_INCOMPLETE_COMMIT_AUDIT.md`.
 - Validation pending; no Go test/race/vet/platform pass is claimed.
 - Remaining design work: define a Host-authoritative commit/publication evidence protocol for operation-level recovery after CommitDecided. Do not fabricate receipts or blindly replay Host mutations.
+
+# Conflict receipt after irreversible commit decision
+
+Date: 2026-12-11
+
+- Fixed batch audit classification so a Conflict receipt paired with `CommitDecided` or `Unknown + CommitDecisionRecorded` is `Inconsistent`, not merely `Conflict`.
+- Added `TestAuditFlagsConflictReceiptAfterCommitDecision` using the file-backed receipt journal (Applying -> Conflict) and a Prepared -> CommitDecided registry transition.
+- Commits: `a6c4660` (fix), `c6c9798` (regression test).
+- Detailed record: `docs/DEVLOG_2026-12-11_COMMIT_DECISION_CONFLICT_AUDIT_FIX.md`.
+- Validation pending; no Go test/race/vet/platform pass is claimed.
