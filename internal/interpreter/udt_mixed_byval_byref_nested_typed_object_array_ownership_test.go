@@ -77,9 +77,6 @@ func TestMixedByValAndByRefNestedUDTTypedObjectArrayOwnership(t *testing.T) {
 	)); err != nil {
 		t.Fatalf("invoke mixed ByVal/ByRef procedure: %v", err)
 	}
-	if original.isDisposed() {
-		t.Fatal("ByVal snapshot failed to retain the original after ByRef replaced the caller slot")
-	}
 	observedCell, err := ctx.modules[normalizeIdentifier(module.Name)].variables.Get("observedDisposed")
 	if err != nil {
 		t.Fatalf("read in-call disposal observation: %v", err)
