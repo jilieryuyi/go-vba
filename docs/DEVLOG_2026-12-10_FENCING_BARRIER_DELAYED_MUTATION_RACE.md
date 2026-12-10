@@ -33,3 +33,9 @@ Unlike the scheduler race above, this test controls the ordering explicitly:
 4. the Host rejects it as stale, with no state change, effect, or idempotency receipt.
 
 This proves the contract's critical ordering in the executable fixture without relying on scheduler luck. It remains a fixture-level test; a production Host adapter must provide the same serialization using its durable transaction/locking primitive.
+
+
+## Idempotency semantic-alias regression
+
+Added `TestAtomicFencedHostLedgerRejectsIdempotencyKeyReuseAcrossMutationSemantics`.
+The stable key intentionally identifies an operation sequence rather than embedding mutable payload bytes. Therefore the Host receipt must additionally compare a canonical digest of the complete mutation semantics. The regression changes the target identity and ExpectedBefore independently while retaining the same operation/sequence key; both reuses must be rejected without advancing the fence, changing state, or adding another effect/receipt.
