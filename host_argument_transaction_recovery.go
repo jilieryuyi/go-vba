@@ -96,6 +96,12 @@ type HostArgumentTransactionResolution struct {
 	// advanced this durable operation record. Zero denotes a legacy/non-fenced
 	// transition and must never replace a positive persisted epoch.
 	RecoveryFencingEpoch uint64
+	// Commit evidence fields are persisted in the same registry record as the
+	// Committed state. They are empty for legacy/coordinator-decided commits.
+	CommitEvidenceAuthority string
+	CommitEvidenceReference string
+	CommitEvidenceManifestDigest string
+	CommitEvidenceFencingEpoch uint64
 }
 
 // HostArgumentTransactionRecovery is an optional coordinator capability.
