@@ -21363,3 +21363,11 @@ Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and
 
 - Corrected the relative-open helper to pass its requested access mask through to NtCreateFile. Normal reads retain read-only access; orphan recovery explicitly requests DELETE access before calling the handle-based disposition operation.
 - This correction was identified during source review. Windows compilation and runtime tests remain outstanding.
+
+
+## Windows staging-store startup recovery integration — 2026-12-11
+
+- Connected orphan-temp cleanup to OpenFileHostArgumentTransactionStagingStore: a Windows staging store now reclaims recognized abandoned transaction-publication and staging-payload temp names before the store is returned to callers. If recovery cannot safely complete, opening fails rather than exposing a partially recovered store.
+- Expanded the exact temp-name predicate to accept both .govba-txn-<32 lowercase hex>.tmp and .govba-stage-<32 lowercase hex>.tmp; unrelated committed .stage files and lookalike names remain outside the cleanup scope.
+- Added Windows startup regression coverage for both temp families and preservation of a committed staging payload. Linux and other non-Windows builds define an explicit no-op platform hook; their recovery policy is unchanged.
+- Validation remains pending. No Windows runtime, Linux test, formatting, or cross-compilation success is claimed.
