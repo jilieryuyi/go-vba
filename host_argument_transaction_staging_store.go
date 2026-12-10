@@ -51,6 +51,7 @@ const (
 	hostArgumentTransactionStagingAfterFileClose = "after-file-close"
 	hostArgumentTransactionStagingAfterPublish = "after-publish"
 	hostArgumentTransactionStagingAfterDirectorySync = "after-directory-sync"
+	hostArgumentTransactionStagingAfterLoadRead = "after-load-read"
 )
 
 func (s *FileHostArgumentTransactionStagingStore) reachedCrashBoundary(boundary string) {
@@ -244,6 +245,7 @@ func (s *FileHostArgumentTransactionStagingStore) Load(ctx context.Context, requ
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) { return nil, ErrHostArgumentTransactionStagingNotFound }
 	if err != nil { return nil, fmt.Errorf("govba: read staging payload: %w", err) }
+	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterLoadRead)
 	// A replacement during ReadFile must not be accepted as data from the
 	// directory identity that was originally opened.
 	if err := s.verifyRootIdentity(); err != nil { return nil, err }
