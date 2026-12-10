@@ -89,10 +89,14 @@ func (s *durableAtomicMutationTestStore) ApplyMutationAtomically(ctx context.Con
 	if fence.FencingEpoch < s.epoch || (fence.FencingEpoch == s.epoch && s.token != fence.OwnershipToken) {
 		return ErrHostArgumentTransactionMutationStaleFencingEpoch
 	}
-	if fence.FencingEpoch > s.epoch {
+	epochAdvanced := fence.FencingEpoch > s.epoch
+	if epochAdvanced {
 		s.epoch, s.token = fence.FencingEpoch, fence.OwnershipToken
 	}
 	if s.outcomes[key] {
+		if epochAdvanced {
+			return s.persistLocked()
+		}
 		return nil
 	}
 	if s.state == *mutation.ExpectedAfter {
