@@ -84,3 +84,10 @@ Implementation commit: `545d6ea907de9a3a1e88f706b8ac7e3f9b88512b`; test commits:
 Added `TestEvaluationContextRetainsInFlightCloneCleanupHandoff`. The test blocks a concurrent `PendingObjectReferenceCleanup.Retry()` inside the acquired lease's Release callback, transfers the still-retrying handle to an EvaluationContext, and verifies the queue, retained set, and dependency token are all created. After the external retry completes, Context.Close must drain the transferred handle and complete the token without invoking Release a third time. This explicitly protects the distinction between `retrying` and `complete`: only completed handles are rejected at admission.
 
 Test commit: `b88ea245fa0ae7f9ea813b11d3eaf925272511e8`. Local Go validation remains unavailable.
+
+
+## Follow-up: Close while another owner is retrying the same handle
+
+Strengthened `TestEvaluationContextRetainsInFlightCloneCleanupHandoff`: after the external retry enters its blocking Release callback and the handle is retained by the context, the test now calls `EvaluationContext.Close` before unblocking that retry. The context must receive `runtime.ErrObjectReferenceReleaseInProgress`, preserve exactly one queue entry, retained marker, and dependency token, and report no queue/token diagnostic mismatches. Once the external retry completes, a second Close must drain the now-completed handle, complete the original token, and avoid an extra Release. This covers the token/queue consistency boundary across an actual failed Close attempt, not only a handoff followed by a later successful retry.
+
+Extended test commit: `2b7c00ad2a24e20242e46947caa627e5af86f645`. Local Go validation remains unavailable.
