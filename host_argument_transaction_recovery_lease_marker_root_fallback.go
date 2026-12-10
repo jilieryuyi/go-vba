@@ -15,5 +15,5 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string) error {
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(root, expected); err != nil { return err }
 	if err := os.Remove(filepath.Join(root, name)); err != nil { return err }
-	return syncWALSnapshotDirectory(root)
+	return nil
 }
