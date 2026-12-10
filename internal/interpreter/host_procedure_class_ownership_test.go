@@ -1517,3 +1517,151 @@ func TestHostTransactionCommitPanicBeforePublicationIsStillUnknown(t *testing.T)
 		t.Fatal("original Class was not disposed after Host storage release")
 	}
 }
+
+
+// Nested UDT and Array values must retain every Class leaf through Host
+// staging, and Rollback must release the complete object graph.
+func TestHostTransactionRollbackReleasesNestedArrayUDTClassOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"NestedRollbackA", "NestedRollbackB"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	values := make([]runtime.Variant, 0, 2)
+	instances := make([]*classInstance, 0, 2)
+	for _, name := range []string{"NestedRollbackA", "NestedRollbackB"} {
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
+		if err != nil {
+			t.Fatalf("construct %s: %v", name, err)
+		}
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		instance, ok := object.(*classInstance)
+		if !ok {
+			t.Fatalf("%s object type = %T, want *classInstance", name, object)
+		}
+		values = append(values, value)
+		instances = append(instances, instance)
+	}
+	record := runtime.UserDefinedValueWithIdentity("NestedRecord", "module:NestedRecord", map[string]runtime.Variant{
+		"First": runtime.ObjectValue(instances[0]),
+		"Items": runtime.Array([]runtime.Variant{
+			runtime.Array([]runtime.Variant{runtime.ObjectValue(instances[1])}),
+		}),
+	})
+	payload := runtime.Array([]runtime.Variant{record})
+	storage, err := newClassHostArgumentReference(runtime.Empty(), "workbook:sheet1:J12")
+	if err != nil {
+		t.Fatalf("initialize empty Host storage: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{storage: storage}
+	tx := &classHostTransaction{coordinator: coordinator, owner: runtime.NewObjectReferenceOwnerToken()}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1:J12", Handle: "opaque:J12"}
+	if err := tx.Stage(context.Background(), location, payload); err != nil {
+		t.Fatalf("Stage nested UDT/Array payload: %v", err)
+	}
+	for _, value := range values {
+		if err := ctx.ReleaseObject(value); err != nil {
+			t.Fatalf("release caller Class reference: %v", err)
+		}
+	}
+	for i, instance := range instances {
+		if instance.disposed {
+			t.Fatalf("nested Class %d disposed while transaction owns the staged object graph", i)
+		}
+	}
+	if err := tx.Rollback(context.Background()); err != nil {
+		t.Fatalf("Rollback nested object graph: %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("Close after nested Rollback: %v", err)
+	}
+	for i, instance := range instances {
+		if !instance.disposed {
+			t.Fatalf("nested Class %d remained alive after Rollback and Close", i)
+		}
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("close empty Host storage: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
+
+// Commit transfers ownership of every nested Class leaf from the transaction
+// owner to persistent Host storage; closing the transaction must not dispose
+// any leaf still reachable from the committed Host value.
+func TestHostTransactionCommitRetainsNestedArrayUDTClassOwnership(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"NestedCommitA", "NestedCommitB"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	values := make([]runtime.Variant, 0, 2)
+	instances := make([]*classInstance, 0, 2)
+	for _, name := range []string{"NestedCommitA", "NestedCommitB"} {
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
+		if err != nil {
+			t.Fatalf("construct %s: %v", name, err)
+		}
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		instance, ok := object.(*classInstance)
+		if !ok {
+			t.Fatalf("%s object type = %T, want *classInstance", name, object)
+		}
+		values = append(values, value)
+		instances = append(instances, instance)
+	}
+	record := runtime.UserDefinedValueWithIdentity("NestedCommitRecord", "module:NestedCommitRecord", map[string]runtime.Variant{
+		"First": runtime.ObjectValue(instances[0]),
+		"Items": runtime.Array([]runtime.Variant{
+			runtime.Array([]runtime.Variant{runtime.ObjectValue(instances[1])}),
+		}),
+	})
+	payload := runtime.Array([]runtime.Variant{record})
+	storage, err := newClassHostArgumentReference(runtime.Empty(), "workbook:sheet1:J13")
+	if err != nil {
+		t.Fatalf("initialize empty Host storage: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{storage: storage}
+	tx := &classHostTransaction{coordinator: coordinator, owner: runtime.NewObjectReferenceOwnerToken()}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1:J13", Handle: "opaque:J13"}
+	if err := tx.Stage(context.Background(), location, payload); err != nil {
+		t.Fatalf("Stage nested UDT/Array payload: %v", err)
+	}
+	for _, value := range values {
+		if err := ctx.ReleaseObject(value); err != nil {
+			t.Fatalf("release caller Class reference: %v", err)
+		}
+	}
+	if err := tx.Commit(context.Background()); err != nil {
+		t.Fatalf("Commit nested object graph: %v", err)
+	}
+	if err := tx.Close(); err != nil {
+		t.Fatalf("Close after nested Commit: %v", err)
+	}
+	for i, instance := range instances {
+		if instance.disposed {
+			t.Fatalf("nested Class %d disposed although committed Host storage owns it", i)
+		}
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release committed Host object graph: %v", err)
+	}
+	for i, instance := range instances {
+		if !instance.disposed {
+			t.Fatalf("nested Class %d remained alive after Host storage released the object graph", i)
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
