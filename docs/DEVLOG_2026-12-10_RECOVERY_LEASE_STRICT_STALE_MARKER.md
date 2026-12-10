@@ -19,3 +19,13 @@ The previous implementation only validated the record when JSON unmarshalling su
 ## Remaining limitation
 
 This change does not close the read-then-remove time-of-check/time-of-use race. Another process could replace the marker after it is read and validated but before it is removed. Do not describe the filesystem lease cleanup as race-free across processes. Closing that race requires a shared cross-process serialization primitive for Acquire and administrative cleanup, or a transactional lease store. The file-backed lease store also remains unsuitable as a general multi-host lock service without filesystem semantics that provide the required guarantees.
+
+## Commits and validation
+
+- `b0d253b`: strict fail-closed decoder and identity checks.
+- `8cbad8d`: malformed-marker regression cases.
+- `97333ba`: corrected JSON fixtures in the regression tests.
+
+GitHub Actions was triggered for these commits, but the observed runs completed without starting a runner: both jobs report `runner_id: 0` and an empty `steps` array. The same runner-start pattern is present in earlier runs on this branch. Therefore this increment is committed but **not yet validated by a successful Go test run**. Do not interpret the Actions conclusion as a code-test failure or as a passing test result; runner-level execution did not begin.
+
+Next validation: rerun `go test ./...` in a functioning Go 1.23 environment, then run the Windows native Automation suite. Separately, resolve the cross-process read/validate/remove race before describing administrative stale cleanup as atomic.
