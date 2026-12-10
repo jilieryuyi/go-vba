@@ -58,3 +58,31 @@ func TestRecoveryLeaseGateUsesSamePathForAcquireAndStaleCleanup(t *testing.T) {
 		t.Fatal("stale cleanup did not resume after gate release")
 	}
 }
+
+
+func TestRecoveryLeaseReleaseWaitsForOperationGate(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-gate-release")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
+	if err != nil { t.Fatal(err) }
+	releaseDone := make(chan error, 1)
+	go func() { releaseDone <- lease.Release() }()
+	select {
+	case err := <-releaseDone:
+		t.Fatalf("Release bypassed held operation gate: %v", err)
+	case <-time.After(40 * time.Millisecond):
+	}
+	if err := gate.Close(); err != nil { t.Fatal(err) }
+	select {
+	case err := <-releaseDone:
+		if err != nil { t.Fatalf("Release after gate release: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("Release did not resume after gate release")
+	}
+	if _, err := os.Stat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Release left lease marker: %v", err)
+	}
+}
