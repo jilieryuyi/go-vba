@@ -368,6 +368,82 @@ func (lease *partialCloneFailureLease) Close() error {
 	return nil
 }
 
+type persistentNestedUDTArrayHostTransaction struct {
+	*bridgeTestTransaction
+	owner *retryScalarStageNativeOwner
+	storedArray runtime.Variant
+	storedDefault runtime.Variant
+	closeCalls int
+}
+
+func (tx *persistentNestedUDTArrayHostTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
+	arrayClone, err := runtime.CloneOwnedObjectReferences(value.inner)
+	if err != nil { return err }
+	defaultClone, err := runtime.CloneOwnedObjectReferences(metadata.ElementDefault.inner)
+	if err != nil {
+		_ = runtime.CloseOwnedObjectReferences(arrayClone)
+		return err
+	}
+	tx.storedArray = arrayClone
+	tx.storedDefault = defaultClone
+	return nil
+}
+
+func (tx *persistentNestedUDTArrayHostTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+func TestStageArrayHostOwnedNestedUDTGraphOutlivesCallbackLeases(t *testing.T) {
+	owner := &retryScalarStageNativeOwner{}
+	arrayDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+			"Reference": runtime.Nothing(),
+			"References": func() runtime.Variant {
+				v, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+				if err != nil { t.Fatal(err) }
+				return v
+			}(),
+		}),
+	})
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, arrayDefault)
+	if err != nil { t.Fatal(err) }
+	element := makeNestedOwnedUDT(owner)
+	if err := source.SetArrayAt([]int64{0}, element); err != nil { t.Fatalf("set nested UDT element: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil { t.Fatalf("close temporary element: %v", err) }
+	metadataDefault := makeNestedOwnedUDT(owner)
+	metadata := HostArrayArgumentMetadata{ElementDefault: Value{inner: metadataDefault}, Bounds: []ArrayBound{{Lower: 0, Upper: 0}}}
+	tx := &persistentNestedUDTArrayHostTransaction{bridgeTestTransaction: &bridgeTestTransaction{}, owner: owner}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	if err := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}, source, metadataToRuntimeForStageTest(metadata)); err != nil {
+		t.Fatalf("StageArray: %v", err)
+	}
+	if owner.retains != 8 || owner.releases != 4 {
+		t.Fatalf("after StageArray retain/release = %d/%d, want 8/4 (four persistent Host leases remain)", owner.retains, owner.releases)
+	}
+	if err := adapter.Close(); err != nil { t.Fatalf("adapter Close: %v", err) }
+	if tx.closeCalls != 1 { t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls) }
+	if owner.releases != 4 { t.Fatalf("adapter Close released Host-owned leases: releases = %d, want 4", owner.releases) }
+	arrayElement, err := tx.storedArray.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	arrayObject, err := nestedUDTObject(arrayElement)
+	if err != nil { t.Fatal(err) }
+	arrayNestedObject, err := nestedUDTArrayObject(arrayElement)
+	if err != nil { t.Fatal(err) }
+	defaultObject, err := nestedUDTObject(tx.storedDefault)
+	if err != nil { t.Fatal(err) }
+	defaultNestedObject, err := nestedUDTArrayObject(tx.storedDefault)
+	if err != nil { t.Fatal(err) }
+	if arrayObject != owner || arrayNestedObject != owner || defaultObject != owner || defaultNestedObject != owner {
+		t.Fatal("Host-owned nested UDT graph lost native object identity after adapter Close")
+	}
+	if err := runtime.CloseOwnedObjectReferences(tx.storedArray); err != nil { t.Fatalf("release Host-owned array: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(tx.storedDefault); err != nil { t.Fatalf("release Host-owned metadata default: %v", err) }
+	if owner.releases != 8 { t.Fatalf("final native releases = %d, want 8", owner.releases) }
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil { t.Fatalf("close source array: %v", err) }
+	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil { t.Fatalf("close source metadata default: %v", err) }
+}
+
 func TestCloneOwnedObjectReferencesPreservesPartialNestedRollbackCleanup(t *testing.T) {
 	owner := &partialCloneFailureOwner{}
 	source := runtime.UserDefinedValueWithIdentity("NestedRecord", "module.NestedRecord", map[string]runtime.Variant{
