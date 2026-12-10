@@ -24,6 +24,8 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 - [Cross-queue handoff under reentrant Close (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CROSS_QUEUE_REENTRANT_CLOSE.md)
 
+- [Stale cleanup queue completion fix (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STALE_CLEANUP_COMPLETION.md)
+
 ## Project scope
 
 - VBA source loading and project/module representation
