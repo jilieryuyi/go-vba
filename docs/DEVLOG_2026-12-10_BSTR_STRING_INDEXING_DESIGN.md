@@ -59,6 +59,7 @@ The first implementation slice is now committed:
 - `Len` and `LenB` use the lossless UTF-16 payload.
 - `Left`, `Right`, and `Mid` slice UTF-16 code units and return `StringFromUTF16`, including slices that contain an isolated surrogate.
 - `VariantToAutomationBSTR` and `AutomationBSTRToVariant` preserve exact code units.
+- `AscW` reads the original first UTF-16 code unit, and `ChrW` constructs the exact code unit without replacing isolated surrogates.
 - Added regression tests for surrogate-pair splitting, clone ownership, and BSTR round trips.
 
 The legacy `Text()` accessor remains source-compatible and returns a Go UTF-8 view. It cannot represent an isolated surrogate and therefore displays U+FFFD for that code unit; callers requiring exact fidelity must use `TextUTF16()`.
