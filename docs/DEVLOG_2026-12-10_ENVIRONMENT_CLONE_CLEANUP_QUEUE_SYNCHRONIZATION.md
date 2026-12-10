@@ -70,3 +70,10 @@ Code commits: `dcf42fa31abcaa9dceb9c4ab13c7accbc218af27`, `51bb7315f91e53eb64990
 Added `TestEnvironmentRejectsCompletedCloneCleanupTransferredAcrossOwners`. The test creates a failed partial-clone rollback owned by one Environment, lets that Environment successfully drain the handle, then propagates the original error to a second Environment. The receiving owner must reject the already-completed handle without populating either its pending queue or deduplication set, and its Close must not repeat the Release callback. This extends the stale-error regression from same-owner replay to cross-owner propagation.
 
 Test commit: `8218b67c0b99d6b049758cf94c18389676d42c6e`. No CI run or local Go test result is claimed.
+
+
+## Follow-up: EvaluationContext rejects completed clone-cleanup handoffs
+
+The same stale-handle issue also existed at the EvaluationContext queue boundary. `retainPendingCloneCleanup` now checks the synchronized `PendingObjectReferenceCleanup.Status()` before creating a queue entry or cleanup-dependency token. It filters only completed handles; retrying/in-flight handles remain eligible for ownership transfer. Added `TestEvaluationContextDoesNotRequeueCompletedCloneCleanupFromStaleError`, which completes a partial-clone rollback through an external owner and then replays its old handle into a context, asserting that neither the clone queue, retained-set, nor dependency registry gains a phantom obligation.
+
+Implementation commit: `545d6ea907de9a3a1e88f706b8ac7e3f9b88512b`; test commits: `35677fdd8da81437eca8f305d511d102a8b96f3a`, `18f0f918240b6e4356743deea16d54688276ff4b`. Local Go validation remains unavailable.
