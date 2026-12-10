@@ -6586,3 +6586,13 @@ Date: 2026-12-11
 - Crash/reopen coverage is already present for the higher-level staging store and WAL (`host_argument_transaction_staging_crash_boundaries_test.go`, `host_argument_transaction_staging_recovery_reopen_test.go`). Do not duplicate those tests blindly; the remaining gap is a crash boundary specifically around the lower-level directory-relative immutable publication primitive.
 - No actionable CI run was returned for the Linux cleanup test commit. No test pass is claimed.
 - Next: add low-level subprocess crash/reopen coverage for directory publication itself (staging-created, file-synced, target-linked, staging-unlinked), then audit/verify Windows native layouts and access masks with real Windows amd64 and arm64 builds. Keep recovery semantics explicit when a target exists but the API returned a cleanup error.
+
+
+## Linux directory-relative publication crash/reopen boundaries — 2026-12-11
+
+- Added a per-call internal crash hook to the Linux directory-relative publication primitive; the public production wrapper always supplies nil. Boundaries are after temp creation, write, file Sync, file close, target hard-link, and staging unlink. No global mutable test hook is introduced.
+- Added subprocess tests that terminate the child with `os.Exit` at each boundary, reopen the directory in the parent, verify whether the immutable target and staging name should exist, validate exact target bytes after the link boundary, and remove only the generated orphan staging entry.
+- These are process-crash/reopen tests, not power-loss durability proofs. Directory-entry durability still depends on the subsequent directory Sync and filesystem guarantees.
+- Commits: Linux hook `8711e8824a07900274766ef74d572e01cd610edd`; subprocess tests `319425d95913bf9cd8d46b3d44ee49b395f6d4d1`.
+- CI run `48625414961` completed as failure for Linux Go 1.23 and Windows native Automation, but both jobs have `steps: null`, `logs_url: null`, and the run exposes no artifacts. This remains non-diagnostic; no source/test result is inferred.
+- Next: obtain an actionable CI execution path (or run builds/tests in a controlled environment), add Windows process-crash coverage using a Windows-specific per-call hook, and verify native NT operations on amd64/arm64 before describing the directory-relative Windows implementation as validated.
