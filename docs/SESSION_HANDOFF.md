@@ -6821,3 +6821,12 @@ Date: 2026-12-11
 - Tests: `4fbfe625f34b2fdd5b383d10579bfcaa5214f1f0` and `f9fabaa51bf7018cd1c24fca4adf226d540913e4`.
 - Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_LIKE_MATCHER_EQUIVALENCE.md`.
 - CI jobs in the preceding run failed before step initialization (`steps=null`); local Go tests have not been run. Do not claim validation success.
+
+
+## Module-scoped Option Compare integration — 2026-12-11
+
+- Added `internal/interpreter/module_compare_mode_test.go` to verify Text/Binary comparison in separately registered modules, caller-to-callee option switching, restoration after return, and `ExecuteModule` option selection.
+- Commit: `82b4fb1f0c354d2c0a526199143a23413e59976d`.
+- Addendum: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_MODULE_OPTION_COMPARE_INTEGRATION.md`.
+- Actions run `48635333241` failed before job steps were initialized (`steps=null`); no local Go test execution is available in this session.
+- Next: expand module compare integration across project-reference contexts and investigate the Actions runner initialization failures; then return to runtime semantics such as Select Case / With rather than over-investing in one operator.
