@@ -240,16 +240,39 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 	if hostArgumentTransactionStagingWriterLeases.byRoot[absolute] != nil {
 		return fmt.Errorf("govba: staging writer is active in this process")
 	}
+	rootInfo, err := os.Stat(absolute)
+	if err != nil {
+		return fmt.Errorf("govba: inspect staging directory before stale lease cleanup: %w", err)
+	}
+	if !rootInfo.IsDir() {
+		return fmt.Errorf("govba: staging writer root is not a directory")
+	}
 	path := filepath.Join(absolute, ".govba-staging.writer-lock")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
+	}
+	// Cleanup is authorized for the directory that was inspected, not merely
+	// for whichever directory later occupies the same pathname.
+	currentRoot, err := os.Stat(absolute)
+	if err != nil {
+		return fmt.Errorf("govba: re-inspect staging directory before stale lease cleanup: %w", err)
+	}
+	if !currentRoot.IsDir() || !os.SameFile(rootInfo, currentRoot) {
+		return fmt.Errorf("govba: staging writer root directory changed; refusing stale marker cleanup at %s", absolute)
 	}
 	var marker hostArgumentTransactionStagingWriterMarker
 	if decodeErr := json.Unmarshal(data, &marker); decodeErr == nil {
 		if marker.Version != 1 || marker.Root != absolute || marker.Token == "" {
 			return fmt.Errorf("govba: staging writer marker belongs to a different or unsupported lease; refusing cleanup")
 		}
+	}
+	currentRoot, err = os.Stat(absolute)
+	if err != nil {
+		return fmt.Errorf("govba: verify staging directory before stale marker removal: %w", err)
+	}
+	if !currentRoot.IsDir() || !os.SameFile(rootInfo, currentRoot) {
+		return fmt.Errorf("govba: staging writer root directory changed; refusing stale marker removal at %s", absolute)
 	}
 	if err := os.Remove(path); err != nil {
 		return fmt.Errorf("govba: remove verified stale staging writer marker: %w", err)
