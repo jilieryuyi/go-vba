@@ -148,7 +148,6 @@ func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 			t.Fatalf("ValidateCleanup error = %v, want missing retained marker diagnostic", err)
 		}
 		lease.fail = false
-		lease.fail = false
 		if retryErr := pending.Retry(); retryErr != nil {
 			t.Fatalf("release test rollback handle: %v", retryErr)
 		}
@@ -156,8 +155,8 @@ func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 
 	t.Run("duplicate queue handle", func(t *testing.T) {
 		ctx := NewEvaluationContext(semantic.ModuleOptions{})
-		_, source := newPartialCloneCleanupSource()
-		_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+		lease := &validationCloneLease{fail: true}
+		_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&validationCloneOwner{lease: lease}))
 		var pending *runtime.PendingObjectReferenceCleanup
 		if !errors.As(cloneErr, &pending) {
 			t.Fatalf("clone error = %v, want pending rollback handle", cloneErr)
@@ -180,6 +179,7 @@ func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 			!strings.Contains(err.Error(), "duplicates a cleanup handle") {
 			t.Fatalf("ValidateCleanup error = %v, want duplicate handle diagnostic", err)
 		}
+		lease.fail = false
 		if retryErr := pending.Retry(); retryErr != nil {
 			t.Fatalf("release test rollback handle: %v", retryErr)
 		}
