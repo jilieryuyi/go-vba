@@ -17,6 +17,9 @@ type publicAliasStore struct {
 	stageCount  int
 	commitCount int
 	rollbackCount int
+	rollbackErr error
+	closeErrors []error
+	closeCount int
 	stageErr error
 	commitErr error
 	publishBeforeCommitError bool
@@ -79,9 +82,22 @@ func (tx *publicAliasTransaction) Commit(context.Context) error {
 	}
 	return tx.store.commitErr
 }
-func (tx *publicAliasTransaction) Rollback(context.Context) error { tx.store.rollbackCount++; return nil }
+func (tx *publicAliasTransaction) Rollback(context.Context) error {
+	tx.store.rollbackCount++
+	return tx.store.rollbackErr
+}
 func (tx *publicAliasTransaction) Close() error {
-	if tx.closed { return errors.New("transaction closed twice") }
+	tx.store.closeCount++
+	if len(tx.store.closeErrors) > 0 {
+		err := tx.store.closeErrors[0]
+		tx.store.closeErrors = tx.store.closeErrors[1:]
+		if err != nil {
+			return err
+		}
+	}
+	if tx.closed {
+		return errors.New("transaction closed twice")
+	}
 	tx.closed = true
 	return nil
 }
@@ -489,4 +505,72 @@ End Sub`); err != nil {
 	if err := session.Close(); err != nil {
 		t.Fatalf("close Session: %v", err)
 	}
+}
+
+func TestExternalSessionObjectVariantRollbackFailureRetainsCloseRetry(t *testing.T) {
+	stageFailure := errors.New("injected object Variant Stage failure")
+	rollbackFailure := errors.New("Host could not discard private staged object graph")
+	closeFailure := errors.New("Host transaction Close temporarily failed")
+	session := govba.NewSession()
+	if err := session.RegisterClassModule("RollbackRetryObject", `Public Sub Ping()
+End Sub`); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	object, err := session.NewObject("RollbackRetryObject")
+	if err != nil { t.Fatal(err) }
+	objectValue := govba.Object(object)
+	initial := govba.UserDefinedValue("OuterRecord", map[string]govba.Value{
+		"Nested": govba.UserDefinedValue("InnerRecord", map[string]govba.Value{"Reference": objectValue}),
+		"Counter": govba.Long(20),
+	})
+	store := &publicAliasStore{
+		value: initial,
+		stageErr: stageFailure,
+		rollbackErr: rollbackFailure,
+		closeErrors: []error{closeFailure, nil},
+	}
+	coordinator := &publicAliasCoordinator{store: store}
+	location, err := govba.NewHostArgumentLocation("sheet1!G11", "opaque-G11")
+	if err != nil { t.Fatal(err) }
+	reference := &publicAliasReference{coordinator: coordinator, location: location}
+	if err := session.RegisterModule("RollbackRetry", `Public Sub UpdateRecord(ByRef record As Variant)
+    record.Counter = record.Counter + 9
+End Sub`); err != nil {
+		t.Fatalf("register procedure: %v", err)
+	}
+
+	_, _, invokeErr := session.InvokePublicProcedureWithHostArgumentsContext(
+		context.Background(), "RollbackRetry", "UpdateRecord",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	for _, cause := range []error{stageFailure, rollbackFailure, closeFailure} {
+		if !errors.Is(invokeErr, cause) {
+			t.Fatalf("invocation error %v does not preserve cause %v", invokeErr, cause)
+		}
+	}
+	if store.beginCount != 1 || store.readCount != 1 || store.stageCount != 1 ||
+		store.commitCount != 0 || store.rollbackCount != 1 || store.closeCount != 1 {
+		t.Fatalf("calls Begin/Read/Stage/Commit/Rollback/Close = %d/%d/%d/%d/%d/%d; want 1/1/1/0/1/1",
+			store.beginCount, store.readCount, store.stageCount, store.commitCount, store.rollbackCount, store.closeCount)
+	}
+	stagedCounter, err := store.lastStaged.Field("Counter")
+	if err != nil { t.Fatal(err) }
+	if got, err := stagedCounter.Int64(); err != nil || got != 29 {
+		t.Fatalf("private staged Counter = %d, err=%v; want 29 retained for adapter cleanup", got, err)
+	}
+	stagedNested, err := store.lastStaged.Field("Nested")
+	if err != nil { t.Fatal(err) }
+	stagedObject, err := stagedNested.Field("Reference")
+	if err != nil { t.Fatal(err) }
+	same, err := stagedObject.Is(objectValue)
+	if err != nil || !same {
+		t.Fatalf("retained staged object identity = %t, err=%v; want true", same, err)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("Session.Close should retry only pending transaction Close: %v", err)
+	}
+	if store.rollbackCount != 1 || store.commitCount != 0 || store.closeCount != 2 {
+		t.Fatalf("after cleanup retry Commit/Rollback/Close = %d/%d/%d; want 0/1/2", store.commitCount, store.rollbackCount, store.closeCount)
+	}
+	if len(store.closeErrors) != 0 { t.Fatalf("unconsumed Close failures: %d", len(store.closeErrors)) }
 }
