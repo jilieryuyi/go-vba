@@ -58,6 +58,7 @@ The Go module path is `github.com/jilieryuyi/go-vba`. See the development plan f
 
 - [Host atomic mutation adapter contract](docs/HOST_ATOMIC_MUTATION_ADAPTER_CONTRACT.md) | Database transaction requirements, idempotency, fencing, crash recovery, and Office/COM boundaries.
 - [Atomic fixture rollback semantics](docs/DEVLOG_2026-12-10_ATOMIC_FIXTURE_ROLLBACK_SEMANTICS.md) | Ensure rejected Host mutations do not partially advance fencing high-water metadata.
+- [Atomic bridge lease recovery integration](docs/DEVLOG_2026-12-10_ATOMIC_BRIDGE_LEASE_INTEGRATION.md) | Lease-compatible bridge wiring and recovery after an ambiguous Host commit.
 
 - [Atomic fenced Host adapter conformance](docs/DEVLOG_2026-12-10_ATOMIC_HOST_ADAPTER_CONFORMANCE.md) | Model same-key replay, key-content conflicts, fencing rejection, and concurrent retries at one Host commit boundary.
 
