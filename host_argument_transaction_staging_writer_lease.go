@@ -44,6 +44,16 @@ type hostArgumentTransactionStagingWriterLeaseEntry struct {
 // acquireHostArgumentTransactionStagingWriterLease shares a root lease between
 // concurrent Save calls in this process while excluding other processes.
 func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumentTransactionStagingWriterLease, error) {
+	absolute, err := filepath.Abs(root)
+	if err != nil {
+		return nil, fmt.Errorf("govba: resolve staging writer root: %w", err)
+	}
+	canonical, err := filepath.EvalSymlinks(absolute)
+	if err != nil {
+		return nil, fmt.Errorf("govba: canonicalize staging writer root: %w", err)
+	}
+	root = canonical
+
 	hostArgumentTransactionStagingWriterLeases.Lock()
 	defer hostArgumentTransactionStagingWriterLeases.Unlock()
 	if entry := hostArgumentTransactionStagingWriterLeases.byRoot[root]; entry != nil {
