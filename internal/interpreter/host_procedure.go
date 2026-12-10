@@ -358,6 +358,10 @@ func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime
 		var pending *runtime.PendingObjectReferenceCleanup
 		if errors.As(err, &pending) { c.retainPendingCloneCleanup(pending) }
 		s.owner.CloseAdmission()
+		if closeErr := safeCloseHostStageValue(value); closeErr != nil {
+			c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(value) })
+			err = errors.Join(err, fmt.Errorf("release transferred Host ByRef source snapshot: %w", closeErr))
+		}
 		return fmt.Errorf("retain original Host ByRef snapshot: %w", err)
 	}
 	current, err := runtime.CloneOwnedObjectReferencesFor(value, s.owner)
@@ -365,6 +369,10 @@ func (s *hostProcedureStage) initializeOwned(c *EvaluationContext, value runtime
 		s.owner.CloseAdmission()
 		if closeErr := safeCloseHostStageValue(original); closeErr != nil {
 			c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(original) })
+		}
+		if closeErr := safeCloseHostStageValue(value); closeErr != nil {
+			c.retainPendingHostLeaseCleanup(func() error { return safeCloseHostStageValue(value) })
+			err = errors.Join(err, fmt.Errorf("release transferred Host ByRef source snapshot: %w", closeErr))
 		}
 		var pending *runtime.PendingObjectReferenceCleanup
 		if errors.As(err, &pending) { c.retainPendingCloneCleanup(pending) }
