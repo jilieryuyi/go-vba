@@ -196,6 +196,35 @@ type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	syncDir func(string) error // injectable in package tests; nil uses filesystem sync
 }
 
+// HostArgumentTransactionMutationBatchRecoveryLeaseDurability describes
+// implementation-level persistence capabilities of the file-backed lease
+// store. It is not an end-to-end guarantee about a particular filesystem or
+// storage device.
+type HostArgumentTransactionMutationBatchRecoveryLeaseDurability struct {
+	// AtomicNoReplacePublication indicates lease markers are published without
+	// replacing an existing owner marker.
+	AtomicNoReplacePublication bool
+	// FileContentSync indicates marker and fencing-epoch files are synced before
+	// their names become visible.
+	FileContentSync bool
+	// DirectoryEntrySync indicates the implementation attempts to sync the
+	// lease directory after entry creation, removal, or cleanup.
+	DirectoryEntrySync bool
+}
+
+// DurabilityCapabilities reports the file-backed lease store's implementation
+// capabilities. A nil or unopened store reports no capabilities.
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) DurabilityCapabilities() HostArgumentTransactionMutationBatchRecoveryLeaseDurability {
+	if s == nil || s.root == "" {
+		return HostArgumentTransactionMutationBatchRecoveryLeaseDurability{}
+	}
+	return HostArgumentTransactionMutationBatchRecoveryLeaseDurability{
+		AtomicNoReplacePublication: true,
+		FileContentSync: true,
+		DirectoryEntrySync: s.DirectorySyncSupported(),
+	}
+}
+
 // DirectorySyncSupported reports whether this build performs an actual
 // directory fsync when lease markers are published, removed, or cleaned up.
 // A false result means marker-file sync alone does not guarantee that directory
