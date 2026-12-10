@@ -1,3 +1,9 @@
+## 2026-12-10 — Retain-vs-Close admission race
+
+- Added `TestRetainObjectReferenceForRacingContextCloseIsAdmittedAtomically`. It holds the Class reference mutex after `RetainObjectReferenceFor` has entered the Context operation gate, races `EvaluationContext.Close`, and asserts Close refuses teardown while the retain is in flight. It then verifies the retain completes and is foreign-pinned, releases the lease, closes the Context, and confirms later Retain is rejected.
+- The test deliberately synchronizes on `activeOperations` under `operationMu`, rather than relying on timing sleeps. Test commit: `ab37895`; import-order cleanup: `64c98d1`.
+- Actions run `48437931172` failed both Go 1.23 jobs with null steps and no logs, matching the repeated runner/API failure pattern. No compilation or test result is available.
+- Current O2 follow-up coverage now includes real cross-Context Environment storage, owner propagation for module/Class Static scopes, Release panic retry, concurrent Release serialization, and Retain-vs-Close admission. Outstanding: verify with a working Go runner, add stress/race coverage for many simultaneous Retain/Release operations, and continue the full Environment constructor audit.
 ## 2026-12-10 — concurrent foreign lease release regression
 
 - Added `TestForeignClassOwnerLeaseSerializesConcurrentRelease`: one Release callback is held open while a second Close races; the second caller receives `ErrClassInstanceReleaseInProgress`, the underlying lease runs once, and the foreign pin clears only after the first release succeeds.
