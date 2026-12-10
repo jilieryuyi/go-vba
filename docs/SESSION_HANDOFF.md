@@ -6618,3 +6618,6 @@ Date: 2026-12-11
 - Commits: Windows crash hooks `c85fc9843b364ee18339143eb8d00b180fb81c7c`; crash tests `7ddf9e789cf6c667bdb3404b2ed5dae773b3bb96`; deterministic cleanup `39bb0972dd6925b0d161229cffc4617fc9752af5` / `18ae267935f00c7f92ba8f1b52a2008fec03d995`; native buffer fix `d466c48df6e488a9581941cffd24bcefc162fce3`; layout test `84acac3f2719fcffd64e80f8cdf004f2ab6fb421`; CI cross-compile `5d5af268101a01c53533105147a9139a8ab54e0c`.
 - No actionable CI run was returned for the latest commits. The new Windows layout and native publication tests are not claimed to pass.
 - Next: review NTSTATUS-to-Go error mapping, verify Windows directory and staging handle access masks with real Windows tests, and validate the hard-link behavior on supported filesystems (NTFS/ReFS vs unsupported filesystems). Keep directory-entry durability limitations explicit.
+
+
+- CI check for the cross-compilation workflow commit `5d5af268`: run `48626010173` completed as failure, but both jobs again expose `steps: null` and `logs_url: null`. No artifacts or diagnostic logs were available. Therefore neither the existing suite nor the newly added cross-compilation steps have an observed result.
