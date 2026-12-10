@@ -164,38 +164,47 @@ func acquireFileHostArgumentTransactionRecoveryGate(leasePath string) (func() er
 		cleanupGate()
 		return nil, fmt.Errorf("govba: persist recovery transition gate: %w", err)
 	}
-	var once sync.Once
-	var releaseErr error
+	// Keep retry state in memory. A failed directory sync must not be
+	// consumed by sync.Once: callers need to be able to retry the durability
+	// barrier without losing ownership evidence.
+	var releaseMu sync.Mutex
+	ownerRemoved := false
+	gateRemoved := false
 	return func() error {
-		once.Do(func() {
+		releaseMu.Lock()
+		defer releaseMu.Unlock()
+		if gateRemoved {
+			if err := syncWALSnapshotDirectory(filepath.Dir(leasePath)); err != nil {
+				return fmt.Errorf("govba: retry recovery transition gate parent sync: %w", err)
+			}
+			return nil
+		}
+		if !ownerRemoved {
 			current, err := os.ReadFile(ownerPath)
 			if err != nil {
-				releaseErr = fmt.Errorf("govba: read recovery transition gate owner: %w", err)
-				return
+				return fmt.Errorf("govba: read recovery transition gate owner: %w", err)
 			}
 			if !bytes.Equal(current, ownerData) {
-				releaseErr = fmt.Errorf("govba: recovery transition gate owner changed; refusing removal: %s", gatePath)
-				return
+				return fmt.Errorf("govba: recovery transition gate owner changed; refusing removal: %s", gatePath)
 			}
 			if err := os.Remove(ownerPath); err != nil {
-				releaseErr = fmt.Errorf("govba: remove recovery transition gate owner: %w", err)
-				return
+				return fmt.Errorf("govba: remove recovery transition gate owner: %w", err)
 			}
-			if err := syncWALSnapshotDirectory(gatePath); err != nil {
-				releaseErr = fmt.Errorf("govba: persist recovery transition gate owner removal: %w", err)
-				return
-			}
-			// Keep the active gate pathname present until the directory is empty.
-			// A crash before Remove leaves an empty gate that blocks new owners.
-			if err := os.Remove(gatePath); err != nil {
-				releaseErr = fmt.Errorf("govba: remove recovery transition gate: %w", err)
-				return
-			}
-			if err := syncWALSnapshotDirectory(filepath.Dir(leasePath)); err != nil {
-				releaseErr = fmt.Errorf("govba: persist recovery transition gate removal: %w", err)
-			}
-		})
-		return releaseErr
+			ownerRemoved = true
+		}
+		if err := syncWALSnapshotDirectory(gatePath); err != nil {
+			return fmt.Errorf("govba: persist recovery transition gate owner removal: %w", err)
+		}
+		// Keep the active gate pathname present until the directory is empty.
+		// A crash before Remove leaves an empty gate that blocks new owners.
+		if err := os.Remove(gatePath); err != nil {
+			return fmt.Errorf("govba: remove recovery transition gate: %w", err)
+		}
+		gateRemoved = true
+		if err := syncWALSnapshotDirectory(filepath.Dir(leasePath)); err != nil {
+			return fmt.Errorf("govba: persist recovery transition gate removal: %w", err)
+		}
+		return nil
 	}, nil
 }
 
