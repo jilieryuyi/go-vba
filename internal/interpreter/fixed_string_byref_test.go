@@ -395,3 +395,15 @@ func TestStandardProcedureNamedMixedFixedStringByRefWithOmittedOptional(t *testi
 		t.Fatalf("value = %q, %v; want %q after named aliased ByRef arguments and omitted Optional", actual, err, "   xy")
 	}
 }
+
+
+func TestNormalizeFixedLengthStringPreservesUTF16Surrogates(t *testing.T) {
+	source := runtime.StringFromUTF16([]uint16{'A', 0xD800, 'B'})
+	got, err := normalizeFixedLengthString(source, 4)
+	if err != nil { t.Fatal(err) }
+	units, err := got.TextUTF16()
+	if err != nil { t.Fatal(err) }
+	want := []uint16{'A', 0xD800, 'B', ' '}
+	if len(units) != len(want) { t.Fatalf("units=%#v want %#v", units, want) }
+	for i := range want { if units[i] != want[i] { t.Fatalf("units=%#v want %#v", units, want) } }
+}
