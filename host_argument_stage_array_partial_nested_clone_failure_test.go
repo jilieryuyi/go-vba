@@ -685,6 +685,73 @@ func TestHostCleanupLedgerRejectsDuplicateTokenAcrossPayloads(t *testing.T) {
 }
 
 
+func TestHostCleanupCloseDrainsTransitiveDependenciesAcrossQueues(t *testing.T) {
+	firstLease := &countingHostCleanupLease{}
+	secondLease := &countingHostCleanupLease{}
+	thirdLease := &countingHostCleanupLease{}
+	owners := []*panicOnceObjectReferenceOwner{
+		{lease: firstLease},
+		{lease: secondLease},
+		{lease: thirdLease},
+	}
+	snapshots := make([]runtime.Variant, len(owners))
+	for i, owner := range owners {
+		snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+		if err != nil {
+			t.Fatalf("prepare cleanup snapshot %d: %v", i, err)
+		}
+		snapshots[i] = snapshot
+	}
+
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	adapter.retainPendingStageCleanup(snapshots[0])
+	adapter.retainPendingStageCleanup(snapshots[1])
+	firstToken := adapter.pendingStageCleanupTokens[0]
+	secondToken := adapter.pendingStageCleanupTokens[1]
+	if err := adapter.cleanupDependencies.AddCleanupDependency(firstToken, secondToken); err != nil {
+		t.Fatalf("link first Stage cleanup before second: %v", err)
+	}
+	// The third obligation lives in a different queue and cannot run until
+	// the second Stage obligation has completed.
+	adapter.retainPendingDependentStageCleanup(snapshots[2], secondToken)
+
+	if err := adapter.Close(); !errors.Is(err, interpreter.ErrCleanupDependencyBlocked) {
+		t.Fatalf("first Close = %v, want blocked transitive prerequisites", err)
+	}
+	if firstLease.closes != 1 || secondLease.closes != 0 || thirdLease.closes != 0 {
+		t.Fatalf("first Close releases = %d/%d/%d, want 1/0/0",
+			firstLease.closes, secondLease.closes, thirdLease.closes)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close crossed a transitive dependency chain: calls=%d, want 0", tx.closeCalls)
+	}
+	if len(adapter.pendingStageCleanup) != 1 || adapter.pendingStageCleanupTokens[0] != secondToken ||
+		len(adapter.pendingDependentStageCleanup) != 1 {
+		t.Fatalf("blocked cross-queue obligations were not retained: stage=%d dependent=%d",
+			len(adapter.pendingStageCleanup), len(adapter.pendingDependentStageCleanup))
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after transitive prerequisites become ready: %v", err)
+	}
+	if secondLease.closes != 1 || thirdLease.closes != 1 ||
+		len(adapter.pendingStageCleanup) != 0 || len(adapter.pendingDependentStageCleanup) != 0 {
+		t.Fatalf("second Close did not drain chain: releases=%d/%d queues=%d/%d",
+			secondLease.closes, thirdLease.closes,
+			len(adapter.pendingStageCleanup), len(adapter.pendingDependentStageCleanup))
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host transaction Close calls = %d, want 1", tx.closeCalls)
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup dependency registry after transitive drain: %v", err)
+	}
+	if pending := adapter.cleanupDependencies.Pending(); pending != 0 {
+		t.Fatalf("pending cleanup obligations = %d, want 0", pending)
+	}
+}
+
 type countingHostCleanupLease struct { closes int }
 
 func (lease *countingHostCleanupLease) Close() error {
