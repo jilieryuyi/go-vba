@@ -141,3 +141,31 @@ func mustDecimal(t *testing.T, value string) Variant {
 	}
 	return result
 }
+
+
+func TestCompareValuesTextModeUsesUnicodeSimpleFold(t *testing.T) {
+	// Unicode simple folding places Greek capital sigma, small sigma, and
+	// final sigma in one equivalence class. Lowercasing alone does not:
+	// strings.ToLower("ς") remains distinct from strings.ToLower("σ").
+	pairs := [][2]string{
+		{"Σ", "σ"},
+		{"Σ", "ς"},
+		{"σ", "ς"},
+	}
+	for _, pair := range pairs {
+		t.Run(pair[0]+"_"+pair[1], func(t *testing.T) {
+			got, err := CompareValues(String(pair[0]), String(pair[1]), CompareEqual, CompareText)
+			if err != nil { t.Fatal(err) }
+			equal, err := got.Bool()
+			if err != nil || !equal {
+				t.Fatalf("text comparison %q == %q = %v, %v; want true", pair[0], pair[1], equal, err)
+			}
+			binary, err := CompareValues(String(pair[0]), String(pair[1]), CompareEqual, CompareBinary)
+			if err != nil { t.Fatal(err) }
+			binaryEqual, _ := binary.Bool()
+			if binaryEqual {
+				t.Fatalf("binary comparison %q == %q unexpectedly true", pair[0], pair[1])
+			}
+		})
+	}
+}
