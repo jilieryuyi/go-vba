@@ -20,11 +20,12 @@ Assertions check both object values, the number of worker and handler executions
 
 ## Commit
 
-- `8969275b1804e927fd7e1305d37e8fb91a124fb4` — nested-scope repeated Resume regression.
+- `8969275b1804e927fd7e1305d37e8fb91a124fb4` — initial nested-scope regression.
+- `14232358ef21483c047159d2c6f55f292bafa747` — use the concrete test object type in assertions, avoiding an unnecessary interface dependency.
 
 ## Validation
 
-Committed to the default branch. This session has not executed Go locally. CI must be checked for actual runner execution and test output; a workflow creation or queued status is not evidence that the test passed.
+Committed to the default branch. This session has not executed Go locally. The workflow for `14232358ef21483c047159d2c6f55f292bafa747` completed as failed, but both jobs report `steps=null` and no runner identity. This is runner-level failure evidence, not evidence of a Go compilation or assertion failure. The focused test and full suite remain unverified.
 
 ## Review notes
 
