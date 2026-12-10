@@ -4,6 +4,7 @@ package govba
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -35,4 +36,30 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 	if err != nil { return nil, err }
 	defer dir.Close()
 	return dir.ReadDir(-1)
+}
+
+
+// Non-Linux compatibility implementation. Go 1.23 does not expose a
+// cross-platform directory-relative no-replace publication primitive, so this
+// fallback validates the directory handle and then uses pathname operations.
+func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
+	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
+	if err != nil { return err }
+	_ = dir.Close()
+	temp, err := os.CreateTemp(root, ".govba-txn-*.tmp")
+	if err != nil { return err }
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	if err := temp.Chmod(0600); err != nil { _ = temp.Close(); return err }
+	if n, err := temp.Write(data); err != nil { _ = temp.Close(); return err } else if n != len(data) { _ = temp.Close(); return io.ErrShortWrite }
+	if err := temp.Sync(); err != nil { _ = temp.Close(); return err }
+	if err := temp.Close(); err != nil { return err }
+	return os.Link(tempName, filepath.Join(root, targetName))
+}
+
+func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
+	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
+	if err != nil { return err }
+	_ = dir.Close()
+	return syncWALSnapshotDirectory(root)
 }
