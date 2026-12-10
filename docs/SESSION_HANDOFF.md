@@ -1,3 +1,9 @@
+## 2026-12-10 — concurrent foreign lease release regression
+
+- Added `TestForeignClassOwnerLeaseSerializesConcurrentRelease`: one Release callback is held open while a second Close races; the second caller receives `ErrClassInstanceReleaseInProgress`, the underlying lease runs once, and the foreign pin clears only after the first release succeeds.
+- Test commit: `9fe888c`.
+- Actions run `48437616279` again failed both Go 1.23 jobs with null steps and no runner logs. This run did not execute gofmt or tests. Stop retrying this same runner failure; validation remains outstanding.
+- Next implementation should be retain-vs-Close admission stress coverage and a review of any remaining Environment construction paths; then validate the entire repository when a real runner or local checkout is available.
 ## 2026-12-10 — O2.4 follow-up tests and CI retry
 
 - Added an end-to-end regression that constructs a real Class in one EvaluationContext, stores it through Environment.Declare in an Environment bound to a second Context, verifies the declaring Context.Close is blocked and the Class remains alive, then closes the receiving Environment and retries declaring Close.
