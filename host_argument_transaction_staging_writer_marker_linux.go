@@ -32,7 +32,7 @@ func removeHostArgumentTransactionStagingMarkerAtRoot(root, name string, expecte
 		return fmt.Errorf("govba: opened staging root identity changed; refusing marker removal")
 	}
 
-	markerFD, err := syscall.Openat(fd, name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	markerFD, err := syscall.Openat(fd, name, syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return err
 	}
