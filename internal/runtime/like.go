@@ -1,7 +1,7 @@
 package runtime
 
 import (
-	"fmt"
+	
 	"regexp"
 	"strings"
 )
@@ -16,8 +16,13 @@ func Like(value, pattern Variant, mode CompareMode) (Variant, error) {
 	if propagated, ok, err := propagateBinary(value, pattern); ok {
 		return propagated, err
 	}
-	if value.kind != StringKind || pattern.kind != StringKind {
-		return Variant{}, conversionError(ErrNumberTypeMismatch, "Type mismatch", ErrTypeMismatch)
+	value, err := Convert(value, StringKind)
+	if err != nil {
+		return Variant{}, err
+	}
+	pattern, err = Convert(pattern, StringKind)
+	if err != nil {
+		return Variant{}, err
 	}
 	re, err := compileLikePattern(pattern.text, mode)
 	if err != nil {
@@ -37,7 +42,7 @@ func compileLikePattern(pattern string, mode CompareMode) (*regexp.Regexp, error
 		r := runes[i]
 		switch r {
 		case '*':
-			b.WriteString(".*")
+			b.WriteString("(?s:.*)")
 		case '?':
 			b.WriteString("(?s:.)")
 		case '#':
@@ -46,7 +51,7 @@ func compileLikePattern(pattern string, mode CompareMode) (*regexp.Regexp, error
 			end := i + 1
 			for end < len(runes) && runes[end] != ']' { end++ }
 			if end == len(runes) || end == i+1 {
-				return nil, fmt.Errorf("%w: invalid Like pattern", ErrTypeMismatch)
+				return nil, conversionError(ErrNumberInvalidPatternString, "Invalid pattern string", ErrInvalidPatternString)
 			}
 			class := string(runes[i+1:end])
 			negated := strings.HasPrefix(class, "!")
