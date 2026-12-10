@@ -65,3 +65,28 @@ func TestFileCommitEvidenceStoreRejectsCorruptEnvelopeAndWrongEpoch(t *testing.T
 	}
 	if _, err := os.Stat(filepath.Dir(path)); err != nil { t.Fatal(err) }
 }
+
+
+func TestLoadAndVerifyCommitEvidenceRequiresAuthorityApproval(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, "commit-evidence-verified-load")
+	manifest, err := NewHostArgumentTransactionMutationBatchManifest(request, []HostArgumentTransactionMutation{newBatchMutation(1, "before", "after")})
+	if err != nil { t.Fatal(err) }
+	evidence := HostArgumentTransactionCommitEvidence{
+		DomainIdentity: request.DomainIdentity, OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint, ManifestDigest: manifest.MutationDigest,
+		RecoveryFencingEpoch: 6, Outcome: HostArgumentTransactionCommitOutcomeNotCommitted,
+		Authority: "host-primary", Reference: "query/600",
+	}
+	store, err := OpenFileHostArgumentTransactionCommitEvidenceStore(root)
+	if err != nil { t.Fatal(err) }
+	if err := store.SaveHostArgumentTransactionCommitEvidence(ctx, request, manifest, evidence); err != nil { t.Fatal(err) }
+	authorityErr := errors.New("Host rejected evidence reference")
+	verifier := commitEvidenceVerifierFunc(func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutationBatchManifest, HostArgumentTransactionCommitEvidence) error {
+		return authorityErr
+	})
+	if _, err := LoadAndVerifyHostArgumentTransactionCommitEvidence(ctx, store, verifier, request, manifest, 6); !errors.Is(err, authorityErr) {
+		t.Fatalf("verified load error=%v; want Host authority rejection", err)
+	}
+}
