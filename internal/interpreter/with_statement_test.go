@@ -2069,3 +2069,97 @@ func TestWithReceiverCleanupFailureUnderResumeNextContinuesAndRetries(t *testing
 			state.releaseAttempts, state.releases, state.retains)
 	}
 }
+
+
+func TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	holderModule := &ast.Module{
+		Name: "NestedWithCleanupFailureHolder",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mValue", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Value",
+				ReturnType: objectType, Body: parseStatementsForContext("Set Value = mValue"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Value",
+				Parameters: []*ast.Parameter{{Name: "newValue", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mValue = newValue"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModule(holderModule); err != nil {
+		t.Fatalf("register holder class: %v", err)
+	}
+	state := &withLeaseProbeState{value: 13}
+	if err := ctx.DeclareVariable("probe", runtime.ObjectValue(&withLeaseProbeObject{state: state})); err != nil {
+		t.Fatalf("declare probe: %v", err)
+	}
+	holder, err := ctx.Evaluate(parseExpressionForContext("New NestedWithCleanupFailureHolder"))
+	if err != nil {
+		t.Fatalf("create holder: %v", err)
+	}
+	if err := ctx.DeclareVariable("holder", holder); err != nil {
+		t.Fatalf("declare holder: %v", err)
+	}
+	outer := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(2)}}
+	if err := ctx.DeclareVariable("outerTarget", runtime.ObjectValue(outer)); err != nil {
+		t.Fatalf("declare outer target: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext("Set holder.Value = probe")); err != nil {
+		t.Fatalf("initialize holder: %v", err)
+	}
+
+	state.mu.Lock()
+	state.releaseFailures = 1
+	state.mu.Unlock()
+	err = ctx.Execute(parseStatementsForContext(
+		"On Error Resume Next\n" +
+			"With outerTarget\n" +
+			"  With holder.Value\n" +
+			"    .Value = 21\n" +
+			"  End With\n" +
+			"  .Value = .Value + 5\n" +
+			"End With",
+	))
+	if err != nil {
+		t.Fatalf("Resume Next should handle inner receiver cleanup failure: %v", err)
+	}
+
+	outerValue, err := outer.ReadMember("value")
+	if err != nil {
+		t.Fatalf("read restored outer receiver: %v", err)
+	}
+	if got, valueErr := outerValue.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("outerTarget.Value = %v (%v), want 7 after inner cleanup failure", outerValue, valueErr)
+	}
+	state.mu.Lock()
+	innerValue := state.value
+	attempts, releases := state.releaseAttempts, state.releases
+	live := state.retains - state.releases
+	state.mu.Unlock()
+	if innerValue != 21 {
+		t.Fatalf("inner receiver Value = %d, want 21", innerValue)
+	}
+	if attempts != 1 || releases != 0 || live != 3 {
+		t.Fatalf("inner receiver lease after Resume Next: attempts=%d releases=%d live=%d, want 1/0/3", attempts, releases, live)
+	}
+	if len(ctx.pendingVariantCleanup) != 1 {
+		t.Fatalf("pending Variant cleanup entries = %d, want 1 retained inner receiver obligation", len(ctx.pendingVariantCleanup))
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 || ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("nested Resume Next leaked execution state: with=%d cells=%d execute=%d call=%d stack=%#v",
+			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should retry inner receiver lease: %v", err)
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	if state.releaseAttempts != 2 || state.releases != 1 || state.retains != state.releases {
+		t.Fatalf("inner receiver lease after context retry: attempts=%d releases=%d retains=%d, want 2/1/balanced",
+			state.releaseAttempts, state.releases, state.retains)
+	}
+}
