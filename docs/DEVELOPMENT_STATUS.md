@@ -1,3 +1,12 @@
+## 2026-12-10 — Transitive Host cleanup dependencies across queues
+
+- Added `TestHostCleanupCloseDrainsTransitiveDependenciesAcrossQueues` to exercise a three-obligation chain spanning the Stage and dependent-Stage retry queues.
+- The test asserts that the first Close drains only the ready dependent, retains both blocked prerequisites with their original tokens, and does not cross the underlying Host Close barrier.
+- A second Close must drain the newly ready Stage prerequisite, then the dependent-Stage prerequisite, and close the Host transaction exactly once.
+- This covers transitive readiness and cross-queue ordering through the public adapter lifecycle rather than directly invoking internal retry helpers.
+- Test commit: `0b4682b`.
+- Validation: awaiting GitHub Actions. Earlier Go 1.23 and Windows Automation jobs returned failures without step details or logs; no test pass is claimed.
+
 ## 2026-12-10 — Host cleanup readiness enforced through adapter Close
 
 - Strengthened `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites` to exercise the public `publicHostArgumentTransactionAdapter.Close` lifecycle instead of invoking the internal Stage retry helper directly.
