@@ -328,3 +328,51 @@ type ownerRegistryCallbackSource struct {
 func (source *ownerRegistryCallbackSource) RetainObjectReference() (ObjectReferenceLease, error) {
 	return source.lease, errors.New("injected retain failure")
 }
+
+
+func TestOwnerTokenRetryPendingCleanupsRestoresBatchAdmissionAfterPanic(t *testing.T) {
+	lease := &panicRetryCleanupLease{}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&panicRetryCleanupOwner{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want pending cleanup", cloneErr)
+	}
+
+	owner := NewObjectReferenceOwnerToken()
+	owner.registerPendingCleanup(pending)
+	owner.CloseAdmission()
+
+	panicked := false
+	func() {
+		defer func() {
+			if recover() != nil {
+				panicked = true
+			}
+		}()
+		_ = owner.RetryPendingCleanups()
+	}()
+	if !panicked {
+		t.Fatal("RetryPendingCleanups did not propagate the injected Release panic")
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("registry after retry panic = (%d,%d), want (1,1)", handles, refs)
+	}
+	if _, _, complete := pending.Status(); complete {
+		t.Fatal("pending cleanup completed after its Release callback panicked")
+	}
+
+	// The deferred batch-claim release must run even on panic; otherwise this
+	// second call would be rejected forever as an overlapping retry.
+	if err := owner.RetryPendingCleanups(); err != nil {
+		t.Fatalf("RetryPendingCleanups after panic: %v", err)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("registry after successful retry = (%d,%d), want (0,0)", handles, refs)
+	}
+	if lease.calls != 3 {
+		t.Fatalf("Release calls = %d, want 3 (initial failure, panic, success)", lease.calls)
+	}
+}
