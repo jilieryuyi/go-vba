@@ -1,3 +1,15 @@
+# Commit Evidence missing-directory classification fix
+
+Date: 2026-12-11
+
+- Fixed FileHostArgumentTransactionCommitEvidenceStore.path to stat the configured backing path before deriving an evidence filename. A removed directory now returns a wrapped filesystem error; a non-directory path returns an explicit structural error.
+- This prevents Load from translating an unavailable store directory's os.ErrNotExist into ErrHostArgumentTransactionCommitEvidenceNotFound.
+- Added TestFileCommitEvidenceStoreReportsRemovedBackingDirectory. The existing replacement-by-file regression now exercises the same production guard.
+- Production commit: f4d58252e23dc22e06cf06253b64fe6061350aff.
+- Test commit: 8bc0983b8cb13fabeeab1cb7174c86801286907f.
+- Validation remains pending; do not infer test success from source changes.
+- Next: inspect Recovery Lease and Mutation Manifest store files and apply this distinction consistently without auto-recreating a store after open.
+
 # Commit evidence backing path replacement after open
 
 Date: 2026-12-11
