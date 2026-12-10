@@ -1348,3 +1348,39 @@ func TestRecoveryLeaseStoreRejectsBackingDirectoryReplacedByDirectory(t *testing
 		t.Fatalf("replacement directory entries=%v; want only sentinel", entries)
 	}
 }
+
+func TestMutationBatchRecoveryLeaseReleaseRejectsUnexpectedMissingMarker(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "lease-marker-disappeared-before-release")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := store.leasePath(request)
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Release(); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("Release after unexpected marker removal = %v; want stale-epoch error", err)
+	}
+
+	// A failed integrity check must not consume this lease's Release attempt.
+	// Restoring the exact owner marker allows a safe retry.
+	if err := os.WriteFile(path, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Release(); err != nil {
+		t.Fatalf("Release retry after restoring the owner marker: %v", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("successful Release left lease marker: %v", err)
+	}
+}
+
