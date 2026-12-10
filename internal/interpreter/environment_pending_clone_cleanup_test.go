@@ -558,7 +558,7 @@ func TestEvaluationContextAndEnvironmentShareCloneRollbackHandleWithoutDoubleRel
 	}
 	if len(ctx.pendingCloneCleanup) != 0 || len(root.pendingCloneCleanup) != 0 {
 		t.Fatalf("pending queues after Close: Context=%d Environment=%d, want 0/0",
-			len(ctx.pendingCloneCleanup), len(ctx.rootVariables.pendingCloneCleanup))
+			len(ctx.pendingCloneCleanup), len(root.pendingCloneCleanup))
 	}
 	if !ctx.closed || !root.closeComplete.Load() {
 		t.Fatalf("final lifecycle state: Context closed=%v Environment complete=%v, want true/true",
