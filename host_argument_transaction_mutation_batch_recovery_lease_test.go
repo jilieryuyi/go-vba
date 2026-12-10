@@ -20,6 +20,9 @@ func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
 	if _, err := store.Acquire(context.Background(), request); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
 		t.Fatalf("second acquire error=%v; want recovery-owned", err)
 	}
+	activeEpoch, err := store.CurrentFencingEpoch(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	if activeEpoch != 1 { t.Fatalf("rejected competing Acquire advanced epoch to %d; want 1", activeEpoch) }
 	if err := first.Release(); err != nil { t.Fatal(err) }
 	second, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatalf("acquire after release: %v", err) }
