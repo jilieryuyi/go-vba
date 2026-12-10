@@ -73,3 +73,64 @@ func TestMemoryOperationRegistryFencingEpochRejectsStaleMutationsAtomically(t *t
 		t.Fatalf("stale terminal replay changed committed result: %+v", final)
 	}
 }
+
+
+func TestWALOperationRegistryPersistsFencingEpochAndRejectsUnfencedMutation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "fenced-operations.wal")
+	request := newCoordinatorTestRequest(t, "wal-fencing-replay")
+	registry, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, created, err := request.Reserve(registry); err != nil || !created {
+		t.Fatalf("Reserve created=%v err=%v; want true,nil", created, err)
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil {
+		t.Fatal(err)
+	}
+	fenced := HostArgumentTransactionFencedOperationRegistry(registry)
+	advanced, err := fenced.AdvanceFencingEpoch(request.DomainIdentity, request.OperationID, request.Fingerprint, 7)
+	if err != nil || advanced.RecoveryFencingEpoch != 7 {
+		t.Fatalf("AdvanceFencingEpoch resolution=%+v err=%v", advanced, err)
+	}
+
+	// The compatibility API must not bypass a fencing epoch after a newer
+	// recovery owner has claimed the operation.
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted, "unfenced-result"); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("unfenced transition error=%v; want stale-epoch rejection", err)
+	}
+	if err := registry.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := OpenWALHostArgumentTransactionOperationRegistry(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	replayed, err := reopened.Get(request.DomainIdentity, request.OperationID, request.Fingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayed.State != HostArgumentTransactionResolutionCommitDecided ||
+		replayed.RecoveryFencingEpoch != 7 || replayed.ResultToken != "" ||
+		!replayed.CommitDecisionRecorded {
+		t.Fatalf("replayed fenced operation=%+v; want CommitDecided at epoch 7", replayed)
+	}
+	if _, err := HostArgumentTransactionFencedOperationRegistry(reopened).AdvanceFencingEpoch(
+		request.DomainIdentity, request.OperationID, request.Fingerprint, 6); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("replayed WAL accepted stale epoch: %v", err)
+	}
+	committed, err := HostArgumentTransactionFencedOperationRegistry(reopened).CompareAndTransitionWithFencingEpoch(
+		request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionCommitDecided, HostArgumentTransactionResolutionCommitted, "epoch-seven-result", 7)
+	if err != nil {
+		t.Fatalf("current epoch transition after reopen: %v", err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted ||
+		committed.RecoveryFencingEpoch != 7 || committed.ResultToken != "epoch-seven-result" {
+		t.Fatalf("committed replayed operation=%+v", committed)
+	}
+}
