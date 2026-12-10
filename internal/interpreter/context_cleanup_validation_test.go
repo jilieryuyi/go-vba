@@ -267,3 +267,30 @@ func TestValidateCleanupRejectsRetainedCloneHandleMissingFromQueue(t *testing.T)
 	}
 	delete(ctx.cloneCleanupRetained, pending)
 }
+
+func TestValidateCleanupAcceptsQueuedRetainedCloneHandle(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	lease := &validationCloneLease{fail: true}
+	_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&validationCloneOwner{lease: lease}))
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) {
+		t.Fatalf("clone error = %v, want pending rollback handle", cloneErr)
+	}
+	token, err := ctx.cleanupDependencies.Register(cleanupOwnerCloneRollback)
+	if err != nil {
+		t.Fatalf("register clone rollback token: %v", err)
+	}
+	ctx.cloneCleanupRetained = map[*runtime.PendingObjectReferenceCleanup]struct{}{pending: {}}
+	ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, trackedCloneCleanup{cleanup: pending, token: token})
+	if err := ctx.ValidateCleanup(); err != nil {
+		t.Fatalf("ValidateCleanup rejected a consistent queued retained handle: %v", err)
+	}
+
+	lease.fail = false
+	if err := pending.Retry(); err != nil {
+		t.Fatalf("release test cleanup handle: %v", err)
+	}
+	token.Complete()
+	delete(ctx.cloneCleanupRetained, pending)
+	ctx.pendingCloneCleanup = nil
+}
