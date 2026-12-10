@@ -28,6 +28,7 @@ type ObjectReferenceOwnerToken struct {
 	acquisitionsDoneClosed bool
 	pending                []*PendingObjectReferenceCleanup
 }
+
 // NewObjectReferenceOwnerToken creates an open owner identity.
 func NewObjectReferenceOwnerToken() *ObjectReferenceOwnerToken {
 	return &ObjectReferenceOwnerToken{done: make(chan struct{}), acquisitionsDone: make(chan struct{})}
@@ -106,9 +107,9 @@ func (owner *ObjectReferenceOwnerToken) closeAcquisitionsIfDrainedLocked() {
 	}
 }
 
-// Done returns a channel closed after admission has been closed, all in-flight
-// retain callbacks have completed, and every registered owner-aware lease has
-// been released. It is safe to observe before or after CloseAdmission. A failed
+// Done returns a channel closed after admission has been closed, all owner-aware
+// clone transactions and in-flight Retain callbacks have completed, and every
+// registered owner-aware lease has been released. It is safe to observe before or after CloseAdmission. A failed
 // lease release does not complete the channel; callers may retry the release
 // and observe completion.
 //
