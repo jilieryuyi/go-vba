@@ -8145,3 +8145,14 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Implement equivalent Windows handle-relative operations; the current non-Linux fallback is weaker and path-based.
 - [ ] Add fault-injection and crash/reopen tests for write, file sync, linkat, unlinkat, and directory sync boundaries.
 - [ ] Run gofmt, focused tests, go test ./..., go test -race ./..., go vet ./..., and obtain actionable Linux/Windows CI logs.
+
+
+## 2026-12-11 — Windows directory-relative reads
+
+- [x] Open and validate Windows store roots with directory handles and reject root reparse points.
+- [x] Implement child reads through NtCreateFile with OBJECT_ATTRIBUTES.RootDirectory bound to the verified directory handle.
+- [x] Reject final-component reparse points and non-regular entries; enumerate through the opened directory handle.
+- [x] Add Windows-only tests for ordinary reads, directories, traversal, root replacement, and enumeration.
+- [ ] Implement Windows handle-relative temporary creation, no-replace publication, and cleanup.
+- [ ] Keep Windows directory-entry sync explicitly unsupported until a verified native durability mechanism exists.
+- [ ] Obtain actionable Windows CI logs and run Go 1.23 cross-platform compile/tests plus Linux full/race/vet validation.
