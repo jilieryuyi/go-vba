@@ -170,3 +170,16 @@ CI diagnostics for the readiness and duplicate-ledger regression changes:
 - Go 1.23 and Windows native Automation jobs both report failure, but both expose `steps: null` and `logs_url: null`.
 - Failed jobs were re-run; this run still provides no usable step output. No local Go test execution was available.
 - The readiness projection and duplicate-token regression therefore remain unverified by an executable test result.
+
+## Host cleanup readiness is now enforced at dispatch boundaries
+
+The Host cleanup dependency edge is oriented as `Clone Rollback (dependent) -> Stage Snapshot (prerequisite)`. Under the registry's established cleanup semantics, dependent obligations are discharged before their prerequisite obligations. Consequently, Clone Rollback is Ready first and the Stage snapshot prerequisite remains blocked until Clone Rollback completes. The separately named dependent Stage snapshot is similarly blocked behind its Clone Rollback token.
+
+An earlier graph assertion added during the snapshot work described this edge in the opposite direction. The assertion has now been corrected to match the registry contract and the existing Host retry behavior. Both nested array failure tests explicitly assert the Clone Rollback token is Ready and the dependent Stage token is blocked.
+
+The Clone Rollback and independent Stage retry helpers now check `CanComplete()` before transferring ownership or invoking cleanup. The dependent Stage helper already performed this check. This means readiness is enforced at every Host queue dispatch boundary rather than being a diagnostic-only projection.
+
+New regression:
+- `TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites` creates two Stage obligations with a dependency, verifies the ready task is released while the prerequisite remains queued, then verifies the prerequisite becomes eligible and is released on the next pass.
+
+Implementation commits: `07c3a53`, `42d85c4`, `b489c07`.
