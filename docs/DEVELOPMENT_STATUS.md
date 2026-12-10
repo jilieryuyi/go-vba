@@ -21087,3 +21087,12 @@ Date: 2026-12-10
 - Commits: `9dde6cc9d40325cdcf9e8da71d5a89b6a86854f5`, `2189015462c389af254ee0940b402819729d7cbf`, `fcf9cc5a10c61bac170bef7824a8dcd14708ee0f`.
 - Validation: Actions run `48571131669` failed before runner allocation for both Go 1.23 and Windows native Automation (`runner_id=0`, empty steps). No source-level test result is available; compilation, tests, race, vet, and Windows Automation remain unverified.
 - Next: restore usable CI, then continue cross-process staging-store concurrency and crash-recovery testing.
+
+## 2026-12-10 — Staging Save cancellation boundary
+
+- Hardened `FileHostArgumentTransactionStagingStore.Save` to re-check the caller context after the temp-file write, after file sync, and after close, immediately before the atomic no-replace publication.
+- A cancellation observed before publication now returns the context error without linking the temp file into the operation namespace. The temp file is closed and removed through deferred cleanup.
+- Added deterministic cancellation tests at all three boundaries. Each asserts `context.Canceled`, no loadable payload, and no leaked `.tmp` file.
+- Commits: `6074c1b61ce7f9c3ecbe131874a68a5aa9c8717f`, `8b34182c1759dbd6c86446a2e793a3380c8c065a`.
+- Validation: source and regression are committed; Actions execution status must be checked separately. No local Go test execution is available in this session.
+- Semantics: cancellation racing after the final context check may still race with the atomic link. Once publication wins that race, Save may have published the payload; callers must use the operation ledger/receipt protocol to resolve outcomes rather than interpreting cancellation as proof that no durable write occurred.
