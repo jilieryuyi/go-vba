@@ -1413,3 +1413,24 @@ func TestVBAStrCompTextModeCaseFoldPreservesSurrogates(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if value != 0 { t.Fatalf("text StrComp result=%d, want 0", value) }
 }
+
+
+func TestVBAUTF16TextSearchDoesNotMergeDifferentLoneSurrogates(t *testing.T) {
+	haystack := runtime.StringFromUTF16([]uint16{'x', 0xD800, 'y'})
+	needle := runtime.StringFromUTF16([]uint16{0xD801})
+	got, err := builtinInStr([]runtime.Variant{runtime.Long(1), haystack, needle, runtime.Long(1)}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	position, err := got.Int64()
+	if err != nil { t.Fatal(err) }
+	if position != 0 { t.Fatalf("InStr text comparison returned %d, want 0", position) }
+}
+
+func TestVBAStrCompTextModeUsesUnicodeSimpleFold(t *testing.T) {
+	left := runtime.String("Σ")
+	right := runtime.String("ς")
+	got, err := builtinStrComp([]runtime.Variant{left, right, runtime.Long(1)}, semantic.CompareBinary)
+	if err != nil { t.Fatal(err) }
+	value, err := got.Int64()
+	if err != nil { t.Fatal(err) }
+	if value != 0 { t.Fatalf("StrComp(Σ, ς, vbTextCompare)=%d, want 0", value) }
+}
