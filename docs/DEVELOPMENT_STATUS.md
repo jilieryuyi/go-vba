@@ -21166,3 +21166,12 @@ Date: 2026-12-10
 - Added `TestFileTransactionStagingStoreRejectsReplacedRoot`, asserting both operations reject the replacement and leave it untouched.
 - Commits: `825335dd9446fee0033979e315311b8a3ea4581a`, `76b20ac6020d2896be4eb59a03df1594921d24f3`.
 - Limitation: this is a path-identity guard, not a directory-handle-relative I/O implementation; a hostile replacement can still race between validation and path-based file access. The latter remains a separate platform-specific implementation task.
+
+
+## 2026-12-11 — WAL path removal and replacement fail-closed behavior
+
+- refreshFromDiskIfChanged now classifies a missing WAL pathname as ErrHostArgumentTransactionWALPathReplaced, matching the existing identity-mismatch behavior for a replacement file. Non-ENOENT stat failures retain their original wrapped operating-system cause.
+- Added regression coverage for both unlinking the path and renaming the original file before creating a replacement. Entries must fail closed, poison the stale handle, and leave replacement bytes unchanged.
+- This protects path-based operations after a detected removal/replacement; it does not eliminate a hostile race between identity validation and later path-based filesystem operations. Directory-handle-relative I/O remains a separate hardening requirement.
+- Validation: pending CI; no local Go test, race, vet, or platform pass is claimed.
+- Current plan checklist snapshot before this entry: 2,414 / 3,835 (62.96%). After adding one completed regression item and one open directory-handle follow-up: 2,415 / 3,837 (62.94%). This is checklist completion only, not VBA or Office compatibility.
