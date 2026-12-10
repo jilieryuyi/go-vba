@@ -67,8 +67,8 @@ type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 	data []byte
 	token string
 	epoch uint64
-	once sync.Once
-	releaseErr error
+	mu sync.Mutex
+	released bool
 }
 
 // OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore opens a
@@ -170,27 +170,34 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	return lease, nil
 }
 
-func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error {
+func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retErr error) {
 	if l == nil { return nil }
-	l.once.Do(func() {
-		releaseGate, gateErr := acquireFileHostArgumentTransactionRecoveryGate(l.path)
-		if gateErr != nil { l.releaseErr = gateErr; return }
-		defer func() { l.releaseErr = errors.Join(l.releaseErr, releaseGate()) }()
-		current, err := os.ReadFile(l.path)
-		if errors.Is(err, os.ErrNotExist) {
-			l.releaseErr = syncWALSnapshotDirectory(filepath.Dir(l.path))
-			return
-		}
-		if err != nil { l.releaseErr = fmt.Errorf("govba: read recovery lease before release: %w", err); return }
-		if !bytes.Equal(current, l.data) { l.releaseErr = fmt.Errorf("govba: recovery lease marker changed; refusing to remove %s", l.path); return }
-		if err := os.Remove(l.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			l.releaseErr = fmt.Errorf("govba: remove recovery lease: %w", err); return
-		}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.released { return nil }
+
+	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(l.path)
+	if err != nil { return err }
+	defer func() { retErr = errors.Join(retErr, releaseGate()) }()
+
+	current, err := os.ReadFile(l.path)
+	if errors.Is(err, os.ErrNotExist) {
 		if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
-			l.releaseErr = fmt.Errorf("govba: persist recovery lease removal: %w", err)
+			return fmt.Errorf("govba: persist missing recovery lease marker: %w", err)
 		}
-	})
-	return l.releaseErr
+		l.released = true
+		return nil
+	}
+	if err != nil { return fmt.Errorf("govba: read recovery lease before release: %w", err) }
+	if !bytes.Equal(current, l.data) { return fmt.Errorf("govba: recovery lease marker changed; refusing to remove %s", l.path) }
+	if err := os.Remove(l.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("govba: remove recovery lease: %w", err)
+	}
+	if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
+		return fmt.Errorf("govba: persist recovery lease removal: %w", err)
+	}
+	l.released = true
+	return nil
 }
 
 // RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease removes
