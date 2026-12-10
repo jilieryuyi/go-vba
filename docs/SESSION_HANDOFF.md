@@ -5239,3 +5239,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - The real-Class Host transaction ownership test file now contains twelve tests. This addition validates the cleanup callback's own idempotence, in addition to the existing repeated `EvaluationContext.Close` retry coverage.
 - Code commit: `64d590a`. Workflow `48446008344` completed Failed with empty job steps/logs, so it provides no actionable compiler or test diagnostics. No local Go test/race/vet/gofmt result is claimed.
 - Next: test concurrent invocations of a retained cleanup callback if the cleanup registry permits concurrent execution; audit the registry's synchronization before adding concurrency assumptions. Continue mixed Variant/Array/UDT ownership coverage after checking the actual runtime value APIs.
+
+## 2026-12-10 — Commit panic before publication remains outcome-unknown
+
+- Added a pre-publication panic mode to the real-Class Host transaction fixture and `TestHostTransactionCommitPanicBeforePublicationIsStillUnknown`.
+- The regression deliberately makes the adapter panic before writing the staged value. GoVBA still reports `ErrHostArgumentCommitOutcomeUnknown`, preserves the panic cause and structured outcome, does not call Rollback, and closes the transaction exactly once. The test adapter's original Host value remains published and the unpublished replacement is released by successful Close.
+- This is intentionally conservative: the interpreter cannot infer the adapter's publication point from a panic. The adapter must provide an explicit definite error only when it can guarantee no publication; otherwise the outcome is unknown.
+- Runtime contract audit confirmed the interface comments already require Commit to be terminal, forbid implicit Rollback after Commit invocation, require unknown-outcome errors when publication may have happened, and require a failed Close handle to remain valid for retry. No contract change was necessary in this batch.
+- Code commit: `0d85055`. CI and local Go validation have not yet produced actionable results; no test pass is claimed.
+- Next: extend real-Class ownership coverage to nested Array/UDT values through the Host transaction adapter, then validate the full package and race suite when a functioning runner is available.
