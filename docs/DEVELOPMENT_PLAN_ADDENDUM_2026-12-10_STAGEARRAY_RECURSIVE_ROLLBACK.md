@@ -61,3 +61,12 @@ This work remains in the VBA runtime and host-neutral transaction adapter. It do
 - [ ] Execute focused tests and full validation on a runner with accessible logs.
 
 The latest Actions run failed for both Go 1.23 and Windows Automation jobs, but the job payload has `steps: null`, `logs_url: null`, and fetching logs returns `BlobNotFound`. No compile or test result can be inferred. The new tests and implementation are committed, but validation remains open.
+
+
+## Follow-up test — StageArray cleanup barrier
+
+- [x] Added `TestStageArrayPartialNestedCloneRollbackKeepsHostTransactionOpenUntilRetry` covering a nested UDT scalar reference plus nested object-array reference in both the array element and metadata default.
+- [x] Injected a later Retain failure and a rollback Release failure; assert the Host transaction is not closed before adapter cleanup retry.
+- [ ] Confirm focused test, full suite, race suite, vet, and Windows native Automation on a runner with accessible logs.
+
+The test commit is `fd03d938ce6f4f8b8e9b777d8f8dad0bad13f807`. Its Go Actions run `48480824573` failed for both Go 1.23 jobs, but the job payload again contains `steps: null` and `logs_url: null`; this does not establish whether the source compiled or which assertion failed. Do not mark validation complete.
