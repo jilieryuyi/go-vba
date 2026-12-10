@@ -173,10 +173,9 @@ func (owner *ObjectReferenceOwnerToken) registerPendingCleanup(pending *PendingO
 	if owner == nil || pending == nil {
 		return
 	}
-	count, _, complete := pending.Status()
-	if complete || count == 0 {
-		return
-	}
+	// Keep the owner registry and the cleanup's reverse notification link
+	// atomic with respect to Retry completion. Lock order is owner -> pending;
+	// Retry never holds pending.mu while notifying owners.
 	owner.mu.Lock()
 	for _, existing := range owner.pending {
 		if existing == pending {
@@ -184,7 +183,24 @@ func (owner *ObjectReferenceOwnerToken) registerPendingCleanup(pending *PendingO
 			return
 		}
 	}
-	owner.pending = append(owner.pending, pending)
+	pending.mu.Lock()
+	count := len(pending.values) + pending.inFlight
+	complete := !pending.retrying && count == 0
+	if !complete {
+		registered := false
+		for _, existing := range pending.owners {
+			if existing == owner {
+				registered = true
+				break
+			}
+		}
+		if !registered {
+			pending.owners = append(pending.owners, owner)
+		}
+		owner.pending = append(owner.pending, pending)
+	}
+	pending.mu.Unlock()
+	owner.closeDoneIfDrainedLocked()
 	owner.mu.Unlock()
 }
 
