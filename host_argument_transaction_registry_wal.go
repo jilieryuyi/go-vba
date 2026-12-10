@@ -300,6 +300,9 @@ func (w *HostArgumentTransactionRegistryWAL) refreshFromDiskIfChanged() error {
 	}
 	pathInfo, pathErr := os.Stat(w.path)
 	if pathErr != nil {
+		if errors.Is(pathErr, os.ErrNotExist) {
+			return fmt.Errorf("%w: WAL path is missing: %v", ErrHostArgumentTransactionWALPathReplaced, pathErr)
+		}
 		return fmt.Errorf("govba: stat transaction WAL path: %w", pathErr)
 	}
 	if !os.SameFile(walInfo, pathInfo) {
