@@ -1254,3 +1254,39 @@ func TestVariantAutomationSafeArrayPreservesBSTRUTF16Units(t *testing.T) {
 		}
 	}
 }
+
+
+func TestAutomationBSTRAndSafeArrayPreserveAllocatedEmptyUTF16Payload(t *testing.T) {
+	empty := StringFromUTF16(make([]uint16, 0))
+	encoded, err := VariantToAutomationValue(empty)
+	if err != nil { t.Fatalf("VariantToAutomationValue(empty): %v", err) }
+	payload, ok := encoded.Value.(AutomationBSTR)
+	if !ok { t.Fatalf("BSTR payload type = %T", encoded.Value) }
+	if payload.Units == nil { t.Fatal("VariantToAutomationValue collapsed allocated-empty BSTR") }
+
+	cloned, err := CloneOwnedAutomationValue(encoded)
+	if err != nil { t.Fatalf("CloneOwnedAutomationValue: %v", err) }
+	clonedPayload := cloned.Value.(AutomationBSTR)
+	if clonedPayload.Units == nil { t.Fatal("Automation clone collapsed allocated-empty BSTR") }
+
+	decoded, err := AutomationValueToVariant(cloned)
+	if err != nil { t.Fatalf("AutomationValueToVariant: %v", err) }
+	decodedUnits, err := decoded.TextUTF16()
+	if err != nil { t.Fatalf("TextUTF16: %v", err) }
+	if decodedUnits == nil { t.Fatal("BSTR round trip collapsed allocated-empty UTF-16 payload") }
+
+	array, err := ArrayWithBounds([]ArrayBound{{Lower: 0, Upper: 0}}, Empty())
+	if err != nil { t.Fatalf("ArrayWithBounds: %v", err) }
+	if err := array.SetArrayAt([]int64{0}, empty); err != nil { t.Fatalf("SetArrayAt: %v", err) }
+	encodedArray, err := VariantToAutomationValue(array)
+	if err != nil { t.Fatalf("encode SAFEARRAY: %v", err) }
+	clonedArray, err := CloneOwnedAutomationValue(encodedArray)
+	if err != nil { t.Fatalf("clone SAFEARRAY: %v", err) }
+	decodedArray, err := AutomationValueToVariant(clonedArray)
+	if err != nil { t.Fatalf("decode SAFEARRAY: %v", err) }
+	item, err := decodedArray.ArrayAt([]int64{0})
+	if err != nil { t.Fatalf("ArrayAt: %v", err) }
+	itemUnits, err := item.TextUTF16()
+	if err != nil { t.Fatalf("SAFEARRAY item TextUTF16: %v", err) }
+	if itemUnits == nil { t.Fatal("nested SAFEARRAY BSTR round trip collapsed allocated-empty payload") }
+}
