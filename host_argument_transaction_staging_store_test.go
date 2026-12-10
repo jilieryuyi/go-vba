@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -328,5 +329,45 @@ func TestFileTransactionStagingStoreRejectsReplacedRoot(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Fatalf("replacement root unexpectedly modified: %v", entries)
+	}
+}
+
+
+// Root replacement after the temporary payload is durable must be detected
+// before the store publishes into the replacement directory.
+func TestFileTransactionStagingStoreRevalidatesRootBeforePublish(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("renaming a directory containing an open file is not portable on Windows")
+	}
+	root := filepath.Join(t.TempDir(), "staging")
+	store, err := OpenFileHostArgumentTransactionStagingStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "staging-root-replacement-before-publish")
+	replaced := root + ".replaced"
+	store.crashHook = func(boundary string) {
+		if boundary != hostArgumentTransactionStagingAfterFileSync {
+			return
+		}
+		if err := os.Rename(root, replaced); err != nil {
+			t.Fatalf("rename opened staging root: %v", err)
+		}
+		if err := os.Mkdir(root, 0700); err != nil {
+			t.Fatalf("create replacement staging root: %v", err)
+		}
+	}
+	err = store.Save(context.Background(), request, []byte("must-not-publish"))
+	if err == nil || !strings.Contains(err.Error(), "staging store root directory changed") {
+		t.Fatalf("Save error = %v, want staging root identity change", err)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), ".stage") {
+			t.Fatalf("replacement root contains published staging payload %q", entry.Name())
+		}
 	}
 }
