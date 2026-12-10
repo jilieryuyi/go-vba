@@ -199,6 +199,20 @@ func ReconcileHostArgumentTransactionMutation(
 	}
 
 	if observed == *mutation.ExpectedAfter {
+		// A successor lease must reach the Host boundary even when the target
+		// already has ExpectedAfter. The fenced Host call is a no-op for the
+		// business state, but it advances the Host's fencing high-water and
+		// durably reconciles the idempotency receipt. Without this call, a
+		// delayed request from the previous owner could still carry an epoch
+		// the Host has never learned to reject.
+		if fencingEpoch > 0 {
+			if err := callHostArgumentTransactionMutationApply(adapter, ctx, request, mutation); err != nil {
+				return receipt, err
+			}
+			if err := ctx.Err(); err != nil {
+				return receipt, err
+			}
+		}
 		return persistMutationReceiptState(ctx, store, request, receipt, HostArgumentTransactionMutationReceiptApplied, observed)
 	}
 	if observed != *mutation.ExpectedBefore {
