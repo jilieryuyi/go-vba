@@ -310,6 +310,7 @@ type classHostTransactionCoordinator struct {
 	closeCalls    int
 	stageErr      error
 	commitErr     error
+	commitPublishesBeforeError bool
 	rollbackErr   error
 	closeErrors   []error
 	stagedClass   *classInstance
@@ -362,14 +363,14 @@ func (tx *classHostTransaction) Commit(context.Context) error {
 		return errors.New("transaction has no staged Class value")
 	}
 	tx.coordinator.commitCalls++
-	if tx.coordinator.commitErr != nil {
+	if tx.coordinator.commitErr != nil && !tx.coordinator.commitPublishesBeforeError {
 		return tx.coordinator.commitErr
 	}
 	if err := tx.coordinator.storage.Write(tx.staged); err != nil {
 		return err
 	}
 	tx.committed = true
-	return nil
+	return tx.coordinator.commitErr
 }
 
 func (tx *classHostTransaction) Rollback(context.Context) error {
@@ -797,5 +798,96 @@ func TestHostTransactionDefinitiveCommitFailureReleasesStagedClass(t *testing.T)
 	}
 	if !initialInstance.disposed {
 		t.Fatal("original Host Class was not disposed after storage release")
+	}
+}
+
+
+// An unknown Commit outcome may mean the Host published the new value before
+// the transport failed. The interpreter must not Rollback or pretend the old
+// value is authoritative; the Host's persistent owner must retain the new
+// Class after transaction Close releases its staging lease.
+func TestHostTransactionUnknownCommitOutcomeRetainsPublishedClass(t *testing.T) {
+	transportFailure := errors.New("transport disconnected after Host publication")
+	unknownCommit := errors.Join(runtime.ErrHostArgumentCommitOutcomeUnknown, transportFailure)
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"UnknownCommitBefore", "UnknownCommitAfter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	module := &ast.Module{
+		Name: "HostClassUnknownCommit",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Replace",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set item = New UnknownCommitAfter"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register unknown-Commit module: %v", err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("New UnknownCommitBefore"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:F6")
+	if err != nil {
+		t.Fatalf("initialize Host storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release initial caller reference: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{
+		storage: storage,
+		commitErr: unknownCommit,
+		commitPublishesBeforeError: true,
+	}
+	reference := &classHostTransactionalReference{
+		storage: storage,
+		coordinator: coordinator,
+		location: runtime.HostArgumentTransactionLocation{Identity: "sheet1:F6", Handle: "opaque:F6"},
+	}
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(
+		"HostClassUnknownCommit",
+		"Replace",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if !errors.Is(invokeErr, runtime.ErrHostArgumentCommitOutcomeUnknown) || !errors.Is(invokeErr, transportFailure) {
+		t.Fatalf("invocation error = %v, want unknown outcome and transport cause", invokeErr)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	object, err := storage.value.Object()
+	if err != nil {
+		t.Fatalf("read Host value after unknown Commit: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok || instance.className() != "UnknownCommitAfter" {
+		t.Fatalf("Host Class after unknown Commit = %T, want published UnknownCommitAfter", object)
+	}
+	if instance.disposed {
+		t.Fatal("published Class was disposed when transaction staging owner closed")
+	}
+	if err := ctx.Close(); err == nil {
+		t.Fatal("Context.Close succeeded while Host storage still owned the published Class")
+	}
+	if instance.disposed {
+		t.Fatal("published Class was disposed while persistent Host storage retained it")
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release persistent Host Class: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close Context after resolving unknown Commit ownership: %v", err)
+	}
+	if !instance.disposed {
+		t.Fatal("published Class was not disposed after persistent Host storage released it")
 	}
 }
