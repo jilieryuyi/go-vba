@@ -309,6 +309,7 @@ type classHostTransactionCoordinator struct {
 	rollbackCalls int
 	closeCalls    int
 	stageErr      error
+	commitErr     error
 	rollbackErr   error
 	closeErrors   []error
 	stagedClass   *classInstance
@@ -360,11 +361,14 @@ func (tx *classHostTransaction) Commit(context.Context) error {
 	if !tx.hasStaged {
 		return errors.New("transaction has no staged Class value")
 	}
+	tx.coordinator.commitCalls++
+	if tx.coordinator.commitErr != nil {
+		return tx.coordinator.commitErr
+	}
 	if err := tx.coordinator.storage.Write(tx.staged); err != nil {
 		return err
 	}
 	tx.committed = true
-	tx.coordinator.commitCalls++
 	return nil
 }
 
@@ -696,5 +700,99 @@ func TestHostTransactionRetainsRealClassUntilFailedCleanupRetry(t *testing.T) {
 	}
 	if !ctx.closed {
 		t.Fatal("EvaluationContext did not finish closing after transaction cleanup retry")
+	}
+}
+
+
+// A definitive Commit failure must not publish the replacement and must not
+// be confused with a successful commit. The transaction Close still owns and
+// releases its staged Class snapshot.
+func TestHostTransactionDefinitiveCommitFailureReleasesStagedClass(t *testing.T) {
+	commitFailure := errors.New("adapter rejected Class publication")
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"CommitFailBefore", "CommitFailAfter"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	module := &ast.Module{
+		Name: "HostClassTransactionCommitFailure",
+		Kind: ast.StandardModule,
+		Declarations: []ast.Declaration{
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess,
+				Kind: ast.SubProcedure,
+				Name: "Replace",
+				Parameters: []*ast.Parameter{{Name: "item", Type: &ast.TypeReference{Name: "Variant"}, Passing: ast.ByRef}},
+				Body: parseStatementsForContext("Set item = New CommitFailAfter"),
+			},
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatalf("register Commit-failure module: %v", err)
+	}
+	initial, err := ctx.Evaluate(parseExpressionForContext("New CommitFailBefore"))
+	if err != nil {
+		t.Fatalf("construct initial Class: %v", err)
+	}
+	initialObject, err := initial.Object()
+	if err != nil {
+		t.Fatalf("read initial Class: %v", err)
+	}
+	initialInstance, ok := initialObject.(*classInstance)
+	if !ok {
+		t.Fatalf("initial object type = %T, want *classInstance", initialObject)
+	}
+	storage, err := newClassHostArgumentReference(initial, "workbook:sheet1:E5")
+	if err != nil {
+		t.Fatalf("initialize Host storage: %v", err)
+	}
+	if err := ctx.ReleaseObject(initial); err != nil {
+		t.Fatalf("release initial caller reference: %v", err)
+	}
+	coordinator := &classHostTransactionCoordinator{storage: storage, commitErr: commitFailure}
+	reference := &classHostTransactionalReference{
+		storage: storage,
+		coordinator: coordinator,
+		location: runtime.HostArgumentTransactionLocation{Identity: "sheet1:E5", Handle: "opaque:E5"},
+	}
+	_, _, invokeErr := ctx.InvokePublicProcedureWithHostArguments(
+		"HostClassTransactionCommitFailure",
+		"Replace",
+		[]HostCallArgument{{Value: runtime.Empty(), Reference: reference}},
+	)
+	if !errors.Is(invokeErr, commitFailure) {
+		t.Fatalf("invocation error = %v, want definitive Commit failure", invokeErr)
+	}
+	if coordinator.beginCalls != 1 || coordinator.commitCalls != 1 || coordinator.rollbackCalls != 0 || coordinator.closeCalls != 1 {
+		t.Fatalf("transaction lifecycle Begin/Commit/Rollback/Close = %d/%d/%d/%d, want 1/1/0/1",
+			coordinator.beginCalls, coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	hostObject, err := storage.value.Object()
+	if err != nil {
+		t.Fatalf("read Host value after failed Commit: %v", err)
+	}
+	hostInstance, ok := hostObject.(*classInstance)
+	if !ok || hostInstance.className() != "CommitFailBefore" {
+		t.Fatalf("Host Class after failed Commit = %T, want original CommitFailBefore", hostObject)
+	}
+	stagedInstance := coordinator.stagedClass
+	if stagedInstance == nil || stagedInstance.className() != "CommitFailAfter" {
+		t.Fatalf("staged Class after failed Commit = %v, want CommitFailAfter", stagedInstance)
+	}
+	if !stagedInstance.disposed {
+		t.Fatal("staged Class was not released by successful transaction Close after definitive Commit failure")
+	}
+	if initialInstance.disposed {
+		t.Fatal("original Host Class was disposed despite persistent storage retaining it")
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release original Host Class: %v", err)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close Context after definitive Commit failure: %v", err)
+	}
+	if !initialInstance.disposed {
+		t.Fatal("original Host Class was not disposed after storage release")
 	}
 }
