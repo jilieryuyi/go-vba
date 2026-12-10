@@ -8044,3 +8044,14 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Propagate cancellation that races with a completed Host apply call so the operation remains eligible for fresh-context reconciliation via its stable idempotency key.
 - [x] Cover invalid observation, invalid input, cancellation, and Host error propagation.
 - [ ] Run gofmt, focused tests, full test suite, race, vet, and Windows Automation validation on a Go 1.23 runner.
+
+
+## 2026-12-10 — Atomic fenced Host adapter conformance
+
+- [x] Add a test-only Host ledger model that commits fencing high-water, idempotency receipt, expected-state comparison, and state mutation under one critical section.
+- [x] Verify same-key replay does not repeat the modeled effect.
+- [x] Reject same-key/different-mutation reuse.
+- [x] Verify stale fencing epochs cannot overwrite a newer owner's state.
+- [x] Exercise 24 concurrent retries and assert one modeled effect/receipt.
+- [ ] Replace the in-memory model with adapter-specific database/Office integration tests that exercise the real Host transaction boundary and crash durability.
+- [ ] Run gofmt, focused/full tests, race, vet, and Windows Automation validation on a Go 1.23 runner.
