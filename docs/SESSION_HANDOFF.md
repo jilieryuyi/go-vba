@@ -5372,3 +5372,13 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Plan/status commits: `61bdba42953d56974e2f167d0559b5350829d763`, `0fababce2087052ba91e8b2080d6a5ca8a9021a0`.
 - CI run `48450552305` failed in both Go 1.23 and Windows native Automation jobs. Job log download returned BlobNotFound; step summaries were empty. Root cause is unknown. Do not infer a compile failure or mark validation passed.
 - Immediate next action: diagnose run `48450552305` using available Actions metadata/log access, fix the actual failure, then add the matching ReadArray object-identity/ownership test. Do not stack many more changes on an unverified failing base.
+
+
+## 2026-12-10 — Public Host array ReadArray identity regression
+
+- Latest code commit: `6dee02b315a15583b67b8cecbd9c6ce242bdadde`; added `TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentity` in `host_argument_transaction_adapter_test.go`.
+- Test contract: ReadArray returns a cloned array container but preserves the exact identity of an ordinary closeable Host object stored in an element; snapshot mutation does not mutate the Host source; no implicit Close is called.
+- Plan/status commits: `c3ea800242a6fcfc9068f00288572ef063af4ecd`, `6db268b53a795484f63571a1a0cc84b02053fed3`.
+- No CI run appeared for the new commit. To investigate prior failed workflow `48450552305`, re-ran failed jobs. Current queued job IDs: `148826934239` (Go 1.23), `148826934747` (Windows native Automation). Inspect their completion and logs before making more code changes.
+- No local Go tests were run. Treat the new test as unverified until CI provides results.
+- Next: classify and fix confirmed CI failure; then extend the public array bridge tests to native retained references, callback failure, and retryable cleanup.
