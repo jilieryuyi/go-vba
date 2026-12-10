@@ -82,3 +82,21 @@ CI diagnostics for the dependency-ordering batch:
 - Workflow run `48502538080` reports failure for both Go 1.23 and Windows native Automation jobs.
 - Both jobs expose `steps: null` and `logs_url: null`; downloading the job log returns GitHub storage `BlobNotFound`.
 - This is not sufficient evidence to attribute the failure to the new code or to claim a test pass. Local Go test execution was not available in this work session.
+
+## Host Adapter integration with CleanupDependencyRegistry
+
+The Host transaction adapter now uses the existing interpreter `CleanupDependencyRegistry` as an explicit lifecycle ledger for its pending cleanup obligations:
+
+- Every pending Clone Rollback and Stage snapshot receives a stable dependency token with a queue-specific owner.
+- When an array metadata-default clone rollback fails, the Clone token is registered as a dependent of the earlier array snapshot token. The registry therefore refuses to complete the Stage snapshot token while Clone Rollback remains pending.
+- Each Close retry transfers tokens from their queue owner to a dedicated in-flight owner before invoking the cleanup callback.
+- Failed cleanup records the failure and transfers the token back to its retry-queue owner. Successful cleanup completes the token.
+- Dependent Stage cleanup checks `CanComplete` before releasing the snapshot.
+- Before the underlying Host transaction Close callback, the adapter validates the registry and requires its pending count to be zero. Registry registration or invariant failures fail closed rather than crossing the Host Close boundary.
+
+Regression tests now verify both StageArray and ReadArray paths:
+- The dependency registry reports the earlier snapshot as blocked while metadata Clone Rollback is pending.
+- Failed retries return token ownership to the appropriate retry queues.
+- Successful retries leave a valid registry with zero pending tokens.
+
+Implementation commits for this integration: `1bdf0ed`, `83ba4be`, `88b2464`, `c6fa3ef`, `590a90f`, `595d18c`, `70701c5`.
