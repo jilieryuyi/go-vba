@@ -20738,3 +20738,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Registry invariants are checked after every pass; the final pending-token count must be zero.
 - Test commits: `0a3f649`, `3002698`, `8c1c664`.
 - CI runner allocation remains unavailable in recent runs; no Go test output has been produced.
+
+## 2026-12-10 — Fork-join DAG and panic recovery
+
+- Added a diamond-shaped cleanup dependency regression: shared leaf → two sibling branches → shared root prerequisite.
+- Injected one native Release failure at every eligible node and verified retry order, monotonically shrinking queue, registry validity, and final zero pending tokens.
+- Added a native Release panic regression proving panic recovery preserves queue ownership and supports a later successful retry.
+- Test commits: `1c5de20`, `000493c`.
+- CI still has no usable job logs from runner startup; tests are not yet confirmed by Actions.
