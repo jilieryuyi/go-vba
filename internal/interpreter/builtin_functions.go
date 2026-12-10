@@ -588,16 +588,26 @@ func builtinMid(arguments []runtime.Variant) (runtime.Variant, error) {
 
 func builtinCase(upper bool) BuiltinFunction {
 	name := "LCase"
-	if upper { name = "UCase" }
+	if upper {
+		name = "UCase"
+	}
 	return func(arguments []runtime.Variant) (runtime.Variant, error) {
-		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil { return runtime.Variant{}, err }
+		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil {
+			return runtime.Variant{}, err
+		}
 		units, err := builtinStringUTF16Argument(name, arguments[0])
-		if err != nil { return runtime.Variant{}, err }
+		if err != nil {
+			return runtime.Variant{}, err
+		}
 		mapped := make([]uint16, 0, len(units))
 		for i := 0; i < len(units); {
 			if units[i] >= 0xD800 && units[i] <= 0xDBFF && i+1 < len(units) && units[i+1] >= 0xDC00 && units[i+1] <= 0xDFFF {
 				r := utf16.DecodeRune(rune(units[i]), rune(units[i+1]))
-				if upper { r = unicode.ToUpper(r) } else { r = unicode.ToLower(r) }
+				if upper {
+					r = unicode.ToUpper(r)
+				} else {
+					r = unicode.ToLower(r)
+				}
 				mapped = append(mapped, utf16.Encode([]rune{r})...)
 				i += 2
 				continue
@@ -605,77 +615,169 @@ func builtinCase(upper bool) BuiltinFunction {
 			unit := units[i]
 			if unit < 0xD800 || unit > 0xDFFF {
 				r := rune(unit)
-				if upper { r = unicode.ToUpper(r) } else { r = unicode.ToLower(r) }
+				if upper {
+					r = unicode.ToUpper(r)
+				} else {
+					r = unicode.ToLower(r)
+				}
 				mapped = append(mapped, uint16(r))
-			} else { mapped = append(mapped, unit) }
+			} else {
+				mapped = append(mapped, unit)
+			}
 			i++
 		}
 		return runtime.StringFromUTF16(mapped), nil
 	}
 }
 
-
 func builtinTrim(mode int) BuiltinFunction {
 	name := "Trim"
-	if mode < 0 { name = "LTrim" }
-	if mode > 0 { name = "RTrim" }
+	if mode < 0 {
+		name = "LTrim"
+	}
+	if mode > 0 {
+		name = "RTrim"
+	}
 	return func(arguments []runtime.Variant) (runtime.Variant, error) {
-		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil { return runtime.Variant{}, err }
+		if err := requireBuiltinArity(name, arguments, 1, 1); err != nil {
+			return runtime.Variant{}, err
+		}
 		units, err := builtinStringUTF16Argument(name, arguments[0])
-		if err != nil { return runtime.Variant{}, err }
-		isTrimSpace := func(unit uint16) bool { return unit == ' ' || unit == '\t' || unit == '\r' || unit == '\n' }
+		if err != nil {
+			return runtime.Variant{}, err
+		}
+		isTrimSpace := func(unit uint16) bool {
+			return unit == ' ' || unit == '\t' || unit == '\r' || unit == '\n'
+		}
 		start, end := 0, len(units)
-		if mode <= 0 { for start < end && isTrimSpace(units[start]) { start++ } }
-		if mode >= 0 { for end > start && isTrimSpace(units[end-1]) { end-- } }
+		if mode <= 0 {
+			for start < end && isTrimSpace(units[start]) {
+				start++
+			}
+		}
+		if mode >= 0 {
+			for end > start && isTrimSpace(units[end-1]) {
+				end--
+			}
+		}
 		return runtime.StringFromUTF16(units[start:end]), nil
 	}
 }
 
-
 func builtinStrComp(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
-	if err := requireBuiltinArity("StrComp", arguments, 2, 3); err != nil { return runtime.Variant{}, err }
-	if arguments[0].Kind() == runtime.NullKind || arguments[1].Kind() == runtime.NullKind { return runtime.Null(), nil }
-	left, err := builtinStringUTF16Argument("StrComp", arguments[0]); if err != nil { return runtime.Variant{}, err }
-	right, err := builtinStringUTF16Argument("StrComp", arguments[1]); if err != nil { return runtime.Variant{}, err }
+	if err := requireBuiltinArity("StrComp", arguments, 2, 3); err != nil {
+		return runtime.Variant{}, err
+	}
+	if arguments[0].Kind() == runtime.NullKind || arguments[1].Kind() == runtime.NullKind {
+		return runtime.Null(), nil
+	}
+	left, err := builtinStringUTF16Argument("StrComp", arguments[0])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
+	right, err := builtinStringUTF16Argument("StrComp", arguments[1])
+	if err != nil {
+		return runtime.Variant{}, err
+	}
 	mode := moduleMode
 	if len(arguments) == 3 {
-		explicit, conversionErr := builtinIntegerArgument("StrComp", arguments[2]); if conversionErr != nil { return runtime.Variant{}, conversionErr }
-		switch explicit { case -1: case 0: mode = semantic.CompareBinary; case 1: mode = semantic.CompareText; case 2: mode = semantic.CompareDatabase; default: return runtime.Variant{}, fmt.Errorf("StrComp: unsupported compare mode %d", explicit) }
+		explicit, conversionErr := builtinIntegerArgument("StrComp", arguments[2])
+		if conversionErr != nil {
+			return runtime.Variant{}, conversionErr
+		}
+		switch explicit {
+		case -1:
+		case 0:
+			mode = semantic.CompareBinary
+		case 1:
+			mode = semantic.CompareText
+		case 2:
+			mode = semantic.CompareDatabase
+		default:
+			return runtime.Variant{}, fmt.Errorf("StrComp: unsupported compare mode %d", explicit)
+		}
 	}
 	switch mode {
-	case semantic.CompareBinary: return runtime.Long(int32(compareUTF16Units(left, right))), nil
-	case semantic.CompareText: return runtime.Long(int32(compareUTF16Units(foldUTF16Units(left, false), foldUTF16Units(right, false)))), nil
-	case semantic.CompareDatabase: return runtime.Variant{}, ErrUnsupportedCompare
-	default: return runtime.Variant{}, fmt.Errorf("StrComp: invalid Option Compare mode %d", mode)
+	case semantic.CompareBinary:
+		return runtime.Long(int32(compareUTF16Units(left, right))), nil
+	case semantic.CompareText:
+		return runtime.Long(int32(compareUTF16Units(foldUTF16Units(left, false), foldUTF16Units(right, false)))), nil
+	case semantic.CompareDatabase:
+		return runtime.Variant{}, ErrUnsupportedCompare
+	default:
+		return runtime.Variant{}, fmt.Errorf("StrComp: invalid Option Compare mode %d", mode)
 	}
 }
 
 func compareUTF16Units(left, right []uint16) int {
-	limit := len(left); if len(right) < limit { limit = len(right) }
-	for i := 0; i < limit; i++ { if left[i] < right[i] { return -1 }; if left[i] > right[i] { return 1 } }
-	if len(left) < len(right) { return -1 }; if len(left) > len(right) { return 1 }; return 0
+	limit := len(left)
+	if len(right) < limit {
+		limit = len(right)
+	}
+	for i := 0; i < limit; i++ {
+		if left[i] < right[i] {
+			return -1
+		}
+		if left[i] > right[i] {
+			return 1
+		}
+	}
+	if len(left) < len(right) {
+		return -1
+	}
+	if len(left) > len(right) {
+		return 1
+	}
+	return 0
 }
 
-// foldUTF16Units applies Unicode simple case mapping while preserving lone surrogates.
 func canonicalFoldRune(r rune) rune {
 	minimum := r
-	for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) { if next < minimum { minimum = next } }
+	for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+		if next < minimum {
+			minimum = next
+		}
+	}
 	return minimum
 }
+
 func foldUTF16Units(units []uint16, upper bool) []uint16 {
 	result := make([]uint16, 0, len(units))
 	for i := 0; i < len(units); {
 		if units[i] >= 0xD800 && units[i] <= 0xDBFF && i+1 < len(units) && units[i+1] >= 0xDC00 && units[i+1] <= 0xDFFF {
-			r := utf16.DecodeRune(rune(units[i]), rune(units[i+1])); if upper { r = unicode.ToUpper(r) } else { r = canonicalFoldRune(r) }
-			result = append(result, utf16.Encode([]rune{r})...); i += 2; continue
+			r := utf16.DecodeRune(rune(units[i]), rune(units[i+1]))
+			if upper {
+				r = unicode.ToUpper(r)
+			} else {
+				r = canonicalFoldRune(r)
+			}
+			result = append(result, utf16.Encode([]rune{r})...)
+			i += 2
+			continue
 		}
 		unit := units[i]
-		if unit < 0xD800 || unit > 0xDFFF { r := rune(unit); if upper { r = unicode.ToUpper(r) } else { r = canonicalFoldRune(r) }; result = append(result, uint16(r)) } else { result = append(result, unit) }
+		if unit < 0xD800 || unit > 0xDFFF {
+			r := rune(unit)
+			if upper {
+				r = unicode.ToUpper(r)
+			} else {
+				r = canonicalFoldRune(r)
+			}
+			result = append(result, uint16(r))
+		} else {
+			result = append(result, unit)
+		}
 		i++
 	}
 	return result
 }
 
+func utf16UnitsMatch(left, right []uint16, fold bool) bool {
+	if fold {
+		left, right = foldUTF16Units(left, false), foldUTF16Units(right, false)
+	}
+	return compareUTF16Units(left, right) == 0
+}
 
 func builtinInStr(arguments []runtime.Variant, moduleMode semantic.CompareMode) (runtime.Variant, error) {
 	if err := requireBuiltinArity("InStr", arguments, 2, 4); err != nil { return runtime.Variant{}, err }
