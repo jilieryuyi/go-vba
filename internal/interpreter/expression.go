@@ -224,6 +224,8 @@ func mapBinaryOperator(operator token.Token) (runtime.BinaryOperator, error) {
 			return runtime.BinaryIs, nil
 		case "mod":
 			return runtime.BinaryModulo, nil
+		case "like":
+			return runtime.BinaryLike, nil
 		}
 	}
 	switch operator.Kind {
