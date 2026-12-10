@@ -994,3 +994,75 @@ func TestPublicHostTransactionAdapterReadArrayPreservesOrdinaryHostObjectIdentit
 		t.Fatalf("ordinary Host object's Close calls after snapshot mutation = %d, want 0", hostObject.closeCalls)
 	}
 }
+
+
+type bridgeNativeReferenceOwner struct {
+	retains int
+	releases int
+}
+
+type bridgeNativeReferenceLease struct {
+	owner *bridgeNativeReferenceOwner
+	closed bool
+}
+
+func (owner *bridgeNativeReferenceOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	owner.retains++
+	return &bridgeNativeReferenceLease{owner: owner}, nil
+}
+
+func (lease *bridgeNativeReferenceLease) Close() error {
+	if lease.closed { return nil }
+	lease.closed = true
+	lease.owner.releases++
+	return nil
+}
+
+func TestPublicHostTransactionAdapterReadArrayRetainsNativeObjectReferences(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &bridgeNativeReferenceOwner{}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil { t.Fatal(err) }
+	if err := source.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil {
+		t.Fatalf("populate Host source array: %v", err)
+	}
+	if owner.retains != 1 {
+		t.Fatalf("source array Retain calls = %d, want 1", owner.retains)
+	}
+	metadata := HostArrayArgumentMetadata{
+		ElementDefault: Nothing(),
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	underlying := &sharedBridgeArrayReadTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		source: Value{inner: source},
+		metadata: metadata,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	snapshot, _, err := adapter.ReadArray(context.Background(), location)
+	if err != nil { t.Fatalf("ReadArray: %v", err) }
+	if owner.retains != 2 {
+		t.Fatalf("Retain calls after ReadArray = %d, want independent snapshot lease (2 total)", owner.retains)
+	}
+	element, err := snapshot.ArrayAt([]int64{0})
+	if err != nil { t.Fatal(err) }
+	gotObject, err := element.Object()
+	if err != nil { t.Fatal(err) }
+	if gotObject != owner {
+		t.Fatal("ReadArray snapshot did not preserve native object identity")
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(snapshot); err != nil {
+		t.Fatalf("close ReadArray snapshot: %v", err)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("native releases after closing snapshot = %d, want 1", owner.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close Host source array: %v", err)
+	}
+	if owner.releases != 2 {
+		t.Fatalf("native releases after closing both arrays = %d, want 2", owner.releases)
+	}
+}
