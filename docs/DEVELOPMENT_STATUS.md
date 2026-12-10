@@ -20306,3 +20306,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Direct GitHub Actions Jobs API reports `runner_id: 0`, empty `runner_name`, and `steps: []` for both jobs. This is evidence that no runner was assigned and no workflow step executed; the failures are CI infrastructure/runner scheduling failures, not evidence of a Go compile or test failure.
 - The log endpoint still returns BlobNotFound because no job logs were produced. Keep code validation marked pending; do not attribute these failures to the newly added tests.
 - Next: investigate repository Actions runner availability/permissions or wait for a functioning runner; once a job actually starts and has steps, inspect logs and run the focused/full/race/vet checks. Then continue native object-reference ownership through public ReadArray/StageArray.
+
+
+## 2026-12-10 — Actions runner outage confirmed across subsequent pushes
+
+- Checked push-triggered workflow runs `48450994081`, `48451255031`, and `48451284553` after the ReadArray test and documentation commits. Each produced both Go 1.23 and Windows Automation jobs as immediate failures.
+- Job metadata again contains no step summaries/log URL; prior attempt 2 explicitly showed `runner_id: 0`, empty runner name, and zero steps. This is repeated runner allocation/Actions execution failure across separate commits, not a test assertion or compiler diagnostic.
+- CI remains unavailable for code validation. Do not add speculative ownership changes until a runner can execute the pipeline; keep the committed ReadArray regression and continue design review meanwhile.
