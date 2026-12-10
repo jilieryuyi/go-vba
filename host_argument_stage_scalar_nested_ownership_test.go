@@ -18,9 +18,11 @@ type scalarNestedUDTStageTransaction struct {
 	stageErr              error
 	panicCallback         bool
 	closeCalls            int
+	stageCalls            int
 }
 
 func (tx *scalarNestedUDTStageTransaction) Stage(_ context.Context, _ HostArgumentLocation, value Value) error {
+	tx.stageCalls++
 	tx.retainsDuringCallback = tx.owner.retains
 	var err error
 	tx.referenceObject, err = nestedUDTObject(value.inner)
@@ -109,5 +111,67 @@ func TestPublicHostTransactionAdapterStageScalarNestedUDTUsesCallbackScopedNativ
 					owner.retains, owner.releases)
 			}
 		})
+	}
+}
+
+
+func TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRollback(t *testing.T) {
+	owner := &partialCloneFailureOwner{}
+	source := makePartialCloneNestedOwnedUDT(owner)
+	baselineRetains, baselineReleases := owner.retainCalls, owner.releases
+	owner.failAt = baselineRetains + 2
+	owner.releaseFailures = 1
+
+	tx := &scalarNestedUDTStageTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		owner:                 &retryScalarStageNativeOwner{},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	location := runtime.HostArgumentTransactionLocation{
+		Identity: "sheet1!A1",
+		Handle:   &struct{}{},
+	}
+
+	stageErr := adapter.Stage(context.Background(), location, source)
+	if stageErr == nil || !strings.Contains(stageErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("Stage error = %v, want nested Retain failure", stageErr)
+	}
+	if tx.stageCalls != 0 {
+		t.Fatalf("Host Stage callback calls = %d, want 0 after snapshot clone failure", tx.stageCalls)
+	}
+	if len(adapter.pendingCloneCleanup) != 1 {
+		t.Fatalf("pending clone rollback handles = %d, want 1", len(adapter.pendingCloneCleanup))
+	}
+	if len(adapter.pendingStageCleanup) != 0 {
+		t.Fatalf("pending Stage snapshot values = %d, want 0", len(adapter.pendingStageCleanup))
+	}
+	if owner.releases-baselineReleases != 0 {
+		t.Fatalf("successful rollback releases after injected failure = %d, want 0",
+			owner.releases-baselineReleases)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls before rollback retry = %d, want 0", tx.closeCalls)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("adapter Close after partial clone rollback: %v", err)
+	}
+	if owner.releases-baselineReleases != 1 {
+		t.Fatalf("rollback Release delta after retry = %d, want 1",
+			owner.releases-baselineReleases)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after rollback retry = %d, want 1", tx.closeCalls)
+	}
+	if len(adapter.pendingCloneCleanup) != 0 {
+		t.Fatalf("pending clone rollback handles after retry = %d, want 0", len(adapter.pendingCloneCleanup))
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close caller-owned nested UDT: %v", err)
+	}
+	if owner.releases != owner.retainCalls {
+		t.Fatalf("final native Retain/Release counts = %d/%d, want balanced",
+			owner.retainCalls, owner.releases)
 	}
 }
