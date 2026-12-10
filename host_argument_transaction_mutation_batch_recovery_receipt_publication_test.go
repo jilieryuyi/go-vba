@@ -149,3 +149,108 @@ func TestFileRecoveryLeaseFencedReceiptJournalSurvivesReopen(t *testing.T) {
 		t.Fatalf("reopened receipt=%+v; want terminal Applied receipt %+v", got, applied)
 	}
 }
+
+
+func TestFileRecoveryLeaseFencedReceiptJournalReopenRetriesDirectorySyncWithoutDuplicateVersion(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	leaseStore, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root + "/leases")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-publication-reopen-sync-retry")
+	lease, err := leaseStore.Acquire(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	journal, err := OpenFileHostArgumentTransactionMutationReceiptStore(root + "/receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	guarded := hostArgumentTransactionEpochGuardedReceiptStore{
+		store: journal, highWater: leaseStore, leaseValidator: leaseStore,
+		token: token, epoch: epoch,
+	}
+	applying := HostArgumentTransactionMutationReceipt{
+		DomainIdentity: request.DomainIdentity,
+		OperationID: string(request.OperationID),
+		Fingerprint: request.Fingerprint,
+		Sequence: 1,
+		RecoveryFencingEpoch: epoch,
+		State: HostArgumentTransactionMutationReceiptApplying,
+	}
+	if err := guarded.Save(ctx, request, applying); err != nil {
+		t.Fatalf("publish Applying receipt: %v", err)
+	}
+
+	applied := applying
+	applied.State = HostArgumentTransactionMutationReceiptApplied
+	injected := errors.New("injected post-publication receipt directory sync failure")
+	syncCalls := 0
+	journal.syncDirectory = func(string) error {
+		syncCalls++
+		if syncCalls == 1 {
+			return injected
+		}
+		return nil
+	}
+	if err := guarded.Save(ctx, request, applied); !errors.Is(err, injected) {
+		t.Fatalf("first Applied publication error=%v; want injected sync failure", err)
+	}
+
+	// Resolve the ambiguous result through a new handle, not the writer's
+	// in-memory state. The published frame must already be visible and valid.
+	reopened, err := OpenFileHostArgumentTransactionMutationReceiptStore(root + "/receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := reopened.Load(ctx, request, 1)
+	if err != nil {
+		t.Fatalf("load after ambiguous publication through reopened handle: %v", err)
+	}
+	if !sameHostArgumentTransactionMutationReceipt(got, applied) {
+		t.Fatalf("reopened receipt=%+v; want Applied receipt %+v", got, applied)
+	}
+
+	// Retry through the reopened handle while retaining the same active
+	// fencing lease. Idempotent Save must sync the directory without appending.
+	reopened.syncDirectory = journal.syncDirectory
+	retried := hostArgumentTransactionEpochGuardedReceiptStore{
+		store: reopened, highWater: leaseStore, leaseValidator: leaseStore,
+		token: token, epoch: epoch,
+	}
+	if err := retried.Save(ctx, request, applied); err != nil {
+		t.Fatalf("retry fenced Applied receipt through reopened handle: %v", err)
+	}
+	if syncCalls != 2 {
+		t.Fatalf("directory sync calls=%d; want failed publication plus successful idempotent retry", syncCalls)
+	}
+
+	prefix, err := reopened.journalPrefix(request, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	versions, err := reopened.versions(prefix)
+	if err != nil {
+		t.Fatalf("inspect journal versions: %v", err)
+	}
+	if len(versions) != 2 || versions[0] != 1 || versions[1] != 2 {
+		t.Fatalf("journal versions=%v; want exactly [1 2] with no duplicate retry frame", versions)
+	}
+
+	finalStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(root + "/receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finalReceipt, err := finalStore.Load(ctx, request, 1)
+	if err != nil {
+		t.Fatalf("final reopen: %v", err)
+	}
+	if !sameHostArgumentTransactionMutationReceipt(finalReceipt, applied) {
+		t.Fatalf("final receipt=%+v; want Applied receipt %+v", finalReceipt, applied)
+	}
+}
