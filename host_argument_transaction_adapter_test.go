@@ -1563,3 +1563,53 @@ func TestPublicHostTransactionAdapterRejectsConcurrentClose(t *testing.T) {
 		t.Fatalf("Host Close calls after completion = %d, want 1", transaction.closeCalls)
 	}
 }
+
+
+func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &bridgeNativeReferenceOwner{}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostMetadata := HostArrayArgumentMetadata{
+		ElementDefault: Value{inner: runtime.ObjectValue(owner)},
+		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	underlying := &sharedBridgeArrayReadTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		source: Value{inner: source},
+		metadata: hostMetadata,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	snapshot, metadata, err := adapter.ReadArray(context.Background(), location)
+	if err != nil {
+		t.Fatalf("ReadArray: %v", err)
+	}
+	if owner.retains != 1 {
+		t.Fatalf("native Retain calls after ReadArray = %d, want independent metadata-default lease", owner.retains)
+	}
+	defaultObject, err := metadata.ElementDefault.Object()
+	if err != nil {
+		t.Fatalf("metadata default Object: %v", err)
+	}
+	if defaultObject != owner {
+		t.Fatal("ReadArray metadata default did not preserve native object identity")
+	}
+	if err := runtime.CloseOwnedObjectReferences(metadata.ElementDefault); err != nil {
+		t.Fatalf("close returned metadata default: %v", err)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("native releases after metadata default close = %d, want 1", owner.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(snapshot); err != nil {
+		t.Fatalf("close ReadArray snapshot: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close Host source array: %v", err)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("final native releases = %d, want 1 (metadata default only)", owner.releases)
+	}
+}
