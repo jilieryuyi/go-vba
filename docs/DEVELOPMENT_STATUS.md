@@ -20746,3 +20746,11 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Added a native Release panic regression proving panic recovery preserves queue ownership and supports a later successful retry.
 - Test commits: `1c5de20`, `000493c`.
 - CI still has no usable job logs from runner startup; tests are not yet confirmed by Actions.
+
+## 2026-12-10 — Cross-queue cleanup dependency
+
+- Added a regression joining the Clone Rollback and Dependent Stage queues through a real cleanup dependency token.
+- Verified early dependent release is blocked, Clone Rollback retry failure retains its queue entry and owner, and dependent cleanup becomes eligible only after prerequisite completion.
+- Verified exactly-once release, registry validity, and zero pending obligations.
+- Test commit: `7a269a5`.
+- GitHub Actions runner allocation/logging remains unavailable; this test is committed but not CI-confirmed.
