@@ -207,7 +207,9 @@ func OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root string)
 	absolute, err := filepath.Abs(root)
 	if err != nil { return nil, fmt.Errorf("govba: resolve recovery lease directory: %w", err) }
 	if err := os.MkdirAll(absolute, 0700); err != nil { return nil, fmt.Errorf("govba: create recovery lease directory: %w", err) }
-	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: absolute}, nil
+	resolved, err := filepath.EvalSymlinks(absolute)
+	if err != nil { return nil, fmt.Errorf("govba: canonicalize recovery lease directory: %w", err) }
+	return &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{root: resolved}, nil
 }
 
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) operationKey(request HostArgumentTransactionOperationRequest) string {
