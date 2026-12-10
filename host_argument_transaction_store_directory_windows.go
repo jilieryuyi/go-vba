@@ -355,17 +355,29 @@ const windowsTransactionStoreTempSuffix = ".tmp"
 // isWindowsTransactionStoreTempName accepts only names emitted by the
 // publication protocol; broad prefix matching could delete user records.
 func isWindowsTransactionStoreTempName(name string) bool {
-	if len(name) != len(windowsTransactionStoreTempPrefix)+32+len(windowsTransactionStoreTempSuffix) ||
-		!strings.HasPrefix(name, windowsTransactionStoreTempPrefix) ||
+	prefix := windowsTransactionStoreTempPrefix
+	if strings.HasPrefix(name, ".govba-stage-") {
+		prefix = ".govba-stage-"
+	}
+	if len(name) != len(prefix)+32+len(windowsTransactionStoreTempSuffix) ||
+		!strings.HasPrefix(name, prefix) ||
 		!strings.HasSuffix(name, windowsTransactionStoreTempSuffix) {
 		return false
 	}
-	for _, c := range name[len(windowsTransactionStoreTempPrefix):len(windowsTransactionStoreTempPrefix)+32] {
+	for _, c := range name[len(prefix):len(prefix)+32] {
 		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
 			return false
 		}
 	}
 	return true
+}
+
+// recoverHostArgumentTransactionStagingTemps runs only when a staging store is
+// opened, before it is handed to callers. It reclaims both transaction-publish
+// and durable staging-store temp files left by a prior process.
+func recoverHostArgumentTransactionStagingTemps(root string, expected os.FileInfo) error {
+	_, err := cleanupHostArgumentTransactionStoreOrphanTemps(root, expected)
+	return err
 }
 
 // cleanupHostArgumentTransactionStoreOrphanTemps removes only protocol-owned
