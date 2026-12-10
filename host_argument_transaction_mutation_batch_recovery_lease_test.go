@@ -1158,3 +1158,29 @@ func TestRecoveryEpochReaderRejectsTruncatedCounter(t *testing.T) {
 		t.Fatalf("reader returned %d bytes; want 7", len(data))
 	}
 }
+
+
+func TestFileMutationBatchRecoveryLeaseDurabilityCapabilities(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(t.TempDir(), "leases"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := store.DurabilityCapabilities()
+	if !got.AtomicNoReplacePublication {
+		t.Fatal("atomic no-replace publication capability must be reported")
+	}
+	if !got.FileContentSync {
+		t.Fatal("lease marker and epoch file-content sync capability must be reported")
+	}
+	if got.DirectoryEntrySync != store.DirectorySyncSupported() {
+		t.Fatalf("directory-entry sync capability=%v; DirectorySyncSupported=%v", got.DirectoryEntrySync, store.DirectorySyncSupported())
+	}
+	var nilStore *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore
+	if got := nilStore.DurabilityCapabilities(); got != (HostArgumentTransactionMutationBatchRecoveryLeaseDurability{}) {
+		t.Fatalf("nil store capabilities=%+v; want zero capabilities", got)
+	}
+	unopened := &FileHostArgumentTransactionMutationBatchRecoveryLeaseStore{}
+	if got := unopened.DurabilityCapabilities(); got != (HostArgumentTransactionMutationBatchRecoveryLeaseDurability{}) {
+		t.Fatalf("unopened store capabilities=%+v; want zero capabilities", got)
+	}
+}
