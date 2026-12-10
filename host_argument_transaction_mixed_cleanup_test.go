@@ -128,34 +128,32 @@ func TestPublicHostTransactionCloseRetriesBothCleanupQueuesInOnePass(t *testing.
 }
 
 func TestPublicHostTransactionCloseBarrierCatchesCrossQueueRegistration(t *testing.T) {
-	cloneOwner := &mixedCleanupLeaseOwner{releaseFailures: 1}
-	cloneSource := runtime.Array([]runtime.Variant{
-		runtime.ObjectValue(cloneOwner),
-		runtime.ObjectValue(cloneOwner),
-	})
-	cloneOwner.failRetainAt = cloneOwner.retains + 2
-	_, cloneErr := runtime.CloneOwnedObjectReferences(cloneSource)
-	if cloneErr == nil || !strings.Contains(cloneErr.Error(), "injected mixed-queue Retain failure") {
-		t.Fatalf("prepare deferred clone rollback = %v, want injected Retain failure", cloneErr)
-	}
-	if cloneOwner.releases != 0 {
-		t.Fatalf("clone rollback releases before registration = %d, want 0", cloneOwner.releases)
-	}
-
 	adapter := &publicHostArgumentTransactionAdapter{
 		transaction: &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}},
 	}
 	tx := adapter.transaction.(*retryScalarStageCleanupTransaction)
+
+	// This obligation is created only after Close has already drained the
+	// Clone queue: a Stage Release callback creates a partial clone whose
+	// rollback also fails, then transfers that new handle to the adapter.
+	deferredCloneOwner := &mixedCleanupLeaseOwner{releaseFailures: 1}
+	deferredCloneSource := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(deferredCloneOwner),
+		runtime.ObjectValue(deferredCloneOwner),
+	})
+	deferredCloneOwner.failRetainAt = deferredCloneOwner.retains + 2
+	var deferredCloneErr error
+
 	stageOwner := &mixedCleanupLeaseOwner{}
 	stageSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(stageOwner))
 	if err != nil {
 		t.Fatalf("prepare owned Stage snapshot: %v", err)
 	}
 	stageOwner.onRelease = func() {
-		// Clone cleanup has already been drained for this Close pass. This
-		// callback registers a new clone rollback obligation while the stage
-		// queue is being retried.
-		adapter.retainPendingCloneCleanup(cloneErr)
+		_, deferredCloneErr = runtime.CloneOwnedObjectReferences(deferredCloneSource)
+		if deferredCloneErr != nil {
+			adapter.retainPendingCloneCleanup(deferredCloneErr)
+		}
 	}
 	adapter.retainPendingStageCleanup(stageSnapshot)
 
@@ -163,14 +161,17 @@ func TestPublicHostTransactionCloseBarrierCatchesCrossQueueRegistration(t *testi
 	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup registered during Close") {
 		t.Fatalf("first Close = %v, want cross-queue registration barrier error", firstErr)
 	}
+	if deferredCloneErr == nil || !strings.Contains(deferredCloneErr.Error(), "injected mixed-queue Retain failure") {
+		t.Fatalf("deferred clone rollback error = %v, want injected partial clone failure", deferredCloneErr)
+	}
 	adapter.mu.Lock()
 	clonePending, stagePending := len(adapter.pendingCloneCleanup), len(adapter.pendingStageCleanup)
 	adapter.mu.Unlock()
 	if clonePending != 1 || stagePending != 0 {
 		t.Fatalf("queues after cross-queue registration = clone:%d stage:%d, want 1/0", clonePending, stagePending)
 	}
-	if stageOwner.releases != 1 || cloneOwner.releases != 0 {
-		t.Fatalf("first-pass releases = stage:%d clone:%d, want 1/0", stageOwner.releases, cloneOwner.releases)
+	if stageOwner.releases != 1 || deferredCloneOwner.releases != 0 {
+		t.Fatalf("first-pass releases = stage:%d deferred clone:%d, want 1/0", stageOwner.releases, deferredCloneOwner.releases)
 	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls after cross-queue registration = %d, want 0", tx.closeCalls)
@@ -179,17 +180,17 @@ func TestPublicHostTransactionCloseBarrierCatchesCrossQueueRegistration(t *testi
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("second Close after cross-queue registration: %v", err)
 	}
-	if cloneOwner.releases != 1 {
-		t.Fatalf("clone rollback releases after retry = %d, want 1", cloneOwner.releases)
+	if deferredCloneOwner.releases != 1 {
+		t.Fatalf("deferred clone rollback releases after retry = %d, want 1", deferredCloneOwner.releases)
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after cross-queue retry = %d, want 1", tx.closeCalls)
 	}
-	if err := runtime.CloseOwnedObjectReferences(cloneSource); err != nil {
-		t.Fatalf("close caller-owned clone source: %v", err)
+	if err := runtime.CloseOwnedObjectReferences(deferredCloneSource); err != nil {
+		t.Fatalf("close caller-owned deferred clone source: %v", err)
 	}
-	if cloneOwner.releases != 1 {
-		t.Fatalf("clone owner final releases = %d, want 1 (partial clone rollback only)", cloneOwner.releases)
+	if deferredCloneOwner.releases != 1 {
+		t.Fatalf("deferred clone owner final releases = %d, want 1 (rollback only)", deferredCloneOwner.releases)
 	}
 }
 
@@ -242,7 +243,7 @@ func TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue(t *t
 	if err := runtime.CloseOwnedObjectReferences(cloneSource); err != nil {
 		t.Fatalf("close caller-owned clone source: %v", err)
 	}
-	if cloneOwner.releases != 3 {
-		t.Fatalf("clone owner final releases = %d, want 3 (rollback and two source edges)", cloneOwner.releases)
+	if cloneOwner.releases != 1 {
+		t.Fatalf("clone owner final releases = %d, want 1 (partial clone rollback only)", cloneOwner.releases)
 	}
 }
