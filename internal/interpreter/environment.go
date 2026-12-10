@@ -1336,6 +1336,15 @@ func (e *Environment) Close() error {
 		e.closing = false
 		e.dispatchMu.Unlock()
 	}()
+	// The exclusive Environment dispatch lock should have drained every
+	// owner-aware Retain callback before teardown reaches cleanup queues. Keep
+	// the boundary explicit: never retry rollback cleanup while a late Retain
+	// can still publish another cleanup obligation.
+	select {
+	case <-ownerToken.AcquisitionsDone():
+	default:
+		return fmt.Errorf("%w: owner-aware Retain callbacks are still in progress", ErrEnvironmentCleanupPending)
+	}
 	var result error
 	seen := make(map[*variable]struct{}, len(e.values))
 	cells := make([]*variable, 0, len(e.values))
@@ -1459,6 +1468,11 @@ func (e *Environment) Close() error {
 	if pendingLValueCount > 0 || len(e.pendingCloneCleanup) > 0 {
 		result = errors.Join(result, ErrEnvironmentCleanupPending)
 	}
+	// Environment's ordered cleanup queues own the actual retry sequence.
+	// Prune the token's parallel diagnostic registry after those queues have
+	// attempted their handles, without retrying the same failed Host Release
+	// twice in one Close pass.
+	ownerToken.PruneCompletedPendingCleanups()
 	if _, active := ownerToken.Status(); active > 0 {
 		result = errors.Join(result, fmt.Errorf("%w: %d owner-aware object references remain", ErrEnvironmentCleanupPending, active))
 	}
