@@ -152,6 +152,8 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return err }
-	defer dir.Close()
-	return dir.Sync()
+	_ = dir.Close()
+	// Match the repository-wide !unix durability contract: Windows does not
+	// claim directory-entry flush support through Go's portable file API.
+	return syncWALSnapshotDirectory(root)
 }
