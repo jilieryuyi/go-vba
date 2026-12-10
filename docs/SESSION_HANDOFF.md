@@ -6528,3 +6528,16 @@ Date: 2026-12-11
 - Important limits: Windows publication remains path-based; directory-entry sync remains explicitly unsupported. Linux is stronger; other non-Linux/non-Windows platforms retain pathname fallback.
 - Latest CI run 48621599257 / #22053 reports steps:null for both jobs and no logs. Do not claim Windows compilation/tests passed.
 - Next: Windows relative temp creation and no-replace handle-relative publication/cleanup; preserve unsupported directory-sync capability until a verified native flush exists; obtain actionable CI logs.
+
+
+## Windows handle-relative publication — 2026-12-11
+
+- Windows transaction staging now uses NtCreateFile / FILE_CREATE with OBJECT_ATTRIBUTES.RootDirectory set to the verified store directory handle.
+- Final publication uses NtSetInformationFile / FileLinkInformation, ReplaceIfExists=false, and the same RootDirectory handle. STATUS_OBJECT_NAME_COLLISION maps to os.ErrExist.
+- Staging cleanup uses FileDispositionInformation on the opened staging file handle; production publication no longer uses path-based CreateTemp/os.Link/os.Remove.
+- Directory handle requests FILE_ADD_FILE; staging file requests DELETE.
+- Added TestWindowsTransactionStorePublicationIsRelativeAndNoReplace.
+- Windows directory-entry sync remains explicitly unsupported; only staging file contents are flushed.
+- Detail: docs/DEVLOG_2026-12-11_WINDOWS_HANDLE_RELATIVE_PUBLICATION.md.
+- Latest Actions run 48622506141 (#22061) reports steps:null/logs_url:null for both jobs; no compile/test pass is established.
+- Next: validate native NT calls on actionable Windows amd64 runner; add fault injection and crash/reopen tests; assess Windows directory-entry durability; run Linux full/race/vet and Windows tests.
