@@ -15,8 +15,13 @@ func TestInspectHostArgumentTransactionDurability(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	walRegistry, err := OpenWALHostArgumentTransactionOperationRegistry(filepath.Join(root, "registry.wal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer walRegistry.Close()
 
-	got := InspectHostArgumentTransactionDurability(receiptStore, leaseStore)
+	got := InspectHostArgumentTransactionDurability(receiptStore, leaseStore, walRegistry)
 	if !got.ReceiptJournalConfigured || !got.RecoveryLeaseConfigured {
 		t.Fatalf("configured flags: receipt=%v lease=%v", got.ReceiptJournalConfigured, got.RecoveryLeaseConfigured)
 	}
@@ -25,6 +30,12 @@ func TestInspectHostArgumentTransactionDurability(t *testing.T) {
 	}
 	if got.RecoveryLease != leaseStore.DurabilityCapabilities() {
 		t.Fatalf("lease snapshot=%+v; store reports %+v", got.RecoveryLease, leaseStore.DurabilityCapabilities())
+	}
+	if !got.WALRegistryConfigured {
+		t.Fatal("WAL registry should be reported configured")
+	}
+	if got.WALRegistry != walRegistry.wal.DurabilityCapabilities() {
+		t.Fatalf("WAL snapshot=%+v; WAL reports %+v", got.WALRegistry, walRegistry.wal.DurabilityCapabilities())
 	}
 
 	partial := InspectHostArgumentTransactionDurability(receiptStore, nil)
@@ -40,5 +51,17 @@ func TestInspectHostArgumentTransactionDurability(t *testing.T) {
 	empty := InspectHostArgumentTransactionDurability(unopenedReceipt, unopenedLease)
 	if empty.ReceiptJournalConfigured || empty.RecoveryLeaseConfigured {
 		t.Fatalf("unopened stores marked configured: %+v", empty)
+	}
+}
+
+
+func TestRegistryWALDurabilityCapabilities(t *testing.T) {
+	var nilWAL *HostArgumentTransactionRegistryWAL
+	if got := nilWAL.DurabilityCapabilities(); got != (HostArgumentTransactionRegistryWALDurability{}) {
+		t.Fatalf("nil WAL capabilities=%+v; want zero", got)
+	}
+	unopened := &HostArgumentTransactionRegistryWAL{}
+	if got := unopened.DurabilityCapabilities(); got != (HostArgumentTransactionRegistryWALDurability{}) {
+		t.Fatalf("unopened WAL capabilities=%+v; want zero", got)
 	}
 }
