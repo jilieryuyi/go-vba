@@ -731,3 +731,53 @@ func TestWithNestedMemberReceiverUsesLeafObject(t *testing.T) {
 		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+func TestWithCapturesObjectReferenceWhenParentMemberIsReplaced(t *testing.T) {
+	original := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(3)}}
+	replacement := &withTestObject{values: map[string]runtime.Variant{"value": runtime.Long(90)}}
+	parent := &withTestObject{values: map[string]runtime.Variant{"child": runtime.ObjectValue(original)}}
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for name, value := range map[string]runtime.Variant{
+		"parent": runtime.ObjectValue(parent),
+		"replacement": runtime.ObjectValue(replacement),
+	} {
+		if err := ctx.DeclareVariable(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := parseStatementsForContext(
+		"With parent.Child\n" +
+			"  Set parent.Child = replacement\n" +
+			"  .Value = .Value + 4\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err != nil {
+		t.Fatalf("execute With while replacing parent member: %v", err)
+	}
+	originalValue, err := original.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := originalValue.Int64(); valueErr != nil || got != 7 {
+		t.Fatalf("captured receiver Value = %v, %v; want 7", originalValue, valueErr)
+	}
+	replacementValue, err := replacement.ReadMember("Value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, valueErr := replacementValue.Int64(); valueErr != nil || got != 90 {
+		t.Fatalf("replacement Value = %v, %v; want unchanged 90", replacementValue, valueErr)
+	}
+	currentChild, err := parent.ReadMember("Child")
+	if err != nil {
+		t.Fatal(err)
+	}
+	currentObject, err := currentChild.Object()
+	if err != nil || currentObject != replacement {
+		t.Fatalf("parent.Child = %v, %v; want replacement object", currentObject, err)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
