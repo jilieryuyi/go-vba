@@ -431,7 +431,7 @@ func TestAbortStagingWriterMarkerRefusesReplacedRoot(t *testing.T) {
 }
 
 
-// Same-process lease reuse must reject a path that now names another directory.
+// A replacement directory can own a new lease generation without losing the displaced generation's retry handle.
 func TestStagingWriterLeaseGenerationsSurviveRootReplacement(t *testing.T) {
 	parent := t.TempDir()
 	root := filepath.Join(parent, "staging")
