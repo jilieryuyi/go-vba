@@ -5972,3 +5972,5 @@ Date: 2026-12-10
 - Validation is pending. Actions run `48562434114` failed with both jobs reporting no steps/logs; no run was returned for final commit `674a638bffea42ff382f0e874dac244a73224cfb` at inspection time. No test pass is claimed.
 - Important boundary: the test adapter is an in-memory contract model, not evidence that a production Office Host persists fencing atomically. Legacy adapters remain callable through the legacy API and must not be treated as lease-fenced.
 - Next: wire the production Host adapter to the strict lease-fenced interface; persist accepted epoch/token and mutation result atomically with the Host side effect; test crash after Host commit but before receipt publication; then run subprocess and Windows Automation tests.
+
+- Added `TestFencedMutationAppliesOnceForCurrentHostOwner` to cover successful epoch-current compare/apply and same-owner retry without a duplicate write.
