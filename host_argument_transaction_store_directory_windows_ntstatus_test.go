@@ -74,3 +74,37 @@ func containsNTStatus(message string, status uint32) bool {
 	}
 	return false
 }
+
+func TestWindowsTransactionStoreNativeCallChecksCompletionStatus(t *testing.T) {
+	tests := []struct {
+		name string
+		returnStatus uintptr
+		completionStatus uintptr
+		want error
+	}{
+		{name: "both success"},
+		{name: "informational return is success", returnStatus: 0x40000000},
+		{name: "completion access denied", completionStatus: transactionStoreStatusAccessDenied, want: os.ErrPermission},
+		{name: "return collision", returnStatus: transactionStoreStatusObjectNameCollision, want: os.ErrExist},
+		{name: "both statuses preserve both classifications", returnStatus: transactionStoreStatusObjectNameCollision, completionStatus: transactionStoreStatusAccessDenied, want: os.ErrExist},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			iosb := transactionStoreIOStatusBlock{Status: tt.completionStatus}
+			err := windowsTransactionStoreNativeCallError("native operation", "entry", tt.returnStatus, &iosb)
+			if tt.want == nil {
+				if err != nil {
+					t.Fatalf("error=%v, want nil", err)
+				}
+				return
+			}
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("error=%v, want errors.Is(_, %v)", err, tt.want)
+			}
+			if tt.completionStatus != 0 && tt.returnStatus != 0 &&
+				!errors.Is(err, os.ErrPermission) {
+				t.Fatalf("completion failure was lost: %v", err)
+			}
+		})
+	}
+}
