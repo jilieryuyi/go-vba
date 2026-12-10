@@ -178,12 +178,14 @@ type nestedUDTArrayStageTransaction struct {
 }
 
 func nestedUDTObject(value runtime.Variant) (any, error) {
-	outer, err := value.Field("Nested")
-	if err != nil { return nil, err }
-	inner, err := outer.Field("Inner")
-	if err != nil { return nil, err }
+	inner, err := value.Field("Nested")
+	if err != nil {
+		return nil, err
+	}
 	ref, err := inner.Field("Reference")
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return ref.Object()
 }
 
