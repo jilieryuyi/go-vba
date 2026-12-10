@@ -32,3 +32,16 @@ func removeHostArgumentTransactionStagingMarkerAtRoot(root, name string, expecte
 	}
 	return os.Remove(path)
 }
+
+ 
+// createHostArgumentTransactionStagingMarkerAtRoot is the portable fallback.
+// Linux uses openat so marker creation is anchored to an opened root handle.
+func createHostArgumentTransactionStagingMarkerAtRoot(root, name string, expectedRoot os.FileInfo, perm os.FileMode) (*os.File, error) {
+	if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
+		return nil, fmt.Errorf("govba: invalid staging marker name %q", name)
+	}
+	if err := verifyHostArgumentTransactionStagingRootIdentity(root, expectedRoot); err != nil {
+		return nil, err
+	}
+	return os.OpenFile(filepath.Join(root, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+}
