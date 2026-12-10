@@ -58,6 +58,43 @@ type hostArgumentTransactionMutationBatchRecoveryLeaseRecord struct {
 	CreatedAt string `json:"created_at"`
 }
 
+// decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord rejects
+// duplicate object keys as well as unknown fields and trailing JSON. The
+// encoding/json package otherwise accepts duplicate keys and applies the last
+// value, which makes an ownership marker ambiguous to other implementations.
+func decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data []byte) (hostArgumentTransactionMutationBatchRecoveryLeaseRecord, error) {
+	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	token, err := decoder.Token()
+	if err != nil { return record, err }
+	if delim, ok := token.(json.Delim); !ok || delim != '{' {
+		return record, fmt.Errorf("recovery lease marker must be a JSON object")
+	}
+	seen := make(map[string]struct{})
+	for decoder.More() {
+		keyToken, err := decoder.Token()
+		if err != nil { return record, err }
+		key, ok := keyToken.(string)
+		if !ok { return record, fmt.Errorf("recovery lease marker contains a non-string object key") }
+		if _, exists := seen[key]; exists {
+			return record, fmt.Errorf("recovery lease marker contains duplicate field %q", key)
+		}
+		seen[key] = struct{}{}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil { return record, err }
+	}
+	if _, err := decoder.Token(); err != nil { return record, err }
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil { return record, fmt.Errorf("recovery lease marker contains trailing JSON") }
+		return record, fmt.Errorf("recovery lease marker contains trailing data: %w", err)
+	}
+	strict := json.NewDecoder(bytes.NewReader(data))
+	strict.DisallowUnknownFields()
+	if err := strict.Decode(&record); err != nil { return record, err }
+	return record, nil
+}
+
 type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	root string
 }
@@ -162,18 +199,9 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	path := store.leasePath(request)
 	data, err := os.ReadFile(path)
 	if err != nil { return err }
-	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&record); err != nil {
+	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
+	if err != nil {
 		return fmt.Errorf("govba: invalid recovery lease marker; refusing stale cleanup: %w", err)
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF {
-		if err == nil {
-			return fmt.Errorf("govba: recovery lease marker contains trailing JSON; refusing stale cleanup")
-		}
-		return fmt.Errorf("govba: recovery lease marker has invalid trailing data; refusing stale cleanup: %w", err)
 	}
 	if (record.Version != 1 && record.Version != 2) || record.Domain != request.DomainIdentity ||
 		record.OperationID != string(request.OperationID) || record.Fingerprint != request.Fingerprint ||
@@ -216,12 +244,8 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	if err := ctx.Err(); err != nil { return err }
 	data, err := os.ReadFile(s.leasePath(request))
 	if err != nil { return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
-	var record hostArgumentTransactionMutationBatchRecoveryLeaseRecord
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&record); err != nil { return fmt.Errorf("%w: invalid active recovery lease record: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
-	var trailing any
-	if err := decoder.Decode(&trailing); err != io.EOF { return fmt.Errorf("%w: trailing active recovery lease data", ErrHostArgumentTransactionMutationReceiptStaleEpoch) }
+	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
+	if err != nil { return fmt.Errorf("%w: invalid active recovery lease record: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
 	if record.Version != 2 || record.Domain != request.DomainIdentity || record.OperationID != string(request.OperationID) ||
 		record.Fingerprint != request.Fingerprint || record.Token != token || record.Epoch != epoch {
 		return ErrHostArgumentTransactionMutationReceiptStaleEpoch
