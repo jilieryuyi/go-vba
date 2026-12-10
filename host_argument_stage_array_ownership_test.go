@@ -685,6 +685,18 @@ func TestPublicHostTransactionAdapterCloseWaitsForActiveStageArray(t *testing.T)
 	<-tx.entered
 	closeDone := make(chan error, 1)
 	go func() { closeDone <- adapter.Close() }()
+	deadline := time.Now().Add(time.Second)
+	for {
+		adapter.mu.Lock()
+		requested, active := adapter.closeRequested, adapter.activeOperations
+		adapter.mu.Unlock()
+		if requested {
+			if active != 1 { t.Fatalf("active operations after Close request = %d, want 1", active) }
+			break
+		}
+		if time.Now().After(deadline) { t.Fatal("Close did not publish its close request") }
+		time.Sleep(time.Millisecond)
+	}
 	select {
 	case err := <-closeDone:
 		t.Fatalf("Close returned while StageArray callback was active: %v", err)
