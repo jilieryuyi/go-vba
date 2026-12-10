@@ -1440,6 +1440,17 @@ func (e *Environment) Close() error {
 		if cleanup == nil {
 			continue
 		}
+		// The same rollback handle may be visible through the owner-token
+		// diagnostic registry and this ordered Environment queue. If another
+		// owner already completed it, discard the stale queue record rather
+		// than invoking Retry again. In-progress handles remain retryable:
+		// Status reports complete=false until their release actually drains.
+		if _, _, complete := cleanup.Status(); complete {
+			e.pendingCloneCleanupMu.Lock()
+			delete(e.pendingCloneCleanupSet, cleanup)
+			e.pendingCloneCleanupMu.Unlock()
+			continue
+		}
 		if err := retryPendingCloneCleanupSafely(cleanup); err != nil {
 			pendingCloneCleanup = append(pendingCloneCleanup, cleanup)
 			result = errors.Join(result, fmt.Errorf("retry failed clone transaction cleanup: %w", err))
