@@ -776,5 +776,8 @@ func TestForeignClassRetainRacingDeclaringContextCloseHasLinearizedOutcome(t *te
 				t.Fatalf("iteration %d: Close after rejected retain = %v, want success", iteration, closeErr)
 			}
 		}
+		if err := receiving.Close(); err != nil {
+			t.Fatalf("iteration %d: close receiving Context: %v", iteration, err)
+		}
 	}
 }
