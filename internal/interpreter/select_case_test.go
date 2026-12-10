@@ -125,3 +125,64 @@ func TestSelectCaseExecutesOnlyFirstMatchingClause(t *testing.T) {
 		t.Fatalf("hits = %v (%v), want 1 (only first matching Case body)", value, err)
 	}
 }
+
+
+func TestSelectCaseEvaluatesSelectorOnceAndStopsEvaluatingLaterClauses(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "SelectEvaluationOrder",
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{
+				{Name: "selectorCalls", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "caseCalls", Type: &ast.TypeReference{Name: "Long"}},
+				{Name: "hits", Type: &ast.TypeReference{Name: "Long"}},
+			}},
+			procedure("NextSelector", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"selectorCalls = selectorCalls + 1\nNextSelector = 2"),
+			procedure("NextCaseValue", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"caseCalls = caseCalls + 1\nNextCaseValue = 2"),
+			procedure("Run", ast.SubProcedure, nil, nil,
+				"Select Case NextSelector()\nCase 2\nhits = hits + 1\nCase Is = NextCaseValue()\nhits = hits + 10\nCase Else\nhits = hits + 100\nEnd Select"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	if err := ctx.ExecuteModule(module.Name, parseStatementsForContext("Run()")); err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]int64{
+		"selectorCalls": 1,
+		"caseCalls":     0,
+		"hits":          1,
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext("SelectEvaluationOrder." + name))
+		if err != nil {
+			t.Fatalf("evaluate %s: %v", name, err)
+		}
+		if got, err := value.Int64(); err != nil || got != want {
+			t.Errorf("%s = %v (%v), want %d", name, value, err, want)
+		}
+	}
+}
+
+func TestSelectCaseReversedRangeDoesNotMatch(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	module := &ast.Module{
+		Name: "SelectReversedRange",
+		Declarations: []ast.Declaration{
+			procedure("Run", ast.FunctionProcedure, nil, &ast.TypeReference{Name: "Long"},
+				"Select Case 5\nCase 10 To 1\nRun = 1\nCase Else\nRun = 2\nEnd Select"),
+		},
+	}
+	if err := ctx.RegisterModule(module); err != nil {
+		t.Fatal(err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("SelectReversedRange.Run()"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := value.Int64(); err != nil || got != 2 {
+		t.Fatalf("Run() = %v (%v), want 2 for reversed range", value, err)
+	}
+}
