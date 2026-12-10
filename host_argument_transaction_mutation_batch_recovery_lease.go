@@ -124,6 +124,7 @@ type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 
 type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 	path string
+	gatePath string
 	data []byte
 	token string
 	epoch uint64
@@ -193,7 +194,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err := file.Sync(); err != nil { cleanup(); return nil, fmt.Errorf("govba: sync recovery lease: %w", err) }
 	if err := file.Close(); err != nil { _ = os.Remove(path); _ = syncWALSnapshotDirectory(s.root); return nil, fmt.Errorf("govba: close recovery lease: %w", err) }
 	if err := syncWALSnapshotDirectory(s.root); err != nil { _ = os.Remove(path); _ = syncWALSnapshotDirectory(s.root); return nil, fmt.Errorf("govba: persist recovery lease directory entry: %w", err) }
-	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, data:data, token:hex.EncodeToString(token), epoch:epoch}
+	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, gatePath:s.gatePath(request), data:data, token:hex.EncodeToString(token), epoch:epoch}
 	if err := ctx.Err(); err != nil { return nil, errors.Join(err, lease.Release()) }
 	return lease, nil
 }
@@ -201,7 +202,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error {
 	if l == nil { return nil }
 	l.once.Do(func() {
-		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), l.path+".gate")
+		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), l.gatePath)
 		if err != nil { l.releaseErr = err; return }
 		defer gate.Close()
 		current, err := os.ReadFile(l.path)
