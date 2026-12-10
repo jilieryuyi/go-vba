@@ -178,3 +178,38 @@ func TestCompareValuesRejectsUnknownComparisonMode(t *testing.T) {
 		}
 	}
 }
+
+
+func TestLikePatterns(t *testing.T) {
+	tests := []struct {
+		name, value, pattern string
+		mode CompareMode
+		want bool
+	}{
+		{"star", "report-final.xlsx", "report*.xlsx", CompareBinary, true},
+		{"single character", "cat", "c?t", CompareBinary, true},
+		{"digit", "item7", "item#", CompareBinary, true},
+		{"range", "m", "[a-z]", CompareBinary, true},
+		{"negated class", "q", "[!a-p]", CompareBinary, true},
+		{"text case", "Alpha", "a*", CompareText, true},
+		{"binary case", "Alpha", "a*", CompareBinary, false},
+		{"unicode case", "Σ", "ς", CompareText, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Like(String(tc.value), String(tc.pattern), tc.mode)
+			if err != nil { t.Fatal(err) }
+			matched, err := got.Bool()
+			if err != nil || matched != tc.want { t.Fatalf("Like(%q, %q) = %v, %v; want %v", tc.value, tc.pattern, matched, err, tc.want) }
+		})
+	}
+}
+
+func TestLikeRejectsMalformedPatternsAndTypes(t *testing.T) {
+	if _, err := Like(String("x"), String("[abc"), CompareBinary); err == nil {
+		t.Fatal("unterminated character class must fail")
+	}
+	if _, err := Like(Long(1), String("*"), CompareBinary); err == nil {
+		t.Fatal("non-string operands must fail")
+	}
+}
