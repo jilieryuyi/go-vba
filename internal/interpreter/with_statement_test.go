@@ -1592,3 +1592,104 @@ func TestWithIndexedPropertyGetterFailureDoesNotLeakReceiverScope(t *testing.T) 
 			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+func TestWithNestedIndexedPropertyReceiverEvaluatesEachGetterOnce(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	indexCalls, outerGetterCalls, indexedGetterCalls := 0, 0, 0
+	for name, counter := range map[string]*int{
+		"NextNestedWithIndex": &indexCalls,
+		"RecordNestedWithOuterGetter": &outerGetterCalls,
+		"RecordNestedWithIndexedGetter": &indexedGetterCalls,
+	} {
+		counter := counter
+		if err := ctx.RegisterBuiltinFunction(name, func([]runtime.Variant) (runtime.Variant, error) {
+			*counter++
+			if name == "NextNestedWithIndex" {
+				return runtime.Long(1), nil
+			}
+			return runtime.Empty(), nil
+		}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+	leafModule := &ast.Module{
+		Name: "WithNestedIndexedLeaf", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PublicAccess, Variables: []*ast.VariableDeclarator{{Name: "Value", Type: longType}}},
+		},
+	}
+	indexedModule := &ast.Module{
+		Name: "WithNestedIndexedCollection", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mLeaf", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body: parseStatementsForContext("RecordNestedWithIndexedGetter()\nSet Item = mLeaf"),
+			},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}, {Name: "value", Type: objectType, Passing: ast.ByVal}},
+				Body: parseStatementsForContext("Set mLeaf = value"),
+			},
+		},
+	}
+	rootModule := &ast.Module{
+		Name: "WithNestedIndexedRoot", Kind: ast.ClassModule,
+		Declarations: []*ast.VariableDeclaration{{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mCollection", Type: objectType}}}},
+	}
+	rootModule.Declarations = append(rootModule.Declarations,
+		&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
+			ReturnType: objectType,
+			Body: parseStatementsForContext("RecordNestedWithOuterGetter()\nSet Child = mCollection"),
+		},
+		&ast.ProcedureDeclaration{
+			Access: ast.PublicAccess, Kind: ast.PropertySetProcedure, Name: "Child",
+			Parameters: []*ast.Parameter{{Name: "value", Type: objectType, Passing: ast.ByVal}},
+			Body: parseStatementsForContext("Set mCollection = value"),
+		},
+	)
+	if err := ctx.RegisterClassModules([]*ast.Module{leafModule, indexedModule, rootModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+	leaf, err := ctx.Evaluate(parseExpressionForContext("New WithNestedIndexedLeaf"))
+	if err != nil { t.Fatalf("create leaf: %v", err) }
+	collection, err := ctx.Evaluate(parseExpressionForContext("New WithNestedIndexedCollection"))
+	if err != nil { t.Fatalf("create collection: %v", err) }
+	root, err := ctx.Evaluate(parseExpressionForContext("New WithNestedIndexedRoot"))
+	if err != nil { t.Fatalf("create root: %v", err) }
+	for name, value := range map[string]runtime.Variant{"leaf": leaf, "collection": collection, "root": root} {
+		if err := ctx.DeclareVariable(name, value); err != nil { t.Fatalf("declare %s: %v", name, err) }
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"Set collection.Item(1) = leaf\nSet root.Child = collection",
+	)); err != nil {
+		t.Fatalf("initialize nested receiver: %v", err)
+	}
+	if err := ctx.Execute(parseStatementsForContext(
+		"With root.Child.Item(NextNestedWithIndex())\n" +
+			"  .Value = 73\n" +
+			"End With",
+	)); err != nil {
+		t.Fatalf("execute With over nested indexed Property Get: %v", err)
+	}
+	if indexCalls != 1 || outerGetterCalls != 1 || indexedGetterCalls != 1 {
+		t.Fatalf("nested receiver evaluations: index=%d outerGetter=%d indexedGetter=%d, want 1/1/1",
+			indexCalls, outerGetterCalls, indexedGetterCalls)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("leaf.Value"))
+	if err != nil { t.Fatalf("read leaf.Value: %v", err) }
+	if got, valueErr := value.Int64(); valueErr != nil || got != 73 {
+		t.Fatalf("leaf.Value = %v (%v), want 73", value, valueErr)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 || ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("nested With leaked state: with=%d cells=%d execute=%d call=%d stack=%#v",
+			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
