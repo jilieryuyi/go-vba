@@ -20592,3 +20592,5 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Unicode text comparison consistency: `CompareValues` in `CompareText` mode now uses the shared Unicode simple-fold canonicalizer already used by the portable Dictionary comparer. Added Greek sigma/final-sigma equivalence tests while preserving Binary-mode distinction. Locale/LCID-specific collation remains Host policy. See `docs/DEVLOG_2026-12-10_UNICODE_TEXT_COMPARISON.md`; commits `4c665bc`, `2defedd`, `d5413ae`, `4eb9669`. Tests have not been executed in this environment.
+
+- Runtime comparison mode validation: `CompareValues` now rejects unknown `CompareMode` enum values rather than silently falling back to Binary; regression tests cover out-of-range values. See `docs/DEVLOG_2026-12-10_UNICODE_TEXT_COMPARISON.md` and commits `a59030e`, `86e8161`, `4165f67`. Tests have not been executed in this environment.
