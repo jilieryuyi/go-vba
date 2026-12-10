@@ -1,3 +1,13 @@
+# Registry cross-process mutation fence
+
+Date: 2026-12-10
+
+- Added public API process-level regression `TestWALRegistryRejectsCompetingProcessBeforeItCanMutateLedger`; a competing process must be rejected at registry open with `ErrHostArgumentTransactionWALWriterOwned`, and the owning process verifies its Prepared ledger entry remains unchanged.
+- Code commit: `a973947cb335e8480248dc01de501cbf307fe8b5`.
+- Detailed record: `docs/DEVLOG_2026-12-10_REGISTRY_CROSS_PROCESS_FENCE.md`.
+- CI run was queued at commit time; test execution is not yet verified.
+- Next: validate and harden recovery across the WAL + staging-store boundary, especially the gap between durable Host publication receipts and registry state transitions. Preserve the distinction between GoVBA's durable coordination and the external Office Host's actual atomicity guarantees.
+
 # WAL Snapshot v2 overlap replay adversarial coverage
 
 Date: 2026-12-10
