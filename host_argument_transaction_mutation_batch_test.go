@@ -13,6 +13,7 @@ type batchMutationTestAdapter struct {
 	attempts map[uint64]int
 	failOnce map[uint64]bool
 	leaseEpochs []uint64
+	leaseTokens []string
 	acceptedEpochs map[string]uint64
 	acceptedTokens map[string]string
 }
@@ -64,6 +65,7 @@ func (a *batchMutationTestAdapter) ApplyMutationWithLease(ctx context.Context, r
 		a.acceptedTokens[key] = token
 	}
 	a.leaseEpochs = append(a.leaseEpochs, epoch)
+	a.leaseTokens = append(a.leaseTokens, token)
 	return a.ApplyMutation(ctx, request, mutation)
 }
 
