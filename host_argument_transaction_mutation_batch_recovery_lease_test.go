@@ -668,3 +668,72 @@ func TestPublishReceiptWithActiveRecoveryLeaseSerializesConcurrentPublishers(t *
 		t.Fatal("second receipt publisher never ran")
 	}
 }
+
+
+func TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "release-waits-for-receipt-publication")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+
+	callbackEntered := make(chan struct{})
+	allowCallbackReturn := make(chan struct{})
+	publishResult := make(chan error, 1)
+	go func() {
+		publishResult <- store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+			close(callbackEntered)
+			<-allowCallbackReturn
+			return nil
+		})
+	}()
+	select {
+	case <-callbackEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("receipt publisher did not enter")
+	}
+
+	releaseResult := make(chan error, 1)
+	go func() { releaseResult <- lease.Release() }()
+	select {
+	case err := <-releaseResult:
+		t.Fatalf("lease release completed while receipt callback was still running: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	close(allowCallbackReturn)
+	select {
+	case err := <-publishResult:
+		if err != nil {
+			t.Fatalf("receipt publication: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("receipt publication did not finish")
+	}
+	select {
+	case err := <-releaseResult:
+		if err != nil {
+			t.Fatalf("lease release: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("lease release did not finish after receipt publication")
+	}
+
+	published := false
+	err = store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+		published = true
+		return nil
+	})
+	if !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("publication after release error=%v; want stale epoch", err)
+	}
+	if published {
+		t.Fatal("receipt publisher ran after lease release")
+	}
+}
