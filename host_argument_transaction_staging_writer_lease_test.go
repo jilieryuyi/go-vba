@@ -544,3 +544,44 @@ func TestStagingWriterMarkerRemovalRejectsReplacedRootIdentity(t *testing.T) {
 		t.Fatalf("replacement marker was changed: %q, %v", got, readErr)
 	}
 }
+
+
+func TestVerifiedStaleStagingLeaseRecoversOrphanTempsOnly(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.WriteFile(marker, []byte("crash-left partial lease marker"), 0600); err != nil { t.Fatal(err) }
+	orphan := filepath.Join(root, ".govba-stage-crash-left.tmp")
+	if err := os.WriteFile(orphan, []byte("partial staging envelope"), 0600); err != nil { t.Fatal(err) }
+	unrelated := filepath.Join(root, "operator-notes.txt")
+	if err := os.WriteFile(unrelated, []byte("preserve me"), 0600); err != nil { t.Fatal(err) }
+
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "test harness verified writer process exited"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("orphan temp remains after stale lease recovery: %v", err)
+	}
+	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stale writer marker remains: %v", err)
+	}
+	got, err := os.ReadFile(unrelated)
+	if err != nil || string(got) != "preserve me" {
+		t.Fatalf("unrelated file changed: %q, %v", got, err)
+	}
+}
+
+func TestVerifiedStaleStagingLeaseDoesNotRemovePublishedPayload(t *testing.T) {
+	root := t.TempDir()
+	marker := filepath.Join(root, ".govba-staging.writer-lock")
+	if err := os.WriteFile(marker, []byte("crash-left partial lease marker"), 0600); err != nil { t.Fatal(err) }
+	published := filepath.Join(root, strings.Repeat("a", 64)+".stage")
+	payload := []byte("published and durable payload")
+	if err := os.WriteFile(published, payload, 0600); err != nil { t.Fatal(err) }
+	if err := RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, "test harness verified writer process exited"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(published)
+	if err != nil || string(got) != string(payload) {
+		t.Fatalf("published payload changed: %q, %v", got, err)
+	}
+}
