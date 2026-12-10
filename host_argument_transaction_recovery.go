@@ -98,10 +98,10 @@ type HostArgumentTransactionResolution struct {
 	RecoveryFencingEpoch         uint64
 	// Commit evidence fields are persisted in the same registry record as the
 	// Committed state. They are empty for legacy/coordinator-decided commits.
-	CommitEvidenceAuthority      string
-	CommitEvidenceReference      string
-	CommitEvidenceManifestDigest string
-	CommitEvidenceFencingEpoch   uint64
+	CommitEvidenceAuthority      string `json:",omitempty"`
+	CommitEvidenceReference      string `json:",omitempty"`
+	CommitEvidenceManifestDigest string `json:",omitempty"`
+	CommitEvidenceFencingEpoch   uint64 `json:",omitempty"`
 }
 
 // HostArgumentTransactionRecovery is an optional coordinator capability.
