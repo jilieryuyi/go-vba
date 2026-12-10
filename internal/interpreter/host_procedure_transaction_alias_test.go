@@ -724,15 +724,18 @@ func TestHostProcedureStageRetriesFailedRetiredValueCleanupAfterSuccessfulReplac
 		t.Fatalf("owner outstanding after partial teardown = %d, want only failed retired lease (1)", outstanding)
 	}
 
-	for name, object := range map[string]*hostStageReferenceOwner{
-		"original": originalObject,
-		"second replacement": secondReplacementObject,
+	for name, expected := range map[string]struct {
+		object *hostStageReferenceOwner
+		releases int
+	}{
+		"original": {object: originalObject, releases: 2},
+		"second replacement": {object: secondReplacementObject, releases: 1},
 	} {
-		object.mu.Lock()
-		active, releases := object.active, object.releases
-		object.mu.Unlock()
-		if active != 0 || releases != 2 && name == "original" || releases != 1 && name == "second replacement" {
-			t.Errorf("%s leases after partial teardown = (active=%d, releases=%d)", name, active, releases)
+		expected.object.mu.Lock()
+		active, releases := expected.object.active, expected.object.releases
+		expected.object.mu.Unlock()
+		if active != 0 || releases != expected.releases {
+			t.Errorf("%s leases after partial teardown = (active=%d, releases=%d), want (0, %d)", name, active, releases, expected.releases)
 		}
 	}
 	firstReplacementObject.mu.Lock()
