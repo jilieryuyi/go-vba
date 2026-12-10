@@ -1254,6 +1254,9 @@ type PendingObjectReferenceCleanup struct {
 	values   []Variant
 	inFlight int
 	retrying bool
+	// owners are notified when this handle completes outside an owner's
+	// retry loop (for example, through an Environment cleanup queue).
+	owners []*ObjectReferenceOwnerToken
 }
 
 // Status reports the number of acquired object-reference values that still
@@ -1336,8 +1339,21 @@ func (p *PendingObjectReferenceCleanup) Retry() (result error) {
 	p.values = append(remaining, p.values...)
 	p.inFlight = 0
 	p.retrying = false
+	var owners []*ObjectReferenceOwnerToken
+	if len(p.values) == 0 {
+		owners = append(owners, p.owners...)
+		p.owners = nil
+	}
 	p.mu.Unlock()
 	completed = true
+	// A cleanup handle may have been handed from its original clone owner to
+	// another lifecycle queue. Notify every token that registered it so no
+	// receiving owner remains permanently pending after an external retry.
+	for _, owner := range owners {
+		if owner != nil {
+			owner.PruneCompletedPendingCleanups()
+		}
+	}
 	return result
 }
 
