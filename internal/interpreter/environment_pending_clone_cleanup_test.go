@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"reflect"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -795,5 +796,57 @@ func TestEnvironmentCloneCleanupDetachedBatchPreservesReentrantSameAndNewHandles
 	case <-secondOwner.Done():
 	default:
 		t.Fatal("second owner token did not drain after its transferred cleanup handle completed")
+	}
+}
+
+
+func TestEnvironmentPendingCloneCleanupConcurrentRetentionDeduplicatesHandle(t *testing.T) {
+	env := NewEnvironment()
+	owner := runtime.NewObjectReferenceOwnerToken()
+	state, source := newPartialCloneCleanupSource()
+	_, cloneErr := runtime.CloneOwnedObjectReferencesFor(source, owner)
+	if !errors.Is(cloneErr, errPartialCloneForEnvironment) ||
+		!errors.Is(cloneErr, errPartialCloneRelease) {
+		t.Fatalf("clone error = %v, want clone and rollback Release errors", cloneErr)
+	}
+	owner.CloseAdmission()
+	if state.attempts != 1 {
+		t.Fatalf("initial Release attempts = %d, want 1", state.attempts)
+	}
+
+	const contenders = 64
+	start := make(chan struct{})
+	var workers sync.WaitGroup
+	workers.Add(contenders)
+	for i := 0; i < contenders; i++ {
+		go func() {
+			defer workers.Done()
+			<-start
+			env.retainPendingCloneCleanup(cloneErr)
+		}()
+	}
+	close(start)
+	workers.Wait()
+
+	env.pendingCloneCleanupMu.Lock()
+	queueCount := len(env.pendingCloneCleanup)
+	setCount := len(env.pendingCloneCleanupSet)
+	env.pendingCloneCleanupMu.Unlock()
+	if queueCount != 1 || setCount != 1 {
+		t.Fatalf("concurrent retention queue/set sizes = %d/%d, want 1/1", queueCount, setCount)
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("Environment Close retry: %v", err)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("Release attempts after Close = %d, want 2", state.attempts)
+	}
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("pending clone cleanup count after Close = %d, want 0", got)
+	}
+	select {
+	case <-owner.Done():
+	default:
+		t.Fatal("owner token did not drain after cleanup retry")
 	}
 }
