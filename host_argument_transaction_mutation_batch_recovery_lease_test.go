@@ -2,6 +2,7 @@ package govba
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"os"
 	"os/exec"
@@ -502,5 +503,35 @@ func TestMutationBatchRecoveryLeaseCancellationWhileWaitingForGateDoesNotLeakWai
 	}
 	if err := next.Release(); err != nil {
 		t.Fatalf("Release after canceled waiter: %v", err)
+	}
+}
+
+
+func TestFileMutationBatchRecoveryFencingEpochRejectsExhaustedCounter(t *testing.T) {
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "epoch-exhausted-counter")
+	path := hostArgumentTransactionMutationBatchRecoveryEpochPath(root, request)
+	maxEpoch := make([]byte, 8)
+	binary.BigEndian.PutUint64(maxEpoch, ^uint64(0))
+	if err := os.WriteFile(path, maxEpoch, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.Acquire(context.Background(), request); err == nil || !strings.Contains(err.Error(), "epoch exhausted") {
+		t.Fatalf("Acquire error=%v; want explicit fencing epoch exhaustion", err)
+	}
+	persisted, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read exhausted epoch after rejected acquisition: %v", err)
+	}
+	if string(persisted) != string(maxEpoch) {
+		t.Fatalf("exhausted fencing epoch was modified: got %x want %x", persisted, maxEpoch)
+	}
+	if _, err := os.Lstat(store.leasePath(request)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("epoch exhaustion published a lease marker: %v", err)
 	}
 }
