@@ -53,9 +53,9 @@ func TestWindowsTransactionStoreCleanupReportsCloseFailure(t *testing.T) {
 		return unlinkFailure
 	})
 	if !errors.Is(err, unlinkFailure) {
-		t.Fatalf("cleanup error=%v, want unlink failure preserved alongside close failure", err)
+		t.Fatalf("cleanup error=%v, want unlink failure preserved", err)
 	}
-	if err == nil {
-		t.Fatal("cleanup unexpectedly discarded errors")
+	if !errors.Is(err, os.ErrInvalid) {
+		t.Fatalf("cleanup error=%v, want closed-handle error preserved too", err)
 	}
 }
