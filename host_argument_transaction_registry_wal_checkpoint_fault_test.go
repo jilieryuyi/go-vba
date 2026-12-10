@@ -3,6 +3,7 @@ package govba
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -208,5 +209,78 @@ func TestHostArgumentTransactionRegistryWALProcessCrashAfterSnapshotPublishBefor
 	if len(entries) != 1 || entries[0].Sequence != 1 ||
 		entries[0].Record.Resolution.OperationID != "checkpoint-process-crash-overlap" {
 		t.Fatalf("recovered entries = %+v, want exactly one copy of sequence 1", entries)
+	}
+}
+
+
+func TestHostArgumentTransactionRegistryWALProcessCrashAfterTruncateBeforeSync(t *testing.T) {
+	if path := os.Getenv("GOVBA_WAL_CHECKPOINT_TRUNCATE_CRASH_PATH"); path != "" {
+		wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+		if err != nil {
+			os.Exit(2)
+		}
+		record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "checkpoint-process-crash-after-truncate")
+		if sequence, err := wal.Append(record); err != nil || sequence != 1 {
+			os.Exit(3)
+		}
+		wal.truncateFile = func(size int64) error {
+			if err := wal.file.Truncate(size); err != nil {
+				os.Exit(4)
+			}
+			// Truncate has changed the file length, but Checkpoint has not
+			// reached its subsequent file Sync.
+			os.Exit(75)
+			return nil
+		}
+		_, _ = wal.Checkpoint()
+		os.Exit(5)
+	}
+
+	path := filepath.Join(t.TempDir(), "checkpoint-truncate-crash.wal")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHostArgumentTransactionRegistryWALProcessCrashAfterTruncateBeforeSync$")
+	cmd.Env = append(os.Environ(), "GOVBA_WAL_CHECKPOINT_TRUNCATE_CRASH_PATH="+path)
+	runErr := cmd.Run()
+	exitErr, ok := runErr.(*exec.ExitError)
+	if !ok || exitErr.ExitCode() != 75 {
+		t.Fatalf("checkpoint truncate crash helper error = %v, want exit 75", runErr)
+	}
+
+	if _, err := OpenHostArgumentTransactionRegistryWAL(path); !errors.Is(err, ErrHostArgumentTransactionWALWriterOwned) {
+		t.Fatalf("open with crashed checkpoint writer lease = %v, want writer-owned", err)
+	}
+	if err := RemoveVerifiedStaleHostArgumentTransactionWALWriterLease(
+		path,
+		"test harness observed child exit after WAL truncate and before file sync",
+	); err != nil {
+		t.Fatalf("remove verified stale writer lease: %v", err)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after truncate-before-sync process crash: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Sequence != 1 ||
+		entries[0].Record.Resolution.OperationID != "checkpoint-process-crash-after-truncate" {
+		t.Fatalf("recovered entries = %+v, want exactly one snapshot-backed sequence-1 entry", entries)
+	}
+	if sequence, err := reopened.Checkpoint(); err != nil || sequence != 1 {
+		t.Fatalf("idempotent Checkpoint after crash recovery = (%d, %v), want (1, nil)", sequence, err)
+	}
+	if err := reopened.Close(); err != nil {
+		t.Fatalf("close after idempotent checkpoint: %v", err)
+	}
+	reopenedAgain, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("second reopen after idempotent checkpoint: %v", err)
+	}
+	defer reopenedAgain.Close()
+	finalEntries, err := reopenedAgain.Entries()
+	if err != nil || len(finalEntries) != 1 || finalEntries[0].Record.Resolution.OperationID != "checkpoint-process-crash-after-truncate" {
+		t.Fatalf("entries after repeated checkpoint = (%+v, %v), want stable single record", finalEntries, err)
 	}
 }
