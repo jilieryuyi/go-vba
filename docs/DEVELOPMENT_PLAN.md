@@ -8223,3 +8223,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Assert the replacement instance remains unchanged, the holder now exposes the replacement, and With/call/execution stacks are balanced.
 - [ ] Execute this focused test and the interpreter suite; no execution result is claimed in this change.
 - [ ] Confirm object-retention/lease cleanup semantics for the captured receiver under Property Get/Set replacement and error unwinding.
+
+
+## 2026-12-11 — Indexed Property Get/Set as With receiver
+
+- [x] Add an integration test for `With holder.Item(1)` where the receiver is returned by an indexed Property Get.
+- [x] Replace the indexed property value via Property Set inside the With body and assert leading-dot access remains attached to the captured instance.
+- [x] Assert original/replacement/current-property values and execution-scope cleanup.
+- [ ] Execute the two new class-module integration tests in a working Go 1.23 environment; current GitHub Actions run fails but exposes no step/log detail.
+- [ ] Verify object retention and release behavior for indexed Property Get receivers during normal exit and error unwinding.
