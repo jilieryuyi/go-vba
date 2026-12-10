@@ -1,3 +1,14 @@
+# Commit evidence backing path replacement after open
+
+Date: 2026-12-11
+
+- Added TestFileCommitEvidenceStoreRejectsBackingPathReplacedByFile.
+- The test opens the immutable Commit Evidence store, removes its backing directory, replaces that path with a regular file, and checks that both Load and Save return explicit filesystem failures rather than a not-found result.
+- It also verifies that the replacement file is not recreated or overwritten.
+- Test commit: 3355cf52308398d667098074e17b22010ddeb279.
+- Validation is pending; no compile or test pass is claimed.
+- Next: apply the same test to the Recovery Lease store and locate the Manifest store's exact source/test paths before changing it.
+
 # Receipt backing path replacement after open
 
 Date: 2026-12-11
