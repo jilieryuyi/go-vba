@@ -5591,3 +5591,12 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Test commit: `dd93510`. Detailed record: `docs/DEVLOG_2026-12-10_WAL_REPEATED_COMPACT_FENCING.md`.
 - This adds the missing integration case where a fencing high-water change happens between two Snapshot v2 compactions. It does not prove cross-process fencing or Host side-effect atomicity.
 - Next: exercise the same repeated-compaction scenario with partial truncation during the second compact and validate recovery from both old-tail overlap and a partially truncated tail.
+
+
+## 2026-12-10 — repeated Compact partial-truncation recovery
+
+- Added `TestWALRegistryRepeatedCompactPartialTruncateRecoversSnapshotAndOverlappingTail`: after a first compact baseline at sequence 3, epoch 9 and a second operation form a two-event tail. A second compact publishes baseline sequence 5; the test then restores only the first complete old-tail frame to model interrupted truncation. Reopen must accept the overlap, trust the new snapshot (including the second operation), preserve epoch 9, reject epoch 7, and allow epoch 9 to commit.
+- Test commits: `5e31b80` (test body), `ae1abd2` (missing os import).
+- Detailed record: `docs/DEVLOG_2026-12-10_WAL_REPEATED_COMPACT_PARTIAL_RECOVERY.md`.
+- This is a deterministic on-disk image simulation, not a subprocess power-loss test or Host side-effect atomicity proof.
+- Next: verify the WAL snapshot recovery branch explicitly distinguishes valid prior-baseline overlap from corrupt divergent overlap; add adversarial mutation cases for a matching sequence with changed record and a truncated/corrupt overlap frame.
