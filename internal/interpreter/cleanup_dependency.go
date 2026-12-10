@@ -399,6 +399,46 @@ func (r *CleanupDependencyRegistry) validateLocked() error {
 			if _, ok := r.mustCompleteBefore[dependent][prerequisite]; !ok { return fmt.Errorf("%w: forward dependency %d -> %d is missing", ErrCleanupDependencyInvariant, dependent, prerequisite) }
 		}
 	}
+	// AddCleanupDependency prevents cycles on the normal mutation path, but
+	// Validate must also detect a corrupted graph whose forward and reverse
+	// indexes agree with each other. Kahn's algorithm keeps this diagnostic
+	// iterative so deep graphs cannot exhaust the Go call stack.
+	indegree := make(map[uint64]int, len(r.pending))
+	for id := range r.pending {
+		indegree[id] = 0
+	}
+	for dependent, prerequisites := range r.mustCompleteBefore {
+		for prerequisite := range prerequisites {
+			if r.pending[dependent] != nil && r.pending[prerequisite] != nil {
+				indegree[prerequisite]++
+			}
+		}
+	}
+	ready := make([]uint64, 0, len(indegree))
+	for id, degree := range indegree {
+		if degree == 0 {
+			ready = append(ready, id)
+		}
+	}
+	visited := 0
+	for len(ready) > 0 {
+		last := len(ready) - 1
+		id := ready[last]
+		ready = ready[:last]
+		visited++
+		for prerequisite := range r.mustCompleteBefore[id] {
+			if _, exists := indegree[prerequisite]; !exists {
+				continue
+			}
+			indegree[prerequisite]--
+			if indegree[prerequisite] == 0 {
+				ready = append(ready, prerequisite)
+			}
+		}
+	}
+	if visited != len(indegree) {
+		return fmt.Errorf("%w: dependency graph contains a cycle (%d of %d tokens are acyclic)", ErrCleanupDependencyInvariant, visited, len(indegree))
+	}
 	if r.exhausted != (r.nextID == ^uint64(0)) {
 		return fmt.Errorf("%w: exhaustion flag %v disagrees with next ID %d",
 			ErrCleanupDependencyInvariant, r.exhausted, r.nextID)
