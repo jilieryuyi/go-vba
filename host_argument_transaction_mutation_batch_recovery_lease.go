@@ -494,7 +494,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	}
 	if err := request.Validate(); err != nil { return err }
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(store.root, store.rootIdentity); err != nil { return err }
-	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(context.Background(), store.gatePath(request))
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(context.Background(), store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
 	if err != nil { return err }
 	defer gate.Close()
 	path := store.leasePath(request)
@@ -553,7 +553,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	if err := request.Validate(); err != nil { return err }
 	if err := ctx.Err(); err != nil { return err }
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, s.rootIdentity); err != nil { return err }
-	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, s.root, s.rootIdentity, filepath.Base(s.gatePath(request)))
 	if err != nil { return err }
 	defer gate.Close()
 	data, err := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(s.leasePath(request)))
