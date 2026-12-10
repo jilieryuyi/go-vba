@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -43,7 +44,7 @@ func (tx *nativeLeaseObservingArrayStageTransaction) StageArray(_ context.Contex
 }
 
 func (tx *nativeLeaseObservingArrayStageTransaction) Close() error {
-	tx.closeCalls++
+	tx.closeCalls.Add(1)
 	return nil
 }
 
@@ -113,13 +114,13 @@ func TestPublicHostTransactionAdapterStageArrayRetriesBothSnapshotsBeforeHostClo
 	if owner.retains != 4 || owner.releases != 0 {
 		t.Fatalf("native retain/release after callback = %d/%d, want 4/0 after two injected failures", owner.retains, owner.releases)
 	}
-	if tx.closeCalls != 0 {
+	if tx.closeCalls.Load() != 0 {
 		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", tx.closeCalls)
 	}
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("Close after pending StageArray cleanup: %v", err)
 	}
-	if owner.releases != 2 || tx.closeCalls != 1 {
+	if owner.releases != 2 || tx.closeCalls.Load() != 1 {
 		t.Fatalf("after cleanup retry releases/Host Close = %d/%d, want 2/1", owner.releases, tx.closeCalls)
 	}
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
@@ -150,7 +151,7 @@ func TestPublicHostTransactionAdapterStageArrayReleasesSnapshotsAfterCallbackPan
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("Close after callback panic: %v", err)
 	}
-	if tx.closeCalls != 1 {
+	if tx.closeCalls.Load() != 1 {
 		t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
 	}
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
@@ -848,14 +849,14 @@ type blockingTerminalHostTransaction struct {
 	entered chan struct{}
 	release chan struct{}
 	operation string
-	commitCalls int
-	rollbackCalls int
-	closeCalls int
+	commitCalls atomic.Int32
+	rollbackCalls atomic.Int32
+	closeCalls atomic.Int32
 	once sync.Once
 }
 
 func (tx *blockingTerminalHostTransaction) Commit(context.Context) error {
-	tx.commitCalls++
+	tx.commitCalls.Add(1)
 	if tx.operation == "Commit" {
 		tx.once.Do(func() { close(tx.entered) })
 		<-tx.release
@@ -864,7 +865,7 @@ func (tx *blockingTerminalHostTransaction) Commit(context.Context) error {
 }
 
 func (tx *blockingTerminalHostTransaction) Rollback(context.Context) error {
-	tx.rollbackCalls++
+	tx.rollbackCalls.Add(1)
 	if tx.operation == "Rollback" {
 		tx.once.Do(func() { close(tx.entered) })
 		<-tx.release
@@ -933,10 +934,10 @@ func TestPublicHostTransactionAdapterCloseWaitsForCommitAndRollback(t *testing.T
 			if tx.closeCalls != 1 {
 				t.Fatalf("Host Close calls after %s exits = %d, want 1", operation, tx.closeCalls)
 			}
-			if operation == "Commit" && tx.commitCalls != 1 {
+			if operation == "Commit" && tx.commitCalls.Load() != 1 {
 				t.Fatalf("Commit calls = %d, want 1", tx.commitCalls)
 			}
-			if operation == "Rollback" && tx.rollbackCalls != 1 {
+			if operation == "Rollback" && tx.rollbackCalls.Load() != 1 {
 				t.Fatalf("Rollback calls = %d, want 1", tx.rollbackCalls)
 			}
 			if err := adapter.Close(); err != nil {
