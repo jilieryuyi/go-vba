@@ -1,3 +1,14 @@
+# WAL Snapshot v2 overlap replay adversarial coverage
+
+Date: 2026-12-10
+
+- Added replay-level tests rejecting a changed record at a matching sequence and a complete overlap frame with a corrupt checksum.
+- Test file: `host_argument_transaction_registry_wal_snapshot_v2_overlap_test.go`.
+- Commit: `2c09cf86e64a613877aa9e8abde81d0483c61c4a`.
+- Detailed record: `docs/DEVLOG_2026-12-10_WAL_OVERLAP_REPLAY_ADVERSARIAL.md`.
+- Tests are committed but not locally executed; CI must be checked before claiming success.
+- Next: add crash-image coverage where a prior-baseline overlap ends in a partial frame, and verify recovery neither accepts divergent complete frames nor truncates evidence before validation.
+
 # Public Session multidimensional ReDim Preserve
 
 Date: 2026-12-10
