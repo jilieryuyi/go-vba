@@ -902,12 +902,6 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 		t.mu.Unlock()
 		return fmt.Errorf("%w: Host cleanup queue/registry ledger is inconsistent: %w", ErrInvalidHostArgumentTransaction, err)
 	}
-	if registry := t.cleanupDependencies; registry != nil && registry.Pending() != 0 {
-		t.mu.Lock()
-		t.closeInProgress = false
-		t.mu.Unlock()
-		return fmt.Errorf("%w: Host cleanup dependency registry still has %d pending obligation(s)", ErrInvalidHostArgumentTransaction, registry.Pending())
-	}
 
 	closeErr := callPublicHostTransactionCallback("Close", func() error {
 		return t.transaction.Close()
