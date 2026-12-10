@@ -15,11 +15,24 @@ func (h mutationReceiptTestEpochHighWater) CurrentFencingEpoch(context.Context, 
 type mutationReceiptTestLeaseValidator struct {
 	err error
 	calls int
+	highWater uint64
 }
 
 func (v *mutationReceiptTestLeaseValidator) ValidateActiveRecoveryLease(context.Context, HostArgumentTransactionOperationRequest, string, uint64) error {
 	v.calls++
 	return v.err
+}
+
+func (v *mutationReceiptTestLeaseValidator) PublishReceiptWithActiveRecoveryLease(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	token string,
+	epoch uint64,
+	publish func() error,
+) error {
+	if err := v.ValidateActiveRecoveryLease(ctx, request, token, epoch); err != nil { return err }
+	if v.highWater != epoch { return ErrHostArgumentTransactionMutationReceiptStaleEpoch }
+	return publish()
 }
 
 type mutationReceiptTestStore struct {
@@ -73,7 +86,7 @@ func TestEpochGuardedReceiptStoreRejectsInactiveLeaseBeforeSave(t *testing.T) {
 
 	inactive := errors.New("lease token is no longer active")
 	underlying := &mutationReceiptTestStore{}
-	validator := &mutationReceiptTestLeaseValidator{err: inactive}
+	validator := &mutationReceiptTestLeaseValidator{err: inactive, highWater: 7}
 	guarded := hostArgumentTransactionEpochGuardedReceiptStore{
 		store: underlying,
 		highWater: mutationReceiptTestEpochHighWater(7),
@@ -100,7 +113,7 @@ func TestEpochGuardedReceiptStorePublishesOnlyAtActiveHighWaterEpoch(t *testing.
 	receipt.RecoveryFencingEpoch = 9
 
 	underlying := &mutationReceiptTestStore{}
-	validator := &mutationReceiptTestLeaseValidator{}
+	validator := &mutationReceiptTestLeaseValidator{highWater: 9}
 	guarded := hostArgumentTransactionEpochGuardedReceiptStore{
 		store: underlying,
 		highWater: mutationReceiptTestEpochHighWater(9),
