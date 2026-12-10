@@ -700,7 +700,12 @@ func TestRecoveryLeaseReleaseWaitsForInFlightReceiptPublication(t *testing.T) {
 	}
 
 	releaseResult := make(chan error, 1)
-	go func() { releaseResult <- lease.Release() }()
+	releaseStarted := make(chan struct{})
+	go func() {
+		close(releaseStarted)
+		releaseResult <- lease.Release()
+	}()
+	<-releaseStarted
 	select {
 	case err := <-releaseResult:
 		t.Fatalf("lease release completed while receipt callback was still running: %v", err)
