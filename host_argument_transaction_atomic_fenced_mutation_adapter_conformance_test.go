@@ -639,3 +639,66 @@ func TestAtomicFencedHostLedgerRejectsIdempotencyKeyReuseAcrossMutationSemantics
 		})
 	}
 }
+
+
+// cancelAfterHostCommitAdapter models a transport/cancellation race where
+// the Host durably commits, but the caller loses the success response.
+type cancelAfterHostCommitAdapter struct {
+	*atomicFencedHostLedgerFixture
+	cancel context.CancelFunc
+}
+
+func (a *cancelAfterHostCommitAdapter) ApplyMutationWithIdempotencyKeyAndFencingEpoch(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+	key string,
+	epoch uint64,
+) error {
+	if err := a.atomicFencedHostLedgerFixture.ApplyMutationWithIdempotencyKeyAndFencingEpoch(ctx, request, mutation, key, epoch); err != nil {
+		return err
+	}
+	a.cancel()
+	return nil
+}
+
+func TestAtomicFencedHostLedgerReplaysAfterCommitResponseCancellation(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-commit-response-cancel")
+	mutation := atomicLedgerMutation(t, 1, "sheet10!A1", "before", "after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, mutation, *mutation.ExpectedBefore)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	adapter := &cancelAfterHostCommitAdapter{
+		atomicFencedHostLedgerFixture: ledger,
+		cancel: cancel,
+	}
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(adapter)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = bridge.ApplyMutationWithFencingEpoch(ctx, request, mutation, 12)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("first call error=%v, want context cancellation after Host commit", err)
+	}
+
+	// The caller cannot know whether the Host committed. A fresh context and
+	// the exact same idempotency key must recover the committed outcome.
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 12); err != nil {
+		t.Fatalf("same-key replay after ambiguous response: %v", err)
+	}
+	observed, err := bridge.ObserveMutation(context.Background(), request, mutation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if observed != *mutation.ExpectedAfter {
+		t.Fatalf("replayed Host state=%+v, want ExpectedAfter", observed)
+	}
+	ledger.mu.Lock()
+	effects, receipts, epoch := ledger.effects, len(ledger.receipts), ledger.epochs[atomicLedgerOperationScope(request)]
+	ledger.mu.Unlock()
+	if effects != 1 || receipts != 1 || epoch != 12 {
+		t.Fatalf("after ambiguous commit replay: effects=%d receipts=%d epoch=%d; want 1, 1, 12", effects, receipts, epoch)
+	}
+}
