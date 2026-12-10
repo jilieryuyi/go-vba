@@ -79,6 +79,13 @@ func validateHostArgumentTransactionWALTransition(previous, next HostArgumentTra
 	if previous.AbortEvidenceAuthority != "" || previous.AbortEvidenceReference != "" {
 		return fmt.Errorf("abort evidence cannot be followed by another event")
 	}
+	if previous.CommitEvidenceAuthority != "" || previous.CommitEvidenceReference != "" || previous.CommitEvidenceManifestDigest != "" {
+		return fmt.Errorf("commit evidence cannot be followed by another event")
+	}
+	if next.State != HostArgumentTransactionResolutionCommitted &&
+		(next.CommitEvidenceAuthority != "" || next.CommitEvidenceReference != "" || next.CommitEvidenceManifestDigest != "" || next.CommitEvidenceFencingEpoch != 0) {
+		return fmt.Errorf("commit evidence is only valid on a Committed record")
+	}
 	switch next.State {
 	case HostArgumentTransactionResolutionPrepared:
 		return fmt.Errorf("Prepared cannot follow an existing event")
