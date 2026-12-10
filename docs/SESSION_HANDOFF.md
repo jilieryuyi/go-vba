@@ -6223,3 +6223,11 @@ Date: 2026-12-11
 - Added WAL close/reopen and guard tests.
 - Detailed log: `docs/DEVLOG_2026-12-11_VERIFIED_UNKNOWN_TO_COMMITTED.md`.
 - Validation remains pending. The previous Actions run failed on both jobs almost immediately, with no readable job logs or uploaded diagnostics; cause not established. Do not claim tests passed until a new run completes.
+
+# Verified commit recovery follow-up
+
+- Added round-trip and epoch-binding tests for commit evidence fields in Registry records.
+- Added `omitempty` to the new evidence fields so legacy records without evidence retain their prior serialized shape.
+- Added a context cancellation check immediately before the WAL append.
+- Follow-up log: `docs/DEVLOG_2026-12-11_VERIFIED_UNKNOWN_TO_COMMITTED_FOLLOWUP.md`.
+- Latest CI run `48597257348` failed on both jobs within about three seconds; no job steps, logs, or artifacts are exposed by the available GitHub results. Root cause is not established; no test pass is claimed.
