@@ -7,7 +7,10 @@ import (
 
 // ErrObjectReferenceOwnerClosed is returned when a clone tries to acquire an
 // owner-aware object reference after its receiving owner has closed admission.
-var ErrObjectReferenceOwnerClosed = errors.New("VBA object-reference owner is closed")
+var (
+	ErrObjectReferenceOwnerClosed = errors.New("VBA object-reference owner is closed")
+	ErrObjectReferenceAcquisitionsInProgress = errors.New("VBA object-reference acquisitions are still in progress")
+)
 
 // ObjectReferenceOwnerToken identifies one Environment or cleanup owner that
 // receives owned object references. Tokens are intentionally opaque and must
@@ -201,6 +204,10 @@ func (owner *ObjectReferenceOwnerToken) RetryPendingCleanups() error {
 		return nil
 	}
 	owner.mu.Lock()
+	if !owner.closed || owner.acquiring != 0 {
+		owner.mu.Unlock()
+		return ErrObjectReferenceAcquisitionsInProgress
+	}
 	pending := append([]*PendingObjectReferenceCleanup(nil), owner.pending...)
 	owner.mu.Unlock()
 
