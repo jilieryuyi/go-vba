@@ -768,6 +768,18 @@ func TestForeignOwnerContextCloseReleasesOnlyItsOwnClassReferences(t *testing.T)
 		t.Fatalf("initial foreign owner counts = %d/%d, want 2/2", owners, references)
 	}
 
+	// Attempt the declaring Context teardown first. It must remain retryable
+	// without invoking Class_Terminate or disposing an instance still owned
+	// by either receiving Context.
+	err = declaring.Close()
+	var blocker *ForeignClassOwnerReferencesError
+	if !errors.As(err, &blocker) || blocker.Owners != 2 || blocker.References != 2 {
+		t.Fatalf("initial declaring Context Close = %v, want 2/2 blocker", err)
+	}
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("declaring Close disposed Class before either receiver closed: %v", err)
+	}
+
 	if err := receivers[0].Close(); err != nil {
 		t.Fatalf("close first receiving Context: %v", err)
 	}
@@ -778,7 +790,7 @@ func TestForeignOwnerContextCloseReleasesOnlyItsOwnClassReferences(t *testing.T)
 		t.Fatalf("first receiver teardown disposed Class still held by second receiver: %v", err)
 	}
 	err = declaring.Close()
-	var blocker *ForeignClassOwnerReferencesError
+	blocker = nil
 	if !errors.As(err, &blocker) || blocker.Owners != 1 || blocker.References != 1 {
 		t.Fatalf("declaring Close with second receiver alive = %v, want 1/1 blocker", err)
 	}
