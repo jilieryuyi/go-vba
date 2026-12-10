@@ -1,6 +1,7 @@
 package govba
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"hash/crc32"
@@ -208,5 +209,47 @@ func TestHostArgumentTransactionRegistryWALRequiresPreparedFirstEvent(t *testing
 	err := ValidateHostArgumentTransactionRegistryWALEntries([]HostArgumentTransactionRegistryWALEntry{{Sequence: 1, Record: decided}})
 	if !errors.Is(err, ErrHostArgumentTransactionWALCorrupt) {
 		t.Fatalf("first CommitDecided event error = %v", err)
+	}
+}
+
+
+func TestHostArgumentTransactionRegistryWALAppendRejectsRemovedOrReplacedPath(t *testing.T) {
+	for _, mode := range []string{"removed", "replaced"} {
+		t.Run(mode, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "registry.wal")
+			wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer wal.Close()
+
+			if err := os.Rename(path, path+".original"); err != nil {
+				t.Fatal(err)
+			}
+			var replacement []byte
+			if mode == "replaced" {
+				replacement = []byte("replacement WAL must not receive an append")
+				if err := os.WriteFile(path, replacement, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			_, err = wal.Append(newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "wal-append-"+mode))
+			if !errors.Is(err, ErrHostArgumentTransactionWALPathReplaced) {
+				t.Fatalf("Append error=%v; want path-replaced error", err)
+			}
+			if !wal.State().Poisoned {
+				t.Fatal("WAL was not poisoned after path identity failure")
+			}
+			if mode == "replaced" {
+				got, readErr := os.ReadFile(path)
+				if readErr != nil {
+					t.Fatal(readErr)
+				}
+				if !bytes.Equal(got, replacement) {
+					t.Fatalf("replacement WAL changed: got %q", got)
+				}
+			}
+		})
 	}
 }
