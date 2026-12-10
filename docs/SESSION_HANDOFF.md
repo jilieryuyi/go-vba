@@ -5417,3 +5417,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Workflow run `48457412175`: both Go 1.23 and Windows Automation jobs failed before any step (`steps: null`, no logs). Validation remains pending; no test/compile/race/vet pass is claimed.
 - Current DEVELOPMENT_PLAN checklist ratio: 2381/3780 (62.99%); this is task registration progress, not VBA compatibility.
 - Next: validate on an assigned runner. Then test object-bearing successful replacement cleanup failures and object-bearing arrays/UDT through full Host ByRef execution, preserving the same ownership distinction for ordinary Host objects.
+
+
+## 2026-12-10 — Successful Host Stage replacement cleanup retry regression
+
+- Added `TestHostProcedureStageRetriesFailedRetiredValueCleanupAfterSuccessfulReplacements` to `internal/interpreter/host_procedure_transaction_alias_test.go`.
+- The test initializes an object-valued stage, successfully replaces it twice, then injects one Release failure for the retired first replacement. It verifies the latest replacement remains canonical; before teardown there are four owned leases (two initial snapshots plus two replacement generations); teardown releases the original and current snapshots while retaining only the failed retired lease; EvaluationContext retry then releases that lease exactly once. Re-closing already released values is safe because their lease close state is idempotent.
+- Test commits: `28af3382ecb37c4f962b7fa4f50572e35bdc6a95`, `6b53642e316b23a02495082cf39ba6ac468f759a`, `64e7faa8be6145f4a261b384a63c6404b7a1683a`.
+- No workflow run was visible immediately after the final commit. Go tests, race, vet, and Windows Automation remain unverified; do not claim success.
+- Next: validate when a runner executes, then test mixed native and ordinary Host objects through public Host ByRef arrays/UDTs and StageArray callback success/failure cleanup.
