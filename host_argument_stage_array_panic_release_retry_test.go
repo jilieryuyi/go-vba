@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jilieryuyi/go-vba/internal/interpreter"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
 )
 
@@ -153,3 +154,71 @@ func TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable(t *test
 		t.Fatalf("final Release delta = %d, want 8 (four callback and four source leases)", owner.releases-baselineReleases)
 	}
 }
+
+func TestDependentStageSnapshotReleasePanicPreservesDependencyAndRetries(t *testing.T) {
+	owner := &partialCloneFailureOwner{}
+	snapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(owner))
+	if err != nil {
+		t.Fatalf("clone owned snapshot: %v", err)
+	}
+	baselineRetains, baselineReleases := owner.retainCalls, owner.releases
+
+	registry := interpreter.NewCleanupDependencyRegistry()
+	cloneRollback, err := registry.Register(hostCleanupOwnerClone)
+	if err != nil {
+		t.Fatalf("register Clone Rollback prerequisite: %v", err)
+	}
+	stageSnapshot, err := registry.Register(hostCleanupOwnerDependentStage)
+	if err != nil {
+		t.Fatalf("register dependent Stage snapshot: %v", err)
+	}
+	if err := registry.AddCleanupDependency(cloneRollback, stageSnapshot); err != nil {
+		t.Fatalf("link Clone Rollback to dependent Stage snapshot: %v", err)
+	}
+	adapter := &publicHostArgumentTransactionAdapter{
+		pendingDependentStageCleanup: []runtime.Variant{snapshot},
+		pendingDependentStageCleanupTokens: []*interpreter.CleanupDependencyToken{stageSnapshot},
+		cleanupDependencies: registry,
+	}
+	owner.releasePanics = 1
+
+	if err := adapter.retryPendingDependentStageCleanup(); !errors.Is(err, interpreter.ErrCleanupDependencyBlocked) {
+		t.Fatalf("dependent snapshot cleanup before Clone Rollback = %v, want dependency blocked", err)
+	}
+	if owner.releases != baselineReleases || stageSnapshot.Owner() != hostCleanupOwnerDependentStage {
+		t.Fatalf("blocked cleanup changed lease/owner: releases=%d owner=%q", owner.releases-baselineReleases, stageSnapshot.Owner())
+	}
+
+	if !cloneRollback.Complete() {
+		t.Fatal("complete Clone Rollback prerequisite")
+	}
+	if err := adapter.retryPendingDependentStageCleanup(); err == nil || !strings.Contains(err.Error(), "Release panicked") {
+		t.Fatalf("first dependent snapshot cleanup = %v, want Release panic", err)
+	}
+	if owner.releases != baselineReleases || stageSnapshot.Owner() != hostCleanupOwnerDependentStage {
+		t.Fatalf("panic retry lost lease or owner: releases=%d owner=%q", owner.releases-baselineReleases, stageSnapshot.Owner())
+	}
+	if got := len(adapter.pendingDependentStageCleanup); got != 1 {
+		t.Fatalf("pending dependent Stage snapshots after panic = %d, want 1", got)
+	}
+	if got := registry.PendingFor(hostCleanupOwnerDependentStage); got != 1 {
+		t.Fatalf("dependent Stage obligations after panic = %d, want 1", got)
+	}
+
+	if err := adapter.retryPendingDependentStageCleanup(); err != nil {
+		t.Fatalf("second dependent snapshot cleanup: %v", err)
+	}
+	if owner.releases-baselineReleases != 1 {
+		t.Fatalf("successful dependent snapshot releases = %d, want exactly 1", owner.releases-baselineReleases)
+	}
+	if registry.Pending() != 0 || len(adapter.pendingDependentStageCleanup) != 0 {
+		t.Fatalf("cleanup did not converge: pending tokens=%d queue=%d", registry.Pending(), len(adapter.pendingDependentStageCleanup))
+	}
+	if err := runtime.CloseOwnedObjectReferences(snapshot); err != nil {
+		t.Fatalf("closing already released snapshot should be idempotent: %v", err)
+	}
+	if owner.releases-baselineReleases != 1 {
+		t.Fatalf("snapshot was released more than once: %d", owner.releases-baselineReleases)
+	}
+}
+
