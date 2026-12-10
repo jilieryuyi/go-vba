@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -262,5 +264,71 @@ func TestRollbackAndCloseFailuresAreRetainedByEvaluationContext(t *testing.T) {
 	}
 	if coordinator.closeCalls != 2 {
 		t.Fatalf("completed cleanup callback repeated Close: calls=%d, want 2", coordinator.closeCalls)
+	}
+}
+
+
+type concurrentTransactionClose struct {
+	runtime.HostArgumentTransaction
+	calls   atomic.Int32
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (tx *concurrentTransactionClose) Close() error {
+	call := tx.calls.Add(1)
+	switch call {
+	case 1:
+		return errors.New("initial Close failed")
+	case 2:
+		close(tx.entered)
+		<-tx.release
+		return nil
+	default:
+		return errors.New("duplicate Close attempt")
+	}
+}
+
+func TestHostArgumentTransactionCloseRetrySerializesConcurrentCallbacks(t *testing.T) {
+	tx := &concurrentTransactionClose{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	scope := &hostArgumentTransactionScope{
+		ctx:         context.Background(),
+		transaction: tx,
+		state:       hostArgumentTransactionActive,
+	}
+	if err := scope.close(); err == nil {
+		t.Fatal("initial Close should fail to create a retry obligation")
+	}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("failed Close did not produce a retry callback")
+	}
+
+	results := make(chan error, 2)
+	var started sync.WaitGroup
+	started.Add(2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			started.Done()
+			results <- retry()
+		}()
+	}
+	started.Wait()
+	<-tx.entered
+	close(tx.release)
+
+	for i := 0; i < 2; i++ {
+		if err := <-results; err != nil {
+			t.Errorf("concurrent Close retry = %v, want nil", err)
+		}
+	}
+	if got := tx.calls.Load(); got != 2 {
+		t.Fatalf("underlying Close calls = %d, want initial attempt plus exactly one retry", got)
+	}
+	if !scope.closeSucceeded || scope.closeErr != nil {
+		t.Fatalf("final Close state: succeeded=%v err=%v", scope.closeSucceeded, scope.closeErr)
 	}
 }
