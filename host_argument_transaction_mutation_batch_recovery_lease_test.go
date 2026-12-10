@@ -395,6 +395,11 @@ func TestRemoveVerifiedStaleRecoveryLeaseAcceptsStrictlyValidMarker(t *testing.T
 		t.Fatalf("strictly valid stale marker cleanup: %v", err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) { t.Fatalf("valid stale marker remains: %v", err) }
+	// Retrying after an unlink whose directory sync outcome was uncertain
+	// must re-sync the parent directory and then succeed idempotently.
+	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "supervisor confirmed former owner stopped"); err != nil {
+		t.Fatalf("idempotent stale cleanup retry: %v", err)
+	}
 }
 
 
