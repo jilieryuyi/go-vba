@@ -264,33 +264,22 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) Save(ctx context.Conte
 	if err != nil {
 		return err
 	}
-	temp, err := os.CreateTemp(s.root, ".govba-receipt-*.tmp")
-	if err != nil {
-		return fmt.Errorf("govba: create receipt temp file: %w", err)
-	}
-	tempName := temp.Name()
-	defer os.Remove(tempName)
-	if err := temp.Chmod(0600); err != nil {
-		_ = temp.Close()
-		return fmt.Errorf("govba: chmod receipt: %w", err)
-	}
-	if err := writeHostArgumentTransactionStagingFile(temp, encoded); err != nil {
-		_ = temp.Close()
-		return err
-	}
-	if err := temp.Sync(); err != nil {
-		_ = temp.Close()
-		return fmt.Errorf("govba: sync receipt: %w", err)
-	}
-	if err := temp.Close(); err != nil {
-		return fmt.Errorf("govba: close receipt: %w", err)
-	}
 	target := receiptJournalPath(prefix, nextVersion)
-	publishLink := s.publishLink
-	if publishLink == nil {
-		publishLink = os.Link
+	var publishErr error
+	if s.publishLink == nil {
+		publishErr = publishHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(target), encoded)
+	} else {
+		temp, createErr := os.CreateTemp(s.root, ".govba-receipt-*.tmp")
+		if createErr != nil { return fmt.Errorf("govba: create receipt temp file: %w", createErr) }
+		tempName := temp.Name()
+		defer os.Remove(tempName)
+		if err := temp.Chmod(0600); err != nil { _ = temp.Close(); return fmt.Errorf("govba: chmod receipt: %w", err) }
+		if err := writeHostArgumentTransactionStagingFile(temp, encoded); err != nil { _ = temp.Close(); return err }
+		if err := temp.Sync(); err != nil { _ = temp.Close(); return fmt.Errorf("govba: sync receipt: %w", err) }
+		if err := temp.Close(); err != nil { return fmt.Errorf("govba: close receipt: %w", err) }
+		publishErr = s.publishLink(tempName, target)
 	}
-	if err := publishLink(tempName, target); err != nil {
+	if publishErr != nil {
 		if errors.Is(err, os.ErrExist) {
 						existing, readErr := readHostArgumentTransactionStoreFile(s.root, s.rootIdentity, filepath.Base(target))
 			if readErr != nil {
