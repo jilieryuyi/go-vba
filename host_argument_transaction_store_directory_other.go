@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux && !windows
 
 package govba
 
@@ -43,7 +43,7 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 // Non-Linux compatibility implementation. Go 1.23 does not expose a
 // cross-platform directory-relative no-replace publication primitive, so this
 // fallback validates the directory handle and then uses pathname operations.
-func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
+func publishHostArgumentTransactionStoreFilePortable(root string, expected os.FileInfo, targetName string, data []byte) error {
 	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil { return err }
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return err }
@@ -59,7 +59,7 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 	return os.Link(tempName, filepath.Join(root, targetName))
 }
 
-func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
+func syncHostArgumentTransactionStoreDirectoryPortable(root string, expected os.FileInfo) error {
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return err }
 	_ = dir.Close()
