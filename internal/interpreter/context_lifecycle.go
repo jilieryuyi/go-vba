@@ -428,6 +428,11 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	if c == nil || cleanup == nil {
 		return fmt.Errorf("%w: context and cleanup callback are required", ErrEvaluationContextClosed)
 	}
+	// Serialize admission with sealOperationsForClose. Without this lock, a
+	// caller could pass the atomic state checks, pause, and append after Close
+	// detached pendingTransactionCleanup, losing the newly transferred handle.
+	c.operationMu.Lock()
+	defer c.operationMu.Unlock()
 	if c.closedState.Load() {
 		return ErrEvaluationContextClosed
 	}
@@ -437,7 +442,8 @@ func (c *EvaluationContext) RetainHostArgumentTransactionCleanup(cleanup func() 
 	if c.closingState.Load() {
 		return ErrEvaluationContextClosed
 	}
-	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, c.trackCleanupObligationEntry(cleanupOwnerTransaction, cleanup))
+	entry := c.trackCleanupObligationEntry(cleanupOwnerTransaction, cleanup)
+	c.pendingTransactionCleanup = append(c.pendingTransactionCleanup, entry)
 	return nil
 }
 
