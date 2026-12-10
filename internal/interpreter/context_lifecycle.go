@@ -1567,6 +1567,7 @@ func (c *EvaluationContext) CleanupDiagnostics() CleanupDiagnostics {
 		}
 		if complete {
 			result.CloneCleanupCompletedHandles++
+			result.CloneCleanupRetainedCompletedHandles++
 		}
 	}
 	seenCloneQueueHandles := make(map[*runtime.PendingObjectReferenceCleanup]int, len(c.pendingCloneCleanup))
