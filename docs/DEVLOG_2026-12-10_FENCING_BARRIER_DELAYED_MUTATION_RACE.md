@@ -21,3 +21,15 @@ The meaningful guarantee is not that a request already inside the Host transacti
 ## Validation boundary
 
 This is a concurrency regression against the in-memory mutex-backed conformance fixture. It does not prove a database's cross-process serialization, crash durability, or Office/COM behavior. The test has been committed but has not been executed in this environment; Go 1.23 tests, race, vet, gofmt, and Windows Automation remain unverified.
+
+
+## Deterministic in-flight request regression
+
+Added `TestAtomicFencedHostLedgerRejectsMutationDelayedBeforeHostCommitBoundary`.
+Unlike the scheduler race above, this test controls the ordering explicitly:
+1. epoch-1 mutation enters the adapter bridge and pauses before the Host commit boundary;
+2. epoch-2 fencing barrier commits and returns;
+3. the delayed epoch-1 request is released into the Host transaction;
+4. the Host rejects it as stale, with no state change, effect, or idempotency receipt.
+
+This proves the contract's critical ordering in the executable fixture without relying on scheduler luck. It remains a fixture-level test; a production Host adapter must provide the same serialization using its durable transaction/locking primitive.
