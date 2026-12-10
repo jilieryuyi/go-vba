@@ -21298,3 +21298,18 @@ Boundary: Windows Save publication is still pathname-based and Windows directory
 Detailed record: docs/DEVLOG_2026-12-11_WINDOWS_DIRECTORY_RELATIVE_TRANSACTION_READS.md.
 
 GitHub Actions run 48621599257 (#22053) reports both jobs failed with steps:null and no logs URL. This is non-diagnostic; no Windows compile or test pass is claimed.
+
+
+# Windows handle-relative transaction publication
+
+Date: 2026-12-11
+
+Windows transaction-store publication now creates staging files with NtCreateFile / FILE_CREATE relative to the verified directory handle, flushes file contents, publishes with NtSetInformationFile / FileLinkInformation using ReplaceIfExists=false and the same RootDirectory handle, then removes the staging link with FileDispositionInformation through the opened file handle. STATUS_OBJECT_NAME_COLLISION maps to os.ErrExist. The directory handle requests FILE_ADD_FILE; staging files request DELETE access.
+
+Added TestWindowsTransactionStorePublicationIsRelativeAndNoReplace to cover publication, readback, no-replace collision, original-byte preservation, and temp cleanup.
+
+Windows no longer uses pathname-based CreateTemp/os.Link/os.Remove for the production transaction publication path. Directory-entry durability remains explicitly unsupported on Windows; file contents are flushed before publication but no parent-directory power-loss guarantee is claimed.
+
+Detailed record: docs/DEVLOG_2026-12-11_WINDOWS_HANDLE_RELATIVE_PUBLICATION.md.
+
+Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and logs_url:null. This is non-diagnostic; no Windows compile/test pass is claimed.
