@@ -2,6 +2,8 @@ package govba
 
 import (
 	"context"
+	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -272,4 +274,92 @@ func TestRecoverStagedCommitConcurrentWorkersConvergeOnIdempotentPublication(t *
 		final.ResultToken != "same-host-idempotency-token" || !final.CommitDecisionRecorded {
 		t.Fatalf("final resolution=%+v", final)
 	}
+}
+
+
+func prepareFencedStagedCommitRecovery(t *testing.T, name string) (
+	context.Context,
+	HostArgumentTransactionOperationRequest,
+	*MemoryHostArgumentTransactionOperationRegistry,
+	*FileHostArgumentTransactionStagingStore,
+	*FileHostArgumentTransactionMutationBatchManifestStore,
+	*FileHostArgumentTransactionMutationReceiptStore,
+	*FileHostArgumentTransactionMutationBatchRecoveryLeaseStore,
+	HostArgumentTransactionPayload,
+) {
+	t.Helper()
+	ctx := context.Background()
+	root := t.TempDir()
+	request := newCoordinatorTestRequest(t, name)
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	if _, _, err := registry.Reserve(request.DomainIdentity, request.OperationID, request.Fingerprint); err != nil { t.Fatal(err) }
+	payloadStore, err := OpenFileHostArgumentTransactionStagingStore(filepath.Join(root, "payload"))
+	if err != nil { t.Fatal(err) }
+	manifestStore, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifest"))
+	if err != nil { t.Fatal(err) }
+	receiptStore, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(root, "receipts"))
+	if err != nil { t.Fatal(err) }
+	leases, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(filepath.Join(root, "leases"))
+	if err != nil { t.Fatal(err) }
+	payload := validCoordinatorPayload(request)
+	if _, err := StageHostArgumentTransactionPayloadWithManifest(ctx, payloadStore, manifestStore, request, payload); err != nil { t.Fatal(err) }
+	for _, mutation := range payload.Mutations {
+		receipt := HostArgumentTransactionMutationReceipt{
+			DomainIdentity: request.DomainIdentity,
+			OperationID: string(request.OperationID),
+			Fingerprint: request.Fingerprint,
+			Sequence: mutation.Sequence,
+			State: HostArgumentTransactionMutationReceiptApplying,
+			ObservedState: cloneHostArgumentTransactionStateCondition(mutation.ExpectedBefore),
+		}
+		if err := receiptStore.Save(ctx, request, receipt); err != nil { t.Fatal(err) }
+		receipt.State = HostArgumentTransactionMutationReceiptApplied
+		receipt.ObservedState = cloneHostArgumentTransactionStateCondition(mutation.ExpectedAfter)
+		if err := receiptStore.Save(ctx, request, receipt); err != nil { t.Fatal(err) }
+	}
+	if _, err := registry.CompareAndTransition(request.DomainIdentity, request.OperationID, request.Fingerprint,
+		HostArgumentTransactionResolutionPrepared, HostArgumentTransactionResolutionCommitDecided, ""); err != nil { t.Fatal(err) }
+	return ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, payload
+}
+
+func TestRecoverStagedCommitWithLeasePassesOwnerToHostPublisher(t *testing.T) {
+	ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, payload := prepareFencedStagedCommitRecovery(t, "staged-commit-lease-fenced")
+	calls := 0
+	resolution, audit, err := RecoverStagedHostArgumentTransactionCommitWithLease(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(publishCtx context.Context, got HostArgumentTransactionOperationRequest, gotPayload HostArgumentTransactionPayload, token string, epoch uint64) (string, error) {
+			calls++
+			if got != request || len(gotPayload.Mutations) != len(payload.Mutations) { t.Fatalf("publisher request/payload mismatch") }
+			if token == "" || epoch != 1 { t.Fatalf("publisher token=%q epoch=%d", token, epoch) }
+			if err := leases.ValidateActiveRecoveryLease(publishCtx, got, token, epoch); err != nil { t.Fatalf("active lease validation: %v", err) }
+			current, err := registry.Get(got.DomainIdentity, got.OperationID, got.Fingerprint)
+			if err != nil { t.Fatal(err) }
+			if current.RecoveryFencingEpoch != epoch { t.Fatalf("registry epoch=%d; want %d before publication", current.RecoveryFencingEpoch, epoch) }
+			return "host-durable-publish-token", nil
+		},
+	)
+	if err != nil { t.Fatal(err) }
+	if calls != 1 || resolution.State != HostArgumentTransactionResolutionCommitted ||
+		resolution.ResultToken != "host-durable-publish-token" || resolution.RecoveryFencingEpoch != 1 ||
+		audit.Status != HostArgumentTransactionMutationBatchAuditConsistent {
+		t.Fatalf("calls=%d resolution=%+v audit=%+v", calls, resolution, audit)
+	}
+	if _, err := os.Stat(leases.leasePath(request)); !errors.Is(err, os.ErrNotExist) { t.Fatalf("lease not released: %v", err) }
+}
+
+func TestRecoverStagedCommitWithLeaseMarksUnknownOnHostPublishFailure(t *testing.T) {
+	ctx, request, registry, payloadStore, manifestStore, receiptStore, leases, _ := prepareFencedStagedCommitRecovery(t, "staged-commit-lease-publish-failure")
+	publishFailure := errors.New("simulated Host publication failure")
+	resolution, _, err := RecoverStagedHostArgumentTransactionCommitWithLease(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionPayload, string, uint64) (string, error) {
+			return "", publishFailure
+		},
+	)
+	if !errors.Is(err, publishFailure) { t.Fatalf("error=%v; want publisher failure", err) }
+	if resolution.State != HostArgumentTransactionResolutionUnknown || !resolution.CommitDecisionRecorded ||
+		resolution.RecoveryFencingEpoch != 1 {
+		t.Fatalf("resolution=%+v; want Unknown with durable decision and epoch", resolution)
+	}
+	if _, err := os.Stat(leases.leasePath(request)); !errors.Is(err, os.ErrNotExist) { t.Fatalf("lease not released: %v", err) }
 }
