@@ -1181,3 +1181,33 @@ func TestVBAReplaceEmptyFindAndZeroCountAreNoOps(t *testing.T) {
 		if err != nil || got != "abc" { t.Fatalf("%s = %q, want unchanged abc (err %v)", expression, got, err) }
 	}
 }
+
+
+func TestVBALenCountsUTF16CodeUnits(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	for _, tc := range []struct { expression string; want int64 }{
+		{expression: `Len("A")`, want: 1},
+		{expression: `Len("😀")`, want: 2},
+		{expression: `Len("A😀B")`, want: 4},
+		{expression: `LenB("😀")`, want: 4},
+	} {
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil { t.Fatalf("%s: %v", tc.expression, err) }
+		got, err := value.Int64()
+		if err != nil || got != tc.want { t.Errorf("%s = %d (err %v), want %d", tc.expression, got, err, tc.want) }
+	}
+}
+
+func TestVBAInStrAcceptsTextCompareAndUnicodeFold(t *testing.T) {
+	cases := []struct { options semantic.ModuleOptions; expression string; want int64 }{
+		{options: semantic.ModuleOptions{}, expression: `InStr(1, "aKb", "k", 1)`, want: 2},
+		{options: semantic.ModuleOptions{Compare: semantic.CompareText}, expression: `InStr("aKb", "k")`, want: 2},
+	}
+	for _, tc := range cases {
+		ctx := NewEvaluationContext(tc.options)
+		value, err := ctx.Evaluate(parseExpressionForContext(tc.expression))
+		if err != nil { t.Fatalf("%s: %v", tc.expression, err) }
+		got, err := value.Int64()
+		if err != nil || got != tc.want { t.Errorf("%s = %d (err %v), want %d", tc.expression, got, err, tc.want) }
+	}
+}
