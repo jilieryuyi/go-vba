@@ -92,3 +92,69 @@ func TestPendingObjectReferenceCleanupRejectsConcurrentRetryAndCompletesOnce(t *
 		t.Fatalf("Release calls after completed retry = %d, want exactly 2", lease.calls)
 	}
 }
+
+
+func TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight(t *testing.T) {
+	lease := &blockingPendingCleanupLease{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&blockingPendingCleanupOwner{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error %v does not expose pending cleanup", cloneErr)
+	}
+
+	firstOwner := NewObjectReferenceOwnerToken()
+	secondOwner := NewObjectReferenceOwnerToken()
+	firstOwner.registerPendingCleanup(pending)
+	secondOwner.registerPendingCleanup(pending)
+	firstOwner.CloseAdmission()
+	secondOwner.CloseAdmission()
+	firstDone, secondDone := firstOwner.Done(), secondOwner.Done()
+
+	retryResult := make(chan error, 1)
+	go func() { retryResult <- pending.Retry() }()
+	<-lease.entered
+
+	// Register a third lifecycle owner after Retry detached the batch but
+	// before it publishes completion. The in-flight count must keep this
+	// registration visible to the completion notification.
+	lateOwner := NewObjectReferenceOwnerToken()
+	lateOwner.registerPendingCleanup(pending)
+	lateOwner.CloseAdmission()
+	lateDone := lateOwner.Done()
+	for name, done := range map[string]<-chan struct{}{
+		"first": firstDone, "second": secondDone, "late": lateDone,
+	} {
+		select {
+		case <-done:
+			t.Fatalf("%s Owner Token Done closed during active cleanup retry", name)
+		default:
+		}
+	}
+
+	close(lease.release)
+	if err := <-retryResult; err != nil {
+		t.Fatalf("pending cleanup retry: %v", err)
+	}
+	for name, done := range map[string]<-chan struct{}{
+		"first": firstDone, "second": secondDone, "late": lateDone,
+	} {
+		select {
+		case <-done:
+		default:
+			t.Fatalf("%s Owner Token Done remained open after shared cleanup completed", name)
+		}
+	}
+	for name, owner := range map[string]*ObjectReferenceOwnerToken{
+		"first": firstOwner, "second": secondOwner, "late": lateOwner,
+	} {
+		if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+			t.Fatalf("%s Owner Token pending status = (%d,%d), want (0,0)", name, handles, refs)
+		}
+	}
+}
