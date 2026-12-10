@@ -21006,3 +21006,30 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Verified exactly-once release, registry validity, and zero pending obligations.
 - Test commit: `7a269a5`.
 - GitHub Actions runner allocation/logging remains unavailable; this test is committed but not CI-confirmed.
+
+
+# Host-side atomic mutation fencing entry points
+
+Date: 2026-12-10
+
+## Implementation
+
+- Added `host_argument_transaction_mutation_fencing.go`.
+- Added `ReconcileHostArgumentTransactionMutationWithFence` and `ReconcileHostArgumentTransactionMutationsWithFence` as explicit fenced entry points for single mutations and dependency-ordered batches.
+- The wrapper passes the lease ownership token and monotonic epoch to the existing strict `HostArgumentTransactionLeaseFencedMutationAdapter` contract and exposes the epoch to the receipt reconciler.
+- The contract requires the Host resource owner to atomically validate the token/epoch, enforce its durable epoch high-water mark, compare ExpectedBefore/ExpectedAfter, and commit the mutation outcome. A separate lease-store preflight is explicitly insufficient.
+- Added `TestFencedMutationRejectsStaleOwnerAtAtomicHostBoundary`: pauses an epoch-1 worker after its Host observation, transfers ownership to epoch 2, publishes an external state, lets the successor persist Conflict, and resumes epoch 1. The test adapter serializes Host fence validation and compare/apply under one lock.
+
+## Commits
+
+- `c486486` — add explicit fenced mutation entry points.
+- `7010583`, `707fafd`, `a259c5a`, `641d40b` — align the wrapper with the existing strict Host lease-fence interface and propagate the fencing epoch.
+- `507c57c`, `5d066d4`, `674a638` — add and correct the stale-owner atomic-boundary regression.
+
+## Validation
+
+The code and regression are committed but have not been executed locally. The latest inspected Actions run before the final test correction, `48562434114`, failed both jobs before providing job steps or logs. No workflow run was returned for final commit `674a638bffea42ff382f0e874dac244a73224cfb` at inspection time. Do not claim compilation, tests, race detection, vet, or Windows Automation passed.
+
+## Remaining boundary
+
+The test adapter is an in-memory model of the atomic Host contract; it does not prove a production Office Host has durable token/epoch enforcement. Next work must connect real adapters to this strict interface, persist Host-side fencing state atomically with the Host mutation, and add crash/reopen plus separate-process tests. The legacy adapter API remains available for compatibility and must not be described as providing lease-backed atomic fencing.
