@@ -6678,3 +6678,12 @@ Date: 2026-12-11
 - Commits: implementation `e56e0f9af54f2fca894a1ac3527a371bbd5cda38`; regression test `3ecfc015c2a74701436a1bef98a8387db44ef6eb`.
 - Validation: no local Windows test execution. CI diagnostic issue remains unresolved; recent jobs have no step list or logs. The Windows source still contains legacy non-gofmt sections, so formatting is not claimed clean. Local Go 1.23.2 and gofmt are installed, but the environment cannot resolve github.com to clone the repository; the fetched GitHub file content is not mounted into the local checkout.
 - Next: establish a path to run gofmt against the actual checked-out repository and capture actionable CI logs. Avoid broad refactoring; continue auditing early-return cleanup and native handle ownership with focused tests.
+
+
+## Deterministic Windows directory-open close-error injection — 2026-12-11
+
+- Added closeWindowsTransactionStoreFileOnErrorWith as a narrow test seam. The production closeWindowsTransactionStoreFileOnError wrapper still calls os.File.Close; no platform behavior or ownership policy changed.
+- Added a regression test with distinct primary and injected close sentinels. It verifies the close callback is invoked with the same handle and that both causes remain discoverable through errors.Is.
+- This is stronger and more deterministic than using an already-closed file to provoke an OS-specific second-close error. It does not simulate a real kernel close failure in the directory-open path.
+- Validation: not run locally. The latest Actions run 48627949837 reports both Windows native Automation and Go 1.23 jobs failed, but the job API returns steps: null and logs_url: null; the result is non-diagnostic. Existing gofmt inconsistency remains unresolved.
+- Next: restore formatting on the actual Windows source, obtain actionable CI logs, then add narrow close-error seams to read/list paths only if needed to test their deferred cleanup aggregation. Do not broaden abstractions.
