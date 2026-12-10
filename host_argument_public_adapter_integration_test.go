@@ -204,3 +204,80 @@ End Sub`); err != nil { t.Fatal(err) }
 	}
 }
 
+
+
+type publicObjectVariantReference struct {
+	value govba.Value
+	writes int
+}
+
+func (r *publicObjectVariantReference) Read() (govba.Value, error) {
+	return r.value.Clone(), nil
+}
+
+func (r *publicObjectVariantReference) Write(value govba.Value) error {
+	r.writes++
+	r.value = value.Clone()
+	return nil
+}
+
+func TestExternalSessionByRefWritesBackNestedObjectBearingVariant(t *testing.T) {
+	session := govba.NewSession()
+	if err := session.RegisterClassModule("NestedObject", `Public Property Get Name() As String
+    Name = "nested"
+End Property`); err != nil {
+		t.Fatalf("register object class: %v", err)
+	}
+	object, err := session.NewObject("NestedObject")
+	if err != nil {
+		t.Fatalf("create nested Host object: %v", err)
+	}
+	objectValue := govba.Object(object)
+	inner := govba.UserDefinedValue("InnerRecord", map[string]govba.Value{
+		"Reference": objectValue,
+	})
+	outer := govba.UserDefinedValue("OuterRecord", map[string]govba.Value{
+		"Nested": inner,
+		"Counter": govba.Long(4),
+	})
+	reference := &publicObjectVariantReference{value: outer}
+
+	if err := session.RegisterModule("ObjectVariantByRef", `Public Sub UpdateRecord(ByRef record As Variant)
+    record.Counter = record.Counter + 3
+End Sub`); err != nil {
+		t.Fatalf("register ByRef procedure: %v", err)
+	}
+	_, _, err = session.InvokePublicProcedureWithHostArguments(
+		"ObjectVariantByRef",
+		"UpdateRecord",
+		[]govba.HostProcedureArgument{{Value: govba.Empty(), Reference: reference}},
+	)
+	if err != nil {
+		t.Fatalf("invoke public ByRef procedure: %v", err)
+	}
+	if reference.writes != 1 {
+		t.Fatalf("Host ByRef Write calls = %d, want 1", reference.writes)
+	}
+	counter, err := reference.value.Field("Counter")
+	if err != nil {
+		t.Fatalf("read written Counter: %v", err)
+	}
+	if got, err := counter.Int64(); err != nil || got != 7 {
+		t.Fatalf("written Counter = %d, err=%v; want 7", got, err)
+	}
+	nested, err := reference.value.Field("Nested")
+	if err != nil {
+		t.Fatalf("read written Nested UDT: %v", err)
+	}
+	writtenObject, err := nested.Field("Reference")
+	if err != nil {
+		t.Fatalf("read written nested object: %v", err)
+	}
+	same, err := writtenObject.Is(objectValue)
+	if err != nil || !same {
+		t.Fatalf("nested object identity preserved = %t, err=%v; want true", same, err)
+	}
+	if err := session.Close(); err != nil {
+		t.Fatalf("close Session: %v", err)
+	}
+}
