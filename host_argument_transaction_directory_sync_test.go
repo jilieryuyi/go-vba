@@ -49,6 +49,26 @@ func TestDirectorySyncModeIsExplicitAcrossDurableStores(t *testing.T) {
 	if leaseCapabilities.DirectoryEntrySync != (leaseCapabilities.DirectorySyncMode == HostArgumentTransactionDirectorySyncSupported) {
 		t.Fatalf("lease directory sync bool and mode disagree: %+v", leaseCapabilities)
 	}
+
+	manifests, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(filepath.Join(root, "manifests"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifestCapabilities := manifests.DurabilityCapabilities()
+	assertDirectorySyncModeMatchesCapability(t, hostArgumentTransactionReceiptDirectorySyncSupported(), manifestCapabilities.DirectorySyncMode)
+	if manifestCapabilities.DirectoryEntrySync != (manifestCapabilities.DirectorySyncMode == HostArgumentTransactionDirectorySyncSupported) {
+		t.Fatalf("manifest directory sync bool and mode disagree: %+v", manifestCapabilities)
+	}
+
+	evidence, err := OpenFileHostArgumentTransactionCommitEvidenceStore(filepath.Join(root, "evidence"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidenceCapabilities := evidence.DurabilityCapabilities()
+	assertDirectorySyncModeMatchesCapability(t, hostArgumentTransactionReceiptDirectorySyncSupported(), evidenceCapabilities.DirectorySyncMode)
+	if evidenceCapabilities.DirectoryEntrySync != (evidenceCapabilities.DirectorySyncMode == HostArgumentTransactionDirectorySyncSupported) {
+		t.Fatalf("commit evidence directory sync bool and mode disagree: %+v", evidenceCapabilities)
+	}
 }
 
 func TestUnsupportedDirectorySyncModeDoesNotImplyDurability(t *testing.T) {
