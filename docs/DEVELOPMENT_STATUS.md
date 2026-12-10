@@ -1,3 +1,12 @@
+## 2026-12-10 — Scalar Stage nested UDT partial-clone rollback
+
+- Added `TestPublicHostTransactionAdapterStageScalarNestedUDTRetainsPartialCloneRollback`.
+- The scalar snapshot clone fails on the second nested object Retain, and the first acquired lease also fails its initial rollback Release. The adapter must retain the resulting pending clone-cleanup handle and block Host Close until a later retry succeeds.
+- The test asserts the Host Stage callback is not invoked for an incomplete snapshot, the retry queue drains, the original source remains releasable, and final Retain/Release counts balance.
+- Commit: `bac0bc8`.
+- CI: run `48543790304` failed on both Go 1.23 jobs. Retrying failed jobs succeeded in queuing attempt 2, but it failed again with no step details/logs; job-log retrieval returned BlobNotFound. No test pass is claimed.
+- Next: validate both scalar nested UDT tests plus array ownership regressions in a working Go 1.23 runner, then cover object-bearing ByRef write-back and compensation.
+
 ## 2026-12-10 — Scalar Stage nested UDT object ownership
 
 - Added `host_argument_stage_scalar_nested_ownership_test.go` with `TestPublicHostTransactionAdapterStageScalarNestedUDTUsesCallbackScopedNativeLeases`.
