@@ -69,7 +69,10 @@ func TestPublicHostTransactionCloseRetriesBothCleanupQueuesInOnePass(t *testing.
 	// obligation. Both queues must be attempted even though the clone queue
 	// reports an error first.
 	stageOwner := &mixedCleanupLeaseOwner{releaseFailures: 1}
-	stageSnapshot := runtime.ObjectValue(stageOwner)
+	stageSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(stageOwner))
+	if err != nil {
+		t.Fatalf("prepare owned stage snapshot: %v", err)
+	}
 
 	tx := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
@@ -119,8 +122,8 @@ func TestPublicHostTransactionCloseRetriesBothCleanupQueuesInOnePass(t *testing.
 	if err := runtime.CloseOwnedObjectReferences(cloneSource); err != nil {
 		t.Fatalf("close caller-owned clone source: %v", err)
 	}
-	if cloneOwner.releases != 3 {
-		t.Fatalf("clone owner final releases = %d, want 3 (rollback and two source edges)", cloneOwner.releases)
+	if cloneOwner.releases != 1 {
+		t.Fatalf("clone owner final releases = %d, want 1 (partial clone rollback only)", cloneOwner.releases)
 	}
 }
 
@@ -144,13 +147,17 @@ func TestPublicHostTransactionCloseBarrierCatchesCrossQueueRegistration(t *testi
 	}
 	tx := adapter.transaction.(*retryScalarStageCleanupTransaction)
 	stageOwner := &mixedCleanupLeaseOwner{}
+	stageSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(stageOwner))
+	if err != nil {
+		t.Fatalf("prepare owned Stage snapshot: %v", err)
+	}
 	stageOwner.onRelease = func() {
 		// Clone cleanup has already been drained for this Close pass. This
 		// callback registers a new clone rollback obligation while the stage
 		// queue is being retried.
 		adapter.retainPendingCloneCleanup(cloneErr)
 	}
-	adapter.retainPendingStageCleanup(runtime.ObjectValue(stageOwner))
+	adapter.retainPendingStageCleanup(stageSnapshot)
 
 	firstErr := adapter.Close()
 	if firstErr == nil || !strings.Contains(firstErr.Error(), "cleanup registered during Close") {
@@ -181,8 +188,8 @@ func TestPublicHostTransactionCloseBarrierCatchesCrossQueueRegistration(t *testi
 	if err := runtime.CloseOwnedObjectReferences(cloneSource); err != nil {
 		t.Fatalf("close caller-owned clone source: %v", err)
 	}
-	if cloneOwner.releases != 3 {
-		t.Fatalf("clone owner final releases = %d, want 3 (rollback and two source edges)", cloneOwner.releases)
+	if cloneOwner.releases != 1 {
+		t.Fatalf("clone owner final releases = %d, want 1 (partial clone rollback only)", cloneOwner.releases)
 	}
 }
 
@@ -206,10 +213,14 @@ func TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue(t *t
 	}
 	tx := adapter.transaction.(*retryScalarStageCleanupTransaction)
 	stageOwner := &mixedCleanupLeaseOwner{}
+	stageSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(stageOwner))
+	if err != nil {
+		t.Fatalf("prepare owned Stage snapshot: %v", err)
+	}
 	cloneOwner.onRelease = func() {
 		// The Clone queue is processed before the Stage queue. Registering
 		// Stage cleanup from this Release must be picked up in this same pass.
-		adapter.retainPendingStageCleanup(runtime.ObjectValue(stageOwner))
+		adapter.retainPendingStageCleanup(stageSnapshot)
 	}
 	adapter.retainPendingCloneCleanup(cloneErr)
 
