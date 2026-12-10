@@ -2,6 +2,7 @@ package govba
 
 import (
 	"errors"
+	"path/filepath"
 	"testing"
 )
 
