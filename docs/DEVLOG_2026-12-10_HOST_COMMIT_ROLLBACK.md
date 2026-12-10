@@ -20,3 +20,7 @@ This is a test-fixture contract check, not a production Host store implementatio
 ## CI
 
 The preceding receipt-sync workflow and its retry both failed. Job log retrieval returned `BlobNotFound`, preventing diagnosis. The new commit's workflow must be inspected separately; no local test result is claimed.
+
+## CI result
+
+The push workflow for test commit `99b226a` ran as `48569650346` and completed with both jobs failed: Go 1.23 (`149233853706`) and Windows native Automation (`149233853911`). The GitHub job-step endpoint returned empty step arrays and the job-log endpoint is unavailable for the preceding workflow attempts. This prevents attributing the failures to the new test or to runner/setup infrastructure. The repository CI state remains red/unexplained; no test pass is claimed.
