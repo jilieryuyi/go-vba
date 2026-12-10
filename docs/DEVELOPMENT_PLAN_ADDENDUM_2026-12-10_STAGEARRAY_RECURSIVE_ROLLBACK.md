@@ -94,3 +94,12 @@ The temporary test file `host_argument_stage_array_partial_clone_cleanup_test.go
 ### Validation update for interpreter array rollback regression
 
 The test commit `c869a6194758f9a36c4eec21699c978511399f17` triggered Actions run `48482251631`, which completed with failure in both Go 1.23 jobs. GitHub again returned `steps: null`; both job-log downloads returned `BlobNotFound`. Failed jobs were re-run to request fresh diagnostics, but no source-level result is available. The new regression, full suite, race suite, vet, and Windows Automation remain unverified.
+
+
+## P10-SA-3 — Host Commit failure after successful array staging
+
+- [x] Added `TestExternalHostAdapterSessionArrayCommitFailureDoesNotPublishStagedArray`.
+- [x] VBA mutates an array element, resizes it with `ReDim Preserve`, and writes a new element; the Host transaction then returns a definitive Commit error.
+- [x] The regression checks the original Host contents, bounds, and metadata remain unchanged; the Commit error is preserved and is not mislabeled as an unknown outcome.
+- [x] It asserts the terminal lifecycle is Begin/CommitAttempts/Commit/Rollback/Close = 1/1/1/0/1.
+- [ ] Compile and run focused/full/race/vet/Windows Automation validation; CI logs remain inaccessible in this environment.
