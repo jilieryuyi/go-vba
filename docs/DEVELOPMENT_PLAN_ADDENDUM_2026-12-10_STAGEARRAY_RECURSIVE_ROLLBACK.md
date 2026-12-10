@@ -89,3 +89,8 @@ The temporary test file `host_argument_stage_array_partial_clone_cleanup_test.go
 - [x] The VBA procedure mutates an array element, changes its bounds with `ReDim Preserve`, writes a new element, and then raises a VBA runtime error.
 - [x] The regression asserts the Host array contents, original bounds, and metadata remain unchanged; transaction lifecycle is Begin/Commit/Rollback/Close = 1/0/1/1.
 - [ ] Run focused test, full Go suite, race suite, vet, and Windows Automation. The test commit's Actions run is pending at the time this entry was authored.
+
+
+### Validation update for interpreter array rollback regression
+
+The test commit `c869a6194758f9a36c4eec21699c978511399f17` triggered Actions run `48482251631`, which completed with failure in both Go 1.23 jobs. GitHub again returned `steps: null`; both job-log downloads returned `BlobNotFound`. Failed jobs were re-run to request fresh diagnostics, but no source-level result is available. The new regression, full suite, race suite, vet, and Windows Automation remain unverified.
