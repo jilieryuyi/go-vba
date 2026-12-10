@@ -72,7 +72,7 @@ func compileLikePattern(pattern string, mode CompareMode) (*regexp.Regexp, error
 	b.WriteString(")$")
 	re, err := regexp.Compile(b.String())
 	if err != nil {
-		return nil, fmt.Errorf("%w: invalid Like pattern", ErrTypeMismatch)
+		return nil, conversionError(ErrNumberInvalidPatternString, "Invalid pattern string", ErrInvalidPatternString)
 	}
 	return re, nil
 }
