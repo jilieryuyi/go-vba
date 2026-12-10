@@ -1665,3 +1665,98 @@ func TestHostTransactionCommitRetainsNestedArrayUDTClassOwnership(t *testing.T) 
 		t.Fatalf("close EvaluationContext: %v", err)
 	}
 }
+
+
+// A failed transaction Close must retain its nested Class graph until the
+// adapter's Close retry succeeds, without disturbing the Host's committed
+// ownership lease.
+func TestHostTransactionNestedArrayUDTCommitSurvivesCloseRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	for _, name := range []string{"NestedRetryA", "NestedRetryB"} {
+		if err := ctx.RegisterClassModule(&ast.Module{Name: name, Kind: ast.ClassModule}); err != nil {
+			t.Fatalf("register %s: %v", name, err)
+		}
+	}
+	values := make([]runtime.Variant, 0, 2)
+	instances := make([]*classInstance, 0, 2)
+	for _, name := range []string{"NestedRetryA", "NestedRetryB"} {
+		value, err := ctx.Evaluate(parseExpressionForContext("New " + name))
+		if err != nil {
+			t.Fatalf("construct %s: %v", name, err)
+		}
+		object, err := value.Object()
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		instance, ok := object.(*classInstance)
+		if !ok {
+			t.Fatalf("%s object type = %T, want *classInstance", name, object)
+		}
+		values = append(values, value)
+		instances = append(instances, instance)
+	}
+	record := runtime.UserDefinedValueWithIdentity("NestedRetryRecord", "module:NestedRetryRecord", map[string]runtime.Variant{
+		"First": runtime.ObjectValue(instances[0]),
+		"Items": runtime.Array([]runtime.Variant{
+			runtime.Array([]runtime.Variant{runtime.ObjectValue(instances[1])}),
+		}),
+	})
+	payload := runtime.Array([]runtime.Variant{record})
+	storage, err := newClassHostArgumentReference(runtime.Empty(), "workbook:sheet1:J14")
+	if err != nil {
+		t.Fatalf("initialize empty Host storage: %v", err)
+	}
+	closeFailure := errors.New("injected nested graph transaction Close failure")
+	coordinator := &classHostTransactionCoordinator{storage: storage, closeErrors: []error{closeFailure}}
+	tx := &classHostTransaction{coordinator: coordinator, owner: runtime.NewObjectReferenceOwnerToken()}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1:J14", Handle: "opaque:J14"}
+	if err := tx.Stage(context.Background(), location, payload); err != nil {
+		t.Fatalf("Stage nested UDT/Array payload: %v", err)
+	}
+	for _, value := range values {
+		if err := ctx.ReleaseObject(value); err != nil {
+			t.Fatalf("release caller Class reference: %v", err)
+		}
+	}
+	if err := tx.Commit(context.Background()); err != nil {
+		t.Fatalf("Commit nested object graph: %v", err)
+	}
+	if err := tx.Close(); !errors.Is(err, closeFailure) {
+		t.Fatalf("first transaction Close = %v, want injected failure", err)
+	}
+	for i, instance := range instances {
+		if instance.disposed {
+			t.Fatalf("nested Class %d disposed after failed transaction Close", i)
+		}
+	}
+	scope := &hostArgumentTransactionScope{transaction: tx, closeErr: closeFailure}
+	retry := scope.retryCloseAfterFailure()
+	if retry == nil {
+		t.Fatal("failed nested graph Close did not retain a cleanup callback")
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("retry transaction Close: %v", err)
+	}
+	for i, instance := range instances {
+		if instance.disposed {
+			t.Fatalf("nested Class %d disposed after transaction cleanup retry while Host still owns it", i)
+		}
+	}
+	if err := retry(); err != nil {
+		t.Fatalf("repeat successful cleanup callback: %v", err)
+	}
+	if coordinator.closeCalls != 2 {
+		t.Fatalf("transaction Close calls = %d, want 2", coordinator.closeCalls)
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatalf("release committed Host object graph: %v", err)
+	}
+	for i, instance := range instances {
+		if !instance.disposed {
+			t.Fatalf("nested Class %d remained alive after Host storage release", i)
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close EvaluationContext: %v", err)
+	}
+}
