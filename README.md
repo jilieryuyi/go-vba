@@ -478,3 +478,5 @@ Every implementation task should have an ID from the development plan. A change 
 - [Commit failure + Host-owned nested cleanup retry](host_argument_stage_array_ownership_test.go) | Verifies a definitive Commit error followed by a retryable Release failure in the Host's persistent nested UDT/object-array graph; adapter Close must remain retryable and idempotent.
 
 - [Concurrent adapter Close barrier](host_argument_stage_array_ownership_test.go) | Holds the underlying Host Close callback while a second Close races; verifies rejection, no duplicate Host cleanup, and idempotence.
+
+- [Close waits for active StageArray](host_argument_stage_array_ownership_test.go) | Blocks the Host staging callback and proves Close waits for the active operation before invoking Host cleanup.
