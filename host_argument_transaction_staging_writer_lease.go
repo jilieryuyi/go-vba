@@ -66,6 +66,14 @@ func acquireHostArgumentTransactionStagingWriterLease(root string) (*hostArgumen
 	defer hostArgumentTransactionStagingWriterLeases.Unlock()
 	if entry := hostArgumentTransactionStagingWriterLeases.byRoot[root]; entry != nil {
 		if entry.refs > 0 {
+			// A same-process reference is valid only while the path still
+			// identifies the directory captured by the original lease.
+			if err := verifyHostArgumentTransactionStagingWriterRoot(entry.lease); err != nil {
+				return nil, fmt.Errorf("govba: cannot reuse staging writer lease: %w", err)
+			}
+			if !os.SameFile(rootInfo, entry.lease.rootInfo) {
+				return nil, fmt.Errorf("govba: staging writer root identity differs from active lease at %s", root)
+			}
 			entry.refs++
 			return entry.lease, nil
 		}
