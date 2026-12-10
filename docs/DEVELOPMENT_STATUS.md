@@ -20702,3 +20702,10 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 - Commits: implementation `34b6cd5`; regression `c9028be`.
 - CI run `48548723287` failed before runner allocation: both jobs report no runner and zero steps. Treat as CI infrastructure/repository Actions availability failure, not as a passing or failing Go test result. Local Go execution was not available.
 - Next: add adversarial cleanup dependency handoff/reconciliation tests and resolve Actions runner availability.
+
+## 2026-12-10 — Adversarial cleanup queue/token ledger drift tests
+
+- Added four negative ledger cases: duplicate token across queues, orphan registry obligation, wrong queue owner, and payload without token.
+- Every invalid ledger must fail with `ErrCleanupDependencyInvariant`; the positive dependency-edge consistency test remains in place.
+- Test commit: `07194bf`.
+- Validation limitation: not run locally. GitHub Actions jobs fail before runner allocation; the job-log endpoint returns 404, so there is no Go test output to interpret. Do not treat this as a code test pass.
