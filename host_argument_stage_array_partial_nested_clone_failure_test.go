@@ -70,9 +70,9 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	baselineRetains, baselineReleases := owner.retainCalls, owner.releases
 
 	// The nested scalar object is retained first; retaining the nested array
-	// element fails. Rollback of the first acquired lease also fails once.
+	// element fails. Rollback fails, and the first Close retry fails again.
 	owner.failAt = owner.retainCalls + 2
-	owner.releaseFailures = 1
+	owner.releaseFailures = 2
 	stageErr := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1", Handle: &struct{}{},
 	}, source, metadataToRuntimeForStageTest(metadata))
@@ -89,11 +89,17 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 		t.Fatalf("Retain/Release deltas after partial clone = %d/%d, want 2/0 with one pending rollback lease", owner.retainCalls-baselineRetains, owner.releases-baselineReleases)
 	}
 
+	if err := adapter.Close(); err == nil {
+		t.Fatal("first adapter Close succeeded, want the injected cleanup retry failure")
+	}
+	if owner.releases != baselineReleases || tx.closeCalls != 0 {
+		t.Fatalf("after failed cleanup retry releases/Host Close = %d/%d, want %d/0", owner.releases, tx.closeCalls, baselineReleases)
+	}
 	if err := adapter.Close(); err != nil {
-		t.Fatalf("adapter Close after pending clone rollback: %v", err)
+		t.Fatalf("second adapter Close after pending clone rollback: %v", err)
 	}
 	if owner.releases != baselineReleases+1 {
-		t.Fatalf("releases after adapter cleanup retry = %d, want %d", owner.releases, baselineReleases+1)
+		t.Fatalf("releases after successful adapter cleanup retry = %d, want %d", owner.releases, baselineReleases+1)
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after cleanup retry = %d, want 1", tx.closeCalls)
