@@ -136,10 +136,6 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 		return fmt.Errorf("govba: inspect staging payload: %w", readErr)
 	}
 	if err := ctx.Err(); err != nil { return err }
-	if err := verifyHostArgumentTransactionStagingWriterRoot(lease); err != nil {
-		return fmt.Errorf("govba: staging root changed before temp creation: %w", err)
-	}
-
 	temp, err := os.CreateTemp(s.root, ".govba-stage-*.tmp")
 	if err != nil { return fmt.Errorf("govba: create staging temp file: %w", err) }
 	tempName := temp.Name()
@@ -160,9 +156,6 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 
 	// Link is an atomic no-replace publication: concurrent processes cannot
 	// overwrite a different payload for the same operation.
-	if err := verifyHostArgumentTransactionStagingWriterRoot(lease); err != nil {
-		return fmt.Errorf("govba: staging root changed before payload publication: %w", err)
-	}
 	if err := os.Link(tempName, path); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			existing, readErr := os.ReadFile(path)
