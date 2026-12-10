@@ -482,6 +482,14 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 		record.Fingerprint != request.Fingerprint || record.Token != token || record.Epoch != epoch {
 		return ErrHostArgumentTransactionMutationReceiptStaleEpoch
 	}
+	// The marker alone is insufficient: a restored or externally replaced
+	// marker must not authorize writes if the durable high-water mark has
+	// already advanced beyond its epoch.
+	currentEpoch, err := s.CurrentFencingEpoch(ctx, request)
+	if err != nil { return err }
+	if currentEpoch != record.Epoch {
+		return ErrHostArgumentTransactionMutationReceiptStaleEpoch
+	}
 	if err := ctx.Err(); err != nil { return err }
 	return nil
 }
