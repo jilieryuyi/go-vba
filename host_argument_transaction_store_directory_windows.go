@@ -16,6 +16,12 @@ import (
 )
 
 const (
+	transactionStoreStatusObjectNameNotFound = 0xC0000034
+	transactionStoreStatusObjectPathNotFound = 0xC000003A
+	transactionStoreStatusAccessDenied = 0xC0000022
+	transactionStoreStatusNotSupported = 0xC00000BB
+	transactionStoreStatusFileIsDirectory = 0xC00000BA
+
 	transactionStoreFileReadData       = 0x0001
 	transactionStoreFileReadAttributes = 0x0080
 	transactionStoreSynchronize        = 0x00100000
@@ -74,6 +80,28 @@ func windowsTransactionStoreFileLinkLayout() (rootOffset, lengthOffset, nameOffs
 		int(unsafe.Sizeof(layout))
 }
 
+// windowsTransactionStoreNTStatusError translates the stable NTSTATUS cases
+// used by this store into Go sentinels while retaining the native status.
+func windowsTransactionStoreNTStatusError(operation, name string, status uintptr) error {
+	code := uint32(status)
+	detail := fmt.Errorf("govba: %s %q failed with NTSTATUS 0x%08x", operation, name, code)
+	var sentinel error
+	switch code {
+	case transactionStoreStatusObjectNameCollision:
+		sentinel = os.ErrExist
+	case transactionStoreStatusObjectNameNotFound, transactionStoreStatusObjectPathNotFound:
+		sentinel = os.ErrNotExist
+	case transactionStoreStatusAccessDenied:
+		sentinel = os.ErrPermission
+	case transactionStoreStatusNotSupported:
+		sentinel = errors.ErrUnsupported
+	}
+	if sentinel != nil {
+		return errors.Join(sentinel, detail)
+	}
+	return detail
+}
+
 var transactionStoreNTDLL = syscall.NewLazyDLL("ntdll.dll")
 var transactionStoreNtCreateFile = transactionStoreNTDLL.NewProc("NtCreateFile")
 var transactionStoreNtSetInformationFile = transactionStoreNTDLL.NewProc("NtSetInformationFile")
@@ -123,7 +151,7 @@ func openHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.Fil
 		transactionStoreFileNonDirectory|transactionStoreFileSynchronous|transactionStoreOpenReparsePoint,
 		0, 0,
 	)
-	if status != 0 { return nil, fmt.Errorf("govba: NtCreateFile relative open %q failed with NTSTATUS 0x%08x", name, uint32(status)) }
+	if status != 0 { return nil, windowsTransactionStoreNTStatusError("NtCreateFile relative open", name, status) }
 	return os.NewFile(uintptr(handle), name), nil
 }
 
@@ -177,8 +205,7 @@ func createHostArgumentTransactionStoreEntryAt(dir *os.File, name string) (*os.F
 		0, 0,
 	)
 	if status != 0 {
-		if uint32(status) == transactionStoreStatusObjectNameCollision { return nil, os.ErrExist }
-		return nil, fmt.Errorf("govba: NtCreateFile relative create %q failed with NTSTATUS 0x%08x", name, uint32(status))
+		return nil, windowsTransactionStoreNTStatusError("NtCreateFile relative create", name, status)
 	}
 	return os.NewFile(uintptr(handle), name), nil
 }
@@ -203,8 +230,7 @@ func linkHostArgumentTransactionStoreEntryAt(file, dir *os.File, target string) 
 	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&buffer[0])), uintptr(len(buffer)), transactionStoreFileLinkInformation)
 	if status == 0 { runtime.KeepAlive(buffer); runtime.KeepAlive(wide); return nil }
 	runtime.KeepAlive(buffer); runtime.KeepAlive(wide)
-	if uint32(status) == transactionStoreStatusObjectNameCollision { return os.ErrExist }
-	return fmt.Errorf("govba: NtSetInformationFile link %q failed with NTSTATUS 0x%08x", target, uint32(status))
+	return windowsTransactionStoreNTStatusError("NtSetInformationFile link", target, status)
 }
 
 func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
@@ -212,7 +238,7 @@ func unlinkHostArgumentTransactionStoreEntryAt(file *os.File) error {
 	var disposition byte = 1
 	status, _, _ := transactionStoreNtSetInformationFile.Call(file.Fd(), uintptr(unsafe.Pointer(&iosb)), uintptr(unsafe.Pointer(&disposition)), 1, transactionStoreFileDispositionInformation)
 	runtime.KeepAlive(&disposition)
-	if status != 0 { return fmt.Errorf("govba: NtSetInformationFile delete failed with NTSTATUS 0x%08x", uint32(status)) }
+	if status != 0 { return windowsTransactionStoreNTStatusError("NtSetInformationFile delete", "", status) }
 	return nil
 }
 
