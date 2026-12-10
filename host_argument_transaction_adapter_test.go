@@ -1837,3 +1837,78 @@ func TestPublicHostTransactionAdapterRetriesScalarStageSnapshotCleanupBeforeHost
 		t.Fatalf("final native releases = %d, want 2", owner.releases)
 	}
 }
+
+
+type terminalOutcomeProbeTransaction struct {
+	*bridgeTestTransaction
+	operation string
+	failure error
+	closeCalls int
+}
+
+func (tx *terminalOutcomeProbeTransaction) Commit(context.Context) error {
+	if tx.operation == "commit-panic" {
+		panic("commit publication uncertain")
+	}
+	if tx.operation == "commit-error" {
+		return tx.failure
+	}
+	return nil
+}
+
+func (tx *terminalOutcomeProbeTransaction) Rollback(context.Context) error {
+	if tx.operation == "rollback-panic" {
+		panic("rollback callback interrupted")
+	}
+	return nil
+}
+
+func (tx *terminalOutcomeProbeTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+func TestPublicHostTransactionAdapterPreservesTerminalCallbackOutcome(t *testing.T) {
+	commitFailure := errors.New("commit rejected before publication")
+	cases := []struct {
+		name string
+		operation string
+		wantUnknown bool
+		wantFailure error
+	}{
+		{name: "commit panic is outcome unknown", operation: "commit-panic", wantUnknown: true},
+		{name: "commit error remains definitive", operation: "commit-error", wantFailure: commitFailure},
+		{name: "rollback panic is reported", operation: "rollback-panic"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tx := &terminalOutcomeProbeTransaction{
+				bridgeTestTransaction: &bridgeTestTransaction{},
+				operation: tc.operation,
+				failure: commitFailure,
+			}
+			adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+			var err error
+			if tc.operation == "rollback-panic" {
+				err = adapter.Rollback(context.Background())
+			} else {
+				err = adapter.Commit(context.Background())
+			}
+			if err == nil {
+				t.Fatal("terminal callback error = nil, want failure")
+			}
+			if got := errors.Is(err, ErrHostArgumentCommitOutcomeUnknown); got != tc.wantUnknown {
+				t.Fatalf("Commit outcome unknown marker = %v, want %v (error: %v)", got, tc.wantUnknown, err)
+			}
+			if tc.wantFailure != nil && !errors.Is(err, tc.wantFailure) {
+				t.Fatalf("terminal callback error %v does not preserve cause %v", err, tc.wantFailure)
+			}
+			if err := adapter.Close(); err != nil {
+				t.Fatalf("Close after %s: %v", tc.operation, err)
+			}
+			if tx.closeCalls != 1 {
+				t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
+			}
+		})
+	}
+}
