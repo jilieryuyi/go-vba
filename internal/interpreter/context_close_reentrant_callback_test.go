@@ -210,3 +210,82 @@ func TestContextCloseReentrantCrossQueueHandoffRespectsPhaseOrder(t *testing.T) 
 		}
 	})
 }
+
+
+func TestContextCloseSkipsQueueEntryCompletedByExternalOwner(t *testing.T) {
+	tests := []struct {
+		name string
+		enqueue func(*EvaluationContext, func() error) error
+		queue func(*EvaluationContext) []trackedCleanupObligation
+	}{
+		{
+			name: "Enumerator",
+			enqueue: func(ctx *EvaluationContext, cleanup func() error) error {
+				ctx.retainPendingEnumeratorCleanup(cleanup)
+				return nil
+			},
+			queue: func(ctx *EvaluationContext) []trackedCleanupObligation { return ctx.pendingEnumeratorCleanup },
+		},
+		{
+			name: "Host Lease",
+			enqueue: func(ctx *EvaluationContext, cleanup func() error) error {
+				ctx.retainPendingHostLeaseCleanup(cleanup)
+				return nil
+			},
+			queue: func(ctx *EvaluationContext) []trackedCleanupObligation { return ctx.pendingHostLeaseCleanup },
+		},
+		{
+			name: "Host transaction",
+			enqueue: func(ctx *EvaluationContext, cleanup func() error) error {
+				return ctx.RetainHostArgumentTransactionCleanup(cleanup)
+			},
+			queue: func(ctx *EvaluationContext) []trackedCleanupObligation { return ctx.pendingTransactionCleanup },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{})
+			releases := 0
+			release := func() error {
+				releases++
+				return nil
+			}
+			if err := tt.enqueue(ctx, release); err != nil {
+				t.Fatalf("enqueue cleanup: %v", err)
+			}
+			entries := tt.queue(ctx)
+			if len(entries) != 1 || entries[0].token == nil {
+				t.Fatalf("queued entries = %d, token=%v; want one tracked entry", len(entries), len(entries) == 1 && entries[0].token != nil)
+			}
+
+			// Simulate an adapter/secondary owner finishing the shared release
+			// while the original Context queue entry is still outstanding.
+			if err := release(); err != nil {
+				t.Fatalf("external owner release: %v", err)
+			}
+			if !entries[0].token.Complete() {
+				t.Fatal("external owner could not complete the shared cleanup token")
+			}
+			if !entries[0].token.IsCompleted() {
+				t.Fatal("completed token was not observable as completed")
+			}
+
+			if err := ctx.Close(); err != nil {
+				t.Fatalf("Close should discard stale completed queue entry: %v", err)
+			}
+			if releases != 1 {
+				t.Fatalf("release callback calls = %d, want exactly 1", releases)
+			}
+			if len(tt.queue(ctx)) != 0 || !ctx.closed {
+				t.Fatalf("final queue length=%d closed=%v, want 0/true", len(tt.queue(ctx)), ctx.closed)
+			}
+			if pending := ctx.cleanupDependencies.Pending(); pending != 0 {
+				t.Fatalf("pending cleanup tokens = %d, want 0", pending)
+			}
+			if err := ctx.ValidateCleanup(); err != nil {
+				t.Fatalf("final cleanup validation: %v", err)
+			}
+		})
+	}
+}
