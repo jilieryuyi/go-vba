@@ -604,3 +604,53 @@ func TestObjectReferenceOwnerAcquisitionsDoneWaitsForWholeCloneTransaction(t *te
 		t.Fatal("Done remained open after transaction and lease counts drained")
 	}
 }
+
+
+func TestOwnerTokenDoneWaitsForRegisteredPendingCleanupRetry(t *testing.T) {
+	state := &ownerTokenTestState{fail: true}
+	owner := &ownerTokenTestOwner{state: state}
+	token := NewObjectReferenceOwnerToken()
+
+	cloned, err := CloneOwnedObjectReferencesFor(ObjectValue(owner), token)
+	if err != nil {
+		t.Fatalf("clone owner-aware reference: %v", err)
+	}
+	pending := &PendingObjectReferenceCleanup{values: []Variant{cloned}}
+	token.registerPendingCleanup(pending)
+	done := token.Done()
+	if remaining := token.CloseAdmission(); remaining != 1 {
+		t.Fatalf("CloseAdmission outstanding = %d, want 1", remaining)
+	}
+	select {
+	case <-token.AcquisitionsDone():
+	default:
+		t.Fatal("AcquisitionsDone remained open after clone admission drained")
+	}
+
+	if err := token.RetryPendingCleanups(); err == nil {
+		t.Fatal("first pending cleanup retry succeeded; want injected Release failure")
+	}
+	if handles, refs := token.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("pending registry after failed retry = (%d,%d), want (1,1)", handles, refs)
+	}
+	select {
+	case <-done:
+		t.Fatal("Done closed while a registered pending cleanup still owned a lease")
+	default:
+	}
+
+	if err := token.RetryPendingCleanups(); err != nil {
+		t.Fatalf("pending cleanup retry: %v", err)
+	}
+	if handles, refs := token.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("pending registry after successful retry = (%d,%d), want (0,0)", handles, refs)
+	}
+	select {
+	case <-done:
+	default:
+		t.Fatal("Done remained open after registered pending cleanup released its final lease")
+	}
+	if state.closes != 2 {
+		t.Fatalf("Host Release calls = %d, want 2", state.closes)
+	}
+}
