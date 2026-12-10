@@ -3,9 +3,9 @@ package govba
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
