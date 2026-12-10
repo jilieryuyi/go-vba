@@ -18,6 +18,7 @@ type atomicMutationStoreTestHost struct {
 	outcomes map[string]error
 	applied int
 	lastKey string
+	validator HostArgumentTransactionMutationRecoveryLeaseValidator
 }
 
 func (h *atomicMutationStoreTestHost) ObserveMutation(_ context.Context, _ HostArgumentTransactionOperationRequest, _ HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
@@ -26,11 +27,16 @@ func (h *atomicMutationStoreTestHost) ObserveMutation(_ context.Context, _ HostA
 	return h.state, nil
 }
 
-func (h *atomicMutationStoreTestHost) ApplyMutationAtomically(_ context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, key string, fence HostArgumentTransactionMutationFence) error {
+func (h *atomicMutationStoreTestHost) ApplyMutationAtomically(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, key string, fence HostArgumentTransactionMutationFence) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
 	// This critical section represents the Host resource owner's transaction.
+	if h.validator != nil {
+		if err := h.validator.ValidateActiveRecoveryLease(ctx, request, fence.OwnershipToken, fence.FencingEpoch); err != nil {
+			return err
+		}
+	}
 	if fence.FencingEpoch < h.epoch || (fence.FencingEpoch == h.epoch && fence.OwnershipToken != h.token) {
 		return ErrHostArgumentTransactionMutationStaleFencingEpoch
 	}
@@ -118,7 +124,7 @@ func TestAtomicMutationAdapterRejectsInvalidFenceAndMutation(t *testing.T) {
 	ctx := context.Background()
 	request := newCoordinatorTestRequest(t, "atomic-adapter-invalid-input")
 	mutation := newBatchMutation(1, "before", "after")
-	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error)}
+	host := &atomicMutationStoreTestHost{state: *mutation.ExpectedBefore, outcomes: make(map[string]error), validator: leaseStore}
 	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(host)
 	if err != nil { t.Fatal(err) }
 
