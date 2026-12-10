@@ -60,6 +60,27 @@ func OpenFileHostArgumentTransactionCommitEvidenceStore(root string) (*FileHostA
 	return &FileHostArgumentTransactionCommitEvidenceStore{root: absolute}, nil
 }
 
+// HostArgumentTransactionCommitEvidenceDurability reports implementation-level
+// persistence capabilities of the immutable commit-evidence store.
+type HostArgumentTransactionCommitEvidenceDurability struct {
+	AtomicNoReplacePublication bool
+	FileContentSync bool
+	DirectoryEntrySync bool
+}
+
+// DurabilityCapabilities reports implementation capabilities, not a
+// filesystem-independent power-loss guarantee.
+func (s *FileHostArgumentTransactionCommitEvidenceStore) DurabilityCapabilities() HostArgumentTransactionCommitEvidenceDurability {
+	if s == nil || s.root == "" {
+		return HostArgumentTransactionCommitEvidenceDurability{}
+	}
+	return HostArgumentTransactionCommitEvidenceDurability{
+		AtomicNoReplacePublication: true,
+		FileContentSync: true,
+		DirectoryEntrySync: syncHostArgumentTransactionReceiptDirectorySupported(),
+	}
+}
+
 func (s *FileHostArgumentTransactionCommitEvidenceStore) path(request HostArgumentTransactionOperationRequest, epoch uint64) (string, error) {
 	if s == nil || s.root == "" || epoch == 0 {
 		return "", fmt.Errorf("%w: evidence store and positive epoch are required", ErrInvalidHostArgumentTransaction)
