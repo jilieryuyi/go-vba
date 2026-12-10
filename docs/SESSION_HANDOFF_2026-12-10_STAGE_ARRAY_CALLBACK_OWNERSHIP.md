@@ -1,0 +1,36 @@
+# 2026-12-10 — StageArray callback-scoped native ownership
+
+## Implementation
+
+- `publicHostArgumentTransactionAdapter.StageArray` now clones the staged array with `runtime.CloneOwnedObjectReferences` before invoking the Host callback. The callback sees an isolated value tree and independent native object-reference leases; ordinary Host object identity remains unchanged.
+- The array declaration's `ElementDefault` is also cloned with owned references and passed through the callback metadata without stripping its lease.
+- Both callback snapshots are released after the synchronous callback, including callback errors and recovered panics. Ownership is not transferred to the transaction; a transaction retaining data after return must acquire its own references.
+- If callback-snapshot release fails, the adapter retains the exact Variant snapshot. `Close` retries outstanding releases before closing the Host transaction. Successful sibling releases remain marked and are not repeated.
+- Pending cleanup is retained in acquisition order and retried in reverse order.
+
+## Regression coverage added
+
+- Success, StageArray error, and StageArray panic all observe the additional native lease during the callback and release it after callback completion.
+- The original source array remains independently owned and is released separately.
+- An injected one-time native Release failure is returned from StageArray, retained by the adapter, and successfully retried during Close without losing the source lease.
+
+## Commits
+
+- `4d78fa26` — retain native references during StageArray callback.
+- `e6543af4` — cover callback success/error/panic lifetime.
+- `8e592008` — retain failed callback-snapshot cleanup for Close retry.
+- `da44c62e` — verify retryable native Release cleanup.
+- `60f9e672` — retain array metadata ElementDefault during callback.
+- `e3932a74` — preserve reverse acquisition order for cleanup retry.
+
+## Verification status
+
+GitHub Actions run `48453481252` for `e3932a74` completed with failure before runner allocation. Both Go 1.23 jobs report `runner_id=0` and zero steps. Therefore compilation, focused tests, full tests, race detection, vet, and Windows Automation remain unverified. Do not claim the new tests passed.
+
+## Next work
+
+1. Add coverage for native object references inside UDT fields and nested array values passed through StageArray.
+2. Add cleanup-panic injection for the adapter-owned callback snapshot and verify the retained cleanup obligation survives panic unwinding.
+3. Add a Host transaction fixture that independently retains the staged callback value, then prove its retained lease survives callback return and is released by transaction Rollback/Close.
+4. Review concurrency between StageArray and Close; either enforce sequential lifecycle at the adapter or synchronize pending cleanup and terminal state.
+5. Once a runner is available, run focused tests, `go test ./...`, `go test -race ./...`, and `go vet ./...` under Go 1.23, then Windows native Automation.
