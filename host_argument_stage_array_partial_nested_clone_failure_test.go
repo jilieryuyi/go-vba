@@ -2,7 +2,7 @@ package govba
 
 import (
 	"context"
-	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -55,6 +55,7 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	}
 	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	baselineRetains, baselineReleases := owner.retainCalls, owner.releases
 
 	// The nested scalar object is retained first; retaining the nested array
 	// element fails. Rollback of the first acquired lease also fails once.
@@ -63,12 +64,8 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	stageErr := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
 		Identity: "sheet1!A1", Handle: &struct{}{},
 	}, source, metadataToRuntimeForStageTest(metadata))
-	if stageErr == nil || !errors.Is(stageErr, errors.New("injected nested Retain failure")) {
-		// errors.Is cannot match independently allocated errors; the detailed
-		// assertion below checks the stable message instead.
-		if stageErr == nil || stageErr.Error() == "" {
-			t.Fatalf("StageArray error = %v, want injected nested Retain failure", stageErr)
-		}
+	if stageErr == nil || !strings.Contains(stageErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("StageArray error = %v, want injected nested Retain failure", stageErr)
 	}
 	if tx.stageCalls != 0 {
 		t.Fatalf("Host StageArray callback calls = %d, want 0 after snapshot clone failure", tx.stageCalls)
@@ -76,15 +73,15 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", tx.closeCalls)
 	}
-	if owner.retainCalls != 2 || owner.releases != 0 {
-		t.Fatalf("Retain/Release after partial clone = %d/%d, want 2/0 with one pending rollback lease", owner.retainCalls, owner.releases)
+	if owner.retainCalls-baselineRetains != 2 || owner.releases != baselineReleases {
+		t.Fatalf("Retain/Release deltas after partial clone = %d/%d, want 2/0 with one pending rollback lease", owner.retainCalls-baselineRetains, owner.releases-baselineReleases)
 	}
 
 	if err := adapter.Close(); err != nil {
 		t.Fatalf("adapter Close after pending clone rollback: %v", err)
 	}
-	if owner.releases != 1 {
-		t.Fatalf("releases after adapter cleanup retry = %d, want 1", owner.releases)
+	if owner.releases != baselineReleases+1 {
+		t.Fatalf("releases after adapter cleanup retry = %d, want %d", owner.releases, baselineReleases+1)
 	}
 	if tx.closeCalls != 1 {
 		t.Fatalf("Host Close calls after cleanup retry = %d, want 1", tx.closeCalls)
@@ -96,7 +93,7 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil {
 		t.Fatalf("close metadata default: %v", err)
 	}
-	if owner.releases != 1 {
-		t.Fatalf("final releases = %d, want 1 (only the clone rollback lease)", owner.releases)
+	if owner.releases != baselineReleases+5 {
+		t.Fatalf("final releases = %d, want %d (temporary, clone rollback, source, and metadata leases)", owner.releases, baselineReleases+5)
 	}
 }
