@@ -61,3 +61,20 @@ Added `TestChildEnvironmentSharedCloneRollbackHandleSurvivesContextRetryAndReent
 ## Environment detached clone-batch reentrancy regression
 
 Added `TestEnvironmentCloneCleanupDetachedBatchPreservesReentrantSameAndNewHandles`. The first rollback handle's successful retry callback re-registers the exact active handle and transfers a distinct second pending handle while `Environment.Close` is processing its detached batch. The test verifies that the active handle is deduplicated, the distinct handle remains in the live queue for the next Close pass, the completed first handle is removed from the deduplication set, the second handle is not retried prematurely in the current detached batch, and Environment does not mark itself complete while fresh work remains. The next Close retries the second handle and drains both the queue and set. The second handle is created under a separate owner token to model a legitimate callback transfer after this Environment has closed its own admission. Test is committed but not executed.
+
+
+## StageArray callback panic + snapshot Release failure composition
+
+Added `TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable` in `host_argument_stage_array_panic_release_retry_test.go`.
+
+The regression uses the nested UDT/object-array graph and injects two failures in one call:
+1. The Host `StageArray` callback panics.
+2. One native Release fails while the adapter closes its callback-scoped snapshot.
+
+Assertions verify that the callback panic is converted to an error, the failed Release remains queued, the Host transaction's `Close` callback is not invoked early, a later Adapter.Close retries the pending lease, and source-array/metadata-default leases remain independently owned.
+
+Commit: `160e9f48e7b2e83cb5d93085c7d587c729c3f0f9`.
+
+Validation remains open. Actions run `48481212598` reports failure for both Go 1.23 jobs, but step summaries are empty and log downloads return `BlobNotFound`. A local clone/test attempt also failed before compilation because this environment could not resolve `github.com`. Do not treat this as a source-level diagnosis or a passing test.
+
+The redundant temporary test file `host_argument_stage_array_partial_clone_cleanup_test.go` was removed; the existing `host_argument_stage_array_partial_nested_clone_failure_test.go` already contains broader coverage for the same partial-clone cleanup barrier.
