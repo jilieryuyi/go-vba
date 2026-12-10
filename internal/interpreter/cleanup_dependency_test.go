@@ -1881,3 +1881,112 @@ func TestCleanupDependencySnapshotWithDependenciesIsAtomicDetachedAndOrdered(t *
 	}
 	if err := registry.Validate(); err != nil { t.Fatalf("registry invariant: %v", err) }
 }
+
+
+func TestCleanupDependencyConcurrentAddAndCompletePreservesAtomicOrdering(t *testing.T) {
+	for iteration := 0; iteration < 250; iteration++ {
+		registry := NewCleanupDependencyRegistry()
+		dependent, err := registry.Register("dependent")
+		if err != nil {
+			t.Fatalf("iteration %d: register dependent: %v", iteration, err)
+		}
+		prerequisite, err := registry.Register("prerequisite")
+		if err != nil {
+			t.Fatalf("iteration %d: register prerequisite: %v", iteration, err)
+		}
+
+		start := make(chan struct{})
+		addResult := make(chan error, 1)
+		completeResult := make(chan bool, 1)
+		go func() {
+			<-start
+			addResult <- registry.AddCleanupDependency(dependent, prerequisite)
+		}()
+		go func() {
+			<-start
+			completeResult <- prerequisite.Complete()
+		}()
+		close(start)
+
+		addErr := <-addResult
+		prerequisiteCompleted := <-completeResult
+		switch {
+		case addErr == nil:
+			if prerequisiteCompleted {
+				t.Fatalf("iteration %d: prerequisite completed despite an admitted dependent edge", iteration)
+			}
+			if !dependent.Complete() {
+				t.Fatalf("iteration %d: dependent did not complete", iteration)
+			}
+			if !prerequisite.Complete() {
+				t.Fatalf("iteration %d: prerequisite did not complete after dependent", iteration)
+			}
+		case errors.Is(addErr, ErrCleanupDependencyUnknown):
+			if !prerequisiteCompleted {
+				t.Fatalf("iteration %d: edge rejected as unknown but prerequisite remained pending", iteration)
+			}
+			if !dependent.Complete() {
+				t.Fatalf("iteration %d: independent dependent token did not complete", iteration)
+			}
+		default:
+			t.Fatalf("iteration %d: AddCleanupDependency error = %v, want nil or ErrCleanupDependencyUnknown", iteration, addErr)
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("iteration %d: registry invariant: %v", iteration, err)
+		}
+		if got := registry.Pending(); got != 0 {
+			t.Fatalf("iteration %d: pending tokens = %d, want 0", iteration, got)
+		}
+	}
+}
+
+func TestCleanupDependencyConcurrentOppositeEdgesRejectsExactlyOneCycle(t *testing.T) {
+	for iteration := 0; iteration < 250; iteration++ {
+		registry := NewCleanupDependencyRegistry()
+		first, err := registry.Register("first")
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := registry.Register("second")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		start := make(chan struct{})
+		results := make(chan error, 2)
+		go func() {
+			<-start
+			results <- registry.AddCleanupDependency(first, second)
+		}()
+		go func() {
+			<-start
+			results <- registry.AddCleanupDependency(second, first)
+		}()
+		close(start)
+
+		firstErr, secondErr := <-results, <-results
+		successes, cycles := 0, 0
+		for _, err := range []error{firstErr, secondErr} {
+			switch {
+			case err == nil:
+				successes++
+			case errors.Is(err, ErrCleanupDependencyCycle):
+				cycles++
+			default:
+				t.Fatalf("iteration %d: dependency insertion error = %v, want nil or cycle", iteration, err)
+			}
+		}
+		if successes != 1 || cycles != 1 {
+			t.Fatalf("iteration %d: opposite edge results = (%v, %v), want exactly one accepted and one cycle rejection", iteration, firstErr, secondErr)
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("iteration %d: registry invariant: %v", iteration, err)
+		}
+		if !first.Complete() || !second.Complete() {
+			t.Fatalf("iteration %d: failed to complete both tokens after removing cycle", iteration)
+		}
+		if got := registry.Pending(); got != 0 {
+			t.Fatalf("iteration %d: pending tokens = %d, want 0", iteration, got)
+		}
+	}
+}
