@@ -6870,3 +6870,12 @@ Date: 2026-12-11
 - No production behavior or error mapping was changed. Exact VBA error numbers remain unverified and must not be inferred from the current generic interpreter error.
 - Validation is pending; no local Go test or CI pass is claimed.
 - Next: test receiver expression evaluation count and nested/member/indexed receiver side effects; verify VBA error mapping with a reference host, then investigate Select Case Null/Empty/Error coercion.
+
+
+## With receiver evaluation guarantees — 2026-12-11
+
+- Added `TestWithReceiverMemberExpressionIsEvaluatedExactlyOnce`: a factory object's `Target` member is read once while the With body mutates the returned object.
+- Added `TestWithReceiverMemberFailureDoesNotEnterScope`: receiver lookup error is preserved, lookup occurs once, and With receiver/UDT-cell stacks remain empty.
+- Test commits: `6fb69ecfcc5c45431548a8c1b199d804504798ef` and `4b8b9bd5bdf39e80405ce4e658006bc418572a5d`.
+- No production semantics changed. Validation remains pending; no Go test or CI success is claimed.
+- Next: cover indexed/default-property and nested receiver chains, then confirm VBA error mapping and resume Select Case Null/Empty/Error conformance.
