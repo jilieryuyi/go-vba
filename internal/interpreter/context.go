@@ -129,8 +129,9 @@ func insertContinuationBlock(statements []ast.Statement, labels map[string]int, 
 
 // cloneWithReceiverStack snapshots mutable Variant value storage, not Host
 // reference ownership. Object identity is preserved without AddRef/Release;
-// callers must keep the owning Environment/frame alive for the full lifetime
-// of any continuation that retains this stack.
+// callers must keep an owning Environment/frame or an explicit tracked
+// temporary owner alive for the full lifetime of any continuation that
+// retains this stack.
 func cloneWithReceiverStack(values []runtime.Variant) []runtime.Variant {
 	if len(values) == 0 {
 		return nil
@@ -1157,8 +1158,9 @@ func (c *EvaluationContext) executeWith(statement *ast.WithStatement) (resultErr
 		return fmt.Errorf("%w: With expression must evaluate to an object", ErrUnsupportedExpression)
 	}
 	// The stack needs only a borrowed snapshot: Clone deliberately drops
-	// ownership metadata, so keep the original value here and release it at
-	// scope exit. If Release fails, transfer the exact graph to the retry queue.
+	// ownership metadata. The original graph is released at scope exit unless
+	// a Resume continuation captures this stack, in which case ownership is
+	// transferred to the context's tracked Variant cleanup queue.
 	var receiverCell *variable
 	if receiver.Kind() == runtime.UserDefinedKind {
 		// UDT With receivers must retain their original storage cell so leading-dot
