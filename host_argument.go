@@ -527,7 +527,15 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	if err := converted.ValidateValue(value.inner); err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: Host transaction returned an array value inconsistent with its metadata: %v", ErrInvalidHostArgumentTransaction, err)
 	}
-	return value.inner.Clone(), converted.Clone(), nil
+	// The Host transaction owns its returned value. The interpreter must
+	// receive an independent object-reference tree: Variant.Clone intentionally
+	// drops native object leases, while CloneOwnedObjectReferences retains
+	// native owners and preserves ordinary Host object identity.
+	owned, cloneErr := runtime.CloneOwnedObjectReferences(value.inner)
+	if cloneErr != nil {
+		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("clone Host array snapshot ownership: %w", cloneErr)
+	}
+	return owned, converted.Clone(), nil
 }
 
 func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
