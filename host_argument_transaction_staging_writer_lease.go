@@ -159,7 +159,7 @@ func abortHostArgumentTransactionStagingWriterMarker(path, root string, rootInfo
 		if err := verifyHostArgumentTransactionStagingRootIdentity(root, rootInfo); err != nil {
 			return errors.Join(cause, fmt.Errorf("govba: verify staging root before failed marker removal: %w", err))
 		}
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := removeHostArgumentTransactionStagingMarkerAtRoot(root, filepath.Base(path), rootInfo, expected); err != nil && !errors.Is(err, os.ErrNotExist) {
 			cause = errors.Join(cause, fmt.Errorf("govba: remove failed staging writer marker: %w", err))
 		}
 	}
@@ -207,7 +207,7 @@ func removeHostArgumentTransactionStagingWriterMarkerLocked(l *hostArgumentTrans
 	if err := verifyHostArgumentTransactionStagingWriterRoot(l); err != nil {
 		return err
 	}
-	if err := os.Remove(l.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := removeHostArgumentTransactionStagingMarkerAtRoot(l.root, filepath.Base(l.path), l.rootInfo, l.data); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("govba: remove staging writer marker: %w", err)
 	}
 	if err := syncWALSnapshotDirectory(filepath.Dir(l.path)); err != nil {
@@ -300,7 +300,7 @@ func RemoveVerifiedStaleHostArgumentTransactionStagingWriterLease(root, verifica
 	if err := verifyHostArgumentTransactionStagingRootIdentity(absolute, rootInfo); err != nil {
 		return fmt.Errorf("govba: verify root before stale marker removal: %w", err)
 	}
-	if err := os.Remove(path); err != nil {
+	if err := removeHostArgumentTransactionStagingMarkerAtRoot(absolute, filepath.Base(path), rootInfo, data); err != nil {
 		return fmt.Errorf("govba: remove verified stale staging writer marker: %w", err)
 	}
 	if err := syncWALSnapshotDirectory(absolute); err != nil {
