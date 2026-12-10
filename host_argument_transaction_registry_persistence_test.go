@@ -92,3 +92,26 @@ func TestMemoryRegistryCannotBypassAbortEvidenceFromPrepared(t *testing.T) {
 		t.Fatalf("Prepared -> Aborted without evidence error = %v", err)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryRecordRejectsUnknownCommitDecisionWithAbortEvidence(t *testing.T) {
+	id := newRegistryTestID(t, "unknown-conflicting-evidence")
+	record := HostArgumentTransactionRegistryRecord{
+		Version: HostArgumentTransactionRegistryRecordVersion,
+		DomainIdentity: "workbook-1",
+		Resolution: HostArgumentTransactionResolution{
+			State: HostArgumentTransactionResolutionUnknown,
+			OperationID: id,
+			Fingerprint: registryTestFingerprint,
+			CommitDecisionRecorded: true,
+			AbortEvidenceAuthority: "host-wal",
+			AbortEvidenceReference: "abort-record-19",
+		},
+	}
+	if err := ValidateHostArgumentTransactionRegistryRecord(record); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
+		t.Fatalf("validation error = %v, want corrupt record", err)
+	}
+	if _, err := MarshalHostArgumentTransactionRegistryRecord(record); !errors.Is(err, ErrHostArgumentTransactionRecordCorrupt) {
+		t.Fatalf("marshal error = %v, want corrupt record", err)
+	}
+}
