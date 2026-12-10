@@ -7,12 +7,15 @@ Date: 2026-12-10
 - Added `TestWALLeaseReceiptCrashReopenPreservesPreparedRecoveryBoundary`.
 - Child process persists Prepared -> CommitDecided, acquires recovery lease epoch 1, persists the WAL fencing epoch and Applying receipt, closes the WAL, then exits without releasing its lease.
 - Parent reopens the WAL and receipt journal, verifies CommitDecided(epoch 1) and Applying(epoch 1), confirms stale lease fail-closed behavior, performs explicit verified stale cleanup, acquires epoch 2, and advances both WAL and receipt metadata to epoch 2.
+- The successor then models Host state already at ExpectedAfter (the mutation may have reached Host before the crash). Reconciliation performs one fresh Observe, records Applied(epoch 2), and proves Apply was not called again.
 - Receipt intentionally remains Applying pending authoritative Host re-observation; no external side effect is assumed complete.
 
 ## Commits
 
 - `3e722ed1f34c8fa32e93a825742f7d0e3aaebc73` — subprocess crash/reopen regression.
 - `9f887d4fabc3503584d5dbf297f7ec92ac94a37e` — detailed development log.
+- `ca4948c84b3500d479518c8b1972d6771fc4907f` — Host re-observation after crash regression.
+- `152679f5b834f52f89fa6df7f5e6d9857cceb9ba` — clarified crash-window development log.
 
 ## Validation
 
