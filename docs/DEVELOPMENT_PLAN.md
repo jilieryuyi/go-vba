@@ -8112,3 +8112,13 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Enforce the captured identity in Acquire, CurrentFencingEpoch, active-lease validation, stale cleanup, and lease Release; retain it in issued lease objects.
 - [x] Add a replacement-directory regression covering all operations and proving replacement contents remain unchanged.
 - [ ] Run gofmt, focused tests, go test ./..., go test -race ./..., go vet ./..., and Windows/Linux CI with actionable runner logs.
+
+
+## 2026-12-11 — Transaction storage directory identity
+
+- [x] Pin Receipt Journal backing-directory identity at open and reject persistent same-path directory replacement.
+- [x] Pin Mutation Batch Manifest backing-directory identity at open and reject persistent same-path directory replacement.
+- [x] Pin Commit Evidence backing-directory identity at open and reject persistent same-path directory replacement.
+- [x] Add Load/Save replacement-by-directory regressions for all three stores; assert replacement sentinels and directory entries remain unchanged.
+- [ ] Replace pathname validation/use sequences with retained directory handles and directory-relative operations where supported.
+- [ ] Run gofmt, focused tests, go test ./..., go test -race ./..., go vet ./..., and obtain actionable Linux/Windows CI logs.
