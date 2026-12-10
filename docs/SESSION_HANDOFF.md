@@ -5452,3 +5452,6 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `1843442f17ad62e587c71cf44cfa416e98e16028`, `fde16ff4152ce5aa8d12e26a6fa940f73bcb6155`, `c4bccc0bbf6e0f76e6941a00428e2b569c7a9d70`.
 - Workflow `48459609458` again reports both Go 1.23 and Windows Automation failures with no executed steps/logs. Do not claim compilation or test success.
 - Next: add failure injection to the ReadArray element and metadata-default Release paths, verify retry, then test StageArray failure/partial staging and nested UDT/object-array ownership.
+
+
+- Additional retry regression: `TestHostProcedureTransactionalReadArrayRetriesFailedObjectLeaseReleaseOnContextClose` injects three consecutive Release failures during teardown, leaving two stage-owned leases pending after the invocation-level snapshot safety net closes the transferred source snapshots. `EvaluationContext.Close` retries the retained obligation and reaches zero outstanding leases. Commit: `7c026107e4ecd7c8e81b9787ac47ca32b8feb066`.
