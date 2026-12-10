@@ -58,11 +58,7 @@ func TestPublicHostArgumentReferenceWritePreservesNestedObjectVariantGraph(t *te
 		t.Fatalf("Host Write calls = %d, want 1", reference.writes)
 	}
 
-	nestedValue, err := reference.value.inner.Field("Nested")
-	if err != nil {
-		t.Fatal(err)
-	}
-	direct, err := nestedUDTObject(nestedValue)
+		direct, err := nestedUDTObject(nestedValue)
 	if err != nil {
 		t.Fatalf("read nested direct object reference: %v", err)
 	}
