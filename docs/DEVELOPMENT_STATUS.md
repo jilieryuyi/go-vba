@@ -3,6 +3,22 @@
 Date: 2026-12-11
 
 Latest lifecycle regression:
+- `internal/interpreter/environment_close_rejects_reentrant_declare_test.go` — a Release callback attempts to Declare while the Environment is closing; the first Release fails, the next Close retries, and admission remains closed throughout both attempts.
+- `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_REENTRANT_DECLARE.md` — test scope and validation status.
+
+Commits:
+- `10c002af21ed861a3ea2b73c7ee9f10e749daf4e` — extend regression to failed Release and Close retry.
+- `015527d548b07a2413c689c9d7245c783ec50dbb` — update development record.
+
+Validation: latest Actions failures currently expose no job steps or logs through the available GitHub API response. The new test has not been run locally.
+
+---
+
+# Environment reentrant declaration admission
+
+Date: 2026-12-11
+
+Latest lifecycle regression:
 - `internal/interpreter/environment_close_rejects_reentrant_declare_test.go` — a Host Release callback attempting to declare into its closing Environment is rejected, and no late variable is published.
 - `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_REENTRANT_DECLARE.md` — test scope and validation status.
 
