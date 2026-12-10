@@ -26,7 +26,17 @@ func TestStageArrayCallbackPanicAndSnapshotReleaseFailureRemainRetryable(t *test
 	owner := &partialCloneFailureOwner{}
 	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
 
-	source, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	emptyNestedArray, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		t.Fatalf("construct empty nested default array: %v", err)
+	}
+	arrayDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+			"Reference":  runtime.Nothing(),
+			"References": emptyNestedArray,
+		}),
+	})
+	source, err := runtime.ArrayWithBounds(bounds, arrayDefault)
 	if err != nil {
 		t.Fatalf("construct source array: %v", err)
 	}
