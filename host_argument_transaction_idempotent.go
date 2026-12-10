@@ -151,6 +151,10 @@ func callIdempotentCoordinatorBegin(
 // transaction cleanup obligation has been adopted by an EvaluationContext.
 var ErrHostArgumentTransactionCleanupTransferred = errors.New("Host transaction cleanup ownership transferred")
 
+// ErrHostArgumentTransactionCleanupInProgress reports a concurrent or
+// reentrant attempt to retry/transfer the same rejected transaction cleanup.
+var ErrHostArgumentTransactionCleanupInProgress = errors.New("Host transaction cleanup is already in progress")
+
 // HostArgumentTransactionCleanupOwner accepts retryable cleanup callbacks for
 // execution during EvaluationContext.Close. Implementations must queue the
 // callback and must not invoke it before the registration method returns.
@@ -172,6 +176,8 @@ type HostArgumentTransactionRejectedCleanupError struct {
 	cause       error
 	initialCloseErr error
 	transferred     bool
+	cleanupInProgress bool
+	transferInProgress bool
 }
 
 // Error describes both the rejected Begin response and its cleanup failure.
@@ -217,17 +223,39 @@ func (e *HostArgumentTransactionRejectedCleanupError) RetryCleanup() error {
 		return fmt.Errorf("%w: nil rejected cleanup error", ErrInvalidHostArgumentTransaction)
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	if e.transferred {
+		e.mu.Unlock()
 		return ErrHostArgumentTransactionCleanupTransferred
 	}
-	return e.retryCleanupLocked()
+	if e.cleanupInProgress || e.transferInProgress {
+		e.mu.Unlock()
+		return ErrHostArgumentTransactionCleanupInProgress
+	}
+	tx := e.transaction
+	if isNilInterface(tx) {
+		e.mu.Unlock()
+		return nil
+	}
+	e.cleanupInProgress = true
+	e.mu.Unlock()
+
+	closeErr := closeHostArgumentTransaction(tx)
+
+	e.mu.Lock()
+	e.cleanupInProgress = false
+	if closeErr == nil && e.transaction == tx {
+		e.transaction = nil
+	}
+	e.mu.Unlock()
+	if closeErr != nil {
+		return fmt.Errorf("retry rejected idempotent transaction cleanup: %w", closeErr)
+	}
+	return nil
 }
 
 // TransferCleanupTo moves the cleanup obligation into an EvaluationContext.
-// After a successful transfer, the caller must not retry it manually; the
-// context invokes the retained callback during Close and keeps it for later
-// Close attempts if the adapter still reports a cleanup failure.
+// The owner callback is registered without holding the error's state mutex:
+// owner implementations may call back into this error while registering.
 func (e *HostArgumentTransactionRejectedCleanupError) TransferCleanupTo(owner HostArgumentTransactionCleanupOwner) error {
 	if e == nil {
 		return fmt.Errorf("%w: nil rejected cleanup error", ErrInvalidHostArgumentTransaction)
@@ -236,17 +264,32 @@ func (e *HostArgumentTransactionRejectedCleanupError) TransferCleanupTo(owner Ho
 		return fmt.Errorf("%w: cleanup owner is required", ErrInvalidHostArgumentTransaction)
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	if e.transferred {
+		e.mu.Unlock()
 		return ErrHostArgumentTransactionCleanupTransferred
 	}
+	if e.cleanupInProgress || e.transferInProgress {
+		e.mu.Unlock()
+		return ErrHostArgumentTransactionCleanupInProgress
+	}
 	if isNilInterface(e.transaction) {
+		e.mu.Unlock()
 		return nil
 	}
-	if err := owner.RetainHostArgumentTransactionCleanup(e.retryCleanupFromOwner); err != nil {
+	e.transferInProgress = true
+	e.mu.Unlock()
+
+	err := owner.RetainHostArgumentTransactionCleanup(e.retryCleanupFromOwner)
+
+	e.mu.Lock()
+	e.transferInProgress = false
+	if err == nil {
+		e.transferred = true
+	}
+	e.mu.Unlock()
+	if err != nil {
 		return fmt.Errorf("transfer rejected transaction cleanup: %w", err)
 	}
-	e.transferred = true
 	return nil
 }
 
@@ -255,19 +298,29 @@ func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupFromOwner() er
 		return fmt.Errorf("%w: nil rejected cleanup error", ErrInvalidHostArgumentTransaction)
 	}
 	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.retryCleanupLocked()
-}
-
-func (e *HostArgumentTransactionRejectedCleanupError) retryCleanupLocked() error {
-	if isNilInterface(e.transaction) {
+	if e.cleanupInProgress {
+		e.mu.Unlock()
+		return ErrHostArgumentTransactionCleanupInProgress
+	}
+	tx := e.transaction
+	if isNilInterface(tx) {
+		e.mu.Unlock()
 		return nil
 	}
-	closeErr := closeHostArgumentTransaction(e.transaction)
+	e.cleanupInProgress = true
+	e.mu.Unlock()
+
+	closeErr := closeHostArgumentTransaction(tx)
+
+	e.mu.Lock()
+	e.cleanupInProgress = false
+	if closeErr == nil && e.transaction == tx {
+		e.transaction = nil
+	}
+	e.mu.Unlock()
 	if closeErr != nil {
 		return fmt.Errorf("retry rejected idempotent transaction cleanup: %w", closeErr)
 	}
-	e.transaction = nil
 	return nil
 }
 
