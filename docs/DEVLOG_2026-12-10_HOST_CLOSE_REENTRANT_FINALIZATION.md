@@ -16,7 +16,7 @@ That check did not cover the Host `Close` callback itself. A Host implementation
 
 ## Regression
 
-`TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose` makes the underlying Host Close register a cleanup item. It verifies the first Close reports the barrier, the adapter records Host Close completion without claiming full closure, the second Close drains the item without repeating Host Close, and a third Close is idempotent.
+`TestPublicHostTransactionAdapterRetriesCleanupRegisteredByHostClose` makes the underlying Host Close retain a real native object-reference lease and register its owned Variant for cleanup. It verifies the first Close reports the barrier while the lease remains outstanding, the second Close releases that lease without repeating Host Close, and a third Close is idempotent. The regression asserts exactly one Retain and one successful Release.
 
 ## Validation
 
