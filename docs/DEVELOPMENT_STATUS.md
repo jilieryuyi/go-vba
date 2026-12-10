@@ -20402,3 +20402,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Fixed the parallel stale-handoff gap in `EvaluationContext.retainPendingCloneCleanup`: a handle already completed by another owner is now rejected before queue/set insertion and before allocating a cleanup-dependency token; in-flight handles remain transferable. Added `TestEvaluationContextDoesNotRequeueCompletedCloneCleanupFromStaleError`, covering the external-retry-then-stale-replay sequence and checking no phantom queue entry, retained marker, or dependency token appears. Implementation: `545d6ea`; tests: `35677fd`, `18f0f91`; devlog: `2f56dd8`. No local Go test/race result is claimed.
+
+
+- Added `TestEvaluationContextRetainsInFlightCloneCleanupHandoff`: while an external retry is blocked inside Release, EvaluationContext must accept the still-retrying handle, create exactly one queue entry/retained marker/dependency token, then drain it after the external retry completes without a third Release. This guards against incorrectly treating `retrying` as `complete`. Test: `b88ea24`; devlog: `bbd04cb`. Local Go test/race results remain unavailable.
