@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestFileMutationBatchRecoveryLeaseExcludesCompetingOwner(t *testing.T) {
@@ -590,5 +591,80 @@ func TestPublishReceiptWithActiveRecoveryLeasePublishesForCurrentOwner(t *testin
 	}
 	if !published {
 		t.Fatal("receipt publisher was not called for the active owner")
+	}
+}
+
+
+func TestPublishReceiptWithActiveRecoveryLeaseSerializesConcurrentPublishers(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-publish-serialization")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+
+	firstCallbackEntered := make(chan struct{})
+	allowFirstCallbackReturn := make(chan struct{})
+	firstResult := make(chan error, 1)
+	go func() {
+		firstResult <- store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+			close(firstCallbackEntered)
+			<-allowFirstCallbackReturn
+			return nil
+		})
+	}()
+	select {
+	case <-firstCallbackEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first receipt publisher did not enter")
+	}
+
+	secondContext := &observedDoneContext{Context: context.Background(), done: make(chan struct{}), entered: make(chan struct{})}
+	secondCallbackEntered := make(chan struct{})
+	secondResult := make(chan error, 1)
+	go func() {
+		secondResult <- store.PublishReceiptWithActiveRecoveryLease(secondContext, request, token, epoch, func() error {
+			close(secondCallbackEntered)
+			return nil
+		})
+	}()
+	select {
+	case <-secondContext.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("second publisher did not reach the recovery gate")
+	}
+	select {
+	case <-secondCallbackEntered:
+		t.Fatal("second receipt publisher ran while the first publisher held the recovery gate")
+	default:
+	}
+
+	close(allowFirstCallbackReturn)
+	select {
+	case err := <-firstResult:
+		if err != nil {
+			t.Fatalf("first receipt publication: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first receipt publication did not finish")
+	}
+	select {
+	case err := <-secondResult:
+		if err != nil {
+			t.Fatalf("second receipt publication: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("second receipt publication did not finish after the first released the gate")
+	}
+	select {
+	case <-secondCallbackEntered:
+	default:
+		t.Fatal("second receipt publisher never ran")
 	}
 }
