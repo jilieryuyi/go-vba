@@ -60,3 +60,12 @@ Added two fault-injection tests at the WAL-backed operation-registry layer.
 - `TestWALRegistryCommitSyncFailureReopensToSingleCommittedResult` injects a Sync failure after a Committed result frame has been written. Reopen discovers the stable result token and recorded commit decision. A same-token terminal replay is accepted, while a conflicting token is rejected without replacing the recovered result.
 
 These tests model the observable outcome when a complete frame survives a failed Sync. They do not simulate power-loss durability or prove that an external Host side effect and the WAL append are one atomic transaction; publisher idempotency by OperationID remains required.
+
+
+## Cleanup registered during a cleanup retry
+
+Added `TestPublicHostTransactionAdapterRetriesCleanupRegisteredDuringCleanupRetry`. The first Host Close callback registers one native cleanup lease. During the next adapter Close, releasing that lease re-enters the adapter and registers a second, distinct lease while the retry helper is processing its detached batch.
+
+The regression asserts that the second Close returns the cleanup-registration barrier instead of publishing `closed`, while preserving `hostCloseComplete` and never invoking the already-successful Host Close again. A third Close drains the newly registered lease and completes idempotently. Expected native ownership counts are two Retains and two successful Releases, with exactly one underlying Host Close call.
+
+The test is committed but has not been executed. No local gofmt, focused test, full test, race, vet, or Windows Automation result is claimed; the repository's current Actions runner diagnostics remain unavailable.
