@@ -4,6 +4,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 )
 
 type blockingPendingCleanupLease struct {
@@ -156,5 +157,70 @@ func TestPendingCleanupRetryNotifiesOwnerRegisteredWhileRetryIsInFlight(t *testi
 		if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
 			t.Fatalf("%s Owner Token pending status = (%d,%d), want (0,0)", name, handles, refs)
 		}
+	}
+}
+
+
+func TestOwnerTokenConcurrentPruneAndRetryPreservesDoneNotification(t *testing.T) {
+	lease := &blockingPendingCleanupLease{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	_, cloneErr := CloneOwnedObjectReferences(ObjectValue(&blockingPendingCleanupOwner{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want failed rollback")
+	}
+	var pending *PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error %v does not expose pending cleanup", cloneErr)
+	}
+
+	owner := NewObjectReferenceOwnerToken()
+	owner.registerPendingCleanup(pending)
+	owner.CloseAdmission()
+	done := owner.Done()
+
+	retryResult := make(chan error, 1)
+	go func() { retryResult <- pending.Retry() }()
+	select {
+	case <-lease.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("cleanup retry did not enter blocking Release callback")
+	}
+
+	pruneDone := make(chan struct{})
+	go func() {
+		defer close(pruneDone)
+		for i := 0; i < 128; i++ {
+			owner.PruneCompletedPendingCleanups()
+		}
+	}()
+	select {
+	case <-pruneDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("concurrent pending cleanup pruning did not finish")
+	}
+	select {
+	case <-done:
+		t.Fatal("Owner Token Done closed while cleanup Release was still blocked")
+	default:
+	}
+
+	close(lease.release)
+	select {
+	case err := <-retryResult:
+		if err != nil {
+			t.Fatalf("pending cleanup retry: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("pending cleanup retry did not finish")
+	}
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Owner Token Done was lost during concurrent prune/retry")
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("final pending status = (%d,%d), want (0,0)", handles, refs)
 	}
 }
