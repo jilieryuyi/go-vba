@@ -44,3 +44,17 @@ Validation update:
 - GitHub Actions run `48500568104` was created for this change.
 - Both Go 1.23 and Windows native Automation jobs reported failure, but GitHub returned `steps: null` and `logs_url: null`; downloading either job log returned `BlobNotFound`.
 - The failure therefore cannot be attributed to a source/test assertion from available evidence. No passing CI or local Go test result is claimed.
+
+## Bidirectional cross-queue registration coverage
+
+Expanded `host_argument_transaction_mixed_cleanup_test.go` with two complementary cases:
+
+- `TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue`: successful Clone Rollback Release registers a new Stage snapshot cleanup. Since Stage is processed later in the same pass, Close drains it immediately.
+- `TestPublicHostTransactionCloseBarrierCatchesCrossQueueRegistration`: successful Stage snapshot Release creates a *new* partial Clone rollback obligation after the Clone queue was already drained. The final barrier must reject Host Close, and the next Close retries the new handle before closing the Host transaction.
+
+The fixtures now use actual independently retained object-reference leases for Stage snapshots and check the native lease accounting against the clone rollback only; ordinary source object references are not treated as owned leases.
+
+Validation update:
+- Latest test commit: `e4a8cd6`.
+- GitHub Actions run `48501409376`: Go 1.23 and Windows native Automation jobs both report failure.
+- Job metadata again has `steps: null` and `logs_url: null`. No actionable logs are available, so the source-level cause remains unknown. No passing test result is claimed.
