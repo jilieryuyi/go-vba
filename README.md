@@ -12,6 +12,10 @@ The development workflow, progress-reporting rules, and compatibility evidence p
 
 - [Cleanup dependency graph cycle validation (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_GRAPH_VALIDATION.md)
 
+## Recent development notes
+
+- [Cleanup dependency index invariants and sparse graph coverage (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_INDEX_BUCKETS.md)
+
 ## Project scope
 
 - VBA source loading and project/module representation
