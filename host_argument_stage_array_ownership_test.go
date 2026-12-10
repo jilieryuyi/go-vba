@@ -760,3 +760,80 @@ func TestPublicHostTransactionAdapterCloseDefersReentrantCleanupUntilNextPass(t 
 	if err := adapter.Close(); err != nil { t.Fatalf("idempotent third Close: %v", err) }
 	if tx.closeCalls != 1 { t.Fatalf("Host Close calls after idempotent Close = %d, want 1", tx.closeCalls) }
 }
+
+
+type partialCloneRollbackHostTransaction struct {
+	*bridgeTestTransaction
+	closeCalls int
+}
+
+func (tx *partialCloneRollbackHostTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+func TestStageArrayPartialRetainRollbackFailureIsRetriedByAdapterClose(t *testing.T) {
+	owner := &partialCloneFailureOwner{releaseFailures: 1}
+	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 1}}, runtime.Nothing())
+	if err != nil {
+		t.Fatalf("create source array: %v", err)
+	}
+	for index := int64(0); index < 2; index++ {
+		if err := source.SetArrayAt([]int64{index}, runtime.ObjectValue(owner)); err != nil {
+			t.Fatalf("set source element %d: %v", index, err)
+		}
+	}
+	// The source owns two leases. During StageArray's snapshot clone, the
+	// first Retain succeeds and the second fails; rollback of the first lease
+	// then fails once and must be handed to the adapter for a later retry.
+	owner.failAt = owner.retainCalls + 2
+	metadata := runtime.ArrayArgumentMetadata{
+		ElementDefault: runtime.Nothing(),
+		Bounds:         []runtime.ArrayBound{{Lower: 0, Upper: 1}},
+	}
+	tx := &partialCloneRollbackHostTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+
+	stageErr := adapter.StageArray(context.Background(), runtime.HostArgumentTransactionLocation{
+		Identity: "sheet1!A1",
+		Handle:   &struct{}{},
+	}, source, metadata)
+	if stageErr == nil || !strings.Contains(stageErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("StageArray error = %v, want partial snapshot Retain failure", stageErr)
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(stageErr, &pending) {
+		t.Fatalf("StageArray error %v does not preserve PendingObjectReferenceCleanup", stageErr)
+	}
+	if got, retrying, complete := pending.Status(); got != 1 || retrying || complete {
+		t.Fatalf("pending rollback status = (%d, %v, %v), want (1, false, false)", got, retrying, complete)
+	}
+	adapter.mu.Lock()
+	queued := len(adapter.pendingCloneCleanup)
+	adapter.mu.Unlock()
+	if queued != 1 {
+		t.Fatalf("adapter pending clone cleanup = %d, want 1", queued)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls before rollback retry = %d, want 0", tx.closeCalls)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("adapter Close should retry partial snapshot rollback before Host Close: %v", err)
+	}
+	if got, retrying, complete := pending.Status(); got != 0 || retrying || !complete {
+		t.Fatalf("pending rollback status after adapter Close = (%d, %v, %v), want (0, false, true)", got, retrying, complete)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after rollback retry = %d, want 1", tx.closeCalls)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("rollback lease releases after adapter Close = %d, want 1", owner.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close source array: %v", err)
+	}
+	if owner.releases != 3 {
+		t.Fatalf("final native releases = %d, want 3 (one rolled-back clone plus two source leases)", owner.releases)
+	}
+}
