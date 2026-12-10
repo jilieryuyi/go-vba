@@ -58,11 +58,11 @@ func TestPublicHostArgumentReferenceWritePreservesNestedObjectVariantGraph(t *te
 		t.Fatalf("Host Write calls = %d, want 1", reference.writes)
 	}
 
-		direct, err := nestedUDTObject(nestedValue)
+	direct, err := nestedUDTObject(reference.value.inner)
 	if err != nil {
 		t.Fatalf("read nested direct object reference: %v", err)
 	}
-	arrayObject, err := nestedUDTArrayObject(nestedValue)
+	arrayObject, err := nestedUDTArrayObject(reference.value.inner)
 	if err != nil {
 		t.Fatalf("read nested array object reference: %v", err)
 	}
