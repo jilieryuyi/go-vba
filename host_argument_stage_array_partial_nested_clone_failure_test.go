@@ -251,6 +251,12 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 	if got := len(adapter.pendingDependentStageCleanup); got != 1 {
 		t.Fatalf("dependency-blocked stage snapshot cleanup values = %d, want 1", got)
 	}
+	if len(adapter.pendingDependentStageCleanupTokens) != 1 || adapter.pendingDependentStageCleanupTokens[0].CanComplete() {
+		t.Fatal("dependency registry did not block the earlier Stage snapshot behind Clone Rollback")
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("cleanup dependency registry invalid before Close: %v", err)
+	}
 	if tx.closeCalls != 0 {
 		t.Fatalf("Host Close calls before cleanup = %d, want 0", tx.closeCalls)
 	}
@@ -514,6 +520,12 @@ func TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup(t *tes
 	if len(adapter.pendingCloneCleanup) != 1 || len(adapter.pendingDependentStageCleanup) != 1 {
 		t.Fatalf("ReadArray dependency queues = clone:%d dependent-stage:%d, want 1/1",
 			len(adapter.pendingCloneCleanup), len(adapter.pendingDependentStageCleanup))
+	}
+	if len(adapter.pendingDependentStageCleanupTokens) != 1 || adapter.pendingDependentStageCleanupTokens[0].CanComplete() {
+		t.Fatal("ReadArray dependency registry did not block the earlier snapshot behind metadata Clone Rollback")
+	}
+	if err := adapter.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("ReadArray cleanup dependency registry invalid before Close: %v", err)
 	}
 	if err := adapter.Close(); err == nil {
 		t.Fatal("first Close succeeded; want metadata clone rollback retry failure")
