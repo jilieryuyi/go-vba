@@ -780,6 +780,21 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 		t.mu.Unlock()
 		return cleanupErr
 	}
+
+	// A Release callback may re-enter adapter-owned cleanup registration.
+	// The retry helpers detach their current batches, so a newly registered
+	// obligation is intentionally left for a later Close pass. Never cross
+	// the Host Close boundary while either queue has gained new work.
+	t.mu.Lock()
+	pendingCloneCleanup := len(t.pendingCloneCleanup)
+	pendingStageCleanup := len(t.pendingStageCleanup)
+	if pendingCloneCleanup != 0 || pendingStageCleanup != 0 {
+		t.closeInProgress = false
+		t.mu.Unlock()
+		return fmt.Errorf("%w: transaction adapter has cleanup registered during Close (clone=%d, stage=%d)", ErrInvalidHostArgumentTransaction, pendingCloneCleanup, pendingStageCleanup)
+	}
+	t.mu.Unlock()
+
 	closeErr := callPublicHostTransactionCallback("Close", func() error {
 		return t.transaction.Close()
 	})
