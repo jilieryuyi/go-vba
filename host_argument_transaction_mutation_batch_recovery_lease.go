@@ -408,3 +408,46 @@ func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, req
 	if err := syncWALSnapshotDirectory(root); err != nil { return 0, fmt.Errorf("govba: persist recovery fencing epoch: %w", err) }
 	return next, nil
 }
+
+
+// PublishReceiptWithActiveRecoveryLease holds the operation recovery gate
+// across ownership validation, epoch high-water validation, and receipt
+// publication. This closes the TOCTOU window in which an owner could pass
+// preflight validation, lose its lease, and still append a stale receipt.
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) PublishReceiptWithActiveRecoveryLease(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	token string,
+	epoch uint64,
+	publish func() error,
+) error {
+	if s == nil || s.root == "" || ctx == nil || token == "" || epoch == 0 || publish == nil {
+		return fmt.Errorf("%w: lease store, context, token, epoch, and receipt publisher are required", ErrInvalidHostArgumentTransaction)
+	}
+	if err := request.Validate(); err != nil { return err }
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
+	if err != nil { return err }
+	defer gate.Close()
+	if err := ctx.Err(); err != nil { return err }
+
+	data, err := os.ReadFile(s.leasePath(request))
+	if err != nil {
+		return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err)
+	}
+	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
+	if err != nil {
+		return fmt.Errorf("%w: invalid active recovery lease record: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err)
+	}
+	if record.Version != 2 || record.Domain != request.DomainIdentity ||
+		record.OperationID != string(request.OperationID) || record.Fingerprint != request.Fingerprint ||
+		record.Token != token || record.Epoch != epoch {
+		return ErrHostArgumentTransactionMutationReceiptStaleEpoch
+	}
+	current, err := s.CurrentFencingEpoch(ctx, request)
+	if err != nil { return err }
+	if current != epoch {
+		return fmt.Errorf("%w: active owner epoch %d, operation high-water %d", ErrHostArgumentTransactionMutationReceiptStaleEpoch, epoch, current)
+	}
+	if err := ctx.Err(); err != nil { return err }
+	return publish()
+}
