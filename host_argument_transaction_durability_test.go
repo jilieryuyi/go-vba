@@ -204,3 +204,46 @@ func TestRegistryWALRejectsRemovedOrReplacedPath(t *testing.T) {
 		})
 	}
 }
+
+
+func TestDurabilityInspectionKeepsConfiguredCapabilitiesAfterBackingRootsDisappear(t *testing.T) {
+	root := t.TempDir()
+	receiptRoot := filepath.Join(root, "receipts")
+	leaseRoot := filepath.Join(root, "leases")
+	manifestRoot := filepath.Join(root, "manifests")
+	evidenceRoot := filepath.Join(root, "evidence")
+
+	receipt, err := OpenFileHostArgumentTransactionMutationReceiptStore(receiptRoot)
+	if err != nil { t.Fatal(err) }
+	lease, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(leaseRoot)
+	if err != nil { t.Fatal(err) }
+	manifest, err := OpenFileHostArgumentTransactionMutationBatchManifestStore(manifestRoot)
+	if err != nil { t.Fatal(err) }
+	evidence, err := OpenFileHostArgumentTransactionCommitEvidenceStore(evidenceRoot)
+	if err != nil { t.Fatal(err) }
+
+	before := InspectHostArgumentTransactionDurabilityWithStores(receipt, lease, nil, manifest, evidence)
+	if !before.Core.ReceiptJournalConfigured || !before.Core.RecoveryLeaseConfigured ||
+		!before.ManifestConfigured || !before.CommitEvidenceConfigured {
+		t.Fatalf("stores not reported configured before removal: %+v", before)
+	}
+
+	for _, path := range []string{receiptRoot, leaseRoot, manifestRoot, evidenceRoot} {
+		if err := os.RemoveAll(path); err != nil { t.Fatal(err) }
+	}
+
+	// Inspection is deliberately a no-I/O capability snapshot. It must not
+	// silently reinterpret a configured path-backed store as unconfigured just
+	// because its backing directory was removed after construction.
+	after := InspectHostArgumentTransactionDurabilityWithStores(receipt, lease, nil, manifest, evidence)
+	if !after.Core.ReceiptJournalConfigured || !after.Core.RecoveryLeaseConfigured ||
+		!after.ManifestConfigured || !after.CommitEvidenceConfigured {
+		t.Fatalf("configured state changed after external root removal: %+v", after)
+	}
+	if after.Core.ReceiptJournal != before.Core.ReceiptJournal ||
+		after.Core.RecoveryLease != before.Core.RecoveryLease ||
+		after.Manifest != before.Manifest ||
+		after.CommitEvidence != before.CommitEvidence {
+		t.Fatalf("filesystem removal changed implementation capability snapshot: before=%+v after=%+v", before, after)
+	}
+}
