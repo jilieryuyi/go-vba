@@ -664,15 +664,26 @@ func TestEnvironmentArrayReDimPreserveAndEraseKeepForeignOwnerPinsBalanced(t *te
 func TestMultipleReceivingContextsReleaseForeignClassOwnershipIndependently(t *testing.T) {
 	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	classModule := &ast.Module{Name: "MultiForeignOwnerClass", Kind: ast.ClassModule}
-	if err := declaring.RegisterClassModule(classModule); err != nil { t.Fatalf("register Class: %v", err) }
+	if err := declaring.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
 	value, err := declaring.Evaluate(parseExpressionForContext("New MultiForeignOwnerClass"))
-	if err != nil { t.Fatalf("construct Class: %v", err) }
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
 	object, err := value.Object()
-	if err != nil { t.Fatalf("read Class object: %v", err) }
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
 	instance, ok := object.(*classInstance)
-	if !ok { t.Fatalf("Class object type = %T", object) }
+	if !ok {
+		t.Fatalf("Class object type = %T", object)
+	}
 
-	type receiver struct { context *EvaluationContext; environment *Environment }
+	type receiver struct {
+		context     *EvaluationContext
+		environment *Environment
+	}
 	receivers := make([]receiver, 2)
 	for i := range receivers {
 		receivers[i].context = NewEvaluationContext(semantic.ModuleOptions{})
@@ -691,18 +702,26 @@ func TestMultipleReceivingContextsReleaseForeignClassOwnershipIndependently(t *t
 		t.Fatalf("declaring Close with two consumers = %v, want foreign-owner blocker", err)
 	}
 
-	if err := receivers[0].environment.Close(); err != nil { t.Fatalf("close first receiver: %v", err) }
+	if err := receivers[0].environment.Close(); err != nil {
+		t.Fatalf("close first receiver: %v", err)
+	}
 	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
 		t.Fatalf("after first receiver release = %d/%d, want 1/1", owners, references)
 	}
 	if err := declaring.Close(); !errors.Is(err, ErrForeignClassOwnerReferences) {
 		t.Fatalf("declaring Close with second consumer = %v, want foreign-owner blocker", err)
 	}
-	if err := instance.ensureAlive(); err != nil { t.Fatalf("Class disposed while second consumer retained it: %v", err) }
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("Class disposed while second consumer retained it: %v", err)
+	}
 
-	if err := receivers[1].environment.Close(); err != nil { t.Fatalf("close second receiver: %v", err) }
+	if err := receivers[1].environment.Close(); err != nil {
+		t.Fatalf("close second receiver: %v", err)
+	}
 	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
 		t.Fatalf("after final receiver release = %d/%d, want 0/0", owners, references)
 	}
-	if err := declaring.Close(); err != nil { t.Fatalf("declaring Close after final release: %v", err) }
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("declaring Close after final release: %v", err)
+	}
 }
