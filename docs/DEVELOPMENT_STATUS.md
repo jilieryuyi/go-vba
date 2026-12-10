@@ -20586,3 +20586,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Owner-token admission stress: added `TestObjectReferenceOwnerConcurrentCloneAdmissionCloseDrainsEveryLease` (100 rounds × 64 goroutines) to race owner-aware clone transactions against `CloseAdmission`, then assert `AcquisitionsDone`, `Done`, zero outstanding leases, and balanced underlying retain/release counts. See `docs/DEVLOG_2026-12-10_OWNER_TOKEN_ADMISSION_STRESS.md`. Committed in `a81015d` and `ba9151f`; documentation in `2a1a2c8`. Execution and race-detector validation remain pending.
+
+
+- Collection/Dictionary storage retention: `Collection.Remove` and `Dictionary.Remove` now zero their vacated backing-array slots after slice compaction, preventing removed Variant payloads from remaining reachable through retained slice capacity. Regression tests inspect the cleared slots. See `docs/DEVLOG_2026-12-10_COLLECTION_DICTIONARY_STORAGE_RETENTION.md`; commits `dc008c1`, `3b28ffb`, `dda151d`, `e8f2fd5`, `9a64f67`. Tests have not yet been executed in this environment.
