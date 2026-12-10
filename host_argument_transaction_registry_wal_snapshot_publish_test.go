@@ -101,3 +101,41 @@ func TestWALCheckpointDirectorySyncFailureDoesNotTruncateJournal(t *testing.T) {
 		t.Fatalf("overlap recovery = (%+v, %v), want original record", entries, err)
 	}
 }
+
+
+func TestCleanupStaleWALSnapshotTempsIsScopedToSnapshotPath(t *testing.T) {
+	dir := t.TempDir()
+	firstSnapshot := filepath.Join(dir, "first.wal.snapshot")
+	secondSnapshot := filepath.Join(dir, "second.wal.snapshot")
+	firstTemp := filepath.Join(dir, walSnapshotTempPatternPrefix(firstSnapshot)+"orphan.tmp")
+	secondTemp := filepath.Join(dir, walSnapshotTempPatternPrefix(secondSnapshot)+"active.tmp")
+	for _, path := range []string{firstTemp, secondTemp} {
+		if err := os.WriteFile(path, []byte("partial"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := cleanupStaleWALSnapshotTemps(firstSnapshot); err != nil {
+		t.Fatalf("cleanup first snapshot temps: %v", err)
+	}
+	if _, err := os.Stat(firstTemp); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("first snapshot temp still exists: %v", err)
+	}
+	if _, err := os.Stat(secondTemp); err != nil {
+		t.Fatalf("cleanup for first WAL affected second WAL temp: %v", err)
+	}
+}
+
+func TestCleanupStaleWALSnapshotTempsFailsClosedOnNonRegularArtifact(t *testing.T) {
+	dir := t.TempDir()
+	snapshot := filepath.Join(dir, "registry.wal.snapshot")
+	artifact := filepath.Join(dir, walSnapshotTempPatternPrefix(snapshot)+"unexpected.tmp")
+	if err := os.Mkdir(artifact, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := cleanupStaleWALSnapshotTemps(snapshot); err == nil {
+		t.Fatal("cleanup unexpectedly removed a non-regular artifact")
+	}
+	if info, err := os.Stat(artifact); err != nil || !info.IsDir() {
+		t.Fatalf("non-regular artifact changed after rejected cleanup: info=%v err=%v", info, err)
+	}
+}
