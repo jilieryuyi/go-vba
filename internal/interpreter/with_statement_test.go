@@ -532,3 +532,45 @@ func TestWithUDTArrayElementRetainsNestedFieldStorage(t *testing.T) {
 		t.Fatalf("With stacks leaked: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
 	}
 }
+
+
+func TestWithRejectsNullNothingAndScalarReceiversWithoutLeakingScope(t *testing.T) {
+	for name, receiver := range map[string]runtime.Variant{
+		"Null":    runtime.Null(),
+		"Nothing": runtime.Nothing(),
+		"Scalar":  runtime.Long(7),
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+			if err := ctx.DeclareVariable("receiver", receiver); err != nil {
+				t.Fatal(err)
+			}
+			program := parseStatementsForContext(
+				"With receiver\n" +
+					"  .Value = 1\n" +
+					"End With",
+			)
+			if err := ctx.Execute(program); err == nil {
+				t.Fatal("expected invalid With receiver to fail")
+			}
+			if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+				t.Fatalf("invalid receiver leaked With scope: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+			}
+		})
+	}
+}
+
+func TestWithReceiverEvaluationFailureDoesNotEnterScope(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	program := parseStatementsForContext(
+		"With missingWithReceiver\n" +
+				"  .Value = 1\n" +
+			"End With",
+	)
+	if err := ctx.Execute(program); err == nil {
+		t.Fatal("expected unresolved receiver expression to fail")
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 {
+		t.Fatalf("receiver evaluation failure leaked With scope: values=%d cells=%d", len(ctx.withStack), len(ctx.withCellStack))
+	}
+}
