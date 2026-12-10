@@ -261,7 +261,7 @@ func cloneOwnedAutomationValue(value AutomationValue, depth int, acquired *[]Aut
 	case AutomationBSTR:
 		out.Value = payload.Clone()
 	case []uint16:
-		out.Value = append([]uint16(nil), payload...)
+		out.Value = cloneUTF16Units(payload)
 	default:
 		out.Value = value.Value
 	}
