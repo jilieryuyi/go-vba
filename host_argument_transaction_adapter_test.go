@@ -1748,3 +1748,92 @@ func TestPublicHostTransactionAdapterStageReleasesNativeSnapshotAfterCallbackFai
 		})
 	}
 }
+
+
+type retryScalarStageNativeOwner struct {
+	retains int
+	releases int
+	failuresRemaining int
+}
+
+type retryScalarStageNativeLease struct {
+	owner *retryScalarStageNativeOwner
+	closed bool
+}
+
+func (owner *retryScalarStageNativeOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	owner.retains++
+	return &retryScalarStageNativeLease{owner: owner}, nil
+}
+
+func (lease *retryScalarStageNativeLease) Close() error {
+	if lease.closed {
+		return nil
+	}
+	if lease.owner.failuresRemaining > 0 {
+		lease.owner.failuresRemaining--
+		return errors.New("injected native lease release failure")
+	}
+	lease.closed = true
+	lease.owner.releases++
+	return nil
+}
+
+type retryScalarStageCleanupTransaction struct {
+	*bridgeTestTransaction
+	closeCalls int
+}
+
+func (tx *retryScalarStageCleanupTransaction) Close() error {
+	tx.closeCalls++
+	return nil
+}
+
+func TestPublicHostTransactionAdapterRetriesScalarStageSnapshotCleanupBeforeHostClose(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &retryScalarStageNativeOwner{failuresRemaining: 2}
+	source := runtime.ObjectValue(owner)
+	if owner.retains != 1 {
+		t.Fatalf("source Retain calls = %d, want 1", owner.retains)
+	}
+	underlying := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	stageErr := adapter.Stage(context.Background(), location, source)
+	if stageErr == nil || !strings.Contains(stageErr.Error(), "injected native lease release failure") {
+		t.Fatalf("Stage error = %v, want snapshot cleanup failure", stageErr)
+	}
+	if owner.retains != 2 || owner.releases != 0 {
+		t.Fatalf("native retain/release after Stage = %d/%d, want 2/0", owner.retains, owner.releases)
+	}
+	if underlying.closeCalls != 0 {
+		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", underlying.closeCalls)
+	}
+
+	firstCloseErr := adapter.Close()
+	if firstCloseErr == nil || !strings.Contains(firstCloseErr.Error(), "injected native lease release failure") {
+		t.Fatalf("first Close error = %v, want pending snapshot cleanup failure", firstCloseErr)
+	}
+	if underlying.closeCalls != 0 {
+		t.Fatalf("Host Close calls after failed cleanup retry = %d, want 0", underlying.closeCalls)
+	}
+	if owner.releases != 0 {
+		t.Fatalf("native releases after failed retry = %d, want 0", owner.releases)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after cleanup retry: %v", err)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("native releases after successful retry = %d, want 1", owner.releases)
+	}
+	if underlying.closeCalls != 1 {
+		t.Fatalf("Host Close calls after successful cleanup = %d, want 1", underlying.closeCalls)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close caller-owned source: %v", err)
+	}
+	if owner.releases != 2 {
+		t.Fatalf("final native releases = %d, want 2", owner.releases)
+	}
+}
