@@ -88,6 +88,27 @@ func OpenFileHostArgumentTransactionMutationBatchManifestStore(root string) (*Fi
 	return &FileHostArgumentTransactionMutationBatchManifestStore{root:absolute}, nil
 }
 
+// HostArgumentTransactionMutationBatchManifestDurability reports
+// implementation-level persistence capabilities of the immutable manifest store.
+type HostArgumentTransactionMutationBatchManifestDurability struct {
+	AtomicNoReplacePublication bool
+	FileContentSync bool
+	DirectoryEntrySync bool
+}
+
+// DurabilityCapabilities reports implementation capabilities, not a
+// filesystem-independent power-loss guarantee.
+func (s *FileHostArgumentTransactionMutationBatchManifestStore) DurabilityCapabilities() HostArgumentTransactionMutationBatchManifestDurability {
+	if s == nil || s.root == "" {
+		return HostArgumentTransactionMutationBatchManifestDurability{}
+	}
+	return HostArgumentTransactionMutationBatchManifestDurability{
+		AtomicNoReplacePublication: true,
+		FileContentSync: true,
+		DirectoryEntrySync: syncHostArgumentTransactionReceiptDirectorySupported(),
+	}
+}
+
 func (s *FileHostArgumentTransactionMutationBatchManifestStore) path(request HostArgumentTransactionOperationRequest) (string,error) {
 	if s == nil || s.root == "" { return "", fmt.Errorf("%w: manifest store is required", ErrInvalidHostArgumentTransaction) }
 	if err := request.Validate(); err != nil { return "",err }
