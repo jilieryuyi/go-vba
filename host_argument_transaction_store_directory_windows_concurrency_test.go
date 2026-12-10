@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"sync"
 	"testing"
 )
@@ -79,7 +78,7 @@ func TestWindowsTransactionStoreConcurrentPublicationIsNoReplace(t *testing.T) {
 	if err := publishHostArgumentTransactionStoreFile(root, info, "concurrent.record", []byte("replacement")); !errors.Is(err, os.ErrExist) {
 		t.Fatalf("later publication error=%v, want os.ErrExist", err)
 	}
-	got, err = os.ReadFile(filepath.Join(root, "concurrent.record"))
+	got, err = readHostArgumentTransactionStoreFile(root, info, "concurrent.record")
 	if err != nil {
 		t.Fatal(err)
 	}
