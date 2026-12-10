@@ -105,7 +105,7 @@ func (s *FileHostArgumentTransactionMutationBatchManifestStore) DurabilityCapabi
 	return HostArgumentTransactionMutationBatchManifestDurability{
 		AtomicNoReplacePublication: true,
 		FileContentSync: true,
-		DirectoryEntrySync: syncHostArgumentTransactionReceiptDirectorySupported(),
+		DirectoryEntrySync: hostArgumentTransactionReceiptDirectorySyncSupported(),
 	}
 }
 
