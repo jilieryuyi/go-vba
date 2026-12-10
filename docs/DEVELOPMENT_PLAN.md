@@ -7994,3 +7994,13 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify a failed Release from the retired-value queue is retained for EvaluationContext retry.
 - [x] Verify already released values remain idempotent during retry and the failed lease is released exactly once.
 - [ ] Run focused interpreter tests, full Go 1.23 tests, race detector, vet, and Windows Automation on an assigned runner.
+
+
+
+## 2026-12-10 — Host transaction Read snapshot ownership
+- [x] Preserve owned native object leases returned by transactional Read/ReadArray instead of dropping them through semantic Variant.Clone.
+- [x] Retain transferred source snapshots until the Host ByRef stage has released its own copies.
+- [x] Release transferred snapshots on stage initialization failure and pre-stage validation failure, retaining failed cleanup for retry.
+- [x] Add a regression proving transferred source and stage-owned leases are each released exactly once.
+- [ ] Add full ReadArray integration coverage for object-bearing elements and object-bearing metadata defaults, including validation and cleanup failure.
+- [ ] Run focused/full Go tests, race detector, vet, and Windows Automation on an assigned runner.
