@@ -734,3 +734,65 @@ func TestMultipleForeignEnvironmentsIndependentlyBlockDeclaringContextClose(t *t
 		t.Fatal("declaring Context Close did not dispose Class after final foreign owner released")
 	}
 }
+
+
+func TestForeignOwnerContextCloseReleasesOnlyItsOwnClassReferences(t *testing.T) {
+	declaring := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	classModule := &ast.Module{Name: "ContextCloseForeignClass", Kind: ast.ClassModule}
+	if err := declaring.RegisterClassModule(classModule); err != nil {
+		t.Fatalf("register Class: %v", err)
+	}
+	value, err := declaring.Evaluate(parseExpressionForContext("New ContextCloseForeignClass"))
+	if err != nil {
+		t.Fatalf("construct Class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read Class object: %v", err)
+	}
+	instance, ok := object.(*classInstance)
+	if !ok {
+		t.Fatalf("Class object type = %T", object)
+	}
+
+	receivers := []*EvaluationContext{
+		NewEvaluationContext(semantic.ModuleOptions{}),
+		NewEvaluationContext(semantic.ModuleOptions{}),
+	}
+	for i, receiver := range receivers {
+		if err := receiver.Variables.Declare("shared", value, false); err != nil {
+			t.Fatalf("store Class in receiver Context %d: %v", i, err)
+		}
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 2 || references != 2 {
+		t.Fatalf("initial foreign owner counts = %d/%d, want 2/2", owners, references)
+	}
+
+	if err := receivers[0].Close(); err != nil {
+		t.Fatalf("close first receiving Context: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 1 || references != 1 {
+		t.Fatalf("counts after first receiver Context Close = %d/%d, want 1/1", owners, references)
+	}
+	if err := instance.ensureAlive(); err != nil {
+		t.Fatalf("first receiver teardown disposed Class still held by second receiver: %v", err)
+	}
+	err = declaring.Close()
+	var blocker *ForeignClassOwnerReferencesError
+	if !errors.As(err, &blocker) || blocker.Owners != 1 || blocker.References != 1 {
+		t.Fatalf("declaring Close with second receiver alive = %v, want 1/1 blocker", err)
+	}
+
+	if err := receivers[1].Close(); err != nil {
+		t.Fatalf("close second receiving Context: %v", err)
+	}
+	if owners, references := declaring.foreignClassOwnerCounts(); owners != 0 || references != 0 {
+		t.Fatalf("counts after second receiver Context Close = %d/%d, want 0/0", owners, references)
+	}
+	if err := declaring.Close(); err != nil {
+		t.Fatalf("retry declaring Context Close: %v", err)
+	}
+	if !instance.isDisposed() {
+		t.Fatal("declaring Context did not dispose Class after all receiving Contexts closed")
+	}
+}
