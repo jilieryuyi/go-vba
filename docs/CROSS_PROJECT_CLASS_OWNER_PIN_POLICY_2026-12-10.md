@@ -76,3 +76,20 @@ Recent Actions attempts have failed before runner assignment (runner_id: 0, empt
 ## Scope
 
 This work changes only VBA runtime object lifetime and Host ownership boundaries. It does not implement Office object models and does not duplicate the existing Go Office document kernel.
+## Implementation status — 2026-12-10
+
+Implemented in the current branch:
+
+- Receiving owner tokens can carry an opaque EvaluationContext identity.
+- Root Variables, procedure activation Environments, and Class field Environments are tagged with their managing Context. The Context cleanup-token registration path also binds previously untagged managed Environments.
+- Direct classInstance owner-aware retains register a foreign pin against the declaring Context. Same-Context tokens bypass the foreign registry.
+- The foreign lease keeps its pin across failed or panicking underlying Release and clears it only after successful Release.
+- EvaluationContext.Close checks the foreign-owner registry before taking the Class instance disposal snapshot and returns a typed retryable blocker.
+- Focused unit tests cover owner identity, same/foreign classification, independent owner counts, failed Release retry, idempotence, and Close retry after the pin is cleared.
+
+Not yet verified or complete:
+
+- End-to-end project-reference tests with a real Class instance and Environment in a second EvaluationContext.
+- An audit of every module/static Environment creation path and any distinct interface projection/adapter wrapper.
+- Concurrency and panic injection tests for retain-versus-Close and release callbacks.
+- gofmt, go test, go test -race, and go vet results. Current GitHub Actions attempts still fail before exposing job steps; no passing test result is claimed.
