@@ -27,6 +27,11 @@ func (a *delayedWorkerLeaseFencedAdapter) ObserveMutation(
 	mutation HostArgumentTransactionMutation,
 ) (HostArgumentTransactionStateCondition, error) {
 	a.observeCalls++
+	// Capture the authoritative state first, then pause before returning it.
+	// The caller therefore resumes with a stale ExpectedBefore snapshot even
+	// though the successor may already have reconciled a newer Host state.
+	observed, err := a.host.ObserveMutation(ctx, request, mutation)
+	if err != nil { return HostArgumentTransactionStateCondition{}, err }
 	if a.blockFirst && a.observeCalls == 1 {
 		close(a.observed)
 		select {
@@ -35,7 +40,7 @@ func (a *delayedWorkerLeaseFencedAdapter) ObserveMutation(
 			return HostArgumentTransactionStateCondition{}, ctx.Err()
 		}
 	}
-	return a.host.ObserveMutation(ctx, request, mutation)
+	return observed, nil
 }
 
 func (a *delayedWorkerLeaseFencedAdapter) ApplyMutation(
