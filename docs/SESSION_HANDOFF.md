@@ -5583,3 +5583,11 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Test commit: `d592072`. Detailed record: `docs/DEVLOG_2026-12-10_WAL_CONCURRENT_FENCING.md`.
 - This is in-process multi-handle concurrency coverage, not cross-process or Host-side-effect atomicity proof.
 - Next: inspect standard full-history Checkpoint and Snapshot v2 baseline-extension behavior with fenced records, then expand to subprocess-level writer-lease takeover tests if the lease lifecycle permits deterministic coverage.
+
+
+## 2026-12-10 — repeated Snapshot v2 compaction fencing
+
+- Added `TestWALRegistryRepeatedCompactPreservesFencingEpochHighWater`: operation reaches CommitDecided at epoch 7, is compacted, receives epoch 9 in the post-baseline WAL tail, is compacted a second time through baseline extension, then is reopened. Epoch 9 and commit-decision evidence must survive; epoch 7 is rejected and epoch 9 can commit.
+- Test commit: `dd93510`. Detailed record: `docs/DEVLOG_2026-12-10_WAL_REPEATED_COMPACT_FENCING.md`.
+- This adds the missing integration case where a fencing high-water change happens between two Snapshot v2 compactions. It does not prove cross-process fencing or Host side-effect atomicity.
+- Next: exercise the same repeated-compaction scenario with partial truncation during the second compact and validate recovery from both old-tail overlap and a partially truncated tail.
