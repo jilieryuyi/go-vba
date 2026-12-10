@@ -15,6 +15,14 @@ type commitThenCancelAtomicHostAdapter struct {
 	cancelAfterCommit bool
 }
 
+func (a *commitThenCancelAtomicHostAdapter) AdvanceFencingEpoch(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	epoch uint64,
+) error {
+	return a.inner.AdvanceFencingEpoch(ctx, request, epoch)
+}
+
 func (a *commitThenCancelAtomicHostAdapter) ObserveMutation(
 	ctx context.Context,
 	request HostArgumentTransactionOperationRequest,
@@ -130,5 +138,22 @@ func TestAtomicHostCommitBeforeReceiptPublicationRecoversAcrossLeaseHandoff(t *t
 	}
 	if len(ledger.receipts) != 1 {
 		t.Fatalf("Host idempotency receipts=%d, want one", len(ledger.receipts))
+	}
+
+	// A later recovery can find only terminal Applied receipts and perform no
+	// mutation work. Lease acquisition must still advance the Host fence.
+	if _, _, err := coordinator.RecoverPreparedBatch(
+		context.Background(), request, []HostArgumentTransactionMutation{mutation},
+	); err != nil {
+		t.Fatalf("terminal-receipt recovery: %v", err)
+	}
+	ledger.mu.Lock()
+	hostEpoch = ledger.epochs[scope]
+	ledger.mu.Unlock()
+	if hostEpoch != 3 {
+		t.Fatalf("Host fencing high-water after terminal-receipt recovery=%d, want 3", hostEpoch)
+	}
+	if ledger.effects != 1 {
+		t.Fatalf("terminal-receipt recovery repeated Host effect: %d", ledger.effects)
 	}
 }
