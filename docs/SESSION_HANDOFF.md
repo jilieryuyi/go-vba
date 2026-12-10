@@ -6076,3 +6076,16 @@ Date: 2026-12-10
 
 
 - CI follow-up for receipt directory-sync regression: push run `48569126666` initially failed both Go 1.23 and Windows native Automation jobs. Job log download returned `BlobNotFound`, so root cause is unknown. Failed-job rerun was requested successfully and the run was queued at the last check. No pass is claimed. Devlog: `docs/DEVLOG_2026-12-10_RECEIPT_DIRECTORY_SYNC_REOPEN.md`.
+
+
+# Host commit rollback regression
+
+Date: 2026-12-10
+
+- Added `TestAtomicMutationTestStoreRollsBackMemoryWhenDurableCommitFails`.
+- The restartable test fixture now snapshots and restores its in-memory state, fencing owner, epoch, applied count, and idempotency outcomes when persistence fails.
+- The test verifies a failed commit leaves no partial in-memory/durable state, then a retry commits exactly one side effect and survives a fresh-store reopen.
+- Commits: `99b226a` (test), `bf55d41` (devlog).
+- This is a test-fixture transaction contract regression, not a production Host store or cross-process lock.
+- Prior workflow `48569351382` failed both jobs; log downloads returned `BlobNotFound`. Continue to inspect CI on the new commit; do not claim tests passed.
+- Next: diagnose runner/job configuration or retrieve actionable CI output, then extend fault injection to temp-write/file-sync/rename/directory-sync boundaries with explicit old/new snapshot expectations.
