@@ -85,3 +85,13 @@ The Linux helper anchors the directory being modified, but marker-name replaceme
 - Commits: `cc10b707cd61e24522fd6e3103399894cd4e93f7`, `e9de792f2a5224d3e5a8d1da05642d6926c62f88`.
 
 The identity check and `unlinkat` are still separate operations. A hostile concurrent process can theoretically replace the directory entry in the remaining interval; this is narrower detection, not atomic compare-and-unlink.
+
+## Linux lease-marker creation is now root-handle relative
+
+- Lease acquisition no longer creates the marker through a pathname-only `os.OpenFile` call on Linux.
+- The Linux helper opens the staging root with `O_DIRECTORY|O_NOFOLLOW`, verifies the opened directory against the previously inspected root identity, and uses `openat(O_CREAT|O_EXCL|O_NOFOLLOW)` to publish the marker relative to that directory handle.
+- The non-Linux implementation retains the existing identity-checked pathname fallback.
+- Added tests for successful root-relative creation and rejection when the root path has been replaced.
+- Commits: `a6278351969aee11bd32dbc850e43427ad13be0c`, `7f742cdf8acc38aad32555219d3f096f2a7f8e52`, `32c6f4cd2658fa4af30dddf8dbd8b3b2c90ba5d7`, `f0f945bc54a947588ff19888bdb6acd636000401`.
+
+This anchors creation to the directory inode opened by the helper. It does not yet convert marker writes, staging payload Save/Load, or all directory durability operations to handle-relative I/O.
