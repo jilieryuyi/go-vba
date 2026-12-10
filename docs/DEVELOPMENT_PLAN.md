@@ -8016,3 +8016,13 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 
 
 - [x] Inject repeated Release failures across Stage copies and the transferred ReadArray metadata default; verify context-close retry reaches zero outstanding leases.
+
+
+## 2026-12-10 — Durable staging recovery publisher adapter
+
+- [x] Add a reusable bridge from `HostArgumentTransactionStagingStore` to the recovery coordinator publisher contract.
+- [x] Reload the payload by the exact validated DomainIdentity, OperationID, and Fingerprint on every recovery invocation; do not capture staged bytes in process-local closure state.
+- [x] Delegate mutation and durable receipt creation to an explicit Host callback, returning its opaque result token unchanged.
+- [x] Cover successful payload loading/delegation, repeated reload behavior, missing-payload propagation, and invalid constructor dependencies.
+- [ ] Execute focused tests, `gofmt`, `go test ./...`, `go test -race ./...`, and `go vet ./...` on Go 1.23 with actionable runner logs.
+- [ ] Implement a production Office/COM adapter that atomically deduplicates the Host mutation and receipt by the operation identity; the generic bridge does not provide exactly-once external effects.
