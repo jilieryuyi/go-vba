@@ -31,3 +31,8 @@ The change and regression are committed to the work branch. They have not been e
 ## Terminal callback outcome semantics
 
 `TestPublicHostTransactionAdapterPreservesTerminalCallbackOutcome` now covers three terminal failure modes: a Commit panic must carry `ErrHostArgumentCommitOutcomeUnknown`; a returned Commit error must preserve its cause without being mislabeled as an unknown outcome; and a Rollback panic must be converted to a callback error rather than escaping. All three paths then close the underlying Host transaction once. The concurrent Commit/Rollback close test uses atomic callback counters so its assertions do not introduce a race while checking that Host Close remains blocked.
+
+
+## Conflicting concurrent recovery results
+
+`TestRecoveryCoordinatorRejectsConflictingConcurrentPublicationTokens` places two recovery workers behind the same publication barrier after both have observed the durable CommitDecided state. The workers then report different result tokens for one OperationID. Exactly one token may become the durable Committed result; the other worker must receive `ErrHostArgumentTransactionStateConflict`. This makes the idempotent-publisher contract observable and prevents conflicting publication receipts from being silently accepted.
