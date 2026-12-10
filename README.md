@@ -427,6 +427,7 @@ Every implementation task should have an ID from the development plan. A change 
 
 
 - [StageArray recursive rollback and transaction integration plan](docs/DEVELOPMENT_PLAN_ADDENDUM_2026-12-10_STAGEARRAY_RECURSIVE_ROLLBACK.md) | Partial nested Retain/rollback failure, panic/reentrancy, and ReadArray-to-Commit/Rollback acceptance criteria
+- [Pending recursive clone cleanup handoff](docs/SESSION_HANDOFF_ADDENDUM_2026-12-10_PENDING_RECURSIVE_CLONE_CLEANUP.md) | Adapter-owned retry handles across scalar/array Read and Stage operations
 
 ## Active ownership workstream
 
