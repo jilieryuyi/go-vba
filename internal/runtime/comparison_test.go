@@ -301,3 +301,64 @@ func TestCompareValuesTextModeDoesNotMergeDifferentLoneSurrogates(t *testing.T) 
 		t.Fatalf("different lone surrogates compare equal = %v, %v; want false", value, err)
 	}
 }
+
+
+func TestLikePreservesUTF16SurrogateUnits(t *testing.T) {
+	value := StringFromUTF16([]uint16{'x', 0xD800, 'y'})
+	pattern := StringFromUTF16([]uint16{'x', '?', 'y'})
+	got, err := Like(value, pattern, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matched, _ := got.Bool()
+	if !matched {
+		t.Fatal("Like '?' should match the isolated surrogate code unit")
+	}
+}
+
+func TestLikeDistinguishesDifferentLoneSurrogates(t *testing.T) {
+	value := StringFromUTF16([]uint16{0xD800})
+	pattern := StringFromUTF16([]uint16{0xD801})
+	got, err := Like(value, pattern, CompareBinary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matched, _ := got.Bool()
+	if matched {
+		t.Fatal("different isolated surrogate literals must not match")
+	}
+}
+
+func TestLikeTextModeUsesUnicodeSimpleFold(t *testing.T) {
+	got, err := Like(String("Σigma"), String("ςIGMA"), CompareText)
+	if err != nil {
+		t.Fatal(err)
+	}
+	matched, _ := got.Bool()
+	if !matched {
+		t.Fatal("Text Compare should use Unicode simple-fold equivalence")
+	}
+}
+
+func TestLikeCharacterClassRangesAndNegation(t *testing.T) {
+	for _, tc := range []struct {
+		value   string
+		pattern string
+		want    bool
+	}{
+		{"m", "[a-z]", true},
+		{"M", "[a-z]", false},
+		{"M", "[a-z]", true},
+		{"7", "[!0-6]", true},
+		{"4", "[!0-6]", false},
+	} {
+		got, err := Like(String(tc.value), String(tc.pattern), CompareBinary)
+		if err != nil {
+			t.Fatalf("Like(%q, %q): %v", tc.value, tc.pattern, err)
+		}
+		matched, _ := got.Bool()
+		if matched != tc.want {
+			t.Errorf("Like(%q, %q) = %v, want %v", tc.value, tc.pattern, matched, tc.want)
+		}
+	}
+}
