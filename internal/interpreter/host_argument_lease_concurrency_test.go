@@ -1,0 +1,77 @@
+package interpreter
+
+import (
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/jilieryuyi/go-vba/internal/runtime"
+)
+
+type blockingHostArgumentLeaseReference struct {
+	entered chan struct{}
+	resume  chan struct{}
+	attempts atomic.Int32
+}
+
+func (*blockingHostArgumentLeaseReference) Read() (runtime.Variant, error) {
+	return runtime.Empty(), nil
+}
+func (*blockingHostArgumentLeaseReference) Write(runtime.Variant) error { return nil }
+func (*blockingHostArgumentLeaseReference) ArgumentReferenceIdentity() string {
+	return "blocking-release"
+}
+func (r *blockingHostArgumentLeaseReference) AcquireArgumentLease() (func() error, error) {
+	return func() error {
+		r.attempts.Add(1)
+		close(r.entered)
+		<-r.resume
+		return nil
+	}, nil
+}
+
+func TestHostArgumentLeaseReleaseRejectsConcurrentAndReentrantAttempt(t *testing.T) {
+	reference := &blockingHostArgumentLeaseReference{
+		entered: make(chan struct{}),
+		resume:  make(chan struct{}),
+	}
+	release, err := acquireHostArgumentLeases([]hostArgumentLeaseRequest{{
+		key: "identity:blocking-release", reference: reference,
+	}})
+	if err != nil {
+		t.Fatalf("acquire lease: %v", err)
+	}
+
+	firstResult := make(chan error, 1)
+	go func() { firstResult <- release() }()
+
+	select {
+	case <-reference.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first release callback did not start")
+	}
+
+	if err := release(); err == nil {
+		t.Fatal("concurrent release unexpectedly succeeded while first release was in progress")
+	}
+	if got := reference.attempts.Load(); got != 1 {
+		t.Fatalf("release callback attempts during overlap = %d, want 1", got)
+	}
+
+	close(reference.resume)
+	select {
+	case err := <-firstResult:
+		if err != nil {
+			t.Fatalf("first release: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first release did not finish")
+	}
+
+	if err := release(); err != nil {
+		t.Fatalf("release after completion: %v", err)
+	}
+	if got := reference.attempts.Load(); got != 1 {
+		t.Fatalf("completed release callback ran again: attempts=%d, want 1", got)
+	}
+}
