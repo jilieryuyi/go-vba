@@ -1,3 +1,13 @@
+## 2026-12-10 — O2.3 foreign Class owner pin implementation
+
+- Added runtime ObjectReferenceOwnerToken receiving-context identity accessors. Environment tokens now carry the owning EvaluationContext identity; root Variables, procedure activation Environments, and Class field Environments are tagged at creation.
+- Added interpreter foreign Class owner accounting keyed by the exact receiving owner token. classInstance.RetainObjectReferenceFor now admits through the declaring Context operation gate, retains the instance, and registers a foreign pin unless the receiving token identifies the same Context.
+- Added a retryable foreignClassOwnerLease. The foreign pin is released only after the underlying Class reference lease closes successfully; errors and panics preserve the pin and permit retry.
+- EvaluationContext.Close now returns ForeignClassOwnerReferencesError before Class_Terminate/disposal when foreign owner pins remain. After receiving owners release their leases, Close can be retried.
+- Added focused tests for token identity, foreign versus same-context classification, independent owner counts, failed Release retry, idempotence, and the Context.Close barrier.
+- Code commits in this batch: 34a19d2, 4b20230, f2d214a, 5e907f6, 4b6d615, ed46768, d597d92, 96448f2, 7335a4b, f03655d, b1f4e12, f9c2717, 2594b94, 3dd541a, a8891d9, 7d19491, 735ecb8, bca2ecd, af8914c.
+- Validation is not confirmed. Push run 48435965302 failed with both jobs exposing null steps and no logs; the preceding run showed empty steps. This is not a test pass or a source diagnostic. No local checkout was available, so Go tests/race/vet have not been run.
+- Remaining O2.4/O2.6 work: audit any interface projection or adapter wrapper that may bypass the concrete classInstance owner-aware retain method; add end-to-end cross-project Class tests and concurrency/panic tests; verify every Context-managed Environment (including module/static scopes) is tagged before its first owner token is published; then validate with Go 1.23 and real CI runners.
 ## 2026-12-10 — Selected cross-project Class owner pin policy
 
 - Added docs/CROSS_PROJECT_CLASS_OWNER_PIN_POLICY_2026-12-10.md and linked it from README.
