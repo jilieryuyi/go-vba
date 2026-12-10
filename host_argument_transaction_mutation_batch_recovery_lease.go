@@ -399,6 +399,15 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	defer gate.Close()
 	path := store.leasePath(request)
 	data, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		// A previous cleanup may have unlinked the marker but failed while
+		// syncing its parent directory. Re-sync on retry before reporting
+		// success so the caller can establish durable removal.
+		if syncErr := syncWALSnapshotDirectory(filepath.Dir(path)); syncErr != nil {
+			return fmt.Errorf("govba: persist previously removed stale recovery lease: %w", syncErr)
+		}
+		return nil
+	}
 	if err != nil { return err }
 	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
 	if err != nil {
