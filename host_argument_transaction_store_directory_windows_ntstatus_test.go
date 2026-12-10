@@ -26,6 +26,9 @@ func TestWindowsTransactionStoreNTStatusErrorMapping(t *testing.T) {
 			if !errors.Is(err, tt.want) {
 				t.Fatalf("error=%v, want errors.Is(_, %v)", err, tt.want)
 			}
+			if tt.returnStatus == transactionStoreStatusPending && !containsNTStatus(err.Error(), transactionStoreStatusPending) {
+				t.Fatalf("pending error did not identify STATUS_PENDING: %v", err)
+			}
 			if got := err.Error(); got == "" || !containsNTStatus(got, tt.status) {
 				t.Fatalf("error %q does not retain NTSTATUS 0x%08x", got, tt.status)
 			}
@@ -84,8 +87,10 @@ func TestWindowsTransactionStoreNativeCallChecksCompletionStatus(t *testing.T) {
 	}{
 		{name: "both success"},
 		{name: "informational return is success", returnStatus: 0x40000000},
+		{name: "informational completion is success", completionStatus: 0x40000000},
 		{name: "completion access denied", completionStatus: transactionStoreStatusAccessDenied, want: os.ErrPermission},
 		{name: "return collision", returnStatus: transactionStoreStatusObjectNameCollision, want: os.ErrExist},
+		{name: "unexpected pending return", returnStatus: transactionStoreStatusPending, want: errors.ErrUnsupported},
 		{name: "both statuses preserve both classifications", returnStatus: transactionStoreStatusObjectNameCollision, completionStatus: transactionStoreStatusAccessDenied, want: os.ErrExist},
 	}
 	for _, tt := range tests {
