@@ -3,7 +3,6 @@
 package govba
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,10 +29,11 @@ func TestStagingWriterMarkerRemovalRejectsSymlinkMarker(t *testing.T) {
 	if got, err := os.ReadFile(target); err != nil || string(got) != string(foreign) {
 		t.Fatalf("foreign marker target changed: %q, %v", got, err)
 	}
-	if _, err := os.Lstat(filepath.Join(root, markerName)); err != nil {
+	info, err := os.Lstat(filepath.Join(root, markerName))
+	if err != nil {
 		t.Fatalf("symlink marker was unexpectedly removed: %v", err)
 	}
-	if !errors.Is(err, os.ErrNotExist) && err == nil {
-		t.Fatal("unexpected marker state")
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("marker mode = %v, want symlink", info.Mode())
 	}
 }
