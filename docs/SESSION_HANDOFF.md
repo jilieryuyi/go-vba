@@ -5438,3 +5438,6 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: implementation `81dbfa897ba267e9be6e5a6f88e0d0eb13525034`, `e135d877a8a3e470c5414f0512e9b3f572fd4f75`, `d6375188021b1412ce2ec4fd824db3d09a88d1c3`, `3e36d58c563d43bb4f44e2ca5414de59d0c8305a`, `4ada3650cd2d5e836b018a754e68e1a918b1da42`, `9a2b392c668cf0419778823b379b2fd21e6bd1d8`; test `b4a718101f553e435ff3250742663244bd9f71fa`.
 - Workflow `48458934036` again has no executed steps or logs for Go 1.23/Windows jobs. Do not claim compile, test, race, or vet success.
 - Next: test real Host transaction ReadArray values with native object elements and metadata defaults, especially validation failures and Release retry; then validate on an assigned runner.
+
+
+- Contract clarification commit: `dbd46a5b9309fe7a9d0c4044ab3abb608d1d84fc` documents that Host transaction `Read` transfers the returned Variant's owned leases, while `ReadArray` transfers both the value leases and `ArrayArgumentMetadata.ElementDefault` leases. This makes the interpreter cleanup behavior explicit for third-party adapters.
