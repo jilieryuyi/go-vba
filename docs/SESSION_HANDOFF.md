@@ -6477,3 +6477,17 @@ Date: 2026-12-11
 - CI run 48617476725 failed before actionable steps: Linux and Windows jobs have steps: null, log retrieval returns BlobNotFound, and there are no artifacts. Do not claim the source passed or failed tests; the result is non-diagnostic.
 - Remaining limitation: this narrows persistent root replacement but cannot eliminate a hostile concurrent swap between pathname validation and the following filesystem operation. Keep the parent directory trusted.
 - Next: extend the same directory-identity invariant to the Receipt Journal, immutable Manifest, and Commit Evidence stores; add replacement-by-new-directory regressions, then obtain actionable Linux/Windows Go 1.23 CI output.
+
+
+## Receipt Journal, Manifest, and Commit Evidence directory identity
+
+Date: 2026-12-11
+
+- Extended the Recovery Lease identity-pinning pattern to Receipt Journal, Mutation Batch Manifest, and Commit Evidence.
+- Each store captures os.FileInfo at open and uses os.SameFile to reject a replacement directory at the configured path. Receipt Journal checks during path derivation/version scan/root sync; Manifest and Commit Evidence check during path resolution and root sync.
+- Added replacement-by-directory Load/Save tests for all three stores; replacement sentinel and directory entry set must remain unchanged.
+- Production commits: 8d744a933702c8dbd185024f280e028c91cacddc, dd5616dfa631daed39070cee9133c929592d501d, 0bbb8607b49abeba86d3ce15d625dad58d50d2ed.
+- Test commits: efae0e4dab51de986e8c01e5907e9a7bb771d37f, 1a3121e0dfda8f7f1e40998f7973bc1018497e83, c2b6c1e9cc240ab1b2d886b41d74202675617a57.
+- Detail: docs/DEVLOG_2026-12-11_TRANSACTION_STORAGE_DIRECTORY_IDENTITY.md.
+- CI run 48618146563 failed before actionable steps: both jobs expose steps:null, log downloads unavailable, and no artifacts. No code test pass is claimed.
+- Limitation: os.SameFile checks persistent replacement but does not close a hostile concurrent pathname swap between validation and use. Keep parent directories trusted. Next strengthen the stores with retained directory handles and directory-relative operations, then obtain actionable Linux/Windows validation.
