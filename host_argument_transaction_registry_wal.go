@@ -132,6 +132,7 @@ type HostArgumentTransactionRegistryWALDurability struct {
 	AppendOnlyJournal bool
 	FileContentSync bool
 	DirectoryEntrySync bool
+	DirectorySyncMode HostArgumentTransactionDirectorySyncMode
 }
 
 // HostArgumentTransactionRegistryWALState is an instantaneous lifecycle
@@ -175,6 +176,7 @@ func (w *HostArgumentTransactionRegistryWAL) DurabilityCapabilities() HostArgume
 		AppendOnlyJournal: true,
 		FileContentSync: true,
 		DirectoryEntrySync: walSnapshotDirectorySyncSupported(),
+		DirectorySyncMode: hostArgumentTransactionDirectorySyncMode(walSnapshotDirectorySyncSupported()),
 	}
 }
 
