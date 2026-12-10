@@ -145,7 +145,7 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context
 	case <-entry.semaphore:
 	}
 
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	file, err := openHostArgumentTransactionMutationBatchRecoveryGateFile(path)
 	if err != nil {
 		releaseLocal()
 		return nil, fmt.Errorf("govba: open recovery lease gate: %w", err)
