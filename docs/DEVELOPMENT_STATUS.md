@@ -21329,3 +21329,10 @@ Latest Actions run 48622506141 (#22061) has both jobs failed with steps:null and
 - The earlier injected-failure test continues to verify both independent causes through errors.Is.
 - CI run 48628294875 (#22122) failed in both Go 1.23 and Windows native Automation jobs. GitHub reports no step summaries or log URLs; fetching the job log returns BlobNotFound. The failure is currently non-diagnostic, not evidence that these new edge-case tests ran.
 - No gofmt, local test, cross-compile, or Windows runtime success is claimed.
+
+
+## Windows native-call NTSTATUS regression matrix — 2026-12-11
+
+- Added table coverage for successful and informational return statuses, return-status failures, IO_STATUS_BLOCK completion failures, simultaneous return/completion failures, and unexpected STATUS_PENDING in either status location.
+- Added an unknown-status assertion to ensure the native NTSTATUS remains visible in the returned error even without a mapped Go sentinel.
+- These are Windows-build-tagged unit tests. They have not been executed locally or confirmed by CI; the latest workflow run remains non-diagnostic through the available job-log endpoint.
