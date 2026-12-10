@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"syscall"
 )
 
@@ -14,15 +15,15 @@ import (
 // opened directory descriptor. Renaming/replacing the root pathname after the
 // open cannot redirect the read or unlink into a different directory.
 func removeHostArgumentTransactionStagingMarkerAtRoot(root, name string, expectedRoot os.FileInfo, expectedData []byte) error {
-	if name == "" || name == "." || name == ".." || filepathBaseHasSeparator(name) {
+	if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
 		return fmt.Errorf("govba: invalid staging marker name %q", name)
 	}
 	fd, err := syscall.Open(root, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return fmt.Errorf("govba: open staging root handle: %w", err)
 	}
-	defer syscall.Close(fd)
 	dir := os.NewFile(uintptr(fd), root)
+	defer dir.Close()
 	info, err := dir.Stat()
 	if err != nil {
 		return fmt.Errorf("govba: inspect opened staging root: %w", err)
@@ -54,8 +55,4 @@ func removeHostArgumentTransactionStagingMarkerAtRoot(root, name string, expecte
 		return fmt.Errorf("govba: sync opened staging root after marker removal: %w", err)
 	}
 	return nil
-}
-
-func filepathBaseHasSeparator(name string) bool {
-	return name != "" && (name == "/" || name == string(os.PathSeparator) || name == ".." || name == ".")
 }
