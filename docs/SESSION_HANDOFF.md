@@ -6888,3 +6888,12 @@ Date: 2026-12-11
 - Test commit: `ce00cbc604a073a79e4211ac1c6c14edd9c78a9a`.
 - These are regression tests only; no production code changed. They have not been executed in this session, so do not report them as passing.
 - Next: test side-effect order in indexed/default-property receiver expressions and object-reference ownership across nested With scopes; then investigate Select Case Variant coercion and get actionable CI diagnostics.
+
+
+## With receiver identity stability — 2026-12-11
+
+- Added `TestWithCapturesObjectReferenceWhenParentMemberIsReplaced`: the body replaces `parent.Child` but subsequent leading-dot access must continue to target the originally evaluated object, not the replacement.
+- Test commit: `69b8300315caf557fe233956a7e3d4210ee8f758`.
+- This is a regression assertion only; no production behavior changed and the test has not been executed here.
+- The preceding Go 1.23 workflow run and Windows Automation run both failed. Fetching the Go job log returned Azure `BlobNotFound`, so the actual failure reason remains unavailable.
+- Next: verify this object identity rule against a reference VBA host; add parameterized/default property receiver tests using existing host-member argument dispatch fixtures; recover usable CI diagnostics before claiming validation.
