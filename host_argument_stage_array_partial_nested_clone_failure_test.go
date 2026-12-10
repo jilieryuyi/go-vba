@@ -685,9 +685,16 @@ func TestHostCleanupLedgerRejectsDuplicateTokenAcrossPayloads(t *testing.T) {
 }
 
 
+type countingHostCleanupLease struct { closes int }
+
+func (lease *countingHostCleanupLease) Close() error {
+	lease.closes++
+	return nil
+}
+
 func TestHostStageCleanupSchedulerRunsReadyTasksAndDefersBlockedPrerequisites(t *testing.T) {
-	firstLease := &panicOnceObjectReferenceLease{}
-	secondLease := &panicOnceObjectReferenceLease{}
+	firstLease := &countingHostCleanupLease{}
+	secondLease := &countingHostCleanupLease{}
 	firstOwner := &panicOnceObjectReferenceOwner{lease: firstLease}
 	secondOwner := &panicOnceObjectReferenceOwner{lease: secondLease}
 	firstSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(firstOwner))
