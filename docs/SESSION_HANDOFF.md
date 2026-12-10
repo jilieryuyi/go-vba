@@ -6971,3 +6971,15 @@ Date: 2026-12-11
 - Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WITH_RESUME_NEXT_CLEANUP_FAILURE.md`.
 - Validation is pending. No local formatting, compilation, test, race, vet, or CI pass is claimed.
 - Next: inspect the workflow result, then cover a cleanup failure while a Resume continuation is being transferred so the continuation's borrowed With stack remains backed by a tracked receiver owner.
+
+
+## Nested With cleanup failure under Resume Next
+
+Date: 2026-12-11
+
+- Added `TestNestedWithCleanupFailureUnderResumeNextRestoresOuterReceiver` in `internal/interpreter/with_statement_test.go`.
+- The regression nests a Property Get receiver that owns a Host object-reference lease inside an ordinary outer `With` receiver, injects one failure into the inner receiver's `Release`, and executes the following outer leading-dot assignment under `On Error Resume Next`.
+- It asserts that the inner body mutation completes, the cleanup failure is handled, the outer receiver is restored and remains the target of the next leading-dot assignment, exactly one pending cleanup obligation is retained, execution stacks are balanced, and `EvaluationContext.Close` retries the lease to a balanced final count.
+- Commit: `53850e979337be8612ac2c6bcad8589ebc559e6d`.
+- Validation: the GitHub commit-workflow query returned no runs for this SHA; no local Go toolchain/test execution is available in this editing pass. Do not claim this test or the full suite passed.
+- Next: execute the focused interpreter test, `go test ./...`, and `go test -race ./...` on a functioning runner. If the regression fails, repair the continuation/With restoration path rather than weakening its assertions.
