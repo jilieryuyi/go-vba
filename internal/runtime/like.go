@@ -132,62 +132,66 @@ func iEnd(pattern []uint16, start int) int {
 }
 
 func matchLikeUTF16(value []uint16, tokens []likeToken, mode CompareMode) bool {
-	type state struct{ value, token int }
-	memo := make(map[state]bool)
-	known := make(map[state]bool)
-	var match func(int, int) bool
-	match = func(valueIndex, tokenIndex int) bool {
-		key := state{value: valueIndex, token: tokenIndex}
-		if known[key] {
-			return memo[key]
+	// Keep only the previous and current value rows. This avoids recursive
+	// backtracking (and its input-proportional call stack) for long BSTRs.
+	previous := make([]bool, len(tokens)+1)
+	current := make([]bool, len(tokens)+1)
+	previous[0] = true
+	for tokenIndex, token := range tokens {
+		if token.kind == likeMany {
+			previous[tokenIndex+1] = previous[tokenIndex]
 		}
-		known[key] = true
-		result := false
-		if tokenIndex == len(tokens) {
-			result = valueIndex == len(value)
-		} else {
-			token := tokens[tokenIndex]
+	}
+
+	for _, unit := range value {
+		current[0] = false
+		for tokenIndex, token := range tokens {
 			switch token.kind {
 			case likeMany:
-				result = match(valueIndex, tokenIndex+1)
-				if !result && valueIndex < len(value) {
-					result = match(valueIndex+1, tokenIndex)
-				}
-			case likeAny:
-				result = valueIndex < len(value) && match(valueIndex+1, tokenIndex+1)
-			case likeDigit:
-				result = valueIndex < len(value) && value[valueIndex] >= '0' && value[valueIndex] <= '9' && match(valueIndex+1, tokenIndex+1)
-			case likeLiteral:
-				result = valueIndex < len(value) && likeUnitsEqual(value[valueIndex], token.unit, mode) && match(valueIndex+1, tokenIndex+1)
-			case likeClass:
-				if valueIndex < len(value) {
-					contained := false
-					for _, item := range token.ranges {
-						candidate, first, last := value[valueIndex], item.first, item.last
-						if mode == CompareText {
-							candidate = foldLikeUnit(candidate)
-							first = foldLikeUnit(first)
-							last = foldLikeUnit(last)
-							if first > last {
-								first, last = last, first
-							}
-						}
-						if candidate >= first && candidate <= last {
-							contained = true
-							break
-						}
-					}
-					if token.negated {
-						contained = !contained
-					}
-					result = contained && match(valueIndex+1, tokenIndex+1)
-				}
+				// Either the wildcard consumes no new unit, or it consumes
+				// this unit and remains active.
+				current[tokenIndex+1] = current[tokenIndex] || previous[tokenIndex+1]
+			default:
+				current[tokenIndex+1] = previous[tokenIndex] && likeTokenMatchesUnit(token, unit, mode)
 			}
 		}
-		memo[key] = result
-		return result
+		previous, current = current, previous
 	}
-	return match(0, 0)
+	return previous[len(tokens)]
+}
+
+func likeTokenMatchesUnit(token likeToken, unit uint16, mode CompareMode) bool {
+	switch token.kind {
+	case likeAny:
+		return true
+	case likeDigit:
+		return unit >= '0' && unit <= '9'
+	case likeLiteral:
+		return likeUnitsEqual(unit, token.unit, mode)
+	case likeClass:
+		contained := false
+		for _, item := range token.ranges {
+			candidate, first, last := unit, item.first, item.last
+			if mode == CompareText {
+				candidate = foldLikeUnit(candidate)
+				first = foldLikeUnit(first)
+				last = foldLikeUnit(last)
+				if first > last {
+					first, last = last, first
+				}
+			}
+			if candidate >= first && candidate <= last {
+				contained = true
+				break
+			}
+		}
+		if token.negated {
+			return !contained
+		}
+		return contained
+	default:
+		return false
+	}
 }
 
 func likeUnitsEqual(left, right uint16, mode CompareMode) bool {
