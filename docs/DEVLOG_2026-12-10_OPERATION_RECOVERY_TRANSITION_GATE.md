@@ -33,3 +33,7 @@ The gate directory intentionally has no expiring PID lease. Automatic stale-gate
 This is an operation-scoped filesystem coordination primitive, not a general distributed lock service. Correctness depends on atomic directory creation, rename/link semantics, and directory durability guarantees of the backing filesystem. Network filesystems and multi-host deployments must validate those guarantees independently. Host-side fencing remains necessary to reject stale workers.
 
 No Go test, race, vet, or Windows result is claimed until CI or a local toolchain executes the suite.
+
+## Release retry semantics
+
+Release serializes concurrent calls with an in-process mutex and does not permanently consume a transient gate-contention error. If another operation currently owns the gate, Release returns the recovery-owned error without changing its retryable state. Once the gate becomes available, the caller may invoke Release again. A regression test covers this sequence.
