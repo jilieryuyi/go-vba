@@ -21035,3 +21035,5 @@ The code and regression are committed but have not been executed locally. The la
 The test adapter is an in-memory model of the atomic Host contract; it does not prove a production Office Host has durable token/epoch enforcement. Next work must connect real adapters to this strict interface, persist Host-side fencing state atomically with the Host mutation, and add crash/reopen plus separate-process tests. The legacy adapter API remains available for compatibility and must not be described as providing lease-backed atomic fencing.
 
 - Added `TestFencedMutationAppliesOnceForCurrentHostOwner`, covering current-epoch success, Applied receipt publication, and same-owner retry without a duplicate Host write.
+
+- Added `NewHostArgumentTransactionMutationFence` so lease-backed callers derive token and epoch from the same acquired lease object; missing providers, empty token, and zero epoch are rejected.
