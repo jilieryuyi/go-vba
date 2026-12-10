@@ -208,7 +208,7 @@ func openHostArgumentTransactionStoreEntryAtWithAccess(dir *os.File, name string
 	var iosb transactionStoreIOStatusBlock
 	status, _, _ := transactionStoreNtCreateFile.Call(
 		uintptr(unsafe.Pointer(&handle)),
-		transactionStoreFileReadData|transactionStoreFileReadAttributes|transactionStoreSynchronize,
+		desiredAccess,
 		uintptr(unsafe.Pointer(&oa)), uintptr(unsafe.Pointer(&iosb)), 0,
 		0x80, transactionStoreShareRead|transactionStoreShareWrite|transactionStoreShareDelete,
 		transactionStoreFileOpen,
