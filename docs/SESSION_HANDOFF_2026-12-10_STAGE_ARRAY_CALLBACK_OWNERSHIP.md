@@ -71,3 +71,20 @@ Commits:
 - `971ed6ff` — cleanup-before-underlying-Close retry regression.
 
 Validation note: GitHub Actions has repeatedly failed before runner allocation. No Go test, race, vet, or Windows Automation result is claimed until jobs execute.
+## Release-panic safety at the public Host adapter boundary
+
+`CloseOwnedObjectReferences` intentionally propagates a native Release panic after restoring the Runtime cleanup state. The public Host transaction adapter now adds a panic-to-error boundary for StageArray callback snapshots and pending snapshot retries:
+
+- A Release panic becomes a contextual cleanup error rather than escaping the Host adapter.
+- The snapshot remains in `pendingStageCleanup` and can be retried by a later Close.
+- Pending cleanup is not detached permanently by a panic during retry.
+- Underlying Host transaction Close remains blocked until callback-snapshot cleanup succeeds.
+
+Regression coverage injects one native Release panic, verifies StageArray reports the failure and retains the cleanup item, then verifies Close retries successfully and the source lease remains independently owned.
+
+Commits:
+
+- `0f1ffb2c` — panic-safe callback snapshot release and retry.
+- `0c07d6d3` — regression for Release panic followed by successful Close retry.
+
+CI remains runner-allocation blocked; no test execution result is claimed.
