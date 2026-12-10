@@ -282,6 +282,10 @@ type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 	epoch uint64
 	mu sync.Mutex
 	released bool
+	// removalPending distinguishes a retry after this lease instance removed
+	// its marker but failed to sync the directory from an unexpected missing
+	// marker (which means ownership was lost outside this Release call).
+	removalPending bool
 	syncDir func(string) error
 }
 
@@ -467,6 +471,9 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 
 	current, err := readHostArgumentTransactionRecoveryLeaseMarkerFile(l.path)
 	if errors.Is(err, os.ErrNotExist) {
+		if !l.removalPending {
+			return fmt.Errorf("%w: recovery lease marker disappeared before this owner began releasing it", ErrHostArgumentTransactionMutationReceiptStaleEpoch)
+		}
 		if err := l.syncDir(filepath.Dir(l.path)); err != nil {
 			return err
 		}
@@ -479,9 +486,16 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 	if !bytes.Equal(current, l.data) {
 		return fmt.Errorf("govba: recovery lease marker changed; refusing to remove %s", l.path)
 	}
-	if err := os.Remove(l.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(l.path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%w: recovery lease marker disappeared during release", ErrHostArgumentTransactionMutationReceiptStaleEpoch)
+		}
 		return fmt.Errorf("govba: remove recovery lease: %w", err)
 	}
+	// Record the unlink before syncing. If directory sync fails, a retry on
+	// this same lease object may safely finish the durability step. A marker
+	// that was already absent on entry is not equivalent to our own unlink.
+	l.removalPending = true
 	if err := l.syncDir(filepath.Dir(l.path)); err != nil {
 		return fmt.Errorf("govba: persist recovery lease removal: %w", err)
 	}
