@@ -128,8 +128,8 @@ func (owner *validationCloneOwner) RetainObjectReference() (runtime.ObjectRefere
 func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 	t.Run("queue handle without retained marker", func(t *testing.T) {
 		ctx := NewEvaluationContext(semantic.ModuleOptions{})
-		_, source := newPartialCloneCleanupSource()
-		_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+		lease := &validationCloneLease{fail: true}
+		_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&validationCloneOwner{lease: lease}))
 		var pending *runtime.PendingObjectReferenceCleanup
 		if !errors.As(cloneErr, &pending) {
 			t.Fatalf("clone error = %v, want pending rollback handle", cloneErr)
@@ -147,6 +147,8 @@ func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
 			!strings.Contains(err.Error(), "no retained-handle marker") {
 			t.Fatalf("ValidateCleanup error = %v, want missing retained marker diagnostic", err)
 		}
+		lease.fail = false
+		lease.fail = false
 		if retryErr := pending.Retry(); retryErr != nil {
 			t.Fatalf("release test rollback handle: %v", retryErr)
 		}
