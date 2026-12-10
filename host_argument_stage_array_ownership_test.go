@@ -198,12 +198,6 @@ func (tx *nestedUDTArrayStageTransaction) StageArray(_ context.Context, _ HostAr
 }
 
 func makeNestedOwnedUDT(owner *retryScalarStageNativeOwner) runtime.Variant {
-	innerDefault := runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
-		"Reference": runtime.Nothing(),
-	})
-	outerDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
-		"Nested": innerDefault,
-	})
 	innerValue := runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
 		"Reference": runtime.Nothing(),
 	})
@@ -211,12 +205,16 @@ func makeNestedOwnedUDT(owner *retryScalarStageNativeOwner) runtime.Variant {
 		panic(err)
 	}
 	outerValue := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
-		"Nested": innerDefault,
+		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+			"Reference": runtime.Nothing(),
+		}),
 	})
 	if err := outerValue.SetField("Nested", innerValue); err != nil {
 		panic(err)
 	}
-	_ = outerDefault
+	if err := runtime.CloseOwnedObjectReferences(innerValue); err != nil {
+		panic(err)
+	}
 	return outerValue
 }
 
@@ -228,17 +226,24 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 		}),
 	})
 	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, arrayDefault)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	element := makeNestedOwnedUDT(owner)
-	if err := source.SetArrayAt([]int64{0}, element); err != nil { t.Fatalf("set nested UDT element: %v", err) }
+	if err := source.SetArrayAt([]int64{0}, element); err != nil {
+		t.Fatalf("set nested UDT element: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil {
+		t.Fatalf("close temporary nested UDT element: %v", err)
+	}
 	metadataDefault := makeNestedOwnedUDT(owner)
 	metadata := HostArrayArgumentMetadata{
 		ElementDefault: Value{inner: metadataDefault},
-		Bounds: []ArrayBound{{Lower: 0, Upper: 0}},
+		Bounds:         []ArrayBound{{Lower: 0, Upper: 0}},
 	}
 	tx := &nestedUDTArrayStageTransaction{
 		bridgeTestTransaction: &bridgeTestTransaction{},
-		owner: owner,
+		owner:                 owner,
 	}
 	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
 
