@@ -171,3 +171,8 @@ Actions run `48483898821` for test commit `c3c99f6e358cc60821db9543f797452d0131a
 - [x] If a Release callback registers a new cleanup obligation during a detached batch, Close returns a retryable barrier error and leaves the new obligation queued; Host Close is not called.
 - [x] Added `TestPublicHostTransactionAdapterCloseDefersReentrantCleanupUntilNextPass`: the first Close releases a lease whose callback registers another owned snapshot; the second Close drains that snapshot and invokes Host Close exactly once; a third Close is idempotent.
 - [ ] Focused, race, full-suite, vet, and Windows Automation validation remain pending until Actions provides usable job-step output.
+
+
+### CI status — reentrant cleanup registration barrier
+
+Actions run `48484375700` for test commit `a9210571acefa81aafc9283ef89f5ea34938e552` completed with both Go 1.23 jobs marked failed. Both job records again expose `steps: null`; failed jobs were re-run, but no usable compiler or test output was returned. The new regression and the full validation matrix therefore remain unverified.
