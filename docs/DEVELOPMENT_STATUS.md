@@ -21079,3 +21079,11 @@ Date: 2026-12-10
 - Updated checklist snapshot after atomic adapter hardening: 2,411 completed / 3,831 total = 62.93%. This is checklist completion only, not VBA/Office compatibility. Retry of run `48565886553` completed as attempt 2 and reproduced the same no-steps/no-logs failure.
 
 - Latest test-fixture correction: commit `2a150f3` scopes the active-lease validator to the coordinator integration test (not the standalone invalid-input test). No Actions run was returned for this final correction at inspection time.
+
+## 2026-12-10 — Bounded staging-store lock registry
+
+- Replaced the process-global per-operation mutex map with 256 fixed lock stripes selected by FNV-1a path hashing. Same-path Save calls remain serialized; memory use no longer grows with the lifetime transaction count.
+- Added a regression covering stable lock selection and the fixed upper bound across 4,096 operation paths.
+- Commits: `9dde6cc9d40325cdcf9e8da71d5a89b6a86854f5`, `2189015462c389af254ee0940b402819729d7cbf`, `fcf9cc5a10c61bac170bef7824a8dcd14708ee0f`.
+- Validation: Actions run `48571131669` failed before runner allocation for both Go 1.23 and Windows native Automation (`runner_id=0`, empty steps). No source-level test result is available; compilation, tests, race, vet, and Windows Automation remain unverified.
+- Next: restore usable CI, then continue cross-process staging-store concurrency and crash-recovery testing.
