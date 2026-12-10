@@ -50,3 +50,13 @@ The existing cross-WAL delayed-owner test remains the integration-level check: o
 ## WAL fencing epoch durability
 
 Added `TestWALOperationRegistryPersistsFencingEpochAndRejectsUnfencedMutation`. It reserves and decides an operation, advances its durable recovery epoch to 7, and verifies the legacy unfenced transition API cannot publish a terminal result after fencing has been activated. After closing and reopening the WAL, the test checks that the CommitDecided state, decision marker, and epoch 7 all replay intact; epoch 6 is still rejected, while epoch 7 can complete the commit. This complements the in-memory atomicity test with a persistence/reopen boundary.
+
+
+## WAL adapter uncertain-Sync recovery
+
+Added two fault-injection tests at the WAL-backed operation-registry layer.
+
+- `TestWALRegistryFencingEpochSyncFailureRequiresReopenAndReconciles` injects a Sync failure after the fencing-epoch frame has been written. The adapter must not report a successful epoch advance or continue serving its stale in-memory view: reads fail closed while the WAL is poisoned. After close/reopen, the surviving epoch 9 record is reconciled, epoch 8 remains rejected, and retrying epoch 9 is idempotent.
+- `TestWALRegistryCommitSyncFailureReopensToSingleCommittedResult` injects a Sync failure after a Committed result frame has been written. Reopen discovers the stable result token and recorded commit decision. A same-token terminal replay is accepted, while a conflicting token is rejected without replacing the recovered result.
+
+These tests model the observable outcome when a complete frame survives a failed Sync. They do not simulate power-loss durability or prove that an external Host side effect and the WAL append are one atomic transaction; publisher idempotency by OperationID remains required.
