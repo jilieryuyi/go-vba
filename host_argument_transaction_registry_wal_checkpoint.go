@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 type hostArgumentTransactionRegistryWALSnapshotPayload struct {
@@ -348,13 +349,19 @@ func walSnapshotTempPatternPrefix(snapshotPath string) string {
 // cleanupStaleWALSnapshotTemps requires the exclusive writer lease and path
 // lock. It only removes regular temp files belonging to this snapshot.
 func cleanupStaleWALSnapshotTemps(snapshotPath string) error {
-	pattern := filepath.Join(filepath.Dir(snapshotPath), walSnapshotTempPatternPrefix(snapshotPath)+"*.tmp")
-	matches, err := filepath.Glob(pattern)
+	dir := filepath.Dir(snapshotPath)
+	prefix := walSnapshotTempPatternPrefix(snapshotPath)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return fmt.Errorf("govba: enumerate stale WAL snapshot temps: %w", err)
 	}
 	removed := false
-	for _, candidate := range matches {
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".tmp") {
+			continue
+		}
+		candidate := filepath.Join(dir, name)
 		info, err := os.Lstat(candidate)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
