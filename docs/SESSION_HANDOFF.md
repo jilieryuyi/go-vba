@@ -1,3 +1,17 @@
+# Receipt journal directory-sync capability
+
+Date: 2026-12-11
+
+- Added `FileHostArgumentTransactionMutationReceiptStore.DirectorySyncSupported()`.
+- It reports whether the current build attempts directory fsync: false for nil/Windows, true for non-Windows. This is not a filesystem-level guarantee; runtime sync errors still propagate.
+- Added platform-aware capability test.
+- Commits: implementation `f891e6097c48f6507ac9d809ae0893a705ee5aa8`; test `b7c2dea5fabd93bbd520f6c4d39c88491a920883`.
+- Devlog: `docs/DEVLOG_2026-12-11_RECEIPT_DIRECTORY_SYNC_CAPABILITY.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_RECEIPT_DIRECTORY_SYNC_CAPABILITY.md`.
+- Dedicated handoff: `docs/SESSION_HANDOFF_2026-12-11_RECEIPT_DIRECTORY_SYNC_CAPABILITY.md`.
+- Validation is pending.
+- Next: decide on native Windows directory durability or preserve the weaker guarantee, then expose a stable durability mode distinguishing atomic visibility, file-content sync, and directory-entry sync.
+
 # Receipt sync failure, reopen, and idempotent retry
 
 Date: 2026-12-11
