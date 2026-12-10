@@ -8084,3 +8084,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify successor epoch recovery recognizes ExpectedAfter and does not repeat the Host effect.
 - [ ] Validate with Go 1.23 CI, race detector, vet, gofmt, and Windows Automation when a runner is available.
 - [ ] Replace the in-memory Host fixture with a concrete transactional database/Office Host implementation test.
+
+
+## 2026-12-10 — Explicit Host fencing barrier
+
+- [x] Add an optional Host-side epoch advancement capability to the atomic adapter bridge.
+- [x] Invoke the Host barrier after lease validation during batch recovery and commit-decision processing.
+- [x] Ensure successor leases fence delayed owners even when every mutation receipt is already terminal.
+- [x] Test monotonic epoch advancement, same-epoch retry, stale epoch rejection, and no business side effects.
+- [ ] Run Go 1.23 tests, race, vet, formatting, and Windows Automation on a functioning runner.
