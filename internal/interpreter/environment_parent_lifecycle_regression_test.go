@@ -853,3 +853,73 @@ func TestTrackedEnvironmentCleanupTransfersSameTokenToRetryOwnerAfterReleaseFail
 		t.Fatalf("cleanup dependency registry invariant after retry: %v", err)
 	}
 }
+
+
+func TestTrackedChildEnvironmentRetryBlocksManagedParentUntilTokenCompletes(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	parent := ctx.rootVariables
+	if parent == nil {
+		t.Fatal("EvaluationContext root Environment is nil")
+	}
+	child, err := NewChildEnvironmentChecked(parent)
+	if err != nil {
+		t.Fatalf("create child Environment: %v", err)
+	}
+	state := &parentChildReleaseState{failures: 1}
+	if err := child.Declare("child-owned", runtime.ObjectValue(&parentChildReleaseObject{state: state}), false); err != nil {
+		t.Fatalf("declare child-owned object: %v", err)
+	}
+
+	if err := ctx.closeTrackedEnvironmentAs(child, cleanupOwnerEnvironment); err == nil {
+		t.Fatal("first tracked child close should retain the injected Release failure")
+	}
+	childToken := child.contextCleanupToken
+	parentToken := parent.contextCleanupToken
+	if childToken == nil || parentToken == nil {
+		t.Fatalf("tracked hierarchy tokens missing: child=%v parent=%v", childToken != nil, parentToken != nil)
+	}
+	if childToken.Owner() != cleanupOwnerEnvironmentRetry {
+		t.Fatalf("child token owner = %q, want retry owner", childToken.Owner())
+	}
+	if ctx.cleanupDependencies.Pending() != 2 ||
+		ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry) != 1 {
+		t.Fatalf("dependency ledger after child failure: pending=%d retry=%d, want 2/1",
+			ctx.cleanupDependencies.Pending(), ctx.cleanupDependencies.PendingFor(cleanupOwnerEnvironmentRetry))
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("dependency ledger after child failure: %v", err)
+	}
+
+	if err := ctx.closeTrackedEnvironmentAs(parent, cleanupOwnerEnvironment); err == nil {
+		t.Fatal("managed parent closed while its child retry token remained pending")
+	}
+	if parent.closeComplete.Load() {
+		t.Fatal("managed parent completed before child retry succeeded")
+	}
+	if child.contextCleanupToken != childToken || parent.contextCleanupToken != parentToken {
+		t.Fatal("parent attempt changed a child or parent cleanup token")
+	}
+
+	if err := ctx.closeTrackedEnvironmentAs(child, cleanupOwnerEnvironmentRetry); err != nil {
+		t.Fatalf("retry child cleanup: %v", err)
+	}
+	if child.contextCleanupToken != nil || childToken.Owner() != "" {
+		t.Fatal("successful child retry did not complete its original token")
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("dependency ledger after child retry: %v", err)
+	}
+	if err := ctx.closeTrackedEnvironmentAs(parent, cleanupOwnerEnvironment); err != nil {
+		t.Fatalf("close managed parent after child retry: %v", err)
+	}
+	if !child.closeComplete.Load() || !parent.closeComplete.Load() {
+		t.Fatal("child and managed parent did not both complete")
+	}
+	if parent.contextCleanupToken != nil || parentToken.Owner() != "" || ctx.cleanupDependencies.Pending() != 0 {
+		t.Fatalf("final dependency state: parent token=%q pending=%d, want empty/0",
+			parentToken.Owner(), ctx.cleanupDependencies.Pending())
+	}
+	if err := ctx.cleanupDependencies.Validate(); err != nil {
+		t.Fatalf("final dependency ledger: %v", err)
+	}
+}
