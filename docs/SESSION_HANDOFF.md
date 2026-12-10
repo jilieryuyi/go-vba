@@ -6108,3 +6108,5 @@ Date: 2026-12-10
 
 - Added pre-publication failure coverage after temp write, after temp-file Sync, and before rename, plus non-Windows directory-sync error reconciliation. Commit `ea9b9d7`; details in `docs/DEVLOG_2026-12-10_HOST_COMMIT_ROLLBACK.md`.
 - Directory-sync error injection occurs after the real Sync call; this validates error-path reconciliation, not actual kernel/filesystem failure or crash durability. Close syscall failure remains un-injected.
+
+- Added injected post-Close/pre-rename failure and hardened ambiguous recovery to accept a disk snapshot only if the entire persisted image matches the intended transaction. Added regression proving a previous valid snapshot is not mistaken for the current commit. Commit `388f33d`.
