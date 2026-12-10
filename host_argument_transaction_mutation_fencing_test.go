@@ -233,3 +233,78 @@ func TestFencedMutationAppliesOnceForCurrentHostOwner(t *testing.T) {
 	host.mu.Unlock()
 	if applied != 1 { t.Fatalf("Host apply count after retry=%d; want exactly one",applied) }
 }
+
+
+// atomicMutationAdapterCaptureStore verifies the reusable adapter forwards the
+// stable idempotency key and complete fence to the Host transaction boundary.
+type atomicMutationAdapterCaptureStore struct {
+	observed HostArgumentTransactionStateCondition
+	request HostArgumentTransactionOperationRequest
+	mutation HostArgumentTransactionMutation
+	idempotencyKey string
+	fence HostArgumentTransactionMutationFence
+	observeCalls int
+	applyCalls int
+}
+
+func (s *atomicMutationAdapterCaptureStore) ObserveMutation(_ context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
+	s.observeCalls++
+	s.request, s.mutation = request, mutation
+	return s.observed, nil
+}
+
+func (s *atomicMutationAdapterCaptureStore) ApplyMutationAtomically(_ context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, key string, fence HostArgumentTransactionMutationFence) error {
+	s.applyCalls++
+	s.request, s.mutation = request, mutation
+	s.idempotencyKey, s.fence = key, fence
+	return nil
+}
+
+func TestAtomicMutationAdapterForwardsStableIdempotencyAndFence(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-forwards-fence")
+	mutation := newBatchMutation(7, "before", "after")
+	before := *mutation.ExpectedBefore
+	store := &atomicMutationAdapterCaptureStore{observed: before}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+
+	observed, err := adapter.ObserveMutation(ctx, request, mutation)
+	if err != nil { t.Fatal(err) }
+	if observed != before || store.observeCalls != 1 {
+		t.Fatalf("observation=%+v calls=%d; want authoritative observation once", observed, store.observeCalls)
+	}
+
+	const token = "opaque-owner-token"
+	const epoch = uint64(42)
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, token, epoch); err != nil {
+		t.Fatalf("ApplyMutationWithLease: %v", err)
+	}
+	wantKey, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+	if err != nil { t.Fatal(err) }
+	if store.applyCalls != 1 || store.idempotencyKey != wantKey {
+		t.Fatalf("apply calls=%d key=%q; want one call with stable key %q", store.applyCalls, store.idempotencyKey, wantKey)
+	}
+	if store.fence != (HostArgumentTransactionMutationFence{OwnershipToken: token, FencingEpoch: epoch}) {
+		t.Fatalf("forwarded fence=%+v; want token and epoch", store.fence)
+	}
+}
+
+func TestAtomicMutationAdapterRejectsInvalidFenceBeforeHostCall(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-adapter-invalid-fence")
+	mutation := newBatchMutation(1, "before", "after")
+	store := &atomicMutationAdapterCaptureStore{}
+	adapter, err := NewHostArgumentTransactionAtomicMutationAdapter(store)
+	if err != nil { t.Fatal(err) }
+
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "", 1); err == nil {
+		t.Fatal("adapter accepted an empty ownership token")
+	}
+	if err := adapter.ApplyMutationWithLease(ctx, request, mutation, "token", 0); err == nil {
+		t.Fatal("adapter accepted a zero fencing epoch")
+	}
+	if store.applyCalls != 0 {
+		t.Fatalf("Host atomic transaction called %d times for invalid fences", store.applyCalls)
+	}
+}
