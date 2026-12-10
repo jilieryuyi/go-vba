@@ -1,0 +1,79 @@
+//go:build linux
+
+package govba
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"syscall"
+)
+
+func openHostArgumentTransactionWALFiles(path string) (*os.File, *os.File, error) {
+	dirPath := filepath.Dir(path)
+	dirFD, err := syscall.Open(dirPath, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	if err != nil { return nil, nil, err }
+	directory := os.NewFile(uintptr(dirFD), dirPath)
+	walFD, err := syscall.Openat(dirFD, filepath.Base(path), syscall.O_CREAT|syscall.O_RDWR|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0600)
+	if err != nil {
+		_ = directory.Close()
+		return nil, nil, err
+	}
+	file := os.NewFile(uintptr(walFD), path)
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		_ = file.Close()
+		_ = directory.Close()
+		if err != nil { return nil, nil, err }
+		return nil, nil, fmt.Errorf("WAL entry is not a regular file")
+	}
+	return directory, file, nil
+}
+
+func verifyHostArgumentTransactionWALAtDirectory(directory *os.File, walPath string, walFile *os.File, knownInfo os.FileInfo) error {
+	if directory == nil || walFile == nil {
+		return fmt.Errorf("%w: WAL directory or file handle is unavailable", ErrHostArgumentTransactionWALPathReplaced)
+	}
+	fd, err := syscall.Openat(int(directory.Fd()), filepath.Base(walPath), syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return fmt.Errorf("%w: reopen WAL relative to pinned directory: %v", ErrHostArgumentTransactionWALPathReplaced, err)
+	}
+	opened := os.NewFile(uintptr(fd), walPath)
+	defer opened.Close()
+	openedInfo, err := opened.Stat()
+	if err != nil { return fmt.Errorf("govba: inspect WAL directory entry: %w", err) }
+	if !openedInfo.Mode().IsRegular() { return ErrHostArgumentTransactionWALPathReplaced }
+	if knownInfo == nil {
+		knownInfo, err = walFile.Stat()
+		if err != nil { return fmt.Errorf("govba: inspect open WAL: %w", err) }
+	}
+	if !os.SameFile(knownInfo, openedInfo) { return ErrHostArgumentTransactionWALPathReplaced }
+	return nil
+}
+
+func openHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (*os.File, error) {
+	if directory == nil { return nil, fmt.Errorf("govba: WAL directory handle is unavailable") }
+	fd, err := syscall.Openat(int(directory.Fd()), filepath.Base(walPath)+".snapshot", syscall.O_RDONLY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil { return nil, err }
+	file := os.NewFile(uintptr(fd), walPath+".snapshot")
+	info, err := file.Stat()
+	if err != nil { _ = file.Close(); return nil, err }
+	if !info.Mode().IsRegular() { _ = file.Close(); return nil, fmt.Errorf("WAL snapshot is not a regular file") }
+	return file, nil
+}
+
+func readHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) ([]byte, error) {
+	file, err := openHostArgumentTransactionWALSnapshot(directory, walPath)
+	if err != nil { return nil, err }
+	defer file.Close()
+	return io.ReadAll(file)
+}
+
+func statHostArgumentTransactionWALSnapshot(directory *os.File, walPath string) (os.FileInfo, error) {
+	file, err := openHostArgumentTransactionWALSnapshot(directory, walPath)
+	if err != nil { return nil, err }
+	defer file.Close()
+	return file.Stat()
+}
