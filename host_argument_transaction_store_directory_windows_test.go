@@ -259,3 +259,55 @@ func TestWindowsTransactionStoreCleanupEntryRejectsMissingOperations(t *testing.
 		}
 	})
 }
+
+func TestWindowsTransactionStoreTempNameValidation(t *testing.T) {
+	valid := ".govba-txn-0123456789abcdef0123456789abcdef.tmp"
+	if !isWindowsTransactionStoreTempName(valid) {
+		t.Fatalf("valid staging name %q was rejected", valid)
+	}
+	for _, name := range []string{
+		".govba-txn-0123456789abcdef0123456789abcdef.TMP",
+		".govba-txn-0123456789ABCDEF0123456789abcdef.tmp",
+		".govba-txn-0123456789abcdef0123456789abcde.tmp",
+		".govba-txn-0123456789abcdef0123456789abcdef.tmp.extra",
+		".govba-txn-user-record.tmp",
+		"record.govba-txn-0123456789abcdef0123456789abcdef.tmp",
+	} {
+		if isWindowsTransactionStoreTempName(name) {
+			t.Errorf("non-protocol name %q was accepted", name)
+		}
+	}
+}
+
+func TestWindowsTransactionStoreOrphanCleanupPreservesPublishedTarget(t *testing.T) {
+	root := t.TempDir()
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orphan := ".govba-txn-0123456789abcdef0123456789abcdef.tmp"
+	if err := os.WriteFile(filepath.Join(root, orphan), []byte("staged"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "committed.record"), []byte("committed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".govba-txn-user-data.tmp"), []byte("user-data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := cleanupHostArgumentTransactionStoreOrphanTemps(root, info)
+	if err != nil {
+		t.Fatalf("cleanup orphan temps: %v", err)
+	}
+	if removed != 1 {
+		t.Fatalf("removed=%d, want 1", removed)
+	}
+	if _, err := os.Stat(filepath.Join(root, orphan)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("orphan temp stat error=%v, want not-exist", err)
+	}
+	for _, name := range []string{"committed.record", ".govba-txn-user-data.tmp"} {
+		if _, err := os.Stat(filepath.Join(root, name)); err != nil {
+			t.Errorf("unrelated entry %q was removed: %v", name, err)
+		}
+	}
+}
