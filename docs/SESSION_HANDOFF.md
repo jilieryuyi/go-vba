@@ -5507,3 +5507,13 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Commits: `5a5a20b` (runtime fix), `e118941` (regression test).
 - GitHub Actions run `48539483927` failed with both Go 1.23 jobs returning `steps: null`, no logs URL, and no downloadable logs. No test, formatting, race, vet, or Windows Automation pass is claimed.
 - Next: audit direct UTF-16 payload copies and add nested Variant array/UDT clone shape regressions; then resume the cross-project Class ownership workstream after the clone ownership invariants are covered.
+
+
+## 2026-12-10 — UTF-16 constructor/accessor shape preservation
+
+- Follow-up audit found two more append-copy paths that collapsed allocated-empty UTF-16 slices: `StringFromUTF16` and `Variant.TextUTF16`. Both now use `cloneUTF16Units`.
+- Added tests for allocated-empty input preservation and independent accessor snapshots.
+- Commits: `93130d6` (runtime fix), `a574ebb` (tests).
+- Detailed record: `docs/DEVLOG_2026-12-10_UTF16_EMPTY_BOUNDARIES.md`.
+- CI run `48539601913` is still non-diagnostic: both Go 1.23 jobs failed with `steps: null` and no downloadable logs. No test pass is claimed.
+- Next: cover nil/allocated-empty semantics across BSTR and nested SAFEARRAY round trips, then resume cross-project Class ownership and Host Ledger persistence.
