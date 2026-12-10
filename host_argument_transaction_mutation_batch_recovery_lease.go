@@ -126,16 +126,19 @@ func acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx context.Context
 	entry.refs++
 	registry.Unlock()
 
-	releaseLocal := func() {
-		entry.semaphore <- struct{}{}
+	dropRef := func() {
 		registry.Lock()
 		entry.refs--
 		if entry.refs == 0 { delete(registry.entries, path) }
 		registry.Unlock()
 	}
+	releaseLocal := func() {
+		entry.semaphore <- struct{}{}
+		dropRef()
+	}
 	select {
 	case <-ctx.Done():
-		releaseLocal()
+		dropRef()
 		return nil, ctx.Err()
 	case <-entry.semaphore:
 	}
