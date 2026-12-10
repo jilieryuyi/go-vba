@@ -94,8 +94,14 @@ func TestInspectHostArgumentTransactionDurabilityWithImmutableStores(t *testing.
 	if got.Manifest.DirectoryEntrySync != hostArgumentTransactionReceiptDirectorySyncSupported() {
 		t.Fatalf("manifest directory sync=%v", got.Manifest.DirectoryEntrySync)
 	}
+	if got.Manifest.DirectorySyncMode != hostArgumentTransactionDirectorySyncMode(got.Manifest.DirectoryEntrySync) {
+		t.Fatalf("manifest directory sync mode=%q; capability=%v", got.Manifest.DirectorySyncMode, got.Manifest.DirectoryEntrySync)
+	}
 	if got.CommitEvidence.DirectoryEntrySync != hostArgumentTransactionReceiptDirectorySyncSupported() {
 		t.Fatalf("commit evidence directory sync=%v", got.CommitEvidence.DirectoryEntrySync)
+	}
+	if got.CommitEvidence.DirectorySyncMode != hostArgumentTransactionDirectorySyncMode(got.CommitEvidence.DirectoryEntrySync) {
+		t.Fatalf("commit evidence directory sync mode=%q; capability=%v", got.CommitEvidence.DirectorySyncMode, got.CommitEvidence.DirectoryEntrySync)
 	}
 
 	empty := InspectHostArgumentTransactionDurabilityWithStores(nil, nil, nil, nil, nil)
