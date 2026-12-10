@@ -21,11 +21,11 @@ type ObjectReferenceOwnerToken struct {
 	closed        bool
 	active        int
 	acquiring     int
-	done                 chan struct{}
-	doneClosed           bool
-	acquisitionsDone     chan struct{}
+	done                   chan struct{}
+	doneClosed             bool
+	acquisitionsDone       chan struct{}
 	acquisitionsDoneClosed bool
-	pending              []*PendingObjectReferenceCleanup
+	pending                []*PendingObjectReferenceCleanup
 }
 
 // NewObjectReferenceOwnerToken creates an open owner identity.
@@ -194,6 +194,31 @@ func (owner *ObjectReferenceOwnerToken) PendingCleanupStatus() (handles, referen
 		}
 	}
 	return handles, references
+}
+
+// PruneCompletedPendingCleanups removes handles whose cleanup was completed
+// by another lifecycle owner (for example, an Environment's ordered teardown
+// queue). It never invokes Host callbacks and leaves failed or retrying handles
+// registered. The returned count is the number of handles removed.
+func (owner *ObjectReferenceOwnerToken) PruneCompletedPendingCleanups() int {
+	if owner == nil {
+		return 0
+	}
+	owner.mu.Lock()
+	remaining := owner.pending[:0]
+	removed := 0
+	for _, cleanup := range owner.pending {
+		_, _, complete := cleanup.Status()
+		if complete {
+			removed++
+			continue
+		}
+		remaining = append(remaining, cleanup)
+	}
+	owner.pending = remaining
+	owner.closeDoneIfDrainedLocked()
+	owner.mu.Unlock()
+	return removed
 }
 
 // RetryPendingCleanups retries every rollback cleanup registered with this
