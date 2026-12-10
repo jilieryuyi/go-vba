@@ -56,3 +56,13 @@ The failed jobs in run `48478412885` were explicitly re-run. The new attempt aga
 Commit `646a2de` adds `TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues`. It targets the branch where the array snapshot clone succeeds but recursive cloning of `ElementDefault` fails. The fixture injects a rollback Release failure and a separate snapshot cleanup Release failure, then asserts that both cleanup queues are retained and drained before the underlying Host transaction Close callback.
 
 This regression has been added to the repository but has not yet been confirmed by a successful CI or local test run. Its expected Retain ordering is based on the nested UDT fixture's two object-reference leaves in each cloned tree; verify this assumption against the first actionable Go test output.
+
+
+## Retry-panic and dual-queue regressions added
+
+- Commit `646a2de` adds `TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues`. It exercises successful array snapshot cloning followed by metadata-default clone failure, with independent failures while releasing the partial metadata clone and the already-created array snapshot. Both cleanup queues must drain before Host Close.
+- Commit `4c1cda2` adds `TestAdapterCloseRetainsPendingCloneCleanupAfterReleasePanic`. The first rollback Release panics; the runtime converts that panic into a retryable cleanup error, the adapter retains the pending handle and blocks Host Close, and the second Close retries the same lease successfully.
+
+Important nuance: the runtime's rollback boundary catches Release panics and returns them as errors. Therefore this regression correctly asserts the runtime's panic-to-error behavior rather than expecting the adapter's outer panic guard to fire. The adapter-level panic guard remains defensive protection for an unexpected panic escaping `PendingObjectReferenceCleanup.Retry`.
+
+These regressions are committed but remain unverified until a functioning CI run or local Go test execution is available.
