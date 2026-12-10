@@ -610,7 +610,7 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	}
 	stagedDefault, defaultCloneErr := runtime.CloneOwnedObjectReferences(converted.ElementDefault)
 	if defaultCloneErr != nil {
-		if closeErr := runtime.CloseOwnedObjectReferences(staged); closeErr != nil {
+		if closeErr := closeHostStageSnapshot(staged); closeErr != nil {
 			t.retainPendingStageCleanup(staged)
 			defaultCloneErr = errors.Join(defaultCloneErr, fmt.Errorf("release partial Host array stage snapshot: %w", closeErr))
 		}
@@ -626,8 +626,8 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	})
 
 	// Release in reverse acquisition order: metadata default, then array tree.
-	defaultCloseErr := runtime.CloseOwnedObjectReferences(stagedDefault)
-	arrayCloseErr := runtime.CloseOwnedObjectReferences(staged)
+	defaultCloseErr := closeHostStageSnapshot(stagedDefault)
+	arrayCloseErr := closeHostStageSnapshot(staged)
 	// Keep pending values in acquisition order (array first, metadata default
 	// second); Close retries them in reverse acquisition/release order.
 	if arrayCloseErr != nil {
@@ -745,6 +745,19 @@ func (t *publicHostArgumentTransactionAdapter) Close() error {
 	return closeErr
 }
 
+func closeHostStageSnapshot(value runtime.Variant) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if cause, ok := recovered.(error); ok {
+				err = fmt.Errorf("Host array stage snapshot Release panicked: %w", cause)
+			} else {
+				err = fmt.Errorf("Host array stage snapshot Release panicked: %v", recovered)
+			}
+		}
+	}()
+	return runtime.CloseOwnedObjectReferences(value)
+}
+
 func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value runtime.Variant) {
 	t.mu.Lock()
 	t.pendingStageCleanup = append(t.pendingStageCleanup, value)
@@ -761,7 +774,7 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 	var result error
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
-		if err := runtime.CloseOwnedObjectReferences(value); err != nil {
+		if err := closeHostStageSnapshot(value); err != nil {
 			remaining = append(remaining, value)
 			result = errors.Join(result, fmt.Errorf("retry Host array stage snapshot cleanup: %w", err))
 		}
