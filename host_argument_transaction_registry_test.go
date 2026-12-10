@@ -282,3 +282,64 @@ func TestMemoryHostArgumentTransactionRegistryRejectsMalformedAbortEvidence(t *t
 		t.Fatalf("invalid evidence mutated registry: (%+v, %v)", got, err)
 	}
 }
+
+
+func TestMemoryHostArgumentTransactionRegistryFencingEpochHandoffRejectsOldOwner(t *testing.T) {
+	registry := NewMemoryHostArgumentTransactionOperationRegistry()
+	id := newRegistryTestID(t, "fencing-epoch-owner-handoff")
+	if _, _, err := registry.Reserve("workbook", id, registryTestFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	first, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 1)
+	if err != nil || first.RecoveryFencingEpoch != 1 {
+		t.Fatalf("publish epoch 1 = %+v, %v", first, err)
+	}
+	decided, err := registry.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionPrepared,
+		HostArgumentTransactionResolutionCommitDecided, "", 1,
+	)
+	if err != nil || decided.State != HostArgumentTransactionResolutionCommitDecided {
+		t.Fatalf("epoch-1 commit decision = %+v, %v", decided, err)
+	}
+
+	successor, err := registry.AdvanceFencingEpoch("workbook", id, registryTestFingerprint, 2)
+	if err != nil || successor.RecoveryFencingEpoch != 2 {
+		t.Fatalf("publish successor epoch 2 = %+v, %v", successor, err)
+	}
+	if _, err := registry.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "stale-result", 1,
+	); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("old owner commit error = %v; want stale epoch", err)
+	}
+	if _, err := registry.ResolveUnknownHostArgumentTransactionAsAbortedWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionAbortEvidence{Authority: "host-wal", Reference: "abort-proof"},
+		1,
+	); !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("old owner abort error = %v; want stale epoch", err)
+	}
+
+	current, err := registry.Get("workbook", id, registryTestFingerprint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.State != HostArgumentTransactionResolutionCommitDecided ||
+		!current.CommitDecisionRecorded || current.RecoveryFencingEpoch != 2 || current.ResultToken != "" {
+		t.Fatalf("stale owner changed operation after handoff: %+v", current)
+	}
+	committed, err := registry.CompareAndTransitionWithFencingEpoch(
+		"workbook", id, registryTestFingerprint,
+		HostArgumentTransactionResolutionCommitDecided,
+		HostArgumentTransactionResolutionCommitted, "successor-result", 2,
+	)
+	if err != nil {
+		t.Fatalf("successor commit: %v", err)
+	}
+	if committed.State != HostArgumentTransactionResolutionCommitted ||
+		committed.ResultToken != "successor-result" || committed.RecoveryFencingEpoch != 2 {
+		t.Fatalf("successor result = %+v", committed)
+	}
+}
