@@ -430,3 +430,43 @@ func TestPublishStagedAliasGroupDoesNotPartiallyUpdateWhenSiblingIsBusy(t *testi
 		t.Errorf("writer revision = %d, want 1", got)
 	}
 }
+
+func TestHostProcedureStageRestoresValueWhenAliasPublicationFails(t *testing.T) {
+	writer := &variable{name: "writer", value: runtime.Long(1)}
+	first := &variable{name: "first", value: runtime.Long(1)}
+	second := &variable{name: "second", value: runtime.Long(1)}
+	stage := &hostProcedureStage{
+		value: runtime.Long(1),
+		cells: []*variable{writer, first, second},
+	}
+
+	writer.accessMu.Lock()
+	second.accessMu.Lock()
+	err := stage.assignAndPublish(writer, runtime.Long(9))
+	if !errors.Is(err, ErrVariableBusy) {
+		t.Fatalf("assign with busy sibling = %v, want ErrVariableBusy", err)
+	}
+	if got, _ := stage.snapshot().Int64(); got != 1 {
+		t.Fatalf("staged value after failed publication = %d, want restored value 1", got)
+	}
+	if got, _ := first.value.Int64(); got != 1 {
+		t.Fatalf("first alias after failed publication = %d, want unchanged 1", got)
+	}
+	second.accessMu.Unlock()
+	writer.accessMu.Unlock()
+
+	writer.accessMu.Lock()
+	err = stage.assignAndPublish(writer, runtime.Long(9))
+	writer.accessMu.Unlock()
+	if err != nil {
+		t.Fatalf("retry assignment after sibling becomes available: %v", err)
+	}
+	if got, _ := stage.snapshot().Int64(); got != 9 {
+		t.Fatalf("staged value after successful publication = %d, want 9", got)
+	}
+	for name, cell := range map[string]*variable{"first": first, "second": second} {
+		if got, _ := cell.value.Int64(); got != 9 {
+			t.Errorf("%s alias = %d, want 9", name, got)
+		}
+	}
+}
