@@ -327,3 +327,25 @@ func TestFileMutationReceiptStoreDirectorySyncCapabilityMatchesPlatformImplement
 		t.Fatal("nil receipt store must not report directory-sync support")
 	}
 }
+
+
+func TestFileMutationReceiptStoreDurabilityCapabilities(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationReceiptStore(filepath.Join(t.TempDir(), "receipts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := store.DurabilityCapabilities()
+	if !got.AtomicNoReplacePublication {
+		t.Fatal("atomic no-replace publication capability must be reported")
+	}
+	if !got.FileContentSync {
+		t.Fatal("staged file-content sync capability must be reported")
+	}
+	if got.DirectoryEntrySync != store.DirectorySyncSupported() {
+		t.Fatalf("directory-entry sync capability=%v; DirectorySyncSupported=%v", got.DirectoryEntrySync, store.DirectorySyncSupported())
+	}
+	var nilStore *FileHostArgumentTransactionMutationReceiptStore
+	if got := nilStore.DurabilityCapabilities(); got != (HostArgumentTransactionMutationReceiptDurability{}) {
+		t.Fatalf("nil store capabilities=%+v; want zero capabilities", got)
+	}
+}
