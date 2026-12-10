@@ -15,6 +15,12 @@ type partialNestedStageArrayTransaction struct {
 	*bridgeTestTransaction
 	stageCalls int
 	closeCalls int
+	readValue Value
+	readMetadata HostArrayArgumentMetadata
+}
+
+func (tx *partialNestedStageArrayTransaction) ReadArray(context.Context, HostArgumentLocation) (Value, HostArrayArgumentMetadata, error) {
+	return tx.readValue, tx.readMetadata, nil
 }
 
 func (tx *partialNestedStageArrayTransaction) StageArray(context.Context, HostArgumentLocation, Value, HostArrayArgumentMetadata) error {
@@ -101,5 +107,76 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	}
 	if owner.releases != baselineReleases+5 {
 		t.Fatalf("final releases = %d, want %d (temporary, clone rollback, source element, and metadata leases)", owner.releases, baselineReleases+5)
+	}
+}
+
+
+// ReadArray uses the same recursive clone primitive as StageArray. A partial
+// Retain rollback must therefore remain owned by the adapter until Close.
+func TestReadArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing.T) {
+	owner := &partialCloneFailureOwner{}
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	emptyNestedArray, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		t.Fatalf("construct empty nested default array: %v", err)
+	}
+	arrayDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
+		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+			"Reference": runtime.Nothing(),
+			"References": emptyNestedArray,
+		}),
+	})
+	source, err := runtime.ArrayWithBounds(bounds, arrayDefault)
+	if err != nil {
+		t.Fatalf("construct Host array: %v", err)
+	}
+	element := makeNestedOwnedUDT(owner)
+	if err := source.SetArrayAt([]int64{0}, element); err != nil {
+		t.Fatalf("set Host array element: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(element); err != nil {
+		t.Fatalf("close temporary Host element: %v", err)
+	}
+	metadataDefault := arrayDefault.Clone()
+	metadata := HostArrayArgumentMetadata{
+		ElementDefault: Value{inner: metadataDefault},
+		Bounds:         []ArrayBound{{Lower: 0, Upper: 0}},
+	}
+	tx := &partialNestedStageArrayTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		readValue: Value{inner: source},
+		readMetadata: metadata,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	baselineRetains, baselineReleases := owner.retainCalls, owner.releases
+
+	owner.failAt = owner.retainCalls + 2
+	owner.releaseFailures = 1
+	value, returnedMetadata, readErr := adapter.ReadArray(context.Background(), runtime.HostArgumentTransactionLocation{
+		Identity: "sheet1!A1", Handle: &struct{}{},
+	})
+	if readErr == nil || !strings.Contains(readErr.Error(), "injected nested Retain failure") {
+		t.Fatalf("ReadArray error = %v, want injected nested Retain failure", readErr)
+	}
+	if value.Kind() != runtime.EmptyKind || returnedMetadata.Bounds != nil {
+		t.Fatal("ReadArray returned partially owned values after recursive clone failure")
+	}
+	if owner.retainCalls-baselineRetains != 2 || owner.releases != baselineReleases {
+		t.Fatalf("Retain/Release deltas after partial ReadArray clone = %d/%d, want 2/0", owner.retainCalls-baselineRetains, owner.releases-baselineReleases)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls before cleanup retry = %d, want 0", tx.closeCalls)
+	}
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("adapter Close after pending ReadArray clone rollback: %v", err)
+	}
+	if owner.releases != baselineReleases+1 || tx.closeCalls != 1 {
+		t.Fatalf("after cleanup retry releases/Host Close = %d/%d, want %d/1", owner.releases, tx.closeCalls, baselineReleases+1)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close Host array: %v", err)
+	}
+	if owner.releases != baselineReleases+3 {
+		t.Fatalf("final releases = %d, want %d (rollback plus source element leases)", owner.releases, baselineReleases+3)
 	}
 }
