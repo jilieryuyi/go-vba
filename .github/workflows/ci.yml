@@ -69,6 +69,7 @@ jobs:
             go-race.log
             go-vet.log
             coverage.out
+            runner-diagnostics.log
           if-no-files-found: warn
           retention-days: 14
 
@@ -102,6 +103,18 @@ jobs:
         run: |
           go vet ./... 2>&1 | Tee-Object -FilePath go-vet.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record runner diagnostics
+        if: always()
+        shell: pwsh
+        run: |
+          @(
+            "runner.os=$env:RUNNER_OS"
+            "runner.arch=$env:RUNNER_ARCH"
+            "go.version=$(go version 2>&1)"
+            "git.status=$(git status --short 2>&1 | Out-String)"
+            "go.env=$(go env GOOS GOARCH GOVERSION 2>&1 | Out-String)"
+          ) | Set-Content -Path runner-diagnostics.log
+
       - name: Upload CI diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -112,5 +125,6 @@ jobs:
             go-test.log
             go-vet.log
             coverage.out
+            runner-diagnostics.log
           if-no-files-found: warn
           retention-days: 14
