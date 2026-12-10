@@ -157,7 +157,19 @@ func validateHostArgumentTransactionResolution(
 		}
 	case HostArgumentTransactionResolutionUnknown:
 		// Unknown may follow either a pre-decision failure or a durable
-		// CommitDecided record. The monotonic decision bit must be preserved.
+		// CommitDecided record. Abort evidence is only meaningful before the
+		// irreversible commit decision and must never coexist with that marker.
+		hasAbortAuthority := resolution.AbortEvidenceAuthority != ""
+		hasAbortReference := resolution.AbortEvidenceReference != ""
+		if hasAbortAuthority != hasAbortReference || (resolution.CommitDecisionRecorded && hasAbortAuthority) {
+			return fmt.Errorf("%w: %w: Unknown resolution has contradictory abort evidence", ErrInvalidHostArgumentTransaction, ErrInvalidHostArgumentTransactionState)
+		}
+		if hasAbortAuthority {
+			if validateHostArgumentRecoveryText(resolution.AbortEvidenceAuthority, "abort evidence authority", maxHostArgumentTransactionAbortAuthorityBytes) != nil ||
+				validateHostArgumentRecoveryText(resolution.AbortEvidenceReference, "abort evidence reference", maxHostArgumentTransactionAbortReferenceBytes) != nil {
+				return fmt.Errorf("%w: %w: Unknown resolution has invalid abort evidence", ErrInvalidHostArgumentTransaction, ErrInvalidHostArgumentTransactionState)
+			}
+		}
 	default:
 		return fmt.Errorf("%w: %w: recovery returned invalid state %q", ErrInvalidHostArgumentTransaction, ErrInvalidHostArgumentTransactionState, resolution.State)
 	}
