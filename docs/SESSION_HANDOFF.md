@@ -1,3 +1,10 @@
+## 2026-12-10 — Environment Close owner-token registry integration regression
+
+- Extended `TestEnvironmentDeclareCompositePartialRetainRollsBackInReverseAndRetries` in `internal/interpreter/environment_pending_clone_cleanup_test.go`.
+- The test now checks that a recursive owner-aware partial Retain rollback is represented once in the Environment's ordered retry queue and once in the Owner Token's diagnostic registry; it verifies the outstanding lease count before retry.
+- After `Environment.Close` retries the Environment queue, it asserts that pruning removes the completed Owner Token handle, the active lease count is zero, and both acquisition-drain and full-drain channels are closed. This confirms that the token registry does not independently retry the same cleanup.
+- Test changes are committed but not executed; CI status must be checked against the newest commit before making any validation claim.
+- Next: inspect the Environment/context cleanup-token transfer path under repeated failed Close calls and callback re-entry, especially when a Host Release callback enqueues a second cleanup handle during a detached batch. Verify that the same pending handle cannot be retried by both Context and Environment queues in one Close pass. Then continue lifecycle coverage for object arrays and UDTs.
 ## 2026-12-10 — Owner-token clone transaction drain and Environment teardown boundary
 
 - Added `ObjectReferenceOwnerToken.AcquisitionsDone()`, distinct from `Done()`: it closes after admission closes and the full owner-aware Variant clone transaction finishes, including rollback and registration of any pending cleanup handle. It does not wait for active leases.
