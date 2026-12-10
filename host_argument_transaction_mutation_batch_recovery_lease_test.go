@@ -535,3 +535,60 @@ func TestFileMutationBatchRecoveryFencingEpochRejectsExhaustedCounter(t *testing
 		t.Fatalf("epoch exhaustion published a lease marker: %v", err)
 	}
 }
+
+
+func TestPublishReceiptWithActiveRecoveryLeaseRejectsReleasedOwner(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-rejects-released-owner")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+	if err := lease.Release(); err != nil {
+		t.Fatal(err)
+	}
+
+	published := false
+	err = store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+		published = true
+		return nil
+	})
+	if !errors.Is(err, ErrHostArgumentTransactionMutationReceiptStaleEpoch) {
+		t.Fatalf("PublishReceiptWithActiveRecoveryLease error=%v; want stale epoch", err)
+	}
+	if published {
+		t.Fatal("receipt publisher ran for a released recovery lease")
+	}
+}
+
+func TestPublishReceiptWithActiveRecoveryLeasePublishesForCurrentOwner(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := newCoordinatorTestRequest(t, "receipt-current-owner")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Release()
+	token := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider).OwnershipToken()
+	epoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider).FencingEpoch()
+
+	published := false
+	err = store.PublishReceiptWithActiveRecoveryLease(context.Background(), request, token, epoch, func() error {
+		published = true
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("PublishReceiptWithActiveRecoveryLease: %v", err)
+	}
+	if !published {
+		t.Fatal("receipt publisher was not called for the active owner")
+	}
+}
