@@ -123,3 +123,75 @@ type validationCloneOwner struct {
 func (owner *validationCloneOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
 	return owner.lease, errors.New("injected partial clone acquisition failure")
 }
+
+
+func TestValidateCleanupChecksCloneRetentionLedger(t *testing.T) {
+	t.Run("queue handle without retained marker", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		_, source := newPartialCloneCleanupSource()
+		_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+		var pending *runtime.PendingObjectReferenceCleanup
+		if !errors.As(cloneErr, &pending) {
+			t.Fatalf("clone error = %v, want pending rollback handle", cloneErr)
+		}
+		token, err := ctx.cleanupDependencies.Register(cleanupOwnerCloneRollback)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx.pendingCloneCleanup = append(ctx.pendingCloneCleanup, trackedCloneCleanup{
+			cleanup: pending,
+			token: token,
+		})
+		err = ctx.ValidateCleanup()
+		if !errors.Is(err, ErrCleanupDiagnosticsInvalid) ||
+			!strings.Contains(err.Error(), "no retained-handle marker") {
+			t.Fatalf("ValidateCleanup error = %v, want missing retained marker diagnostic", err)
+		}
+		if retryErr := pending.Retry(); retryErr != nil {
+			t.Fatalf("release test rollback handle: %v", retryErr)
+		}
+	})
+
+	t.Run("duplicate queue handle", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		_, source := newPartialCloneCleanupSource()
+		_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+		var pending *runtime.PendingObjectReferenceCleanup
+		if !errors.As(cloneErr, &pending) {
+			t.Fatalf("clone error = %v, want pending rollback handle", cloneErr)
+		}
+		first, err := ctx.cleanupDependencies.Register(cleanupOwnerCloneRollback)
+		if err != nil {
+			t.Fatal(err)
+		}
+		second, err := ctx.cleanupDependencies.Register(cleanupOwnerCloneRollback)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx.cloneCleanupRetained = map[*runtime.PendingObjectReferenceCleanup]struct{}{pending: {}}
+		ctx.pendingCloneCleanup = []trackedCloneCleanup{
+			{cleanup: pending, token: first},
+			{cleanup: pending, token: second},
+		}
+		err = ctx.ValidateCleanup()
+		if !errors.Is(err, ErrCleanupDiagnosticsInvalid) ||
+			!strings.Contains(err.Error(), "duplicates a cleanup handle") {
+			t.Fatalf("ValidateCleanup error = %v, want duplicate handle diagnostic", err)
+		}
+		if retryErr := pending.Retry(); retryErr != nil {
+			t.Fatalf("release test rollback handle: %v", retryErr)
+		}
+	})
+
+	t.Run("nil retained handle", func(t *testing.T) {
+		ctx := NewEvaluationContext(semantic.ModuleOptions{})
+		ctx.cloneCleanupRetained = map[*runtime.PendingObjectReferenceCleanup]struct{}{
+			nil: {},
+		}
+		err := ctx.ValidateCleanup()
+		if !errors.Is(err, ErrCleanupDiagnosticsInvalid) ||
+			!strings.Contains(err.Error(), "nil handles") {
+			t.Fatalf("ValidateCleanup error = %v, want nil retained handle diagnostic", err)
+		}
+	})
+}
