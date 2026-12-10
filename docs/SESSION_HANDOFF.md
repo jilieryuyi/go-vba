@@ -7115,3 +7115,13 @@ Date: 2026-12-11
 - Commits: `d1533ddcf65f7298b3c5b42594578e4264170a56` (validator) and `2cb9972bbc502ec1762d2aebaafe680b97df06ff` (regression).
 - CI run `48670074687` was created for the test commit but both Linux and Windows jobs failed with empty step lists and no logs. This does not establish a source-level test failure or a pass. No local full-tree Go test was run.
 - Next: restore actionable CI execution; add targeted invariant cases for empty/orphan dependency index buckets and exercise graph validation against larger sparse graphs; then continue the cleanup ledger's ownership-transfer/reentrant callback audit.
+
+
+## 2026-12-11 — Cleanup dependency index bucket invariants and sparse graph coverage
+
+- Tightened `CleanupDependencyRegistry.validateLocked`: a forward dependency bucket (`mustCompleteBefore`) or reverse bucket (`dependentsByPrerequisite`) with a nil/empty adjacency map is now rejected as stale index state. Normal completion deletes empty buckets, so retaining one indicates bookkeeping drift.
+- Added `TestCleanupDependencyValidateRejectsEmptyIndexBuckets`, covering nil and allocated-empty buckets in both indexes. Each case checks both `Validate` and `SnapshotWithDependencies`, removes the injected corruption, and drains the tokens.
+- Added `TestCleanupDependencyValidateHandlesLargeSparseGraph`: 20,000 vertices, 2,000 disjoint dependency edges, and the remaining vertices isolated. It validates the graph, completes edges in dependency order, drains isolated vertices, and validates the empty registry.
+- Commits: `85bcd167641d9267ed65f73011fb40b84339164b` (invariant checks), `0c30e665a67bbbf81a089743c2bcda23e48a9036` (empty-bucket regression), `f539e05935808671ae08164dd38534fd951d5413` (large sparse graph regression).
+- Validation: source commits are present on GitHub. No local Go test, race, vet, or gofmt execution is available here. CI results must be checked; no test pass is claimed.
+- Next: add consistency tests for non-empty adjacency buckets whose edge cardinality/index differs in duplicate or stale states; then continue the reentrant cleanup callback and ownership-transfer audit.
