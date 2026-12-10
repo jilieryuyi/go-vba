@@ -5517,3 +5517,12 @@ CI follow-up for latest main commit `361708c712b8ff5c6ea88a6489ae7097f5d2fbf5`: 
 - Detailed record: `docs/DEVLOG_2026-12-10_UTF16_EMPTY_BOUNDARIES.md`.
 - CI run `48539601913` is still non-diagnostic: both Go 1.23 jobs failed with `steps: null` and no downloadable logs. No test pass is claimed.
 - Next: cover nil/allocated-empty semantics across BSTR and nested SAFEARRAY round trips, then resume cross-project Class ownership and Host Ledger persistence.
+
+
+## 2026-12-10 — UTF-16 BSTR and nested SAFEARRAY boundary coverage
+
+- Added `TestAutomationBSTRAndSafeArrayPreserveAllocatedEmptyUTF16Payload` covering allocated-empty UTF-16 through Variant→Automation BSTR conversion, owned Automation clone, Automation→Variant decode, and nested SAFEARRAY BSTR round trip.
+- Commits: `4d92da5` (BSTR/SAFEARRAY regression tests), `95c41f3` (boundary audit record), `9c54a65` (handoff update).
+- Earlier runtime fixes in this continuation: `93130d6` updates `StringFromUTF16` and `TextUTF16` to use `cloneUTF16Units`; `a574ebb` adds constructor/accessor regressions.
+- GitHub Actions has not yet returned a run for the latest test commit. Prior runs remain failed/non-diagnostic with `steps: null`; do not claim tests pass.
+- Next: audit UDT field cloning and any remaining UTF-16 copy sites, then resume the P10 cross-project Class ownership/Host Ledger work.
