@@ -19,6 +19,7 @@ type publicAliasStore struct {
 	rollbackCount int
 	rollbackErr error
 	closeErrors []error
+	closePanics []error
 	closeCount int
 	stageErr error
 	commitErr error
@@ -93,6 +94,13 @@ func (tx *publicAliasTransaction) Close() error {
 		tx.store.closeErrors = tx.store.closeErrors[1:]
 		if err != nil {
 			return err
+		}
+	}
+	if len(tx.store.closePanics) > 0 {
+		panicValue := tx.store.closePanics[0]
+		tx.store.closePanics = tx.store.closePanics[1:]
+		if panicValue != nil {
+			panic(panicValue)
 		}
 	}
 	if tx.closed {
@@ -528,7 +536,8 @@ End Sub`); err != nil {
 		value: initial,
 		stageErr: stageFailure,
 		rollbackErr: rollbackFailure,
-		closeErrors: []error{closeFailure, sessionCloseFailure, nil},
+		closeErrors: []error{closeFailure, nil, nil},
+		closePanics: []error{nil, sessionCloseFailure, nil},
 	}
 	coordinator := &publicAliasCoordinator{store: store}
 	location, err := govba.NewHostArgumentLocation("sheet1!G11", "opaque-G11")
@@ -586,4 +595,5 @@ End Sub`); err != nil {
 		t.Fatalf("idempotent Session.Close called transaction Close again: %d, want 3", store.closeCount)
 	}
 	if len(store.closeErrors) != 0 { t.Fatalf("unconsumed Close failures: %d", len(store.closeErrors)) }
+	if len(store.closePanics) != 0 { t.Fatalf("unconsumed Close panics: %d", len(store.closePanics)) }
 }
