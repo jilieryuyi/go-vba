@@ -687,3 +687,113 @@ func TestChildEnvironmentSharedCloneRollbackHandleSurvivesContextRetryAndReentra
 		t.Fatalf("Context clone rollback dependencies after completion = %d, want 0", got)
 	}
 }
+
+
+type environmentCloneBatchReentryState struct {
+	env          *Environment
+	first        *runtime.PendingObjectReferenceCleanup
+	secondErr    error
+	attempts     int
+	callbackRuns int
+}
+
+type environmentCloneBatchReentryObject struct {
+	state *environmentCloneBatchReentryState
+}
+
+func (object *environmentCloneBatchReentryObject) Close() error {
+	object.state.attempts++
+	if object.state.attempts == 1 {
+		return errPartialCloneRelease
+	}
+	if object.state.callbackRuns == 0 {
+		object.state.callbackRuns++
+		// Re-register the active handle and append a distinct new obligation
+		// while Environment.Close is processing a detached clone batch.
+		object.state.env.retainPendingCloneCleanup(object.state.first)
+		object.state.env.retainPendingCloneCleanup(object.state.secondErr)
+	}
+	return nil
+}
+
+type environmentCloneBatchReentrySource struct {
+	state *environmentCloneBatchReentryState
+}
+
+func (source *environmentCloneBatchReentrySource) CloneAutomationObjectReference() (runtime.Object, error) {
+	return &environmentCloneBatchReentryObject{state: source.state}, errPartialCloneForEnvironment
+}
+
+func TestEnvironmentCloneCleanupDetachedBatchPreservesReentrantSameAndNewHandles(t *testing.T) {
+	env := NewEnvironment()
+	state := &environmentCloneBatchReentryState{env: env}
+	firstSource := runtime.ObjectValue(&environmentCloneBatchReentrySource{state: state})
+	if err := env.Declare("first", firstSource, false); !errors.Is(err, errPartialCloneForEnvironment) ||
+		!errors.Is(err, errPartialCloneRelease) {
+		t.Fatalf("first Declare error = %v, want clone and rollback Release errors", err)
+	}
+	if len(env.pendingCloneCleanup) != 1 {
+		t.Fatalf("initial Environment queue length = %d, want 1", len(env.pendingCloneCleanup))
+	}
+	state.first = env.pendingCloneCleanup[0]
+
+	// Produce a second independent retry handle under a separate owner token.
+	// It is transferred only from the first handle's Release callback, after
+	// Environment.Close has detached its original queue batch.
+	secondOwner := runtime.NewObjectReferenceOwnerToken()
+	secondState, secondSource := newPartialCloneCleanupSource()
+	_, state.secondErr = runtime.CloneOwnedObjectReferencesFor(secondSource, secondOwner)
+	if !errors.Is(state.secondErr, errPartialCloneForEnvironment) ||
+		!errors.Is(state.secondErr, errPartialCloneRelease) {
+		t.Fatalf("second clone error = %v, want clone and rollback Release errors", state.secondErr)
+	}
+	secondOwner.CloseAdmission()
+	if secondState.attempts != 1 {
+		t.Fatalf("second handle initial Release attempts = %d, want 1", secondState.attempts)
+	}
+
+	firstSet := env.pendingCloneCleanupSet
+	if len(firstSet) != 1 {
+		t.Fatalf("initial deduplication set size = %d, want 1", len(firstSet))
+	}
+	if err := env.Close(); !errors.Is(err, ErrEnvironmentCleanupPending) {
+		t.Fatalf("first Environment Close = %v, want ErrEnvironmentCleanupPending for callback-transferred work", err)
+	}
+	if state.attempts != 2 || state.callbackRuns != 1 {
+		t.Fatalf("first handle attempts=%d callback runs=%d, want 2 and 1", state.attempts, state.callbackRuns)
+	}
+	if len(env.pendingCloneCleanup) != 1 || env.pendingCloneCleanup[0] == state.first {
+		t.Fatalf("live queue after detached batch = %#v, want only the distinct second handle", env.pendingCloneCleanup)
+	}
+	if _, exists := env.pendingCloneCleanupSet[state.first]; exists {
+		t.Fatal("completed first handle remained in the Environment deduplication set")
+	}
+	if _, exists := env.pendingCloneCleanupSet[env.pendingCloneCleanup[0]]; !exists {
+		t.Fatal("new second handle is missing from the Environment deduplication set")
+	}
+	if secondState.attempts != 1 {
+		t.Fatalf("new second handle was retried in the same detached batch: attempts=%d, want 1", secondState.attempts)
+	}
+	if env.closeComplete.Load() {
+		t.Fatal("Environment marked closed while callback-transferred second handle is pending")
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("second Environment Close: %v", err)
+	}
+	if state.attempts != 2 || secondState.attempts != 2 {
+		t.Fatalf("final Release attempts: first=%d second=%d, want 2/2", state.attempts, secondState.attempts)
+	}
+	if len(env.pendingCloneCleanup) != 0 || len(env.pendingCloneCleanupSet) != 0 {
+		t.Fatalf("final Environment queue/set sizes = %d/%d, want 0/0",
+			len(env.pendingCloneCleanup), len(env.pendingCloneCleanupSet))
+	}
+	if !env.closeComplete.Load() {
+		t.Fatal("Environment did not complete after the reentrant second handle was retried")
+	}
+	select {
+	case <-secondOwner.Done():
+	default:
+		t.Fatal("second owner token did not drain after its transferred cleanup handle completed")
+	}
+}
