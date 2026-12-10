@@ -132,14 +132,14 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 	defer lock.Unlock()
 	lease, err := acquireHostArgumentTransactionStagingWriterLease(s.root)
 	if err != nil { return err }
-	// The directory may have been replaced between the initial check and
-	// lease acquisition. Revalidate against the identity captured at Open.
-	if err := s.verifyRootIdentity(); err != nil { return err }
 	defer func() {
 		if releaseErr := lease.release(); releaseErr != nil {
 			saveErr = errors.Join(saveErr, fmt.Errorf("govba: release staging writer lease: %w", releaseErr))
 		}
 	}()
+	// The directory may have been replaced between the initial check and
+	// lease acquisition. Revalidate against the identity captured at Open.
+	if err := s.verifyRootIdentity(); err != nil { return err }
 
 	sum := sha256.Sum256(payload)
 	envelope := hostArgumentTransactionStagingEnvelope{
