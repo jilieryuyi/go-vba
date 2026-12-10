@@ -134,3 +134,9 @@ Added two regression tests:
 - `TestStageSnapshotReleasePanicRetainsQueueAndRetries` injects a panic from the native Release callback. It verifies panic-to-error recovery, preservation of the Stage queue entry and token owner, registry validity, successful retry, and final convergence without losing the cleanup obligation.
 
 Test commits: `1c5de20`, `000493c`.
+
+## Cross-queue Clone Rollback → Dependent Stage regression
+
+Added `TestCrossQueueCloneRollbackPrerequisiteBlocksDependentStageUntilRetry`. It creates a real partial-clone rollback handle and a separately queued dependent Stage snapshot, then links their cleanup tokens across queue domains. The test verifies that the dependent Stage queue cannot release early, the Clone Rollback first retry can fail without losing its owner/queue record, and the dependent Stage remains blocked until the Clone Rollback retry succeeds. It then checks exactly-once dependent release, zero pending tokens, registry validity, and idempotent snapshot close.
+
+Test commit: `7a269a5`.
