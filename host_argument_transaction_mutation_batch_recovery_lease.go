@@ -239,13 +239,13 @@ func restoreStaleRecoveryLeaseQuarantine(quarantine, activePath string) error {
 }
 
 type hostArgumentTransactionStaleRecoveryLeaseAudit struct {
-	Version int `json:"version"`
-	Domain string `json:"domain"`
-	OperationID string `json:"operation_id"`
-	Fingerprint string `json:"fingerprint"`
+	Version      int    `json:"version"`
+	Domain       string `json:"domain"`
+	OperationID  string `json:"operation_id"`
+	Fingerprint  string `json:"fingerprint"`
 	MarkerSHA256 string `json:"marker_sha256"`
 	Verification string `json:"verification"`
-	RecordedAt string `json:"recorded_at"`
+	RecordedAt   string `json:"recorded_at"`
 }
 
 func persistVerifiedStaleRecoveryLeaseAudit(root string, request HostArgumentTransactionOperationRequest, marker []byte, verification string) error {
