@@ -6897,3 +6897,13 @@ Date: 2026-12-11
 - This is a regression assertion only; no production behavior changed and the test has not been executed here.
 - The preceding Go 1.23 workflow run and Windows Automation run both failed. Fetching the Go job log returned Azure `BlobNotFound`, so the actual failure reason remains unavailable.
 - Next: verify this object identity rule against a reference VBA host; add parameterized/default property receiver tests using existing host-member argument dispatch fixtures; recover usable CI diagnostics before claiming validation.
+
+
+## With Property Get/Set receiver identity — 2026-12-11
+
+- Added `TestWithPropertyGetReceiverKeepsOriginalClassInstanceAfterPropertySet` using real class modules, a Property Get returning an object, and a Property Set replacing that property during the With body.
+- The test distinguishes three identities: the originally captured child (mutated), the replacement child (unchanged by the With body), and the holder's current child (replacement).
+- It also checks With stacks, call stack, call depth, and execution depth are balanced after execution.
+- Test commit: `d4a6966609b7cce71f92604c2af0d0a5c462fb2b`.
+- This is a test-only change. It has not been executed in this session; no pass/CI claim is made.
+- Next: run the focused test, then investigate object lease retention and cleanup on normal/error exits; expand indexed Property Get receiver coverage.
