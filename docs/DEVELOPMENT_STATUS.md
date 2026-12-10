@@ -21200,3 +21200,12 @@ Date: 2026-12-10
 - The existing injectable `publishSnapshot` seam remains intact for fault-injection tests. CI and local toolchain results must be checked separately; this entry records implementation, not a test pass.
 
 - CI for regression commit `920ac9f24bd1bfe04c346e47530e895ca1894212`: run `48604681739` again completed both Go 1.23 and Windows native Automation jobs as failed, but both exposed no steps and no log URL. The new Linux-only code therefore has not yet received an executable CI verdict; no test pass is claimed.
+
+
+## 2026-12-11 — WAL directory handle retained for the full handle lifetime
+
+- Linux WAL open now pins the parent directory descriptor and opens/creates the journal entry with `openat` plus `O_NOFOLLOW`; the directory descriptor remains owned by the WAL handle until `Close`.
+- WAL identity refresh, snapshot metadata checks, snapshot reads, and checkpoint/compact-checkpoint publication now operate relative to that retained directory descriptor. Linux snapshot opens reject symlink and non-regular-file entries.
+- Non-Linux builds use explicit portable helpers based on Go's path APIs and do not claim the Linux race-resistance guarantee.
+- Added Linux regressions proving snapshot publication and reads remain anchored to the original directory after its pathname is replaced, and that snapshot symlinks are not followed.
+- This does not yet convert every WAL mutation/recovery operation (notably tail truncation, append writes, and cleanup) to directory-relative APIs; those remain separate hardening work.
