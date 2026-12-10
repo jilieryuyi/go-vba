@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/semantic"
@@ -38,8 +39,15 @@ func TestOperationLeaseReleaseIsIdempotent(t *testing.T) {
 				t.Fatalf("begin second operation: %v", err)
 			}
 
-			releaseFirst()
-			releaseFirst() // A duplicate release must not consume the second lease.
+			var releases sync.WaitGroup
+			for i := 0; i < 32; i++ {
+				releases.Add(1)
+				go func() {
+					defer releases.Done()
+					releaseFirst()
+				}()
+			}
+			releases.Wait() // Concurrent duplicate releases must consume exactly one lease.
 
 			ctx.operationMu.Lock()
 			active := ctx.activeOperations
