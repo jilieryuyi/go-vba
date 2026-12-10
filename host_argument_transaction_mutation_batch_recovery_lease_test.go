@@ -296,6 +296,14 @@ func TestFileMutationBatchRecoveryLeaseGateCrashFailsClosedAcrossProcesses(t *te
 		t.Fatalf("Acquire with abandoned gate=%v; want recovery-owned", err)
 	}
 	gatePath := store.leasePath(request) + ".gate"
+	ownerData, err := os.ReadFile(filepath.Join(gatePath, "owner.json"))
+	if err != nil { t.Fatalf("read abandoned gate owner metadata: %v", err) }
+	var owner hostArgumentTransactionRecoveryGateOwner
+	if err := json.Unmarshal(ownerData, &owner); err != nil { t.Fatalf("decode abandoned gate owner: %v", err) }
+	if owner.Version != 1 || owner.PID <= 0 || owner.Token == "" || owner.CreatedAt == "" {
+		t.Fatalf("incomplete abandoned gate owner metadata: %+v", owner)
+	}
+	if err := os.Remove(filepath.Join(gatePath, "owner.json")); err != nil { t.Fatalf("operator-verified owner metadata cleanup: %v", err) }
 	if err := os.Remove(gatePath); err != nil { t.Fatalf("operator-verified gate cleanup: %v", err) }
 	if err := syncWALSnapshotDirectory(root); err != nil { t.Fatal(err) }
 	lease, err := store.Acquire(context.Background(), request)
@@ -319,5 +327,23 @@ func TestFileMutationBatchRecoveryLeaseReleaseCanRetryAfterGateContention(t *tes
 	reacquired, err := store.Acquire(context.Background(), request)
 	if err != nil { t.Fatalf("Acquire after retried release: %v", err) }
 	if err := reacquired.Release(); err != nil { t.Fatal(err) }
+}
+
+func TestRecoveryGateReleaseRefusesChangedOwnerMetadata(t *testing.T) {
+	root := t.TempDir()
+	leasePath := filepath.Join(root, "operation.recovery-lock")
+	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(leasePath)
+	if err != nil { t.Fatal(err) }
+	gatePath := leasePath + ".gate"
+	ownerPath := filepath.Join(gatePath, "owner.json")
+	if err := os.WriteFile(ownerPath, []byte("{\"version\":1,\"token\":\"foreign\"}"), 0600); err != nil { t.Fatal(err) }
+	if err := releaseGate(); err == nil {
+		t.Fatal("gate release accepted changed owner metadata")
+	}
+	if _, err := os.Stat(gatePath); err != nil {
+		t.Fatalf("gate was removed despite owner mismatch: %v", err)
+	}
+	if err := os.Remove(ownerPath); err != nil { t.Fatal(err) }
+	if err := os.Remove(gatePath); err != nil { t.Fatal(err) }
 }
 
