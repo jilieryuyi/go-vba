@@ -41,13 +41,20 @@ func TestRecoveryLeaseGateUsesSamePathForAcquireAndStaleCleanup(t *testing.T) {
 	}
 	marker := `{"version":2,"domain":"` + request.DomainIdentity + `","operation_id":"` + string(request.OperationID) + `","fingerprint":"` + request.Fingerprint + `","pid":123,"hostname":"former-owner","token":"former-token","epoch":1,"created_at":"2026-12-10T00:00:00Z"}`
 	if err := os.WriteFile(store.leasePath(request), []byte(marker), 0600); err != nil { t.Fatal(err) }
-	cleanupCtx, cleanupCancel := context.WithCancel(context.Background())
-	cleanupCancel()
-	if _, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(cleanupCtx, store.gatePath(request)); !errors.Is(err, context.Canceled) {
-		t.Fatalf("gate acquisition with canceled context = %v; want canceled", err)
+	cleanupDone := make(chan error, 1)
+	go func() {
+		cleanupDone <- RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "test verified former owner stopped")
+	}()
+	select {
+	case err := <-cleanupDone:
+		t.Fatalf("stale cleanup bypassed held operation gate: %v", err)
+	case <-time.After(40 * time.Millisecond):
 	}
 	if err := gate.Close(); err != nil { t.Fatal(err) }
-	if err := RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(store, request, "test verified former owner stopped"); err != nil {
-		t.Fatalf("stale cleanup after gate release: %v", err)
+	select {
+	case err := <-cleanupDone:
+		if err != nil { t.Fatalf("stale cleanup after gate release: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("stale cleanup did not resume after gate release")
 	}
 }
