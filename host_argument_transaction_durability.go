@@ -10,6 +10,10 @@ type HostArgumentTransactionDurabilityCapabilities struct {
 	RecoveryLeaseConfigured bool
 	RecoveryLease HostArgumentTransactionMutationBatchRecoveryLeaseDurability
 	WALRegistryConfigured bool
+	WALRegistryOpen bool
+	WALRegistryClosed bool
+	WALRegistryPoisoned bool
+	WALRegistryState HostArgumentTransactionRegistryWALState
 	WALRegistry HostArgumentTransactionRegistryWALDurability
 }
 
@@ -31,11 +35,13 @@ func InspectHostArgumentTransactionDurability(
 		snapshot.RecoveryLease = leaseStore.DurabilityCapabilities()
 	}
 	if len(walRegistries) > 0 && walRegistries[0] != nil && walRegistries[0].wal != nil {
-		capabilities := walRegistries[0].wal.DurabilityCapabilities()
-		if capabilities.AppendOnlyJournal {
-			snapshot.WALRegistryConfigured = true
-			snapshot.WALRegistry = capabilities
-		}
+		wal := walRegistries[0].wal
+		snapshot.WALRegistryState = wal.State()
+		snapshot.WALRegistryConfigured = snapshot.WALRegistryState.Configured
+		snapshot.WALRegistryOpen = snapshot.WALRegistryState.Open
+		snapshot.WALRegistryClosed = snapshot.WALRegistryState.Closed
+		snapshot.WALRegistryPoisoned = snapshot.WALRegistryState.Poisoned
+		snapshot.WALRegistry = wal.DurabilityCapabilities()
 	}
 	return snapshot
 }
