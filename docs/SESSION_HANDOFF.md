@@ -6562,3 +6562,13 @@ Date: 2026-12-11
 - Semantics: if publication already created the destination but staging unlink reports an error, the call still returns an error even if deferred retry succeeds. This deliberately preserves the ambiguous outcome; callers must inspect/reconcile the immutable destination rather than blindly retrying a Host mutation.
 - Validation has not been run. The tests are Windows-only; native behavior and compilation remain unverified until actionable Windows CI executes.
 - Next: add fault-injection seams for write, file Sync, hard-link publication, and unlink; add subprocess crash/reopen coverage around the publication boundary; inspect whether current NT access masks and FileLinkInformation buffer layout are correct on both Windows amd64 and arm64.
+
+
+## Windows transaction publication fault-injection boundary — 2026-12-11
+
+- Extracted the staging protocol into `publishHostArgumentTransactionStoreEntry` with a narrow per-call operations struct for Write, file Sync, handle-relative no-replace Link, and Unlink. Production passes native operations; tests pass isolated callbacks, avoiding global mutable hooks and cross-test races.
+- The helper owns staging cleanup and handle close. Write/Sync/Link failures trigger cleanup; an initial Unlink failure after successful link is returned as an ambiguous publication error while deferred cleanup retries unlink and closes the handle.
+- Added Windows-only `TestWindowsTransactionStorePublicationStageFailuresAreObservable` for injected Write, Sync, Link, and post-Link Unlink failures, including stage-order assertions and staging cleanup verification.
+- Commits: refactor `730a81683f12ab8a9ffd4099f0fd9bce4ec51bd9`; tests `d576b72b2d913a8f6151cd145330d69b7c89c4f3`.
+- Validation remains pending; no Windows compilation, native NT behavior, or test pass is claimed.
+- Next: review the Windows FILE_LINK_INFORMATION buffer layout and access rights against the SDK/NT definitions, add a platform-independent crash/reopen test around the immutable publication contract, and obtain actionable Windows/Linux CI logs. Preserve the rule that a returned post-link error must be reconciled before any Host mutation retry.
