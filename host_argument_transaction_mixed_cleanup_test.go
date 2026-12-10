@@ -44,11 +44,14 @@ func (lease *mixedCleanupLease) Close() error {
 func TestPublicHostTransactionCloseRetriesBothCleanupQueuesInOnePass(t *testing.T) {
 	// The second Retain fails, leaving the first lease in a pending recursive
 	// clone rollback handle. Its first retry fails and must remain queued.
-	cloneOwner := &mixedCleanupLeaseOwner{failRetainAt: 2, releaseFailures: 2}
+	cloneOwner := &mixedCleanupLeaseOwner{releaseFailures: 2}
 	cloneSource := runtime.Array([]runtime.Variant{
 		runtime.ObjectValue(cloneOwner),
 		runtime.ObjectValue(cloneOwner),
 	})
+	// Fail the second Retain performed by the recursive snapshot clone, not
+	// either Retain used to establish the caller-owned source array.
+	cloneOwner.failRetainAt = cloneOwner.retains + 2
 	_, cloneErr := runtime.CloneOwnedObjectReferences(cloneSource)
 	if cloneErr == nil || !strings.Contains(cloneErr.Error(), "injected mixed-queue Retain failure") {
 		t.Fatalf("prepare clone rollback = %v, want injected Retain failure", cloneErr)
@@ -60,7 +63,7 @@ func TestPublicHostTransactionCloseRetriesBothCleanupQueuesInOnePass(t *testing.
 	// A separately acquired staged snapshot has its own failed Release
 	// obligation. Both queues must be attempted even though the clone queue
 	// reports an error first.
-	stageOwner := &mixedCleanupLeaseOwner{releaseFailures: 2}
+	stageOwner := &mixedCleanupLeaseOwner{releaseFailures: 1}
 	stageSnapshot, err := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(stageOwner))
 	if err != nil {
 		t.Fatalf("prepare stage snapshot: %v", err)
