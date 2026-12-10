@@ -226,6 +226,7 @@ func TestDependentStageSnapshotReleasePanicPreservesDependencyAndRetries(t *test
 type completionRaceStageOwner struct {
 	onClose func()
 	calls int
+	failFirst bool
 }
 
 type completionRaceStageLease struct {
@@ -242,6 +243,9 @@ func (lease *completionRaceStageLease) Close() error {
 		return nil
 	}
 	lease.owner.calls++
+	if lease.owner.failFirst && lease.owner.calls == 1 {
+		return errors.New("injected initial clone rollback release failure")
+	}
 	if lease.owner.onClose != nil {
 		lease.owner.onClose()
 	}
@@ -329,6 +333,67 @@ func TestStageSnapshotTokenCompletionBlockRetainsRetryQueueEntry(t *testing.T) {
 				t.Fatalf("native Release calls after retry = %d, want exactly 1", owner.calls)
 			}
 		})
+	}
+}
+
+type completionRaceFailRetainOwner struct{}
+
+func (completionRaceFailRetainOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return nil, errors.New("injected terminal Retain failure")
+}
+
+func TestCloneRollbackTokenCompletionBlockRetainsRetryQueueEntry(t *testing.T) {
+	owner := &completionRaceStageOwner{failFirst: true}
+	source := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(owner),
+		runtime.ObjectValue(completionRaceFailRetainOwner{}),
+	})
+	_, cloneErr := runtime.CloneOwnedObjectReferences(source)
+	if cloneErr == nil {
+		t.Fatal("partial clone error = nil, want failed Retain")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("partial clone error = %v, want pending rollback handle", cloneErr)
+	}
+
+	registry := interpreter.NewCleanupDependencyRegistry()
+	adapter := &publicHostArgumentTransactionAdapter{cleanupDependencies: registry}
+	token, retainErr := adapter.retainPendingCloneCleanup(cloneErr)
+	if retainErr != nil || token == nil {
+		t.Fatalf("retain pending clone cleanup token = %v, err=%v", token, retainErr)
+	}
+	blocker, err := registry.Register("test.clone-completion-blocker")
+	if err != nil {
+		t.Fatalf("register completion blocker: %v", err)
+	}
+	owner.onClose = func() {
+		if err := registry.AddCleanupDependency(blocker, token); err != nil {
+			panic(err)
+		}
+	}
+
+	if err := adapter.retryPendingCloneCleanup(); !errors.Is(err, interpreter.ErrCleanupDependencyBlocked) {
+		t.Fatalf("first clone cleanup retry = %v, want blocked token completion", err)
+	}
+	if token.Owner() != hostCleanupOwnerClone || len(adapter.pendingCloneCleanup) != 1 {
+		t.Fatalf("clone retry ownership/queue = %q/%d, want %q/1", token.Owner(), len(adapter.pendingCloneCleanup), hostCleanupOwnerClone)
+	}
+	if owner.calls != 2 {
+		t.Fatalf("native Release calls after first retry = %d, want 2 (initial failure and successful release)", owner.calls)
+	}
+
+	if !blocker.Complete() {
+		t.Fatal("complete re-entrant dependency blocker")
+	}
+	if err := adapter.retryPendingCloneCleanup(); err != nil {
+		t.Fatalf("clone cleanup retry after blocker completion: %v", err)
+	}
+	if registry.Pending() != 0 || len(adapter.pendingCloneCleanup) != 0 {
+		t.Fatalf("clone cleanup did not converge: registry=%d queue=%d", registry.Pending(), len(adapter.pendingCloneCleanup))
+	}
+	if owner.calls != 2 {
+		t.Fatalf("native Release calls after idempotent retry = %d, want 2", owner.calls)
 	}
 }
 
