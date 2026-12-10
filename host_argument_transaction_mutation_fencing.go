@@ -114,3 +114,59 @@ func ReconcileHostArgumentTransactionMutationsWithFence(
 		hostArgumentTransactionFencedMutationAdapter{adapter: adapter, fence: fence},
 	)
 }
+
+// HostArgumentTransactionAtomicMutationStore is the resource-owner transaction
+// contract used by the reusable Host adapter below. Implementations must commit
+// all of the following in one durable transaction:
+//   1. validate fence.OwnershipToken as the current owner for this operation;
+//   2. reject fence.FencingEpoch below the operation's durable epoch high-water;
+//   3. advance the high-water to fence.FencingEpoch when it is newer;
+//   4. deduplicate idempotencyKey and return the original outcome for repeats;
+//   5. compare authoritative state with ExpectedBefore/ExpectedAfter and apply
+//      the mutation only when the compare succeeds.
+//
+// A database transaction, document-store transaction, or equivalent Host-owned
+// serialization primitive is required. A process-local mutex or preflight check
+// followed by a separate Host write does not satisfy this contract.
+type HostArgumentTransactionAtomicMutationStore interface {
+    ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
+    ApplyMutationAtomically(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, string, HostArgumentTransactionMutationFence) error
+}
+
+// HostArgumentTransactionAtomicMutationAdapter centralizes idempotency-key
+// derivation and fence validation before delegating to the Host-owned atomic
+// transaction. The store remains responsible for durable atomicity.
+type HostArgumentTransactionAtomicMutationAdapter struct {
+    store HostArgumentTransactionAtomicMutationStore
+}
+
+// NewHostArgumentTransactionAtomicMutationAdapter creates the reusable adapter
+// for a Host store that implements the atomic mutation contract.
+func NewHostArgumentTransactionAtomicMutationAdapter(store HostArgumentTransactionAtomicMutationStore) (*HostArgumentTransactionAtomicMutationAdapter, error) {
+    if isNilInterface(store) {
+        return nil, fmt.Errorf("%w: atomic Host mutation store is required", ErrInvalidHostArgumentTransaction)
+    }
+    return &HostArgumentTransactionAtomicMutationAdapter{store: store}, nil
+}
+
+func (a *HostArgumentTransactionAtomicMutationAdapter) ObserveMutation(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error) {
+    if a == nil || isNilInterface(a.store) {
+        return HostArgumentTransactionStateCondition{}, fmt.Errorf("%w: atomic Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
+    }
+    return a.store.ObserveMutation(ctx, request, mutation)
+}
+
+func (a *HostArgumentTransactionAtomicMutationAdapter) ApplyMutationWithLease(ctx context.Context, request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, token string, epoch uint64) error {
+    if a == nil || isNilInterface(a.store) {
+        return fmt.Errorf("%w: atomic Host mutation adapter is required", ErrInvalidHostArgumentTransaction)
+    }
+    fence := HostArgumentTransactionMutationFence{OwnershipToken: token, FencingEpoch: epoch}
+    if err := fence.Validate(); err != nil { return err }
+    if err := request.Validate(); err != nil { return err }
+    if err := validateReconciliationMutation(mutation); err != nil { return err }
+    idempotencyKey, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+    if err != nil { return err }
+    return a.store.ApplyMutationAtomically(ctx, request, mutation, idempotencyKey, fence)
+}
+
+var _ HostArgumentTransactionLeaseFencedMutationAdapter = (*HostArgumentTransactionAtomicMutationAdapter)(nil)
