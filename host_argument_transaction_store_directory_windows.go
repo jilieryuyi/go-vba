@@ -58,6 +58,22 @@ type transactionStoreIOStatusBlock struct {
 	Information uintptr
 }
 
+type transactionStoreFileLinkInformationLayout struct {
+	ReplaceIfExists byte
+	_                [int(unsafe.Sizeof(uintptr(0)) - 1)]byte
+	RootDirectory    uintptr
+	FileNameLength   uint32
+	FileName         [1]uint16
+}
+
+func windowsTransactionStoreFileLinkLayout() (rootOffset, lengthOffset, nameOffset, minimumSize int) {
+	var layout transactionStoreFileLinkInformationLayout
+	return int(unsafe.Offsetof(layout.RootDirectory)),
+		int(unsafe.Offsetof(layout.FileNameLength)),
+		int(unsafe.Offsetof(layout.FileName)),
+		int(unsafe.Sizeof(layout))
+}
+
 var transactionStoreNTDLL = syscall.NewLazyDLL("ntdll.dll")
 var transactionStoreNtCreateFile = transactionStoreNTDLL.NewProc("NtCreateFile")
 var transactionStoreNtSetInformationFile = transactionStoreNTDLL.NewProc("NtSetInformationFile")
@@ -173,13 +189,14 @@ func linkHostArgumentTransactionStoreEntryAt(file, dir *os.File, target string) 
 	wide, err := syscall.UTF16FromString(target)
 	if err != nil { return err }
 	nameBytes := (len(wide)-1)*2
-	ptrSize := int(unsafe.Sizeof(uintptr(0)))
-	rootOffset := (1 + ptrSize - 1) &^ (ptrSize - 1)
-	lengthOffset := rootOffset + ptrSize
-	nameOffset := lengthOffset + 4
-	buffer := make([]byte, nameOffset+nameBytes)
+	rootOffset, lengthOffset, nameOffset, minimumSize := windowsTransactionStoreFileLinkLayout()
+	bufferSize := nameOffset + nameBytes
+	if bufferSize < minimumSize {
+		bufferSize = minimumSize
+	}
+	buffer := make([]byte, bufferSize)
 	buffer[0] = 0 // ReplaceIfExists = FALSE
-	if ptrSize == 8 { *(*uint64)(unsafe.Pointer(&buffer[rootOffset])) = uint64(dir.Fd()) } else { *(*uint32)(unsafe.Pointer(&buffer[rootOffset])) = uint32(dir.Fd()) }
+	*(*uintptr)(unsafe.Pointer(&buffer[rootOffset])) = dir.Fd()
 	*(*uint32)(unsafe.Pointer(&buffer[lengthOffset])) = uint32(nameBytes)
 	for i := 0; i < len(wide)-1; i++ { buffer[nameOffset+i*2] = byte(wide[i]); buffer[nameOffset+i*2+1] = byte(wide[i] >> 8) }
 	var iosb transactionStoreIOStatusBlock
