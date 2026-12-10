@@ -185,3 +185,53 @@ func TestPublicHostTransactionCloseBarrierCatchesCrossQueueRegistration(t *testi
 		t.Fatalf("clone owner final releases = %d, want 3 (rollback and two source edges)", cloneOwner.releases)
 	}
 }
+
+func TestPublicHostTransactionCloseDrainsLaterQueueRegisteredByEarlierQueue(t *testing.T) {
+	cloneOwner := &mixedCleanupLeaseOwner{releaseFailures: 1}
+	cloneSource := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(cloneOwner),
+		runtime.ObjectValue(cloneOwner),
+	})
+	cloneOwner.failRetainAt = cloneOwner.retains + 2
+	_, cloneErr := runtime.CloneOwnedObjectReferences(cloneSource)
+	if cloneErr == nil || !strings.Contains(cloneErr.Error(), "injected mixed-queue Retain failure") {
+		t.Fatalf("prepare clone rollback = %v, want injected Retain failure", cloneErr)
+	}
+	if cloneOwner.releases != 0 {
+		t.Fatalf("initial clone rollback releases = %d, want 0", cloneOwner.releases)
+	}
+
+	adapter := &publicHostArgumentTransactionAdapter{
+		transaction: &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}},
+	}
+	tx := adapter.transaction.(*retryScalarStageCleanupTransaction)
+	stageOwner := &mixedCleanupLeaseOwner{}
+	cloneOwner.onRelease = func() {
+		// The Clone queue is processed before the Stage queue. Registering
+		// Stage cleanup from this Release must be picked up in this same pass.
+		adapter.retainPendingStageCleanup(runtime.ObjectValue(stageOwner))
+	}
+	adapter.retainPendingCloneCleanup(cloneErr)
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("Close should drain clone cleanup and the newly registered Stage cleanup: %v", err)
+	}
+	if cloneOwner.releases != 1 || stageOwner.releases != 1 {
+		t.Fatalf("cleanup releases = clone:%d stage:%d, want 1/1", cloneOwner.releases, stageOwner.releases)
+	}
+	adapter.mu.Lock()
+	clonePending, stagePending := len(adapter.pendingCloneCleanup), len(adapter.pendingStageCleanup)
+	adapter.mu.Unlock()
+	if clonePending != 0 || stagePending != 0 {
+		t.Fatalf("queues after Close = clone:%d stage:%d, want 0/0", clonePending, stagePending)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls = %d, want 1", tx.closeCalls)
+	}
+	if err := runtime.CloseOwnedObjectReferences(cloneSource); err != nil {
+		t.Fatalf("close caller-owned clone source: %v", err)
+	}
+	if cloneOwner.releases != 3 {
+		t.Fatalf("clone owner final releases = %d, want 3 (rollback and two source edges)", cloneOwner.releases)
+	}
+}
