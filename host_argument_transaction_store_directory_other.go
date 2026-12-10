@@ -65,3 +65,8 @@ func syncHostArgumentTransactionStoreDirectoryPortable(root string, expected os.
 	_ = dir.Close()
 	return syncWALSnapshotDirectory(root)
 }
+
+// Non-Windows platforms use their own staging-temp recovery policy.
+func recoverHostArgumentTransactionStagingTemps(root string, expected os.FileInfo) error {
+	return nil
+}
