@@ -498,6 +498,9 @@ type CleanupDependencyEdge struct {
 type CleanupDependencyInfo struct {
 	ID    uint64
 	Owner string
+	// Ready is true when no pending obligation must complete before this token.
+	// A ready token may be cleaned now without violating teardown dependencies.
+	Ready bool
 }
 
 // PendingTokens returns a stable, detached snapshot of outstanding obligations.
@@ -555,7 +558,11 @@ func (r *CleanupDependencyRegistry) pendingTokensLocked() []CleanupDependencyInf
 		if token == nil || token.completed || token.owner == "" {
 			continue
 		}
-		result = append(result, CleanupDependencyInfo{ID: token.id, Owner: token.owner})
+		result = append(result, CleanupDependencyInfo{
+			ID: token.id,
+			Owner: token.owner,
+			Ready: len(r.dependentsByPrerequisite[token.id]) == 0,
+		})
 	}
 	sort.Slice(result, func(i, j int) bool {
 		return result[i].ID < result[j].ID
