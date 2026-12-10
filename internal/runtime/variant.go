@@ -1172,6 +1172,9 @@ func (v Variant) Time() (time.Time, error) {
 	return v.date, nil
 }
 
+// Text returns the Go UTF-8 view of a VBA String. Isolated UTF-16
+// surrogates are represented as U+FFFD in this compatibility view; callers
+// requiring exact BSTR fidelity must use TextUTF16.
 func (v Variant) Text() (string, error) {
 	if v.kind != StringKind {
 		return "", ErrKindMismatch
