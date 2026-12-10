@@ -20583,3 +20583,6 @@ The transaction descriptor wrapper is now composed with the same seven scalar-ca
 
 
 - Added `TestCleanupDependencyConcurrentMultiDependentAdmissionRacesPrerequisiteCompletion`: 100 iterations race 48 child→shared-parent dependency registrations against parent completion. The test accepts only valid linearizations (all registrations rejected after parent completion, or admitted edges block parent completion until every accepted child completes), then validates the ledger and requires zero pending tokens. Test commits: `2bc8ccb` (initial) and `40774e3` (explicitly track successful admissions). Execution is not yet verified; no passing Go/race result is claimed.
+
+
+- Owner-token admission stress: added `TestObjectReferenceOwnerConcurrentCloneAdmissionCloseDrainsEveryLease` (100 rounds × 64 goroutines) to race owner-aware clone transactions against `CloseAdmission`, then assert `AcquisitionsDone`, `Done`, zero outstanding leases, and balanced underlying retain/release counts. See `docs/DEVLOG_2026-12-10_OWNER_TOKEN_ADMISSION_STRESS.md`. Committed in `a81015d` and `ba9151f`; documentation in `2a1a2c8`. Execution and race-detector validation remain pending.
