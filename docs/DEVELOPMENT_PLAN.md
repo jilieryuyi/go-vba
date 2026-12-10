@@ -8035,3 +8035,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Cover exact key/epoch forwarding, invalid sequence/epoch rejection before Host mutation, nil adapter rejection, and Host receipt error propagation.
 - [ ] Implement a concrete Office/COM or database Host adapter whose own transaction atomically validates epoch, deduplicates the key, compares state, applies the mutation, and persists its receipt.
 - [ ] Run focused tests, gofmt, go test ./..., race, vet, and Windows Automation validation with actionable CI logs.
+
+
+## 2026-12-10 — Atomic fenced adapter boundary validation
+
+- [x] Reject nil/cancelled contexts, invalid operation requests, and incomplete before/after mutation descriptions before Host observation or mutation.
+- [x] Validate Host-observed state conditions before exposing them to the coordinator.
+- [x] Propagate cancellation that races with a completed Host apply call so the operation remains eligible for fresh-context reconciliation via its stable idempotency key.
+- [x] Cover invalid observation, invalid input, cancellation, and Host error propagation.
+- [ ] Run gofmt, focused tests, full test suite, race, vet, and Windows Automation validation on a Go 1.23 runner.
