@@ -21268,3 +21268,18 @@ Added Linux regressions for normal reads, symlink rejection, FIFO rejection with
 Detailed record: docs/DEVLOG_2026-12-11_DIRECTORY_RELATIVE_TRANSACTION_READS.md.
 
 Important boundary: non-Linux final file reads remain pathname-based under a validated directory-handle fallback. Save staging/publication/cleanup and directory sync are still path-based on all targets. No complete write-side TOCTOU fix is claimed. GitHub Actions run 48619429148 failed with steps:null on both Linux and Windows; no actionable logs or test success are available.
+
+
+# Linux directory-relative publication for Host transaction stores
+
+Date: 2026-12-11
+
+Extended Receipt Journal, Commit Evidence, and Mutation Batch Manifest writes on Linux to use a verified directory descriptor throughout staging and publication: openat with exclusive creation, file fsync, linkat no-replace publication, unlinkat cleanup, and directory-handle Sync. Reads and Receipt Journal enumeration were already moved to openat/ReadDir in the preceding change. Store Save methods use this path when no injected test seam is configured. Entry names are validated as single path components.
+
+The non-Linux Go 1.23 fallback remains pathname-based for final file operations after validating the directory handle; no Windows parity claim is made. The configured parent directory hierarchy must remain trusted.
+
+Added TestTransactionStorePublicationIsDirectoryRelativeAndNoReplace covering immutable publication, no-replace behavior, preservation of original bytes, temp cleanup, and directory sync.
+
+Detailed record: docs/DEVLOG_2026-12-11_DIRECTORY_RELATIVE_TRANSACTION_PUBLICATION.md.
+
+CI remains non-diagnostic: Linux and Windows jobs report steps:null and logs are unavailable. No formatting, compilation, test, race, vet, or platform pass is claimed.
