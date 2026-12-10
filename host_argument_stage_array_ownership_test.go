@@ -338,15 +338,15 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 }
 
 type partialCloneFailureOwner struct {
-	retainCalls int
-	failAt int
+	retainCalls     int
+	failAt          int
 	releaseFailures int
-	releasePanics int
-	releases int
+	releasePanics   int
+	releases        int
 }
 
 type partialCloneFailureLease struct {
-	owner *partialCloneFailureOwner
+	owner  *partialCloneFailureOwner
 	closed bool
 }
 
