@@ -158,10 +158,9 @@ func (s *FileHostArgumentTransactionStagingStore) Save(ctx context.Context, requ
 		return fmt.Errorf("govba: inspect staging payload: %w", readErr)
 	}
 	if err := ctx.Err(); err != nil { return err }
-	temp, err := os.CreateTemp(s.root, ".govba-stage-*.tmp")
+	temp, tempName, err := createHostArgumentTransactionStagingTempAtRoot(s.root, s.rootInfo)
 	if err != nil { return fmt.Errorf("govba: create staging temp file: %w", err) }
-	tempName := temp.Name()
-	defer removeHostArgumentTransactionStagingTempAtRoot(s.root, filepath.Base(tempName), s.rootInfo)
+	defer removeHostArgumentTransactionStagingTempAtRoot(s.root, tempName, s.rootInfo)
 	defer temp.Close()
 	s.reachedCrashBoundary(hostArgumentTransactionStagingAfterTempCreate)
 	if err := ctx.Err(); err != nil { return err }
