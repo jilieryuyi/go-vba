@@ -479,6 +479,14 @@ type publicHostArgumentTransactionAdapter struct {
 	// clone attempt whose rollback must complete first (reverse acquisition order).
 	pendingDependentStageCleanup []runtime.Variant
 	pendingCloneCleanup []*runtime.PendingObjectReferenceCleanup
+	// Dependency tokens mirror the three cleanup queues. A Clone Rollback
+	// token is registered as a dependent of the earlier Stage snapshot token,
+	// preventing that snapshot from completing before rollback succeeds.
+	cleanupDependencies *interpreter.CleanupDependencyRegistry
+	pendingCloneCleanupTokens []*interpreter.CleanupDependencyToken
+	pendingStageCleanupTokens []*interpreter.CleanupDependencyToken
+	pendingDependentStageCleanupTokens []*interpreter.CleanupDependencyToken
+	cleanupDependencyErr error
 
 	// Lifecycle state is guarded by mu. Once Close is requested, no new
 	// transaction operation may enter, even when cleanup or the underlying
@@ -848,26 +856,55 @@ func closeHostStageSnapshot(value runtime.Variant) (err error) {
 	return runtime.CloseOwnedObjectReferences(value)
 }
 
+const (
+	hostCleanupOwnerClone = "host-argument-transaction.clone-rollback"
+	hostCleanupOwnerStage = "host-argument-transaction.stage-snapshot"
+	hostCleanupOwnerDependentStage = "host-argument-transaction.dependent-stage-snapshot"
+)
+
+func (t *publicHostArgumentTransactionAdapter) registerCleanupTokenLocked(owner string) *interpreter.CleanupDependencyToken {
+	if t.cleanupDependencies == nil {
+		t.cleanupDependencies = interpreter.NewCleanupDependencyRegistry()
+	}
+	token, err := t.cleanupDependencies.Register(owner)
+	if err != nil {
+		t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("register Host cleanup dependency token: %w", err))
+		return nil
+	}
+	return token
+}
+
 func (t *publicHostArgumentTransactionAdapter) retainPendingStageCleanup(value runtime.Variant) {
 	t.mu.Lock()
 	t.pendingStageCleanup = append(t.pendingStageCleanup, value)
+	t.pendingStageCleanupTokens = append(t.pendingStageCleanupTokens, t.registerCleanupTokenLocked(hostCleanupOwnerStage))
 	t.mu.Unlock()
 }
 
-func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanup(value runtime.Variant) {
+func (t *publicHostArgumentTransactionAdapter) retainPendingDependentStageCleanup(value runtime.Variant, prerequisite *interpreter.CleanupDependencyToken) {
 	t.mu.Lock()
+	token := t.registerCleanupTokenLocked(hostCleanupOwnerDependentStage)
+	if token != nil && prerequisite != nil && t.cleanupDependencies != nil {
+		if err := t.cleanupDependencies.AddCleanupDependency(prerequisite, token); err != nil {
+			t.cleanupDependencyErr = errors.Join(t.cleanupDependencyErr, fmt.Errorf("link Host clone rollback to dependent Stage snapshot: %w", err))
+		}
+	}
 	t.pendingDependentStageCleanup = append(t.pendingDependentStageCleanup, value)
+	t.pendingDependentStageCleanupTokens = append(t.pendingDependentStageCleanupTokens, token)
 	t.mu.Unlock()
 }
 
-func (t *publicHostArgumentTransactionAdapter) retainPendingCloneCleanup(err error) {
+func (t *publicHostArgumentTransactionAdapter) retainPendingCloneCleanup(err error) *interpreter.CleanupDependencyToken {
 	var pending *runtime.PendingObjectReferenceCleanup
 	if !errors.As(err, &pending) || pending == nil {
-		return
+		return nil
 	}
 	t.mu.Lock()
 	t.pendingCloneCleanup = append(t.pendingCloneCleanup, pending)
+	token := t.registerCleanupTokenLocked(hostCleanupOwnerClone)
+	t.pendingCloneCleanupTokens = append(t.pendingCloneCleanupTokens, token)
 	t.mu.Unlock()
+	return token
 }
 
 func retryPendingCloneCleanupHandle(handle *runtime.PendingObjectReferenceCleanup) (err error) {
@@ -883,27 +920,52 @@ func retryPendingCloneCleanupHandle(handle *runtime.PendingObjectReferenceCleanu
 	return handle.Retry()
 }
 
+func reversePendingCloneCleanup(values []*runtime.PendingObjectReferenceCleanup, tokens []*interpreter.CleanupDependencyToken) {
+	for left, right := 0, len(values)-1; left < right; left, right = left+1, right-1 {
+		values[left], values[right] = values[right], values[left]
+		tokens[left], tokens[right] = tokens[right], tokens[left]
+	}
+}
+
+func reversePendingStageCleanup(values []runtime.Variant, tokens []*interpreter.CleanupDependencyToken) {
+	for left, right := 0, len(values)-1; left < right; left, right = left+1, right-1 {
+		values[left], values[right] = values[right], values[left]
+		tokens[left], tokens[right] = tokens[right], tokens[left]
+	}
+}
+
 func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error {
 	t.mu.Lock()
 	pending := t.pendingCloneCleanup
+	tokens := t.pendingCloneCleanupTokens
 	t.pendingCloneCleanup = nil
+	t.pendingCloneCleanupTokens = nil
 	t.mu.Unlock()
 
 	remaining := make([]*runtime.PendingObjectReferenceCleanup, 0, len(pending))
+	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	for i := len(pending) - 1; i >= 0; i-- {
 		handle := pending[i]
+		var token *interpreter.CleanupDependencyToken
+		if i < len(tokens) { token = tokens[i] }
 		if err := retryPendingCloneCleanupHandle(handle); err != nil {
+			if token != nil { token.RecordFailure(err) }
 			remaining = append(remaining, handle)
+			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry Host transaction clone rollback cleanup: %w", err))
+		} else if token != nil && !token.Complete() {
+			invariantErr := fmt.Errorf("%w: completed Clone Rollback token could not be discharged", interpreter.ErrCleanupDependencyInvariant)
+			result = errors.Join(result, invariantErr)
+			remaining = append(remaining, handle)
+			remainingTokens = append(remainingTokens, token)
 		}
 	}
-	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
-		remaining[left], remaining[right] = remaining[right], remaining[left]
-	}
+	reversePendingCloneCleanup(remaining, remainingTokens)
 	if len(remaining) > 0 {
 		t.mu.Lock()
 		t.pendingCloneCleanup = append(remaining, t.pendingCloneCleanup...)
+		t.pendingCloneCleanupTokens = append(remainingTokens, t.pendingCloneCleanupTokens...)
 		t.mu.Unlock()
 	}
 	return result
@@ -912,24 +974,34 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingCloneCleanup() error 
 func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error {
 	t.mu.Lock()
 	pending := t.pendingStageCleanup
+	tokens := t.pendingStageCleanupTokens
 	t.pendingStageCleanup = nil
+	t.pendingStageCleanupTokens = nil
 	t.mu.Unlock()
 
 	remaining := make([]runtime.Variant, 0, len(pending))
+	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
+		var token *interpreter.CleanupDependencyToken
+		if i < len(tokens) { token = tokens[i] }
 		if err := closeHostStageSnapshot(value); err != nil {
+			if token != nil { token.RecordFailure(err) }
 			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry Host array stage snapshot cleanup: %w", err))
+		} else if token != nil && !token.Complete() {
+			result = errors.Join(result, fmt.Errorf("%w: Stage snapshot token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
+			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
 		}
 	}
-	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
-		remaining[left], remaining[right] = remaining[right], remaining[left]
-	}
+	reversePendingStageCleanup(remaining, remainingTokens)
 	if len(remaining) > 0 {
 		t.mu.Lock()
 		t.pendingStageCleanup = append(remaining, t.pendingStageCleanup...)
+		t.pendingStageCleanupTokens = append(remainingTokens, t.pendingStageCleanupTokens...)
 		t.mu.Unlock()
 	}
 	return result
@@ -938,24 +1010,40 @@ func (t *publicHostArgumentTransactionAdapter) retryPendingStageCleanup() error 
 func (t *publicHostArgumentTransactionAdapter) retryPendingDependentStageCleanup() error {
 	t.mu.Lock()
 	pending := t.pendingDependentStageCleanup
+	tokens := t.pendingDependentStageCleanupTokens
 	t.pendingDependentStageCleanup = nil
+	t.pendingDependentStageCleanupTokens = nil
 	t.mu.Unlock()
 
 	remaining := make([]runtime.Variant, 0, len(pending))
+	remainingTokens := make([]*interpreter.CleanupDependencyToken, 0, len(pending))
 	var result error
 	for i := len(pending) - 1; i >= 0; i-- {
 		value := pending[i]
-		if err := closeHostStageSnapshot(value); err != nil {
+		var token *interpreter.CleanupDependencyToken
+		if i < len(tokens) { token = tokens[i] }
+		if token != nil && !token.CanComplete() {
+			result = errors.Join(result, interpreter.ErrCleanupDependencyBlocked)
 			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
+			continue
+		}
+		if err := closeHostStageSnapshot(value); err != nil {
+			if token != nil { token.RecordFailure(err) }
+			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
 			result = errors.Join(result, fmt.Errorf("retry dependent Host array stage snapshot cleanup: %w", err))
+		} else if token != nil && !token.Complete() {
+			result = errors.Join(result, fmt.Errorf("%w: dependent Stage snapshot token could not be discharged", interpreter.ErrCleanupDependencyInvariant))
+			remaining = append(remaining, value)
+			remainingTokens = append(remainingTokens, token)
 		}
 	}
-	for left, right := 0, len(remaining)-1; left < right; left, right = left+1, right-1 {
-		remaining[left], remaining[right] = remaining[right], remaining[left]
-	}
+	reversePendingStageCleanup(remaining, remainingTokens)
 	if len(remaining) > 0 {
 		t.mu.Lock()
 		t.pendingDependentStageCleanup = append(remaining, t.pendingDependentStageCleanup...)
+		t.pendingDependentStageCleanupTokens = append(remainingTokens, t.pendingDependentStageCleanupTokens...)
 		t.mu.Unlock()
 	}
 	return result
