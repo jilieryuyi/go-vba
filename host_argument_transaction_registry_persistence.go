@@ -89,6 +89,9 @@ func ValidateHostArgumentTransactionRegistryRecord(record HostArgumentTransactio
 		if partialAbortEvidence || r.ResultToken != "" {
 			return fmt.Errorf("%w: Unknown record has incomplete or terminal metadata", ErrHostArgumentTransactionRecordCorrupt)
 		}
+		if r.CommitDecisionRecorded && hasAbortEvidence {
+			return fmt.Errorf("%w: Unknown record cannot combine a commit decision with abort evidence", ErrHostArgumentTransactionRecordCorrupt)
+		}
 	default:
 		return fmt.Errorf("%w: invalid state %q", ErrHostArgumentTransactionRecordCorrupt, r.State)
 	}
