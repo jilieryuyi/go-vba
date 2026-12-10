@@ -16,6 +16,12 @@ Begin receives the complete set of distinct Host locations used by one invocatio
 
 Location identity is the stable key within a coordinator/domain. Multiple ByRef arguments may alias one identity; the interpreter canonicalizes the first descriptor's opaque handle and stages that location once.
 
+### Stage value ownership
+
+For scalar `Stage`, the `Value` supplied by GoVBA is borrowed for the synchronous callback only. The public adapter supplies an independently retained native-object snapshot and releases that snapshot after the callback returns, including callback error and panic paths. A transaction that keeps staged data after returning must acquire its own native object references before it returns; it must not retain the borrowed callback value or assume its lease transfers to the transaction. The transaction owns and releases those retained references on Rollback or Close, and failed native releases must remain retryable.
+
+The same ownership rule applies to `StageArray` and its metadata default value. The adapter's callback-scoped leases and the transaction's retained staging graph are separate ownership domains.
+
 ## 3. Atomic publication
 
 Commit must validate every location in the transaction before publishing any staged write. If any snapshot version is stale, no staged write may be published, including writes to locations whose versions still match. Scalar values and array value-plus-metadata replacements participate in the same all-or-nothing commit.
