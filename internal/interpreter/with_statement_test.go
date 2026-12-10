@@ -1693,3 +1693,84 @@ func TestWithNestedIndexedPropertyReceiverEvaluatesEachGetterOnce(t *testing.T) 
 			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
 	}
 }
+
+
+func TestWithNestedIndexedReceiverStopsAfterIntermediateGetterFailure(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	indexCalls, outerGetterCalls, indexedGetterCalls := 0, 0, 0
+	outerFailure := errors.New("intermediate Child Property Get failed")
+	if err := ctx.RegisterBuiltinFunction("FailNestedWithOuterGetter", func([]runtime.Variant) (runtime.Variant, error) {
+		outerGetterCalls++
+		return runtime.Variant{}, outerFailure
+	}); err != nil {
+		t.Fatalf("register failing outer getter: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("NextAfterNestedWithGetter", func([]runtime.Variant) (runtime.Variant, error) {
+		indexCalls++
+		return runtime.Long(1), nil
+	}); err != nil {
+		t.Fatalf("register index function: %v", err)
+	}
+	if err := ctx.RegisterBuiltinFunction("RecordAfterNestedWithGetter", func([]runtime.Variant) (runtime.Variant, error) {
+		indexedGetterCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register indexed getter counter: %v", err)
+	}
+
+	objectType := &ast.TypeReference{Name: "Object", IsObject: true}
+	longType := &ast.TypeReference{Name: "Long"}
+	collectionModule := &ast.Module{
+		Name: "WithIntermediateFailureCollection", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mChild", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Item",
+				Parameters: []*ast.Parameter{{Name: "index", Type: longType, Passing: ast.ByVal}},
+				ReturnType: objectType,
+				Body: parseStatementsForContext("RecordAfterNestedWithGetter()\nSet Item = mChild"),
+			},
+		},
+	}
+	rootModule := &ast.Module{
+		Name: "WithIntermediateFailureRoot", Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Access: ast.PrivateAccess, Variables: []*ast.VariableDeclarator{{Name: "mCollection", Type: objectType}}},
+			&ast.ProcedureDeclaration{
+				Access: ast.PublicAccess, Kind: ast.PropertyGetProcedure, Name: "Child",
+				ReturnType: objectType,
+				Body: parseStatementsForContext("FailNestedWithOuterGetter()\nSet Child = mCollection"),
+			},
+		},
+	}
+	if err := ctx.RegisterClassModules([]*ast.Module{collectionModule, rootModule}); err != nil {
+		t.Fatalf("register classes: %v", err)
+	}
+	root, err := ctx.Evaluate(parseExpressionForContext("New WithIntermediateFailureRoot"))
+	if err != nil {
+		t.Fatalf("create root: %v", err)
+	}
+	if err := ctx.DeclareVariable("root", root); err != nil {
+		t.Fatal(err)
+	}
+
+	err = ctx.Execute(parseStatementsForContext(
+		"With root.Child.Item(NextAfterNestedWithGetter())\n" +
+			"  .Value = 99\n" +
+			"End With",
+	))
+	if !errors.Is(err, outerFailure) {
+		t.Fatalf("With error = %v, want original intermediate getter error", err)
+	}
+	if outerGetterCalls != 1 {
+		t.Fatalf("intermediate getter calls = %d, want 1", outerGetterCalls)
+	}
+	if indexCalls != 0 || indexedGetterCalls != 0 {
+		t.Fatalf("evaluation continued after intermediate failure: index=%d indexedGetter=%d, want 0/0",
+			indexCalls, indexedGetterCalls)
+	}
+	if len(ctx.withStack) != 0 || len(ctx.withCellStack) != 0 || ctx.executeDepth != 0 || ctx.callDepth != 0 || len(ctx.callStack) != 0 {
+		t.Fatalf("intermediate failure leaked state: with=%d cells=%d execute=%d call=%d stack=%#v",
+			len(ctx.withStack), len(ctx.withCellStack), ctx.executeDepth, ctx.callDepth, ctx.callStack)
+	}
+}
