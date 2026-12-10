@@ -486,7 +486,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 	if !bytes.Equal(current, l.data) {
 		return fmt.Errorf("govba: recovery lease marker changed; refusing to remove %s", l.path)
 	}
-	if err := os.Remove(l.path); err != nil {
+	if err := removeRecoveryEntryAtRoot(filepath.Dir(l.path), l.rootIdentity, filepath.Base(l.path)); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("%w: recovery lease marker disappeared during release", ErrHostArgumentTransactionMutationReceiptStaleEpoch)
 		}
@@ -543,7 +543,7 @@ func RemoveVerifiedStaleHostArgumentTransactionMutationBatchRecoveryLease(
 	}
 	// Explicit external verification remains the authority for removal, but
 	// it never overrides structural or operation-identity validation.
-	if err := os.Remove(path); err != nil { return fmt.Errorf("govba: remove verified stale recovery lease: %w", err) }
+	if err := removeRecoveryEntryAtRoot(store.root, store.rootIdentity, filepath.Base(path)); err != nil { return fmt.Errorf("govba: remove verified stale recovery lease: %w", err) }
 	if err := store.syncDirectory(filepath.Dir(path)); err != nil { return fmt.Errorf("govba: persist stale recovery lease removal: %w", err) }
 	return nil
 }
