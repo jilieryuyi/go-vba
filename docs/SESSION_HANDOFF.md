@@ -5326,3 +5326,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commits: `9339f2a` (classification) and `4c57b63` (regression test).
 - Tests have not been run locally in this environment. CI diagnostics remain unreliable; do not claim a passing build until a run reports completed successful jobs.
 - Next: inspect ownership/clone contracts for values returned from Host transaction snapshots, then add tests for nested Object/UDT arrays and mutation isolation across the public adapter boundary.
+
+## 2026-12-10 — Verify Host array transaction snapshot isolation
+
+- Added `TestPublicHostTransactionAdapterStageArrayPassesIsolatedSnapshot`: the Host callback deliberately mutates its received array and metadata; the caller's source array and declaration bounds remain unchanged.
+- Added `TestPublicHostTransactionAdapterReadArrayReturnsIsolatedSnapshot`: the fake Host transaction returns shared backing data; mutating the adapter's returned array and metadata does not mutate the Host's source snapshot.
+- These tests lock down the public adapter's copy boundary for nested array storage and metadata slices. Object references remain identity-preserving VBA references; the tests intentionally assert container isolation, not deep-cloning object identity.
+- Commits: `cbb9f9d` (StageArray isolation) and `cfa82bb` (ReadArray isolation).
+- No local test execution was available. CI must be checked before reporting validation.
+- Next: add ownership-aware tests for ObjectKind elements and UDT/array nested object graphs, distinguishing identity-preserving object references from owned native-reference leases; do not indiscriminately duplicate ordinary Host object identity.
