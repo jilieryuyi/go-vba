@@ -6660,3 +6660,12 @@ Date: 2026-12-11
 - Commits: unsupported status mapping and directory-close propagation `28017b927a5535748c97bf35e6e81af1faec4c24`; unsupported-status tests `9dced429f0a0e8a4555707b5422196146dcb0d7d`. A subsequent identical sync-helper write was a no-content commit (`6fab1162343abc54a3028ec712796a365c82d6a9`) and did not alter the source blob.
 - Validation limitation: the current environment cannot resolve `github.com`, so local `gofmt`, Linux tests, race, vet, Windows cross-compilation, and native Windows execution were not run. The Windows source contains formatting inconsistencies from earlier direct edits; the existing CI `gofmt -l .` step should be treated as likely failing until the file is formatted and checked. Do not claim tests pass.
 - Next: restore deterministic formatting first, then run the full Linux and Windows CI matrix with retrievable artifacts. Only after that add a real volume-capability integration matrix for NTFS and unsupported hard-link filesystems. Keep the process-crash tests distinct from power-loss durability claims.
+
+
+## Windows transaction-store read/list close-error propagation — 2026-12-11
+
+- Changed `readHostArgumentTransactionStoreFile` and `listHostArgumentTransactionStoreDirectory` to named returns and joined deferred close failures into the returned error. Previously, `os.File.Close` errors for the opened entry and pinned directory were silently discarded after a successful read/list or a primary operation failure.
+- Read cleanup reports entry close and directory close independently; `errors.Join` preserves the original read/metadata error and both cleanup failures. Listing reports directory close failures while preserving any `ReadDir` error.
+- Commit: `7e74af84924e2461f5be372b4eda60bd8cd868c8`.
+- Validation: no local test/format/build execution yet. The CI run for this commit was queued at the time of this handoff update; prior recent runs reported failed with `steps: null` and no downloadable logs/artifacts, so they remain non-diagnostic. The Windows source formatting issue is still unresolved.
+- Next: obtain actionable CI output and restore gofmt before adding more native changes. Add deterministic close-error injection coverage if the read/list operations are refactored behind narrow file-operation seams; do not introduce broad abstractions solely for testability.
