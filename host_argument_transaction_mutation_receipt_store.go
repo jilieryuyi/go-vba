@@ -328,6 +328,7 @@ type HostArgumentTransactionMutationReceiptDurability struct {
 	// DirectoryEntrySync indicates that the implementation attempts to sync
 	// the containing directory after publication.
 	DirectoryEntrySync bool
+	DirectorySyncMode HostArgumentTransactionDirectorySyncMode
 }
 
 // DurabilityCapabilities reports the receipt store's implementation-level
@@ -340,6 +341,7 @@ func (s *FileHostArgumentTransactionMutationReceiptStore) DurabilityCapabilities
 		AtomicNoReplacePublication: true,
 		FileContentSync: true,
 		DirectoryEntrySync: s.DirectorySyncSupported(),
+		DirectorySyncMode: hostArgumentTransactionDirectorySyncMode(s.DirectorySyncSupported()),
 	}
 }
 
