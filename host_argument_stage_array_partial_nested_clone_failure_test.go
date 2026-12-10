@@ -397,7 +397,7 @@ func makePendingCloneCleanupForTest(t *testing.T, owner runtime.ObjectReferenceO
 // failed handles remain queued for the next Close/retry pass.
 func TestRetryPendingCloneCleanupContinuesAfterEarlierHandleFailure(t *testing.T) {
 	var calls []string
-	first := &orderedRetryLease{id: "first", failuresRemaining: 2, calls: &calls}
+	first := &orderedRetryLease{id: "first", failuresRemaining: 1, calls: &calls}
 	second := &orderedRetryLease{id: "second", failuresRemaining: 1, calls: &calls}
 
 	firstErr := makePendingCloneCleanupForTest(t, &orderedRetryOwner{lease: first})
