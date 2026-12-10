@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"os"
 	"path/filepath"
@@ -66,18 +67,19 @@ type hostArgumentTransactionStagingEnvelope struct {
 	PayloadSHA256 string `json:"payload_sha256"`
 }
 
-var hostArgumentTransactionStagingLocks = struct {
-	sync.Mutex
-	byPath map[string]*sync.Mutex
-}{byPath: make(map[string]*sync.Mutex)}
+// A bounded lock stripe set keeps per-operation Save serialization without
+// retaining one mutex for every operation ever observed by this process.
+// Hash collisions only serialize unrelated operations; they never weaken the
+// same-path exclusion guarantee.
+const hostArgumentTransactionStagingLockStripeCount = 256
+
+var hostArgumentTransactionStagingLocks [hostArgumentTransactionStagingLockStripeCount]sync.Mutex
 
 func hostArgumentTransactionStagingLock(path string) *sync.Mutex {
-	hostArgumentTransactionStagingLocks.Lock()
-	defer hostArgumentTransactionStagingLocks.Unlock()
-	if lock := hostArgumentTransactionStagingLocks.byPath[path]; lock != nil { return lock }
-	lock := &sync.Mutex{}
-	hostArgumentTransactionStagingLocks.byPath[path] = lock
-	return lock
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(path))
+	index := h.Sum64() % uint64(len(hostArgumentTransactionStagingLocks))
+	return &hostArgumentTransactionStagingLocks[index]
 }
 
 // OpenFileHostArgumentTransactionStagingStore opens a directory-backed store.
