@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -34,7 +35,7 @@ func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request Hos
 	next := current + 1
 	encoded := make([]byte, 8)
 	binary.BigEndian.PutUint64(encoded, next)
-	key := sha256RecoveryEpochKey(request)
+	key := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	tmp, err := os.CreateTemp(root, ".recovery-epoch-"+hex.EncodeToString(key[:])+"-*.tmp")
 	if err != nil {
 		return 0, fmt.Errorf("govba: create recovery fencing epoch temp file: %w", err)
