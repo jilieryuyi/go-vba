@@ -154,3 +154,43 @@ func TestMapErrorPreservesEveryHostErrorInJoinedCauses(t *testing.T) {
 		}
 	}
 }
+
+
+func TestMapErrorKnownPrimaryFailureWinsOverLaterCleanupHostError(t *testing.T) {
+	cleanupCause := errors.New("cleanup close failure")
+	cleanup := NewHostError(440, "cleanup automation failure", "Office.Close", "", 0, cleanupCause)
+	joined := errors.Join(
+		fmt.Errorf("procedure execution: %w", ErrReturnWithoutGoSub),
+		fmt.Errorf("deferred cleanup: %w", cleanup),
+	)
+
+	mapped := MapError(joined)
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 3 || mapped.Description != "Return without GoSub" {
+		t.Fatalf("primary error = (%d, %q), want VBA error 3", mapped.Number, mapped.Description)
+	}
+	if !errors.Is(mapped, ErrReturnWithoutGoSub) || !errors.Is(mapped, cleanupCause) {
+		t.Fatalf("mapped cause chain lost primary or cleanup failure: %v", mapped)
+	}
+	var gotCleanup *HostError
+	if !errors.As(mapped, &gotCleanup) || gotCleanup.Number != 440 || gotCleanup.Source != "Office.Close" {
+		t.Fatalf("cleanup HostError not retained: %#v", gotCleanup)
+	}
+}
+
+func TestMapErrorUnclassifiedFirstJoinBranchDoesNotHideTypedHostError(t *testing.T) {
+	adapterDiagnostic := errors.New("adapter supplied context without VBA classification")
+	host := NewHostError(91, "object not set", "Office.Range.Value", "", 0, errors.New("provider failure"))
+	mapped := MapError(errors.Join(adapterDiagnostic, host))
+	if mapped == nil {
+		t.Fatal("MapError returned nil")
+	}
+	if mapped.Number != 91 || mapped.Description != "object not set" || mapped.Source != "Office.Range.Value" {
+		t.Fatalf("typed HostError metadata was not retained: %#v", mapped)
+	}
+	if !errors.Is(mapped, adapterDiagnostic) {
+		t.Fatal("outer adapter diagnostic was lost from cause chain")
+	}
+}
