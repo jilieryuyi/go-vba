@@ -687,6 +687,10 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) PublishRece
 		return fmt.Errorf("%w: lease store, context, token, epoch, and receipt publisher are required", ErrInvalidHostArgumentTransaction)
 	}
 	if err := request.Validate(); err != nil { return err }
+	// Reject a replaced lease root before opening or creating the per-operation
+	// gate. Checking only in CurrentFencingEpoch is too late: the gate open
+	// itself would already have modified the replacement directory.
+	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, s.rootIdentity); err != nil { return err }
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGate(ctx, s.gatePath(request))
 	if err != nil { return err }
 	defer gate.Close()
