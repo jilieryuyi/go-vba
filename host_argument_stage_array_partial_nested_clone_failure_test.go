@@ -267,3 +267,85 @@ func TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues(t *testin
 		t.Fatalf("close metadata default: %v", err)
 	}
 }
+
+
+type panicOnceObjectReferenceLease struct {
+	panicked bool
+	closes   int
+}
+
+func (lease *panicOnceObjectReferenceLease) Close() error {
+	lease.closes++
+	if !lease.panicked {
+		lease.panicked = true
+		panic("injected one-shot Release panic")
+	}
+	return nil
+}
+
+type panicOnceObjectReferenceOwner struct {
+	lease *panicOnceObjectReferenceLease
+}
+
+func (owner *panicOnceObjectReferenceOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return owner.lease, nil
+}
+
+type failingObjectReferenceOwner struct{}
+
+func (*failingObjectReferenceOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return nil, errors.New("injected later Retain failure")
+}
+
+// A Release panic during PendingObjectReferenceCleanup.Retry must not strand
+// the adapter's Close state or discard the cleanup handle. A later Close
+// retries the same handle and only then closes the Host transaction.
+func TestAdapterCloseRetainsPendingCloneCleanupAfterRetryPanic(t *testing.T) {
+	lease := &panicOnceObjectReferenceLease{}
+	value := runtime.Array([]runtime.Variant{
+		runtime.ObjectValue(&panicOnceObjectReferenceOwner{lease: lease}),
+		runtime.ObjectValue(&failingObjectReferenceOwner{}),
+	})
+	_, cloneErr := runtime.CloneOwnedObjectReferences(value)
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences succeeded, want later Retain failure")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error = %v, want pending rollback cleanup handle", cloneErr)
+	}
+	if count, retrying, complete := pending.Status(); count != 1 || retrying || complete {
+		t.Fatalf("pending cleanup status = (%d, %t, %t), want (1, false, false)", count, retrying, complete)
+	}
+
+	tx := &partialNestedStageArrayTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: tx}
+	adapter.retainPendingCloneCleanup(cloneErr)
+
+	firstCloseErr := adapter.Close()
+	if firstCloseErr == nil || !strings.Contains(firstCloseErr.Error(), "pending clone cleanup Retry panicked") {
+		t.Fatalf("first Close error = %v, want contained pending cleanup panic", firstCloseErr)
+	}
+	if tx.closeCalls != 0 {
+		t.Fatalf("Host Close calls after cleanup panic = %d, want 0", tx.closeCalls)
+	}
+	if got := len(adapter.pendingCloneCleanup); got != 1 {
+		t.Fatalf("pending clone cleanup handles after panic = %d, want 1", got)
+	}
+	if count, retrying, complete := pending.Status(); count != 1 || retrying || complete {
+		t.Fatalf("pending cleanup status after panic = (%d, %t, %t), want (1, false, false)", count, retrying, complete)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after one-shot Release panic: %v", err)
+	}
+	if lease.closes != 2 {
+		t.Fatalf("lease Close calls = %d, want 2 (panic then successful retry)", lease.closes)
+	}
+	if tx.closeCalls != 1 {
+		t.Fatalf("Host Close calls after successful retry = %d, want 1", tx.closeCalls)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("pending cleanup status after success = (%d, %t, %t), want (0, false, true)", count, retrying, complete)
+	}
+}
