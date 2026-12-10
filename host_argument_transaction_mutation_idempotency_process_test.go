@@ -8,13 +8,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
 
 const (
 	idempotencyChildEnv = "GOVBA_IDEMPOTENCY_CHILD"
-	idempotencyRootEnv = "GOVBA_IDEMPOTENCY_ROOT"
 	idempotencyHostEnv = "GOVBA_IDEMPOTENCY_HOST"
 	idempotencyStartEnv = "GOVBA_IDEMPOTENCY_START"
 	idempotencyTokenEnv = "GOVBA_IDEMPOTENCY_TOKEN"
@@ -100,7 +100,6 @@ func waitForIdempotencyProcessFile(t *testing.T, path string) {
 
 func TestIdempotencyProcessChild(t *testing.T) {
 	if os.Getenv(idempotencyChildEnv) != "1" { return }
-	root := os.Getenv(idempotencyRootEnv)
 	hostPath := os.Getenv(idempotencyHostEnv)
 	startPath := os.Getenv(idempotencyStartEnv)
 	resultPath := os.Getenv(idempotencyResultEnv)
@@ -119,7 +118,6 @@ func TestIdempotencyProcessChild(t *testing.T) {
 	if err != nil { result = "error:" + err.Error() }
 	if err := os.WriteFile(resultPath, []byte(result+"\n"+key), 0600); err != nil { os.Exit(104) }
 	if err != nil { os.Exit(105) }
-	_ = root
 	os.Exit(0)
 }
 
@@ -157,7 +155,6 @@ func TestConcurrentCrossProcessDuplicateMutationAppliesExactlyOnce(t *testing.T)
 		cmd := exec.Command(os.Args[0], "-test.run=^TestIdempotencyProcessChild$")
 		cmd.Env = append(os.Environ(),
 			idempotencyChildEnv+"=1",
-			idempotencyRootEnv+"="+root,
 			idempotencyHostEnv+"="+hostPath,
 			idempotencyStartEnv+"="+startPath,
 			idempotencyTokenEnv+"="+fence.OwnershipToken,
@@ -184,7 +181,7 @@ func TestConcurrentCrossProcessDuplicateMutationAppliesExactlyOnce(t *testing.T)
 	for i, resultPath := range resultPaths {
 		result, err := os.ReadFile(resultPath)
 		if err != nil { t.Fatal(err) }
-		lines := splitNonEmptyLines(string(result))
+		lines := strings.Split(strings.TrimSpace(string(result)), "\n")
 		if len(lines) != 2 || lines[0] != "success" {
 			t.Fatalf("child %d result=%q; want success and idempotency key", i+1, result)
 		}
@@ -204,15 +201,3 @@ func TestConcurrentCrossProcessDuplicateMutationAppliesExactlyOnce(t *testing.T)
 	}
 }
 
-func splitNonEmptyLines(value string) []string {
-	var lines []string
-	start := 0
-	for i := 0; i < len(value); i++ {
-		if value[i] == '\n' {
-			if i > start { lines = append(lines, value[start:i]) }
-			start = i + 1
-		}
-	}
-	if start < len(value) { lines = append(lines, value[start:]) }
-	return lines
-}
