@@ -340,29 +340,13 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) gatePath(re
 // pre-publication files. The operation gate guarantees no live publisher for
 // this key can be using one of these names while cleanup runs.
 func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) cleanupOrphanRecoveryLeaseTemps(request HostArgumentTransactionOperationRequest) error {
-	entries, err := os.ReadDir(s.root)
-	if err != nil { return fmt.Errorf("govba: list recovery lease directory: %w", err) }
 	leaseTempPrefix := ".recovery-lease-" + s.operationKey(request) + "-"
 	epochTempPrefix := ".recovery-epoch-" + s.operationKey(request) + "-"
-	for _, entry := range entries {
-		name := entry.Name()
-		if (!strings.HasPrefix(name, leaseTempPrefix) && !strings.HasPrefix(name, epochTempPrefix)) || !strings.HasSuffix(name, ".tmp") { continue }
-		path := filepath.Join(s.root, name)
-		info, err := os.Lstat(path)
-		if err != nil {
-			if errors.Is(err, os.ErrNotExist) { continue }
-			return fmt.Errorf("govba: inspect orphan recovery lease temp %s: %w", name, err)
-		}
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("govba: refusing to remove non-regular recovery lease temp %s", name)
-		}
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("govba: remove orphan recovery lease temp %s: %w", name, err)
-		}
+	if err := cleanupRecoveryTempsAtRoot(s.root, s.rootIdentity, []string{leaseTempPrefix, epochTempPrefix}); err != nil {
+		return err
 	}
-	// Always sync after the scan, even when no temp remains. A previous
-	// attempt may have unlinked an orphan and then failed to sync the directory;
-	// retrying must re-establish durability rather than forgetting that failure.
+	// Always sync after the scan, including when no temp remains. A previous
+	// attempt may have unlinked an orphan and then failed to sync the directory.
 	if err := s.syncDirectory(s.root); err != nil {
 		return fmt.Errorf("govba: persist orphan recovery lease temp cleanup: %w", err)
 	}
