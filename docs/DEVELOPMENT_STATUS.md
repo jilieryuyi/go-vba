@@ -1,3 +1,12 @@
+## 2026-12-10 — Defer cleanup registered reentrantly by Release callbacks
+
+- Added `TestHostAdapterCloseDefersCleanupRegisteredByReleaseCallback`.
+- The first pending clone-rollback Release callback registers a second retryable clone-cleanup obligation on the same adapter while Close is draining a detached batch.
+- The first Close must not lose or execute the newly registered obligation in the detached pass, and must not cross the underlying Host Close barrier. It returns the lifecycle error while retaining the new queue entry and its dependency token.
+- A second Close drains that obligation and invokes the underlying Host Close exactly once; the original callback must not be repeated.
+- Test commits: `28ee827`, fixture cleanup `f3405f8`.
+- Validation: GitHub Actions has repeatedly exposed failed jobs without step summaries or retrievable log blobs. No test success is claimed.
+
 ## 2026-12-10 — Blocking Read fixture validity
 
 - Hardened the active-operation lifecycle test fixture to return an explicit `runtime.Nothing()` Variant after the blocked Host Read is released, ensuring the adapter exercises its normal owned-value clone path rather than an invalid zero-value Variant.
