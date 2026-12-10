@@ -77,3 +77,31 @@ func removeHostArgumentTransactionStagingMarkerAtRoot(root, name string, expecte
 	}
 	return nil
 }
+
+// createHostArgumentTransactionStagingMarkerAtRoot creates the lease marker
+// relative to a verified directory descriptor, preventing a root-path swap
+// from redirecting O_EXCL creation into another directory.
+func createHostArgumentTransactionStagingMarkerAtRoot(root, name string, expectedRoot os.FileInfo, perm os.FileMode) (*os.File, error) {
+	if name == "" || filepath.Base(name) != name || name == "." || name == ".." {
+		return nil, fmt.Errorf("govba: invalid staging marker name %q", name)
+	}
+	fd, err := syscall.Open(root, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return nil, fmt.Errorf("govba: open staging root handle: %w", err)
+	}
+	dir := os.NewFile(uintptr(fd), root)
+	defer dir.Close()
+	info, err := dir.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("govba: inspect opened staging root: %w", err)
+	}
+	if expectedRoot == nil || !info.IsDir() || !os.SameFile(expectedRoot, info) {
+		return nil, fmt.Errorf("govba: opened staging root identity changed; refusing marker creation")
+	}
+	markerFD, err := syscall.Openat(fd, name, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, uint32(perm.Perm()))
+	if err != nil {
+		return nil, err
+	}
+	return os.NewFile(uintptr(markerFD), filepath.Join(root, name)), nil
+}
+
