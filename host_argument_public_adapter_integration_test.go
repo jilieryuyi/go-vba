@@ -537,7 +537,7 @@ End Sub`); err != nil {
 		stageErr: stageFailure,
 		rollbackErr: rollbackFailure,
 		closeErrors: []error{closeFailure, nil, nil},
-		closePanics: []error{nil, sessionCloseFailure, nil},
+		closePanics: []error{sessionCloseFailure, nil},
 	}
 	coordinator := &publicAliasCoordinator{store: store}
 	location, err := govba.NewHostArgumentLocation("sheet1!G11", "opaque-G11")
