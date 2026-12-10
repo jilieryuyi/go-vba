@@ -1,0 +1,212 @@
+package govba
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sync"
+	"testing"
+)
+
+// atomicFencedHostLedgerFixture is a test-only executable model of the
+// Host-side transaction contract. State, fencing high-water, and idempotency
+// receipts share one mutex/commit boundary. It is not a production persistence
+// adapter and does not claim crash durability.
+type atomicFencedHostLedgerFixture struct {
+	mu sync.Mutex
+	states map[string]HostArgumentTransactionStateCondition
+	epochs map[string]uint64
+	receipts map[string]string
+	effects int
+}
+
+func newAtomicFencedHostLedgerFixture() *atomicFencedHostLedgerFixture {
+	return &atomicFencedHostLedgerFixture{
+		states: make(map[string]HostArgumentTransactionStateCondition),
+		epochs: make(map[string]uint64),
+		receipts: make(map[string]string),
+	}
+}
+
+func atomicLedgerOperationScope(request HostArgumentTransactionOperationRequest) string {
+	return request.DomainIdentity + "\x00" + string(request.OperationID) + "\x00" + request.Fingerprint
+}
+
+func atomicLedgerLocationKey(request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation) string {
+	return atomicLedgerOperationScope(request) + "\x00" + mutation.LocationIdentity
+}
+
+func atomicLedgerMutationDigest(mutation HostArgumentTransactionMutation) (string, error) {
+	encoded, err := json.Marshal(mutation)
+	if err != nil { return "", err }
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+func (h *atomicFencedHostLedgerFixture) seed(request HostArgumentTransactionOperationRequest, mutation HostArgumentTransactionMutation, state HostArgumentTransactionStateCondition) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.states[atomicLedgerLocationKey(request, mutation)] = state
+}
+
+func (h *atomicFencedHostLedgerFixture) ObserveMutation(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+) (HostArgumentTransactionStateCondition, error) {
+	if err := ctx.Err(); err != nil { return HostArgumentTransactionStateCondition{}, err }
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	state, ok := h.states[atomicLedgerLocationKey(request, mutation)]
+	if !ok { return HostArgumentTransactionStateCondition{}, fmt.Errorf("fixture state not seeded") }
+	return state, nil
+}
+
+func (h *atomicFencedHostLedgerFixture) ApplyMutationWithIdempotencyKeyAndFencingEpoch(
+	ctx context.Context,
+	request HostArgumentTransactionOperationRequest,
+	mutation HostArgumentTransactionMutation,
+	key string,
+	epoch uint64,
+) error {
+	if err := ctx.Err(); err != nil { return err }
+	if err := request.Validate(); err != nil { return err }
+	if err := validateReconciliationMutation(mutation); err != nil { return err }
+	if epoch == 0 { return fmt.Errorf("fixture requires positive fencing epoch") }
+	wantKey, err := HostArgumentTransactionMutationIdempotencyKey(request, mutation)
+	if err != nil { return err }
+	if key != wantKey { return fmt.Errorf("fixture received unexpected idempotency key") }
+	digest, err := atomicLedgerMutationDigest(mutation)
+	if err != nil { return err }
+
+	// The lock models a single Host transaction: epoch check/update, receipt
+	// lookup, state compare, state write, and receipt write cannot interleave.
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	scope := atomicLedgerOperationScope(request)
+	if epoch < h.epochs[scope] { return ErrHostArgumentTransactionMutationStaleFencingEpoch }
+	if epoch > h.epochs[scope] { h.epochs[scope] = epoch }
+	if previous, exists := h.receipts[key]; exists {
+		if previous != digest { return fmt.Errorf("idempotency key reused for different mutation content") }
+		return nil
+	}
+
+	location := atomicLedgerLocationKey(request, mutation)
+	current, exists := h.states[location]
+	if !exists { return fmt.Errorf("fixture state not seeded") }
+	if current == *mutation.ExpectedAfter {
+		// A state already at the desired value is reconciled without an effect.
+		h.receipts[key] = digest
+		return nil
+	}
+	if current != *mutation.ExpectedBefore {
+		return ErrHostArgumentTransactionMutationReceiptConflict
+	}
+	h.states[location] = *mutation.ExpectedAfter
+	h.receipts[key] = digest
+	h.effects++
+	return nil
+}
+
+var _ HostArgumentTransactionAtomicFencedMutationAdapter = (*atomicFencedHostLedgerFixture)(nil)
+
+func atomicLedgerMutation(t *testing.T, sequence uint64, location string, beforeBytes, afterBytes string) HostArgumentTransactionMutation {
+	t.Helper()
+	before, err := NewHostArgumentTransactionStateCondition(true, []byte(beforeBytes))
+	if err != nil { t.Fatal(err) }
+	after, err := NewHostArgumentTransactionStateCondition(true, []byte(afterBytes))
+	if err != nil { t.Fatal(err) }
+	return HostArgumentTransactionMutation{
+		Sequence: sequence,
+		Kind: HostArgumentTransactionMutationSetValue,
+		LocationIdentity: location,
+		ExpectedBefore: &before,
+		ExpectedAfter: &after,
+	}
+}
+
+func TestAtomicFencedHostLedgerReplaysSameKeyWithoutRepeatingEffect(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-idempotent-replay")
+	mutation := atomicLedgerMutation(t, 1, "sheet1!A1", "before", "after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, mutation, *mutation.ExpectedBefore)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil { t.Fatal(err) }
+
+	for i := 0; i < 2; i++ {
+		if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 1); err != nil {
+			t.Fatalf("apply attempt %d: %v", i+1, err)
+		}
+	}
+	observed, err := bridge.ObserveMutation(context.Background(), request, mutation)
+	if err != nil { t.Fatal(err) }
+	if observed != *mutation.ExpectedAfter { t.Fatalf("state=%+v, want ExpectedAfter", observed) }
+	if ledger.effects != 1 { t.Fatalf("external effects=%d, want exactly one", ledger.effects) }
+	if len(ledger.receipts) != 1 { t.Fatalf("receipts=%d, want one", len(ledger.receipts)) }
+}
+
+func TestAtomicFencedHostLedgerRejectsSameKeyWithDifferentMutation(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-key-collision")
+	first := atomicLedgerMutation(t, 4, "sheet1!A1", "before", "after")
+	second := atomicLedgerMutation(t, 4, "sheet1!A1", "before", "different-after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, first, *first.ExpectedBefore)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil { t.Fatal(err) }
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, first, 3); err != nil { t.Fatal(err) }
+	err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, second, 3)
+	if err == nil { t.Fatal("same idempotency key with different mutation content was accepted") }
+	if ledger.effects != 1 { t.Fatalf("effects=%d, want first mutation only", ledger.effects) }
+}
+
+func TestAtomicFencedHostLedgerRejectsStaleEpochAfterOwnershipAdvances(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-fencing")
+	first := atomicLedgerMutation(t, 1, "sheet1!A1", "before", "middle")
+	second := atomicLedgerMutation(t, 2, "sheet1!A1", "middle", "after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, first, *first.ExpectedBefore)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil { t.Fatal(err) }
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, first, 8); err != nil { t.Fatal(err) }
+	if err := bridge.ApplyMutationWithFencingEpoch(context.Background(), request, second, 9); err != nil { t.Fatal(err) }
+	third := atomicLedgerMutation(t, 3, "sheet1!A1", "after", "stale-overwrite")
+	err = bridge.ApplyMutationWithFencingEpoch(context.Background(), request, third, 8)
+	if !errors.Is(err, ErrHostArgumentTransactionMutationStaleFencingEpoch) {
+		t.Fatalf("stale owner error=%v, want stale fencing epoch", err)
+	}
+	observed, err := bridge.ObserveMutation(context.Background(), request, third)
+	if err != nil { t.Fatal(err) }
+	if observed != *second.ExpectedAfter { t.Fatalf("stale owner changed Host state: %+v", observed) }
+	if ledger.effects != 2 { t.Fatalf("effects=%d, want two accepted mutations", ledger.effects) }
+}
+
+func TestAtomicFencedHostLedgerConcurrentReplayHasOneEffect(t *testing.T) {
+	request := newCoordinatorTestRequest(t, "atomic-host-ledger-concurrent-replay")
+	mutation := atomicLedgerMutation(t, 12, "sheet1!B2", "before", "after")
+	ledger := newAtomicFencedHostLedgerFixture()
+	ledger.seed(request, mutation, *mutation.ExpectedBefore)
+	bridge, err := NewHostArgumentTransactionAtomicFencedMutationAdapterBridge(ledger)
+	if err != nil { t.Fatal(err) }
+
+	const workers = 24
+	start := make(chan struct{})
+	errs := make(chan error, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			errs <- bridge.ApplyMutationWithFencingEpoch(context.Background(), request, mutation, 11)
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs { if err != nil { t.Errorf("concurrent replay: %v", err) } }
+	if ledger.effects != 1 { t.Fatalf("concurrent effects=%d, want exactly one", ledger.effects) }
+	if len(ledger.receipts) != 1 { t.Fatalf("concurrent receipts=%d, want one", len(ledger.receipts)) }
+}
