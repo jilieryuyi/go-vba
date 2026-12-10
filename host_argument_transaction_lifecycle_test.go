@@ -191,6 +191,23 @@ func TestPublicHostTransactionConcurrentCloseHasSingleCallbackOwner(t *testing.T
 // Close must wait for an operation admitted before closeRequested was set.
 // This ensures the Host transaction cannot be closed while Read is still
 // executing against it.
+
+func waitForTransactionCloseRequest(t *testing.T, adapter *publicHostArgumentTransactionAdapter) {
+	t.Helper()
+	deadline := time.After(time.Second)
+	for {
+		adapter.mu.Lock()
+		requested := adapter.closeRequested
+		adapter.mu.Unlock()
+		if requested { return }
+		select {
+		case <-deadline:
+			t.Fatal("Close did not publish closeRequested")
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
+
 func TestPublicHostTransactionCloseWaitsForActiveRead(t *testing.T) {
 	readEntered := make(chan struct{})
 	releaseRead := make(chan struct{})
@@ -217,6 +234,7 @@ func TestPublicHostTransactionCloseWaitsForActiveRead(t *testing.T) {
 
 	closeResult := make(chan error, 1)
 	go func() { closeResult <- adapter.Close() }()
+	waitForTransactionCloseRequest(t, adapter)
 
 	select {
 	case <-closeEntered:
@@ -289,6 +307,7 @@ func TestPublicHostTransactionCloseWaitsForActiveMutatingOperations(t *testing.T
 
 			closeResult := make(chan error, 1)
 			go func() { closeResult <- adapter.Close() }()
+			waitForTransactionCloseRequest(t, adapter)
 			select {
 			case <-closeEntered:
 				t.Fatal("Host Close entered while transaction operation was active")
