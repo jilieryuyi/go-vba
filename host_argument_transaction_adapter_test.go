@@ -1837,3 +1837,59 @@ func TestPublicHostTransactionAdapterRetriesScalarStageSnapshotCleanupBeforeHost
 		t.Fatalf("final native releases = %d, want 2", owner.releases)
 	}
 }
+
+
+// Close must retain every failed cleanup obligation when several staged
+// snapshots fail in the same retry pass; a later Close retries the whole batch.
+func TestPublicHostTransactionCloseRetainsAllFailedStageCleanupObligations(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	firstOwner := &retryScalarStageNativeOwner{failuresRemaining: 2}
+	secondOwner := &retryScalarStageNativeOwner{failuresRemaining: 2}
+	firstSource := runtime.ObjectValue(firstOwner)
+	secondSource := runtime.ObjectValue(secondOwner)
+	underlying := &retryScalarStageCleanupTransaction{bridgeTestTransaction: &bridgeTestTransaction{}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	if err := adapter.Stage(context.Background(), location, firstSource); err == nil {
+		t.Fatal("first Stage succeeded despite injected snapshot cleanup failure")
+	}
+	if err := adapter.Stage(context.Background(), location, secondSource); err == nil {
+		t.Fatal("second Stage succeeded despite injected snapshot cleanup failure")
+	}
+	if got := len(adapter.pendingStageCleanup); got != 2 {
+		t.Fatalf("pending stage cleanup obligations = %d, want 2", got)
+	}
+
+	firstCloseErr := adapter.Close()
+	if firstCloseErr == nil {
+		t.Fatal("first Close succeeded despite both cleanup retries failing")
+	}
+	if firstOwner.releases != 0 || secondOwner.releases != 0 {
+		t.Fatalf("releases after failed batch retry = %d/%d, want 0/0", firstOwner.releases, secondOwner.releases)
+	}
+	if got := len(adapter.pendingStageCleanup); got != 2 {
+		t.Fatalf("pending obligations after failed batch retry = %d, want 2", got)
+	}
+	if underlying.closeCalls != 0 {
+		t.Fatalf("Host Close calls after failed batch retry = %d, want 0", underlying.closeCalls)
+	}
+
+	if err := adapter.Close(); err != nil {
+		t.Fatalf("second Close after cleanup batch retry: %v", err)
+	}
+	if firstOwner.releases != 1 || secondOwner.releases != 1 {
+		t.Fatalf("releases after successful batch retry = %d/%d, want 1/1", firstOwner.releases, secondOwner.releases)
+	}
+	if got := len(adapter.pendingStageCleanup); got != 0 {
+		t.Fatalf("pending obligations after successful retry = %d, want 0", got)
+	}
+	if underlying.closeCalls != 1 {
+		t.Fatalf("Host Close calls after successful cleanup = %d, want 1", underlying.closeCalls)
+	}
+	if err := runtime.CloseOwnedObjectReferences(firstSource); err != nil {
+		t.Fatalf("close first caller-owned source: %v", err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(secondSource); err != nil {
+		t.Fatalf("close second caller-owned source: %v", err)
+	}
+}
