@@ -32,3 +32,11 @@ Additional coverage:
 A lifecycle audit found that `RetainHostArgumentTransactionCleanup` checked atomic Close flags and then appended to the pending queue without sharing the admission mutex used by `sealOperationsForClose`. A caller could therefore pass the checks immediately before Close sealed admission and detach the queue, then append a transaction handle after the drain had already taken its snapshot.
 
 The method now holds `operationMu` across state validation, dependency-token registration, and queue append. Close sealing uses the same mutex, so the transfer is either fully queued before the Close pass begins or rejected after admission is sealed. Added `TestEvaluationContextTransactionCleanupAdmissionSerializesWithCloseSeal` to cover the sealed-state handoff and ensure rejected transfers create neither queue entries nor dependency tokens.
+
+## Active-operation transfer during a competing Close attempt
+
+A follow-up review identified a narrow interaction between the Close claim and operation admission. `Close` sets `closeActive` before acquiring `operationMu`; an already-admitted Host operation can still be unwinding a partially successful Begin and need to transfer its retryable Close callback during that interval. Rejecting solely because `closeActive` is true could leave the callback with no Context owner even though the competing Close must fail its seal while the operation lease is active.
+
+`RetainHostArgumentTransactionCleanup` now permits the transfer when `activeOperations > 0` and admission has not been sealed. It still rejects a reentrant transfer with no active operation, and rejects all transfers after `closingState` is set. The decision is made while holding `operationMu`, the same lock used by Close sealing.
+
+Regression coverage: `TestEvaluationContextAcceptsTransactionCleanupTransferDuringActiveOperationCloseAttempt` verifies the callback is retained during the transient Close claim and executed exactly once by the subsequent Close after the operation finishes.
