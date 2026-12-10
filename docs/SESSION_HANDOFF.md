@@ -6694,3 +6694,10 @@ Date: 2026-12-11
 - Added subtests for nil file, nil close callback, and successful close callback. These pin down callback invocation and primary-error identity semantics alongside the injected dual-error test.
 - Latest push run 48628294875 (#22122) fails both jobs. Job metadata contains `steps: null` and `logs_url: null`; the log endpoint returns BlobNotFound, so root cause cannot be determined from the available Actions API response.
 - Do not treat CI status as a code failure diagnosis or claim test execution. Next: inspect workflow configuration and repository Actions settings/permissions to recover logs; separately restore gofmt using an actual checkout and run `go test ./...` plus Windows cross-compilation.
+
+
+## Next verification slice: Windows NTSTATUS handling — 2026-12-11
+
+- Added a focused native-call status matrix to pin NT_SUCCESS semantics and completion-status handling. It covers success, informational status, both error channels independently and together, pending status rejection, sentinel mapping, and preservation of unknown NTSTATUS text.
+- Tests are guarded by the Windows build tag and still require a Windows runner or cross-compilation for validation.
+- Formatting and test execution remain outstanding. Do not report these tests as passing until Actions diagnostics are available.
