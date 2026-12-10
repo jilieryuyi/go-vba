@@ -5265,3 +5265,12 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - The interpreter Host Class ownership suite now contains sixteen test functions. This is source-level coverage only; no local Go test result is available.
 - Code commit: `9d2b313`. Workflow result will be checked separately; previous runs exposed no job steps/logs, so do not infer a code failure from a bare Failed conclusion.
 - Next: exercise nested Array/UDT ownership with Host array transactions, including atomic value-plus-declaration-metadata staging and rollback.
+
+## 2026-12-10 — Recursive Host object retention rollback atomicity
+
+- Added `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention` in `internal/interpreter/host_recursive_object_retention_atomicity_test.go`.
+- The regression builds an ordered nested Array containing two real interpreter Class instances. The first leaf can be retained; the second leaf is deliberately disposed before cloning, forcing recursive retention to fail after an earlier acquisition.
+- The test requires failed recursive retention to release every earlier lease: the owner must drain to zero outstanding references, and the first Class must return to its caller-only reference count rather than remain pinned.
+- Code commit: `51e62bf`. This is source-level regression coverage only; no local Go test result is available.
+- Latest Actions run observed before this entry: `48447166167` (Go 1.23) and Windows native Automation job both completed Failed with empty step arrays. This is not enough evidence to attribute the failure to compilation or test assertions; obtain actionable runner diagnostics before claiming CI validation.
+- Next: extend the same ownership invariant through Host array property transactions, including value-plus-declaration-metadata atomicity and compensation failure; then run targeted package tests, race tests, and vet when execution diagnostics are available.
