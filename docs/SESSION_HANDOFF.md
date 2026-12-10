@@ -5318,3 +5318,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Commit: `7d80af7`.
 - Latest CI run `48448412063` completed with both jobs failed, but GitHub returned no job steps and the log-download endpoint returned BlobNotFound. This is infrastructure/diagnostic evidence only; it does not establish whether compilation or tests failed.
 - Next: obtain a usable Go 1.23 validation environment; continue auditing object-reference ownership on Host array snapshots and failed transaction staging.
+
+## 2026-12-10 — Normalize invalid Host array metadata errors
+
+- Public transactional array boundaries now consistently wrap malformed metadata and value/metadata mismatches with `ErrInvalidHostArgumentTransaction`. Previously, syntactically invalid metadata could escape as a raw runtime validation error, while value mismatches were classified as invalid Host transactions.
+- Added `TestPublicHostTransactionAdapterClassifiesInvalidArrayMetadata` for both `ReadArray` and `StageArray`. It verifies malformed metadata is rejected before the underlying StageArray callback and does not reserve the location's scalar/array stage shape.
+- Commits: `9339f2a` (classification) and `4c57b63` (regression test).
+- Tests have not been run locally in this environment. CI diagnostics remain unreliable; do not claim a passing build until a run reports completed successful jobs.
+- Next: inspect ownership/clone contracts for values returned from Host transaction snapshots, then add tests for nested Object/UDT arrays and mutation isolation across the public adapter boundary.
