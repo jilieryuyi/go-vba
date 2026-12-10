@@ -872,13 +872,19 @@ func builtinJoin(arguments []runtime.Variant) (runtime.Variant, error) {
 	values, err := arguments[0].Elements()
 	if err != nil { return runtime.Variant{}, err }
 	parts := make([][]uint16, len(values))
+	maxInt := int(^uint(0) >> 1)
 	total := 0
 	for i, value := range values {
 		parts[i], err = builtinStringUTF16Argument("Join", value)
 		if err != nil { return runtime.Variant{}, err }
+		if len(parts[i]) > maxInt-total { return runtime.Variant{}, runtime.ErrOverflow }
 		total += len(parts[i])
 	}
-	if len(parts) > 1 { total += (len(parts)-1)*len(delimiter) }
+	if len(parts) > 1 && len(delimiter) > 0 {
+		separators := len(parts)-1
+		if separators > (maxInt-total)/len(delimiter) { return runtime.Variant{}, runtime.ErrOverflow }
+		total += separators*len(delimiter)
+	}
 	result := make([]uint16, 0, total)
 	for i, part := range parts { if i > 0 { result = append(result, delimiter...) }; result = append(result, part...) }
 	return runtime.StringFromUTF16(result), nil
