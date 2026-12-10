@@ -44,3 +44,8 @@ Latest relevant Actions run: `48478167224`. Both Go 1.23 and Windows native Auto
 5. Run full Go 1.23 tests, race, vet, gofmt, and Windows Automation.
 
 Keep the project scoped to the VBA runtime and host-neutral adapter. Office document behavior remains delegated to the user's existing Go Office kernel.
+
+
+## CI retry follow-up
+
+The failed jobs in run `48478412885` were explicitly re-run. The new attempt again reports both Go 1.23 and Windows Automation jobs as failed with `steps: null` and `logs_url: null`. The runner still provides no step-level evidence; this does not establish a source-level failure. The workflow definition already uploads diagnostic artifacts on `if: always()`, but the run reports no artifacts. Investigate repository Actions runner/installation permissions or GitHub execution service availability before treating these failures as code regressions.
