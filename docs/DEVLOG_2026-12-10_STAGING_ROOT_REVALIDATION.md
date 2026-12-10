@@ -21,3 +21,5 @@ The regression test is committed. CI execution is still required; no local Go te
 ## Remaining boundary
 
 Path-based filesystem operations still cannot provide the same race-free guarantees as operations anchored to an already-open directory handle on every supported platform. The additional checks detect important replacement windows but do not claim to eliminate every possible hostile concurrent rename. A future platform-specific directory-handle implementation should be evaluated before treating the staging store as safe against an actively malicious local filesystem actor.
+
+- Follow-up: the writer-lease release defer is installed before the post-acquisition identity check, so a rejected root replacement still executes lease cleanup. Commit: `b5e7d58414e4ec50927af1162842a59e2d73a926`.
