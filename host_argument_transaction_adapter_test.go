@@ -1653,3 +1653,55 @@ func TestPublicHostTransactionAdapterReadRetainsNativeObjectReference(t *testing
 		t.Fatalf("native releases after closing both values = %d, want 2", owner.releases)
 	}
 }
+
+
+type nativeLeaseObservingScalarStageTransaction struct {
+	*bridgeTestTransaction
+	owner *bridgeNativeReferenceOwner
+	retainsDuringCallback int
+	observedObject any
+	stageErr error
+}
+
+func (t *nativeLeaseObservingScalarStageTransaction) Stage(_ context.Context, _ HostArgumentLocation, value Value) error {
+	t.retainsDuringCallback = t.owner.retains
+	object, err := value.inner.Object()
+	if err != nil {
+		return err
+	}
+	t.observedObject = object
+	return t.stageErr
+}
+
+func TestPublicHostTransactionAdapterStageRetainsNativeObjectForCallbackOnly(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &bridgeNativeReferenceOwner{}
+	source := runtime.ObjectValue(owner)
+	if owner.retains != 1 {
+		t.Fatalf("source Retain calls = %d, want 1", owner.retains)
+	}
+	underlying := &nativeLeaseObservingScalarStageTransaction{
+		bridgeTestTransaction: &bridgeTestTransaction{},
+		owner: owner,
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	if err := adapter.Stage(context.Background(), location, source); err != nil {
+		t.Fatalf("Stage: %v", err)
+	}
+	if underlying.retainsDuringCallback != 2 {
+		t.Fatalf("native Retain calls during Stage callback = %d, want source plus callback snapshot (2)", underlying.retainsDuringCallback)
+	}
+	if underlying.observedObject != owner {
+		t.Fatal("Stage callback did not observe original native object identity")
+	}
+	if owner.releases != 1 {
+		t.Fatalf("native releases after Stage callback = %d, want callback snapshot released once", owner.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
+		t.Fatalf("close caller-owned source: %v", err)
+	}
+	if owner.releases != 2 {
+		t.Fatalf("native releases after closing source = %d, want 2", owner.releases)
+	}
+}
