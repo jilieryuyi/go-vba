@@ -182,7 +182,7 @@ func evaluateExpression(
 			return runtime.Variant{}, err
 		}
 		mode := runtime.CompareBinary
-		if op >= runtime.BinaryEqual && op <= runtime.BinaryGreaterEqual {
+		if (op >= runtime.BinaryEqual && op <= runtime.BinaryGreaterEqual) || op == runtime.BinaryLike {
 			mode, err = runtimeCompareMode(options.Compare)
 			if err != nil {
 				return runtime.Variant{}, err
