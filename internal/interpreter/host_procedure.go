@@ -889,10 +889,11 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 	}
 	if transactionScope != nil {
 		for _, stage := range stages {
+			stagedValue := stage.snapshot()
 			var stageErr error
 			if stage.transactionalArray {
 				metadata := stage.arrayMetadata.Clone()
-				bounds, boundsErr := stage.value.ArrayBounds()
+				bounds, boundsErr := stagedValue.ArrayBounds()
 				if boundsErr != nil {
 					stageErr = fmt.Errorf("inspect transactional Host array bounds: %w", boundsErr)
 				} else {
@@ -903,11 +904,11 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					} else if metadataErr := c.validateHostArrayArgumentMetadata(parameter, metadata); metadataErr != nil {
 						stageErr = metadataErr
 					} else {
-						stageErr = transactionScope.stageArray(stage.inputIndex, stage.value, metadata)
+						stageErr = transactionScope.stageArray(stage.inputIndex, stagedValue, metadata)
 					}
 				}
 			} else {
-				stageErr = transactionScope.stage(stage.inputIndex, stage.value)
+				stageErr = transactionScope.stage(stage.inputIndex, stagedValue)
 			}
 			if stageErr != nil {
 				return result, updated, fmt.Errorf("stage transactional Host ByRef argument %d: %w", stage.inputIndex+1, stageErr)
@@ -918,10 +919,11 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 		}
 	} else {
 	for i, stage := range stages {
+		stagedValue := stage.snapshot()
 		var writeErr error
 		if stage.arrayVersioned != nil {
 			metadata := stage.arrayMetadata.Clone()
-			bounds, boundsErr := stage.value.ArrayBounds()
+			bounds, boundsErr := stagedValue.ArrayBounds()
 			if boundsErr != nil {
 				writeErr = fmt.Errorf("inspect staged Host array bounds: %w", boundsErr)
 			} else {
@@ -932,7 +934,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 					var nextVersion string
 					writeErr = callHostAdapterWrite("CompareAndWriteArray", func() error {
 						var err error
-						nextVersion, err = stage.arrayVersioned.CompareAndWriteArray(stage.arrayVersion, stage.value.Clone(), metadata.Clone())
+						nextVersion, err = stage.arrayVersioned.CompareAndWriteArray(stage.arrayVersion, stagedValue.Clone(), metadata.Clone())
 						return err
 					})
 					if writeErr == nil && nextVersion == "" {
@@ -948,7 +950,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			var nextVersion string
 			writeErr = callHostAdapterWrite("CompareAndWrite", func() error {
 				var err error
-				nextVersion, err = stage.versioned.CompareAndWrite(stage.version, stage.value.Clone())
+				nextVersion, err = stage.versioned.CompareAndWrite(stage.version, stagedValue.Clone())
 				return err
 			})
 			if writeErr == nil && nextVersion == "" {
@@ -957,7 +959,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 			if writeErr == nil { stage.version = nextVersion }
 		} else {
 			writeErr = callHostAdapterWrite("Write", func() error {
-				return stage.reference.Write(stage.value.Clone())
+				return stage.reference.Write(stagedValue.Clone())
 			})
 		}
 		if writeErr != nil {
@@ -1026,7 +1028,7 @@ func (c *EvaluationContext) invokePublicProcedureWithHostArgumentsContext(ctx co
 	}
 	hostWritesCommitted = true
 	for inputIndex, stage := range inputStage {
-		updated[inputIndex].Value = stage.value.Clone()
+		updated[inputIndex].Value = stage.snapshot()
 	}
 	return result, updated, nil
 }
