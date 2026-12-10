@@ -21,7 +21,7 @@ func (l *foreignOwnerTestLease) Close() error {
 }
 
 func TestEnvironmentOwnerTokenCarriesDeclaringContextIdentity(t *testing.T) {
-	context := NewEvaluationContext(semantic.ModuleOptions)
+	context := NewEvaluationContext(semantic.ModuleOptions{})
 	token := context.Variables.objectReferenceOwnerToken()
 	if token.OwnerIdentity() != context {
 		t.Fatal("root Environment owner token does not identify its EvaluationContext")
