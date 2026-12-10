@@ -57,6 +57,7 @@ This work remains in the VBA runtime and host-neutral transaction adapter. It do
 - [x] Adapter Close retries clone rollback handles before callback-snapshot Variant cleanup and before Host transaction Close.
 - [x] Applied the shared cleanup path to scalar Read/Stage and array ReadArray/StageArray clone failures, not only StageArray.
 - [x] Added StageArray and ReadArray regressions with a later nested Retain failure and an injected rollback Release failure.
+- [x] Extended StageArray regression so the first Adapter Close retry also fails; the second Close must retry the same handle successfully before Host Close.
 - [ ] Execute focused tests and full validation on a runner with accessible logs.
 
 The latest Actions run failed for both Go 1.23 and Windows Automation jobs, but the job payload has `steps: null`, `logs_url: null`, and fetching logs returns `BlobNotFound`. No compile or test result can be inferred. The new tests and implementation are committed, but validation remains open.
