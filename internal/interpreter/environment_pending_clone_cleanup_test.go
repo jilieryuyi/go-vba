@@ -1029,3 +1029,43 @@ func TestEnvironmentPendingCloneCleanupConcurrentDistinctHandles(t *testing.T) {
 		}
 	}
 }
+
+
+func TestEnvironmentDoesNotRequeueCompletedCloneCleanupFromStaleError(t *testing.T) {
+	env := NewEnvironment()
+	state, source := newPartialCloneCleanupSource()
+	cloneErr := env.Declare("item", source, false)
+	if !errors.Is(cloneErr, errPartialCloneForEnvironment) || !errors.Is(cloneErr, errPartialCloneRelease) {
+		t.Fatalf("Declare error = %v, want clone and rollback Release errors", cloneErr)
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("Declare error %T (%v) does not retain pending cleanup handle", cloneErr, cloneErr)
+	}
+
+	if err := env.Close(); err != nil {
+		t.Fatalf("Close retry: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("pending status after Close = (%d, %t, %t), want (0, false, true)", count, retrying, complete)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("Release attempts after completion = %d, want 2", state.attempts)
+	}
+
+	// The original error can outlive its queue entry and be observed by a
+	// second cleanup owner. That stale handoff must not resurrect completed work.
+	env.retainPendingCloneCleanup(cloneErr)
+	if got := env.pendingCloneCleanupCount(); got != 0 {
+		t.Fatalf("completed cleanup was requeued from stale error: pending=%d, want 0", got)
+	}
+	if len(env.pendingCloneCleanupSet) != 0 {
+		t.Fatalf("completed cleanup remains in deduplication set: %d entries", len(env.pendingCloneCleanupSet))
+	}
+	if err := env.Close(); err != nil {
+		t.Fatalf("idempotent Close after stale handoff: %v", err)
+	}
+	if state.attempts != 2 {
+		t.Fatalf("stale handoff repeated Release: attempts=%d, want 2", state.attempts)
+	}
+}
