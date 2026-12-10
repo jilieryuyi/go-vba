@@ -838,8 +838,17 @@ func (t *publicHostArgumentTransactionAdapter) validateCleanupQueueLedger() erro
 	}
 
 	for _, edge := range edges {
-		if edge.DependentOwner == "" || edge.PrerequisiteOwner == "" {
-			return fmt.Errorf("%w: Host cleanup dependency edge references a missing token: %+v", interpreter.ErrCleanupDependencyInvariant, edge)
+		dependentOwner, dependentExists := byID[edge.DependentID]
+		prerequisiteOwner, prerequisiteExists := byID[edge.PrerequisiteID]
+		if !dependentExists || !prerequisiteExists ||
+			edge.DependentOwner == "" || edge.PrerequisiteOwner == "" ||
+			dependentOwner != edge.DependentOwner || prerequisiteOwner != edge.PrerequisiteOwner {
+			return fmt.Errorf(
+				"%w: Host cleanup dependency edge does not match pending token ledger: dependent=%d/%q prerequisite=%d/%q",
+				interpreter.ErrCleanupDependencyInvariant,
+				edge.DependentID, edge.DependentOwner,
+				edge.PrerequisiteID, edge.PrerequisiteOwner,
+			)
 		}
 	}
 	for owner, want := range map[string]int{
