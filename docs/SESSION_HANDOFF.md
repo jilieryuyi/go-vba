@@ -6198,3 +6198,16 @@ Date: 2026-12-11
 - Important limitation: WAL persistence and verified Unknown -> Committed transition are not implemented yet; no automatic retry is authorized by Indeterminate.
 - Detailed record: `docs/DEVLOG_2026-12-11_HOST_COMMIT_EVIDENCE_ENVELOPE.md`.
 - Validation pending; no Go test/race/vet/platform pass is claimed.
+
+# Durable Host commit evidence store
+
+Date: 2026-12-11
+
+- Added immutable file-backed Host commit evidence storage keyed by operation and recovery epoch. Evidence envelopes are versioned, checksummed, atomically no-replace published, and directory-synced.
+- Identical evidence publication is idempotent; competing evidence for the same operation/epoch is rejected.
+- Added strict load validation and `LoadAndVerifyHostArgumentTransactionCommitEvidence` so persistence integrity is not confused with Host authority authenticity.
+- Tests cover reopen, idempotence, immutable conflicts, wrong epoch, corruption, and authority rejection.
+- Commits: `85d7347`, `a0d3bc0`, `ed651fe`, `811edcc`.
+- Still outstanding: atomically couple verified evidence to Registry WAL and implement a constrained Unknown -> Committed transition. Indeterminate remains non-replayable.
+- Detailed record: `docs/DEVLOG_2026-12-11_DURABLE_HOST_COMMIT_EVIDENCE_STORE.md`.
+- Validation pending; no Go test/race/vet/platform pass is claimed.
