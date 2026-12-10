@@ -6122,3 +6122,13 @@ Date: 2026-12-11
 - Commits: `a7c38f8` (implementation), `98a1554` (test), `DEVLOG_2026-12-11_RECOVERY_EPOCH_ZERO_GUARD.md` (detail).
 - Validation is pending. No Go test, race, vet, or Windows Automation pass is claimed.
 - Next: test rollback/replacement of an existing nonzero counter across store reopen and ensure receipt/registry recovery rejects stale epochs consistently. This does not solve malicious restoration of an older nonzero snapshot.
+
+# Recovery fencing epoch store-reopen regression
+
+Date: 2026-12-11
+
+- Added `host_argument_transaction_mutation_batch_recovery_epoch_restart_test.go`.
+- The regression acquires/releases an operation lease, reconstructs the file-backed store from the same directory, verifies the persisted high-water, acquires again and requires exactly the next epoch, then proves the previous token/epoch and the released current token/epoch are rejected.
+- Commit: `a1313d6`.
+- Validation remains pending; no test or race pass is claimed.
+- Next: exercise persistence-image rollback/replacement and reconcile the limits of file-local monotonic counters with the WAL/receipt durability model. A restored old nonzero snapshot cannot be detected by this counter alone; any stronger guarantee needs an independent monotonic authority or authenticated external checkpoint.
