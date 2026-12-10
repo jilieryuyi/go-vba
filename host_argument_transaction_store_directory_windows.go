@@ -4,6 +4,7 @@ package govba
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"syscall"
 	"unsafe"
@@ -62,7 +63,7 @@ func openHostArgumentTransactionStoreDirectoryPlatform(root string, expected os.
 	file := os.NewFile(uintptr(h), root)
 	info, err := file.Stat()
 	if err != nil { _ = file.Close(); return nil, err }
-	if !info.IsDir() || !os.SameFile(expected, info) {
+	if !info.IsDir() || (expected != nil && !os.SameFile(expected, info)) {
 		_ = file.Close()
 		return nil, fmt.Errorf("govba: Windows transaction store directory identity changed")
 	}
@@ -132,9 +133,24 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 // compatibility path until native handle-relative link publication and a
 // supported directory-flush contract are implemented.
 func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
-	return publishHostArgumentTransactionStoreFilePortable(root, expected, targetName, data)
+	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil { return err }
+	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
+	if err != nil { return err }
+	_ = dir.Close()
+	temp, err := os.CreateTemp(root, ".govba-txn-*.tmp")
+	if err != nil { return err }
+	tempName := temp.Name()
+	defer os.Remove(tempName)
+	if err := temp.Chmod(0600); err != nil { _ = temp.Close(); return err }
+	if n, err := temp.Write(data); err != nil { _ = temp.Close(); return err } else if n != len(data) { _ = temp.Close(); return io.ErrShortWrite }
+	if err := temp.Sync(); err != nil { _ = temp.Close(); return err }
+	if err := temp.Close(); err != nil { return err }
+	return os.Link(tempName, filepath.Join(root, targetName))
 }
 
 func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
-	return syncHostArgumentTransactionStoreDirectoryPortable(root, expected)
+	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
+	if err != nil { return err }
+	defer dir.Close()
+	return dir.Sync()
 }
