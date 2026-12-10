@@ -6038,3 +6038,14 @@ Date: 2026-12-10
 - Test commit: `39ce3f1`; detailed record: `docs/DEVLOG_2026-12-10_ATOMIC_MUTATION_OWNER_HANDOFF_RACE.md`.
 - This is an in-process transaction-contract race test, not production Host durability or cross-process proof. CI/race validation remains pending.
 - Next: exercise lease expiry/revocation between Observe and Apply, then simulate Host commit success with receipt publication failure and recovery from the durable Host idempotency outcome.
+
+
+# Host mutation failure-window regressions
+
+Date: 2026-12-10
+
+- Added `TestAtomicMutationAdapterRejectsLeaseRevokedAfterObserveBeforeApply`: the lease is released after Host observation; the Host-owned transaction validator rejects the old token and no side effect is applied. The receipt remains Applying.
+- Added `TestMutationExecutorRecoversHostCommitAfterReceiptPublicationFailureAndReopen`: Host state reaches ExpectedAfter, terminal receipt publication is fault-injected, the receipt journal is reopened, and recovery records Applied without a second Host Apply.
+- Commits: `ab71e82` (lease revocation race), `c6da31a` (receipt failure/reopen), `0a780cf` (development log).
+- These are deterministic contract-model and file-journal tests, not a real process crash or production Office Host durability proof. Do not claim tests/race detector passed until an actual runner executes them.
+- Next: test Host-owned idempotency ledger persistence across a fresh adapter/process instance; explicitly re-sync a terminal receipt that is visible after an earlier directory-sync failure.
