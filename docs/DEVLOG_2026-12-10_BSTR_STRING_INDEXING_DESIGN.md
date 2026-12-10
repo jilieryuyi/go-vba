@@ -73,12 +73,13 @@ The first implementation slice is now committed:
 - Fixed-length String normalization now pads/truncates the UTF-16 payload directly, preserving isolated surrogates through assignment and ByRef/ByVal normalization.
 - Runtime `Concat` now joins the UTF-16 payloads directly, preserving isolated surrogates and embedded NULs while guarding capacity overflow.
 - Runtime relational string comparisons now use UTF-16 code-unit ordering; Text Compare uses Unicode simple-fold equivalence while retaining distinctions between unpaired surrogates.
+- `Like` now parses and matches patterns directly against UTF-16 code units, including `*`, `?`, `#`, character classes, ranges, negation, and Text Compare folding. Isolated surrogates are no longer converted to U+FFFD during matching.
 - Added regression tests for search positions, split/join, trim/filter, case conversion, StrComp, Variant equality, fixed-length strings, byte and wide-character intrinsics, replacement, and surrogate preservation.
 
 The legacy `Text()` accessor remains source-compatible and returns a Go UTF-8 view. It cannot represent an isolated surrogate and therefore displays U+FFFD for that code unit; callers requiring exact fidelity must use `TextUTF16()`.
 
 ## Remaining work
 
-- Audit coercion, `Like`, and remaining string conversions for lossy Go-string round trips; confirm that unsupported database collation remains explicitly delegated to a host provider.
+- Audit coercion and remaining string conversions for lossy Go-string round trips; validate exact VBA `Like` wildcard behavior against Microsoft-compatible fixtures, especially supplementary characters and locale-sensitive classes.
 - Audit all direct Variant string construction and text access paths, especially assignment, ByRef/ByVal, arrays, and collections.
 - Obtain actionable GitHub Actions diagnostics and run the full Go test suite, race detector, vet, and Windows Automation tests. Recent workflow runs report failure but expose no steps or downloadable logs through the current GitHub connection, so runtime verification remains outstanding.
