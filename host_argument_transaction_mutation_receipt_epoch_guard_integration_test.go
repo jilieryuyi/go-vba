@@ -96,8 +96,10 @@ func TestFileMutationReceiptStoreRejectsPreviousOwnerAfterLeaseTakeover(t *testi
 	if got.RecoveryFencingEpoch != 2 || got.State != HostArgumentTransactionMutationReceiptApplied {
 		t.Fatalf("durable receipt state=%q epoch=%d; want applied epoch 2", got.State, got.RecoveryFencingEpoch)
 	}
-	if err := firstLease.Release(); err != nil {
-		t.Fatalf("release predecessor after successor publication: %v", err)
+	// The predecessor's stale handle must refuse to remove the successor's
+	// marker. The verified stale cleanup already removed its own marker.
+	if err := firstLease.Release(); err == nil {
+		t.Fatal("predecessor Release unexpectedly accepted a successor marker")
 	}
 	if err := leases.ValidateActiveRecoveryLease(ctx, request, secondToken, secondEpoch); err != nil {
 		t.Fatalf("predecessor release disturbed successor lease: %v", err)
