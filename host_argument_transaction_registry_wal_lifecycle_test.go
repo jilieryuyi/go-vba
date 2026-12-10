@@ -188,3 +188,59 @@ func TestHostArgumentTransactionRegistryWALConcurrentEntriesAndClose(t *testing.
 		t.Fatalf("Entries after concurrent Close = %v, want closed error", err)
 	}
 }
+
+
+func TestHostArgumentTransactionRegistryWALConcurrentAppendAndCloseIsRecoverable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "append-close-race.wal")
+	wal, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := newWALTestRecord(t, HostArgumentTransactionResolutionPrepared, "wal-append-close-race")
+	start := make(chan struct{})
+	type appendResult struct {
+		sequence uint64
+		err error
+	}
+	appended := make(chan appendResult, 1)
+	closed := make(chan error, 1)
+
+	go func() {
+		<-start
+		sequence, err := wal.Append(record)
+		appended <- appendResult{sequence: sequence, err: err}
+	}()
+	go func() {
+		<-start
+		closed <- wal.Close()
+	}()
+	close(start)
+
+	appendOutcome := <-appended
+	if err := <-closed; err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if appendOutcome.err != nil && !errors.Is(appendOutcome.err, ErrHostArgumentTransactionWALClosed) {
+		t.Fatalf("Append error = %v, want success or closed", appendOutcome.err)
+	}
+	if appendOutcome.err == nil && appendOutcome.sequence != 1 {
+		t.Fatalf("Append sequence = %d, want 1", appendOutcome.sequence)
+	}
+
+	reopened, err := OpenHostArgumentTransactionRegistryWAL(path)
+	if err != nil {
+		t.Fatalf("reopen after Append/Close race: %v", err)
+	}
+	defer reopened.Close()
+	entries, err := reopened.Entries()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if appendOutcome.err == nil {
+		if len(entries) != 1 || entries[0].Sequence != 1 || entries[0].Record != record {
+			t.Fatalf("recovered entries = %+v, want the acknowledged append", entries)
+		}
+	} else if len(entries) != 0 {
+		t.Fatalf("recovered entries = %+v, want no unacknowledged append", entries)
+	}
+}
