@@ -138,8 +138,15 @@ type HostArgumentTransaction interface {
 // metadata from one snapshot; the public GoVBA adapter validates that the
 // returned value conforms to the returned metadata before exposing either.
 // StageArray stages both as one indivisible replacement; the public adapter
-// validates the value/metadata pair before invoking the Host callback. Commit
-// publishes scalar and array stages together or none.
+// validates the value/metadata pair before invoking the Host callback. The
+// value and metadata passed to StageArray are borrowed for the duration of the
+// callback only. A transaction that keeps staged data after returning must
+// retain any native object references using its own Host-side ownership
+// mechanism before it returns; it must not assume the callback arguments carry
+// an independently owned native-reference lease. The transaction remains
+// responsible for releasing any such retained references on Rollback or
+// Close, including retryable cleanup after a failed release. Commit publishes
+// scalar and array stages together or none.
 type HostArgumentArrayTransaction interface {
 	ReadArray(ctx context.Context, location HostArgumentLocation) (value Value, metadata HostArrayArgumentMetadata, err error)
 	StageArray(ctx context.Context, location HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error
