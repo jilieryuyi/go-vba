@@ -14,6 +14,30 @@ type HostArgumentTransactionMutationFence struct {
 	FencingEpoch uint64
 }
 
+// NewHostArgumentTransactionMutationFence derives the proof from an acquired
+// recovery lease. It intentionally requires both providers; callers cannot
+// manufacture a valid lease-backed fence from an epoch alone.
+func NewHostArgumentTransactionMutationFence(
+	lease HostArgumentTransactionMutationBatchRecoveryLease,
+) (HostArgumentTransactionMutationFence, error) {
+	if isNilInterface(lease) {
+		return HostArgumentTransactionMutationFence{}, fmt.Errorf("%w: recovery lease is required", ErrInvalidHostArgumentTransaction)
+	}
+	tokenProvider, hasToken := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseTokenProvider)
+	epochProvider, hasEpoch := lease.(HostArgumentTransactionMutationBatchRecoveryLeaseEpochProvider)
+	if !hasToken || !hasEpoch {
+		return HostArgumentTransactionMutationFence{}, fmt.Errorf("%w: recovery lease must expose both ownership token and fencing epoch", ErrInvalidHostArgumentTransaction)
+	}
+	fence := HostArgumentTransactionMutationFence{
+		OwnershipToken: tokenProvider.OwnershipToken(),
+		FencingEpoch: epochProvider.FencingEpoch(),
+	}
+	if err := fence.Validate(); err != nil {
+		return HostArgumentTransactionMutationFence{}, err
+	}
+	return fence, nil
+}
+
 // Validate rejects incomplete fencing proofs before entering a Host adapter.
 func (f HostArgumentTransactionMutationFence) Validate() error {
 	if f.OwnershipToken == "" || f.FencingEpoch == 0 {
