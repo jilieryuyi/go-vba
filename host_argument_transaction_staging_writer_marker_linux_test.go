@@ -37,3 +37,22 @@ func TestStagingWriterMarkerRemovalRejectsSymlinkMarker(t *testing.T) {
 		t.Fatalf("marker mode = %v, want symlink", info.Mode())
 	}
 }
+
+
+func TestStagingWriterMarkerRemovalRejectsNonRegularMarker(t *testing.T) {
+	root := t.TempDir()
+	rootInfo, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	markerName := ".govba-staging.writer-lock"
+	if err := os.Mkdir(filepath.Join(root, markerName), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeHostArgumentTransactionStagingMarkerAtRoot(root, markerName, rootInfo, nil); err == nil {
+		t.Fatal("marker cleanup accepted a directory in place of the marker file")
+	}
+	if info, err := os.Stat(filepath.Join(root, markerName)); err != nil || !info.IsDir() {
+		t.Fatalf("non-regular marker entry changed: info=%v err=%v", info, err)
+	}
+}
