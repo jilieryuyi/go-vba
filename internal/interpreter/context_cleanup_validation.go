@@ -1,0 +1,66 @@
+package interpreter
+
+import (
+	"errors"
+	"fmt"
+)
+
+// ErrCleanupDiagnosticsInvalid indicates that a cleanup diagnostic snapshot
+// contains contradictory queue, token, or Environment ownership information.
+var ErrCleanupDiagnosticsInvalid = errors.New("cleanup diagnostics report inconsistent ownership")
+
+// ValidateCleanup checks the currently observable cleanup ledger without
+// mutating it. Historical RegistrationErrors are intentionally excluded:
+// they explain degraded registration history but do not necessarily represent
+// outstanding work after a successful fallback cleanup.
+//
+// The method is intended for tests, diagnostics, and Host adapter health
+// checks at lifecycle boundaries. Like CleanupDiagnostics, it must not be
+// treated as a synchronization barrier against concurrent Context operations.
+func (c *EvaluationContext) ValidateCleanup() error {
+	if c == nil {
+		return nil
+	}
+	diagnostics := c.CleanupDiagnostics()
+	var result error
+	if diagnostics.DependencyInvariantError != nil {
+		result = errors.Join(result, fmt.Errorf(
+			"%w: dependency registry: %v",
+			ErrCleanupDiagnosticsInvalid, diagnostics.DependencyInvariantError,
+		))
+	}
+	for _, mismatch := range diagnostics.QueueMismatches {
+		result = errors.Join(result, fmt.Errorf(
+			"%w: queue %q has %d entries but owner %q has %d pending tokens",
+			ErrCleanupDiagnosticsInvalid, mismatch.Queue, mismatch.QueueEntries,
+			mismatch.Owner, mismatch.DependencyTokens,
+		))
+	}
+	for _, mismatch := range diagnostics.QueueTokenMismatches {
+		result = errors.Join(result, fmt.Errorf(
+			"%w: queue %q entry %d token %d: %s",
+			ErrCleanupDiagnosticsInvalid, mismatch.Queue, mismatch.EntryIndex,
+			mismatch.TokenID, mismatch.Reason,
+		))
+	}
+	for _, environment := range diagnostics.Environments {
+		if !environment.HasToken {
+			continue
+		}
+		switch {
+		case !environment.RegistryMatch:
+			result = errors.Join(result, fmt.Errorf(
+				"%w: Environment %s %q retains token %d from a different cleanup registry",
+				ErrCleanupDiagnosticsInvalid, environment.Scope, environment.Name,
+				environment.TokenID,
+			))
+		case !environment.TokenPending:
+			result = errors.Join(result, fmt.Errorf(
+				"%w: Environment %s %q retains completed or unregistered token %d",
+				ErrCleanupDiagnosticsInvalid, environment.Scope, environment.Name,
+				environment.TokenID,
+			))
+		}
+	}
+	return result
+}
