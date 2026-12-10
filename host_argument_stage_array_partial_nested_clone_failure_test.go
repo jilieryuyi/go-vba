@@ -93,7 +93,7 @@ func TestStageArrayPartialNestedCloneRollbackCompletesBeforeHostClose(t *testing
 	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil {
 		t.Fatalf("close metadata default: %v", err)
 	}
-	if owner.releases != baselineReleases+5 {
-		t.Fatalf("final releases = %d, want %d (temporary, clone rollback, source, and metadata leases)", owner.releases, baselineReleases+5)
+	if owner.releases != baselineReleases+7 {
+		t.Fatalf("final releases = %d, want %d (temporary, clone rollback, source array/default, and metadata leases)", owner.releases, baselineReleases+5)
 	}
 }
