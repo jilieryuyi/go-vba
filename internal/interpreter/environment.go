@@ -1343,7 +1343,7 @@ func (e *Environment) Close() error {
 	select {
 	case <-ownerToken.AcquisitionsDone():
 	default:
-		return fmt.Errorf("%w: owner-aware Retain callbacks are still in progress", ErrEnvironmentCleanupPending)
+		return fmt.Errorf("%w: owner-aware clone transactions are still in progress", ErrEnvironmentCleanupPending)
 	}
 	var result error
 	seen := make(map[*variable]struct{}, len(e.values))
