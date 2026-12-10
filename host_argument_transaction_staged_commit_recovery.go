@@ -162,3 +162,56 @@ func RecoverStagedHostArgumentTransactionCommitWithLease(
 	}
 	return resolution, finalAudit, nil
 }
+
+
+// HostArgumentTransactionStagedPublicationLookupFunc reads the Host's durable
+// publication receipt for one stable operation identity. found is true only
+// when the Host can prove that the payload was committed; a transport-level
+// acknowledgement or an in-memory cache is not sufficient.
+type HostArgumentTransactionStagedPublicationLookupFunc func(
+	context.Context,
+	HostArgumentTransactionOperationRequest,
+) (resultToken string, found bool, err error)
+
+// RecoverStagedHostArgumentTransactionCommitWithLeaseAndLookup resolves an
+// ambiguous prior publication before attempting another publish. The lookup
+// runs only after the recovery coordinator has acquired and published the
+// current fencing epoch. If the Host already committed the OperationID, its
+// durable result token is used to finish the registry transition without
+// invoking publish. Otherwise publish runs under the current lease token and
+// epoch through RecoverStagedHostArgumentTransactionCommitWithLease.
+func RecoverStagedHostArgumentTransactionCommitWithLeaseAndLookup(
+	ctx context.Context,
+	registry HostArgumentTransactionOperationRegistry,
+	payloadStore HostArgumentTransactionStagingStore,
+	manifestStore HostArgumentTransactionMutationBatchManifestStore,
+	receiptStore HostArgumentTransactionMutationReceiptStore,
+	leases HostArgumentTransactionMutationBatchRecoveryLeaseStore,
+	request HostArgumentTransactionOperationRequest,
+	lookup HostArgumentTransactionStagedPublicationLookupFunc,
+	publish HostArgumentTransactionFencedStagedPayloadPublishFunc,
+) (HostArgumentTransactionResolution, HostArgumentTransactionMutationBatchAudit, error) {
+	if lookup == nil || publish == nil {
+		return HostArgumentTransactionResolution{}, HostArgumentTransactionMutationBatchAudit{},
+			fmt.Errorf("%w: durable publication lookup and fenced publisher are required", ErrInvalidHostArgumentTransaction)
+	}
+	return RecoverStagedHostArgumentTransactionCommitWithLease(
+		ctx, registry, payloadStore, manifestStore, receiptStore, leases, request,
+		func(publishCtx context.Context, publishRequest HostArgumentTransactionOperationRequest, payload HostArgumentTransactionPayload, token string, epoch uint64) (string, error) {
+			if err := publishCtx.Err(); err != nil { return "", err }
+			resultToken, found, err := lookup(publishCtx, publishRequest)
+			if err != nil { return "", fmt.Errorf("govba: lookup durable Host publication: %w", err) }
+			if found {
+				if resultToken == "" {
+					return "", fmt.Errorf("%w: Host reported a durable publication without a result token", ErrInvalidHostArgumentTransaction)
+				}
+				return resultToken, nil
+			}
+			if resultToken != "" {
+				return "", fmt.Errorf("%w: Host publication lookup returned a token without a committed result", ErrInvalidHostArgumentTransaction)
+			}
+			if err := publishCtx.Err(); err != nil { return "", err }
+			return publish(publishCtx, publishRequest, payload, token, epoch)
+		},
+	)
+}
