@@ -63,3 +63,10 @@ A further audit found that per-Environment deduplication alone did not prevent a
 Added `TestEnvironmentDoesNotRequeueCompletedCloneCleanupFromStaleError`. It captures the original propagated error, lets `Environment.Close` complete the pending handle, then feeds the stale error back into the same Environment. The test checks that neither queue nor deduplication set is resurrected and that a second Close does not invoke Release again.
 
 Code commits: `dcf42fa31abcaa9dceb9c4ab13c7accbc218af27`, `51bb7315f91e53eb64990a8b6b4a801013318449`; regression test: `88353fba5ec3c85fa950f6a9fff02267a2535a9f`. CI run was not returned for the test commit; no local Go test or race result is claimed.
+
+
+## Follow-up: completed cleanup must not cross into another owner
+
+Added `TestEnvironmentRejectsCompletedCloneCleanupTransferredAcrossOwners`. The test creates a failed partial-clone rollback owned by one Environment, lets that Environment successfully drain the handle, then propagates the original error to a second Environment. The receiving owner must reject the already-completed handle without populating either its pending queue or deduplication set, and its Close must not repeat the Release callback. This extends the stale-error regression from same-owner replay to cross-owner propagation.
+
+Test commit: `8218b67c0b99d6b049758cf94c18389676d42c6e`. No CI run or local Go test result is claimed.
