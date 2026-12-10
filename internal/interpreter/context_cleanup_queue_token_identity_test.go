@@ -156,3 +156,84 @@ func TestEvaluationContextDoesNotRequeueCompletedCloneCleanupFromStaleError(t *t
 		t.Fatalf("Release attempts after stale handoff = %d, want exactly 2", state.attempts)
 	}
 }
+
+
+type contextInFlightCloneCleanupLease struct {
+	calls int
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (lease *contextInFlightCloneCleanupLease) Close() error {
+	lease.calls++
+	if lease.calls == 1 {
+		return errors.New("initial clone rollback release failure")
+	}
+	if lease.calls == 2 {
+		close(lease.entered)
+		<-lease.release
+	}
+	return nil
+}
+
+type contextInFlightCloneCleanupOwner struct {
+	lease *contextInFlightCloneCleanupLease
+}
+
+func (owner *contextInFlightCloneCleanupOwner) RetainObjectReference() (runtime.ObjectReferenceLease, error) {
+	return owner.lease, errors.New("injected partial retain failure")
+}
+
+func TestEvaluationContextRetainsInFlightCloneCleanupHandoff(t *testing.T) {
+	lease := &contextInFlightCloneCleanupLease{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	_, cloneErr := runtime.CloneOwnedObjectReferences(runtime.ObjectValue(&contextInFlightCloneCleanupOwner{lease: lease}))
+	if cloneErr == nil {
+		t.Fatal("CloneOwnedObjectReferences error = nil, want partial retain failure")
+	}
+	var pending *runtime.PendingObjectReferenceCleanup
+	if !errors.As(cloneErr, &pending) || pending == nil {
+		t.Fatalf("clone error %T (%v) does not contain pending cleanup", cloneErr, cloneErr)
+	}
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- pending.Retry() }()
+	<-lease.entered
+	if count, retrying, complete := pending.Status(); count != 1 || !retrying || complete {
+		t.Fatalf("pending Status during external retry = (%d, %t, %t), want (1, true, false)", count, retrying, complete)
+	}
+
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	ctx.retainPendingCloneCleanup(pending)
+	if len(ctx.pendingCloneCleanup) != 1 || len(ctx.cloneCleanupRetained) != 1 {
+		t.Fatalf("in-flight handoff queue/set = %d/%d, want 1/1",
+			len(ctx.pendingCloneCleanup), len(ctx.cloneCleanupRetained))
+	}
+	if got := ctx.cleanupDependencies.PendingFor(cleanupOwnerCloneRollback); got != 1 {
+		t.Fatalf("clone rollback dependency tokens = %d, want 1", got)
+	}
+
+	close(lease.release)
+	if err := <-retryDone; err != nil {
+		t.Fatalf("external in-flight Retry: %v", err)
+	}
+	if count, retrying, complete := pending.Status(); count != 0 || retrying || !complete {
+		t.Fatalf("pending Status after external retry = (%d, %t, %t), want (0, false, true)", count, retrying, complete)
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("context Close should discharge transferred completed handle: %v", err)
+	}
+	if len(ctx.pendingCloneCleanup) != 0 || len(ctx.cloneCleanupRetained) != 0 {
+		t.Fatalf("context retained clone cleanup after Close: queue/set=%d/%d, want 0/0",
+			len(ctx.pendingCloneCleanup), len(ctx.cloneCleanupRetained))
+	}
+	if got := ctx.cleanupDependencies.Pending(); got != 0 {
+		t.Fatalf("pending cleanup dependency tokens after Close = %d, want 0", got)
+	}
+	if lease.calls != 2 {
+		t.Fatalf("clone rollback Release calls = %d, want exactly 2", lease.calls)
+	}
+}
