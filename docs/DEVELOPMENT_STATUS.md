@@ -1,3 +1,11 @@
+## 2026-12-10 — Reject new Host operations while Close is active
+
+- Extended `TestHostAdapterConcurrentCloseIsRejectedDuringCleanup` to attempt a public `Read` while the first Close is blocked inside a cleanup callback.
+- The Read must fail with `ErrInvalidHostArgumentTransaction`, confirming `closeRequested` fences normal adapter operations throughout cleanup and not only competing Close calls.
+- The existing assertions continue to verify one cleanup invocation and exactly one underlying Host Close after the callback is released.
+- Test commit: `16dc668`.
+- Validation: no local Go runtime execution is available; inspect GitHub Actions for actionable results and do not infer success from commit creation.
+
 ## 2026-12-10 — Concurrent Host adapter Close serialization
 
 - Added `TestHostAdapterConcurrentCloseIsRejectedDuringCleanup`.
