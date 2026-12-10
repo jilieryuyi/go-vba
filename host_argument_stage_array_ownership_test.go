@@ -171,10 +171,12 @@ func metadataToRuntimeForStageTest(metadata HostArrayArgumentMetadata) runtime.A
 
 type nestedUDTArrayStageTransaction struct {
 	*bridgeTestTransaction
-	owner *retryScalarStageNativeOwner
+	owner                 *retryScalarStageNativeOwner
 	retainsDuringCallback int
-	arrayObject any
-	defaultObject any
+	arrayObject           any
+	defaultObject         any
+	arrayNestedObject     any
+	defaultNestedObject   any
 }
 
 func nestedUDTObject(value runtime.Variant) (any, error) {
@@ -189,32 +191,84 @@ func nestedUDTObject(value runtime.Variant) (any, error) {
 	return ref.Object()
 }
 
+func nestedUDTArrayObject(value runtime.Variant) (any, error) {
+	inner, err := value.Field("Nested")
+	if err != nil {
+		return nil, err
+	}
+	refs, err := inner.Field("References")
+	if err != nil {
+		return nil, err
+	}
+	element, err := refs.ArrayAt([]int64{0})
+	if err != nil {
+		return nil, err
+	}
+	return element.Object()
+}
+
 func (tx *nestedUDTArrayStageTransaction) StageArray(_ context.Context, _ HostArgumentLocation, value Value, metadata HostArrayArgumentMetadata) error {
 	tx.retainsDuringCallback = tx.owner.retains
 	element, err := value.inner.ArrayAt([]int64{0})
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	tx.arrayObject, err = nestedUDTObject(element)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
+	tx.arrayNestedObject, err = nestedUDTArrayObject(element)
+	if err != nil {
+		return err
+	}
 	tx.defaultObject, err = nestedUDTObject(metadata.ElementDefault.inner)
+	if err != nil {
+		return err
+	}
+	tx.defaultNestedObject, err = nestedUDTArrayObject(metadata.ElementDefault.inner)
 	return err
 }
 
 func makeNestedOwnedUDT(owner *retryScalarStageNativeOwner) runtime.Variant {
+	bounds := []runtime.ArrayBound{{Lower: 0, Upper: 0}}
+	arrayDefault, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		panic(err)
+	}
+	innerTemplate := runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
+		"Reference":  runtime.Nothing(),
+		"References": arrayDefault,
+	})
 	innerValue := runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
-		"Reference": runtime.Nothing(),
+		"Reference":  runtime.Nothing(),
+		"References": arrayDefault,
 	})
 	if err := innerValue.SetField("Reference", runtime.ObjectValue(owner)); err != nil {
 		panic(err)
 	}
+	nestedArray, err := runtime.ArrayWithBounds(bounds, runtime.Nothing())
+	if err != nil {
+		panic(err)
+	}
+	if err := nestedArray.SetArrayAt([]int64{0}, runtime.ObjectValue(owner)); err != nil {
+		panic(err)
+	}
+	if err := innerValue.SetField("References", nestedArray); err != nil {
+		panic(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(nestedArray); err != nil {
+		panic(err)
+	}
 	outerValue := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
-		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
-			"Reference": runtime.Nothing(),
-		}),
+		"Nested": innerTemplate,
 	})
 	if err := outerValue.SetField("Nested", innerValue); err != nil {
 		panic(err)
 	}
 	if err := runtime.CloseOwnedObjectReferences(innerValue); err != nil {
+		panic(err)
+	}
+	if err := runtime.CloseOwnedObjectReferences(arrayDefault); err != nil {
 		panic(err)
 	}
 	return outerValue
@@ -225,6 +279,13 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 	arrayDefault := runtime.UserDefinedValueWithIdentity("OuterRecord", "module.OuterRecord", map[string]runtime.Variant{
 		"Nested": runtime.UserDefinedValueWithIdentity("InnerRecord", "module.InnerRecord", map[string]runtime.Variant{
 			"Reference": runtime.Nothing(),
+			"References": func() runtime.Variant {
+				value, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, runtime.Nothing())
+				if err != nil {
+					t.Fatal(err)
+				}
+				return value
+			}(),
 		}),
 	})
 	source, err := runtime.ArrayWithBounds([]runtime.ArrayBound{{Lower: 0, Upper: 0}}, arrayDefault)
@@ -254,14 +315,14 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 	}, source, metadataToRuntimeForStageTest(metadata)); err != nil {
 		t.Fatalf("StageArray nested UDT: %v", err)
 	}
-	if tx.retainsDuringCallback != 4 {
-		t.Fatalf("native retains during callback = %d, want source array/default plus callback array/default leases (4)", tx.retainsDuringCallback)
+	if tx.retainsDuringCallback != 8 {
+		t.Fatalf("native retains during callback = %d, want source plus callback leases for two object edges in both array/default graphs (8)", tx.retainsDuringCallback)
 	}
-	if tx.arrayObject != owner || tx.defaultObject != owner {
-		t.Fatal("nested UDT clone did not preserve the original native object identity")
+	if tx.arrayObject != owner || tx.defaultObject != owner || tx.arrayNestedObject != owner || tx.defaultNestedObject != owner {
+		t.Fatal("nested UDT/object-array clone did not preserve native object identity at every depth")
 	}
-	if owner.releases != 2 {
-		t.Fatalf("native releases after StageArray = %d, want two callback-scoped nested leases", owner.releases)
+	if owner.releases != 4 {
+		t.Fatalf("native releases after StageArray = %d, want four callback-scoped nested leases", owner.releases)
 	}
 	if err := runtime.CloseOwnedObjectReferences(source); err != nil {
 		t.Fatalf("close source array: %v", err)
@@ -269,7 +330,7 @@ func TestPublicHostTransactionAdapterStageArrayRetainsNestedUDTObjectGraph(t *te
 	if err := runtime.CloseOwnedObjectReferences(metadataDefault); err != nil {
 		t.Fatalf("close metadata UDT default: %v", err)
 	}
-	if owner.releases != 4 {
-		t.Fatalf("final native releases = %d, want 4", owner.releases)
+	if owner.releases != 8 {
+		t.Fatalf("final native releases = %d, want 8", owner.releases)
 	}
 }
