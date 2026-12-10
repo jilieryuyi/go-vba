@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -111,5 +112,39 @@ func TestRecoveryLeaseGateSerializesCompetingProcess(t *testing.T) {
 	cmd.Env = append(os.Environ(), "GOVBA_RECOVERY_GATE_PROCESS_ROOT="+root)
 	output, runErr := cmd.CombinedOutput()
 	if runErr != nil { _ = gate.Close(); t.Fatalf("competing process did not observe held gate (output %q): %v", output, runErr) }
+	if err := gate.Close(); err != nil { t.Fatal(err) }
+}
+
+
+// TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess verifies
+// that the production root-relative gate path shares the same cross-process lock
+// identity. The child opens the same store independently and must contend on
+// the gate entry rather than creating or locking a pathname in a replaced root.
+func TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess(t *testing.T) {
+	if root := os.Getenv("GOVBA_RECOVERY_GATE_ROOT_PROCESS_ROOT"); root != "" {
+		store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+		if err != nil { os.Exit(2) }
+		request := newCoordinatorTestRequest(t, "lease-gate-root-relative-cross-process")
+		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+		defer cancel()
+		gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
+		if gate != nil { _ = gate.Close() }
+		if errors.Is(err, context.DeadlineExceeded) { os.Exit(0) }
+		os.Exit(1)
+	}
+
+	root := t.TempDir()
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(root)
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-gate-root-relative-cross-process")
+	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(context.Background(), store.root, store.rootIdentity, filepath.Base(store.gatePath(request)))
+	if err != nil { t.Fatal(err) }
+	cmd := exec.Command(os.Args[0], "-test.run=^TestRecoveryLeaseGateRootRelativeAcquisitionSerializesCompetingProcess$")
+	cmd.Env = append(os.Environ(), "GOVBA_RECOVERY_GATE_ROOT_PROCESS_ROOT="+root)
+	output, runErr := cmd.CombinedOutput()
+	if runErr != nil {
+		_ = gate.Close()
+		t.Fatalf("competing process did not observe root-relative gate (output %q): %v", output, runErr)
+	}
 	if err := gate.Close(); err != nil { t.Fatal(err) }
 }
