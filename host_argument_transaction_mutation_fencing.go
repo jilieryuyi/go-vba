@@ -22,22 +22,6 @@ func (f HostArgumentTransactionMutationFence) Validate() error {
 	return nil
 }
 
-// HostArgumentTransactionLeaseFencedMutationAdapter is the strong Host boundary
-// for recovery writes. ApplyMutationWithLease MUST atomically:
-//   1. validate token and epoch against the Host's current accepted owner;
-//   2. reject an epoch lower than the Host's durable high-water mark;
-//   3. compare current state with ExpectedBefore / ExpectedAfter;
-//   4. apply only when ExpectedBefore matches; and
-//   5. durably record the accepted epoch with the mutation outcome.
-//
-// A lease-store check followed by an ordinary ApplyMutation is NOT an
-// implementation of this interface's contract. The Host (or a transaction
-// coordinator owning the mutated resource) must enforce the fence itself.
-type HostArgumentTransactionLeaseFencedMutationAdapter interface {
-	ObserveMutation(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation) (HostArgumentTransactionStateCondition, error)
-	ApplyMutationWithLease(context.Context, HostArgumentTransactionOperationRequest, HostArgumentTransactionMutation, HostArgumentTransactionMutationFence) error
-}
-
 type hostArgumentTransactionFencedMutationAdapter struct {
 	adapter HostArgumentTransactionLeaseFencedMutationAdapter
 	fence HostArgumentTransactionMutationFence
