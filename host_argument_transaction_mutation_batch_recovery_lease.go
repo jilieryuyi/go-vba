@@ -513,7 +513,7 @@ func incrementHostArgumentTransactionMutationBatchRecoveryEpoch(root string, req
 	next := current + 1
 	encoded := make([]byte, 8)
 	binary.BigEndian.PutUint64(encoded, next)
-	epochKey := sha256.Sum256([]byte(request.DomainIdentity + "\\x00" + string(request.OperationID)))
+	epochKey := sha256.Sum256([]byte(request.DomainIdentity + "\x00" + string(request.OperationID)))
 	tmp, err := os.CreateTemp(root, ".recovery-epoch-"+hex.EncodeToString(epochKey[:])+"-*.tmp")
 	if err != nil { return 0, fmt.Errorf("govba: create recovery fencing epoch temp file: %w", err) }
 	tmpPath := tmp.Name()
