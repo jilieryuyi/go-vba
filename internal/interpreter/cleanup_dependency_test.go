@@ -2091,55 +2091,46 @@ func TestCleanupDependencyConcurrentMultiDependentAdmissionRacesPrerequisiteComp
 	for iteration := 0; iteration < 100; iteration++ {
 		registry := NewCleanupDependencyRegistry()
 		prerequisite, err := registry.Register("shared-parent")
-		if err != nil {
-			t.Fatalf("iteration %d: register prerequisite: %v", iteration, err)
-		}
+		if err != nil { t.Fatalf("iteration %d: register prerequisite: %v", iteration, err) }
 
 		const dependents = 48
 		tokens := make([]*CleanupDependencyToken, dependents)
 		for i := range tokens {
 			tokens[i], err = registry.Register(fmt.Sprintf("child:%02d", i))
-			if err != nil {
-				t.Fatalf("iteration %d: register dependent %d: %v", iteration, i, err)
-			}
+			if err != nil { t.Fatalf("iteration %d: register dependent %d: %v", iteration, i, err) }
 		}
 
+		type admissionResult struct {
+			token *CleanupDependencyToken
+			err error
+		}
 		start := make(chan struct{})
-		results := make(chan error, dependents)
+		results := make(chan admissionResult, dependents)
 		var wg sync.WaitGroup
 		wg.Add(dependents)
 		for i, token := range tokens {
 			go func(i int, token *CleanupDependencyToken) {
 				defer wg.Done()
 				<-start
-				results <- registry.AddCleanupDependency(token, prerequisite)
+				results <- admissionResult{token: token, err: registry.AddCleanupDependency(token, prerequisite)}
 			}(i, token)
 		}
-
 		completion := make(chan bool, 1)
-		go func() {
-			<-start
-			completion <- prerequisite.Complete()
-		}()
+		go func() { <-start; completion <- prerequisite.Complete() }()
 		close(start)
 		wg.Wait()
 		close(results)
 
 		accepted := make([]*CleanupDependencyToken, 0, dependents)
 		rejected := 0
-		for addErr := range results {
+		for result := range results {
 			switch {
-			case addErr == nil:
-				// Determine admitted edges from the tokens' readiness below.
-			case errors.Is(addErr, ErrCleanupDependencyUnknown):
+			case result.err == nil:
+				accepted = append(accepted, result.token)
+			case errors.Is(result.err, ErrCleanupDependencyUnknown):
 				rejected++
 			default:
-				t.Fatalf("iteration %d: AddCleanupDependency error = %v, want nil or unknown", iteration, addErr)
-			}
-		}
-		for _, token := range tokens {
-			if !token.CanComplete() {
-				accepted = append(accepted, token)
+				t.Fatalf("iteration %d: AddCleanupDependency error = %v, want nil or unknown", iteration, result.err)
 			}
 		}
 		completed := <-completion
@@ -2147,26 +2138,18 @@ func TestCleanupDependencyConcurrentMultiDependentAdmissionRacesPrerequisiteComp
 			t.Fatalf("iteration %d: admitted dependents=%d rejected=%d, want %d total", iteration, len(accepted), rejected, dependents)
 		}
 		if len(accepted) > 0 {
-			if completed {
-				t.Fatalf("iteration %d: prerequisite completed with %d admitted dependents", iteration, len(accepted))
-			}
+			if completed { t.Fatalf("iteration %d: prerequisite completed with %d admitted dependents", iteration, len(accepted)) }
 		} else if !completed {
 			t.Fatalf("iteration %d: prerequisite remained pending without admitted dependents", iteration)
 		}
 
 		for _, token := range accepted {
-			if !token.Complete() {
-				t.Fatalf("iteration %d: admitted child token %d failed completion", iteration, token.ID())
-			}
+			if !token.Complete() { t.Fatalf("iteration %d: admitted child token %d failed completion", iteration, token.ID()) }
 		}
 		if len(accepted) > 0 && !prerequisite.Complete() {
 			t.Fatalf("iteration %d: prerequisite failed after all %d children completed", iteration, len(accepted))
 		}
-		if err := registry.Validate(); err != nil {
-			t.Fatalf("iteration %d: dependency registry invariant: %v", iteration, err)
-		}
-		if pending := registry.Pending(); pending != 0 {
-			t.Fatalf("iteration %d: pending tokens after drain = %d, want 0", iteration, pending)
-		}
+		if err := registry.Validate(); err != nil { t.Fatalf("iteration %d: dependency registry invariant: %v", iteration, err) }
+		if pending := registry.Pending(); pending != 0 { t.Fatalf("iteration %d: pending tokens after drain = %d, want 0", iteration, pending) }
 	}
 }
