@@ -14,7 +14,9 @@ type ownerPendingRollbackLease struct {
 	calls   int
 }
 
-type ownerPendingRollbackSource struct { lease *ownerPendingRollbackLease }
+type ownerPendingRollbackSource struct {
+	lease *ownerPendingRollbackLease
+}
 
 func (source *ownerPendingRollbackSource) RetainObjectReferenceFor(*ObjectReferenceOwnerToken) (ObjectReferenceLease, error) {
 	return source.lease, nil
