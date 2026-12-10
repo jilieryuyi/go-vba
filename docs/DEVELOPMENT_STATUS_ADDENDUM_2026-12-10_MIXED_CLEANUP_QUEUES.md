@@ -141,3 +141,9 @@ Regression coverage:
 - `TestStageArrayMetadataDefaultCloneFailureRetainsBothCleanupQueues` and `TestReadArrayMetadataDefaultCloneFailureBlocksEarlierSnapshotCleanup` now assert the exact Host Clone Rollback -> dependent Stage Snapshot graph edge.
 
 Implementation commits: `49b4f0c`, `2d6241d`, `841766a`, `fe28fb7`.
+
+CI diagnostics for the atomic dependency snapshot changes:
+- Regression code commit `fe28fb7` triggered workflow run `48504925232`.
+- Go 1.23 and Windows native Automation jobs both report failure, but both expose `steps: null` and `logs_url: null`.
+- The failed jobs were re-run once; no usable step output or successful test result was available when this note was written.
+- No local Go test execution was available in this session. The atomic snapshot API and new graph assertions therefore remain unverified by an executable test result.
