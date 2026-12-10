@@ -5274,3 +5274,11 @@ Review the remaining teardown phases for dependency gates. In particular, failed
 - Code commit: `51e62bf`. This is source-level regression coverage only; no local Go test result is available.
 - Latest Actions run observed before this entry: `48447166167` (Go 1.23) and Windows native Automation job both completed Failed with empty step arrays. This is not enough evidence to attribute the failure to compilation or test assertions; obtain actionable runner diagnostics before claiming CI validation.
 - Next: extend the same ownership invariant through Host array property transactions, including value-plus-declaration-metadata atomicity and compensation failure; then run targeted package tests, race tests, and vet when execution diagnostics are available.
+
+## 2026-12-10 — Nested UDT/Array partial-retention rollback
+
+- Strengthened `TestCloneOwnedObjectReferencesForRollsBackPartialArrayRetention` to use a mixed object graph: outer Array → UDT field `A` → live Class, followed by UDT field `Nested` → nested Array default → already-disposed Class.
+- UDT fields are traversed in stable ascending-name order, so the test deterministically acquires the first Class lease before the nested Array default rejects retention. It now covers the Array/UDT boundary rather than only nested Arrays.
+- The regression verifies rollback drains the receiving owner to zero and restores the first Class to its caller-only reference count.
+- Code commit: `56f4058`. Source-level test added; no passing test result is claimed because GitHub Actions jobs continue to terminate before exposing any steps or logs.
+- Next: inspect and harden Host array metadata/value transaction boundaries, especially failure after Host publication and retryable compensation, then validate with a functioning Go 1.23 runner.
