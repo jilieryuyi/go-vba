@@ -6916,3 +6916,12 @@ Date: 2026-12-11
 - Test commit: `c86f95eea5bdde45ab80125d9b58f326b58a84ef`.
 - CI for the prior Property Get integration test commit `d4a6966609b7cce71f92604c2af0d0a5c462fb2b` reports failure in both Windows Native Automation and Go 1.23 jobs; job details are unavailable (`steps=null`). The new indexed-property test has not been executed here.
 - No production code changed. Next: recover usable CI diagnostics or run locally, then test lease/retention cleanup and error-unwind behavior.
+
+
+## With Property Get temporary lease lifetime — 2026-12-11
+
+- Added `TestWithPropertyGetReceiverReleasesTemporaryObjectLeaseAfterBody` and a small owner-aware Host probe.
+- The test drives `With holder.Value` where `Value` is a class Property Get returning a Host object. It checks mutation, expects exactly two live leases after `End With` (source variable + holder field), then checks all leases balance after context close.
+- Test commit: `7e3d8c4d2459b99415a7376e13160e83f9fbd88b`.
+- The test has not been executed. It is intentionally a regression probe: if the temporary Property Get lease is not released at With-scope exit, the live-reference assertion should expose it. No production behavior change is claimed.
+- Next: execute this test; if it fails, trace temporary-result ownership and register the With receiver in the existing tracked cleanup/dependency pipeline, preserving retry behavior for failed Release.
