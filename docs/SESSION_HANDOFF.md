@@ -1,3 +1,17 @@
+# Combined transaction durability diagnostics
+
+Date: 2026-12-11
+
+- Added `HostArgumentTransactionDurabilityCapabilities` and `InspectHostArgumentTransactionDurability(receiptStore, leaseStore)`.
+- The read-only snapshot reports receipt-journal and recovery-lease configuration independently and embeds each store's structured durability capabilities.
+- It performs no filesystem I/O; nil/unopened stores are marked unconfigured.
+- Commits: implementation `89d0ebf041701d85c3792a4daf2cd2e8a31f4b76`; tests `9ee1a32b650b3ca271d478571542016f3640e0f8`.
+- Devlog: `docs/DEVLOG_2026-12-11_COMBINED_DURABILITY_DIAGNOSTICS.md`.
+- Status: `docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_COMBINED_DURABILITY_DIAGNOSTICS.md`.
+- Dedicated handoff: `docs/SESSION_HANDOFF_2026-12-11_COMBINED_DURABILITY_DIAGNOSTICS.md`.
+- Validation remains pending; no compile/test/race/vet/platform pass is claimed.
+- Next: integrate this snapshot into an existing Host Adapter diagnostics path without adding I/O or changing transaction semantics.
+
 # Recovery lease durability capabilities
 
 Date: 2026-12-11
