@@ -8188,3 +8188,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [ ] Confirm exact VBA error numbers/descriptions for Null, Nothing, and non-object receivers against an authoritative VBA host before refining diagnostics.
 - [ ] Add receiver evaluation-count and nested member/indexed receiver side-effect tests.
 - [ ] Run focused interpreter tests, full suite, race, vet, and actionable Linux/Windows CI.
+
+
+## 2026-12-11 — With receiver evaluation guarantees
+
+- [x] Assert a member-expression receiver is evaluated exactly once.
+- [x] Assert a failing receiver member lookup propagates its error and never enters/leaks With scope.
+- [ ] Add side-effect coverage for indexed/default-property receivers and nested receiver chains.
+- [ ] Verify exact VBA runtime error mapping for Null/Nothing/scalar receivers using a reference host.
+- [ ] Run focused/full/race/vet and obtain actionable CI logs.
