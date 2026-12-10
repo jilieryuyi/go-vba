@@ -257,3 +257,77 @@ func TestOwnerTokenConcurrentRetryPreservesPendingCleanupBatchOrder(t *testing.T
 		t.Fatalf("pending registry after batch = (%d,%d), want (0,0)", handles, refs)
 	}
 }
+
+
+type ownerRegistryCallbackLease struct {
+	mu sync.Mutex
+	calls int
+	onRetry func() error
+}
+
+func (lease *ownerRegistryCallbackLease) Close() error {
+	lease.mu.Lock()
+	lease.calls++
+	call := lease.calls
+	lease.mu.Unlock()
+	if call == 1 {
+		return errors.New("initial rollback release failure")
+	}
+	if call == 2 && lease.onRetry != nil {
+		return lease.onRetry()
+	}
+	return nil
+}
+
+func TestOwnerTokenRetryRetainsCleanupRegisteredReentrantlyDuringBatch(t *testing.T) {
+	var secondPending *PendingObjectReferenceCleanup
+	secondLease := &ownerRegistryCallbackLease{}
+	_, secondErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryRetrySource{
+		lease: &ownerRegistryRetryLease{entered: make(chan struct{}), resume: make(chan struct{})},
+	}))
+	// Build the second pending handle with an independent callback lease so
+	// its first failed rollback is retained before the owner starts closing.
+	secondSource := &ownerRegistryCallbackSource{lease: secondLease}
+	_, secondErr = CloneOwnedObjectReferences(ObjectValue(secondSource))
+	if !errors.As(secondErr, &secondPending) || secondPending == nil {
+		t.Fatalf("second clone error = %v, want pending cleanup", secondErr)
+	}
+
+	owner := NewObjectReferenceOwnerToken()
+	firstLease := &ownerRegistryCallbackLease{}
+	firstLease.onRetry = func() error {
+		owner.registerPendingCleanup(secondPending)
+		return nil
+	}
+	_, firstErr := CloneOwnedObjectReferences(ObjectValue(&ownerRegistryCallbackSource{lease: firstLease}))
+	var firstPending *PendingObjectReferenceCleanup
+	if !errors.As(firstErr, &firstPending) || firstPending == nil {
+		t.Fatalf("first clone error = %v, want pending cleanup", firstErr)
+	}
+	owner.registerPendingCleanup(firstPending)
+	owner.CloseAdmission()
+
+	if err := owner.RetryPendingCleanups(); err != nil {
+		t.Fatalf("first retry batch: %v", err)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 1 || refs != 1 {
+		t.Fatalf("registry after reentrant registration = (%d,%d), want (1,1)", handles, refs)
+	}
+	if _, _, complete := secondPending.Status(); complete {
+		t.Fatal("reentrantly registered cleanup was incorrectly consumed by the detached batch")
+	}
+	if err := owner.RetryPendingCleanups(); err != nil {
+		t.Fatalf("second retry batch: %v", err)
+	}
+	if handles, refs := owner.PendingCleanupStatus(); handles != 0 || refs != 0 {
+		t.Fatalf("registry after second batch = (%d,%d), want (0,0)", handles, refs)
+	}
+}
+
+type ownerRegistryCallbackSource struct {
+	lease *ownerRegistryCallbackLease
+}
+
+func (source *ownerRegistryCallbackSource) RetainObjectReference() (ObjectReferenceLease, error) {
+	return source.lease, errors.New("injected retain failure")
+}
