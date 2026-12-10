@@ -573,3 +573,44 @@ func TestHostProcedureStageRetainsFailedObjectReleaseForContextRetry(t *testing.
 		t.Fatalf("owner after retry = (closed=%v, outstanding=%d), want (true, 0)", closed, outstanding)
 	}
 }
+
+func TestHostProcedureStageReleasesCandidateWhenAliasPublicationFails(t *testing.T) {
+	originalObject := &hostStageReferenceOwner{}
+	candidateObject := &hostStageReferenceOwner{}
+	original := runtime.ObjectValue(originalObject)
+	writer := &variable{name: "writer"}
+	first := &variable{name: "first", value: runtime.Long(1)}
+	second := &variable{name: "second", value: runtime.Long(1)}
+	stage := &hostProcedureStage{cells: []*variable{writer, first, second}}
+	if err := stage.initializeOwned(&EvaluationContext{}, original); err != nil {
+		t.Fatalf("initialize stage ownership: %v", err)
+	}
+
+	second.accessMu.Lock()
+	err := stage.assignAndPublish(writer, runtime.ObjectValue(candidateObject))
+	second.accessMu.Unlock()
+	if !errors.Is(err, ErrVariableBusy) {
+		t.Fatalf("assign with busy sibling = %v, want ErrVariableBusy", err)
+	}
+	if _, outstanding := stage.owner.Status(); outstanding != 2 {
+		t.Fatalf("owner outstanding after rejected candidate = %d, want 2", outstanding)
+	}
+	candidateObject.mu.Lock()
+	candidateActive, candidateReleases := candidateObject.active, candidateObject.releases
+	candidateObject.mu.Unlock()
+	if candidateActive != 0 || candidateReleases != 1 {
+		t.Fatalf("rejected candidate leases = (active=%d, releases=%d), want (0, 1)", candidateActive, candidateReleases)
+	}
+	if got, _ := first.value.Int64(); got != 1 {
+		t.Fatalf("first alias after failed publication = %d, want 1", got)
+	}
+	if err := stage.closeOwned(&EvaluationContext{}); err != nil {
+		t.Fatalf("close stage-owned references: %v", err)
+	}
+	originalObject.mu.Lock()
+	originalActive, originalReleases := originalObject.active, originalObject.releases
+	originalObject.mu.Unlock()
+	if originalActive != 0 || originalReleases != 2 {
+		t.Fatalf("original stage leases = (active=%d, releases=%d), want (0, 2)", originalActive, originalReleases)
+	}
+}
