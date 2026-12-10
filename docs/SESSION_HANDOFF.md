@@ -1,3 +1,8 @@
+## 2026-12-10 — concurrent Class reference stress coverage
+
+- Added `TestClassInstanceConcurrentForeignRetainAndRelease`: 64 goroutines independently retain the same Class instance under distinct owner tokens, then release all leases concurrently. It asserts exact owner/reference counts before and after release and closes the Context only after every pin is gone.
+- Code/test commit: `dcd7738`; import-order cleanup: `fa3a011`.
+- The new commit has not yet surfaced an Actions run. Prior runs remain runner failures with no step records; all new concurrency tests still require execution under Go 1.23 and `go test -race`.
 ## 2026-12-10 — Retain-vs-Close admission race
 
 - Added `TestRetainObjectReferenceForRacingContextCloseIsAdmittedAtomically`. It holds the Class reference mutex after `RetainObjectReferenceFor` has entered the Context operation gate, races `EvaluationContext.Close`, and asserts Close refuses teardown while the retain is in flight. It then verifies the retain completes and is foreign-pinned, releases the lease, closes the Context, and confirms later Retain is rejected.
