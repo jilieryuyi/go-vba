@@ -303,3 +303,21 @@ func TestFileMutationBatchRecoveryLeaseGateCrashFailsClosedAcrossProcesses(t *te
 	if err := lease.Release(); err != nil { t.Fatal(err) }
 }
 
+func TestFileMutationBatchRecoveryLeaseReleaseCanRetryAfterGateContention(t *testing.T) {
+	store, err := OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore(t.TempDir())
+	if err != nil { t.Fatal(err) }
+	request := newCoordinatorTestRequest(t, "lease-release-retry")
+	lease, err := store.Acquire(context.Background(), request)
+	if err != nil { t.Fatal(err) }
+	releaseGate, err := acquireFileHostArgumentTransactionRecoveryGate(store.leasePath(request))
+	if err != nil { t.Fatal(err) }
+	if err := lease.Release(); !errors.Is(err, ErrHostArgumentTransactionMutationBatchRecoveryOwned) {
+		t.Fatalf("Release during gate contention=%v; want recovery-owned", err)
+	}
+	if err := releaseGate(); err != nil { t.Fatal(err) }
+	if err := lease.Release(); err != nil { t.Fatalf("Release retry: %v", err) }
+	if _, err := store.Acquire(context.Background(), request); err != nil {
+		t.Fatalf("Acquire after retried release: %v", err)
+	}
+}
+
