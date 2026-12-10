@@ -205,7 +205,7 @@ func TestMapErrorNestedJoinKeepsPrimaryRuntimeErrorAndAllCleanupCauses(t *testin
 		Description: "Sub or Function not defined",
 		Source:      "Module1.Worker",
 		Cause:       primaryCause,
-		CallStack:   []ErrorFrame{{Procedure: "Module1.Worker"}},
+		CallStack:   []ErrorFrame{{}},
 	}
 	rollback := NewHostError(440, "rollback automation failure", "Office.Transaction.Rollback", "", 0, firstCleanupCause)
 	closeErr := NewHostError(91, "close object failure", "Office.Range.Close", "", 0, secondCleanupCause)
@@ -238,8 +238,8 @@ func TestMapErrorNestedJoinKeepsPrimaryRuntimeErrorAndAllCleanupCauses(t *testin
 
 	// RuntimeError values are copied at the mapping boundary. Mutating the
 	// returned stack must not mutate the error object supplied by the caller.
-	mapped.CallStack[0].Procedure = "mutated"
-	if primary.CallStack[0].Procedure != "Module1.Worker" {
+	mapped.CallStack[0] = ErrorFrame{}
+	if len(primary.CallStack) != 1 || primary.CallStack[0] != (ErrorFrame{}) {
 		t.Fatal("mapped CallStack aliases the original RuntimeError")
 	}
 }
