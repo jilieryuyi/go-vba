@@ -547,7 +547,12 @@ func (p *stagedPublicationAtomicPublisherTestDouble) PublishOrLoadStagedPayload(
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.calls++
-	if existing, ok := p.receipts[key]; ok { return existing, false, nil }
+	if existing, ok := p.receipts[key]; ok {
+		if err := ValidateHostArgumentTransactionStagedPublicationReceipt(request, payload, existing); err != nil {
+			return HostArgumentTransactionStagedPublicationReceipt{}, false, fmt.Errorf("Host idempotency key conflict: %w", err)
+		}
+		return existing, false, nil
+	}
 	receipt, err := NewHostArgumentTransactionStagedPublicationReceipt(request, payload, "atomic-result")
 	if err != nil { return HostArgumentTransactionStagedPublicationReceipt{}, false, err }
 	// This critical section models one Host transaction covering the business
@@ -611,4 +616,31 @@ func TestRecoverStagedCommitWithAtomicPublisherUsesReceiptWithoutSeparateLookup(
 	publisher.mu.Lock()
 	defer publisher.mu.Unlock()
 	if publisher.created != 1 || publisher.calls != 1 { t.Fatalf("created=%d calls=%d", publisher.created, publisher.calls) }
+}
+
+
+func TestAtomicHostPublisherRejectsOperationIdentityPayloadConflict(t *testing.T) {
+	ctx := context.Background()
+	request := newCoordinatorTestRequest(t, "atomic-host-publisher-conflict")
+	payload := validCoordinatorPayload(request)
+	publisher := &stagedPublicationAtomicPublisherTestDouble{receipts: make(map[string]HostArgumentTransactionStagedPublicationReceipt)}
+	first, created, err := publisher.PublishOrLoadStagedPayload(ctx, request, payload, "owner-1", 1)
+	if err != nil || !created { t.Fatalf("first publish created=%v err=%v", created, err) }
+	if err := ValidateHostArgumentTransactionStagedPublicationReceipt(request, payload, first); err != nil { t.Fatal(err) }
+
+	conflicting := payload
+	conflicting.Mutations = append([]HostArgumentTransactionMutation(nil), payload.Mutations...)
+	conflicting.Mutations[0].Value = &HostArgumentTransactionValue{
+		Kind: HostArgumentTransactionValueString,
+		Data: []byte("\"different-value\""),
+	}
+	if err := conflicting.Validate(request); err != nil { t.Fatalf("conflicting payload invalid: %v", err) }
+	if _, created, err := publisher.PublishOrLoadStagedPayload(ctx, request, conflicting, "owner-2", 2); !errors.Is(err, ErrHostArgumentTransactionFingerprintMismatch) || created {
+		t.Fatalf("conflicting retry created=%v err=%v; want fingerprint conflict and no creation", created, err)
+	}
+	publisher.mu.Lock()
+	defer publisher.mu.Unlock()
+	if publisher.created != 1 || len(publisher.receipts) != 1 {
+		t.Fatalf("created=%d receipts=%d; conflicting retry must not overwrite receipt", publisher.created, len(publisher.receipts))
+	}
 }
