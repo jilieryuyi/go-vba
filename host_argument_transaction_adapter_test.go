@@ -1613,3 +1613,43 @@ func TestPublicHostTransactionAdapterReadArrayRetainsNativeMetadataDefault(t *te
 		t.Fatalf("final native releases = %d, want 1 (metadata default only)", owner.releases)
 	}
 }
+
+
+func TestPublicHostTransactionAdapterReadRetainsNativeObjectReference(t *testing.T) {
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	owner := &bridgeNativeReferenceOwner{}
+	hostValue := runtime.ObjectValue(owner)
+	if owner.retains != 1 {
+		t.Fatalf("Host source Retain calls = %d, want 1", owner.retains)
+	}
+	underlying := &bridgeTestTransaction{readValue: Value{inner: hostValue}}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: underlying}
+
+	readValue, err := adapter.Read(context.Background(), location)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	if owner.retains != 2 {
+		t.Fatalf("Retain calls after Read = %d, want independent interpreter lease (2 total)", owner.retains)
+	}
+	gotObject, err := readValue.Object()
+	if err != nil {
+		t.Fatalf("Read object: %v", err)
+	}
+	if gotObject != owner {
+		t.Fatal("Read did not preserve native object identity")
+	}
+
+	if err := runtime.CloseOwnedObjectReferences(readValue); err != nil {
+		t.Fatalf("close interpreter Read value: %v", err)
+	}
+	if owner.releases != 1 {
+		t.Fatalf("native releases after closing interpreter value = %d, want 1", owner.releases)
+	}
+	if err := runtime.CloseOwnedObjectReferences(hostValue); err != nil {
+		t.Fatalf("close Host-owned source value: %v", err)
+	}
+	if owner.releases != 2 {
+		t.Fatalf("native releases after closing both values = %d, want 2", owner.releases)
+	}
+}
