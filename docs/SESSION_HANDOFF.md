@@ -7105,3 +7105,13 @@ Date: 2026-12-11
 - Commit: `7c366fc2df8c5c3121f35deb453b3b997ca966fc`.
 - Validation: no workflow run was returned for this commit, and no local Go execution is available in this workflow. The regression is committed but **not verified as passing**.
 - Next: obtain actionable Linux/Windows CI execution; then add deterministic root-replacement tests around the root-relative acquisition path and audit remaining recovery store operations for any pathname-based access that bypasses the captured root identity.
+
+
+## 2026-12-11 — Cleanup dependency graph cycle validation
+
+- Strengthened `CleanupDependencyRegistry.validateLocked` with iterative Kahn topological validation. The normal `AddCleanupDependency` path already rejects cycles; the validator now also catches a corrupted graph whose forward and reverse indexes are mutually consistent but cyclic.
+- The check is non-recursive and O(V+E), preserving support for deep cleanup graphs without consuming one Go stack frame per node.
+- Added `TestCleanupDependencyValidateRejectsConsistentCycle`. It injects a three-token cycle directly into both indexes, verifies both `Validate` and `SnapshotWithDependencies` report `ErrCleanupDependencyInvariant`, then repairs the test fixture and discharges all tokens.
+- Commits: `d1533ddcf65f7298b3c5b42594578e4264170a56` (validator) and `2cb9972bbc502ec1762d2aebaafe680b97df06ff` (regression).
+- CI run `48670074687` was created for the test commit but both Linux and Windows jobs failed with empty step lists and no logs. This does not establish a source-level test failure or a pass. No local full-tree Go test was run.
+- Next: restore actionable CI execution; add targeted invariant cases for empty/orphan dependency index buckets and exercise graph validation against larger sparse graphs; then continue the cleanup ledger's ownership-transfer/reentrant callback audit.
