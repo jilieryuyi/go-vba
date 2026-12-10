@@ -55,41 +55,78 @@ func listHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo
 // publishHostArgumentTransactionStoreFile stages and publishes a file entirely
 // relative to a verified directory descriptor. linkat provides atomic
 // no-replace publication; unlinkat never re-resolves the root pathname.
-func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) error {
-	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil { return err }
+func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, targetName string, data []byte) (retErr error) {
+	if err := validateHostArgumentTransactionStoreEntryName(targetName); err != nil {
+		return err
+	}
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
-	if err != nil { return err }
-	defer dir.Close()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close transaction store directory: %w", closeErr))
+		}
+	}()
 
 	var tempName string
 	var temp *os.File
+	defer func() {
+		if temp != nil {
+			if closeErr := temp.Close(); closeErr != nil {
+				retErr = errors.Join(retErr, fmt.Errorf("govba: close transaction staging file: %w", closeErr))
+			}
+		}
+		if tempName != "" {
+			if unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(dir, tempName); unlinkErr != nil {
+				retErr = errors.Join(retErr, fmt.Errorf("govba: cleanup transaction staging entry: %w", unlinkErr))
+			}
+		}
+	}()
+
 	for attempt := 0; attempt < 16; attempt++ {
 		var token [16]byte
-		if _, err := rand.Read(token[:]); err != nil { return fmt.Errorf("govba: generate transaction temp name: %w", err) }
+		if _, err := rand.Read(token[:]); err != nil {
+			return fmt.Errorf("govba: generate transaction temp name: %w", err)
+		}
 		tempName = ".govba-txn-" + hex.EncodeToString(token[:]) + ".tmp"
 		fd, openErr := syscall.Openat(int(dir.Fd()), tempName, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0600)
-		if errors.Is(openErr, syscall.EEXIST) { continue }
-		if openErr != nil { return fmt.Errorf("govba: create transaction temp relative to store directory: %w", openErr) }
+		if errors.Is(openErr, syscall.EEXIST) {
+			tempName = ""
+			continue
+		}
+		if openErr != nil {
+			return fmt.Errorf("govba: create transaction temp relative to store directory: %w", openErr)
+		}
 		temp = os.NewFile(uintptr(fd), tempName)
 		break
 	}
-	if temp == nil { return fmt.Errorf("govba: unable to allocate unique transaction temp entry") }
+	if temp == nil {
+		return fmt.Errorf("govba: unable to allocate unique transaction temp entry")
+	}
 
-	defer func() { _ = unlinkHostArgumentTransactionStoreEntryAt(dir, tempName) }()
 	if n, writeErr := temp.Write(data); writeErr != nil {
-		_ = temp.Close()
 		return fmt.Errorf("govba: write transaction temp: %w", writeErr)
 	} else if n != len(data) {
-		_ = temp.Close()
 		return io.ErrShortWrite
 	}
-	if err := temp.Sync(); err != nil { _ = temp.Close(); return fmt.Errorf("govba: sync transaction temp: %w", err) }
-	if err := temp.Close(); err != nil { return fmt.Errorf("govba: close transaction temp: %w", err) }
+	if err := temp.Sync(); err != nil {
+		return fmt.Errorf("govba: sync transaction temp: %w", err)
+	}
+	if err := temp.Close(); err != nil {
+		temp = nil
+		return fmt.Errorf("govba: close transaction temp before publish: %w", err)
+	}
+	temp = nil
 
 	oldPtr, err := syscall.BytePtrFromString(tempName)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	newPtr, err := syscall.BytePtrFromString(targetName)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	_, _, errno := syscall.Syscall6(syscall.SYS_LINKAT, dir.Fd(), uintptr(unsafe.Pointer(oldPtr)), dir.Fd(), uintptr(unsafe.Pointer(newPtr)), 0, 0)
 	if errno != 0 {
 		return &os.LinkError{Op: "linkat", Old: tempName, New: targetName, Err: errno}
@@ -97,6 +134,7 @@ func publishHostArgumentTransactionStoreFile(root string, expected os.FileInfo, 
 	if err := unlinkHostArgumentTransactionStoreEntryAt(dir, tempName); err != nil {
 		return fmt.Errorf("govba: remove published transaction temp entry: %w", err)
 	}
+	tempName = ""
 	return nil
 }
 
