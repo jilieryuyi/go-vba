@@ -42,6 +42,7 @@ func TestEnvironmentDetachedCloneBatchPreservesReentrantRegistrationAfterPanic(t
 	env := NewEnvironment()
 
 	var firstErr error
+	var secondErr error
 	firstAttempts := 0
 	firstValue := reentrantCloneValue(func() error {
 		firstAttempts++
@@ -72,7 +73,7 @@ func TestEnvironmentDetachedCloneBatchPreservesReentrantRegistrationAfterPanic(t
 		}
 		return nil
 	})
-	_, secondErr := runtime.CloneOwnedObjectReferences(secondValue)
+	_, secondErr = runtime.CloneOwnedObjectReferences(secondValue)
 	if !errors.Is(secondErr, errReentrantCloneAcquire) || !errors.Is(secondErr, errReentrantCloneRelease) {
 		t.Fatalf("second clone error = %v, want acquisition and rollback errors", secondErr)
 	}
