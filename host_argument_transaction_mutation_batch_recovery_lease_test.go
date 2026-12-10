@@ -223,3 +223,35 @@ func TestVerifiedStaleLeaseCleanupRejectsMalformedOrForeignMarker(t *testing.T) 
 	}
 }
 
+func TestStaleRecoveryLeaseQuarantineRestoreNeverOverwritesNewOwner(t *testing.T) {
+	root := t.TempDir()
+	active := filepath.Join(root, "operation.recovery-lock")
+	quarantine := filepath.Join(root, ".stale-lease-test.quarantine")
+	oldMarker := []byte("old verified marker")
+	newMarker := []byte("new owner marker")
+	if err := os.WriteFile(quarantine, oldMarker, 0600); err != nil { t.Fatal(err) }
+	if err := os.WriteFile(active, newMarker, 0600); err != nil { t.Fatal(err) }
+	if err := restoreStaleRecoveryLeaseQuarantine(quarantine, active); err == nil {
+		t.Fatal("restore overwrote an active replacement marker")
+	}
+	gotActive, err := os.ReadFile(active)
+	if err != nil { t.Fatal(err) }
+	if string(gotActive) != string(newMarker) { t.Fatalf("active marker changed: %q", gotActive) }
+	gotQuarantine, err := os.ReadFile(quarantine)
+	if err != nil { t.Fatalf("quarantined marker was lost: %v", err) }
+	if string(gotQuarantine) != string(oldMarker) { t.Fatalf("quarantine changed: %q", gotQuarantine) }
+}
+
+func TestStaleRecoveryLeaseQuarantineRestoreWhenPathVacant(t *testing.T) {
+	root := t.TempDir()
+	active := filepath.Join(root, "operation.recovery-lock")
+	quarantine := filepath.Join(root, ".stale-lease-test.quarantine")
+	marker := []byte("verified marker")
+	if err := os.WriteFile(quarantine, marker, 0600); err != nil { t.Fatal(err) }
+	if err := restoreStaleRecoveryLeaseQuarantine(quarantine, active); err != nil { t.Fatal(err) }
+	got, err := os.ReadFile(active)
+	if err != nil { t.Fatal(err) }
+	if string(got) != string(marker) { t.Fatalf("restored marker=%q; want %q", got, marker) }
+	if _, err := os.Stat(quarantine); !errors.Is(err, os.ErrNotExist) { t.Fatalf("quarantine still exists: %v", err) }
+}
+
