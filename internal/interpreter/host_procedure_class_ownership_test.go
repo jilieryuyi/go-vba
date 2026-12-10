@@ -2,6 +2,7 @@ package interpreter
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
@@ -259,7 +260,7 @@ func TestInvokePublicProcedureWithHostArgumentsRetainsCommittedClassValue(t *tes
 	if !ok {
 		t.Fatalf("committed Host object type = %T, want *classInstance", committedObject)
 	}
-	if committedInstance.className != "HostClassAfter" {
+	if committedInstance.className() != "HostClassAfter" {
 		t.Fatalf("committed Host class = %q, want HostClassAfter", committedInstance.className)
 	}
 	if closed, outstanding := hostReference.owner.Status(); closed || outstanding != 1 {
