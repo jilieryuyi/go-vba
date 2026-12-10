@@ -762,7 +762,7 @@ type blockingHostReadTransaction struct {
 func (tx *blockingHostReadTransaction) Read(context.Context, HostArgumentLocation) (Value, error) {
 	close(tx.entered)
 	<-tx.release
-	return Value{}, nil
+	return Value{inner: runtime.Nothing()}, nil
 }
 
 func TestHostAdapterCloseWaitsForActiveOperationAndRejectsNewOnes(t *testing.T) {
