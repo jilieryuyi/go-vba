@@ -1,3 +1,13 @@
+## Context.Close / explicit event unsubscribe ordering — 2026-12-11
+
+- Added `TestContextCloseRejectsWhileExplicitEventUnsubscribeIsActive` in `internal/interpreter/context_event_subscription_state_test.go`. It holds the host unsubscribe adapter in flight, verifies `Context.Close` rejects teardown with `ErrEvaluationContextCloseReentrant`, then verifies close succeeds after unsubscribe drains and does not repeat the host call.
+- Test commit: `7c0d7d5418d702703c2197b3be92b0ee1494170e`.
+- Status addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_DURING_EVENT_UNSUBSCRIBE.md`; `DEVELOPMENT_STATUS.md` updated.
+- Test execution is not yet confirmed. Inspect Actions jobs for a nonzero runner ID and actual steps before reporting any test result.
+- Next: run the event callback admission and subscription state suites under `go test -race`; add a failure/retry ordering case for explicit unsubscribe racing Context.Close; then review Context.Close retry semantics when multiple subscriptions fail independently.
+
+---
+
 ## Context event subscription close-state regressions — 2026-12-11
 
 - Added `internal/interpreter/context_event_subscription_state_test.go` with concurrent-close and panic-retry state-machine tests. Commit `5206706fa910e2b9966a661d040fe88eb6dd5d1b`.
