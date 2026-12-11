@@ -39,7 +39,10 @@ func (err *NativeAutomationEventSourceCleanupError) RetryCleanup() error {
 	defer err.retryMu.Unlock()
 
 	if err.Apartment == nil {
-		return nil
+		if err.Subscription == nil && err.Point == nil && err.Sink == nil {
+			return nil
+		}
+		return errors.New("COM event source cleanup retains owners but has no STA apartment")
 	}
 	apartment := err.Apartment
 	return apartment.Do(func() error {
