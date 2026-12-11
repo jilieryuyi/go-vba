@@ -1,3 +1,12 @@
+## 2026-12-11 — COM event callback STA affinity
+
+- [x] Marshal native event callback argument mapping and handler execution to the source object's owning STA.
+- [x] Preserve synchronous callback semantics so VT_BYREF references remain valid until write-back completes.
+- [x] Cover cross-thread marshaling, reentrant inline execution, and closed-STA rejection.
+- [ ] Audit Unadvise racing an in-flight Invoke and prove sink state remains alive until callback/resource cleanup ends.
+- [ ] Run formatting, Windows cross-compilation/native tests, full tests, race detector, and vet.
+- Evidence: implementation `993c34e6a0ee930553fd9448f5a2b61e55bbb5b6`, tests `8502f1fb0714ee20a2567480dcd23a16022ab4d8`, [STA affinity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_COM_EVENT_STA_AFFINITY.md). Run `48703924792` (#22726) exposed no job steps/logs; validation remains unverified.
+
 ## 2026-12-11 — Event object ownership edge-case regressions
 
 - [x] Cover an object nested in a UDT field.
