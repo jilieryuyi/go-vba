@@ -10,7 +10,7 @@
 - [x] Add handler-error variant of in-flight Invoke + owner Close regression.
 - [x] Verify E_FAIL/EXCEPINFO and final temporary-reference release after handler error.
 - [x] Make blocked callback test gates release on every test exit.
-- [ ] Add ConnectionPoint Unadvise racing an in-flight Invoke integration test.
+- [x] Add ConnectionPoint Unadvise racing an in-flight Invoke integration test.
 - [ ] Add ByRef resource cleanup failure integration test.
 - [ ] Diagnose Actions runner failure before job steps/logs appear.
 - Evidence: `b81a83ea2b1e614f9711914bb0c8540aa4f93db7`, `a8dbbe76463ffec987a495a75d496063291c2df2`, `525b2e4d453b664c792461438f66d4e7f4d44e28`; [handler-error addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_HANDLER_ERROR.md). Execution remains unverified.
@@ -19,7 +19,7 @@
 
 - [x] Add deterministic blocked-Invoke + owner-Close + handler-panic regression.
 - [x] Verify the temporary Invoke reference remains after owner Close and is released on panic unwind.
-- [ ] Exercise full connection-point Unadvise + in-flight Invoke + owner Close sequence.
+- [x] Exercise full connection-point Unadvise + in-flight Invoke + owner Close sequence.
 - [ ] Add callback error and ByRef cleanup-failure variants.
 - [ ] Run formatting, Windows amd64 compile/native tests, full tests, race detector, and vet.
 - Evidence: test `158b50e32fae9780fe17c41e5d4267b7d068b637`; [lifecycle addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_INFLIGHT_PANIC.md). Execution remains unverified.
@@ -29,7 +29,7 @@
 - [x] Marshal native event callback argument mapping and handler execution to the source object's owning STA.
 - [x] Preserve synchronous callback semantics so VT_BYREF references remain valid until write-back completes.
 - [x] Cover cross-thread marshaling, reentrant inline execution, and closed-STA rejection.
-- [ ] Audit Unadvise racing an in-flight Invoke and prove sink state remains alive until callback/resource cleanup ends.
+- [x] Audit Unadvise racing an in-flight Invoke and prove sink state remains alive until callback/resource cleanup ends.
 - [ ] Run formatting, Windows cross-compilation/native tests, full tests, race detector, and vet.
 - Evidence: implementation `993c34e6a0ee930553fd9448f5a2b61e55bbb5b6`, tests `8502f1fb0714ee20a2567480dcd23a16022ab4d8`, [STA affinity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_COM_EVENT_STA_AFFINITY.md). Run `48703924792` (#22726) exposed no job steps/logs; validation remains unverified.
 
