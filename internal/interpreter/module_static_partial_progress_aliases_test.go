@@ -47,6 +47,8 @@ func TestResetAllModuleStaticLocalsRemovesAllAliasesAfterPartialProgress(t *test
 	failedProcedure := &ast.ProcedureDeclaration{Name: "FailedContextStatic"}
 	ctx.staticLocals[successProcedure] = successful
 	ctx.staticLocals[failedProcedure] = failed
+	ctx.staticLocalSequence[successProcedure] = 11
+	ctx.staticLocalSequence[failedProcedure] = 19
 
 	if err := ctx.ResetAllModuleStaticLocals(); err == nil {
 		t.Fatal("first reset should report the injected later Environment failure")
@@ -61,6 +63,12 @@ func TestResetAllModuleStaticLocalsRemovesAllAliasesAfterPartialProgress(t *test
 	}
 	if _, exists := ctx.staticLocals[successProcedure]; exists {
 		t.Fatal("successful context-level Static alias survived partial progress")
+	}
+	if _, exists := ctx.staticLocalSequence[successProcedure]; exists {
+		t.Fatal("successful context-level Static registration sequence survived partial progress")
+	}
+	if sequence, exists := ctx.staticLocalSequence[failedProcedure]; !exists || sequence != 19 {
+		t.Fatalf("failed context-level Static registration sequence = %d, %v; want retained sequence 19", sequence, exists)
 	}
 	if moduleB.staticLocals["first"] != failed || moduleB.staticLocals["second"] != failed ||
 		moduleC.staticLocals["failed-alias"] != failed {
@@ -82,6 +90,9 @@ func TestResetAllModuleStaticLocalsRemovesAllAliasesAfterPartialProgress(t *test
 	}
 	if len(ctx.staticLocals) != 0 {
 		t.Fatalf("context-level Static aliases after retry = %d, want 0", len(ctx.staticLocals))
+	}
+	if len(ctx.staticLocalSequence) != 0 {
+		t.Fatalf("context-level Static registration sequences after retry = %d, want 0", len(ctx.staticLocalSequence))
 	}
 	if failedState.releases != 1 || successState.releases != 1 {
 		t.Fatalf("successful release counts after retry: successful=%d failed=%d, want 1/1",
