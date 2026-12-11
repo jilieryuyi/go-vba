@@ -135,17 +135,8 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		mu.Lock()
 		defer mu.Unlock()
 		if closed { return }
-		if err := source.apartment.UnadviseEventSubscription(subscription); err != nil {
-			panic(fmt.Errorf("unsubscribe COM event %s: %w", member.Name, err))
-		}
-		if err := RetryNativeAutomationEventByRefCleanup(source.apartment); err != nil {
-			panic(fmt.Errorf("retry COM event ByRef cleanup %s: %w", member.Name, err))
-		}
-		if err := source.apartment.CloseConnectionPoint(point); err != nil {
-			panic(fmt.Errorf("close COM event connection point %s: %w", member.Name, err))
-		}
-		if err := source.apartment.Do(func() error { return sink.Close() }); err != nil {
-			panic(fmt.Errorf("close COM event sink %s: %w", member.Name, err))
+		if err := closeNativeAutomationEventSubscription(source.apartment, subscription, point, sink, member.Name); err != nil {
+			panic(err)
 		}
 		closed = true
 	}, nil
@@ -179,4 +170,32 @@ func dispatchNativeAutomationEventOnApartment(
 	return apartment.Do(func() error {
 		return dispatchNativeAutomationEvent(member, call, handler)
 	})
+}
+
+
+// closeNativeAutomationEventSubscription tears down one native event
+// subscription in ownership order. It deliberately leaves the connection point
+// and sink alive when ByRef cleanup fails, so the returned unsubscribe closure
+// can be retried without losing the apartment or COM resource owners.
+func closeNativeAutomationEventSubscription(
+	apartment *NativeAutomationSTA,
+	subscription *NativeAutomationEventSubscription,
+	point *NativeAutomationConnectionPoint,
+	sink *NativeAutomationEventSink,
+	eventName string,
+) error {
+	if apartment == nil { return errors.New("nil COM event source STA") }
+	if err := apartment.UnadviseEventSubscription(subscription); err != nil {
+		return fmt.Errorf("unsubscribe COM event %s: %w", eventName, err)
+	}
+	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
+		return fmt.Errorf("retry COM event ByRef cleanup %s: %w", eventName, err)
+	}
+	if err := apartment.CloseConnectionPoint(point); err != nil {
+		return fmt.Errorf("close COM event connection point %s: %w", eventName, err)
+	}
+	if err := apartment.Do(func() error { return sink.Close() }); err != nil {
+		return fmt.Errorf("close COM event sink %s: %w", eventName, err)
+	}
+	return nil
 }
