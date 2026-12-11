@@ -7424,6 +7424,6 @@ Date: 2026-12-11
 - Added `TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback`: a real `NativeAutomationSTA` owns event dispatch; native Invoke starts on a worker; the callback performs Unadvise and connection-point Close reentrantly on the STA; the test closes the sink owner while Invoke is in flight and verifies the temporary reference survives until final callback return.
 - The regression asserts Advise, Unadvise, and connection-point Release run on the owning STA thread and that sink state is removed after the final Invoke reference is released.
 - Connection-point/IDispatch calls remain controlled test seams; this is not an external Office server integration test.
-- Commits: `0940dbf79bbd24420a61b9b77c0228337ac50563` and `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`.
-- Validation: no Actions run/status is visible for the latest code commit; previous run #22792 (`48708439205`) failed both Go 1.23 jobs with `steps: null` and no logs. The test is committed but unexecuted; no pass is claimed.
+- Commits: `0940dbf79bbd24420a61b9b77c0228337ac50563`, `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`, and `921cf07fc9b598b1d242b8985fa21443908257f6` (callback failure reporting).
+- Validation: Actions run #22802 (`48709493171`) is queued for the latest code commit; no test result is available. Previous run #22792 (`48708439205`) failed both Go 1.23 jobs with `steps: null` and no logs. The test is committed but unexecuted; no pass is claimed.
 - Next: test ByRef cleanup failure retained across Unadvise/connection-point teardown and owning-STA retry; restore actionable Windows CI logs, then run focused and full format/test/race/vet/native matrix.
