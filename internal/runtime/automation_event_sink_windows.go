@@ -383,6 +383,11 @@ func nativeEventRelease(this uintptr) uintptr {
 // nativeEventReleaseChecked preserves callback panic/error information for
 // ownership boundaries that must be retryable. The COM vtable wrapper keeps
 // the ABI-compatible zero return on failure; Go owners must not discard it.
+// nativeEventSinkOwnerReleaseCall is the checked release boundary used by
+// the Go-owned initial reference. Keeping it injectable permits deterministic
+// tests of the retry path without corrupting the COM registry.
+var nativeEventSinkOwnerReleaseCall = nativeEventReleaseChecked
+
 func nativeEventReleaseChecked(this uintptr) (count uintptr, err error) {
 	err = runNativeAutomationCallback("IUnknown::Release (event sink)", func() error {
 		count = nativeEventReleaseCore(this)
@@ -1506,7 +1511,7 @@ func (sink *NativeAutomationEventSink) Close() error {
 	sink.closing = true
 	sink.mu.Unlock()
 
-	_, releaseErr := nativeEventReleaseChecked(pointer)
+	_, releaseErr := nativeEventSinkOwnerReleaseCall(pointer)
 	sink.mu.Lock()
 	if releaseErr == nil {
 		sink.closed = true
