@@ -21,3 +21,9 @@ Not run locally. The latest Go 1.23 Actions run must be checked for real job res
 
 - Check whether any existing cleanup owner legitimately remains pending at successful Close; resolve any surfaced orphan instead of weakening the final gate.
 - Run focused Context.Close tests, full Go 1.23 suite, race, vet, and formatting checks.
+
+## CI observation
+
+- Go workflow run 48697999271 (run 22650) for the orphaned-dependency regression commit was retried.
+- The retry again reported both Go 1.23 jobs as failed, but the job API returned no step summaries or log URLs; fetching the test job log returned BlobNotFound. The failure cause is therefore unknown and cannot be attributed to source compilation, test assertions, or runner provisioning.
+- No test pass is claimed. A runner/logging issue must be resolved before the implementation can be verified.
