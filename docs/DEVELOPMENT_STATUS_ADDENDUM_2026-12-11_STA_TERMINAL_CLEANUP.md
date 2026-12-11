@@ -1,0 +1,32 @@
+# Retryable terminal cleanup for STA shutdown
+
+Date: 2026-12-11
+
+## Problem
+
+A preflight count followed by a separate STA close operation was not an atomic shutdown boundary. An already-accepted STA callback could create and enqueue a failed event ByRef cleanup after the preflight retry completed but before the worker exited.
+
+## Implementation
+
+Commits:
+
+- `83b7922` — add a shutdown marker to apartment tasks (shared task type; MTA tasks remain ordinary tasks).
+- `0df0b47` — serialize STA Close calls and enqueue a terminal cleanup task while closing admission under the STA mutex.
+- `1966989` — cover a queued callback that creates a failed ByRef cleanup after Close has begun.
+- `bdd871a` — reopen admission before notifying Close that terminal cleanup failed, avoiding a retry race.
+
+The STA worker drains all tasks accepted before the terminal task, then executes the retained ByRef cleanup retry on the owning thread. If it fails, the worker reopens task admission and keeps pumping; a later Close can enqueue another terminal cleanup attempt. If it succeeds, the worker exits.
+
+## Scope and ownership contract
+
+This closes the race for callbacks already accepted by the STA task queue. It does not make it safe to close an STA while external COM event sources are still advised and can begin new native Invoke calls. Callers must unsubscribe event sources and release connection points/sinks before closing the source apartment. The event source contract and callback-entry ownership still need a separate audit.
+
+## Regression coverage
+
+`TestNativeAutomationSTACloseDrainsByRefCleanupCreatedByAcceptedTask` holds an accepted STA task, starts Close, then lets the task create a failed cleanup lease. It verifies the terminal task drains that lease before shutdown.
+
+Existing shutdown retry and cross-STA isolation tests remain relevant.
+
+## Validation
+
+No local Go execution was performed in this environment. CI must establish formatting, Go tests, race tests, vet, Windows cross-compilation, and native Windows Automation results. No passing status is claimed.
