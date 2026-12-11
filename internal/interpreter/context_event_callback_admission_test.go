@@ -5,6 +5,8 @@ import (
 	"sync"
 	"strings"
 	"testing"
+
+	"github.com/jilieryuyi/go-vba/internal/ast"
 	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -882,5 +884,71 @@ func TestContextCloseBlocksLateEventsAfterUnsubscribeFailure(t *testing.T) {
 	}
 	if callbackCalls != 0 {
 		t.Fatalf("callback calls after successful retry = %d, want 0", callbackCalls)
+	}
+}
+
+
+func TestContextCloseDefersClassTerminationUntilEventDetachRetry(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	terminateCalls := 0
+	if err := ctx.RegisterBuiltinFunction("RecordEventDetachTermination", func([]runtime.Variant) (runtime.Variant, error) {
+		terminateCalls++
+		return runtime.Empty(), nil
+	}); err != nil {
+		t.Fatalf("register termination marker: %v", err)
+	}
+	if err := ctx.RegisterClassModule(&ast.Module{
+		Name: "EventDetachOrderingProbe",
+		Kind: ast.ClassModule,
+		Declarations: []ast.Declaration{
+			&ast.VariableDeclaration{Variables: []*ast.VariableDeclarator{{Name: "sentinel", Type: &ast.TypeReference{Name: "Long"}}}},
+			&ast.ProcedureDeclaration{Kind: ast.SubProcedure, Name: "Class_Terminate", Body: parseStatementsForContext("RecordEventDetachTermination()")},
+		},
+	}); err != nil {
+		t.Fatalf("register class: %v", err)
+	}
+	value, err := ctx.Evaluate(parseExpressionForContext("New EventDetachOrderingProbe"))
+	if err != nil {
+		t.Fatalf("construct class: %v", err)
+	}
+	object, err := value.Object()
+	if err != nil {
+		t.Fatalf("read class object: %v", err)
+	}
+	instance := object.(*classInstance)
+	source := &contextEventAdmissionSource{panicFirstClose: true}
+	if _, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		return nil
+	}); err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+
+	firstErr := ctx.Close()
+	if !errors.Is(firstErr, ErrHostCleanupPending) {
+		t.Fatalf("first Context.Close = %v, want ErrHostCleanupPending", firstErr)
+	}
+	if terminateCalls != 0 {
+		t.Fatalf("Class_Terminate calls before event detach succeeds = %d, want 0", terminateCalls)
+	}
+	if ctx.closed || !instance.isDisposed() == false || instance.fields == nil || ctx.classInstanceCount() != 1 {
+		t.Fatalf("class/context advanced teardown before event detach retry: closed=%v disposed=%v fieldsNil=%v registered=%d",
+			ctx.closed, instance.isDisposed(), instance.fields == nil, ctx.classInstanceCount())
+	}
+
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("retry Context.Close after event detach failure: %v", err)
+	}
+	if !ctx.closed || !instance.isDisposed() || instance.fields != nil || ctx.classInstanceCount() != 0 {
+		t.Fatalf("final state: closed=%v disposed=%v fieldsNil=%v registered=%d, want true/true/true/0",
+			ctx.closed, instance.isDisposed(), instance.fields == nil, ctx.classInstanceCount())
+	}
+	if terminateCalls != 1 {
+		t.Fatalf("Class_Terminate calls after successful detach retry = %d, want 1", terminateCalls)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("idempotent Context.Close: %v", err)
+	}
+	if terminateCalls != 1 {
+		t.Fatalf("Class_Terminate calls after idempotent Close = %d, want 1", terminateCalls)
 	}
 }
