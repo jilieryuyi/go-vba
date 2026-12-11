@@ -614,6 +614,26 @@ func pendingNativeAutomationEventByRefCleanupCount() int {
 	return len(nativeAutomationEventByRefCleanupQueue.items)
 }
 
+func pendingNativeAutomationEventByRefCleanupCountForApartment(apartment *NativeAutomationSTA) int {
+	if apartment == nil {
+		return 0
+	}
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	defer nativeAutomationEventByRefCleanupQueue.Unlock()
+	count := 0
+	for _, item := range nativeAutomationEventByRefCleanupQueue.items {
+		if item.apartment == apartment {
+			count++
+		}
+	}
+	for reference := range nativeAutomationEventByRefCleanupQueue.inFlight {
+		if reference != nil && reference.apartment == apartment {
+			count++
+		}
+	}
+	return count
+}
+
 type nativeAutomationEventByRefReference struct {
 	mu sync.RWMutex
 	pointer uintptr
