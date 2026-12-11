@@ -1155,8 +1155,13 @@ func verifyNativeAutomationAdviseFailurePreservesCleanup(
 		if nativeEventAddRef(gotSink) == 0 { t.Error("connection point failed to AddRef sink") }
 		return uintptr(uint32(0x80004005))
 	}
+	unadviseCalls := 0
 	nativeCOMUnadviseCall = func(function, gotPoint, cookie uintptr) uintptr {
+		unadviseCalls++
 		if gotPoint != pointPointer || cookie != 91 { t.Errorf("Unadvise point=%#x cookie=%d", gotPoint, cookie) }
+		if unadviseCalls == 1 {
+			return uintptr(uint32(0x80004005))
+		}
 		nativeEventRelease(sinkPointer)
 		return 0
 	}
@@ -1174,7 +1179,21 @@ func verifyNativeAutomationAdviseFailurePreservesCleanup(
 	if outstanding != 0 { t.Fatalf("temporary sink leases after failed Advise=%d; want 0", outstanding) }
 	state := nativeEventState(sinkPointer)
 	if state == nil || state.refs.Load() != 2 { t.Fatalf("sink refs after failed Advise=%v; want owner + pending connection-point ref", func() any { if state == nil { return "nil state" }; return state.refs.Load() }()) }
-	if err := retryCleanup(cleanupErr); err != nil { t.Fatalf("apartment-bound Advise cleanup retry: %v", err) }
+	if err := retryCleanup(cleanupErr); err == nil || !strings.Contains(err.Error(), "Unadvise failed") {
+		t.Fatalf("first apartment-bound cleanup retry error=%v; want injected Unadvise HRESULT failure", err)
+	}
+	if got := cleanupErr.Subscription.Cookie(); got != 91 {
+		t.Fatalf("cookie after failed cleanup retry=%d; want retained cookie 91", got)
+	}
+	if err := closePoint(point); !errors.Is(err, ErrNativeAutomationConnectionPointHasSubscriptions) {
+		t.Fatalf("connection point Close with pending failed-Advise cookie=%v; want active-subscription error", err)
+	}
+	state = nativeEventState(sinkPointer)
+	if state == nil || state.refs.Load() != 2 {
+		t.Fatalf("sink refs after failed cleanup retry=%v; want owner + connection-point reference", func() any { if state == nil { return "nil state" }; return state.refs.Load() }())
+	}
+	if err := retryCleanup(cleanupErr); err != nil { t.Fatalf("second apartment-bound Advise cleanup retry: %v", err) }
+	if unadviseCalls != 2 { t.Fatalf("Unadvise calls=%d; want one failed attempt and one successful retry", unadviseCalls) }
 	state = nativeEventState(sinkPointer)
 	if state == nil || state.refs.Load() != 1 { t.Fatalf("sink refs after cleanup=%v; want owner only", func() any { if state == nil { return "nil state" }; return state.refs.Load() }()) }
 	if err := sink.Close(); err != nil { t.Fatalf("sink Close: %v", err) }
