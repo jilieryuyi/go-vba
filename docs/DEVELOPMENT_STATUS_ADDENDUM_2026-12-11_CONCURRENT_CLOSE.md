@@ -10,6 +10,8 @@ This complements the existing same-goroutine callback reentrancy test by coverin
 
 - c63bc689419cbfd29247067776d6264d670f5491 — concurrent Close serialization regression.
 
+- 06f24acb7072d64f5e781c2184f9980a15c390a4 — ensure the blocked callback is released before asserting the competing Close result, avoiding a leaked goroutine on assertion failure.
+
 ## Validation
 
 Not executed locally. GitHub Actions has repeatedly reported failed jobs without step summaries or accessible logs, so no compilation or test pass is claimed.
