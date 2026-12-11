@@ -330,6 +330,7 @@ type fileHostArgumentTransactionMutationBatchRecoveryLease struct {
 	// marker (which means ownership was lost outside this Release call).
 	removalPending bool
 	syncDir func(string) error
+	closeGate func(*os.File) error // injectable in package tests
 }
 
 // OpenFileHostArgumentTransactionMutationBatchRecoveryLeaseStore opens a
@@ -475,6 +476,7 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retEr
 	if err != nil {
 		return err
 	}
+	gate.closeFile = l.closeGate
 	defer func() {
 		if closeErr := gate.Close(); closeErr != nil {
 			// A failed gate close must not make this lease appear fully released.
