@@ -521,8 +521,26 @@ func enqueueNativeAutomationEventByRefCleanup(reference *nativeAutomationEventBy
 			return
 		}
 	}
-	nativeAutomationEventByRefCleanupQueue.items = append(nativeAutomationEventByRefCleanupQueue.items, nativeAutomationEventByRefCleanupEntry{reference: reference, apartment: reference.apartment})
+	nativeAutomationEventByRefCleanupQueue.items = appendNativeAutomationEventByRefCleanupUnique(
+		nativeAutomationEventByRefCleanupQueue.items,
+		nativeAutomationEventByRefCleanupEntry{reference: reference, apartment: reference.apartment},
+	)
 	nativeAutomationEventByRefCleanupQueue.Unlock()
+}
+
+// appendNativeAutomationEventByRefCleanupUnique prevents a reference from
+// being queued twice when a new failure is enqueued while an earlier retry is
+// still processing that same reference.
+func appendNativeAutomationEventByRefCleanupUnique(
+	items []nativeAutomationEventByRefCleanupEntry,
+	entry nativeAutomationEventByRefCleanupEntry,
+) []nativeAutomationEventByRefCleanupEntry {
+	for _, item := range items {
+		if item.reference == entry.reference {
+			return items
+		}
+	}
+	return append(items, entry)
 }
 
 // RetryNativeAutomationEventByRefCleanup retries failed callback-scoped COM
@@ -555,7 +573,12 @@ func retryNativeAutomationEventByRefCleanupOnSTA(apartment *NativeAutomationSTA)
 	}
 	if len(failed) != 0 {
 		nativeAutomationEventByRefCleanupQueue.Lock()
-		nativeAutomationEventByRefCleanupQueue.items = append(failed, nativeAutomationEventByRefCleanupQueue.items...)
+		for _, item := range failed {
+			nativeAutomationEventByRefCleanupQueue.items = appendNativeAutomationEventByRefCleanupUnique(
+				nativeAutomationEventByRefCleanupQueue.items,
+				item,
+			)
+		}
 		nativeAutomationEventByRefCleanupQueue.Unlock()
 	}
 	return result
