@@ -1,3 +1,13 @@
+## Development continuation — 2026-12-11 17:20 +08:00
+
+- Snapshot: `84ee62fb6cabafc4511f2162a622934029454d77`; latest handoff addendum: [continuation record](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTINUATION_1720.md).
+- Latest Actions run #23273 (`48753119677`) failed before runner assignment on both Linux and Windows (`runner_id=0`, `steps=[]`). No source-level test result is available.
+- Static cleanup review confirms the current alias-retention/retry and stable procedure-Static ordering coverage; latest code/test commits include `876d0ef8`, `9876ce88`, `a92d889a`, `ee9c3b13`, and `c551edbd`.
+- Next batch: continue module/Context Static alias and cleanup-token audit; then close uncovered partial-progress/reentrant-cleanup cases. In parallel, keep Host Adapter scalar/array ByRef rollback and native event lifecycle conformance as the integration acceptance path.
+- Do not mark any recent change validated until Linux and Windows runners actually execute the isolated formatting/test/race/vet/native/cross-compile stages.
+
+---
+
 ## Static registration metadata retry audit — 2026-12-11
 
 - Audited Context-owned `staticLocals` and `staticLocalSequence` production paths: registration assigns sequence; successful alias removal and successful close remove it; failed cleanup retains it for retry; final Context teardown resets the registry.
