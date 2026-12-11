@@ -1358,3 +1358,68 @@ func TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClos
 		t.Fatalf("sink remained registered after panic released final reference: refs=%d", state.refs.Load())
 	}
 }
+
+
+func TestNativeAutomationEventSinkInvokeErrorReleasesTemporaryReferenceAfterClose(t *testing.T) {
+	started := make(chan struct{})
+	releaseHandler := make(chan struct{})
+	handlerErr := errors.New("simulated in-flight event handler failure")
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		close(started)
+		<-releaseHandler
+		return handlerErr
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := sink.Pointer()
+
+	type invokeResult struct {
+		hr uintptr
+		exception nativeEventEXCEPINFO
+	}
+	invokeDone := make(chan invokeResult, 1)
+	go func() {
+		var exception nativeEventEXCEPINFO
+		nullIID := nativeCOMGUID{}
+		hr := nativeEventInvoke(pointer, 28, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(&exception)), 0)
+		invokeDone <- invokeResult{hr: hr, exception: exception}
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Invoke handler did not start")
+	}
+	if err := sink.Close(); err != nil {
+		t.Fatalf("Close during in-flight failed Invoke: %v", err)
+	}
+	state := nativeEventState(pointer)
+	if state == nil || state.refs.Load() != 1 {
+		if state == nil {
+			t.Fatal("sink removed while Invoke still held its temporary reference")
+		}
+		t.Fatalf("references during in-flight Invoke=%d want=1", state.refs.Load())
+	}
+
+	close(releaseHandler)
+	select {
+	case result := <-invokeDone:
+		if result.hr != nativeCOMEFail {
+			t.Fatalf("Invoke HRESULT=%#x want E_FAIL", result.hr)
+		}
+		if result.exception.Description == 0 {
+			t.Fatal("handler error did not populate EXCEPINFO description")
+		}
+		length, _, _ := nativeEventSysStringLen.Call(result.exception.Description)
+		description := string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(result.exception.Description)), int(length))))
+		nativeEventSysFreeString.Call(result.exception.Description)
+		if !strings.Contains(description, handlerErr.Error()) {
+			t.Fatalf("EXCEPINFO description=%q want handler error %q", description, handlerErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Invoke did not return after handler error")
+	}
+	if state := nativeEventState(pointer); state != nil {
+		t.Fatalf("sink remained registered after handler error released final reference: refs=%d", state.refs.Load())
+	}
+}
