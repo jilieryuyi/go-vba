@@ -1,3 +1,12 @@
+## Recovery Lease platform audit — 2026-12-11
+
+- Added `docs/DEVLOG_2026-12-11_RECOVERY_LEASE_PLATFORM_AUDIT.md` after reviewing Linux and `!linux` implementations.
+- Linux gate, marker, and epoch operations use verified directory-descriptor-relative primitives. Windows has a protected gate-file opener, but the Recovery Lease marker and epoch helpers still use the `!linux` pathname fallback; therefore the Windows root is not yet pinned end-to-end against a hostile concurrent directory replacement.
+- Next implementation must migrate all Recovery Lease ownership state (gate, marker, and epoch) to one retained Windows directory handle. The separate Windows transaction publisher is a reference implementation, not proof that Recovery Lease is already converted.
+- This is a source audit, not test evidence. Actions still fails before runner assignment; no Go command has executed.
+
+---
+
 ## CI retry on documentation commit — 2026-12-11
 
 - Re-ran failed jobs for run #23012 (`48727834525`), attempt 2, on commit `2377e4ac7d3bbe0c0e2fbdcd020306d9993b5b10`.
