@@ -468,7 +468,7 @@ func (c *publicHostArgumentTransactionCoordinatorAdapter) Begin(ctx context.Cont
 type publicHostArgumentTransactionAdapter struct {
 	transaction HostArgumentTransaction
 	mu sync.Mutex
-	operationMu sync.Mutex
+	operationMu chan struct{}
 	commitAttempted bool
 	commitSucceeded bool
 	commitOutcomeUnknown bool
@@ -517,7 +517,10 @@ func (t *publicHostArgumentTransactionAdapter) operationStateErrorLocked(name st
 	return nil
 }
 
-func (t *publicHostArgumentTransactionAdapter) beginOperation(name string) error {
+func (t *publicHostArgumentTransactionAdapter) beginOperation(ctx context.Context, name string) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	t.mu.Lock()
 	if t.closeRequested || t.closeInProgress || t.closed {
 		t.mu.Unlock()
@@ -527,14 +530,30 @@ func (t *publicHostArgumentTransactionAdapter) beginOperation(name string) error
 		t.mu.Unlock()
 		return err
 	}
+	if t.operationMu == nil {
+		t.operationMu = make(chan struct{}, 1)
+		t.operationMu <- struct{}{}
+	}
+	gate := t.operationMu
 	t.activeOperations++
 	t.mu.Unlock()
 
-	// Serialize the complete operation, including ownership cloning and
-	// callback-snapshot release. Recheck terminal state after acquiring the
-	// mutex because another admitted operation may have finalized the
-	// transaction while this operation was waiting.
-	t.operationMu.Lock()
+	// Waiting for another operation is context-aware: a canceled invocation
+	// must not remain queued behind a slow Host callback indefinitely.
+	select {
+	case <-ctx.Done():
+		t.finishCanceledOperation()
+		return ctx.Err()
+	case <-gate:
+	}
+	if err := ctx.Err(); err != nil {
+		gate <- struct{}{}
+		t.finishCanceledOperation()
+		return err
+	}
+
+	// Recheck terminal state after acquiring the gate because another
+	// admitted operation may have finalized the transaction while we waited.
 	t.mu.Lock()
 	if err := t.operationStateErrorLocked(name); err != nil {
 		t.activeOperations--
@@ -542,21 +561,28 @@ func (t *publicHostArgumentTransactionAdapter) beginOperation(name string) error
 			t.lifecycleCond.Broadcast()
 		}
 		t.mu.Unlock()
-		t.operationMu.Unlock()
+		gate <- struct{}{}
 		return err
 	}
 	t.mu.Unlock()
 	return nil
 }
 
-func (t *publicHostArgumentTransactionAdapter) endOperation() {
-	t.operationMu.Unlock()
+func (t *publicHostArgumentTransactionAdapter) finishCanceledOperation() {
 	t.mu.Lock()
 	t.activeOperations--
 	if t.activeOperations == 0 && t.lifecycleCond != nil {
 		t.lifecycleCond.Broadcast()
 	}
 	t.mu.Unlock()
+}
+
+func (t *publicHostArgumentTransactionAdapter) endOperation() {
+	t.mu.Lock()
+	gate := t.operationMu
+	t.mu.Unlock()
+	gate <- struct{}{}
+	t.finishCanceledOperation()
 }
 
 func (t *publicHostArgumentTransactionAdapter) claimStageShape(identity string, array bool) error {
@@ -576,7 +602,7 @@ func (t *publicHostArgumentTransactionAdapter) claimStageShape(identity string, 
 }
 
 func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, error) {
-	if err := t.beginOperation("Read"); err != nil {
+	if err := t.beginOperation(ctx, "Read"); err != nil {
 		return runtime.Variant{}, err
 	}
 	defer t.endOperation()
@@ -598,7 +624,7 @@ func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, locatio
 }
 
 func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant) error {
-	if err := t.beginOperation("Stage"); err != nil {
+	if err := t.beginOperation(ctx, "Stage"); err != nil {
 		return err
 	}
 	defer t.endOperation()
@@ -624,7 +650,7 @@ func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, locati
 }
 
 func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, location runtime.HostArgumentTransactionLocation) (runtime.Variant, runtime.ArrayArgumentMetadata, error) {
-	if err := t.beginOperation("ReadArray"); err != nil {
+	if err := t.beginOperation(ctx, "ReadArray"); err != nil {
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err
 	}
 	defer t.endOperation()
@@ -684,7 +710,7 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 }
 
 func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, location runtime.HostArgumentTransactionLocation, value runtime.Variant, metadata runtime.ArrayArgumentMetadata) error {
-	if err := t.beginOperation("StageArray"); err != nil {
+	if err := t.beginOperation(ctx, "StageArray"); err != nil {
 		return err
 	}
 	defer t.endOperation()
@@ -796,7 +822,7 @@ func callPublicHostTransactionCallback(name string, callback func() error) error
 }
 
 func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error {
-	if err := t.beginOperation("Commit"); err != nil {
+	if err := t.beginOperation(ctx, "Commit"); err != nil {
 		return err
 	}
 	defer t.endOperation()
@@ -821,7 +847,7 @@ func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error
 }
 
 func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) error {
-	if err := t.beginOperation("Rollback"); err != nil {
+	if err := t.beginOperation(ctx, "Rollback"); err != nil {
 		return err
 	}
 	defer t.endOperation()
