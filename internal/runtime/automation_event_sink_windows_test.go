@@ -2484,3 +2484,70 @@ func TestNativeAutomationEventSinkRejectsForeignTemporaryRelease(t *testing.T) {
 		t.Fatal("owner sink state remained registered after balanced cleanup")
 	}
 }
+
+
+func TestNativeAutomationEventSinkSerializesConcurrentTemporaryReleaseAndClose(t *testing.T) {
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error { return nil })
+	if err != nil { t.Fatal(err) }
+	pointer, err := sink.AddRefPointer()
+	if err != nil {
+		_ = sink.Close()
+		t.Fatal(err)
+	}
+
+	original := nativeEventSinkTemporaryReleaseCall
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	var resumeOnce sync.Once
+	defer func() {
+		resumeOnce.Do(func() { close(resume) })
+		nativeEventSinkTemporaryReleaseCall = original
+		_ = sink.Close()
+	}()
+	var calls atomic.Int32
+	nativeEventSinkTemporaryReleaseCall = func(got uintptr) (uintptr, error) {
+		if got != pointer { return 0, errors.New("unexpected temporary sink pointer") }
+		if calls.Add(1) == 1 {
+			close(entered)
+			<-resume
+		}
+		return nativeEventReleaseChecked(got)
+	}
+
+	firstDone := make(chan error, 1)
+	go func() { firstDone <- sink.ReleasePointer(pointer) }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first ReleasePointer did not enter the native release callback")
+	}
+
+	if err := sink.ReleasePointer(pointer); err == nil {
+		t.Fatal("concurrent duplicate ReleasePointer unexpectedly succeeded")
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("native release callback calls=%d while first release is blocked; want 1", got)
+	}
+	if err := sink.Close(); err == nil {
+		t.Fatal("Close succeeded while a temporary release callback was active")
+	}
+	if sink.Pointer() != pointer {
+		t.Fatalf("Close changed sink pointer during active release: got %#x want %#x", sink.Pointer(), pointer)
+	}
+
+	resumeOnce.Do(func() { close(resume) })
+	select {
+	case err := <-firstDone:
+		if err != nil { t.Fatalf("first ReleasePointer: %v", err) }
+	case <-time.After(2 * time.Second):
+		t.Fatal("first ReleasePointer did not finish after callback resumed")
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("native release callback calls=%d; want exactly 1", got)
+	}
+	nativeEventSinkTemporaryReleaseCall = original
+	if err := sink.Close(); err != nil { t.Fatalf("Close after release completed: %v", err) }
+	if nativeEventState(pointer) != nil {
+		t.Fatal("native event sink remained registered after balanced release and Close")
+	}
+}
