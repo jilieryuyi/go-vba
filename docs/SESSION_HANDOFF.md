@@ -1,3 +1,13 @@
+
+
+## Apartment-bound failed Advise cleanup retry — 2026-12-11
+
+- STA/MTA now expose `RetryAdviseCleanup(*NativeAutomationAdviseError)`; both route the retained subscription through the originating apartment.
+- Shared Windows/amd64 regression uses this API and verifies the failed-Advise cookie is removed through the apartment wrapper before sink teardown.
+- Commits: implementation `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`, test `7a542258d73c8d22a86acafcc8f4f62d482249c6`, index `ecb71167cfc9e6bffacd6b562c08747096700557`.
+- Latest push run #22977 (`48723849059`) has two failed jobs with `steps=null` and no logs. No test execution is evidenced; no validation pass is claimed.
+- Next: add end-to-end `SubscribeAutomationEvent` failure/retry coverage, race it against STA shutdown, then run the full Go 1.23 quality matrix when the runner returns actionable logs.
+- Detail: [Advise cleanup addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md).
 ## STA test fixture reference-count correction — 2026-12-11
 
 - Review found the real-STA regression test used nativeEventAcquireState for a non-owning state lookup. That helper increments COM refs and requires a matching release; changed the fixture to nativeEventState to avoid a leaked sink reference. Production Invoke still uses AcquireState/Release correctly.
