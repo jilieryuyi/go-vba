@@ -7214,3 +7214,12 @@ Date: 2026-12-11
 - Test commit: `b9c00e8a8b137521d2640f35be9700a46d0ae4aa`.
 - Together with `TestEnvironmentClosePreservesCloneCleanupRetainedDuringExternalRetry` and the runtime-level concurrent Retry test, both owner orderings now have deterministic regression coverage.
 - Validation: no local Go test/race/vet/gofmt execution is available. CI status must be inspected for actual runner steps and logs; no test pass is claimed.
+
+
+## 2026-12-11 — Cleanup dependency ownership handoff races
+
+- Added `TestCleanupDependencyOwnershipTransferRejectsStaleOwners`: stale callback transfer is rejected with `ErrCleanupDependencyOwnerMismatch`, current ownership/counts remain unchanged, and the obligation can still complete.
+- Added `TestCleanupDependencyRegistrationRacesPrerequisiteCompletion`: 256 deterministic subtests race edge registration against prerequisite completion and verify either edge-first blocking or completion-first rejection, followed by a full drain and registry validation.
+- Test commit: `a22108757137dee6684c32f4c61fe8f64b2c61e6`; status addendum: `b9fb21d91619a99afb1cdc071557f54cf82c662e`; README index: `4f885fc3840c9bb738187e8ee98c90e2ad589212`.
+- Validation: not executed locally. Do not claim passing until Go 1.23 focused/full/race/vet/format checks run on an assigned runner.
+- Next: extend reference-model operations to include ownership transfers and stale-owner attempts, then continue reentrant callback and Context.Close retry auditing.
