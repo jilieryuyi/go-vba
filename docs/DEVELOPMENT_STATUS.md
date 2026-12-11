@@ -21500,3 +21500,13 @@ A crash can leave the writer marker behind. The system intentionally does not in
 ## Validation
 
 GitHub Actions run `48631413211` failed for both Go and Windows jobs before exposing any steps or logs (`steps: null`, `logs_url: null`). This is not evidence of a source compilation or test failure. No local formatting, compile, or test pass is claimed.
+
+---
+
+# Dense cleanup dependency traversal frontier
+
+The iterative cycle check in `CleanupDependencyRegistry.AddCleanupDependency` now marks vertices at enqueue time. This prevents duplicate worklist entries in dense, converging DAGs and bounds temporary frontier storage to O(V). `TestCleanupDependencyCycleDetectionBoundsDenseGraphFrontier` builds and validates a dense 72-vertex DAG, then confirms a cycle-forming back edge is rejected without corrupting the graph.
+
+See [`DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_DENSE_CLEANUP_FRONTIER.md`](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_DENSE_CLEANUP_FRONTIER.md).
+
+Validation: source and test changes are committed, but no local Go test or race run was available. Do not report the regression as passing until a usable CI runner executes it.
