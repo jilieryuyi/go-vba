@@ -1,3 +1,11 @@
+## 2026-12-11 — Native event-source cleanup retry serialization
+
+- [x] Serialize concurrent `NativeAutomationEventSourceCleanupError.RetryCleanup` calls so retained COM owners cannot be torn down concurrently.
+- [x] Clear the retained Apartment reference after successful teardown while preserving all owners on intermediate failure.
+- [x] Add a 16-contender regression asserting exactly-once point Release, sink/point closure, owner clearing, and owning-STA affinity.
+- [ ] Execute focused Windows regression and full Go 1.23 format/test/race/vet/native matrix with actionable logs.
+- Evidence: implementation `13b70d2aa94df8c02364c36f9d837efdc0045f21`, test `8e87370bb824cfa9c9b152b882ec28c1c18c5350`; see [cleanup retry concurrency addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_CLEANUP_RETRY_CONCURRENCY.md). Execution remains unverified.
+ 
 ## 2026-12-11 — Event unsubscribe retains owners across ByRef cleanup retry
 
 - [x] Extract retryable unsubscribe teardown helper with strict ownership order: Unadvise, ByRef cleanup retry, connection-point Release, then sink Close.
