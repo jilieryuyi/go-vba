@@ -217,6 +217,8 @@ func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.
 		}
 	}
 
+}
+
 func TestCleanupDiagnosticsOrdersModuleStaticSlotsByModuleAndProcedureName(t *testing.T) {
 	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
 	ctx.modules["zeta"] = &moduleRuntime{
@@ -254,4 +256,3 @@ func TestCleanupDiagnosticsOrdersModuleStaticSlotsByModuleAndProcedureName(t *te
 	}
 }
 
-}
