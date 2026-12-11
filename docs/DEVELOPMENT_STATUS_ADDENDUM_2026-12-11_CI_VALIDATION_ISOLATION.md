@@ -20,3 +20,16 @@ The workflow definition was read back from GitHub after both commits. No new run
 - Windows native unit tests and vet must both be attempted.
 - CI must retain logs and runner diagnostics on failures.
 - No test suite is considered passing until its actual execution result is available.
+
+## Follow-up diagnosis — Actions jobs never acquired runners
+
+Run #22860 was retried (attempt 2) after the workflow isolation change. The GitHub Actions Jobs API reports both jobs completed as failures within approximately 2–3 seconds, with:
+
+- `runner_id: 0`
+- empty `runner_name`
+- `steps: []`
+- no job `logs_url`
+
+The same result occurred on attempt 1. The job log endpoint returns `BlobNotFound`, and the run has no artifacts. This is materially different from a Go test failure: neither job reached a runner or executed a workflow step. The workflow is reported as active, and the run metadata identifies the expected `.github/workflows/ci.yml` file.
+
+Therefore the current blocker is Actions runner/job startup or service provisioning, not an observed compiler or test failure. The workflow's independent stages and artifact upload cannot help until a runner starts. Do not interpret these runs as passing or failing Go code. Next validation requires a run where GitHub assigns a nonzero runner ID and produces step summaries; if the same startup failure persists, inspect repository Actions/billing/runner availability in GitHub settings or use an available self-hosted runner.
