@@ -30,3 +30,18 @@ Existing shutdown retry and cross-STA isolation tests remain relevant.
 ## Validation
 
 No local Go execution was performed in this environment. CI must establish formatting, Go tests, race tests, vet, Windows cross-compilation, and native Windows Automation results. No passing status is claimed.
+
+
+## Native Invoke admission leases
+
+A second race was identified at the COM callback boundary: a native Invoke could acquire its sink state before shutdown, but not yet have submitted its synchronous STA task when Close closed task admission. The STA terminal task could otherwise run before that callback finished its caller-owned ByRef cleanup.
+
+The STA now tracks active native event callback leases under the same mutex used to close task admission. Invoke acquires the lease before reading or wrapping caller-owned ByRef arguments and releases it only after its deferred argument cleanup has run. The terminal shutdown task refuses to stop the apartment while any such lease remains; Close returns a retryable error and the worker reopens admission. A callback that arrives after admission closes is rejected before it creates apartment-owned ByRef cleanup obligations.
+
+Commits:
+
+- `f5d802c` — add active event callback accounting and make terminal cleanup refuse shutdown while callbacks remain.
+- `59c142b` — acquire/release the callback lease at the native Invoke boundary.
+- `85a4fbe` — test that Close remains retryable while a callback lease is active.
+
+This is a synchronization guard, not a replacement for orderly Unadvise. Event sources still must be unsubscribed before apartment shutdown.
