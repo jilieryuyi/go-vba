@@ -534,16 +534,18 @@ func TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback(t *testi
 	handlerResult := make(chan error, 1)
 
 	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		var callbackErr error
 		if err := subscription.Unadvise(); err != nil {
-			handlerResult <- fmt.Errorf("Unadvise from owning STA callback: %w", err)
-			return err
+			callbackErr = fmt.Errorf("Unadvise from owning STA callback: %w", err)
 		}
-		if err := point.Close(); err != nil {
-			handlerResult <- fmt.Errorf("close connection point from owning STA callback: %w", err)
-			return err
+		if callbackErr == nil {
+			if err := point.Close(); err != nil {
+				callbackErr = fmt.Errorf("close connection point from owning STA callback: %w", err)
+			}
 		}
-		handlerResult <- nil
+		handlerResult <- callbackErr
 		close(started)
+		if callbackErr != nil { return callbackErr }
 		<-releaseHandler
 		return nil
 	})
