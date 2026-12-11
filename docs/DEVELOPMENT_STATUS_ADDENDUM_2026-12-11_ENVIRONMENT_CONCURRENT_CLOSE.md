@@ -31,3 +31,7 @@ Added `TestEnvironmentConcurrentCloseRejectsSecondTeardownPass` in `internal/int
 Commit: `156bfa30e22c3c404af1c3d1c8b12645df3b6541`.
 
 Not executed locally; no test or race-detector success is claimed.
+
+## CI observation
+
+Workflow run `48699183294` (run 22666) for the direct-release regression commit completed with both Go 1.23 jobs failed. The Jobs API returned no steps and no per-job log URLs; the run had no uploaded diagnostic artifacts. The run metadata shows it completed within seconds, but the available evidence does not identify the cause. It is therefore not valid to infer that source tests ran or failed, and no test pass is claimed.
