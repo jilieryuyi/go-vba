@@ -1,3 +1,13 @@
+## Static registration metadata retry audit — 2026-12-11
+
+- Audited Context-owned `staticLocals` and `staticLocalSequence` production paths: registration assigns sequence; successful alias removal and successful close remove it; failed cleanup retains it for retry; final Context teardown resets the registry.
+- Extended `TestResetAllModuleStaticLocalsRemovesAllAliasesAfterPartialProgress` to verify successful alias/sequence removal, failed alias/sequence retention, and complete cleanup after retry.
+- Commit: `25342fcbc9a190f3ef0522350a5d278e4e3ee34b`. Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STATIC_SEQUENCE_RETRY.md`.
+- CI has not yet demonstrated a test run; runner allocation must be checked independently.
+- Next: audit module Static and cleanup diagnostics for deterministic ties while preserving dependency order.
+
+---
+
 ## Stable procedure Static registration order — 2026-12-11
 
 - Closed the remaining tie in procedure Static cleanup ordering: separate generated AST declarations can have identical metadata and still be distinct map keys.
