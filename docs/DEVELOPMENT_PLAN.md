@@ -8530,3 +8530,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [ ] Execute focused STA/MTA Windows tests and the complete Go 1.23 format/test/race/vet/native matrix with actionable logs.
 - [ ] Add end-to-end `SubscribeAutomationEvent` retry coverage, including cleanup failure and concurrent STA shutdown.
 - Evidence: implementation `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`, test `7a542258d73c8d22a86acafcc8f4f62d482249c6`, CI evidence `48723849059`; see [Advise cleanup addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md). Execution remains unverified.
+
+
+## 2026-12-11 — Failed Advise cleanup failure/retry regression
+
+- [x] Inject an Unadvise HRESULT failure after Advise itself returned a nonzero cookie with a failed HRESULT.
+- [x] Assert the cookie and COM sink reference remain owned after the first cleanup retry fails.
+- [x] Assert ConnectionPoint.Close refuses to release the point while the failed-Advise subscription remains active.
+- [x] Retry through both STA and MTA apartment-bound APIs and assert the second Unadvise succeeds exactly once more.
+- [ ] Execute the focused Windows regression and full Go 1.23 format/test/race/vet/native matrix on a runner with actionable logs.
+- Evidence: test commit `c9c6336e4774f68050d6eb8a44589508fa941eb8`; execution remains unverified.
