@@ -22,6 +22,7 @@ In `host_argument_transaction_lifecycle_test.go`:
 
 - `TestPublicHostTransactionSerializesStageBeforeCommitAndRejectsPostCommitOperations`
   - blocks Stage inside the Host callback;
+  - waits until Commit is admitted and queued behind the operation lock before asserting its callback has not entered;
   - verifies Commit does not enter until Stage returns;
   - verifies Stage, Rollback, and repeated Commit are rejected after successful Commit.
 - `TestPublicHostTransactionUnknownCommitOutcomeRejectsRollback`: verifies that a panic/unknown publication outcome is terminal and cannot be followed by Rollback.
