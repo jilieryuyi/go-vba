@@ -6,7 +6,7 @@ Added `TestContextSubscribeEventDefensivelyClonesNestedArrayArguments` to `inter
 
 - Detail: [External event argument isolation](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_ARGUMENT_ISOLATION.md)
 - Commits: `caa0d5b74e49ec66470042513e6a710c3b3f3f59` (test), `b538e8d8f9ff46897f56f5855d66321391626c6a` (addendum), `3c3bac5a1aa2691d23b34fd0ca4e2a7b7b00b829` (plan).
-- Validation: not run locally; no pass claimed. Actions runner assignment remains unresolved.
+- Validation: not run locally; no pass claimed. Actions run `48701943002` (#22699) for this test commit failed both jobs within three seconds with `runner_id: 0`, empty runner names, and empty steps. Neither job reached checkout or any Go command; Actions runner assignment remains unresolved.
 
 ---
 
