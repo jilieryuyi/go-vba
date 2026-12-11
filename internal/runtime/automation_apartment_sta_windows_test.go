@@ -361,6 +361,43 @@ func TestNativeAutomationSTACloseDrainsByRefCleanupCreatedByAcceptedTask(t *test
 }
 
 
+func TestNativeAutomationSTAPostFailureRollsBackDoAndCloseAdmission(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalPost := nativeSTAPostThreadMessageCall
+	defer func() {
+		nativeSTAPostThreadMessageCall = originalPost
+		_ = apartment.Close()
+	}()
+
+	nativeSTAPostThreadMessageCall = func(uint32) error {
+		return fmt.Errorf("%w: injected PostThreadMessageW failure", ErrNativeAutomationSTAPostFailed)
+	}
+	if err := apartment.Do(func() error { return nil }); !errors.Is(err, ErrNativeAutomationSTAPostFailed) {
+		t.Fatalf("Do after injected wake failure=%v; want ErrNativeAutomationSTAPostFailed", err)
+	}
+	if err := apartment.Close(); !errors.Is(err, ErrNativeAutomationSTAPostFailed) {
+		t.Fatalf("Close after injected wake failure=%v; want ErrNativeAutomationSTAPostFailed", err)
+	}
+
+	apartment.mu.Lock()
+	closed, queued := apartment.closed, len(apartment.queue)
+	apartment.mu.Unlock()
+	if closed || queued != 0 {
+		t.Fatalf("failed wake left apartment closed=%v queued=%d; want open and empty", closed, queued)
+	}
+
+	nativeSTAPostThreadMessageCall = originalPost
+	if err := apartment.Do(func() error { return nil }); err != nil {
+		t.Fatalf("STA did not accept work after failed Close rollback: %v", err)
+	}
+	if err := apartment.Close(); err != nil {
+		t.Fatalf("Close retry after restoring message post: %v", err)
+	}
+}
+
 func TestNativeAutomationSTACloseRefusesWhileNativeEventCallbackLeaseIsActive(t *testing.T) {
 	apartment, err := NewNativeAutomationSTA()
 	if err != nil {
