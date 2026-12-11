@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -270,5 +271,78 @@ func TestDetachWithEventsUsesDeterministicFieldOrder(t *testing.T) {
 	}
 	if len(instance.withEventsUnsubs) != 0 {
 		t.Fatalf("pending unsubscribers after successful detach = %v, want none", instance.withEventsUnsubs)
+	}
+}
+
+
+func TestConcurrentRollbackPublicationsAreAllRetriedByActiveDetach(t *testing.T) {
+	const obligations = 24
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	detachDone := make(chan error, 1)
+	var enteredOnce sync.Once
+	instance := &classInstance{
+		listeners: make(map[string]map[uint64]EventHandler),
+		withEventsUnsubs: map[string][]func(){
+			"initial": {
+				func() {
+					enteredOnce.Do(func() { close(entered) })
+					<-release
+				},
+			},
+		},
+		withEventsGeneration: make(map[string]uint64),
+	}
+
+	go func() { detachDone <- instance.detachWithEvents() }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("initial unsubscribe did not enter")
+	}
+
+	var attempts [obligations]atomic.Int32
+	var group sync.WaitGroup
+	errs := make(chan error, obligations)
+	group.Add(obligations)
+	for i := 0; i < obligations; i++ {
+		i := i
+		go func() {
+			defer group.Done()
+			err := instance.rollbackWithEventsSubscriptions("late", []func(){func() {
+				if attempts[i].Add(1) == 1 {
+					panic(errors.New("transient rollback cleanup"))
+				}
+			}})
+			errs <- err
+		}()
+	}
+	group.Wait()
+	close(errs)
+	for err := range errs {
+		if err == nil || !strings.Contains(err.Error(), "transient rollback cleanup") {
+			close(release)
+			<-detachDone
+			t.Fatalf("rollback result = %v, want retained transient failure", err)
+		}
+	}
+
+	close(release)
+	select {
+	case err := <-detachDone:
+		if err != nil {
+			t.Fatalf("active detach after concurrent publications: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("active detach did not consume concurrent cleanup publications")
+	}
+
+	for i := 0; i < obligations; i++ {
+		if got := attempts[i].Load(); got != 2 {
+			t.Fatalf("late cleanup %d attempts = %d, want 2", i, got)
+		}
+	}
+	if len(instance.withEventsUnsubs) != 0 {
+		t.Fatalf("pending cleanup obligations after active detach = %d, want 0", len(instance.withEventsUnsubs))
 	}
 }
