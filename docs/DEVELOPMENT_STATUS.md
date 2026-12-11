@@ -1,3 +1,13 @@
+# Unsubscribe reentry during an in-flight STA Invoke — 2026-12-11
+
+Added `TestNativeAutomationEventUnsubscribeReentryDuringInFlightSTAInvoke`. A worker invokes the event sink while its handler runs on a real source STA. External unsubscribe then waits for STA teardown while the active callback re-enters the same closure. The test asserts prompt in-progress rejection, completion of external teardown, and release of the subscription, connection point, and sink. COM calls remain controlled test seams; no external Office server is used.
+
+- Test commit: `c089b45365ddb26e3416bf2aa4e6f64d9e2e915a`.
+- Detail: [in-flight Invoke addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_INFLIGHT_INVOKE.md).
+- Validation: not executed. Previous Actions run #22844 (`48712228568`) failed both jobs with null step summaries; job-log retrieval returned BlobNotFound. No pass is claimed.
+
+---
+
 # Event unsubscribe cleanup-panic retry regression — 2026-12-11
 
 Added `TestNativeAutomationEventUnsubscribePanicRemainsRetryable`. It injects a cleanup panic, verifies propagation, retries successfully, then verifies idempotent close with exactly two cleanup attempts. This covers the deferred reset of the unsubscribe in-progress state.
