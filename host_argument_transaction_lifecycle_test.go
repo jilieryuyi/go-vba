@@ -492,8 +492,13 @@ func TestPublicHostTransactionSerializesStageBeforeCommitAndRejectsPostCommitOpe
 	stageDone := make(chan error, 1)
 	go func() { stageDone <- adapter.Stage(context.Background(), location, runtime.Long(42)) }()
 	<-stageEntered
+	commitStarted := make(chan struct{})
 	commitDone := make(chan error, 1)
-	go func() { commitDone <- adapter.Commit(context.Background()) }()
+	go func() {
+		close(commitStarted)
+		commitDone <- adapter.Commit(context.Background())
+	}()
+	<-commitStarted
 	select {
 	case <-commitEntered:
 		t.Fatal("Commit callback overlapped an active Stage callback")
