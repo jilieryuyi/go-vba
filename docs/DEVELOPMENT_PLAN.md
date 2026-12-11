@@ -3,8 +3,9 @@
 - [x] Close the tracked/shared Static Environment inventory test context and assert successful teardown.
 - [x] Close the completed-token diagnostic test context and assert successful teardown.
 - [x] Close the lexical-parent-chain diagnostic test context and assert successful teardown.
+- [x] Close the foreign token-owning context, remove the test-only foreign alias, and close the observing context.
 - [ ] Run the focused cleanup diagnostic tests and full Go 1.23 Linux/Windows validation matrix on runners that execute actual steps.
-- Evidence: code commit `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0`; [cleanup diagnostic test ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md). No test execution is claimed.
+- Evidence: code commits `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0` and `6b6ed832321eaa10b985bf3ccefed6b77e2f7f23`; [cleanup diagnostic test ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md). No test execution is claimed.
 
 ---
 
