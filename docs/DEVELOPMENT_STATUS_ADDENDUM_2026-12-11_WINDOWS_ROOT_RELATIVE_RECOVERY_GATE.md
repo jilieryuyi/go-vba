@@ -25,3 +25,18 @@ The changes are committed, but no local Windows Go execution is available here. 
 2. Implement Epoch read and atomic replacement relative to that handle, preserving monotonicity and durability semantics.
 3. Add root replacement, reparse, no-replace, epoch monotonicity, and cleanup-failure tests.
 4. Run all tests on real Linux and Windows runners before declaring the Recovery Lease hardening complete.
+
+## Windows Recovery Lease root-relative follow-up
+
+Date: 2026-12-11
+
+- Split the Windows marker and epoch-read implementations away from the generic `!linux` fallback.
+- Added Windows marker reads through a verified root directory handle, with reparse-point/directory rejection and a 64 KiB bound.
+- Added Windows marker publication using an exclusive temp entry, handle-based flush, no-replace hard-link publication, and handle-based temp unlink. Marker removal now opens the child relative to the pinned root with DELETE access and applies deletion to that handle.
+- Added Windows Epoch reads relative to the verified root handle, bounded to nine bytes.
+- Added Windows Epoch increment with an operation-gate-protected read, exclusive relative temp creation, flush, and atomic `NtSetInformationFile(FileRenameInformation)` replacement relative to the same root handle.
+- Added Windows regressions for marker publish/read/remove, collision preservation, temporary-name cleanup, and root replacement rejection.
+- Commits: marker read/remove `412a66a17af9c7f2b5c5e5c443542733fdebf885`, marker publication `ea2f0473779ec7dc74a51784c2e1606ded755243`, epoch read `fac371d203d1ae77f80c3cdce44b138f0defab3f`, epoch write `46085633f23e5ec65eb230ce30dca8de803e9ee6`, random-source correction `7a2bb97c8192501797ae1b93f4c0e28501a3d7ad`, Windows marker regressions `8c9731d274f751b7180fd53d553514e2e09d011f`.
+- Remaining audit items: temp-orphan cleanup still needs a Windows root-relative implementation; the durability sync callback currently resolves the configured root pathname after the handle-relative namespace operation and must be audited/reworked so it flushes the pinned directory identity; add epoch monotonicity, max-value, malformed-file, and failure-injection tests.
+- Validation remains unverified. Push run #23041 (`48731070665`) failed both Go 1.23 jobs with `steps=null` and no job logs. This is not evidence of compilation or test failure, and is not a pass. No local Windows execution was performed.
+- Do not mark this hardening complete until Windows compile/tests and Linux full/race/vet/format checks execute successfully on assigned runners.
