@@ -1438,6 +1438,35 @@ func (c *EvaluationContext) Close() error {
 			c.classInstanceCount(),
 		))
 	}
+	// Queue checks above protect known cleanup classes. The dependency registry
+	// is the final cross-cutting ledger: never mark the context closed while an
+	// obligation remains pending, even if a future cleanup owner forgot to add
+	// its queue to the explicit checks above.
+	if c.cleanupDependencies != nil {
+		pending, _, invariantErr := c.cleanupDependencies.SnapshotWithEvents()
+		if invariantErr != nil {
+			result = errors.Join(result, fmt.Errorf("validate cleanup dependency registry before closing: %w", invariantErr))
+		}
+		if len(pending) > 0 {
+			owners := make(map[string]int)
+			for _, obligation := range pending {
+				owners[obligation.Owner]++
+			}
+			ownerNames := make([]string, 0, len(owners))
+			for owner := range owners {
+				ownerNames = append(ownerNames, owner)
+			}
+			sort.Strings(ownerNames)
+			details := make([]string, 0, len(ownerNames))
+			for _, owner := range ownerNames {
+				details = append(details, fmt.Sprintf("%s=%d", owner, owners[owner]))
+			}
+			result = errors.Join(result, fmt.Errorf(
+				"%w: %d cleanup dependency token(s) remain before context close (%s)",
+				ErrHostCleanupPending, len(pending), strings.Join(details, ", "),
+			))
+		}
+	}
 	if result != nil {
 		// Keep the context sealed against new work. A subsequent Close retries
 		// only the resources that remain attached after successful cleanup.
