@@ -7724,3 +7724,11 @@ Date: 2026-12-11
 - Added `TestNativeAutomationSTAWorkerPanicCompletesAcceptedQueuedTasks` with three queued callers.
 - Commits: `e9a3d30d0b7e7bde0abf744a54353112ada05ca6`, `00f73a8d1f9f301accbb6b09bf9dcf250f30144a`, `0bd80f1324038b8f63cda17f645ed8bad68f5282`.
 - Not executed. Next inspect whether `NewNativeAutomationSTA` can block if the worker exits before publishing `ready`; then run full Windows amd64 tests and Linux test/race/vet/Windows cross-compilation when CI runner provisioning is restored.
+
+
+## Next: validate STA startup/worker failure paths
+
+- Constructor now observes either `ready` or `done`; a panic before readiness returns the retained worker error rather than blocking indefinitely. COM initialization failures are also retained before signaling readiness.
+- Added `TestNewNativeAutomationSTAReportsWorkerPanicBeforeReady` with an injected COM initialization panic.
+- Commits: `8f12552c1849aeb818043e3af495045bca933b07`, `2a23d4f417d6b1d1896d63113326aabef6899157`.
+- All recent Windows-native tests remain unexecuted. Need real Windows run, plus Linux full tests/race/vet and Windows amd64/arm64 cross compilation. Check package-wide test parallelism before using global injected function variables concurrently.
