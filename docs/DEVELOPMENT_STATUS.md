@@ -21932,3 +21932,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Added public-wrapper lifecycle tests for STA and MTA: temporary lease is balanced after Advise, connection point owns one reference while subscribed, Unadvise releases it, and final owner/point teardown leaves no native sink registration.
 - Test commit: `434bebe3c43144c33791f54e2566253b43eed9ec`; detail: [STA/MTA lease-balance addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_LEASE_BALANCE.md).
 - Not executed; no formatting, compilation, test, race, vet, or native COM success is claimed.
+
+
+## Failed Advise cleanup propagation — 2026-12-11
+
+- Added STA/MTA public-wrapper integration tests for failed HRESULT after a nonzero Advise cookie. They assert `errors.As` still finds `NativeAutomationAdviseError` through `errors.Join`, the cleanup Subscription/Cookie survives, temporary Lease count returns to zero, and Unadvise through the source apartment drops the connection-point reference.
+- Tests: `TestNativeAutomationSTAAdviseEventSinkFailurePreservesApartmentCleanup`, `TestNativeAutomationMTAAdviseEventSinkFailurePreservesApartmentCleanup`.
+- Commit: `a6a5822412b6a018724c0d8c19f2675c2b41b13e`; [details](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md).
+- Not executed; formatting, compile, tests, race, vet, and native Windows COM remain unverified until a runner executes them.
