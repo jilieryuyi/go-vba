@@ -174,11 +174,16 @@ func unlinkHostArgumentTransactionStoreEntryAt(dir *os.File, name string) error 
 	return nil
 }
 
-func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) error {
+func syncHostArgumentTransactionStoreDirectory(root string, expected os.FileInfo) (retErr error) {
 	dir, err := openHostArgumentTransactionStoreDirectory(root, expected)
 	if err != nil { return err }
-	defer dir.Close()
-	return dir.Sync()
+	if syncErr := dir.Sync(); syncErr != nil {
+		retErr = fmt.Errorf("govba: sync transaction store directory handle: %w", syncErr)
+	}
+	if closeErr := dir.Close(); closeErr != nil {
+		retErr = errors.Join(retErr, fmt.Errorf("govba: close transaction store directory handle after sync: %w", closeErr))
+	}
+	return retErr
 }
 
 // Non-Windows platforms use their own staging-temp recovery policy.
