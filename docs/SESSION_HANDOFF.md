@@ -1,3 +1,12 @@
+## Follow-up: correct apartment teardown hook declarations — 2026-12-11
+
+- Source review found trailing commas in the grouped STA and MTA `var` declarations for the injected before-task hooks. Removed them in commits `2045233775bcb0de0354d85339c0b257e00dc467` and `2c9061d8f569a614690fc60d20ee4e09a47f8e84`.
+- Detail: [Apartment hook declaration correction](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_APARTMENT_HOOK_DECLARATION_FIX.md).
+- Actions run #23201 (`48746161444`) again failed with runner_id=0, empty runner_name, and steps=[]. It did not execute the compiler or tests; syntax fix remains unverified by Go tooling.
+- Next: get a real Windows runner and run gofmt, focused STA/MTA native tests, Linux tests/race/vet, and supported Windows cross-compiles. Keep package-level hook tests non-parallel.
+
+---
+
 ## STA/MTA COM uninitialization panic parity — 2026-12-11
 
 - Detail: [STA/MTA COM teardown panic audit](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_APARTMENT_COM_UNINITIALIZE_PANIC.md).
