@@ -1,3 +1,13 @@
+## Gate Class teardown on Context event detachment — 2026-12-11
+
+- Added `TestContextCloseDefersClassTerminationUntilEventDetachRetry` in `internal/interpreter/context_event_callback_admission_test.go`.
+- First unsubscribe panics; Context.Close must return `ErrHostCleanupPending` without running `Class_Terminate`, disposing the instance, or releasing its field Environment. Successful retry must detach first and terminate exactly once.
+- Commits: `bb1aa4b4b2a52215dfb102bdff6e6fceda0bf5e5`, `bfa1a93235066a09e7d8fb1e5d8ef0feeaf5b086`, `848f441fad8d60168660d833c9b1c9d0f9c0fa62`. Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_DETACH_CLASS_TEARDOWN_ORDER.md`.
+- Validation remains unverified because Actions jobs complete without step records / runner execution.
+- Next: verify the new workflow run, then expand multi-source and class-owned WithEvents teardown ordering tests and run focused suites under `-race`.
+
+---
+
 ## Late external event rejection after failed Context.Close detach — 2026-12-11
 
 - Added `TestContextCloseBlocksLateEventsAfterUnsubscribeFailure` in `internal/interpreter/context_event_callback_admission_test.go`.
