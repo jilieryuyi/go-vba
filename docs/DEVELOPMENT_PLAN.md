@@ -1,3 +1,14 @@
+## 2026-12-11 — Real STA ByRef cleanup retry
+
+- [x] Run native event sink Invoke inside a real NativeAutomationSTA.Do callback.
+- [x] Verify every mocked IDispatch::Release attempt runs on the owning STA thread.
+- [x] Verify a second real STA cannot consume the owning STA's pending cleanup.
+- [x] Verify the owning real STA retry drains the queue and restores the expected reference count.
+- [ ] Exercise Advise/Invoke/Unadvise/connection-point close/sink close as one real-STA event-source lifecycle.
+- [ ] Verify teardown behavior when cleanup remains pending across the first Unadvise attempt.
+- [ ] Restore actionable CI logs and run Windows native plus full Go test matrices.
+- Evidence: test commit da99b2b6902fda5f74d4b6d7c55662db1c3d087e; see [real STA retry addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REAL_STA_BYREF_RETRY.md). Execution remains pending until a Windows job provides actual step logs and a successful test result.
+
 ## 2026-12-11 — Native Invoke ByRef partial SAFEARRAY cleanup queue
 
 - [x] Exercise partial SAFEARRAY decode failure through the native event sink Invoke callback.
