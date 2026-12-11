@@ -20,3 +20,9 @@ Not executed locally. GitHub Actions has repeatedly reported failed jobs without
 
 - Run focused lifecycle tests under `-race` and the full Go 1.23 suite once CI logs/runners are available.
 - Continue checking that retryable Close does not admit duplicate cleanup ownership transfers from concurrent callbacks.
+
+## CI observation
+
+- Workflow run 48698574017 (run 22657) was retried after the concurrent Close test commit.
+- Both Go 1.23 jobs again completed with failure and no step summaries/log URLs. Fetching the test job log returned BlobNotFound.
+- The failure cause remains unknown. This is not evidence that the new regression failed, nor evidence that it passed. No execution result can be claimed.
