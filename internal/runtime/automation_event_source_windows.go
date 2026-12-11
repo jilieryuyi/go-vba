@@ -29,6 +29,7 @@ func (err *NativeAutomationEventSourceCleanupError) RetryCleanup() error {
 	if err == nil || err.Apartment == nil { return nil }
 	return err.Apartment.Do(func() error {
 		if err.Subscription != nil { if cause := err.Subscription.Unadvise(); cause != nil { return cause } }
+		if cause := RetryNativeAutomationEventByRefCleanup(err.Apartment); cause != nil { return cause }
 		if err.Point != nil { if cause := err.Point.Close(); cause != nil { return cause } }
 		if err.Sink != nil { if cause := err.Sink.Close(); cause != nil { return cause } }
 		err.Subscription, err.Point, err.Sink = nil, nil, nil
@@ -128,6 +129,9 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		if closed { return }
 		if err := source.apartment.UnadviseEventSubscription(subscription); err != nil {
 			panic(fmt.Errorf("unsubscribe COM event %s: %w", member.Name, err))
+		}
+		if err := RetryNativeAutomationEventByRefCleanup(source.apartment); err != nil {
+			panic(fmt.Errorf("retry COM event ByRef cleanup %s: %w", member.Name, err))
 		}
 		if err := source.apartment.CloseConnectionPoint(point); err != nil {
 			panic(fmt.Errorf("close COM event connection point %s: %w", member.Name, err))
