@@ -8549,3 +8549,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Verify the accepted cleanup transaction completes before STA shutdown and releases retained ownership exactly once.
 - [ ] Execute the focused Windows test and full Go 1.23 format/test/race/vet/native matrix with actionable logs.
 - Evidence: test commits `81f10574a59af850642d27250f57dd52a9cfb0b0` and `40a5e2b520bc7bc9840e2a4476bd9aea90ba8ac9`; execution remains unverified.
+
+
+## 2026-12-11 — Preserve failed Advise cookie through event-source rollback
+
+- [x] Recover `NativeAutomationAdviseError.Subscription` through wrapped/joined errors when `SubscribeAutomationEvent` receives an Advise failure.
+- [x] Pass the retained failed-Advise subscription into atomic setup rollback instead of attempting to close the point while its cookie is still active.
+- [x] Add regression coverage for typed-cookie extraction from joined errors and negative/nil cases.
+- [ ] Add a full fake-COM `SubscribeAutomationEvent` integration regression proving Unadvise retry, point teardown, sink teardown, and STA shutdown after setup failure.
+- [ ] Execute focused Windows tests and full Go 1.23 quality matrix with actionable logs.
+- Evidence: implementation `e782c3ad5b20f5c9074cdd902eb38cfbc26d285e`, helper refactor `a3085bd0984fe41962daba2600ace5ee0a402fcf`, regression `2f2a37ed66416a5648148d61a3368d030c70ae1f`; execution unverified.
