@@ -523,26 +523,28 @@ func enqueueNativeAutomationEventByRefCleanup(reference *nativeAutomationEventBy
 // resource releases on the owning STA. Call it before tearing down that STA.
 func RetryNativeAutomationEventByRefCleanup(apartment *NativeAutomationSTA) error {
 	if apartment == nil { return errors.New("nil COM event cleanup STA") }
-	return apartment.Do(func() error {
+	return apartment.Do(retryNativeAutomationEventByRefCleanupOnSTA)
+}
+
+func retryNativeAutomationEventByRefCleanupOnSTA() error {
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	pending := nativeAutomationEventByRefCleanupQueue.items
+	nativeAutomationEventByRefCleanupQueue.items = nil
+	nativeAutomationEventByRefCleanupQueue.Unlock()
+	var result error
+	var failed []*nativeAutomationEventByRefReference
+	for _, reference := range pending {
+		if err := reference.close(); err != nil {
+			result = errors.Join(result, err)
+			failed = append(failed, reference)
+		}
+	}
+	if len(failed) != 0 {
 		nativeAutomationEventByRefCleanupQueue.Lock()
-		pending := nativeAutomationEventByRefCleanupQueue.items
-		nativeAutomationEventByRefCleanupQueue.items = nil
+		nativeAutomationEventByRefCleanupQueue.items = append(failed, nativeAutomationEventByRefCleanupQueue.items...)
 		nativeAutomationEventByRefCleanupQueue.Unlock()
-		var result error
-		var failed []*nativeAutomationEventByRefReference
-		for _, reference := range pending {
-			if err := reference.close(); err != nil {
-				result = errors.Join(result, err)
-				failed = append(failed, reference)
-			}
-		}
-		if len(failed) != 0 {
-			nativeAutomationEventByRefCleanupQueue.Lock()
-			nativeAutomationEventByRefCleanupQueue.items = append(failed, nativeAutomationEventByRefCleanupQueue.items...)
-			nativeAutomationEventByRefCleanupQueue.Unlock()
-		}
-		return result
-	})
+	}
+	return result
 }
 
 func pendingNativeAutomationEventByRefCleanupCount() int {
