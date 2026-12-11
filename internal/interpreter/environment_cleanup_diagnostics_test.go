@@ -105,6 +105,13 @@ func TestCleanupDiagnosticsMarksForeignRegistryEnvironmentToken(t *testing.T) {
 	if item.RegistryMatch || item.TokenPending {
 		t.Fatalf("foreign Registry token was accepted as local pending dependency: %+v", item)
 	}
+	if err := foreignContext.Close(); err != nil {
+		t.Fatalf("close foreign token owner: %v", err)
+	}
+	delete(ctx.staticLocals, nil)
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("close local context: %v", err)
+	}
 }
 
 func TestCleanupDiagnosticsMarksAttachedCompletedEnvironmentToken(t *testing.T) {
