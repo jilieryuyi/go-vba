@@ -4,8 +4,11 @@ package runtime
 
 import (
 	"errors"
+	goruntime "runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
