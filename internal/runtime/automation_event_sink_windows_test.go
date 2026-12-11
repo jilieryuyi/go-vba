@@ -1611,3 +1611,126 @@ func TestNativeAutomationEventByRefPartialSafeArrayDecodeRetainsFailedInterfaceR
 		t.Fatalf("idempotent close changed ownership: releases=%d refs=%d", releaseCalls, refCount)
 	}
 }
+
+
+func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTACleanup(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	var vtable [3]uintptr
+	var object [2]uintptr
+	object[0] = uintptr(unsafe.Pointer(&vtable[0]))
+	interfacePointer := uintptr(unsafe.Pointer(&object[0]))
+	vtable[1], vtable[2] = 1, 2
+	refCount, addRefCalls, releaseCalls := 1, 0, 0
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 1 || pointer != interfacePointer { t.Fatalf("unexpected AddRef function=%#x pointer=%#x", function, pointer) }
+		addRefCalls++
+		refCount++
+		return uintptr(refCount)
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 2 || pointer != interfacePointer { t.Fatalf("unexpected Release function=%#x pointer=%#x", function, pointer) }
+		releaseCalls++
+		// The first failure comes from partial-snapshot rollback. The second
+		// comes from Invoke's deferred scope close. The owning-STA retry succeeds.
+		if releaseCalls <= 2 { panic(errors.New("injected transient IDispatch::Release failure")) }
+		refCount--
+		if refCount < 0 { t.Fatalf("COM reference count underflow: %d", refCount) }
+	}
+
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 1
+		return 0
+	}
+	safeArrayGetElementCall = func(_ uintptr, indices, output uintptr) uintptr {
+		index := *(*int32)(unsafe.Pointer(indices))
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		if index == 0 {
+			refCount++ // SafeArrayGetElement temporary VARIANT owns one reference.
+			layout.vt = uint16(AutomationVTDispatch)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(interfacePointer))
+			return 0
+		}
+		layout.vt = 0x7fff
+		return 0
+	}
+	variantClearCall = func(pointer uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		if AutomationVARTYPE(layout.vt) == AutomationVTDispatch { refCount-- }
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+
+	arrayPointer := uintptr(0xCAFE)
+	var nativeArgument nativeVARIANTARGLayout
+	nativeArgument.vt = uint16(AutomationVTArray | AutomationVTVariant | AutomationVTByRef)
+	binary.LittleEndian.PutUint64(nativeArgument.unionBytes(), uint64(uintptr(unsafe.Pointer(&arrayPointer))))
+	params := nativeEventDISPPARAMS{Args: uintptr(unsafe.Pointer(&nativeArgument)), ArgCount: 1}
+	var nullIID nativeCOMGUID
+	var argErr uint32
+	var handlerCalls atomic.Int32
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		handlerCalls.Add(1)
+		return nil
+	})
+	if err != nil { t.Fatal(err) }
+	defer sink.Close()
+
+	// A test apartment token is sufficient here: invoke and retry use the
+	// internal on-STA queue primitive, avoiding a real COM thread in this
+	// deterministic native-callback unit test.
+	apartment := &NativeAutomationSTA{}
+	state := nativeEventState(sink.Pointer())
+	if state == nil { t.Fatal("event sink state is not registered") }
+	state.apartment = apartment
+
+	hr := nativeEventInvoke(sink.Pointer(), 77, uintptr(unsafe.Pointer(&nullIID)), 0, 1,
+		uintptr(unsafe.Pointer(&params)), 0, 0, uintptr(unsafe.Pointer(&argErr)))
+	if hr != nativeCOMEFail {
+		t.Fatalf("Invoke HRESULT=%#x, want E_FAIL because cleanup also failed", hr)
+	}
+	if argErr != 0 { t.Fatalf("argument error index=%d, want 0", argErr) }
+	if handlerCalls.Load() != 0 { t.Fatalf("handler called %d times after argument snapshot failure", handlerCalls.Load()) }
+	if addRefCalls != 1 || releaseCalls != 2 {
+		t.Fatalf("before STA retry: AddRef=%d Release=%d, want 1 and 2", addRefCalls, releaseCalls)
+	}
+	if refCount != 2 { t.Fatalf("before STA retry COM refs=%d, want source + retained decoded lease", refCount) }
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	queued := len(nativeAutomationEventByRefCleanupQueue.items)
+	queuedApartment := (*NativeAutomationSTA)(nil)
+	if queued != 0 { queuedApartment = nativeAutomationEventByRefCleanupQueue.items[0].apartment }
+	nativeAutomationEventByRefCleanupQueue.Unlock()
+	if queued != 1 { t.Fatalf("pending cleanup queue length=%d, want 1", queued) }
+	if queuedApartment != apartment { t.Fatal("cleanup queue entry is not associated with the source STA") }
+
+	if err := retryNativeAutomationEventByRefCleanupOnSTA(&NativeAutomationSTA{}); err != nil {
+		t.Fatalf("retry on unrelated STA: %v", err)
+	}
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	stillQueued := len(nativeAutomationEventByRefCleanupQueue.items)
+	nativeAutomationEventByRefCleanupQueue.Unlock()
+	if stillQueued != 1 { t.Fatalf("unrelated STA consumed cleanup queue entry: remaining=%d", stillQueued) }
+
+	if err := retryNativeAutomationEventByRefCleanupOnSTA(apartment); err != nil {
+		t.Fatalf("retry on owning STA: %v", err)
+	}
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	remaining := len(nativeAutomationEventByRefCleanupQueue.items)
+	nativeAutomationEventByRefCleanupQueue.Unlock()
+	if remaining != 0 { t.Fatalf("cleanup queue remains after owning-STA retry: %d", remaining) }
+	if releaseCalls != 3 || refCount != 1 {
+		t.Fatalf("after owning-STA retry: Release=%d refs=%d, want 3 and source reference only", releaseCalls, refCount)
+	}
+}
