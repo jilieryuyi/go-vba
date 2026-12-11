@@ -7561,3 +7561,11 @@ Date: 2026-12-11
 - Actual remaining design question: store/lease retain root path plus `os.FileInfo`, not a persistent native directory handle. Release cannot currently reopen the original directory while it remains renamed. Consider retained root-handle ownership only after tracing all store/lease lifetimes, Release retry, stale cleanup, and explicit Close semantics.
 - Plan updated in `DEVELOPMENT_PLAN.md`; source audit and continuation checkpoint corrected.
 - CI Run #23074 (`48734656795`) and failed-job rerun both failed without steps or downloadable logs. No tests are claimed as executed or passing. Run focused Linux/Windows tests, full Go 1.23 test/race/vet, and Windows native/cross-build matrix when actionable runners are available.
+
+
+## Recovery Lease Release directory-sync retry — 2026-12-11
+
+- Added `TestFileMutationBatchRecoveryLeaseReleaseRetriesAfterDirectorySyncFailure` (commit `621cac5e40137b59e08a96a40ffd492519c54bda`).
+- Injects a directory sync failure after Release has unlinked its own marker. Verifies the error is surfaced, the lease records removal-pending state, retry syncs even though the marker is absent, and subsequent Release is idempotent.
+- This test is authored, not executed. Run focused tests and full Go 1.23 format/test/race/vet matrix on Linux and Windows with actionable logs.
+- Latest observed push run #23077 (`48734829886`) failed both jobs without steps/logs. Direct log retrieval returned BlobNotFound. This is runner/log infrastructure evidence, not a code-level test failure and not a pass.
