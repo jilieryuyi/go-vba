@@ -4,7 +4,7 @@ Date: 2026-12-11
 
 Added `TestEnvironmentCloseRetryOwnsFailedReleaseAfterConcurrentContenders`. It blocks the initial Host Release callback, starts 32 competing Close calls, and requires every contender to receive `ErrEnvironmentClosing`. The owning Close then returns an injected temporary Release error without marking the Environment complete. A later Close retries the outstanding Release, succeeds exactly once, and a subsequent Close remains idempotent.
 
-The shared lifecycle test fixture now supports an injected Release error and preserves that callback across object-reference clones.
+The shared lifecycle test fixture now supports an injected Release error and preserves that callback across object-reference clones. A follow-up hardens timeout paths so a failing contender assertion cannot block indefinitely while waiting for the owning Close goroutine.
 
 Files:
 - `internal/interpreter/environment_close_retry_contenders_test.go`
@@ -14,6 +14,7 @@ Commits:
 - `4f34248a4ccbbec4733309c5292828990d6d0eca` — injectable Release failure fixture.
 - `f63ed97d37f025431327e5deb752c344a91a9ae2` — retryable concurrent Close regression.
 - `9f3d2b5fd7912598e90ab97554e65678f8d843e2` — preserve failure injection across clones.
+- `be3aafeae0b51ea2e4ab2424e33b5298fb840977` — keep contender failure paths bounded.
 
 Validation: not executed locally. GitHub Actions run 48700172583 (#22681) reports both Go 1.23 jobs failed with `steps: null` and no job log URLs, so it provides no source/test diagnostics and no evidence the new tests ran. Failed jobs have been re-queued once; result is pending. No compile, test, race, vet, formatting, or platform pass is claimed. Required checks remain focused lifecycle tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and `gofmt` on supported platforms.
 
