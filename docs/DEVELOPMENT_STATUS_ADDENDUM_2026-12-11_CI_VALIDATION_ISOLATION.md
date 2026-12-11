@@ -38,3 +38,12 @@ Therefore the current blocker is Actions runner/job startup or service provision
 ## Tracked follow-up
 
 Created [issue #10](https://github.com/jilieryuyi/go-vba/issues/10) to track the runner-provisioning blocker and its acceptance criteria. The latest observed run is #22866; both jobs still have runner_id=0, empty runner names, no steps, and no logs/artifacts. This is an infrastructure blocker, not a Go test verdict.
+
+
+## Follow-up diagnosis — runner startup failure reproduced on latest commit
+
+After linking issue #10, commit `cf9dd1bb5c8a2bd0404256da89c89e90b286c6e4` triggered workflow run [#22867](https://github.com/jilieryuyi/go-vba/actions/runs/48714236613). Both jobs again completed as failures in approximately two seconds. The Jobs API returned `runner_id: 0`, empty `runner_name`, and `steps: []` for both Linux and Windows. No Go command ran, so this run provides no evidence about source correctness.
+
+The workflow definition was re-read and checked: it is active, includes `push`, `pull_request`, and `workflow_dispatch` triggers, and uses the expected `ubuntu-latest` and `windows-latest` labels. Its Linux and Windows validation steps are configured to preserve per-stage results and diagnostics. The repository metadata reports admin/maintain/push permissions for the connected GitHub integration, but the integration does not expose the repository Actions permissions or runner-administration endpoints; those settings cannot be independently confirmed through this connection.
+
+Issue [#10](https://github.com/jilieryuyi/go-vba/issues/10) tracks the required account/repository-side checks: Actions availability and usage limits, hosted-runner availability for this private repository, and self-hosted runner setup if needed. Do not alter or weaken test commands to work around a job that never obtains a runner.
