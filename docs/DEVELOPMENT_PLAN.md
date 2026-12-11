@@ -1,3 +1,10 @@
+## 2026-12-11 — ConnectionPoint Unadvise during in-flight Invoke
+
+- [x] Add a deterministic Windows integration regression covering Advise, blocked Invoke, Unadvise, owner Close, and final temporary-reference release.
+- [ ] Execute the focused Windows native Automation regression and full Go 1.23 quality matrix; keep validation pending until actual steps complete.
+- [ ] Add ByRef resource cleanup failure integration coverage across event callback unwind and sink teardown.
+- Evidence: test `ed39e7e075c8656822a7e18f99f1a3281e60b961`, cleanup hardening `1efa56c1cff452d4a911143f0db24bb5edbdbe11`; [ConnectionPoint Unadvise regression](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONNECTION_POINT_UNADVISE_INVOKE.md). Run `48705270983` (#22746) exposed `steps: null`; no execution is evidenced.
+
 ## 2026-12-11 — Event Sink handler-error lifetime
 
 - [x] Add handler-error variant of in-flight Invoke + owner Close regression.
