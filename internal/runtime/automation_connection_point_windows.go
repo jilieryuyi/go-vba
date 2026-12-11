@@ -441,3 +441,20 @@ func (apartment *NativeAutomationMTA) UnadviseEventSubscription(subscription *Na
 	if apartment == nil { return errors.New("nil source MTA") }
 	return apartment.Do(func() error { return subscription.Unadvise() })
 }
+
+ 
+// RetryAdviseCleanup retries a failed Advise cleanup on the source STA. The
+// cleanup subscription is carried by NativeAutomationAdviseError because
+// Advise may return a cookie even when the HRESULT indicates failure.
+func (apartment *NativeAutomationSTA) RetryAdviseCleanup(adviseErr *NativeAutomationAdviseError) error {
+	if apartment == nil { return errors.New("nil source STA") }
+	if adviseErr == nil || adviseErr.Subscription == nil { return nil }
+	return apartment.UnadviseEventSubscription(adviseErr.Subscription)
+}
+
+// RetryAdviseCleanup retries a failed Advise cleanup on the source MTA.
+func (apartment *NativeAutomationMTA) RetryAdviseCleanup(adviseErr *NativeAutomationAdviseError) error {
+	if apartment == nil { return errors.New("nil source MTA") }
+	if adviseErr == nil || adviseErr.Subscription == nil { return nil }
+	return apartment.UnadviseEventSubscription(adviseErr.Subscription)
+}
