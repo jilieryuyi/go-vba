@@ -216,4 +216,42 @@ func TestCleanupDiagnosticsOrdersContextStaticSlotsDeterministically(t *testing.
 			}
 		}
 	}
+
+func TestCleanupDiagnosticsOrdersModuleStaticSlotsByModuleAndProcedureName(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{Explicit: true})
+	ctx.modules["zeta"] = &moduleRuntime{
+		staticLocals: map[string]*Environment{
+			"zulu": NewEnvironment(),
+			"alpha": NewEnvironment(),
+		},
+	}
+	ctx.modules["alpha"] = &moduleRuntime{
+		staticLocals: map[string]*Environment{
+			"omega": NewEnvironment(),
+			"beta": NewEnvironment(),
+		},
+	}
+
+	want := []string{"alpha.beta", "alpha.omega", "zeta.alpha", "zeta.zulu"}
+	for attempt := 0; attempt < 20; attempt++ {
+		var got []string
+		for _, item := range ctx.CleanupDiagnostics().Environments {
+			if item.Scope == "module-static" {
+				got = append(got, item.Name)
+			}
+		}
+		if len(got) != len(want) {
+			t.Fatalf("module Static diagnostic entries = %v, want %v", got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("module Static diagnostic order = %v, want %v", got, want)
+			}
+		}
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+}
+
 }
