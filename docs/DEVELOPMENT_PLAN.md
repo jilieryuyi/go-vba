@@ -8652,3 +8652,13 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Correct the stale-cleanup test fixture to contain valid JSON (raw string, no escaped quote bytes).
 - [ ] Execute focused/full tests and inspect actionable Linux/Windows CI diagnostics.
 - Evidence: `185e8f0d`, `fdef4c02`, fixture correction `a9beb862`.
+
+
+## 2026-12-11 — Recovery Lease gate-close error propagation
+
+- [x] Propagate gate-close errors from active lease validation and receipt publication.
+- [x] Roll back a newly acquired lease marker when `Acquire` cannot close its gate.
+- [x] Add deterministic close-failure regression coverage for validation and post-callback publication.
+- [ ] Audit epoch-guarded receipt retry/reconciliation so a post-publication close error cannot replay a non-idempotent Host mutation.
+- [ ] Execute focused tests and the full Go 1.23 Linux/Windows format, test, race, vet, and native matrix on functioning runners.
+- Evidence: implementation `185e8f0d10a841b82251da7a7710fc2ec2d33726`; test `fdef4c02b9857a8a825e07267fc5d13e86cec583`; Actions Run #23121 (`48738013564`) has no runner steps or logs, so execution remains unverified.
