@@ -1695,7 +1695,7 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	if err != nil { t.Fatalf("start owning STA: %v", err) }
 	defer apartment.Close()
 	owningApartment = apartment
-	state := nativeEventAcquireState(sink.Pointer())
+	state := nativeEventState(sink.Pointer())
 	if state == nil { t.Fatal("event sink state is not registered") }
 	state.apartment = apartment
 
