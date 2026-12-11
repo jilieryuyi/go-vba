@@ -7537,3 +7537,11 @@ Date: 2026-12-11
 - Added `TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie` (commit `b00534af02b5ae0264ac4589cff64496f8968dda`). It creates a real STA worker with a fake IConnectionPoint and retained failed-Advise cookie.
 - First Unadvise fails: cleanup retains Apartment/Subscription/Point and cookie 91; no point Release is allowed. Second retry succeeds: exactly two Unadvise calls, one point Release, cookie/pointer cleared, cleanup owners relinquished.
 - Still needed: public `SubscribeAutomationEvent` end-to-end fake-COM setup/Advise failure, retained sink owner and sink release, and race with STA.Close. Run Windows focused tests and full quality matrix; execution currently unverified.
+
+
+## Public SubscribeAutomationEvent failed-Advise integration regression — 2026-12-11
+
+- New test: `TestNativeAutomationEventSourceSubscribeAdviseFailureRetainsAndRetriesFullCleanup` (commits `44b0c371cf94349570146f56fb5ceb060f955420`, `f5a2ba47896152989705abc876bd0255bc4910d0`). It enters through public `SubscribeAutomationEvent`, using fake source IDispatch, connection-point container, and connection point.
+- Fake Advise takes a simulated COM sink AddRef, returns failure HRESULT and cookie 91. First Unadvise fails during actual setup rollback. Assert returned CleanupError retains STA/subscription/point/sink/cookie, with no premature point or sink-owner Release and native sink refs still owner+COM. RetryCleanup performs second Unadvise, releases simulated COM sink ref, point, container, and sink owner exactly once, removes sink registry state, and clears all retained owners.
+- Next: validate build/format/tests on Windows, ideally race-sensitive focused run plus full Go 1.23 matrix. Prior Actions jobs had no usable step/log detail; do not claim success without new evidence.
+- After execution evidence, consider extending this scenario with STA.Close competing against RetryCleanup and verify accepted cleanup transaction drains before STA exit.
