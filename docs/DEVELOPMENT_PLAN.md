@@ -8540,3 +8540,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Retry through both STA and MTA apartment-bound APIs and assert the second Unadvise succeeds exactly once more.
 - [ ] Execute the focused Windows regression and full Go 1.23 format/test/race/vet/native matrix on a runner with actionable logs.
 - Evidence: test commit `c9c6336e4774f68050d6eb8a44589508fa941eb8`; execution remains unverified.
+
+
+## 2026-12-11 — Event-source cleanup retry vs STA shutdown
+
+- [x] Exercise `NativeAutomationEventSourceCleanupError.RetryCleanup` with a retained connection point on a live STA.
+- [x] Block the native Release while a concurrent STA.Close publishes shutdown admission closure.
+- [x] Verify the accepted cleanup transaction completes before STA shutdown and releases retained ownership exactly once.
+- [ ] Execute the focused Windows test and full Go 1.23 format/test/race/vet/native matrix with actionable logs.
+- Evidence: test commits `81f10574a59af850642d27250f57dd52a9cfb0b0` and `40a5e2b520bc7bc9840e2a4476bd9aea90ba8ac9`; execution remains unverified.
