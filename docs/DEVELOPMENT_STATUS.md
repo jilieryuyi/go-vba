@@ -1,3 +1,14 @@
+# ConnectionPoint Unadvise during in-flight Invoke — 2026-12-11
+
+Added a Windows/amd64 integration regression that models the COM connection point's retained sink reference. It blocks an in-flight native Invoke, successfully Unadvises the subscription, closes the sink owner, and asserts that the Invoke temporary reference alone keeps the sink state registered until the callback returns. The test then verifies successful Invoke completion and final registry removal.
+
+- Test implementation: `ed39e7e075c8656822a7e18f99f1a3281e60b961`.
+- Cleanup hardening: `1efa56c1cff452d4a911143f0db24bb5edbdbe11`.
+- Detail: [ConnectionPoint Unadvise during in-flight Invoke](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONNECTION_POINT_UNADVISE_INVOKE.md).
+- Validation: run `48705270983` (#22746) completed both jobs as failures with `steps: null` and no log URLs. No Go command execution is evidenced; the cleanup-hardening commit has no associated run visible through the current workflow query. No test pass is claimed.
+
+---
+
 # Event Sink in-flight handler-error regression — 2026-12-11
 
 Added a deterministic handler-error counterpart to the in-flight panic test. The test closes the owner sink while Invoke is blocked, then returns a concrete handler error and verifies E_FAIL/EXCEPINFO plus final release of the temporary Invoke reference. Both blocked-handler tests now defer a `sync.Once`-guarded gate release, preventing goroutine leaks on assertion failures/timeouts.
