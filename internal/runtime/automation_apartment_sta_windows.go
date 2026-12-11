@@ -48,6 +48,7 @@ type nativeSTAMessage struct {
 var (
 	ErrNativeAutomationSTAPostFailed = errors.New("failed to post STA apartment wake message")
 	ErrNativeAutomationSTAMessagePumpFailed = errors.New("native Automation STA message pump failed")
+	ErrNativeAutomationSTAWorkerPanicked = errors.New("native Automation STA worker panicked")
 	nativeSTAPostThreadMessageCall = func(threadID uint32) error {
 		ok, _, callErr := nativeSTAPostThreadMessage.Call(uintptr(threadID), nativeSTAWakeMessage, 0, 0)
 		if ok == 0 {
@@ -255,6 +256,22 @@ func (apartment *NativeAutomationSTA) loop() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	defer close(apartment.done)
+	defer func() {
+		value := recover()
+		if value == nil {
+			return
+		}
+		err := fmt.Errorf("%w: %v", ErrNativeAutomationSTAWorkerPanicked, value)
+		apartment.mu.Lock()
+		pending := apartment.queue
+		apartment.queue = nil
+		apartment.closed = true
+		apartment.terminalErr = err
+		apartment.mu.Unlock()
+		for _, task := range pending {
+			task.done <- err
+		}
+	}()
 
 	id, _, _ := nativeCOMGetCurrentThreadID.Call()
 	apartment.threadID = uint32(id)
