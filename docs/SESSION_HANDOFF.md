@@ -1,3 +1,14 @@
+## STA COM teardown panic propagation — 2026-12-11
+
+- Found and fixed a terminal-error visibility gap: `Close` could return nil when the shutdown task succeeded but deferred `CoUninitialize` panicked during worker exit.
+- Added `nativeSTAUninitializeCOMCall` as a Windows test seam; `Close` now reads `terminalErr` after the worker's done signal.
+- Regression: `TestNativeAutomationSTACloseReportsCOMUninitializePanic`.
+- Commits: `58d5ce09fc638271f34f6b80e2d64354f5b9ba2b`, `49419a694e1dd6c01e9c335d39a2a2b810fab4c8`.
+- Not executed. Check Actions run #23188 (`48745510619`) for actionable runner assignment and logs. Do not mark Windows validation complete without a real execution.
+- Next: inspect the matching MTA worker's teardown/error propagation for the same post-shutdown-task failure window; then add parity coverage and run Windows amd64 native tests, Linux tests/race/vet, and Windows amd64/arm64 cross-compilation.
+
+---
+
 ## Native event ByRef integration — 2026-12-11
 
 - Extended `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle` with a native `VT_I4 | VT_BYREF` event argument and `inout Long` metadata.
