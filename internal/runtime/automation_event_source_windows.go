@@ -158,17 +158,49 @@ func (source *NativeAutomationEventSource) SubscribeAutomationEvent(eventName st
 		return nil, err
 	}
 
+	return newNativeAutomationEventUnsubscribe(func() error {
+		return closeNativeAutomationEventSubscription(source.apartment, subscription, point, sink, member.Name)
+	}), nil
+}
+
+// newNativeAutomationEventUnsubscribe coordinates idempotent teardown without
+// holding its state mutex while COM cleanup synchronously enters the owning
+// STA. Holding that mutex across STA.Do can deadlock when an in-flight event
+// callback re-enters the same unsubscribe closure on the STA thread.
+func newNativeAutomationEventUnsubscribe(cleanup func() error) func() {
 	var mu sync.Mutex
 	closed := false
+	closing := false
 	return func() {
 		mu.Lock()
-		defer mu.Unlock()
-		if closed { return }
-		if err := closeNativeAutomationEventSubscription(source.apartment, subscription, point, sink, member.Name); err != nil {
+		if closed {
+			mu.Unlock()
+			return
+		}
+		if closing {
+			mu.Unlock()
+			panic("COM event unsubscribe already in progress")
+		}
+		closing = true
+		mu.Unlock()
+
+		var err error
+		if cleanup == nil {
+			err = errors.New("nil COM event unsubscribe cleanup")
+		} else {
+			err = cleanup()
+		}
+
+		mu.Lock()
+		closing = false
+		if err == nil {
+			closed = true
+		}
+		mu.Unlock()
+		if err != nil {
 			panic(err)
 		}
-		closed = true
-	}, nil
+	}
 }
 
 func dispatchNativeAutomationEvent(member NativeAutomationEventMember, call NativeAutomationEventCall, handler func([]AutomationEventArgument) error) error {
