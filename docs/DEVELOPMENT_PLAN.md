@@ -8670,4 +8670,4 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Reload the receipt through the durable journal and verify the first publication is visible despite the wrapper error.
 - [x] Retry the identical epoch-guarded receipt and assert the journal remains at exactly version [1], with no duplicate frame.
 - [ ] Execute the focused regression, full `go test ./...`, race, vet, Linux, and Windows native matrix on functioning runners.
-- Evidence: test commit `35ef984f3e0ab808070f74899bb7b86669da1f20`. This is committed test code, not an execution result; CI runner diagnostics remain unavailable.
+- Evidence: test commits `35ef984f3e0ab808070f74899bb7b86669da1f20` (regression) and `a09ae811a41ec5bbf1d704c02cf862518ef10e94` (imports). This is committed test code, not an execution result; CI runner diagnostics remain unavailable.
