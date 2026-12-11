@@ -1,3 +1,14 @@
+## Deterministic Context event subscription teardown — 2026-12-11
+
+- Audited `EvaluationContext.closeEventSubscriptions`: the snapshot was safe, but direct map iteration made host unsubscribe order and aggregated diagnostics nondeterministic.
+- Changed teardown to process subscription IDs in ascending registration order; callbacks remain outside the registry mutex and failed obligations remain retryable.
+- Added `TestCloseEventSubscriptionsUsesRegistrationOrder` to assert order and successful registry drainage.
+- Commits: `720aabc754f5486819d9f4a91ed10c6118ccd73e`, `4989201674bfe86541dea2b12d1082d38de9372f`. Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_DETERMINISTIC_CONTEXT_EVENT_TEARDOWN.md`.
+- Validation pending; Actions runner assignment remains unavailable (runner ID 0, no steps).
+- Next: inspect remaining Context.Close cleanup registries for nondeterministic callback ordering and confirm dependency-registry ordering remains authoritative.
+
+---
+
 ## Concurrent WithEvents rollback publication coverage — 2026-12-11
 
 - Added `TestConcurrentRollbackPublicationsAreAllRetriedByActiveDetach` to cover 24 simultaneous rollback failures publishing unsubscribe obligations after the active detach pass has taken its snapshot.
