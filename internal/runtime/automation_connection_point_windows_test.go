@@ -837,3 +837,135 @@ func TestNativeAutomationEventUnsubscribePanicRemainsRetryable(t *testing.T) {
 		t.Fatalf("cleanup calls=%d; want panic attempt plus successful retry", calls)
 	}
 }
+
+
+func TestNativeAutomationEventUnsubscribeReentryDuringInFlightSTAInvoke(t *testing.T) {
+	sta, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatalf("start source STA: %v", err)
+	}
+	defer sta.Close()
+
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer runtime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+
+	callbackEntered := make(chan struct{})
+	cleanupStarted := make(chan struct{})
+	reentryResult := make(chan any, 1)
+	var unsubscribe func()
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		return dispatchNativeAutomationEventOnApartment(sta, NativeAutomationEventMember{DISPID: 91}, call, func([]AutomationEventArgument) error {
+			close(callbackEntered)
+			<-cleanupStarted
+			func() {
+				defer func() { reentryResult <- recover() }()
+				unsubscribe()
+			}()
+			return nil
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sinkPointer := sink.Pointer()
+	if err := sink.setApartment(sta); err != nil {
+		t.Fatalf("bind event sink to source STA: %v", err)
+	}
+
+	oldAdvise, oldUnadvise, oldRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
+	defer func() {
+		nativeCOMAdviseCall = oldAdvise
+		nativeCOMUnadviseCall = oldUnadvise
+		nativeCOMReleaseCall = oldRelease
+	}()
+	nativeCOMAdviseCall = func(function, connectionPoint, callbackSink, cookieOut uintptr) uintptr {
+		if connectionPoint != pointPointer || callbackSink != sinkPointer {
+			t.Errorf("Advise point=%#x sink=%#x", connectionPoint, callbackSink)
+		}
+		*(*uint32)(unsafe.Pointer(cookieOut)) = 97
+		nativeEventAddRef(callbackSink)
+		return nativeCOMSOK
+	}
+	nativeCOMUnadviseCall = func(function, connectionPoint, cookie uintptr) uintptr {
+		if connectionPoint != pointPointer || cookie != 97 {
+			t.Errorf("Unadvise point=%#x cookie=%d", connectionPoint, cookie)
+		}
+		nativeEventRelease(sinkPointer)
+		return nativeCOMSOK
+	}
+	nativeCOMReleaseCall = func(function, releasedPointer uintptr) {
+		if releasedPointer != pointPointer {
+			t.Errorf("unexpected COM Release %#x", releasedPointer)
+		}
+	}
+
+	var subscription *NativeAutomationEventSubscription
+	if err := sta.Do(func() error {
+		var adviseErr error
+		subscription, adviseErr = point.Advise(sinkPointer)
+		return adviseErr
+	}); err != nil {
+		t.Fatalf("Advise on source STA: %v", err)
+	}
+
+	unsubscribe = newNativeAutomationEventUnsubscribe(func() error {
+		close(cleanupStarted)
+		if err := sta.UnadviseEventSubscription(subscription); err != nil {
+			return err
+		}
+		if err := sta.CloseConnectionPoint(point); err != nil {
+			return err
+		}
+		return sta.Do(func() error { return sink.Close() })
+	})
+
+	invokeDone := make(chan uintptr, 1)
+	go func() {
+		var nullIID nativeCOMGUID
+		invokeDone <- nativeEventInvoke(sinkPointer, 91, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, 0, 0)
+	}()
+	select {
+	case <-callbackEntered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("event callback did not enter owning STA")
+	}
+
+	unsubscribeDone := make(chan struct{})
+	go func() {
+		defer close(unsubscribeDone)
+		unsubscribe()
+	}()
+	select {
+	case recovered := <-reentryResult:
+		if recovered == nil || !strings.Contains(fmt.Sprint(recovered), "already in progress") {
+			t.Fatalf("callback reentrant unsubscribe panic=%v; want already-in-progress rejection", recovered)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("callback reentry deadlocked while external unsubscribe waited for the STA")
+	}
+
+	select {
+	case <-unsubscribeDone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("external unsubscribe did not finish after callback returned")
+	}
+	select {
+	case hr := <-invokeDone:
+		if hr != nativeCOMSOK {
+			t.Fatalf("Invoke HRESULT=%#x; want S_OK", hr)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("in-flight Invoke did not return")
+	}
+	unsubscribe()
+	if subscription.Cookie() != 0 {
+		t.Fatalf("subscription cookie=%d after cleanup; want 0", subscription.Cookie())
+	}
+	if !point.closed || point.pointer != 0 {
+		t.Fatal("connection point remained open after unsubscribe")
+	}
+	if sink.Pointer() != 0 {
+		t.Fatalf("sink pointer=%#x after unsubscribe; want 0", sink.Pointer())
+	}
+}
