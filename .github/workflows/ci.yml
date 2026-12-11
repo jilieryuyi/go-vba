@@ -55,13 +55,19 @@ jobs:
         run: |
           set -o pipefail
           go vet ./... 2>&1 | tee go-vet.log
-      - name: Cross-compile Windows amd64 and arm64 test binaries
-        id: cross_compile
+      - name: Cross-compile Windows amd64 test binaries
+        id: cross_compile_amd64
         continue-on-error: true
         shell: bash
         run: |
           set -o pipefail
           GOOS=windows GOARCH=amd64 go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-windows-amd64-compile.log
+      - name: Cross-compile Windows arm64 test binaries
+        id: cross_compile_arm64
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
           GOOS=windows GOARCH=arm64 go test -exec=/bin/true -count=1 ./... 2>&1 | tee go-windows-arm64-compile.log
 
       - name: Record runner diagnostics
@@ -78,7 +84,8 @@ jobs:
             echo "tests.outcome=${{ steps.tests.outcome }}"
             echo "race.outcome=${{ steps.race.outcome }}"
             echo "vet.outcome=${{ steps.vet.outcome }}"
-            echo "cross_compile.outcome=${{ steps.cross_compile.outcome }}"
+            echo "cross_compile_amd64.outcome=${{ steps.cross_compile_amd64.outcome }}"
+            echo "cross_compile_arm64.outcome=${{ steps.cross_compile_arm64.outcome }}"
           } > runner-diagnostics.log
 
       - name: Upload CI diagnostics
@@ -103,7 +110,7 @@ jobs:
         shell: bash
         run: |
           failed=0
-          for outcome in "${{ steps.formatting.outcome }}" "${{ steps.tests.outcome }}" "${{ steps.race.outcome }}" "${{ steps.vet.outcome }}" "${{ steps.cross_compile.outcome }}"; do
+          for outcome in "${{ steps.formatting.outcome }}" "${{ steps.tests.outcome }}" "${{ steps.race.outcome }}" "${{ steps.vet.outcome }}" "${{ steps.cross_compile_amd64.outcome }}" "${{ steps.cross_compile_arm64.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "Validation stage failed: $outcome"
               failed=1
