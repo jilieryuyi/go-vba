@@ -1,3 +1,14 @@
+## Partial Module Static cleanup retry coverage — 2026-12-11
+
+- Expanded `TestEvaluationContextRetainsModuleAncestorsWhileStaticCleanupFails` with two sibling Module Static Environments: the first closes successfully and the second has an injected transient Release failure.
+- The first Close now asserts successful sibling release occurs exactly once and its registry alias is removed, while the failed Environment remains registered and its module/project ancestors remain live.
+- The retry asserts the failed release completes and the already-successful sibling is not released a second time.
+- Code commit: `10d14ec68ede3e631898f958865d579bf96fba8a`.
+- Actions run #23300 (`48754804367`): Linux and Windows jobs failed with `steps: null` and no logs. No Go test execution result is available.
+- Next: add a shared-Environment alias case spanning multiple module Static registries to verify partial cleanup removes every alias only after one successful close and preserves all aliases after failure.
+
+---
+
 ## Module Static diagnostic teardown coverage — 2026-12-11
 
 - Extended `TestCleanupDiagnosticsOrdersModuleStaticSlotsByModuleAndProcedureName` to retain references to all four manually registered module Static Environments.
