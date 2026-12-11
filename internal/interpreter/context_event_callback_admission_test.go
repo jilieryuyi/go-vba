@@ -407,3 +407,76 @@ func TestExplicitEventUnsubscribeAllowsSynchronousReentry(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 }
+
+func TestContextCloseRejectsConcurrentContendersDuringExternalEventCallback(t *testing.T) {
+	const contenders = 32
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	source := &contextEventAdmissionSource{}
+	entered := make(chan struct{})
+	releaseCallback := make(chan struct{})
+	var callbackCalls int
+	var callbackMu sync.Mutex
+	unsubscribe, err := ctx.SubscribeEvent(runtime.ObjectValue(source), "Changed", func([]runtime.Variant) error {
+		callbackMu.Lock()
+		callbackCalls++
+		callbackMu.Unlock()
+		close(entered)
+		<-releaseCallback
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("SubscribeEvent: %v", err)
+	}
+
+	callbackDone := make(chan error, 1)
+	go func() {
+		callbackDone <- source.fire([]runtime.Variant{runtime.Long(32)})
+	}()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		close(releaseCallback)
+		t.Fatal("timed out waiting for external event callback to enter")
+	}
+
+	results := make(chan error, contenders)
+	for i := 0; i < contenders; i++ {
+		go func() { results <- ctx.Close() }()
+	}
+	for i := 0; i < contenders; i++ {
+		select {
+		case closeErr := <-results:
+			if !errors.Is(closeErr, ErrEvaluationContextCloseReentrant) {
+				close(releaseCallback)
+				t.Fatalf("Close contender %d = %v, want ErrEvaluationContextCloseReentrant", i, closeErr)
+			}
+		case <-time.After(5 * time.Second):
+			close(releaseCallback)
+			t.Fatalf("timed out waiting for Close contender %d", i)
+		}
+	}
+
+	if ctx.closed || ctx.closingState.Load() {
+		close(releaseCallback)
+		t.Fatalf("Context transitioned during rejected Close batch: closed=%v closing=%v", ctx.closed, ctx.closingState.Load())
+	}
+	close(releaseCallback)
+	select {
+	case callbackErr := <-callbackDone:
+		if callbackErr != nil {
+			t.Fatalf("event callback: %v", callbackErr)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for event callback to finish")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close after callback completion: %v", err)
+	}
+	callbackMu.Lock()
+	gotCalls := callbackCalls
+	callbackMu.Unlock()
+	if gotCalls != 1 {
+		t.Fatalf("event callback calls = %d, want 1", gotCalls)
+	}
+	unsubscribe()
+}
