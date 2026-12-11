@@ -8269,3 +8269,12 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Verify the skipped continuation tail does not execute, the original receiver remains owned while continuation snapshots may still exist, and Context.Close balances all Host leases.
 - [ ] Replace context-teardown retention with a reference-counted continuation owner only after all continuation clone/transfer/drop paths have explicit ownership semantics.
 - [ ] Execute focused With/Resume tests and the full suite; no passing test result is claimed yet.
+
+
+## 2026-12-11 — Cleanup dependency ownership handoff races
+
+- [x] Add stale-owner regression coverage proving `TransferFrom` cannot overwrite a newer cleanup owner and that owner indexes remain consistent.
+- [x] Add a concurrent edge-registration/prerequisite-completion regression accepting only the two mutex-linearized outcomes; verify the graph drains and validates afterward.
+- [ ] Execute the focused cleanup dependency tests, `go test ./...`, `go test -race ./...`, `go vet ./...`, and formatting checks on Go 1.23; current workflow has no locally executed result.
+- [ ] Extend the reference model with owner transfers, stale-owner attempts, and owner-count assertions after each generated operation.
+- [ ] Continue reentrant enqueue, panic recovery, and Context.Close cleanup ownership tracing.
