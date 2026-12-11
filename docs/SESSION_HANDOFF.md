@@ -1,3 +1,12 @@
+## Native event ByRef integration — 2026-12-11
+
+- Extended `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle` with a native `VT_I4 | VT_BYREF` event argument and `inout Long` metadata.
+- The callback validates the named argument/direction and writes 99 through its borrowed reference; the test checks caller storage before IDispatch::Invoke returns.
+- Commit: `7e646c55f5b42738a29ebb3dad61f7f3e58450c1`. Not executed; no Windows pass is claimed.
+- Next: exercise reentrant unsubscribe through public Subscribe while Invoke is in flight, then obtain an actionable Windows runner result.
+
+---
+
 ## Successful native Automation event lifecycle — 2026-12-11
 
 - Added `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle` in `internal/runtime/automation_event_sources_windows_test.go`.
