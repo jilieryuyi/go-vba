@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -106,12 +107,8 @@ func incrementRecoveryEpochAtRoot(root string, expected os.FileInfo, request Hos
 	binary.BigEndian.PutUint64(encoded, next)
 
 	random := make([]byte, 16)
-	if _, err := syscall.CryptGenRandom(syscall.Handle(0), uint32(len(random)), &random[0]); err != nil {
-		// Use crypto/rand through the standard library fallback below when the
-		// legacy provider API is unavailable or rejects a headless process.
-		if _, fallbackErr := readWindowsRecoveryRandom(random); fallbackErr != nil {
-			return 0, fmt.Errorf("govba: generate recovery epoch temp name: %w", errors.Join(err, fallbackErr))
-		}
+	if _, err := rand.Read(random); err != nil {
+		return 0, fmt.Errorf("govba: generate recovery epoch temp name: %w", err)
 	}
 	tempName := ".recovery-epoch-" + keyHex + "-" + hex.EncodeToString(random) + ".tmp"
 	tmp, err := createHostArgumentTransactionStoreEntryAt(dir, tempName)
