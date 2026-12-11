@@ -49,6 +49,7 @@ var (
 	ErrNativeAutomationSTAPostFailed = errors.New("failed to post STA apartment wake message")
 	ErrNativeAutomationSTAMessagePumpFailed = errors.New("native Automation STA message pump failed")
 	ErrNativeAutomationSTAWorkerPanicked = errors.New("native Automation STA worker panicked")
+	ErrNativeAutomationSTAWorkerExitedBeforeReady = errors.New("native Automation STA worker exited before readiness")
 	nativeSTAPostThreadMessageCall = func(threadID uint32) error {
 		ok, _, callErr := nativeSTAPostThreadMessage.Call(uintptr(threadID), nativeSTAWakeMessage, 0, 0)
 		if ok == 0 {
@@ -61,6 +62,10 @@ var (
 			0, 0, nativeSTAWaitTimeoutMS, nativeSTAQSAIlInput, nativeSTAMWMOInputAvailable,
 		)
 		return result, callErr
+	}
+	nativeSTAInitializeCOMCall = func() (uintptr, error) {
+		hr, _, callErr := nativeCOMCoInitializeEx.Call(0, 0x2)
+		return hr, callErr
 	}
 )
 
@@ -84,11 +89,22 @@ type NativeAutomationSTA struct {
 func NewNativeAutomationSTA() (*NativeAutomationSTA, error) {
 	apartment := &NativeAutomationSTA{ready: make(chan error, 1), done: make(chan struct{})}
 	go apartment.loop()
-	if err := <-apartment.ready; err != nil {
-		<-apartment.done
+	select {
+	case err := <-apartment.ready:
+		if err != nil {
+			<-apartment.done
+			return nil, err
+		}
+		return apartment, nil
+	case <-apartment.done:
+		apartment.mu.Lock()
+		err := apartment.terminalErr
+		apartment.mu.Unlock()
+		if err == nil {
+			err = ErrNativeAutomationSTAWorkerExitedBeforeReady
+		}
 		return nil, err
 	}
-	return apartment, nil
 }
 
 // Do synchronously runs fn on the STA thread. Reentrant calls execute inline.
@@ -276,9 +292,14 @@ func (apartment *NativeAutomationSTA) loop() {
 
 	id, _, _ := nativeCOMGetCurrentThreadID.Call()
 	apartment.threadID = uint32(id)
-	hr, _, callErr := nativeCOMCoInitializeEx.Call(0, 0x2) // COINIT_APARTMENTTHREADED
+	hr, callErr := nativeSTAInitializeCOMCall() // COINIT_APARTMENTTHREADED
 	if int32(uint32(hr)) < 0 {
-		apartment.ready <- fmt.Errorf("CoInitializeEx(COINIT_APARTMENTTHREADED) failed: HRESULT %#x: %v", uint32(hr), callErr)
+		initErr := fmt.Errorf("CoInitializeEx(COINIT_APARTMENTTHREADED) failed: HRESULT %#x: %v", uint32(hr), callErr)
+		apartment.mu.Lock()
+		apartment.closed = true
+		apartment.terminalErr = initErr
+		apartment.mu.Unlock()
+		apartment.ready <- initErr
 		workerCompleted = true
 		return
 	}
