@@ -1,6 +1,15 @@
 # Latest verification status — 2026-12-11
 
-- Latest source/status baseline before this record: `40f3c14eb9ba45b05419a316ac3e9eedfa7c60dd`; this status correction is committed as `29e12afc2df8b94e93dc8ba61f7ec9af826b56f6`.
+# Latest CI retry — 2026-12-11
+
+- Re-ran failed jobs for Actions run [#22871](https://github.com/jilieryuyi/go-vba/actions/runs/48714955864), attempt 2, on commit `3f7ec056b35e386fa8ddff3ac0e52819f2747537`.
+- Both `Test (Go 1.23)` and `Windows native Automation (Go 1.23)` again completed as failures. The Jobs API returned `steps=null` and `logs_url=null` for both jobs; no artifacts were produced.
+- This is still not evidence of a Go test failure or pass: no executable job steps/logs are available to establish that a runner executed the workflow.
+- Issue #10 tracks the required owner-side Actions availability / runner investigation. No source test is marked as passing on the basis of this run.
+
+---
+
+- Latest source/status baseline before this record: `40f3c14eb9ba45b05419a316ac3e9eedfa7c60dd`; this status correction is committed as `3f7ec056b35e386fa8ddff3ac0e52819f2747537`.
 - Latest observed Actions run: [#22869](https://github.com/jilieryuyi/go-vba/actions/runs/48714453624).
 - Both jobs (`Test (Go 1.23)` and `Windows native Automation (Go 1.23)`) completed as failures; the Jobs API returned no step summaries and no log URLs.
 - The preceding run #22867 explicitly showed both jobs failing before runner assignment (`runner_id=0`, empty runner name, no steps). The latest run exposes the same absence of actionable execution evidence.
