@@ -605,7 +605,7 @@ func hostArgumentTransactionMutationBatchRecoveryEpochPath(root string, request 
 	return filepath.Join(root, hex.EncodeToString(key[:]) + ".recovery-epoch")
 }
 
-func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateActiveRecoveryLease(ctx context.Context, request HostArgumentTransactionOperationRequest, token string, epoch uint64) error {
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateActiveRecoveryLease(ctx context.Context, request HostArgumentTransactionOperationRequest, token string, epoch uint64) (retErr error) {
 	if s == nil || s.root == "" || ctx == nil || token == "" || epoch == 0 {
 		return fmt.Errorf("%w: lease store, context, token, and epoch are required", ErrInvalidHostArgumentTransaction)
 	}
@@ -614,7 +614,12 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) ValidateAct
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, s.rootIdentity); err != nil { return err }
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, s.root, s.rootIdentity, filepath.Base(s.gatePath(request)))
 	if err != nil { return err }
-	defer gate.Close()
+	gate.closeFile = s.closeGate
+	defer func() {
+		if closeErr := gate.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery lease gate after active validation: %w", closeErr))
+		}
+	}()
 	data, err := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(s.leasePath(request)))
 	if err != nil { return fmt.Errorf("%w: active recovery lease is unavailable: %v", ErrHostArgumentTransactionMutationReceiptStaleEpoch, err) }
 	record, err := decodeHostArgumentTransactionMutationBatchRecoveryLeaseRecord(data)
@@ -687,7 +692,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) PublishRece
 	token string,
 	epoch uint64,
 	publish func() error,
-) error {
+) (retErr error) {
 	if s == nil || s.root == "" || ctx == nil || token == "" || epoch == 0 || publish == nil {
 		return fmt.Errorf("%w: lease store, context, token, epoch, and receipt publisher are required", ErrInvalidHostArgumentTransaction)
 	}
@@ -698,7 +703,12 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) PublishRece
 	if err := validateHostArgumentTransactionMutationBatchRecoveryLeaseRoot(s.root, s.rootIdentity); err != nil { return err }
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, s.root, s.rootIdentity, filepath.Base(s.gatePath(request)))
 	if err != nil { return err }
-	defer gate.Close()
+	gate.closeFile = s.closeGate
+	defer func() {
+		if closeErr := gate.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery lease gate after receipt publication: %w", closeErr))
+		}
+	}()
 	if err := ctx.Err(); err != nil { return err }
 
 	data, err := readRecoveryLeaseMarkerAtRoot(s.root, s.rootIdentity, filepath.Base(s.leasePath(request)))
