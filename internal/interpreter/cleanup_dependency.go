@@ -458,6 +458,25 @@ func (r *CleanupDependencyRegistry) validateLocked() error {
 	if visited != len(indegree) {
 		return fmt.Errorf("%w: dependency graph contains a cycle (%d of %d tokens are acyclic)", ErrCleanupDependencyInvariant, visited, len(indegree))
 	}
+	if len(r.events) > cleanupDependencyEventLimit {
+		return fmt.Errorf("%w: event history length %d exceeds limit %d",
+			ErrCleanupDependencyInvariant, len(r.events), cleanupDependencyEventLimit)
+	}
+	var previousSequence uint64
+	for index, event := range r.events {
+		if event.Sequence == 0 || event.Sequence <= previousSequence {
+			return fmt.Errorf("%w: event %d has non-increasing sequence %d after %d",
+				ErrCleanupDependencyInvariant, index, event.Sequence, previousSequence)
+		}
+		if event.Sequence > r.nextEventSequence {
+			return fmt.Errorf("%w: event %d sequence %d exceeds latest sequence %d",
+				ErrCleanupDependencyInvariant, index, event.Sequence, r.nextEventSequence)
+		}
+		previousSequence = event.Sequence
+	}
+	if r.eventSequenceExhausted && r.nextEventSequence != ^uint64(0) {
+		return fmt.Errorf("%w: event sequence exhaustion flag is set before MaxUint64", ErrCleanupDependencyInvariant)
+	}
 	if r.exhausted != (r.nextID == ^uint64(0)) {
 		return fmt.Errorf("%w: exhaustion flag %v disagrees with next ID %d",
 			ErrCleanupDependencyInvariant, r.exhausted, r.nextID)
