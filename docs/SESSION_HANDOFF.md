@@ -1,3 +1,14 @@
+## Procedure Static cleanup ordering — 2026-12-11
+
+- Found that Context-level procedure Static environments were sorted only by procedure name and kind; equal keys left cleanup and diagnostics ordering dependent on map iteration.
+- Added shared `procedureStaticLess`, using valid source-span offsets as a tie-breaker and applying the same ordering in Context.Close and CleanupDiagnostics.
+- Added tests for source-position ordering and valid-versus-unknown spans.
+- Commits: `e000a2fcb047d3701c948fee204ee0552ccf24dc`, `229a3f09c8f313e1a11d62a11ab044339feca672`. Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_PROCEDURE_STATIC_ORDER.md`.
+- Validation pending; do not infer test results from Actions jobs that have no assigned runner.
+- Next: determine whether identical synthetic declarations can enter this registry; if so, introduce stable declaration identity at registration rather than pointer-based sorting.
+
+---
+
 ## Deterministic Context event subscription teardown — 2026-12-11
 
 - Audited `EvaluationContext.closeEventSubscriptions`: the snapshot was safe, but direct map iteration made host unsubscribe order and aggregated diagnostics nondeterministic.
