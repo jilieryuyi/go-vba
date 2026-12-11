@@ -1,3 +1,10 @@
+## 2026-12-11 — Event object ownership edge-case regressions
+
+- [x] Cover an object nested in a UDT field.
+- [x] Cover a handler panic combined with a failed object Release; verify Context.Close retries the retained Variant graph.
+- [ ] Execute the focused tests and full Go 1.23 formatting/test/race/vet/Windows matrix.
+- Evidence: test commit `3aabb468cd0a377dc260593cebc560f64a491396`; latest run `48703367255` (#22719) had empty job step lists. See [event ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_OBJECT_ARGUMENT_OWNERSHIP.md).
+
 ## 2026-12-11 — External Event object-argument ownership
 
 - [x] Replace borrowed `Variant.Clone()` at the public EventSource callback boundary with owner-aware cloning against the receiving Environment.
