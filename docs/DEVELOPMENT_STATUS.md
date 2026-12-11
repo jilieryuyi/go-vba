@@ -21541,3 +21541,8 @@ Added an atomic final dependency-registry snapshot and invariant check before ma
 # Concurrent Context.Close serialization regression (2026-12-11)
 
 Added a channel-coordinated regression holding one Close inside a Host lease callback while a second caller attempts Close. The second call must return ErrEvaluationContextCloseReentrant, and the first must finish with exactly one callback invocation. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONCURRENT_CLOSE.md. Commit: c63bc68. Tests not run locally.
+
+
+# Concurrent Environment.Close regression (2026-12-11)
+
+Added a deterministic two-caller test holding the first Environment.Close inside an owned object's Close callback. A competing Close must return ErrEnvironmentClosing; the first pass then completes, invokes the callback exactly once, and leaves the Environment in its completed state. See DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_CONCURRENT_CLOSE.md. Commit: 156bfa3. Not executed locally.
