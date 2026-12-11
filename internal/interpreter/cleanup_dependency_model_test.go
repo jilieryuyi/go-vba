@@ -132,3 +132,92 @@ func TestCleanupDependencyMutationsAgainstReferenceGraph(t *testing.T) {
 		}
 	}
 }
+
+
+// TestCleanupDependencyOwnershipMutationsAgainstReferenceModel applies
+// registration, current-owner transfer, stale-owner transfer, and completion
+// operations to both the registry and an independent ownership model.
+func TestCleanupDependencyOwnershipMutationsAgainstReferenceModel(t *testing.T) {
+	const (
+		steps = 4000
+		ownerCount = 7
+	)
+	owners := []string{"owner:a", "owner:b", "owner:c", "owner:d", "owner:e", "owner:f", "owner:g"}
+	var state uint64 = 0xd1b54a32d192ed03
+	next := func(limit int) int {
+		state ^= state << 7
+		state ^= state >> 9
+		state ^= state << 8
+		return int(state % uint64(limit))
+	}
+
+	registry := NewCleanupDependencyRegistry()
+	tokens := make([]*CleanupDependencyToken, 0, 128)
+	modelOwners := make([]string, 0, 128)
+	for step := 0; step < steps; step++ {
+		if len(tokens) == 0 || next(6) == 0 {
+			owner := owners[next(ownerCount)]
+			token, err := registry.Register(owner)
+			if err != nil {
+				t.Fatalf("step %d register: %v", step, err)
+			}
+			tokens = append(tokens, token)
+			modelOwners = append(modelOwners, owner)
+		} else {
+			index := next(len(tokens))
+			current := modelOwners[index]
+			if current == "" {
+				continue
+			}
+			switch next(3) {
+			case 0:
+				newOwner := owners[next(ownerCount)]
+				if err := tokens[index].Transfer(newOwner); err != nil {
+					t.Fatalf("step %d transfer token %d: %v", step, index, err)
+				}
+				modelOwners[index] = newOwner
+			case 1:
+				newOwner := owners[next(ownerCount)]
+				if err := tokens[index].TransferFrom(current, newOwner); err != nil {
+					t.Fatalf("step %d TransferFrom token %d: %v", step, index, err)
+				}
+				modelOwners[index] = newOwner
+			case 2:
+				staleOwner := current
+				for staleOwner == current {
+					staleOwner = owners[next(ownerCount)]
+				}
+				if err := tokens[index].TransferFrom(staleOwner, "owner:stale-target"); !errors.Is(err, ErrCleanupDependencyOwnerMismatch) {
+					t.Fatalf("step %d stale TransferFrom token %d error=%v, want owner mismatch", step, index, err)
+				}
+				if got := tokens[index].Owner(); got != current {
+					t.Fatalf("step %d stale transfer changed token %d owner to %q, want %q", step, index, got, current)
+				}
+			}
+		}
+
+		expected := make(map[string]int)
+		expectedPending := 0
+		for _, owner := range modelOwners {
+			if owner != "" {
+				expected[owner]++
+				expectedPending++
+			}
+		}
+		actual := registry.PendingOwners()
+		if len(actual) != len(expected) {
+			t.Fatalf("step %d owner buckets=%#v, want %#v", step, actual, expected)
+		}
+		for owner, count := range expected {
+			if got := actual[owner]; got != count {
+				t.Fatalf("step %d owner %q count=%d, want %d", step, owner, got, count)
+			}
+		}
+		if got := registry.Pending(); got != expectedPending {
+			t.Fatalf("step %d pending=%d, want %d", step, got, expectedPending)
+		}
+		if err := registry.Validate(); err != nil {
+			t.Fatalf("step %d Validate: %v", step, err)
+		}
+	}
+}
