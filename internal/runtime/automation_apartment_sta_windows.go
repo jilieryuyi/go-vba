@@ -67,7 +67,7 @@ var (
 		hr, _, callErr := nativeCOMCoInitializeEx.Call(0, 0x2)
 		return hr, callErr
 	}
-	nativeSTABeforeTaskRunCall = func() {},
+	nativeSTABeforeTaskRunCall = func() {}
 	nativeSTAUninitializeCOMCall = func() { nativeCOMCoUninitialize.Call() }
 )
 
