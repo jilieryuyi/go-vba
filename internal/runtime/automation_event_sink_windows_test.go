@@ -1842,3 +1842,77 @@ func TestNativeAutomationEventUnsubscribeRetainsOwnersUntilByRefCleanupRetry(t *
 	if wrongThread.Load() { t.Fatal("COM cleanup escaped source STA thread") }
 	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 { t.Fatalf("pending cleanup after successful retry=%d; want 0", got) }
 }
+
+
+func TestNativeAutomationEventByRefCleanupRetryDoesNotDuplicateConcurrentEnqueue(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending cleanup count=%d", got)
+	}
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer apartment.Close()
+
+	entered := make(chan struct{})
+	allowFailure := make(chan struct{})
+	var calls atomic.Int32
+	scope := &AutomationResourceScope{}
+	if _, err := scope.Own(func() error {
+		if calls.Add(1) == 1 {
+			close(entered)
+			<-allowFailure
+			return errors.New("injected concurrent retry failure")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
+	reference.retainScope(scope)
+	if err := reference.close(); err == nil {
+		t.Fatal("initial close should fail and retain the resource scope")
+	}
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
+		t.Fatalf("initial pending cleanup count=%d; want 1", got)
+	}
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- RetryNativeAutomationEventByRefCleanup(apartment) }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("cleanup retry did not enter the retained release callback")
+	}
+
+	// The queue entry is temporarily detached while retry is in progress.
+	// A concurrent enqueue of the same reference must not create a duplicate
+	// when the failed in-flight entry is merged back into the queue.
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
+		t.Fatalf("concurrent enqueue count=%d; want 1 in-flight replacement", got)
+	}
+	close(allowFailure)
+	select {
+	case err := <-retryDone:
+		if err == nil || !strings.Contains(err.Error(), "injected concurrent retry failure") {
+			t.Fatalf("first retry error=%v; want injected failure", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("first cleanup retry did not finish")
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
+		t.Fatalf("pending cleanup count after failed retry=%d; want exactly 1", got)
+	}
+
+	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
+		t.Fatalf("second cleanup retry: %v", err)
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("release attempts=%d; want 2", got)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pending cleanup count after successful retry=%d; want 0", got)
+	}
+}
