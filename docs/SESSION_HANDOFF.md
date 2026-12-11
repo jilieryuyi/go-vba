@@ -7445,3 +7445,10 @@ Date: 2026-12-11
 - The foreign sink must reject the pointer without consuming the owner's COM reference or changing its outstanding lease count; both sinks are then closed with balanced ownership.
 - Test commit: `b80d4768c63fd1fff3ba09d49de6c50bdfe665e6`; addendum: `77f7a8e34eef41cc7066eb30640e149c09051747`; README index: `2c2988416f7195a7b379f1a1e3857a839a293226`.
 - Not executed. The current Actions blocker is runner allocation, not an observed test failure. Next: continue auditing lease ownership across concurrent Close/Release and Unadvise/in-flight Invoke boundaries, then execute focused/full/race/vet and Windows native validation when runners are available.
+
+
+## 2026-12-11 — Concurrent temporary COM sink Release/Close
+
+- Added deterministic in-flight release coverage: concurrent duplicate ReleasePointer is rejected; Close refuses to tear down while the native release callback is active; after callback completion, exactly one native Release and successful Close leave no native registry entry.
+- Commit: `066591c9e586827059e971f0246e09f570cc2b5c`; addendum: `34f36200539d0e0ac4e994b9854ad63e6f555f2c`.
+- Not executed. Next: inspect Unadvise/in-flight Invoke ownership and preserve failure retry semantics; do not mark validation complete until actual runner steps/logs exist.
