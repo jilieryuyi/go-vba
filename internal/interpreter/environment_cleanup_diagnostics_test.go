@@ -70,6 +70,9 @@ func TestCleanupDiagnosticsInventoriesEnvironmentScopeAliases(t *testing.T) {
 			t.Fatalf("mutating detached diagnostics changed live token owner: %+v", item)
 		}
 	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
 }
 
 func TestCleanupDiagnosticsMarksForeignRegistryEnvironmentToken(t *testing.T) {
@@ -133,6 +136,9 @@ func TestCleanupDiagnosticsMarksAttachedCompletedEnvironmentToken(t *testing.T) 
 	if len(diagnostics.PendingDependencies) != 0 {
 		t.Fatalf("pending dependencies = %d, want 0", len(diagnostics.PendingDependencies))
 	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
 }
 
 func TestCleanupDiagnosticsInventoriesLexicalParentChain(t *testing.T) {
@@ -169,6 +175,9 @@ func TestCleanupDiagnosticsInventoriesLexicalParentChain(t *testing.T) {
 	}
 	if rootSlot.AliasCount != 2 {
 		t.Fatalf("project root alias count = %d, want 2: %+v", rootSlot.AliasCount, rootSlot)
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
 	}
 }
 
