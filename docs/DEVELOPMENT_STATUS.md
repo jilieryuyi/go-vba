@@ -1,3 +1,13 @@
+# Atomic COM event teardown versus STA shutdown — 2026-12-11
+
+- Fixed a shutdown race in `closeNativeAutomationEventSubscription`. Previously Unadvise, ByRef cleanup retry, ConnectionPoint release, and Event Sink release each crossed separate `STA.Do` acceptance boundaries. A concurrent `STA.Close` could be accepted between stages and strand the remaining owners after Unadvise had already succeeded.
+- The entire teardown now runs inside one accepted STA callback. Nested STA helpers execute reentrantly on that worker, so shutdown drains the complete teardown transaction before the worker exits. If shutdown wins before the outer task is accepted, the operation fails before mutating subscription state.
+- Added `TestNativeAutomationEventUnsubscribeIsAtomicAgainstSTAClosure`: blocks native Unadvise, starts STA.Close concurrently, waits for the shutdown edge, then allows Unadvise to return and asserts that ConnectionPoint and Event Sink release still complete before STA exit.
+- Implementation commit: `7f2076e5912a7b404999fdc68d52be0a0611b62d`; regression test commit: `f00ee41c459f73eb9458bf2ba66e3c5cf4cc4a0d`.
+- Validation: not executed locally. Runs #22886 and #22887 failed with both jobs returning `steps=null` and `logs_url=null`; no test pass is claimed.
+
+---
+
 # Closed-STA ByRef cleanup retention regression — 2026-12-11
 
 - Added `TestNativeAutomationEventByRefCleanupRemainsQueuedWhenOwningSTAIsClosed`.
