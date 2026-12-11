@@ -7672,3 +7672,11 @@ Date: 2026-12-11
 - Fixed the stale cleanup regression fixture so its raw JSON string contains valid JSON bytes.
 - Commits: `185e8f0d`, `fdef4c02`, `a9beb862`.
 - Tests remain authored but unexecuted pending accessible runner logs.
+
+
+## Native event callback reentrant Unsubscribe regression — 2026-12-11
+
+- Extended `TestNativeAutomationEventSourceSubscribeInvokeAndUnsubscribeLifecycle` so its event handler writes through the borrowed ByRef argument and then calls the subscription's own Unsubscribe closure before returning from `IDispatch::Invoke`.
+- The test asserts the reentrant call completed; existing checks cover ByRef caller-memory write-back, idempotent subsequent Unsubscribe, one Unadvise, exactly-once COM owner releases, and sink registry removal after Invoke's in-flight lease ends.
+- Commits: `ed6607a288353a05f71dead9c11c2bbd30e1afec`, `58f02e9df0451dc512a0faa007010ee096ef7819`.
+- Not executed. Latest rerun of Actions Run `48740447252` again failed before exposing any job steps or logs. Do not mark passed. Next: obtain actionable Linux and Windows runner execution; then add concurrent external Unsubscribe/STA.Close coverage only after this reentrant case passes.
