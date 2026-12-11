@@ -431,6 +431,7 @@ func TestNativeAutomationConnectionPointUnadviseDuringInvokeRetainsSinkUntilCall
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer sink.Close()
 	pointer := sink.Pointer()
 	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
 
