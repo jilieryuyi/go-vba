@@ -159,22 +159,21 @@ func TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent(t *testing.T) {
 }
 
 
-
 func TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners(t *testing.T) {
 	cases := []struct {
-		name string
+		name    string
 		cleanup *NativeAutomationEventSourceCleanupError
 	}{
 		{
-			name: "subscription",
+			name:    "subscription",
 			cleanup: &NativeAutomationEventSourceCleanupError{Subscription: new(NativeAutomationEventSubscription)},
 		},
 		{
-			name: "connection point",
+			name:    "connection point",
 			cleanup: &NativeAutomationEventSourceCleanupError{Point: new(NativeAutomationConnectionPoint)},
 		},
 		{
-			name: "event sink",
+			name:    "event sink",
 			cleanup: &NativeAutomationEventSourceCleanupError{Sink: new(NativeAutomationEventSink)},
 		},
 	}
