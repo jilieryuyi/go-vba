@@ -7687,3 +7687,11 @@ Date: 2026-12-11
 - Commit `496650500bee266bf0f4d64a32c31f65b8498cff` adds an assertion inside the public event callback: after self-Unsubscribe has completed Unadvise and sink owner Close, `nativeEventState(advisedSink)` must still exist with exactly one reference, held by the in-flight Invoke. After Invoke returns, the existing test requires the sink registry entry to be removed.
 - Related lower-level tests already present: `TestNativeAutomationConnectionPointUnadviseDuringInvokeRetainsSinkUntilCallbackReturns` checks COM reference lifetime; `TestNativeAutomationEventUnsubscribeReentryDuringInFlightSTAInvoke` checks reentrant Unsubscribe is rejected when another unsubscribe is already in progress. New public-path test covers callback-initiated first Unsubscribe.
 - Not executed. CI jobs currently have empty step arrays and unavailable log blobs; local git checkout is blocked by DNS resolution failure for github.com. Do not mark this test passed. Next action is to obtain an actual Windows/amd64 run and Linux full test matrix before expanding the lifecycle state machine.
+
+
+## Next task: validate STA wake-message failure rollback — 2026-12-11
+
+- Commits `1656b388050321931d6840ba1c7e5af41c934c8f`, `d8f03b094f3538072973a1083af05dcbd93803f6`, and `53edac42b8d566620b42cac57672a51e77c2473d` add an injectable STA message-post function and make `Close` roll back its final shutdown queue entry and reopen admission when `PostThreadMessageW` fails. `Do` and `Close` now share the same error path.
+- New test: `TestNativeAutomationSTAPostFailureRollsBackDoAndCloseAdmission`; it verifies Do/Close wake failures, no stranded queue entry, reopened admission, and successful retry.
+- Not executed. Actions has been failing before exposing job steps (`steps=null`) and produced no diagnostic artifacts. Must obtain actual Windows amd64 test execution and Linux full test/race/vet/cross-compile before marking this change complete.
+- Next after validation: inspect STA worker terminal failure behavior and make sure pending accepted tasks are completed if posting the shutdown wake fails while earlier tasks are queued; then test concurrent Close callers and accepted-task drain.
