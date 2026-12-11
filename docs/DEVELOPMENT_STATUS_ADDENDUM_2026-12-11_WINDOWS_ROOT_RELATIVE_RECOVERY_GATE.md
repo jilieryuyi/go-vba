@@ -106,3 +106,10 @@ Date: 2026-12-11
 - This specifically exercises the `O_NONBLOCK` + `fstat` regular-file gate so recovery cleanup cannot block while opening a FIFO or remove a non-regular entry.
 - Commit: `d525c5281973d13c749b6de56b2b3215628916f0`.
 - No workflow run was returned immediately for this commit; no test execution is claimed. Existing runner failures without job steps/logs remain unresolved.
+
+## Linux recovery cleanup continues across mixed entries
+
+- Added `TestRecoveryTempCleanupContinuesAfterNonRegularEntry`.
+- The fixture creates both an operation-scoped FIFO and a regular orphan. Cleanup must return an error for the FIFO, preserve that FIFO, and still remove the independent regular orphan. This verifies best-effort processing plus aggregate error reporting in a mixed directory.
+- Commit: `aaa87e7edfeaa8de960a4d6e77b338f8e55c394c`.
+- No workflow run was returned for this commit at inspection time. No test pass is claimed; Linux execution and Windows native validation remain outstanding.
