@@ -2222,3 +2222,75 @@ func TestNativeAutomationEventByRefCleanupQueueDeduplicatesWhileRetryIsInFlight(
 		t.Fatal("reference remained active after successful retry")
 	}
 }
+
+
+func TestNativeAutomationEventByRefCleanupQueueRetainsSingleRetryAfterConcurrentEnqueueAndFailure(t *testing.T) {
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("pre-existing pending cleanup count=%d; want 0", got)
+	}
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer apartment.Close()
+
+	entered := make(chan struct{})
+	resume := make(chan struct{})
+	var resumeOnce sync.Once
+	defer resumeOnce.Do(func() { close(resume) })
+	var calls atomic.Int32
+	scope := &AutomationResourceScope{}
+	if _, err := scope.Own(func() error {
+		switch calls.Add(1) {
+		case 1:
+			close(entered)
+			<-resume
+			return errors.New("injected retry failure")
+		default:
+			return nil
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
+	reference.retainScope(scope)
+	enqueueNativeAutomationEventByRefCleanup(reference)
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- RetryNativeAutomationEventByRefCleanup(apartment) }()
+	select {
+	case <-entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("cleanup retry did not enter the resource release")
+	}
+	enqueueNativeAutomationEventByRefCleanup(reference)
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("in-flight duplicate unexpectedly appeared in pending queue: %d", got)
+	}
+	resumeOnce.Do(func() { close(resume) })
+
+	select {
+	case err := <-retryDone:
+		if err == nil || !strings.Contains(err.Error(), "injected retry failure") {
+			t.Fatalf("first retry error=%v; want injected failure", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("failed cleanup retry did not finish")
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 1 {
+		t.Fatalf("failed in-flight retry should restore exactly one queue entry; got %d", got)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("first release attempts=%d; want 1", got)
+	}
+
+	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
+		t.Fatalf("second cleanup retry: %v", err)
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("total release attempts=%d; want 2", got)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("successful second retry left queued cleanup: %d", got)
+	}
+}
