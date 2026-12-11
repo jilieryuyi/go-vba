@@ -254,6 +254,35 @@ func TestEvaluationContextRetainsDependentEnvironmentsWhileClassRecoveryIsPendin
 	if state.releases != 1 { t.Fatalf("project references released = %d, want 1", state.releases) }
 }
 
+func TestEvaluationContextCloseRetainsContextForOrphanedCleanupDependency(t *testing.T) {
+	ctx := NewEvaluationContext(semantic.ModuleOptions{})
+	token, err := ctx.cleanupDependencies.Register("test:orphaned-cleanup")
+	if err != nil {
+		t.Fatalf("register cleanup dependency: %v", err)
+	}
+
+	err = ctx.Close()
+	if !errors.Is(err, ErrHostCleanupPending) {
+		t.Fatalf("Close error = %v, want ErrHostCleanupPending", err)
+	}
+	if ctx.closed || !ctx.closing {
+		t.Fatalf("context state after blocked Close: closed=%v closing=%v, want false/true", ctx.closed, ctx.closing)
+	}
+	if got := ctx.cleanupDependencies.PendingFor("test:orphaned-cleanup"); got != 1 {
+		t.Fatalf("orphaned dependency count = %d, want 1", got)
+	}
+
+	if !token.Complete() {
+		t.Fatal("failed to complete orphaned cleanup dependency")
+	}
+	if err := ctx.Close(); err != nil {
+		t.Fatalf("Close retry after dependency completion: %v", err)
+	}
+	if !ctx.closed {
+		t.Fatal("context did not close after the final dependency completed")
+	}
+}
+
 func TestEvaluationContextCloseReleasesOwnedEnvironmentsOnce(t *testing.T) {
 	state := &environmentOwnedObjectState{}
 	root := newCleanupTestEnvironment(t, state)
