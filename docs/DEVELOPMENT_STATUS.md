@@ -21914,3 +21914,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Added regressions for duplicate release isolation and failure ownership transfer.
 - Commits: `afbaaed1`, `56d8931c`, `762eb8cd`; detail: [lease identity addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_LEASE_IDENTITY.md).
 - Not executed. No compile, gofmt, test, race, vet, or Windows result is claimed.
+
+
+## Event subscription call-site migration to identity-safe leases — 2026-12-11
+
+- Migrated both STA and MTA `AdviseEventSink` paths from raw `AddRefPointer/ReleasePointer` pairs to `AcquireLease/Lease.Release`. Advise and lease-release errors remain joined.
+- Added a deterministic concurrent Release test proving duplicate release on one lease does not issue a second native Release and Close cannot proceed during the active callback.
+- Commits: `ccf0ee0d`, `7957ff6b`; detail: [lease migration addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_LEASE_MIGRATION.md).
+- Not executed; Actions runner allocation still blocks real validation.
