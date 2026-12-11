@@ -474,6 +474,59 @@ func TestNativeAutomationSTACloseReturnsMessagePumpTerminalError(t *testing.T) {
 	}
 }
 
+func TestNativeAutomationSTAWaitFailureCompletesAcceptedQueuedTask(t *testing.T) {
+	waitEntered := make(chan struct{})
+	allowFailure := make(chan struct{})
+	wantErr := errors.New("injected message pump failure with queued work")
+	originalWait := nativeSTAMsgWaitCall
+	nativeSTAMsgWaitCall = func() (uintptr, error) {
+		select {
+		case <-waitEntered:
+		default:
+			close(waitEntered)
+		}
+		<-allowFailure
+		return nativeSTAwaitFailed, wantErr
+	}
+	defer func() { nativeSTAMsgWaitCall = originalWait }()
+
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	select {
+	case <-waitEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("STA worker did not enter the injected message wait")
+	}
+
+	taskDone := make(chan error, 1)
+	go func() { taskDone <- apartment.Do(func() error { return nil }) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		apartment.mu.Lock()
+		queued := len(apartment.queue)
+		apartment.mu.Unlock()
+		if queued == 1 { break }
+		if time.Now().After(deadline) {
+			close(allowFailure)
+			t.Fatal("accepted task was not queued before message pump failure")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(allowFailure)
+
+	select {
+	case err := <-taskDone:
+		if !errors.Is(err, ErrNativeAutomationSTAMessagePumpFailed) {
+			t.Fatalf("accepted task error=%v; want ErrNativeAutomationSTAMessagePumpFailed", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("accepted task waiter remained blocked after message pump failure")
+	}
+	if err := apartment.Close(); !errors.Is(err, ErrNativeAutomationSTAMessagePumpFailed) {
+		t.Fatalf("Close after message pump failure=%v; want ErrNativeAutomationSTAMessagePumpFailed", err)
+	}
+}
+
 func TestNativeAutomationSTACloseRefusesWhileNativeEventCallbackLeaseIsActive(t *testing.T) {
 	apartment, err := NewNativeAutomationSTA()
 	if err != nil {
