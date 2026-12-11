@@ -533,21 +533,23 @@ func TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback(t *testi
 	defer releaseOnce.Do(func() { close(releaseHandler) })
 	handlerResult := make(chan error, 1)
 
-	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
-		var callbackErr error
-		if err := subscription.Unadvise(); err != nil {
-			callbackErr = fmt.Errorf("Unadvise from owning STA callback: %w", err)
-		}
-		if callbackErr == nil {
-			if err := point.Close(); err != nil {
-				callbackErr = fmt.Errorf("close connection point from owning STA callback: %w", err)
+	sink, err := NewNativeAutomationEventSink(func(call NativeAutomationEventCall) error {
+		return dispatchNativeAutomationEventOnApartment(sta, NativeAutomationEventMember{DISPID: 91}, call, func([]AutomationEventArgument) error {
+			var callbackErr error
+			if err := subscription.Unadvise(); err != nil {
+				callbackErr = fmt.Errorf("Unadvise from owning STA callback: %w", err)
 			}
-		}
-		handlerResult <- callbackErr
-		close(started)
-		if callbackErr != nil { return callbackErr }
-		<-releaseHandler
-		return nil
+			if callbackErr == nil {
+				if err := point.Close(); err != nil {
+					callbackErr = fmt.Errorf("close connection point from owning STA callback: %w", err)
+				}
+			}
+			handlerResult <- callbackErr
+			close(started)
+			if callbackErr != nil { return callbackErr }
+			<-releaseHandler
+			return nil
+		})
 	})
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
