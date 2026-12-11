@@ -225,3 +225,48 @@ func TestCommittedTransactionCloseRetryTracksLatestFailureUntilSuccess(t *testin
 			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
 	}
 }
+
+// Cancellation observed before Commit is a safe pre-commit abort: Rollback
+// must run with a cancellation-independent context, and publication must not
+// be attempted.
+func TestHostArgumentTransactionCancellationBeforeCommitRollsBack(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	coordinator := &atomicHostTransactionCoordinator{}
+	scope := &hostArgumentTransactionScope{
+		ctx: ctx,
+		transaction: &atomicHostTransaction{owner: coordinator},
+		state: hostArgumentTransactionActive,
+	}
+
+	commitErr := scope.commit()
+	if !errors.Is(commitErr, context.Canceled) {
+		t.Fatalf("Commit error = %v, want context.Canceled", commitErr)
+	}
+	if scope.commitAttempted || coordinator.commitCalls != 0 {
+		t.Fatalf("Commit attempted after preflight cancellation: attempted=%v calls=%d",
+			scope.commitAttempted, coordinator.commitCalls)
+	}
+
+	err := scope.finish(commitErr)
+	var transactionErr *HostArgumentTransactionError
+	if !errors.As(err, &transactionErr) {
+		t.Fatalf("finish error type = %T, want *HostArgumentTransactionError: %v", err, err)
+	}
+	outcome := transactionErr.Outcome
+	if outcome.State != HostArgumentTransactionStateRolledBack ||
+		outcome.CommitAttempted || outcome.CommitSucceeded ||
+		!outcome.RollbackAttempted || !outcome.RollbackSucceeded {
+		t.Fatalf("transaction outcome = %#v, want successful rollback before Commit", outcome)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("aggregate error = %v, want to preserve cancellation", err)
+	}
+	if coordinator.commitCalls != 0 || coordinator.rollbackCalls != 1 || coordinator.closeCalls != 1 {
+		t.Fatalf("Commit/Rollback/Close calls = %d/%d/%d, want 0/1/1",
+			coordinator.commitCalls, coordinator.rollbackCalls, coordinator.closeCalls)
+	}
+	if coordinator.rollbackContextErr != nil {
+		t.Fatalf("Rollback context error = %v, want uncanceled cleanup context", coordinator.rollbackContextErr)
+	}
+}
