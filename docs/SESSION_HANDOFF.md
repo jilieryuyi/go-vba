@@ -1,3 +1,13 @@
+## Late external event rejection after failed Context.Close detach — 2026-12-11
+
+- Added `TestContextCloseBlocksLateEventsAfterUnsubscribeFailure` in `internal/interpreter/context_event_callback_admission_test.go`.
+- Simulates a host unsubscribe panic that leaves the source callback attached. Confirms Close returns retryable `ErrHostCleanupPending`, late events are rejected by sealed external-operation admission with `ErrEvaluationContextClosed`, and the VBA callback body is never invoked both before and after the successful retry.
+- Test commit: `ead34cd1db6feb83a63798a83f331db79a6744b9`; addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_LATE_EVENT_AFTER_CLOSE_FAILURE.md`.
+- Validation remains unverified: Actions jobs have no step records; do not claim test pass.
+- Next: integration test that failed event detachment blocks dependent class/environment teardown until retry succeeds; then focused `-race` event lifecycle tests and repair actionable CI runner execution.
+
+---
+
 ## Joined Context.Close event cleanup diagnostics — 2026-12-11
 
 - Added `TestContextCloseJoinsEveryFailedEventUnsubscribeDiagnostic` in `internal/interpreter/context_event_callback_admission_test.go`.
