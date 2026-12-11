@@ -1,3 +1,13 @@
+## 2026-12-11 — Native event unsubscribe reentrancy and STA deadlock prevention
+
+- [x] Avoid holding the unsubscribe state mutex while synchronously entering COM cleanup on the owning STA.
+- [x] Reject concurrent/reentrant close deterministically rather than blocking the STA callback.
+- [x] Preserve retryability after cleanup errors and cleanup panics; preserve idempotence after success.
+- [x] Add bounded regressions for reentry, concurrent close, failed cleanup retry, and idempotent close.
+- [ ] Exercise reentrant unsubscribe through the full `NativeAutomationEventSource.SubscribeAutomationEvent` path with an in-flight Invoke.
+- [ ] Execute focused Windows tests and the full Go 1.23 format/test/race/vet/native matrix; inspect uploaded diagnostics.
+- Evidence: implementation commits `47753138d55d46a3d47382f92928b837d010e1e8`, `921a7076c50fa920e09cb99ec3efe03244838199`; tests `1fd84e7d79cca950e7ba7926621703285729e5b7`. See [unsubscribe reentrancy addendum](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_REENTRANCY.md). Execution remains unverified.
+ 
 ## 2026-12-11 — Native event-source cleanup retry serialization
 
 - [x] Serialize concurrent `NativeAutomationEventSourceCleanupError.RetryCleanup` calls so retained COM owners cannot be torn down concurrently.
