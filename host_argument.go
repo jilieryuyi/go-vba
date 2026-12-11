@@ -18,6 +18,20 @@ import (
 // Host procedure invocation.
 var ErrHostArgumentInvocationReentrant = interpreter.ErrHostArgumentInvocationReentrant
 
+// ErrHostArgumentTransactionReentrant reports a transaction callback that
+// recursively invokes another operation on the same adapter. Such callbacks
+// would otherwise wait forever on the operation gate they already hold.
+var ErrHostArgumentTransactionReentrant = errors.New("Host argument transaction callback re-entered its adapter")
+
+type hostArgumentTransactionContextKey struct{}
+
+func (t *publicHostArgumentTransactionAdapter) callbackContext(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, hostArgumentTransactionContextKey{}, t)
+}
+
 // ErrEvaluationContextCloseReentrant reports a recursive Close call made
 // from a resource-cleanup callback while the same context is already closing.
 var ErrEvaluationContextCloseReentrant = interpreter.ErrEvaluationContextCloseReentrant
@@ -518,6 +532,9 @@ func (t *publicHostArgumentTransactionAdapter) operationStateErrorLocked(name st
 }
 
 func (t *publicHostArgumentTransactionAdapter) beginOperation(ctx context.Context, name string) error {
+	if ctx != nil && ctx.Value(hostArgumentTransactionContextKey{}) == t {
+		return fmt.Errorf("%w: %s", ErrHostArgumentTransactionReentrant, name)
+	}
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -607,7 +624,7 @@ func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, locatio
 	}
 	defer t.endOperation()
 	value, err := callPublicHostTransactionResult("Read", func() (Value, error) {
-		return t.transaction.Read(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
+		return t.transaction.Read(t.callbackContext(ctx), HostArgumentLocation{identity: location.Identity, handle: location.Handle})
 	}, Value{})
 	if err != nil {
 		return runtime.Variant{}, err
@@ -640,7 +657,7 @@ func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, locati
 		return errors.Join(fmt.Errorf("clone Host scalar stage snapshot ownership: %w", cloneErr), retainErr)
 	}
 	stageErr := callPublicHostTransactionCallback("Stage", func() error {
-		return t.transaction.Stage(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged})
+		return t.transaction.Stage(t.callbackContext(ctx), HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged})
 	})
 	if closeErr := closeHostStageSnapshot(staged); closeErr != nil {
 		retainErr := t.retainPendingStageCleanup(staged)
@@ -660,7 +677,7 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 	var metadata HostArrayArgumentMetadata
 	err := callPublicHostTransactionCallback("ReadArray", func() error {
 		var callbackErr error
-		value, metadata, callbackErr = arrayTransaction.ReadArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
+		value, metadata, callbackErr = arrayTransaction.ReadArray(t.callbackContext(ctx), HostArgumentLocation{identity: location.Identity, handle: location.Handle})
 		return callbackErr
 	})
 	if err != nil { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err }
@@ -760,7 +777,7 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 	// clone and therefore is not suitable for this borrowed ownership boundary.
 	hostMetadata.ElementDefault = Value{inner: stagedDefault}
 	stageErr := callPublicHostTransactionCallback("StageArray", func() error {
-		return arrayTransaction.StageArray(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged}, hostMetadata)
+		return arrayTransaction.StageArray(t.callbackContext(ctx), HostArgumentLocation{identity: location.Identity, handle: location.Handle}, Value{inner: staged}, hostMetadata)
 	})
 
 	// Release in reverse acquisition order: metadata default, then array tree.
@@ -834,7 +851,7 @@ func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error
 	t.commitAttempted = true
 	t.mu.Unlock()
 	err := callPublicHostTransactionCallback("Commit", func() error {
-		return t.transaction.Commit(ctx)
+		return t.transaction.Commit(t.callbackContext(ctx))
 	})
 	t.mu.Lock()
 	if err == nil {
@@ -859,7 +876,7 @@ func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) err
 	t.rollbackAttempted = true
 	t.mu.Unlock()
 	err := callPublicHostTransactionCallback("Rollback", func() error {
-		return t.transaction.Rollback(ctx)
+		return t.transaction.Rollback(t.callbackContext(ctx))
 	})
 	if err == nil {
 		t.mu.Lock()
