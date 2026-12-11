@@ -451,7 +451,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	return lease, nil
 }
 
-func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error {
+func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() (retErr error) {
 	if l == nil {
 		return nil
 	}
@@ -468,7 +468,15 @@ func (l *fileHostArgumentTransactionMutationBatchRecoveryLease) Release() error 
 	if err != nil {
 		return err
 	}
-	defer gate.Close()
+	defer func() {
+		if closeErr := gate.Close(); closeErr != nil {
+			// A failed gate close must not make this lease appear fully released.
+			// Keep Release retryable: the retry will revalidate the root and
+			// re-establish directory-entry durability if the marker was removed.
+			l.released = false
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery lease gate after release: %w", closeErr))
+		}
+	}()
 
 	current, err := readRecoveryLeaseMarkerAtRoot(filepath.Dir(l.path), l.rootIdentity, filepath.Base(l.path))
 	if errors.Is(err, os.ErrNotExist) {
