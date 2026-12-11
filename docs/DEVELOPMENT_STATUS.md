@@ -1,3 +1,18 @@
+# GitHub Actions runner diagnostics
+
+Date: 2026-12-11
+
+Latest run for commit `20b32c1498440203f5af5e86bc99dcbdcc51f362`: run `48700507643` (#22686). Both Go 1.23 jobs failed, but the Jobs API returned `steps: null`; downloading both logs returned Azure `BlobNotFound` (404). This is an infrastructure/diagnostics blocker with no evidence that source compilation or tests ran. Do not classify it as a Go test failure or a pass.
+
+Detail: [GitHub Actions runner diagnostics](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_RUNNER_DIAGNOSTICS.md).
+
+Commit:
+- `2901b69cd36699558d78e1ab49807fdcff7e0c29` — record missing job logs and runner blocker.
+
+Validation: no local Go execution in this session. Formatting, focused tests, full tests, race detector, vet, and Windows native Automation remain unverified.
+
+---
+
 # Retryable Environment.Close under concurrent contention
 
 Date: 2026-12-11
