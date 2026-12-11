@@ -8599,3 +8599,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - [x] Verify retry syncs the directory despite the marker already being absent, succeeds, and remains idempotent.
 - [ ] Execute the focused regression and full Go 1.23 format/test/race/vet matrix on Linux and Windows runners with actionable logs.
 - Evidence: test commit `621cac5e40137b59e08a96a40ffd492519c54bda`. Execution remains unverified.
+
+## 2026-12-11 — Recovery root replacement during directory sync
+
+- [x] Add deterministic regression for root replacement inside the injected directory-sync callback during lease Release.
+- [x] Verify Release does not report success when the configured root identity changes across the sync call.
+- [x] Verify the failed Release remains retryable after restoring the original directory identity.
+- [x] Guard every file-lease store directory sync with identity checks immediately before and after the path-based sync callback.
+- [ ] Execute focused regression and full Go 1.23 Linux/Windows validation with actionable runner logs.
+- Evidence: test commit `eca6f4ce946c3fbd164bbef3cb398c2b563083f1`; fix commit `16fcec15e0b5ca5b473ac045e06c82015c96aae0`. Execution remains unverified.
