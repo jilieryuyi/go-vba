@@ -225,3 +225,58 @@ func TestNativeAutomationSTACloseKeepsApartmentAliveUntilByRefCleanupSucceeds(t 
 		t.Fatalf("Do after successful Close=%v; want apartment closed", err)
 	}
 }
+
+
+func TestNativeAutomationSTAByRefCleanupAccountingIsApartmentScoped(t *testing.T) {
+	first, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	second, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+
+	makePending := func(apartment *NativeAutomationSTA) *nativeAutomationEventByRefReference {
+		scope := &AutomationResourceScope{}
+		if _, err := scope.Own(func() error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		reference := &nativeAutomationEventByRefReference{active: true, apartment: apartment}
+		reference.retainScope(scope)
+		if err := reference.close(); err != nil {
+			t.Fatalf("initial scope close: %v", err)
+		}
+		enqueueNativeAutomationEventByRefCleanup(reference)
+		return reference
+	}
+	firstRef := makePending(first)
+	secondRef := makePending(second)
+
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(first); got != 1 {
+		t.Fatalf("first STA pending count=%d; want 1", got)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(second); got != 1 {
+		t.Fatalf("second STA pending count=%d; want 1", got)
+	}
+	if err := RetryNativeAutomationEventByRefCleanup(first); err != nil {
+		t.Fatalf("retry first STA cleanup: %v", err)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(first); got != 0 {
+		t.Fatalf("first STA pending count after retry=%d; want 0", got)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCountForApartment(second); got != 1 {
+		t.Fatalf("retrying first STA changed second STA pending count=%d; want 1", got)
+	}
+	if err := RetryNativeAutomationEventByRefCleanup(second); err != nil {
+		t.Fatalf("retry second STA cleanup: %v", err)
+	}
+	if got := pendingNativeAutomationEventByRefCleanupCount(); got != 0 {
+		t.Fatalf("global pending cleanup count=%d; want 0", got)
+	}
+	if firstRef.apartment != first || secondRef.apartment != second {
+		t.Fatal("cleanup references lost their owning STA")
+	}
+}
