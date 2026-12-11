@@ -1132,7 +1132,7 @@ func TestNativeAutomationMTAAdviseEventSinkBalancesTemporaryLease(t *testing.T) 
 func verifyNativeAutomationAdviseFailurePreservesCleanup(
 	t *testing.T,
 	advise func(*NativeAutomationConnectionPoint, *NativeAutomationEventSink) (*NativeAutomationEventSubscription, error),
-	unadvise func(*NativeAutomationEventSubscription) error,
+	retryCleanup func(*NativeAutomationAdviseError) error,
 	closePoint func(*NativeAutomationConnectionPoint) error,
 ) {
 	t.Helper()
@@ -1174,7 +1174,7 @@ func verifyNativeAutomationAdviseFailurePreservesCleanup(
 	if outstanding != 0 { t.Fatalf("temporary sink leases after failed Advise=%d; want 0", outstanding) }
 	state := nativeEventState(sinkPointer)
 	if state == nil || state.refs.Load() != 2 { t.Fatalf("sink refs after failed Advise=%v; want owner + pending connection-point ref", func() any { if state == nil { return "nil state" }; return state.refs.Load() }()) }
-	if err := unadvise(cleanupErr.Subscription); err != nil { t.Fatalf("apartment Unadvise cleanup: %v", err) }
+	if err := retryCleanup(cleanupErr); err != nil { t.Fatalf("apartment-bound Advise cleanup retry: %v", err) }
 	state = nativeEventState(sinkPointer)
 	if state == nil || state.refs.Load() != 1 { t.Fatalf("sink refs after cleanup=%v; want owner only", func() any { if state == nil { return "nil state" }; return state.refs.Load() }()) }
 	if err := sink.Close(); err != nil { t.Fatalf("sink Close: %v", err) }
@@ -1186,12 +1186,12 @@ func TestNativeAutomationSTAAdviseEventSinkFailurePreservesApartmentCleanup(t *t
 	sta, err := NewNativeAutomationSTA()
 	if err != nil { t.Fatal(err) }
 	defer sta.Close()
-	verifyNativeAutomationAdviseFailurePreservesCleanup(t, sta.AdviseEventSink, sta.UnadviseEventSubscription, sta.CloseConnectionPoint)
+	verifyNativeAutomationAdviseFailurePreservesCleanup(t, sta.AdviseEventSink, sta.RetryAdviseCleanup, sta.CloseConnectionPoint)
 }
 
 func TestNativeAutomationMTAAdviseEventSinkFailurePreservesApartmentCleanup(t *testing.T) {
 	mta, err := NewNativeAutomationMTA()
 	if err != nil { t.Fatal(err) }
 	defer mta.Close()
-	verifyNativeAutomationAdviseFailurePreservesCleanup(t, mta.AdviseEventSink, mta.UnadviseEventSubscription, mta.CloseConnectionPoint)
+	verifyNativeAutomationAdviseFailurePreservesCleanup(t, mta.AdviseEventSink, mta.RetryAdviseCleanup, mta.CloseConnectionPoint)
 }
