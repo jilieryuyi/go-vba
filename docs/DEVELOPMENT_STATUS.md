@@ -22048,3 +22048,14 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - The public fake-COM regression is authored, but its plan checkboxes remain open until the Windows test job actually executes and passes. This follows the project rule that unexecuted tests must not be counted as complete.
 - A source review caught and corrected a Go language issue in the test declaration: a struct literal cannot be declared with `const`; the outgoing IID is now a variable. Commit `77fe6f6113558356d0332c069690371cc97e931c`.
 - Actions Run #23008 ended with both jobs marked failure, but both jobs returned `steps=null` and `logs_url=null`; this is not evidence of a code-level test failure and does not establish a pass.
+
+
+## Windows Recovery Gate root-relative open — 2026-12-11
+
+- Replaced the Windows root-relative Gate acquisition and identity fallback with NtCreateFile calls anchored to the verified directory handle.
+- Gate creation uses FILE_OPEN_IF; identity validation uses FILE_OPEN only, preventing a missing gate from being recreated during validation.
+- Gate handles omit delete sharing and reject directory/reparse-point entries.
+- Added Windows tests for root-relative lock identity and reparse-point rejection.
+- Scope is deliberately limited: Recovery Lease Marker and Epoch operations still use pathname fallbacks on Windows. The complete Windows Recovery Lease is not yet root-pinned.
+- Details: [Windows root-relative Recovery Gate addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_WINDOWS_ROOT_RELATIVE_RECOVERY_GATE.md).
+- Validation: not executed. Current Actions jobs still fail before runner assignment; no formatting, compile, test, race, vet, or native Windows pass is claimed.
