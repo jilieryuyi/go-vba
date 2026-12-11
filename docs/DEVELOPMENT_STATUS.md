@@ -21982,3 +21982,12 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Added `nativeAutomationAdviseCleanupSubscription` and regression tests for joined typed errors, unrelated errors, and nil.
 - Commits: fix `e782c3ad5b20f5c9074cdd902eb38cfbc26d285e`; helper `a3085bd0984fe41962daba2600ace5ee0a402fcf`; test `2f2a37ed66416a5648148d61a3368d030c70ae1f`.
 - Remaining: end-to-end fake-COM Subscribe/Advise/rollback integration and real Windows execution. No test pass is claimed.
+
+
+## Failed Advise cleanup retry regression — 2026-12-11
+
+- Added `TestNativeAutomationEventSourceCleanupRetryRetainsFailedAdviseCookie` using a real STA worker and fake COM connection point.
+- The first `Unadvise` returns an injected failing HRESULT. The test asserts the cleanup error retains its apartment, subscription, point, and nonzero cookie; the point is not released prematurely.
+- The second retry succeeds. The test asserts two Unadvise attempts, one point Release, cleared cookie/pointer, and relinquished cleanup owners.
+- Commit: `b00534af02b5ae0264ac4589cff64496f8968dda`.
+- This is a cleanup lifecycle regression, not yet a complete public `SubscribeAutomationEvent`/FindConnectionPoint integration test. Windows execution remains unverified; no pass is claimed.
