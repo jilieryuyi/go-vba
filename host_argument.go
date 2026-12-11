@@ -508,8 +508,11 @@ func (t *publicHostArgumentTransactionAdapter) operationStateErrorLocked(name st
 	if t.commitSucceeded || t.commitOutcomeUnknown || t.rollbackSucceeded {
 		return fmt.Errorf("%w: transaction adapter cannot %s after a terminal transaction outcome", ErrInvalidHostArgumentTransaction, name)
 	}
-	if (t.commitAttempted || t.rollbackAttempted) && name != "Rollback" {
-		return fmt.Errorf("%w: transaction adapter cannot %s after transaction finalization has been attempted", ErrInvalidHostArgumentTransaction, name)
+	if t.commitAttempted {
+		return fmt.Errorf("%w: transaction adapter cannot %s after a Commit attempt", ErrInvalidHostArgumentTransaction, name)
+	}
+	if t.rollbackAttempted && name != "Rollback" {
+		return fmt.Errorf("%w: transaction adapter cannot %s after a Rollback attempt", ErrInvalidHostArgumentTransaction, name)
 	}
 	return nil
 }
@@ -823,9 +826,9 @@ func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) err
 	}
 	defer t.endOperation()
 	t.mu.Lock()
-	if t.commitSucceeded || t.rollbackSucceeded || t.commitOutcomeUnknown {
+	if t.commitAttempted || t.commitSucceeded || t.rollbackSucceeded || t.commitOutcomeUnknown {
 		t.mu.Unlock()
-		return fmt.Errorf("%w: transaction cannot be rolled back after a terminal outcome", ErrInvalidHostArgumentTransaction)
+		return fmt.Errorf("%w: transaction cannot be rolled back after a Commit attempt or terminal outcome", ErrInvalidHostArgumentTransaction)
 	}
 	t.rollbackAttempted = true
 	t.mu.Unlock()
