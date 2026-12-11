@@ -224,3 +224,81 @@ func TestNativeAutomationEventSourceCleanupRetryAfterSTAClosureRetainsOwners(t *
 		t.Fatal("failed retry discarded one or more retained COM owners")
 	}
 }
+
+
+func TestNativeAutomationEventSourceCleanupRetryIsAtomicAgainstSTAClosure(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatalf("start source STA: %v", err)
+	}
+	pointObject, pointPointer := newFakeNativeCOMObject(7)
+	defer goruntime.KeepAlive(pointObject)
+	point := &NativeAutomationConnectionPoint{pointer: pointPointer}
+	cleanup := &NativeAutomationEventSourceCleanupError{
+		Apartment: apartment,
+		Point: point,
+	}
+
+	oldRelease := nativeCOMReleaseCall
+	defer func() { nativeCOMReleaseCall = oldRelease }()
+	enteredRelease := make(chan struct{})
+	allowRelease := make(chan struct{})
+	var releaseCalls atomic.Int32
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if pointer != pointPointer {
+			t.Errorf("unexpected Release pointer=%#x; want %#x", pointer, pointPointer)
+		}
+		releaseCalls.Add(1)
+		close(enteredRelease)
+		<-allowRelease
+	}
+
+	retryDone := make(chan error, 1)
+	go func() { retryDone <- cleanup.RetryCleanup() }()
+	select {
+	case <-enteredRelease:
+	case <-time.After(3 * time.Second):
+		t.Fatal("cleanup retry did not begin releasing the connection point")
+	}
+
+	closeDone := make(chan error, 1)
+	go func() { closeDone <- apartment.Close() }()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		apartment.mu.Lock()
+		closed := apartment.closed
+		apartment.mu.Unlock()
+		if closed {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("STA Close did not publish its shutdown edge")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(allowRelease)
+
+	select {
+	case err := <-retryDone:
+		if err != nil {
+			t.Fatalf("event source cleanup retry: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("event source cleanup retry did not finish")
+	}
+	select {
+	case err := <-closeDone:
+		if err != nil {
+			t.Fatalf("STA Close: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("STA did not exit after accepted cleanup retry")
+	}
+	if !point.closed || point.pointer != 0 || releaseCalls.Load() != 1 {
+		t.Fatalf("cleanup incomplete pointClosed=%v point=%#x releases=%d",
+			point.closed, point.pointer, releaseCalls.Load())
+	}
+	if cleanup.Apartment != nil || cleanup.Point != nil {
+		t.Fatal("successful cleanup retry did not relinquish retained owners")
+	}
+}
