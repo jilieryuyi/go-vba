@@ -504,23 +504,50 @@ type publicHostArgumentTransactionAdapter struct {
 	closed bool
 }
 
-func (t *publicHostArgumentTransactionAdapter) beginOperation(name string) error {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.closeRequested || t.closeInProgress || t.closed {
-		return fmt.Errorf("%w: transaction adapter cannot %s after Close has been requested", ErrInvalidHostArgumentTransaction, name)
-	}
+func (t *publicHostArgumentTransactionAdapter) operationStateErrorLocked(name string) error {
 	if t.commitSucceeded || t.commitOutcomeUnknown || t.rollbackSucceeded {
 		return fmt.Errorf("%w: transaction adapter cannot %s after a terminal transaction outcome", ErrInvalidHostArgumentTransaction, name)
 	}
 	if (t.commitAttempted || t.rollbackAttempted) && name != "Rollback" {
 		return fmt.Errorf("%w: transaction adapter cannot %s after transaction finalization has been attempted", ErrInvalidHostArgumentTransaction, name)
 	}
+	return nil
+}
+
+func (t *publicHostArgumentTransactionAdapter) beginOperation(name string) error {
+	t.mu.Lock()
+	if t.closeRequested || t.closeInProgress || t.closed {
+		t.mu.Unlock()
+		return fmt.Errorf("%w: transaction adapter cannot %s after Close has been requested", ErrInvalidHostArgumentTransaction, name)
+	}
+	if err := t.operationStateErrorLocked(name); err != nil {
+		t.mu.Unlock()
+		return err
+	}
 	t.activeOperations++
+	t.mu.Unlock()
+
+	// Serialize the complete operation, including ownership cloning and
+	// callback-snapshot release. Recheck terminal state after acquiring the
+	// mutex because another admitted operation may have finalized the
+	// transaction while this operation was waiting.
+	t.operationMu.Lock()
+	t.mu.Lock()
+	if err := t.operationStateErrorLocked(name); err != nil {
+		t.activeOperations--
+		if t.activeOperations == 0 && t.lifecycleCond != nil {
+			t.lifecycleCond.Broadcast()
+		}
+		t.mu.Unlock()
+		t.operationMu.Unlock()
+		return err
+	}
+	t.mu.Unlock()
 	return nil
 }
 
 func (t *publicHostArgumentTransactionAdapter) endOperation() {
+	t.operationMu.Unlock()
 	t.mu.Lock()
 	t.activeOperations--
 	if t.activeOperations == 0 && t.lifecycleCond != nil {
@@ -550,8 +577,6 @@ func (t *publicHostArgumentTransactionAdapter) Read(ctx context.Context, locatio
 		return runtime.Variant{}, err
 	}
 	defer t.endOperation()
-	t.operationMu.Lock()
-	defer t.operationMu.Unlock()
 	value, err := callPublicHostTransactionResult("Read", func() (Value, error) {
 		return t.transaction.Read(ctx, HostArgumentLocation{identity: location.Identity, handle: location.Handle})
 	}, Value{})
@@ -574,8 +599,6 @@ func (t *publicHostArgumentTransactionAdapter) Stage(ctx context.Context, locati
 		return err
 	}
 	defer t.endOperation()
-	t.operationMu.Lock()
-	defer t.operationMu.Unlock()
 	if err := t.claimStageShape(location.Identity, false); err != nil {
 		return err
 	}
@@ -602,8 +625,6 @@ func (t *publicHostArgumentTransactionAdapter) ReadArray(ctx context.Context, lo
 		return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, err
 	}
 	defer t.endOperation()
-	t.operationMu.Lock()
-	defer t.operationMu.Unlock()
 	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
 	if !ok { return runtime.Variant{}, runtime.ArrayArgumentMetadata{}, fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
 	var value Value
@@ -664,8 +685,6 @@ func (t *publicHostArgumentTransactionAdapter) StageArray(ctx context.Context, l
 		return err
 	}
 	defer t.endOperation()
-	t.operationMu.Lock()
-	defer t.operationMu.Unlock()
 	arrayTransaction, ok := t.transaction.(HostArgumentArrayTransaction)
 	if !ok { return fmt.Errorf("%w: transaction does not implement HostArgumentArrayTransaction", ErrInvalidHostArgumentTransaction) }
 	converted := metadata.Clone()
@@ -778,8 +797,6 @@ func (t *publicHostArgumentTransactionAdapter) Commit(ctx context.Context) error
 		return err
 	}
 	defer t.endOperation()
-	t.operationMu.Lock()
-	defer t.operationMu.Unlock()
 	t.mu.Lock()
 	if t.commitAttempted || t.rollbackAttempted || t.commitSucceeded || t.rollbackSucceeded || t.commitOutcomeUnknown {
 		t.mu.Unlock()
@@ -805,8 +822,6 @@ func (t *publicHostArgumentTransactionAdapter) Rollback(ctx context.Context) err
 		return err
 	}
 	defer t.endOperation()
-	t.operationMu.Lock()
-	defer t.operationMu.Unlock()
 	t.mu.Lock()
 	if t.commitSucceeded || t.rollbackSucceeded || t.commitOutcomeUnknown {
 		t.mu.Unlock()
