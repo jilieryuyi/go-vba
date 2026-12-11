@@ -158,3 +158,42 @@ func TestNativeAutomationEventSourcesDefaultSelectionIsPerEvent(t *testing.T) {
 	}
 }
 
+
+
+func TestNativeAutomationEventSourceCleanupRetryRequiresApartmentForRetainedOwners(t *testing.T) {
+	cases := []struct {
+		name string
+		cleanup *NativeAutomationEventSourceCleanupError
+	}{
+		{
+			name: "subscription",
+			cleanup: &NativeAutomationEventSourceCleanupError{Subscription: new(NativeAutomationEventSubscription)},
+		},
+		{
+			name: "connection point",
+			cleanup: &NativeAutomationEventSourceCleanupError{Point: new(NativeAutomationConnectionPoint)},
+		},
+		{
+			name: "event sink",
+			cleanup: &NativeAutomationEventSourceCleanupError{Sink: new(NativeAutomationEventSink)},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.cleanup.RetryCleanup()
+			if err == nil || !strings.Contains(err.Error(), "no STA apartment") {
+				t.Fatalf("RetryCleanup error = %v, want missing-apartment error", err)
+			}
+		})
+	}
+}
+
+func TestNativeAutomationEventSourceCleanupRetryWithoutOwnersIsIdempotent(t *testing.T) {
+	cleanup := new(NativeAutomationEventSourceCleanupError)
+	if err := cleanup.RetryCleanup(); err != nil {
+		t.Fatalf("RetryCleanup without retained owners: %v", err)
+	}
+	if err := cleanup.RetryCleanup(); err != nil {
+		t.Fatalf("second RetryCleanup without retained owners: %v", err)
+	}
+}
