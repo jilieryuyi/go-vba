@@ -1629,6 +1629,8 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	interfacePointer := uintptr(unsafe.Pointer(&object[0]))
 	vtable[1], vtable[2] = 1, 2
 	refCount, addRefCalls, releaseCalls := 1, 0, 0
+	var owningApartment *NativeAutomationSTA
+	var releaseOnSTA []bool
 	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
 		if function != 1 || pointer != interfacePointer { t.Fatalf("unexpected AddRef function=%#x pointer=%#x", function, pointer) }
 		addRefCalls++
@@ -1638,6 +1640,7 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	nativeCOMReleaseCall = func(function, pointer uintptr) {
 		if function != 2 || pointer != interfacePointer { t.Fatalf("unexpected Release function=%#x pointer=%#x", function, pointer) }
 		releaseCalls++
+		releaseOnSTA = append(releaseOnSTA, owningApartment != nil && owningApartment.currentThread())
 		// The first failure comes from partial-snapshot rollback. The second
 		// comes from Invoke's deferred scope close. The owning-STA retry succeeds.
 		if releaseCalls <= 2 { panic(errors.New("injected transient IDispatch::Release failure")) }
@@ -1688,16 +1691,20 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
 
-	// A test apartment token is sufficient here: invoke and retry use the
-	// internal on-STA queue primitive, avoiding a real COM thread in this
-	// deterministic native-callback unit test.
-	apartment := &NativeAutomationSTA{}
-	state := nativeEventState(sink.Pointer())
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatalf("start owning STA: %v", err) }
+	defer apartment.Close()
+	owningApartment = apartment
+	state := nativeEventAcquireState(sink.Pointer())
 	if state == nil { t.Fatal("event sink state is not registered") }
 	state.apartment = apartment
 
-	hr := nativeEventInvoke(sink.Pointer(), 77, uintptr(unsafe.Pointer(&nullIID)), 0, 1,
-		uintptr(unsafe.Pointer(&params)), 0, 0, uintptr(unsafe.Pointer(&argErr)))
+	var hr uintptr
+	if err := apartment.Do(func() error {
+		hr = nativeEventInvoke(sink.Pointer(), 77, uintptr(unsafe.Pointer(&nullIID)), 0, 1,
+			uintptr(unsafe.Pointer(&params)), 0, 0, uintptr(unsafe.Pointer(&argErr)))
+		return nil
+	}); err != nil { t.Fatalf("invoke on owning STA: %v", err) }
 	if hr != nativeCOMEFail {
 		t.Fatalf("Invoke HRESULT=%#x, want E_FAIL because cleanup also failed", hr)
 	}
@@ -1715,7 +1722,10 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	if queued != 1 { t.Fatalf("pending cleanup queue length=%d, want 1", queued) }
 	if queuedApartment != apartment { t.Fatal("cleanup queue entry is not associated with the source STA") }
 
-	if err := retryNativeAutomationEventByRefCleanupOnSTA(&NativeAutomationSTA{}); err != nil {
+	unrelatedApartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatalf("start unrelated STA: %v", err) }
+	defer unrelatedApartment.Close()
+	if err := RetryNativeAutomationEventByRefCleanup(unrelatedApartment); err != nil {
 		t.Fatalf("retry on unrelated STA: %v", err)
 	}
 	nativeAutomationEventByRefCleanupQueue.Lock()
@@ -1723,7 +1733,7 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	nativeAutomationEventByRefCleanupQueue.Unlock()
 	if stillQueued != 1 { t.Fatalf("unrelated STA consumed cleanup queue entry: remaining=%d", stillQueued) }
 
-	if err := retryNativeAutomationEventByRefCleanupOnSTA(apartment); err != nil {
+	if err := RetryNativeAutomationEventByRefCleanup(apartment); err != nil {
 		t.Fatalf("retry on owning STA: %v", err)
 	}
 	nativeAutomationEventByRefCleanupQueue.Lock()
@@ -1733,4 +1743,6 @@ func TestNativeAutomationEventInvokePartialByRefSafeArrayFailureQueuesOwningSTAC
 	if releaseCalls != 3 || refCount != 1 {
 		t.Fatalf("after owning-STA retry: Release=%d refs=%d, want 3 and source reference only", releaseCalls, refCount)
 	}
+	if len(releaseOnSTA) != 3 { t.Fatalf("Release thread observations=%d, want 3", len(releaseOnSTA)) }
+	for i, onSTA := range releaseOnSTA { if !onSTA { t.Fatalf("Release attempt %d did not execute on the owning STA", i+1) } }
 }
