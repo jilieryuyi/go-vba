@@ -12,6 +12,81 @@ import (
     "time"
 )
 
+func TestNewNativeAutomationMTAReportsWorkerPanicBeforeReady(t *testing.T) {
+	originalInitialize := nativeMTAInitializeCOMCall
+	nativeMTAInitializeCOMCall = func() (uintptr, error) {
+		panic("injected MTA startup panic")
+	}
+	defer func() { nativeMTAInitializeCOMCall = originalInitialize }()
+
+	apartment, err := NewNativeAutomationMTA()
+	if apartment != nil {
+		t.Fatal("NewNativeAutomationMTA returned an apartment after startup panic")
+	}
+	if !errors.Is(err, ErrNativeAutomationMTAWorkerPanicked) {
+		t.Fatalf("constructor error=%v; want ErrNativeAutomationMTAWorkerPanicked", err)
+	}
+}
+
+func TestNativeAutomationMTAWorkerPanicCompletesInFlightAndQueuedTasks(t *testing.T) {
+	entered := make(chan struct{})
+	allowPanic := make(chan struct{})
+	originalBeforeTask := nativeMTABeforeTaskRunCall
+	nativeMTABeforeTaskRunCall = func() {
+		close(entered)
+		<-allowPanic
+		panic("injected MTA worker panic")
+	}
+	defer func() { nativeMTABeforeTaskRunCall = originalBeforeTask }()
+
+	apartment, err := NewNativeAutomationMTA()
+	if err != nil { t.Fatal(err) }
+	const taskCount = 3
+	results := make(chan error, taskCount)
+	for i := 0; i < taskCount; i++ {
+		go func() { results <- apartment.Do(func() error { return nil }) }()
+	}
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		close(allowPanic)
+		t.Fatal("MTA worker did not enter the injected pre-task hook")
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		apartment.mu.Lock()
+		queued := len(apartment.queue)
+		inFlight := apartment.inFlight != nil
+		apartment.mu.Unlock()
+		if queued == taskCount-1 && inFlight { break }
+		if time.Now().After(deadline) {
+			close(allowPanic)
+			t.Fatalf("MTA state before panic: queued=%d inFlight=%v", queued, inFlight)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(allowPanic)
+
+	for i := 0; i < taskCount; i++ {
+		select {
+		case err := <-results:
+			if !errors.Is(err, ErrNativeAutomationMTAWorkerPanicked) {
+				t.Fatalf("task error=%v; want ErrNativeAutomationMTAWorkerPanicked", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("MTA task waiter remained blocked after worker panic")
+		}
+	}
+	select {
+	case <-apartment.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("MTA worker did not terminate after panic")
+	}
+	if err := apartment.Close(); !errors.Is(err, ErrNativeAutomationMTAWorkerPanicked) {
+		t.Fatalf("Close after worker panic=%v; want ErrNativeAutomationMTAWorkerPanicked", err)
+	}
+}
+
 func TestNativeAutomationMTARunsOnStableLockedThreadAndAllowsReentrancy(t *testing.T) {
     apartment, err := NewNativeAutomationMTA()
     if err != nil { t.Fatal(err) }
