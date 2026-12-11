@@ -67,6 +67,7 @@ var (
 		hr, _, callErr := nativeCOMCoInitializeEx.Call(0, 0x2)
 		return hr, callErr
 	}
+	nativeSTABeforeTaskRunCall = func() {}
 )
 
 // NativeAutomationSTA owns a dedicated STA thread with a Windows message pump.
@@ -334,6 +335,7 @@ func (apartment *NativeAutomationSTA) loop() {
 			apartment.inFlight = &task
 			apartment.mu.Unlock()
 
+			nativeSTABeforeTaskRunCall()
 			err := runNativeAutomationApartmentTask(task.run)
 			if task.shutdown && err != nil {
 				// Reopen admission before notifying Close, so a caller that
