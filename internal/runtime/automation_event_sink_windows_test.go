@@ -1293,3 +1293,68 @@ func TestNativeAutomationEventByRefVariantClearPanicPreservesCallerAndCleansRepl
 		t.Fatalf("caller LONG=%d, want 1234", got)
 	}
 }
+
+
+func TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClose(t *testing.T) {
+	started := make(chan struct{})
+	releaseHandler := make(chan struct{})
+	sink, err := NewNativeAutomationEventSink(func(NativeAutomationEventCall) error {
+		close(started)
+		<-releaseHandler
+		panic("simulated in-flight event panic")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pointer := sink.Pointer()
+
+	type invokeResult struct {
+		hr uintptr
+		exception nativeEventEXCEPINFO
+	}
+	invokeDone := make(chan invokeResult, 1)
+	go func() {
+		var exception nativeEventEXCEPINFO
+		nullIID := nativeCOMGUID{}
+		hr := nativeEventInvoke(pointer, 27, uintptr(unsafe.Pointer(&nullIID)), 0, 1, 0, 0, uintptr(unsafe.Pointer(&exception)), 0)
+		invokeDone <- invokeResult{hr: hr, exception: exception}
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Invoke handler did not start")
+	}
+
+	if err := sink.Close(); err != nil {
+		t.Fatalf("Close during in-flight panicking Invoke: %v", err)
+	}
+	state := nativeEventState(pointer)
+	if state == nil {
+		t.Fatal("sink was removed before the in-flight Invoke released its temporary reference")
+	}
+	if got := state.refs.Load(); got != 1 {
+		t.Fatalf("references during in-flight Invoke = %d, want one temporary reference", got)
+	}
+
+	close(releaseHandler)
+	select {
+	case result := <-invokeDone:
+		if result.hr != nativeCOMEFail {
+			t.Fatalf("Invoke HRESULT=%#x, want E_FAIL after handler panic", result.hr)
+		}
+		if result.exception.Description == 0 {
+			t.Fatal("panic did not populate EXCEPINFO description")
+		}
+		length, _, _ := nativeEventSysStringLen.Call(result.exception.Description)
+		description := string(utf16.Decode(unsafe.Slice((*uint16)(unsafe.Pointer(result.exception.Description)), int(length))))
+		nativeEventSysFreeString.Call(result.exception.Description)
+		if !strings.Contains(description, "simulated in-flight event panic") {
+			t.Fatalf("panic EXCEPINFO description=%q", description)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Invoke did not unwind after handler panic")
+	}
+	if state := nativeEventState(pointer); state != nil {
+		t.Fatalf("sink remained registered after panic released final reference: refs=%d", state.refs.Load())
+	}
+}
