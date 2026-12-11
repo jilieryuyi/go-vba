@@ -1,3 +1,14 @@
+# Event Sink in-flight handler-error regression — 2026-12-11
+
+Added a deterministic handler-error counterpart to the in-flight panic test. The test closes the owner sink while Invoke is blocked, then returns a concrete handler error and verifies E_FAIL/EXCEPINFO plus final release of the temporary Invoke reference. Both blocked-handler tests now defer a `sync.Once`-guarded gate release, preventing goroutine leaks on assertion failures/timeouts.
+
+- Test: `b81a83ea2b1e614f9711914bb0c8540aa4f93db7`
+- Test-gate hardening: `a8dbbe76463ffec987a495a75d496063291c2df2`, `525b2e4d453b664c792461438f66d4e7f4d44e28`
+- Detail: [Event Sink handler-error regression](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_HANDLER_ERROR.md)
+- Latest observed run #22740 (`48704805488`) failed both jobs with `steps: null`; logs endpoint returned BlobNotFound. No execution/pass is evidenced.
+
+---
+
 # Event Sink in-flight panic regression — 2026-12-11
 
 Added a deterministic regression proving that a native `IDispatch::Invoke` temporary reference pins sink state while a handler is blocked, even if the owner closes the sink; if the handler then panics, Invoke returns E_FAIL/EXCEPINFO and the deferred temporary reference release removes the sink state. Test commit: `158b50e32fae9780fe17c41e5d4267b7d068b637`. Detail: [Event Sink in-flight panic regression](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_INFLIGHT_PANIC.md). Not yet executed; no validation pass claimed.
