@@ -138,6 +138,16 @@ type HostArgumentOperationCoordinator interface {
 // instead of blocking on the operation gate. Implementations should pass the
 // supplied context through their internal calls and must not retain it for
 // later adapter operations.
+// Object-reference lease callbacks invoked while GoVBA is cloning or
+// releasing transaction snapshots execute synchronously inside the current
+// transaction operation. Their Close/Release implementations must not call
+// back into the same transaction adapter, with or without the callback
+// Context: release callbacks do not receive that Context and therefore cannot
+// be detected by the adapter's context marker. A release callback must return
+// an error rather than synchronously waiting for a transaction operation.
+// Failed releases remain owned by GoVBA's cleanup ledger and are retried by
+// transaction cleanup; implementations must not assume a failed release
+// transfers or destroys the lease.
 type HostArgumentTransaction interface {
 	Read(ctx context.Context, location HostArgumentLocation) (Value, error)
 	Stage(ctx context.Context, location HostArgumentLocation, value Value) error
