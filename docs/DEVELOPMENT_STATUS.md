@@ -1,3 +1,12 @@
+## Context.Close during explicit event unsubscribe — 2026-12-11
+
+- Added `TestContextCloseRejectsWhileExplicitEventUnsubscribeIsActive`, covering Context.Close admission while the host unsubscribe adapter is blocked. The test asserts teardown is rejected until the explicit unsubscribe completes and that successful unsubscribe is not repeated by Context.Close.
+- Commit: `7c0d7d5418d702703c2197b3be92b0ee1494170e`.
+- Detail: [Context.Close during explicit event unsubscribe](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_DURING_EVENT_UNSUBSCRIBE.md).
+- Go test execution remains unverified pending a runner-backed Actions job.
+
+---
+
 ## Context event subscription close-state regressions — 2026-12-11
 
 - Added concurrent-close and panic-retry tests for `contextEventSubscription.close`: `TestContextEventSubscriptionCloseRejectsConcurrentAttemptWithoutLosingRetry` and `TestContextEventSubscriptionCloseRestoresRetryAfterPanic`.
