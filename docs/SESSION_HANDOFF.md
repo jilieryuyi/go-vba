@@ -1,3 +1,14 @@
+## External event argument isolation
+
+Date: 2026-12-11
+
+- Added `TestContextSubscribeEventDefensivelyClonesNestedArrayArguments` to `internal/interpreter/context_event_callback_admission_test.go`.
+- The host EventSource callback mutates a nested Variant array in its received argument list; the test verifies the original source-owned array remains unchanged. This exercises the public SubscribeEvent defensive-copy boundary and the existing deep Variant array Clone.
+- Commits: `caa0d5b74e49ec66470042513e6a710c3b3f3f59` (test), `b538e8d8f9ff46897f56f5855d66321391626c6a` (addendum), `3c3bac5a1aa2691d23b34fd0ca4e2a7b7b00b829` (plan), `f68bd06d06383adc89901487898edf4342362437` (status).
+- Boundary: object-valued event arguments are copied as Variant wrappers but may still refer to the same underlying object; independent host object lease/ownership semantics are not covered by this regression and remain an explicit audit item.
+- Validation: no local Go execution; latest Actions jobs still fail before runner assignment. No gofmt, compile, test, race, vet, or Windows pass is claimed.
+- Next: inspect object-valued Automation event argument ownership and dispatch-reference lease lifetimes; then continue Host adapter callback admission audit.
+
 ## CI runner assignment confirmation
 
 Date: 2026-12-11
