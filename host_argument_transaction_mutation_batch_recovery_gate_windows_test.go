@@ -81,3 +81,60 @@ func TestWindowsRecoveryGateHandlePreventsRenameUntilClose(t *testing.T) {
 		t.Fatalf("rename gate after handle close: %v", err)
 	}
 }
+
+
+func TestWindowsRecoveryGateRootRelativeOpenAndIdentity(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "lease-root")
+	if err := os.Mkdir(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "operation.recovery-gate"
+	gate, err := openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root, expected, name)
+	if err != nil {
+		t.Fatalf("open root-relative gate: %v", err)
+	}
+	defer gate.Close()
+
+	locked, err := tryLockHostArgumentTransactionMutationBatchRecoveryGate(gate)
+	if err != nil || !locked {
+		t.Fatalf("LockFileEx on root-relative gate=(%v,%v), want (true,nil)", locked, err)
+	}
+	if err := validateHostArgumentTransactionMutationBatchRecoveryGateIdentityAtRoot(root, expected, name, gate); err != nil {
+		t.Fatalf("validate root-relative gate identity: %v", err)
+	}
+	info, err := os.Lstat(filepath.Join(root, name))
+	if err != nil {
+		t.Fatalf("stat root-relative gate entry: %v", err)
+	}
+	if !info.Mode().IsRegular() {
+		t.Fatalf("root-relative gate mode=%v, want regular file", info.Mode())
+	}
+}
+
+func TestWindowsRecoveryGateRootRelativeOpenRejectsReparsePoint(t *testing.T) {
+	root := t.TempDir()
+	expected, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "outside-gate")
+	const sentinel = "do not modify"
+	if err := os.WriteFile(target, []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	name := "reparse.recovery-gate"
+	if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
+		t.Skipf("Windows symlink privilege or Developer Mode unavailable: %v", err)
+	}
+	if _, err := openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root, expected, name); err == nil {
+		t.Fatal("root-relative gate open accepted a reparse point")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != sentinel {
+		t.Fatalf("reparse target changed: data=%q err=%v", got, err)
+	}
+}
