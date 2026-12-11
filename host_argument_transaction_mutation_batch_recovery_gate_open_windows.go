@@ -4,7 +4,6 @@ package govba
 
 import (
 	"fmt"
-	"fmt"
 	"os"
 	"runtime"
 	"unsafe"
@@ -127,7 +126,7 @@ func openHostArgumentTransactionMutationBatchRecoveryGateAtRoot(root string, exp
 		return nil, closeWindowsTransactionStoreFileOnError(file, "stat recovery gate", statErr)
 	}
 	if native.FileAttributes&(transactionStoreFileAttributeDir|transactionStoreFileAttributeReparse) != 0 ||
-		fileType != transactionStoreFileTypeDisk || !info.Mode().IsRegular() {
+		fileType != recoveryGateFileTypeDisk || !info.Mode().IsRegular() {
 		err := fmt.Errorf("govba: Windows recovery gate is not a regular non-reparse disk file")
 		return nil, closeWindowsTransactionStoreFileOnError(file, "reject recovery gate", err)
 	}
