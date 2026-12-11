@@ -64,3 +64,11 @@ Date: 2026-12-11
 - Commits: `36341295d73680e85ccda3d2e0c2d3aaaa1cf142`, `ffd8691a3e3d538b931bf8485d7e07cab89d39f9`, `4cf2a7440831034a90e74323c2292c5cfd1fc178`, `b774e32922dfbbdae78d850f6a69b04823cf731b`.
 - Validation: GitHub Actions did not return a push run for the code commits above. No local checkout/Go toolchain execution is available in this session. Formatting, Linux tests, race, vet, Windows cross-compilation, and native Windows tests remain unverified. In particular, Windows directory `Sync` behavior must be confirmed on a real Windows runner.
 - Remaining risks: the optional caller-supplied directory sync callback is still path-based by API contract; orphan temp cleanup on Windows remains outstanding; epoch read/write and marker lifecycle need Windows failure-injection coverage.
+
+## Windows root-relative orphan recovery-temp cleanup
+
+- Added a Windows implementation of `cleanupRecoveryTempsAtRoot`. It enumerates entries through the already verified root directory handle, matches only the caller-supplied operation-specific prefixes and `.tmp` suffix, opens each candidate relative to that handle with DELETE access and reparse-point protection, verifies the opened handle is a regular non-reparse file, then unlinks through the handle.
+- Concurrent disappearance is treated as benign; other open, metadata, unlink, and close errors are retained. The directory handle close error is also joined into the result.
+- The prior Windows Epoch directory-sync change to `dir.Sync()` was reverted. The repository's Windows durability contract intentionally follows `syncWALSnapshotDirectory` and reports directory-entry sync as unsupported/best-effort; claiming a pinned directory flush without native-runner evidence would overstate durability. The callback remains path-based by API design.
+- Commits: `bb1a412c22fd31de56b732889d455b8e2268c6bf`, `677e2913f6573385cd2edf47af2a04cf416f5736`, `d632dcfc7237829f781e67ca0a6033ae05f22c1b`.
+- Validation: not yet executed. Shared cleanup tests cover operation-prefix scoping, symlink rejection (where symlink creation is permitted), and replacement-root rejection, but Windows-native execution and cross-compilation remain required. No passing test claim is made.
