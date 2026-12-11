@@ -236,6 +236,7 @@ type NativeAutomationEventSink struct {
 	mu sync.Mutex
 	pointer uintptr
 	closed bool
+	closing bool
 	handler NativeAutomationEventHandler
 }
 
@@ -377,6 +378,17 @@ func nativeEventRelease(this uintptr) uintptr {
 		return 0
 	}
 	return count
+}
+
+// nativeEventReleaseChecked preserves callback panic/error information for
+// ownership boundaries that must be retryable. The COM vtable wrapper keeps
+// the ABI-compatible zero return on failure; Go owners must not discard it.
+func nativeEventReleaseChecked(this uintptr) (count uintptr, err error) {
+	err = runNativeAutomationCallback("IUnknown::Release (event sink)", func() error {
+		count = nativeEventReleaseCore(this)
+		return nil
+	})
+	return count, err
 }
 
 func nativeEventReleaseCore(this uintptr) uintptr {
@@ -1463,7 +1475,7 @@ func (sink *NativeAutomationEventSink) AddRefPointer() (uintptr, error) {
 	if sink == nil { return 0, errors.New("nil COM event sink") }
 	sink.mu.Lock()
 	defer sink.mu.Unlock()
-	if sink.closed || sink.pointer == 0 { return 0, errors.New("COM event sink is closed") }
+	if sink.closed || sink.closing || sink.pointer == 0 { return 0, errors.New("COM event sink is closed or closing") }
 	if nativeEventAddRef(sink.pointer) == 0 { return 0, errors.New("COM event sink AddRef failed") }
 	return sink.pointer, nil
 }
@@ -1481,11 +1493,30 @@ func (sink *NativeAutomationEventSink) Close() error {
 	if sink == nil { return nil }
 	sink.mu.Lock()
 	if sink.closed { sink.mu.Unlock(); return nil }
+	if sink.closing {
+		sink.mu.Unlock()
+		return errors.New("COM event sink Close is already in progress")
+	}
 	pointer := sink.pointer
-	sink.closed = true
-	sink.pointer = 0
+	if pointer == 0 {
+		sink.closed = true
+		sink.mu.Unlock()
+		return nil
+	}
+	sink.closing = true
 	sink.mu.Unlock()
-	nativeEventRelease(pointer)
+
+	_, releaseErr := nativeEventReleaseChecked(pointer)
+	sink.mu.Lock()
+	if releaseErr == nil {
+		sink.closed = true
+		sink.pointer = 0
+	}
+	sink.closing = false
+	sink.mu.Unlock()
 	runtime.KeepAlive(sink)
+	if releaseErr != nil {
+		return fmt.Errorf("release COM event sink initial reference: %w", releaseErr)
+	}
 	return nil
 }
