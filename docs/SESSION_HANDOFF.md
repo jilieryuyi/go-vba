@@ -1,3 +1,15 @@
+## Stable procedure Static registration order — 2026-12-11
+
+- Closed the remaining tie in procedure Static cleanup ordering: separate generated AST declarations can have identical metadata and still be distinct map keys.
+- Added a monotonic Context registration sequence assigned when a procedure Static Environment is first created. The shared comparator now uses this sequence as its final key; no pointer-address ordering is used.
+- Sequence metadata is removed with the corresponding Context Static registry entry and reset after successful Context close. Alias-removal paths also remove the matching sequence.
+- Added comparator tests and an integration test for actual sequence assignment and final cleanup.
+- Commits: `6f5afeec`, `df776dba`, `d881ef82`, `af89a6b8`. Addendum: `DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STATIC_REGISTRATION_SEQUENCE.md`.
+- CI remains unverified: observed Actions jobs had runner ID 0 and no steps; do not interpret that as test execution.
+- Next: audit all alias-removal paths and diagnostics ordering for orphaned sequence metadata or additional map-order nondeterminism.
+
+---
+
 ## Procedure Static cleanup ordering — 2026-12-11
 
 - Found that Context-level procedure Static environments were sorted only by procedure name and kind; equal keys left cleanup and diagnostics ordering dependent on map iteration.
