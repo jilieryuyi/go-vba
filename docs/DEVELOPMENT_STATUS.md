@@ -1,3 +1,12 @@
+
+
+## Latest development — apartment-bound failed Advise cleanup retry (2026-12-11)
+
+- Added STA/MTA `RetryAdviseCleanup` helpers. Both dispatch the retained failed-Advise subscription through the originating apartment, preserving COM thread affinity.
+- Updated the Windows/amd64 STA and MTA failed-Advise regression fixture to exercise the new helpers. The failed HRESULT plus nonzero cookie remains a retained cleanup obligation until Unadvise succeeds.
+- Commits: implementation `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`; test `7a542258d73c8d22a86acafcc8f4f62d482249c6`; index `ecb71167cfc9e6bffacd6b562c08747096700557`.
+- Latest push run #22977 (`48723849059`) failed both Go 1.23 jobs; both jobs expose `steps=null` and `logs_url=null`. No runner execution is evidenced, so formatting, compilation, tests, race, vet, and Windows native results remain unverified. Do not classify this as a source-level test failure or a pass.
+- Next: restore actionable CI logs; add end-to-end `SubscribeAutomationEvent` failed-Advise cleanup retry coverage and verify STA shutdown ordering. See [Advise cleanup addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md).
 # Atomic COM event setup rollback versus STA shutdown — 2026-12-11
 
 - Extended the STA shutdown boundary fix to partial subscription construction rollback. Failures after connection-point discovery, sink creation, or a partially successful Advise now unwind through `rollbackNativeAutomationEventSubscription`, which runs Unadvise (when a cookie exists), ByRef cleanup retry, ConnectionPoint release, and Event Sink release inside one accepted STA task.
