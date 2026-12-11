@@ -1,3 +1,14 @@
+# ByRef partial SAFEARRAY decode cleanup — 2026-12-11
+
+Added a Windows/amd64 regression through the ByRef snapshot helper. A mocked SAFEARRAY returns a valid Dispatch element followed by an unsupported element; the first acquired Dispatch wrapper's first Release is forced to panic. The test asserts the snapshot error still returns the ByRef reference, the failed Release remains owned, and closing the reference retries successfully without double release.
+
+- Test: TestNativeAutomationEventByRefPartialSafeArrayDecodeRetainsFailedInterfaceRelease.
+- Commit: c6e19f59d0bd5b894882cc0bced9cdfebb35c770.
+- Detail: [ByRef partial SAFEARRAY cleanup](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_BYREF_PARTIAL_SAFEARRAY_CLEANUP.md).
+- Validation: Actions run #22777 (48707301667) failed both Go 1.23 jobs with steps=null and no per-job logs. No local Windows Go execution is available. Test remains unverified.
+
+---
+
 # ByRef snapshot conversion failure lease retention — 2026-12-11
 
 Fixed an ownership gap when native ByRef snapshot conversion fails after acquiring partial SAFEARRAY/interface resources. The snapshot helper now returns its lease together with the conversion error, allowing Invoke's deferred cleanup to release it or retain it in the owning-STA retry queue. Added a regression for a NULL SAFEARRAY conversion failure that verifies the lease is returned for final cleanup.
