@@ -22161,3 +22161,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Static review found lower-level coverage already exists for in-flight sink retention (`TestNativeAutomationConnectionPointUnadviseDuringInvokeRetainsSinkUntilCallbackReturns`) and concurrent/reentrant unsubscribe exclusion (`TestNativeAutomationEventUnsubscribeReentryDuringInFlightSTAInvoke`). The new public-path test covers the complementary case where the callback itself initiates the first Unsubscribe.
 - Commit: `496650500bee266bf0f4d64a32c31f65b8498cff`.
 - Validation: not executed. GitHub Actions jobs still expose empty steps and missing log blobs; local checkout is unavailable because this environment cannot resolve github.com. No test pass is claimed.
+
+
+## STA wake-message failure rollback — 2026-12-11
+
+- Static review found `NativeAutomationSTA.Close` ignored the return value from `PostThreadMessageW` and then waited on the shutdown task indefinitely if the wake message was not queued.
+- Added the injectable `nativeSTAPostThreadMessageCall` seam and routed both `Do` and `Close` through it. On a failed Close wakeup, the implementation removes only its just-appended shutdown task, reopens admission, unlocks, and returns `ErrNativeAutomationSTAPostFailed`; callers can retry.
+- Added `TestNativeAutomationSTAPostFailureRollsBackDoAndCloseAdmission`, covering failed Do admission, failed Close admission, empty queue/open state after rollback, and successful Do/Close after restoring the real post function.
+- Commits: `1656b388050321931d6840ba1c7e5af41c934c8f`, `d8f03b094f3538072973a1083af05dcbd93803f6`, `53edac42b8d566620b42cac57672a51e77c2473d`.
+- Validation: authored but not executed. The GitHub Actions environment has repeatedly marked jobs failed with `steps=null` and no artifacts/logs. Do not count this test as passed until a real Windows runner executes it.
