@@ -1,3 +1,15 @@
+# External Event object-argument ownership — expanded regressions
+
+Extended the object-argument lifecycle coverage to include objects nested in UDT fields and failed Release during handler panic unwinding. The panic path retains the failed Variant graph for Context.Close retry.
+
+- Implementation: `d5601103ddedf26591eb09c1bdb62a35cc221f31`
+- Initial tests: `1ac901b06dcc710eed51aa32060379c0c3a4167c`
+- UDT + panic tests: `3aabb468cd0a377dc260593cebc560f64a491396`
+- Detail: [External Event object-argument ownership](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_OBJECT_ARGUMENT_OWNERSHIP.md)
+- Validation: Actions run `48703367255` (#22719) failed both jobs with empty step lists. No Go command execution is evidenced; all checks remain unverified.
+
+---
+
 # External Event object-argument ownership — 2026-12-11
 
 Updated `EvaluationContext.SubscribeEvent` to retain object-valued callback arguments against the receiving Environment owner token, including nested object leaves in arrays/UDTs. Callback-scoped copies are released in reverse order after handler return; failed releases enter the tracked temporary-Variant queue for Context.Close retry. Partial clone rollback uses the existing pending-clone cleanup handoff.
