@@ -65,6 +65,16 @@ func cleanupRecoveryTempsAtRoot(root string, expected os.FileInfo, prefixes []st
 			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject orphan recovery temp", rejectErr))
 			continue
 		}
+		info, statErr := file.Stat()
+		if statErr != nil {
+			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "stat orphan recovery temp", statErr))
+			continue
+		}
+		if !info.Mode().IsRegular() {
+			rejectErr := fmt.Errorf("govba: refusing to remove non-regular Windows recovery temp %q", name)
+			retErr = errors.Join(retErr, closeWindowsTransactionStoreFileOnError(file, "reject non-regular orphan recovery temp", rejectErr))
+			continue
+		}
 
 		unlinkErr := unlinkHostArgumentTransactionStoreEntryAt(file)
 		closeErr := file.Close()
