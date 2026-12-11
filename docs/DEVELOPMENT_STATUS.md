@@ -1,3 +1,9 @@
+## Cleanup diagnostic test ownership — 2026-12-11
+
+- Added explicit Context.Close success assertions to three tests that construct tracked/shared Static or lexical-parent Environment state.
+- Code commit: `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0`; details in [session handoff](SESSION_HANDOFF.md).
+- Actions run #23280 (`48753481272`) still failed before producing runner steps/logs on both Linux and Windows. Source-level validation remains unverified.
+
 ## Cleanup diagnostic test ownership — CI evidence update — 2026-12-11
 
 - Latest code commit: `6b6ed832321eaa10b985bf3ccefed6b77e2f7f23`.
