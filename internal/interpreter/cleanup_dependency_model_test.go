@@ -169,7 +169,7 @@ func TestCleanupDependencyOwnershipMutationsAgainstReferenceModel(t *testing.T) 
 			if current == "" {
 				continue
 			}
-			switch next(3) {
+			switch next(4) {
 			case 0:
 				newOwner := owners[next(ownerCount)]
 				if err := tokens[index].Transfer(newOwner); err != nil {
@@ -193,6 +193,11 @@ func TestCleanupDependencyOwnershipMutationsAgainstReferenceModel(t *testing.T) 
 				if got := tokens[index].Owner(); got != current {
 					t.Fatalf("step %d stale transfer changed token %d owner to %q, want %q", step, index, got, current)
 				}
+			case 3:
+				if !tokens[index].Complete() {
+					t.Fatalf("step %d completion of token %d failed", step, index)
+				}
+				modelOwners[index] = ""
 			}
 		}
 
