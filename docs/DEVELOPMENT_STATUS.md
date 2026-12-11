@@ -1,3 +1,17 @@
+# Environment concurrent Close contender batch
+
+Date: 2026-12-11
+
+Added `TestEnvironmentCloseRejectsConcurrentContenderBatch` with 32 simultaneous competing callers while the owning Close is blocked in a Host Release callback. All contenders must promptly receive `ErrEnvironmentClosing`; the owning teardown must release exactly once and remain idempotent. Bounded waits prevent a regression from hanging the test process.
+
+- Regression: `internal/interpreter/environment_close_concurrent_contenders_test.go`
+- Detail: [Environment concurrent Close contender batch](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_ENVIRONMENT_CLOSE_CONTENDER_BATCH.md)
+- Commits: `26fa05ac43befbbae71f82ebde0d6724aa2631f0`, `929e0387953344f8e4b358b98d57a81bd5edae6b`
+
+Validation: not run locally; no test pass is claimed. See the addendum for the CI evidence boundary and required validation.
+
+---
+
 # Pending cleanup panic(nil) recovery
 
 Date: 2026-12-11
