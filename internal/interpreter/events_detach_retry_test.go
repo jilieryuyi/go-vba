@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestDetachWithEventsContinuesAndRetriesOnlyFailedUnsubscribers(t *testing.T) {
