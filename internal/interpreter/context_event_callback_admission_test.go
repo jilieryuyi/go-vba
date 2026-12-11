@@ -930,7 +930,7 @@ func TestContextCloseDefersClassTerminationUntilEventDetachRetry(t *testing.T) {
 	if terminateCalls != 0 {
 		t.Fatalf("Class_Terminate calls before event detach succeeds = %d, want 0", terminateCalls)
 	}
-	if ctx.closed || !instance.isDisposed() == false || instance.fields == nil || ctx.classInstanceCount() != 1 {
+	if ctx.closed || instance.isDisposed() || instance.fields == nil || ctx.classInstanceCount() != 1 {
 		t.Fatalf("class/context advanced teardown before event detach retry: closed=%v disposed=%v fieldsNil=%v registered=%d",
 			ctx.closed, instance.isDisposed(), instance.fields == nil, ctx.classInstanceCount())
 	}
