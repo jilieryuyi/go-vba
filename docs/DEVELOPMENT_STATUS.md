@@ -22206,3 +22206,12 @@ Gate close errors now propagate from active-lease validation and receipt publica
 - Added `TestNativeAutomationSTAWorkerPanicCompletesAcceptedQueuedTasks`, which injects a panic while three accepted `Do` calls are queued and checks all callers complete and `Close()` reports the terminal error.
 - Commits: `e9a3d30d0b7e7bde0abf744a54353112ada05ca6`, `00f73a8d1f9f301accbb6b09bf9dcf250f30144a`, `0bd80f1324038b8f63cda17f645ed8bad68f5282`.
 - Validation: not executed. Windows native runner remains unavailable (`steps=null` on recent Actions runs); do not count these tests as passed.
+
+
+## STA constructor early-exit readiness guard — 2026-12-11
+
+- `NewNativeAutomationSTA` now selects between the readiness result and worker termination. If the worker exits before publishing readiness, the constructor returns the retained terminal error (or `ErrNativeAutomationSTAWorkerExitedBeforeReady`) instead of waiting forever on `ready`.
+- COM initialization failure is retained in `terminalErr` before readiness is published, keeping both select outcomes consistent.
+- Added injectable `nativeSTAInitializeCOMCall` and `TestNewNativeAutomationSTAReportsWorkerPanicBeforeReady` to verify a panic during startup is returned to the constructor.
+- Commits: `8f12552c1849aeb818043e3af495045bca933b07`, `2a23d4f417d6b1d1896d63113326aabef6899157`.
+- Validation: not executed. Recent Actions jobs continue to fail before steps/logs are available; no compile or test pass is claimed.
