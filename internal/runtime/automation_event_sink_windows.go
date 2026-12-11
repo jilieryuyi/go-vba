@@ -243,6 +243,16 @@ type NativeAutomationEventSink struct {
 	handler NativeAutomationEventHandler
 }
 
+// NativeAutomationEventSinkLease represents one specific temporary COM reference.
+// Unlike a raw interface pointer, each lease has its own identity, so a duplicate
+// Release cannot accidentally consume a different outstanding AddRef.
+type NativeAutomationEventSinkLease struct {
+	mu sync.Mutex
+	sink *NativeAutomationEventSink
+	pointer uintptr
+	released bool
+}
+
 type nativeAutomationEventSinkState struct {
 	pointer uintptr
 	apartment *NativeAutomationSTA
@@ -1491,6 +1501,45 @@ func (sink *NativeAutomationEventSink) AddRefPointer() (uintptr, error) {
 	if nativeEventAddRef(sink.pointer) == 0 { return 0, errors.New("COM event sink AddRef failed") }
 	sink.outstandingReferences++
 	return sink.pointer, nil
+}
+
+// AcquireLease acquires a temporary COM reference with an independently tracked
+// identity. Prefer this API when ownership can be passed across callbacks or
+// goroutines; the legacy AddRefPointer/ReleasePointer pair cannot distinguish
+// two leases that share the same COM interface pointer.
+func (sink *NativeAutomationEventSink) AcquireLease() (*NativeAutomationEventSinkLease, error) {
+	pointer, err := sink.AddRefPointer()
+	if err != nil { return nil, err }
+	return &NativeAutomationEventSinkLease{sink: sink, pointer: pointer}, nil
+}
+
+// Pointer returns the interface pointer owned by this lease, or zero after
+// Release has been attempted. The pointer is borrowed; callers must not release
+// it independently.
+func (lease *NativeAutomationEventSinkLease) Pointer() uintptr {
+	if lease == nil { return 0 }
+	lease.mu.Lock()
+	defer lease.mu.Unlock()
+	if lease.released { return 0 }
+	return lease.pointer
+}
+
+// Release relinquishes this exact lease. A failed native Release is transferred
+// to the sink's retry queue, so the lease is considered consumed and cannot be
+// used to decrement another outstanding reference.
+func (lease *NativeAutomationEventSinkLease) Release() error {
+	if lease == nil { return errors.New("nil COM event sink lease") }
+	lease.mu.Lock()
+	if lease.released {
+		lease.mu.Unlock()
+		return errors.New("COM event sink lease has already been released")
+	}
+	lease.released = true
+	sink, pointer := lease.sink, lease.pointer
+	lease.pointer = 0
+	lease.mu.Unlock()
+	if sink == nil { return errors.New("COM event sink lease has no owner") }
+	return sink.ReleasePointer(pointer)
 }
 
 // ReleasePointer releases a temporary reference returned by AddRefPointer.
