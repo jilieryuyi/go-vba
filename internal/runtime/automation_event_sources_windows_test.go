@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -194,5 +195,33 @@ func TestNativeAutomationEventSourceCleanupRetryWithoutOwnersIsIdempotent(t *tes
 	}
 	if err := cleanup.RetryCleanup(); err != nil {
 		t.Fatalf("second RetryCleanup without retained owners: %v", err)
+	}
+}
+
+
+func TestNativeAutomationEventSourceCleanupRetryAfterSTAClosureRetainsOwners(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil {
+		t.Fatalf("start STA: %v", err)
+	}
+	if err := apartment.Close(); err != nil {
+		t.Fatalf("close STA: %v", err)
+	}
+
+	subscription := new(NativeAutomationEventSubscription)
+	point := new(NativeAutomationConnectionPoint)
+	sink := new(NativeAutomationEventSink)
+	cleanup := &NativeAutomationEventSourceCleanupError{
+		Apartment: apartment,
+		Subscription: subscription,
+		Point: point,
+		Sink: sink,
+	}
+	if err := cleanup.RetryCleanup(); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+		t.Fatalf("RetryCleanup error = %v, want closed-apartment error", err)
+	}
+	if cleanup.Apartment != apartment || cleanup.Subscription != subscription ||
+		cleanup.Point != point || cleanup.Sink != sink {
+		t.Fatal("failed retry discarded one or more retained COM owners")
 	}
 }
