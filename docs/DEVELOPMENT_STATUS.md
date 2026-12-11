@@ -2,7 +2,7 @@
 
 - Audited the MTA worker against the STA teardown fix. MTA already waits for the worker's `done` signal and reads `terminalErr`, so its Close path already reports a panic during deferred `CoUninitialize`.
 - Added `nativeMTAUninitializeCOMCall` as an injectable teardown boundary and `TestNativeAutomationMTACloseReportsCOMUninitializePanic` to lock in the existing behavior.
-- Commits: MTA seam `<MTA_SOURCE>`; regression `c96b0c86ee11133b49a11424bf83bdbb08c0dba3`.
+- Commits: MTA seam `3064865b51461a6237ef31bcb0988d952424e256`; regression `c96b0c86ee11133b49a11424bf83bdbb08c0dba3`.
 - Combined with STA commits `58d5ce09fc638271f34f6b80e2d64354f5b9ba2b` and `49419a694e1dd6c01e9c335d39a2a2b810fab4c8`, both apartment types now have explicit teardown-panic coverage.
 - Validation remains unverified. Actions runner allocation has repeatedly failed before steps/logs become available; run focused Windows STA/MTA tests, Linux tests/race/vet, and Windows cross-compilation when execution is available.
 
