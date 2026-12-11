@@ -3,6 +3,7 @@
 package govba
 
 import (
+	"errors"
 	"fmt"
 	"os"
 )
@@ -11,7 +12,7 @@ import (
 // links it into the final name without replacement, then removes the temporary
 // name. All namespace operations are relative to one verified directory handle.
 // Cleanup and close failures are retained by the shared publication protocol.
-func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempName, finalName string, data []byte) error {
+func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempName, finalName string, data []byte) (retErr error) {
 	if err := validateHostArgumentTransactionStoreEntryName(tempName); err != nil {
 		return err
 	}
@@ -22,7 +23,11 @@ func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempNam
 	if err != nil {
 		return err
 	}
-	defer dir.Close()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker directory after publication: %w", closeErr))
+		}
+	}()
 
 	tmp, err := createHostArgumentTransactionStoreEntryAt(dir, tempName)
 	if err != nil {
