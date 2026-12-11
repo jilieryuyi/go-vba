@@ -29,6 +29,7 @@ In `host_argument_transaction_lifecycle_test.go`:
 - `TestPublicHostTransactionCanceledWaiterLeavesOperationQueue`: blocks one Host callback, cancels a second operation while it waits for the gate, and verifies the waiter exits with `context.Canceled` without preventing Close.
 - `TestPublicHostTransactionCallbackReentryReturnsError`: recursively invokes Read from the Host Read callback using its supplied context and verifies the adapter returns `ErrHostArgumentTransactionReentrant` instead of deadlocking.
 - `TestPublicHostTransactionArrayCallbacksRejectReentry`: covers recursive ReadArray and StageArray calls, ensuring both optional array callbacks use the same re-entry guard.
+- `TestPublicHostTransactionCanceledArrayWaiterLeavesOperationQueue`: blocks StageArray, cancels a queued ReadArray, and verifies cancellation releases its active-operation accounting without disturbing the in-flight stage.
 - `TestPublicHostTransactionCommitFailureIsTerminal`
   - verifies a definite Commit failure is terminal and Rollback is rejected;
   - verifies staging and repeated Commit are rejected;
@@ -47,4 +48,4 @@ go vet ./...
 
 ## Follow-up
 
-Check whether any Host implementation legitimately discards the supplied callback context before re-entering; the marker can only detect propagated contexts. Extend equivalent re-entry coverage to array callbacks and audit native Release callbacks, which do not receive the transaction callback context.
+Check whether any Host implementation legitimately discards the supplied callback context before re-entering; the marker can only detect propagated contexts. Array callback re-entry and cancellation coverage is now present. Object-reference lease Release callbacks execute synchronously during snapshot cloning/cleanup and do not receive the transaction callback context; the public Host transaction contract now explicitly forbids them from synchronously re-entering the same adapter. Continue auditing the cleanup ledger and test failed Release retries under concurrent Close.
