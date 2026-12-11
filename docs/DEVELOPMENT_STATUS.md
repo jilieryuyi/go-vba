@@ -1,3 +1,14 @@
+# ByRef snapshot conversion failure lease retention — 2026-12-11
+
+Fixed an ownership gap when native ByRef snapshot conversion fails after acquiring partial SAFEARRAY/interface resources. The snapshot helper now returns its lease together with the conversion error, allowing Invoke's deferred cleanup to release it or retain it in the owning-STA retry queue. Added a regression for a NULL SAFEARRAY conversion failure that verifies the lease is returned for final cleanup.
+
+- Implementation: 52ae3dda08766d9da5ac10d9e98a4d0458674ed6.
+- Regression: 46674ef5efffd9e4a7ed8992c85823eb869c1f95.
+- Detail: [ByRef snapshot failure lease retention](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_BYREF_SNAPSHOT_FAILURE_LEASE.md).
+- Validation: no workflow run is visible for the regression commit; no local Windows Go execution is available. Test remains unexecuted.
+
+---
+
 # Latest Event ByRef CI evidence — 2026-12-11
 
 Follow-up commit `5291053b9c9b65ed416359838273118e9d1a7f56` fixed the owning-STA argument passed by the cleanup-error retry path. Actions run `48706406923` (#22767) failed both Go 1.23 jobs with `steps: null` and no logs. No Go command execution is evidenced; validation remains unverified.
