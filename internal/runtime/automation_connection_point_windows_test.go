@@ -554,9 +554,8 @@ func TestNativeAutomationConnectionPointLifecycleDuringSTAEventCallback(t *testi
 	if err != nil { t.Fatal(err) }
 	defer sink.Close()
 	sinkPointer := sink.Pointer()
-	state := nativeEventState(sinkPointer)
-	if state == nil { t.Fatal("event sink state is not registered") }
-	state.apartment = sta
+	if nativeEventState(sinkPointer) == nil { t.Fatal("event sink state is not registered") }
+	if err := sink.setApartment(sta); err != nil { t.Fatalf("bind event sink to source STA: %v", err) }
 
 	originalAdvise, originalUnadvise, originalRelease := nativeCOMAdviseCall, nativeCOMUnadviseCall, nativeCOMReleaseCall
 	defer func() {
