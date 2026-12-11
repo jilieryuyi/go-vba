@@ -26,7 +26,7 @@ func TestProcedureStaticLessUsesSourcePositionForNameKindTies(t *testing.T) {
 	middle := makeProcedure("Refresh", 45)
 	procedures := []*ast.ProcedureDeclaration{late, middle, early}
 	sort.Slice(procedures, func(i, j int) bool {
-		return procedureStaticLess(procedures[i], procedures[j])
+		return procedureStaticLess(procedures[i], procedures[j], 0, 0)
 	})
 
 	if want := []*ast.ProcedureDeclaration{early, middle, late}; !reflect.DeepEqual(procedures, want) {
@@ -46,10 +46,27 @@ func TestProcedureStaticLessOrdersValidSpansBeforeUnknownSpans(t *testing.T) {
 		}},
 	}
 	unknown := &ast.ProcedureDeclaration{Name: "Refresh", Kind: ast.SubProcedure}
-	if !procedureStaticLess(valid, unknown) {
+	if !procedureStaticLess(valid, unknown, 0, 0) {
 		t.Fatal("valid source span must sort before an unknown source span")
 	}
-	if procedureStaticLess(unknown, valid) {
+	if procedureStaticLess(unknown, valid, 0, 0) {
 		t.Fatal("unknown source span must not sort before a valid source span")
+	}
+}
+
+func TestProcedureStaticLessUsesRegistrationSequenceForIdenticalSyntheticDeclarations(t *testing.T) {
+	makeSynthetic := func() *ast.ProcedureDeclaration {
+		return &ast.ProcedureDeclaration{Name: "Generated", Kind: ast.SubProcedure}
+	}
+	first := makeSynthetic()
+	second := makeSynthetic()
+	if !procedureStaticLess(first, second, 17, 23) {
+		t.Fatal("earlier registered synthetic declaration must sort first")
+	}
+	if procedureStaticLess(second, first, 23, 17) {
+		t.Fatal("later registered synthetic declaration must not sort first")
+	}
+	if procedureStaticLess(first, second, 17, 17) || procedureStaticLess(second, first, 17, 17) {
+		t.Fatal("equal registration sequences must remain equivalent")
 	}
 }
