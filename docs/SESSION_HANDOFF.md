@@ -7702,3 +7702,11 @@ Date: 2026-12-11
 - New test commit `b3eb3247d5c29190d5281d715b18ad80a82678fc`: `TestNativeAutomationSTAConcurrentCloseDrainsAcceptedTask` checks eight concurrent Close callers, drain ordering for a previously accepted blocked Do callback, and rejection of new work after shutdown.
 - Test is authored but not executed. Require actual Windows amd64 execution; additionally run full Go tests, race, vet, and Windows cross-compile where available.
 - Keep the previous STA wake-post rollback test in the validation set. The Actions jobs previously completed with `steps=null`, so those runs provide no evidence of test execution.
+
+
+## Next: validate STA terminal error propagation
+
+- Commits `09da0af91d1d0266da30c551adff1622021e5878` and `8f371102ee78c3c0775f3cbd2e3ced3d3826eaf7` preserve fatal message-pump errors on the STA and return them from later `Close()` calls. Unexpected WM_QUIT is also surfaced.
+- Added `TestNativeAutomationSTACloseReturnsMessagePumpTerminalError` using the injectable wait function.
+- Not executed. Require actual Windows amd64 test run, then full Go tests, race, vet, and Windows cross-compile. Existing Actions runs have failed with no step logs (`steps=null`); do not count as test evidence.
+- After validation, review constructor readiness vs immediate worker failure and verify all waiters on accepted tasks are released with terminal errors on every worker exit path.
