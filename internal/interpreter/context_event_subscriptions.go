@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"sync"
 )
 
@@ -103,7 +104,13 @@ func (c *EvaluationContext) closeEventSubscriptions() error {
 	c.eventSubscriptionsMu.Unlock()
 
 	var result error
-	for id, subscription := range pending {
+	ids := make([]uint64, 0, len(pending))
+	for id := range pending {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	for _, id := range ids {
+		subscription := pending[id]
 		if err := subscription.close(); err != nil {
 			result = errors.Join(result, fmt.Errorf("unsubscribe Context event subscription %d: %w", id, err))
 			continue
