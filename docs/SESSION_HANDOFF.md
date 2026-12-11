@@ -7269,3 +7269,11 @@ Date: 2026-12-11
 - The first Close is held inside an owned object's Close callback; a second Close must return `ErrEnvironmentClosing`; after release, the first completes and the callback count remains one.
 - Commit: 156bfa30e22c3c404af1c3d1c8b12645df3b6541.
 - No local execution. Run focused tests with `-race` and full Go 1.23 validation when CI can provide usable logs.
+
+
+## 2026-12-11 — Direct Environment Close callback concurrency
+
+- Added `TestEnvironmentConcurrentCloseRejectsSecondTeardownPass` in `environment_close_reentrant_release_test.go`. The first Close pauses inside the ordinary owned-object `Close` callback; the competing call must return `ErrEnvironmentClosing`; callback count remains one.
+- This complements the existing clone-rollback-in-flight concurrent Close test in `environment_concurrent_clone_cleanup_close_test.go`.
+- Commit: 156bfa30e22c3c404af1c3d1c8b12645df3b6541.
+- Not executed locally; run focused lifecycle tests with `-race` and full Go 1.23 validation when CI logs are usable.
