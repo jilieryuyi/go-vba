@@ -402,10 +402,11 @@ func (apartment *NativeAutomationSTA) AdviseEventSink(point *NativeAutomationCon
 	if point == nil { return nil, errors.New("nil IConnectionPoint") }
 	if sink == nil { return nil, errors.New("nil COM event sink") }
 	if !sink.SupportsOutgoingInterface(point.outgoingIID) { return nil, errors.New("COM event sink does not support the connection point outgoing IID") }
-	pointer, err := sink.AddRefPointer()
+	lease, err := sink.AcquireLease()
 	if err != nil { return nil, err }
+	pointer := lease.Pointer()
 	subscription, adviseErr := apartment.AdviseConnectionPoint(point, pointer)
-	releaseErr := sink.ReleasePointer(pointer)
+	releaseErr := lease.Release()
 	if adviseErr != nil || releaseErr != nil {
 		return subscription, errors.Join(adviseErr, releaseErr)
 	}
