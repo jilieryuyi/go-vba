@@ -5,6 +5,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 )
@@ -396,6 +397,59 @@ func TestNativeAutomationSTAPostFailureRollsBackDoAndCloseAdmission(t *testing.T
 	}
 	if err := apartment.Close(); err != nil {
 		t.Fatalf("Close retry after restoring message post: %v", err)
+	}
+}
+
+func TestNativeAutomationSTAConcurrentCloseDrainsAcceptedTask(t *testing.T) {
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	taskDone := make(chan error, 1)
+	go func() {
+		taskDone <- apartment.Do(func() error {
+			close(entered)
+			<-release
+			return nil
+		})
+	}()
+	<-entered
+	const callers = 8
+	results := make(chan error, callers)
+	var started sync.WaitGroup
+	started.Add(callers)
+	for i := 0; i < callers; i++ {
+		go func() {
+			started.Done()
+			results <- apartment.Close()
+		}()
+	}
+	started.Wait()
+	// Wait until Close has closed admission and appended its shutdown task.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		apartment.mu.Lock()
+		closed := apartment.closed
+		apartment.mu.Unlock()
+		if closed { break }
+		if time.Now().After(deadline) {
+			close(release)
+			t.Fatal("concurrent Close callers did not close task admission")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	select {
+	case err := <-results:
+		t.Fatalf("Close returned before accepted task completed: %v", err)
+	default:
+	}
+	close(release)
+	if err := <-taskDone; err != nil { t.Fatalf("accepted Do task: %v", err) }
+	for i := 0; i < callers; i++ {
+		if err := <-results; err != nil { t.Fatalf("Close caller %d: %v", i, err) }
+	}
+	if err := apartment.Do(func() error { return nil }); !errors.Is(err, ErrNativeAutomationApartmentClosed) {
+		t.Fatalf("Do after concurrent Close=%v; want ErrNativeAutomationApartmentClosed", err)
 	}
 }
 
