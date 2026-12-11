@@ -443,4 +443,38 @@ func TestWindowsTransactionStorePinnedDirectoryHandleSurvivesRootPathReplacement
 	if got, err := os.ReadFile(filepath.Join(moved, "lease-marker")); err != nil || string(got) != "pinned-directory-data" {
 		t.Fatalf("original directory marker=%q err=%v", got, err)
 	}
+
+	// A second publisher must not replace the marker already committed in
+	// the pinned directory. Its private temp entry must remain cleanable.
+	duplicate, err := createHostArgumentTransactionStoreEntryAt(dir, ".lease-duplicate")
+	if err != nil {
+		t.Fatalf("create duplicate temp: %v", err)
+	}
+	if _, err := duplicate.Write([]byte("must-not-replace")); err != nil {
+		_ = duplicate.Close()
+		t.Fatalf("write duplicate temp: %v", err)
+	}
+	if err := duplicate.Sync(); err != nil {
+		_ = duplicate.Close()
+		t.Fatalf("sync duplicate temp: %v", err)
+	}
+	if err := linkHostArgumentTransactionStoreEntryAt(duplicate, dir, "lease-marker"); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("duplicate marker publication error=%v, want os.ErrExist", err)
+	}
+	if err := unlinkHostArgumentTransactionStoreEntryAt(duplicate); err != nil {
+		_ = duplicate.Close()
+		t.Fatalf("remove duplicate temp: %v", err)
+	}
+	if err := duplicate.Close(); err != nil {
+		t.Fatalf("close duplicate temp: %v", err)
+	}
+	marker, err = openHostArgumentTransactionStoreEntryAt(dir, "lease-marker")
+	if err != nil {
+		t.Fatalf("reopen committed marker: %v", err)
+	}
+	got, readErr = io.ReadAll(marker)
+	closeErr = marker.Close()
+	if readErr != nil || closeErr != nil || string(got) != "pinned-directory-data" {
+		t.Fatalf("committed marker changed after duplicate publication: data=%q readErr=%v closeErr=%v", got, readErr, closeErr)
+	}
 }
