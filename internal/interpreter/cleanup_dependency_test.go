@@ -2405,3 +2405,36 @@ func TestCleanupDependencyValidateRejectsOneSidedEdges(t *testing.T) {
 		})
 	}
 }
+
+
+// TestCleanupDependencyCycleDetectionBoundsDenseGraphFrontier builds a dense
+// acyclic graph where many paths converge on the same vertices. Cycle
+// detection must visit each vertex at most once before rejecting the back edge.
+func TestCleanupDependencyCycleDetectionBoundsDenseGraphFrontier(t *testing.T) {
+	registry := NewCleanupDependencyRegistry()
+	const vertices = 72
+	tokens := make([]*CleanupDependencyToken, vertices)
+	for i := range tokens {
+		token, err := registry.Register(fmt.Sprintf("dense:%03d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[i] = token
+	}
+	for dependent := 0; dependent < vertices; dependent++ {
+		for prerequisite := dependent + 1; prerequisite < vertices; prerequisite++ {
+			if err := registry.AddCleanupDependency(tokens[dependent], tokens[prerequisite]); err != nil {
+				t.Fatalf("add edge %d -> %d: %v", dependent, prerequisite, err)
+			}
+		}
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("Validate dense DAG: %v", err)
+	}
+	if err := registry.AddCleanupDependency(tokens[vertices-1], tokens[0]); !errors.Is(err, ErrCleanupDependencyCycle) {
+		t.Fatalf("reverse edge error = %v, want ErrCleanupDependencyCycle", err)
+	}
+	if err := registry.Validate(); err != nil {
+		t.Fatalf("Validate after rejected cycle: %v", err)
+	}
+}
