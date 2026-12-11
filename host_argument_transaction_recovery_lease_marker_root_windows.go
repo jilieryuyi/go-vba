@@ -21,11 +21,23 @@ func readRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, name strin
 	if err != nil {
 		return nil, err
 	}
-	defer func() {\n\t\tif closeErr := dir.Close(); closeErr != nil {\n\t\t\tretErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker directory: %w", closeErr))\n\t\t}\n\t}()\n\n\tfile, err := openHostArgumentTransactionStoreEntryAt(dir, name)
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker directory: %w", closeErr))
+		}
+	}()
+
+	file, err := openHostArgumentTransactionStoreEntryAt(dir, name)
 	if err != nil {
 		return nil, err
 	}
-	defer func() {\n\t\tif closeErr := file.Close(); closeErr != nil {\n\t\t\tretErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker file: %w", closeErr))\n\t\t}\n\t}()\n\n\tvar native syscall.ByHandleFileInformation
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker file: %w", closeErr))
+		}
+	}()
+
+	var native syscall.ByHandleFileInformation
 	if err := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &native); err != nil {
 		return nil, err
 	}
@@ -60,7 +72,11 @@ func removeRecoveryEntryAtRoot(root string, expected os.FileInfo, name string) (
 	if err != nil {
 		return err
 	}
-	defer func() {\n\t\tif closeErr := dir.Close(); closeErr != nil {\n\t\t\tretErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker directory after removal: %w", closeErr))\n\t\t}\n\t}()
+	defer func() {
+		if closeErr := dir.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery marker directory after removal: %w", closeErr))
+		}
+	}()
 
 	file, err := openHostArgumentTransactionStoreEntryForCleanupAt(dir, name)
 	if err != nil {
