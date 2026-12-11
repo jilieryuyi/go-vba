@@ -7243,3 +7243,13 @@ Date: 2026-12-11
 - Commits: 528e40d1cc2aa79997d72b1aad2658028687e10c, f34e98c5b79fae91a0535d3cdc52c3037086eddb.
 - Validation: not executed locally; do not claim tests passed until Go 1.23 CI provides successful job results.
 - Next: run full validation and audit leftover cleanup tokens across Context.Close retry passes.
+
+
+## 2026-12-11 — Context.Close final cleanup dependency gate
+
+- Added a final atomic dependency-registry snapshot and Validate check before Context.Close sets closed state.
+- Any outstanding dependency token now blocks terminal close and returns ErrHostCleanupPending with deterministic owner/count detail. This protects against future cleanup queues registering obligations without being included in the explicit queue checklist.
+- Added TestEvaluationContextCloseRetainsContextForOrphanedCleanupDependency, proving failed Close remains sealed/retryable and succeeds after the token completes.
+- Commits: 8afcbdfe9dc2d5d8377fa58ee8f01c87b59d7a78, a12e387e324affa97dd30978d7d1c70b689a0410.
+- Validation: not run locally; inspect Go 1.23 CI and run focused/full/race/vet/gofmt checks before claiming correctness.
+- Next: check existing Close paths for legitimately pending tokens, resolve any orphaned owner, then run full validation.
