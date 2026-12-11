@@ -506,7 +506,8 @@ type nativeAutomationEventByRefCleanupEntry struct {
 
 var nativeAutomationEventByRefCleanupQueue = struct {
 	sync.Mutex
-	items []nativeAutomationEventByRefCleanupEntry
+	items    []nativeAutomationEventByRefCleanupEntry
+	inFlight map[*nativeAutomationEventByRefReference]struct{}
 }{}
 
 // enqueueNativeAutomationEventByRefCleanup retains callback-scoped COM leases
@@ -515,6 +516,10 @@ var nativeAutomationEventByRefCleanupQueue = struct {
 func enqueueNativeAutomationEventByRefCleanup(reference *nativeAutomationEventByRefReference) {
 	if reference == nil { return }
 	nativeAutomationEventByRefCleanupQueue.Lock()
+	if _, retrying := nativeAutomationEventByRefCleanupQueue.inFlight[reference]; retrying {
+		nativeAutomationEventByRefCleanupQueue.Unlock()
+		return
+	}
 	for _, pending := range nativeAutomationEventByRefCleanupQueue.items {
 		if pending.reference == reference {
 			nativeAutomationEventByRefCleanupQueue.Unlock()
@@ -554,34 +559,53 @@ func retryNativeAutomationEventByRefCleanupOnSTA(apartment *NativeAutomationSTA)
 	nativeAutomationEventByRefCleanupQueue.Lock()
 	var pending []nativeAutomationEventByRefCleanupEntry
 	remaining := nativeAutomationEventByRefCleanupQueue.items[:0]
+	if nativeAutomationEventByRefCleanupQueue.inFlight == nil {
+		nativeAutomationEventByRefCleanupQueue.inFlight = make(map[*nativeAutomationEventByRefReference]struct{})
+	}
 	for _, item := range nativeAutomationEventByRefCleanupQueue.items {
 		if item.apartment == apartment {
 			pending = append(pending, item)
+			nativeAutomationEventByRefCleanupQueue.inFlight[item.reference] = struct{}{}
 		} else {
 			remaining = append(remaining, item)
 		}
 	}
 	nativeAutomationEventByRefCleanupQueue.items = remaining
 	nativeAutomationEventByRefCleanupQueue.Unlock()
+
 	var result error
 	var failed []nativeAutomationEventByRefCleanupEntry
 	for _, item := range pending {
-		if err := item.reference.close(); err != nil {
+		if err := closeNativeAutomationEventByRefCleanupReference(item.reference); err != nil {
 			result = errors.Join(result, err)
 			failed = append(failed, item)
 		}
 	}
-	if len(failed) != 0 {
-		nativeAutomationEventByRefCleanupQueue.Lock()
-		for _, item := range failed {
-			nativeAutomationEventByRefCleanupQueue.items = appendNativeAutomationEventByRefCleanupUnique(
-				nativeAutomationEventByRefCleanupQueue.items,
-				item,
-			)
-		}
-		nativeAutomationEventByRefCleanupQueue.Unlock()
+
+	nativeAutomationEventByRefCleanupQueue.Lock()
+	for _, item := range pending {
+		delete(nativeAutomationEventByRefCleanupQueue.inFlight, item.reference)
 	}
+	for _, item := range failed {
+		nativeAutomationEventByRefCleanupQueue.items = appendNativeAutomationEventByRefCleanupUnique(
+			nativeAutomationEventByRefCleanupQueue.items,
+			item,
+		)
+	}
+	nativeAutomationEventByRefCleanupQueue.Unlock()
 	return result
+}
+
+// closeNativeAutomationEventByRefCleanupReference converts a panic from a
+// retained resource's cleanup callback into a retryable error. The queue must
+// never lose ownership merely because a COM Release wrapper panicked.
+func closeNativeAutomationEventByRefCleanupReference(reference *nativeAutomationEventByRefReference) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("retry COM event ByRef cleanup panicked: %v", recovered)
+		}
+	}()
+	return reference.close()
 }
 
 func pendingNativeAutomationEventByRefCleanupCount() int {
