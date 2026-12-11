@@ -1,5 +1,14 @@
 # Latest verification status — 2026-12-11
 
+# Concurrent ByRef cleanup queue deduplication — 2026-12-11
+
+- Fixed a queue race in `retryNativeAutomationEventByRefCleanupOnSTA`: while a failed reference is temporarily detached for retry, another callback can enqueue the same reference. Previously, merging the failed in-flight entry back could leave duplicate queue entries. Both enqueue and failed-entry reinsertion now use reference-identity deduplication.
+- Added `TestNativeAutomationEventByRefCleanupRetryDoesNotDuplicateConcurrentEnqueue`, which blocks a retry during release, concurrently enqueues the same reference, forces the retry to fail, verifies exactly one pending entry remains, then retries successfully.
+- Implementation commit: `2bb67215f63c8c6924c1b0adfb9ee81ada632f07`; regression test: `e8e4b5efaebbe284bd970b7650b2c3dba2e6eef8`; test attempt-sequence correction: `a8a315551605bec814ab353a0ccbdb0a32e0a66d`.
+- Validation: not executed locally. Runs #22880–#22882 failed with both jobs exposing `steps=null` and `logs_url=null`; no test execution or pass is claimed.
+
+---
+
 # Closed-STA cleanup retry regression — 2026-12-11
 
 - Added a Windows regression proving that `NativeAutomationEventSourceCleanupError.RetryCleanup` returns `ErrNativeAutomationApartmentClosed` and retains the Apartment, Subscription, ConnectionPoint, and Sink references when retry is attempted after STA shutdown.
