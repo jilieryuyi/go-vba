@@ -1,3 +1,12 @@
+## 2026-12-11 — Real STA event callback and connection-point teardown 
+- [x] Run event-sink Invoke from a worker while dispatching the callback through a real `NativeAutomationSTA`.
+- [x] Perform Unadvise and connection-point Close reentrantly from the owning STA callback.
+- [x] Close the sink owner while Invoke remains in flight and assert the temporary Invoke reference retains the sink.
+- [x] Verify final sink registry removal after callback completion and STA thread affinity for Advise/Unadvise/point Release.
+- [ ] Exercise failed ByRef cleanup retained across Unadvise and connection-point teardown; verify retry remains bound to the owning STA.
+- [ ] Execute the focused Windows regression and the full Go 1.23 format/test/race/vet/native matrix with actionable job logs.
+- Evidence: commits `0940dbf79bbd24420a61b9b77c0228337ac50563` and `7e0078a8f99bddd74c84001f42f3eb5f82ada38f`; see [real STA lifecycle addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REAL_STA_EVENT_CALLBACK_LIFECYCLE.md). The connection-point/IDispatch calls use test seams; no external Office server is involved. Validation is pending.
+
 ## 2026-12-11 — Real STA ByRef cleanup retry
 
 - [x] Run native event sink Invoke inside a real NativeAutomationSTA.Do callback.
