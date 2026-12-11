@@ -246,6 +246,7 @@ type FileHostArgumentTransactionMutationBatchRecoveryLeaseStore struct {
 	root string
 	rootIdentity os.FileInfo // identity captured at open; detects later path replacement
 	syncDir func(string) error // injectable in package tests; nil uses filesystem sync
+	closeGate func(*os.File) error // injectable in package tests
 }
 
 // HostArgumentTransactionMutationBatchRecoveryLeaseDurability describes
@@ -397,7 +398,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) cleanupOrph
 	return nil
 }
 
-func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (HostArgumentTransactionMutationBatchRecoveryLease, error) {
+func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx context.Context, request HostArgumentTransactionOperationRequest) (result HostArgumentTransactionMutationBatchRecoveryLease, retErr error) {
 	if s == nil || s.root == "" || ctx == nil {
 		return nil, fmt.Errorf("%w: lease store and context are required", ErrInvalidHostArgumentTransaction)
 	}
@@ -407,7 +408,19 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 
 	gate, err := acquireHostArgumentTransactionMutationBatchRecoveryGateAtRoot(ctx, s.root, s.rootIdentity, filepath.Base(s.gatePath(request)))
 	if err != nil { return nil, err }
-	defer gate.Close()
+	gate.closeFile = s.closeGate
+	defer func() {
+		if closeErr := gate.Close(); closeErr != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("govba: close recovery lease gate after acquire: %w", closeErr))
+			if result != nil {
+				releaseErr := result.Release()
+				result = nil
+				if releaseErr != nil {
+					retErr = errors.Join(retErr, fmt.Errorf("govba: release lease after acquire gate close failure: %w", releaseErr))
+				}
+			}
+		}
+	}()
 
 	if err := s.cleanupOrphanRecoveryLeaseTemps(request); err != nil { return nil, err }
 	path := s.leasePath(request)
@@ -454,7 +467,7 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) Acquire(ctx
 	if err := s.syncDirectory(s.root); err != nil {
 		return nil, fmt.Errorf("govba: persist recovery lease publication: %w", err)
 	}
-	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, gatePath:s.gatePath(request), rootIdentity:s.rootIdentity, data:data, token:hex.EncodeToString(token), epoch:epoch, syncDir:s.syncDirectory}
+	lease := &fileHostArgumentTransactionMutationBatchRecoveryLease{path:path, gatePath:s.gatePath(request), rootIdentity:s.rootIdentity, data:data, token:hex.EncodeToString(token), epoch:epoch, syncDir:s.syncDirectory, closeGate:s.closeGate}
 	if err := ctx.Err(); err != nil { return nil, errors.Join(err, lease.Release()) }
 	return lease, nil
 }
