@@ -47,12 +47,19 @@ type nativeSTAMessage struct {
 
 var (
 	ErrNativeAutomationSTAPostFailed = errors.New("failed to post STA apartment wake message")
+	ErrNativeAutomationSTAMessagePumpFailed = errors.New("native Automation STA message pump failed")
 	nativeSTAPostThreadMessageCall = func(threadID uint32) error {
 		ok, _, callErr := nativeSTAPostThreadMessage.Call(uintptr(threadID), nativeSTAWakeMessage, 0, 0)
 		if ok == 0 {
 			return fmt.Errorf("%w: %v", ErrNativeAutomationSTAPostFailed, callErr)
 		}
 		return nil
+	}
+	nativeSTAMsgWaitCall = func() (uintptr, error) {
+		result, _, callErr := nativeSTAMsgWaitForMultipleObjectsEx.Call(
+			0, 0, nativeSTAWaitTimeoutMS, nativeSTAQSAIlInput, nativeSTAMWMOInputAvailable,
+		)
+		return result, callErr
 	}
 )
 
@@ -64,6 +71,7 @@ type NativeAutomationSTA struct {
 	mu sync.Mutex
 	queue []nativeAutomationApartmentTask
 	closed bool
+	terminalErr error
 	ready chan error
 	done chan struct{}
 	threadID uint32
@@ -191,7 +199,10 @@ func (apartment *NativeAutomationSTA) Close() error {
 	if apartment.closed {
 		apartment.mu.Unlock()
 		<-apartment.done
-		return nil
+		apartment.mu.Lock()
+		terminalErr := apartment.terminalErr
+		apartment.mu.Unlock()
+		return terminalErr
 	}
 	// Make shutdown the final accepted task under the same lock that closes
 	// admission. The worker drains earlier tasks first, then retries retained
@@ -288,9 +299,7 @@ func (apartment *NativeAutomationSTA) loop() {
 			return
 		}
 
-		result, _, waitErr := nativeSTAMsgWaitForMultipleObjectsEx.Call(
-			0, 0, nativeSTAWaitTimeoutMS, nativeSTAQSAIlInput, nativeSTAMWMOInputAvailable,
-		)
+		result, waitErr := nativeSTAMsgWaitCall()
 		if uint32(result) == nativeSTAwaitFailed {
 			// A failed pump is terminal. Complete all accepted tasks rather
 			// than leaving callers blocked forever.
@@ -298,8 +307,9 @@ func (apartment *NativeAutomationSTA) loop() {
 			pending := apartment.queue
 			apartment.queue = nil
 			apartment.closed = true
+			err := fmt.Errorf("%w: MsgWaitForMultipleObjectsEx: %v", ErrNativeAutomationSTAMessagePumpFailed, waitErr)
+			apartment.terminalErr = err
 			apartment.mu.Unlock()
-			err := fmt.Errorf("MsgWaitForMultipleObjectsEx failed: %v", waitErr)
 			for _, task := range pending {
 				task.done <- err
 			}
@@ -315,6 +325,7 @@ func (apartment *NativeAutomationSTA) loop() {
 				pending := apartment.queue
 				apartment.queue = nil
 				apartment.closed = true
+				apartment.terminalErr = ErrNativeAutomationApartmentClosed
 				apartment.mu.Unlock()
 				for _, task := range pending {
 					task.done <- ErrNativeAutomationApartmentClosed
