@@ -1,3 +1,13 @@
+## 2026-12-11 — Cleanup diagnostic test ownership
+
+- [x] Close the tracked/shared Static Environment inventory test context and assert successful teardown.
+- [x] Close the completed-token diagnostic test context and assert successful teardown.
+- [x] Close the lexical-parent-chain diagnostic test context and assert successful teardown.
+- [ ] Run the focused cleanup diagnostic tests and full Go 1.23 Linux/Windows validation matrix on runners that execute actual steps.
+- Evidence: code commit `3a2016a660288e8f6ef1a5b0a6af5f79f24208e0`; [cleanup diagnostic test ownership addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CLEANUP_DIAGNOSTIC_TEST_OWNERSHIP.md). No test execution is claimed.
+
+---
+
 ## 2026-12-11 — Successful native event subscription lifecycle
 
 - [x] Add a fake-COM integration test that exercises public Subscribe, a real native IDispatch::Invoke into the event sink, handler dispatch on the owning STA, and public Unsubscribe.
