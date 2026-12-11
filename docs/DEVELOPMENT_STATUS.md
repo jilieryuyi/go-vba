@@ -21898,3 +21898,10 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - The test then balances both sinks and verifies native registry cleanup.
 - Commits: `b80d4768c63fd1fff3ba09d49de6c50bdfe665e6` (test), `77f7a8e34eef41cc7066eb30640e149c09051747` (addendum), `2c2988416f7195a7b379f1a1e3857a839a293226` (README index).
 - Validation is pending. Latest Actions run #22933 has both jobs failing before runner assignment (`runner_id=0`, `steps=[]`); no source test result is available. Do not claim formatting, compilation, or tests passed.
+
+
+## Concurrent temporary COM sink Release/Close boundary — 2026-12-11
+
+- Added `TestNativeAutomationEventSinkSerializesConcurrentTemporaryReleaseAndClose`. It blocks the first native temporary Release callback, verifies a competing duplicate ReleasePointer is rejected, verifies Close cannot tear down the sink while `activeReleases` is nonzero, then resumes and verifies exactly one native release and complete registry cleanup.
+- Commit: `066591c9e586827059e971f0246e09f570cc2b5c`; addendum: `34f36200539d0e0ac4e994b9854ad63e6f555f2c`.
+- Not executed. Actions runner provisioning remains unresolved; no test pass is claimed.
