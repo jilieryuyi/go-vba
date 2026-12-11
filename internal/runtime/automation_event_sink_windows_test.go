@@ -1498,3 +1498,116 @@ func TestNativeAutomationEventByRefSnapshotFailureReturnsLeaseForFinalCleanup(t 
 		t.Fatal("ByRef lease remained active after final cleanup")
 	}
 }
+
+
+func TestNativeAutomationEventByRefPartialSafeArrayDecodeRetainsFailedInterfaceRelease(t *testing.T) {
+	oldDim, oldLower, oldUpper := safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall
+	oldGet, oldClear := safeArrayGetElementCall, variantClearCall
+	oldAddRef, oldRelease := nativeCOMAddRefCall, nativeCOMReleaseCall
+	defer func() {
+		safeArrayGetDimCall, safeArrayGetLBoundCall, safeArrayGetUBoundCall = oldDim, oldLower, oldUpper
+		safeArrayGetElementCall, variantClearCall = oldGet, oldClear
+		nativeCOMAddRefCall, nativeCOMReleaseCall = oldAddRef, oldRelease
+	}()
+
+	// Fake IDispatch object with the IUnknown vtable slots used by the
+	// reference wrapper. The SAFEARRAY owns the initial reference.
+	var vtable [3]uintptr
+	var object [2]uintptr
+	object[0] = uintptr(unsafe.Pointer(&vtable[0]))
+	interfacePointer := uintptr(unsafe.Pointer(&object[0]))
+	vtable[1], vtable[2] = 1, 2
+	refCount := 1
+	addRefCalls, releaseCalls := 0, 0
+	nativeCOMAddRefCall = func(function, pointer uintptr) uintptr {
+		if function != 1 || pointer != interfacePointer {
+			t.Fatalf("unexpected AddRef function=%#x pointer=%#x", function, pointer)
+		}
+		addRefCalls++
+		refCount++
+		return uintptr(refCount)
+	}
+	nativeCOMReleaseCall = func(function, pointer uintptr) {
+		if function != 2 || pointer != interfacePointer {
+			t.Fatalf("unexpected Release function=%#x pointer=%#x", function, pointer)
+		}
+		releaseCalls++
+		if releaseCalls == 1 {
+			panic(errors.New("injected first interface Release failure"))
+		}
+		refCount--
+		if refCount < 0 {
+			t.Fatalf("COM reference count underflow: %d", refCount)
+		}
+	}
+
+	safeArrayGetDimCall = func(uintptr) (uintptr, uintptr) { return 1, 0 }
+	safeArrayGetLBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 0
+		return 0
+	}
+	safeArrayGetUBoundCall = func(_ uintptr, _ uintptr, output uintptr) uintptr {
+		*(*int32)(unsafe.Pointer(output)) = 1
+		return 0
+	}
+	getCalls := 0
+	safeArrayGetElementCall = func(_ uintptr, indices, output uintptr) uintptr {
+		index := *(*int32)(unsafe.Pointer(indices))
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(output))
+		getCalls++
+		if index == 0 {
+			// First element decodes and acquires an independent interface lease.
+			refCount++ // SafeArrayGetElement's temporary VARIANT reference
+			layout.vt = uint16(AutomationVTDispatch)
+			binary.LittleEndian.PutUint64(layout.unionBytes(), uint64(interfacePointer))
+			return 0
+		}
+		// Force a later element failure after the first lease was acquired.
+		layout.vt = 0x7fff
+		return 0
+	}
+	variantClearCall = func(pointer uintptr) uintptr {
+		layout := (*nativeVARIANTARGLayout)(unsafe.Pointer(pointer))
+		if AutomationVARTYPE(layout.vt) == AutomationVTDispatch {
+			refCount-- // clear SafeArrayGetElement's temporary VARIANT copy
+		}
+		*layout = nativeVARIANTARGLayout{}
+		return 0
+	}
+
+	// Model a native VT_ARRAY|VT_VARIANT|VT_BYREF argument whose target
+	// points to the fake SAFEARRAY descriptor.
+	arrayPointer := uintptr(0xCAFE)
+	var nativeArgument nativeVARIANTARGLayout
+	nativeArgument.vt = uint16(AutomationVTArray | AutomationVTVariant | AutomationVTByRef)
+	binary.LittleEndian.PutUint64(nativeArgument.unionBytes(), uint64(uintptr(unsafe.Pointer(&arrayPointer))))
+
+	_, reference, decodeErr := copyNativeAutomationEventByRefArgument(uintptr(unsafe.Pointer(&nativeArgument)))
+	if decodeErr == nil {
+		t.Fatal("expected second SAFEARRAY element to fail decoding")
+	}
+	if reference == nil {
+		t.Fatal("ByRef reference was discarded after partial SAFEARRAY decode failure")
+	}
+	if addRefCalls != 1 || releaseCalls != 1 {
+		t.Fatalf("interface lease calls before final cleanup: AddRef=%d Release=%d, want 1 each", addRefCalls, releaseCalls)
+	}
+	if refCount != 2 {
+		t.Fatalf("COM references before retry=%d, want source + retained decoded interface", refCount)
+	}
+	if err := reference.close(); err != nil {
+		t.Fatalf("close retained ByRef reference and retry partial decode cleanup: %v", err)
+	}
+	if releaseCalls != 2 || refCount != 1 {
+		t.Fatalf("after retry: Release calls=%d refs=%d, want 2 calls and source reference only", releaseCalls, refCount)
+	}
+	if getCalls != 2 {
+		t.Fatalf("SafeArrayGetElement calls=%d, want 2", getCalls)
+	}
+	if err := reference.close(); err != nil {
+		t.Fatalf("idempotent ByRef reference close: %v", err)
+	}
+	if releaseCalls != 2 || refCount != 1 {
+		t.Fatalf("idempotent close changed ownership: releases=%d refs=%d", releaseCalls, refCount)
+	}
+}
