@@ -7479,3 +7479,10 @@ Date: 2026-12-11
 - Added shared test fixture plus STA and MTA public AdviseEventSink tests. They verify temporary AddRef lease is balanced after Advise, the connection point retains one reference, Unadvise releases it, and final sink/point teardown removes the native sink registry entry.
 - Test commit `434bebe3c43144c33791f54e2566253b43eed9ec`; addendum `6c585560b3acb7bc1f9fe906ac33332da06663c9`.
 - Not executed. Next: verify failure paths where Advise returns HRESULT failure after writing a cookie, including wrapper error propagation and cleanup ownership; run gofmt and Windows tests once an actual runner is available.
+
+
+## 2026-12-11 — failed Advise cleanup propagation
+
+- Added STA and MTA public AdviseEventSink failure-path tests. Simulated COM writes cookie 91, takes its sink ref, and returns E_FAIL. Tests assert the typed NativeAutomationAdviseError remains discoverable through errors.Join, its cleanup Subscription/Cookie remains available, temporary lease is balanced, and Unadvise via the originating apartment releases the connection-point ref.
+- Tests commit: `a6a5822412b6a018724c0d8c19f2675c2b41b13e`; addendum: `f0ff40da149d2fc476795fab1ec9580be7507f7c`.
+- Not executed. Next: inspect the apartment affinity and ownership semantics of RetryCleanup itself; consider providing an explicit STA/MTA apartment-bound retry helper so callers cannot accidentally invoke it from the wrong thread.
