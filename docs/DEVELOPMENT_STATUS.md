@@ -4,6 +4,7 @@
 - The regression opens a Windows directory handle, renames the original root, creates a replacement at the old pathname, then creates/publishes/reads a marker relative to the retained handle. It asserts the marker lands in the original directory and not in the replacement.
 - This validates the reusable NT handle-relative primitive boundary only. It does **not** migrate Recovery Lease Gate/Marker/Epoch call sites, and it does not establish end-to-end lease safety.
 - Commits: `5c347336e8af6634bb039e7cb6fe7293043c3657` (test), `387f0b968040b886b3fca850e40fd2387c975cb7` (missing `io` import correction).
+- Extended the regression to verify a second hard-link publication returns `os.ErrExist`, does not replace the committed marker, and leaves its temporary entry removable.
 - The Windows test has not been executed. Acceptance still requires actual Windows runner execution, plus Linux regression, full tests, race tests where supported, and vet.
 
 ---
