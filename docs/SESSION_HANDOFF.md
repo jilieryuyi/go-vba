@@ -7579,3 +7579,13 @@ Date: 2026-12-11
 - Tests are authored, not executed. CI run results without job steps/logs or artifacts are not test evidence.
 
 - The root-rename-during-sync regression lives in `host_argument_transaction_mutation_batch_recovery_lease_root_sync_linux_test.go` (Linux-only). Windows deliberately opens the gate without delete sharing, so the equivalent rename is blocked while the critical section is held; do not force the Linux race test onto Windows.
+
+## Recovery Lease production directory sync handle anchoring — 2026-12-11
+
+- Production `FileHostArgumentTransactionMutationBatchRecoveryLeaseStore.syncDirectory` no longer calls the path-based `syncWALSnapshotDirectory` directly. It dispatches to `syncHostArgumentTransactionRecoveryLeaseDirectory`, which opens and validates the captured root identity and keeps the directory handle open through the sync.
+- Linux delegates to `syncHostArgumentTransactionStoreDirectory` and syncs the opened directory descriptor. Close errors are now surfaced as well.
+- Other non-Windows platforms retain their verified directory handle through `File.Sync` when the platform advertises directory sync support.
+- Windows keeps the existing unsupported directory-entry durability contract, but still opens/verifies the root and closes the handle; no false durability claim is made.
+- Injected package-test callbacks remain path-based intentionally, with pre/post identity validation to test replacement behavior deterministically.
+- Commits: `7b7ecf5e`, `309e451a`, `3d1ca1a0`, `49352493`, `f3b21604`.
+- Tests have not been executed in this environment. Obtain actionable Linux and Windows runner logs before marking verification complete.
