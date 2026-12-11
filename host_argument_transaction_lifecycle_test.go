@@ -468,3 +468,77 @@ func TestPublicHostTransactionConcurrentCloseRejectsAllContenders(t *testing.T) 
 		t.Fatalf("Host Close callback calls after retry = %d, want 2", callbackCalls)
 	}
 }
+
+
+func TestPublicHostTransactionSerializesStageBeforeCommitAndRejectsPostCommitOperations(t *testing.T) {
+	stageEntered := make(chan struct{})
+	releaseStage := make(chan struct{})
+	commitEntered := make(chan struct{})
+	var commitCalls int
+	fixture := &transactionLifecycleFixture{
+		stage: func() error {
+			close(stageEntered)
+			<-releaseStage
+			return nil
+		},
+		commit: func() error {
+			commitCalls++
+			close(commitEntered)
+			return nil
+		},
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	stageDone := make(chan error, 1)
+	go func() { stageDone <- adapter.Stage(context.Background(), location, runtime.Long(42)) }()
+	<-stageEntered
+	commitDone := make(chan error, 1)
+	go func() { commitDone <- adapter.Commit(context.Background()) }()
+	select {
+	case <-commitEntered:
+		t.Fatal("Commit callback overlapped an active Stage callback")
+	case <-time.After(30 * time.Millisecond):
+	}
+	close(releaseStage)
+	if err := <-stageDone; err != nil { t.Fatalf("Stage: %v", err) }
+	if err := <-commitDone; err != nil { t.Fatalf("Commit: %v", err) }
+	select {
+	case <-commitEntered:
+	case <-time.After(time.Second):
+		t.Fatal("Commit callback did not run after Stage completed")
+	}
+	if commitCalls != 1 { t.Fatalf("Commit calls = %d, want 1", commitCalls) }
+	if err := adapter.Stage(context.Background(), location, runtime.Long(43)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Stage after successful Commit error = %v, want invalid transaction", err)
+	}
+	if err := adapter.Rollback(context.Background()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Rollback after successful Commit error = %v, want invalid transaction", err)
+	}
+	if err := adapter.Commit(context.Background()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("second Commit error = %v, want invalid transaction", err)
+	}
+}
+
+func TestPublicHostTransactionCommitFailureAllowsRollbackButNotFurtherStaging(t *testing.T) {
+	commitErr := errors.New("definite commit rejection")
+	var commitCalls, rollbackCalls int
+	fixture := &transactionLifecycleFixture{
+		commit: func() error { commitCalls++; return commitErr },
+		rollback: func() error { rollbackCalls++; return nil },
+	}
+	adapter := &publicHostArgumentTransactionAdapter{transaction: fixture}
+	if err := adapter.Commit(context.Background()); !errors.Is(err, commitErr) { t.Fatalf("Commit error = %v, want commit rejection", err) }
+	location := runtime.HostArgumentTransactionLocation{Identity: "sheet1!A1", Handle: &struct{}{}}
+	if err := adapter.Stage(context.Background(), location, runtime.Long(9)); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Stage after failed Commit error = %v, want invalid transaction", err)
+	}
+	if err := adapter.Commit(context.Background()); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("second Commit error = %v, want invalid transaction", err)
+	}
+	if err := adapter.Rollback(context.Background()); err != nil { t.Fatalf("Rollback after definite Commit failure: %v", err) }
+	if err := adapter.Rollback(context.Background()); err != nil { t.Fatalf("retry Rollback: %v", err) }
+	if commitCalls != 1 || rollbackCalls != 2 { t.Fatalf("callbacks Commit=%d Rollback=%d, want 1/2", commitCalls, rollbackCalls) }
+	if err := adapter.Read(context.Background(), location); !errors.Is(err, ErrInvalidHostArgumentTransaction) {
+		t.Fatalf("Read after successful Rollback error = %v, want invalid transaction", err)
+	}
+}
