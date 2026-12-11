@@ -3,7 +3,6 @@
 package govba
 
 import (
-	"errors"
 	"fmt"
 	"os"
 )
@@ -11,6 +10,7 @@ import (
 // publishRecoveryLeaseMarkerAtRoot creates and syncs a private marker file,
 // links it into the final name without replacement, then removes the temporary
 // name. All namespace operations are relative to one verified directory handle.
+// Cleanup and close failures are retained by the shared publication protocol.
 func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempName, finalName string, data []byte) error {
 	if err := validateHostArgumentTransactionStoreEntryName(tempName); err != nil {
 		return err
@@ -28,31 +28,8 @@ func publishRecoveryLeaseMarkerAtRoot(root string, expected os.FileInfo, tempNam
 	if err != nil {
 		return fmt.Errorf("govba: create recovery lease temp file: %w", err)
 	}
-	published := false
-	defer func() {
-		if !published {
-			_ = unlinkHostArgumentTransactionStoreEntryAt(tmp)
-		}
-		_ = tmp.Close()
-	}()
-	if err := writeAll(tmp, data); err != nil {
-		return fmt.Errorf("govba: write recovery lease marker: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		return fmt.Errorf("govba: sync recovery lease marker: %w", err)
-	}
-	if err := linkHostArgumentTransactionStoreEntryAt(tmp, dir, finalName); err != nil {
+	if err := publishHostArgumentTransactionStoreEntry(tmp, dir, finalName, data, nativeWindowsTransactionStorePublicationOps()); err != nil {
 		return fmt.Errorf("govba: publish recovery lease marker without replacement: %w", err)
-	}
-	published = true
-	if err := unlinkHostArgumentTransactionStoreEntryAt(tmp); err != nil {
-		return fmt.Errorf("govba: remove recovery lease temporary name: %w", err)
-	}
-	if err := syncWALSnapshotDirectory(root); err != nil {
-		return fmt.Errorf("govba: persist recovery lease publication: %w", err)
-	}
-	if err := tmp.Close(); err != nil && !errors.Is(err, os.ErrClosed) {
-		return fmt.Errorf("govba: close recovery lease temporary handle: %w", err)
 	}
 	return nil
 }
