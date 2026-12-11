@@ -527,6 +527,64 @@ func TestNativeAutomationSTAWaitFailureCompletesAcceptedQueuedTask(t *testing.T)
 	}
 }
 
+func TestNativeAutomationSTAWorkerPanicCompletesAcceptedQueuedTasks(t *testing.T) {
+	waitEntered := make(chan struct{})
+	allowPanic := make(chan struct{})
+	originalWait := nativeSTAMsgWaitCall
+	nativeSTAMsgWaitCall = func() (uintptr, error) {
+		close(waitEntered)
+		<-allowPanic
+		panic("injected STA worker panic")
+	}
+	defer func() { nativeSTAMsgWaitCall = originalWait }()
+
+	apartment, err := NewNativeAutomationSTA()
+	if err != nil { t.Fatal(err) }
+	select {
+	case <-waitEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("STA worker did not enter injected wait")
+	}
+
+	const taskCount = 3
+	results := make(chan error, taskCount)
+	for i := 0; i < taskCount; i++ {
+		go func() { results <- apartment.Do(func() error { return nil }) }()
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		apartment.mu.Lock()
+		queued := len(apartment.queue)
+		apartment.mu.Unlock()
+		if queued == taskCount { break }
+		if time.Now().After(deadline) {
+			close(allowPanic)
+			t.Fatalf("accepted tasks queued=%d; want %d", queued, taskCount)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	close(allowPanic)
+
+	for i := 0; i < taskCount; i++ {
+		select {
+		case err := <-results:
+			if !errors.Is(err, ErrNativeAutomationSTAWorkerPanicked) {
+				t.Fatalf("accepted task error=%v; want ErrNativeAutomationSTAWorkerPanicked", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("accepted task waiter remained blocked after STA worker panic")
+		}
+	}
+	select {
+	case <-apartment.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("STA worker did not terminate after panic")
+	}
+	if err := apartment.Close(); !errors.Is(err, ErrNativeAutomationSTAWorkerPanicked) {
+		t.Fatalf("Close after worker panic=%v; want ErrNativeAutomationSTAWorkerPanicked", err)
+	}
+}
+
 func TestNativeAutomationSTACloseRefusesWhileNativeEventCallbackLeaseIsActive(t *testing.T) {
 	apartment, err := NewNativeAutomationSTA()
 	if err != nil {
