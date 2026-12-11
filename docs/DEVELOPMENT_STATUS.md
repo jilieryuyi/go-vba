@@ -1,3 +1,12 @@
+## Context.Close multi-subscription retry coverage — 2026-12-11
+
+- Added `TestContextCloseRetriesOnlyFailedEventSubscriptions`: one of two independent event source unsubscriptions fails transiently while the other succeeds; the test verifies the retry is limited to the failed subscription and the successful one is not called twice.
+- Test commit: `5c85d6e2796b48ec56ab045e30e9922243bb3962`.
+- Detail: [Context.Close retries only failed event subscriptions](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CONTEXT_CLOSE_MULTI_EVENT_RETRY.md).
+- Test execution remains unverified pending runner-backed CI.
+
+---
+
 ## Context.Close during explicit event unsubscribe — 2026-12-11
 
 - Added `TestContextCloseRejectsWhileExplicitEventUnsubscribeIsActive`, covering Context.Close admission while the host unsubscribe adapter is blocked. The test asserts teardown is rejected until the explicit unsubscribe completes and that successful unsubscribe is not repeated by Context.Close.
