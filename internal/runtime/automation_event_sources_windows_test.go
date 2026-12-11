@@ -6,9 +6,11 @@ import (
 	"errors"
 	goruntime "runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/jilieryuyi/go-vba/internal/typelib"
 )
