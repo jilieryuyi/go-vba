@@ -3,6 +3,7 @@ package interpreter
 import (
 	"errors"
 	"testing"
+	"sync"
 
 	"github.com/jilieryuyi/go-vba/internal/ast"
 	"github.com/jilieryuyi/go-vba/internal/runtime"
@@ -148,5 +149,40 @@ func TestClassInstanceDisposeAggregatesEventFieldAndStaticCleanupRetries(t *test
 	}
 	if err := ctx.Close(); err != nil {
 		t.Fatalf("close context: %v", err)
+	}
+}
+
+
+func TestClassInstanceDisposeSynchronizesPendingWithEventsRegistryRead(t *testing.T) {
+	// Exercise the disposal-side pending-obligation snapshot concurrently with
+	// detach requests. The registry is owned by withEventsMu; -race must not
+	// observe finishDisposeUnderGuard reading it under the unrelated eventMu.
+	for iteration := 0; iteration < 100; iteration++ {
+		instance := &classInstance{
+			withEventsUnsubs: map[string][]func(){
+				"alpha": {func() {}},
+				"beta":  {func() {}},
+			},
+			withEventsGeneration: map[string]uint64{"alpha": 1, "beta": 1},
+			listeners: make(map[string]map[uint64]EventHandler),
+		}
+
+		var group sync.WaitGroup
+		group.Add(5)
+		for worker := 0; worker < 4; worker++ {
+			go func() {
+				defer group.Done()
+				if err := instance.detachWithEvents(); err != nil {
+					t.Errorf("detachWithEvents: %v", err)
+				}
+			}()
+		}
+		go func() {
+			defer group.Done()
+			if err := instance.finishDisposeUnderGuard(); err != nil {
+				t.Errorf("finishDisposeUnderGuard: %v", err)
+			}
+		}()
+		group.Wait()
 	}
 }
