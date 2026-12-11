@@ -1500,6 +1500,13 @@ func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) error {
 	if pointer == 0 { return nil }
 	if sink == nil { return errors.New("nil COM event sink while releasing temporary reference") }
 	sink.mu.Lock()
+	if sink.outstandingReferences == 0 {
+		sink.mu.Unlock()
+		return errors.New("COM event sink has no outstanding temporary reference to release")
+	}
+	// Reserve this lease before dropping the lock. Concurrent duplicate
+	// ReleasePointer calls cannot consume the same AddRef twice.
+	sink.outstandingReferences--
 	sink.activeReleases++
 	sink.mu.Unlock()
 
@@ -1511,9 +1518,6 @@ func (sink *NativeAutomationEventSink) ReleasePointer(pointer uintptr) error {
 		sink.pendingReleases = append(sink.pendingReleases, pointer)
 	}
 	sink.activeReleases--
-	if sink.outstandingReferences > 0 {
-		sink.outstandingReferences--
-	}
 	sink.mu.Unlock()
 	runtime.KeepAlive(sink)
 	if releaseErr != nil {
