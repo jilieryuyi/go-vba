@@ -7695,3 +7695,10 @@ Date: 2026-12-11
 - New test: `TestNativeAutomationSTAPostFailureRollsBackDoAndCloseAdmission`; it verifies Do/Close wake failures, no stranded queue entry, reopened admission, and successful retry.
 - Not executed. Actions has been failing before exposing job steps (`steps=null`) and produced no diagnostic artifacts. Must obtain actual Windows amd64 test execution and Linux full test/race/vet/cross-compile before marking this change complete.
 - Next after validation: inspect STA worker terminal failure behavior and make sure pending accepted tasks are completed if posting the shutdown wake fails while earlier tasks are queued; then test concurrent Close callers and accepted-task drain.
+
+
+## Next: validate concurrent STA shutdown
+
+- New test commit `b3eb3247d5c29190d5281d715b18ad80a82678fc`: `TestNativeAutomationSTAConcurrentCloseDrainsAcceptedTask` checks eight concurrent Close callers, drain ordering for a previously accepted blocked Do callback, and rejection of new work after shutdown.
+- Test is authored but not executed. Require actual Windows amd64 execution; additionally run full Go tests, race, vet, and Windows cross-compile where available.
+- Keep the previous STA wake-post rollback test in the validation set. The Actions jobs previously completed with `steps=null`, so those runs provide no evidence of test execution.
