@@ -1,3 +1,10 @@
+## Event Sink in-flight panic lifetime — 2026-12-11
+
+- Added `TestNativeAutomationEventSinkInvokePanicReleasesTemporaryReferenceAfterClose`. It blocks a native Invoke handler, closes the owner sink, asserts one temporary Invoke ref remains, then panics and verifies E_FAIL/EXCEPINFO plus final registry removal.
+- Test commit: `158b50e32fae9780fe17c41e5d4267b7d068b637`; detail: [lifecycle addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_SINK_INFLIGHT_PANIC.md).
+- Not run locally; CI execution evidence is still unavailable. Do not report as passing.
+- Next: full connection-point Unadvise/in-flight Invoke/owner Close integration test; then handler-error and ByRef cleanup-failure variants; restore CI logs; continue broader VBA language compatibility.
+
 ## COM event callback STA affinity — 2026-12-11
 
 - NativeAutomationEventSource now routes sink callbacks through `dispatchNativeAutomationEventOnApartment`, which executes argument mapping and handler logic on the owning NativeAutomationSTA using synchronous/reentrant-safe `Do`.
