@@ -166,10 +166,8 @@ func TestCleanupDependencyOwnershipMutationsAgainstReferenceModel(t *testing.T) 
 		} else {
 			index := next(len(tokens))
 			current := modelOwners[index]
-			if current == "" {
-				continue
-			}
-			switch next(4) {
+			if current != "" {
+				switch next(4) {
 			case 0:
 				newOwner := owners[next(ownerCount)]
 				if err := tokens[index].Transfer(newOwner); err != nil {
@@ -198,6 +196,7 @@ func TestCleanupDependencyOwnershipMutationsAgainstReferenceModel(t *testing.T) 
 					t.Fatalf("step %d completion of token %d failed", step, index)
 				}
 				modelOwners[index] = ""
+				}
 			}
 		}
 
