@@ -293,9 +293,12 @@ func (s *FileHostArgumentTransactionMutationBatchRecoveryLeaseStore) syncDirecto
 	}
 	var err error
 	if s.syncDir != nil {
+		// Package tests inject a callback to exercise replacement races. The
+		// production path must sync through the verified directory handle,
+		// never reopen the configured pathname after validation.
 		err = s.syncDir(path)
 	} else {
-		err = syncWALSnapshotDirectory(path)
+		err = syncHostArgumentTransactionRecoveryLeaseDirectory(path, s.rootIdentity)
 	}
 	if err != nil {
 		return err
