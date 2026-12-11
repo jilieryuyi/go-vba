@@ -1,11 +1,11 @@
 # Latest verification status — 2026-12-11
 
-- Latest commit before this status update: `cf9dd1bb5c8a2bd0404256da89c89e90b286c6e4`.
-- Latest workflow run: [#22867](https://github.com/jilieryuyi/go-vba/actions/runs/48714236613).
-- Linux and Windows jobs both failed before runner assignment: `runner_id=0`, empty runner name, and no steps.
-- The workflow definition is active and has push, pull-request, and manual-dispatch triggers. Its configured runner labels are `ubuntu-latest` and `windows-latest`.
-- No Go test, race, vet, or native Windows test has executed in this run. No pass is claimed.
-- Follow-up is tracked in [issue #10](https://github.com/jilieryuyi/go-vba/issues/10). Repository/account Actions settings and hosted-runner availability require owner-side verification; the current GitHub connection cannot read those administration endpoints.
+- Latest main commit: `40f3c14eb9ba45b05419a316ac3e9eedfa7c60dd` (verification-status documentation).
+- Latest observed Actions run: [#22869](https://github.com/jilieryuyi/go-vba/actions/runs/48714453624).
+- Both jobs (`Test (Go 1.23)` and `Windows native Automation (Go 1.23)`) completed as failures; the Jobs API returned no step summaries and no log URLs.
+- The preceding run #22867 explicitly showed both jobs failing before runner assignment (`runner_id=0`, empty runner name, no steps). The latest run exposes the same absence of actionable execution evidence.
+- No Go test, race, vet, cross-compilation, or native Windows test pass is established by these runs. Do not mark source changes verified based on a workflow conclusion alone.
+- Follow-up remains tracked in [issue #10](https://github.com/jilieryuyi/go-vba/issues/10). Repository/account Actions settings and hosted-runner availability require owner-side verification; the current GitHub connection cannot read those administration endpoints.
 - Detailed evidence: [CI validation isolation addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_CI_VALIDATION_ISOLATION.md).
 
 ---
