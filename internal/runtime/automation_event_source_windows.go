@@ -29,7 +29,7 @@ func (err *NativeAutomationEventSourceCleanupError) RetryCleanup() error {
 	if err == nil || err.Apartment == nil { return nil }
 	return err.Apartment.Do(func() error {
 		if err.Subscription != nil { if cause := err.Subscription.Unadvise(); cause != nil { return cause } }
-		if cause := RetryNativeAutomationEventByRefCleanup(err.Apartment); cause != nil { return cause }
+		if cause := retryNativeAutomationEventByRefCleanupOnSTA(); cause != nil { return cause }
 		if err.Point != nil { if cause := err.Point.Close(); cause != nil { return cause } }
 		if err.Sink != nil { if cause := err.Sink.Close(); cause != nil { return cause } }
 		err.Subscription, err.Point, err.Sink = nil, nil, nil
