@@ -1,3 +1,4 @@
+- [Native event-source cleanup retry serialization (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_CLEANUP_RETRY_CONCURRENCY.md)
 - [Event unsubscribe ByRef cleanup retry (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_UNSUBSCRIBE_BYREF_RETRY.md)
 - [Real STA event callback and connection-point teardown (2026-12-11)](docs/DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_REAL_STA_EVENT_CALLBACK_LIFECYCLE.md)
 
