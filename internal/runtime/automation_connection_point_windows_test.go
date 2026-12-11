@@ -712,3 +712,100 @@ func TestNativeAutomationEventSourceCleanupErrorSerializesConcurrentRetries(t *t
 		t.Fatal("connection-point Release escaped the owning STA")
 	}
 }
+
+
+func TestNativeAutomationEventUnsubscribeAllowsCallbackReentryWithoutDeadlock(t *testing.T) {
+	var unsubscribe func()
+	cleanupCalls := 0
+	reentryRejected := false
+	unsubscribe = newNativeAutomationEventUnsubscribe(func() error {
+		cleanupCalls++
+		func() {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					reentryRejected = strings.Contains(fmt.Sprint(recovered), "already in progress")
+				}
+			}()
+			unsubscribe()
+		}()
+		return nil
+	})
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		unsubscribe()
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("unsubscribe deadlocked when cleanup re-entered from callback")
+	}
+	if !reentryRejected {
+		t.Fatal("reentrant unsubscribe was not rejected as already in progress")
+	}
+	unsubscribe()
+	if cleanupCalls != 1 {
+		t.Fatalf("cleanup calls=%d; want exactly 1 after idempotent close", cleanupCalls)
+	}
+}
+
+func TestNativeAutomationEventUnsubscribeFailureRemainsRetryable(t *testing.T) {
+	calls := 0
+	unsubscribe := newNativeAutomationEventUnsubscribe(func() error {
+		calls++
+		if calls == 1 {
+			return errors.New("injected unsubscribe failure")
+		}
+		return nil
+	})
+
+	func() {
+		defer func() {
+			recovered := recover()
+			if recovered == nil || !strings.Contains(fmt.Sprint(recovered), "injected unsubscribe failure") {
+				t.Fatalf("first unsubscribe panic=%v; want injected failure", recovered)
+			}
+		}()
+		unsubscribe()
+	}()
+
+	unsubscribe()
+	unsubscribe()
+	if calls != 2 {
+		t.Fatalf("cleanup calls=%d; want failed attempt plus one successful retry", calls)
+	}
+}
+
+func TestNativeAutomationEventUnsubscribeRejectsConcurrentClose(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	unsubscribe := newNativeAutomationEventUnsubscribe(func() error {
+		close(entered)
+		<-release
+		return nil
+	})
+
+	firstDone := make(chan struct{})
+	go func() {
+		defer close(firstDone)
+		unsubscribe()
+	}()
+	<-entered
+
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		unsubscribe()
+	}()
+	if recovered == nil || !strings.Contains(fmt.Sprint(recovered), "already in progress") {
+		t.Fatalf("concurrent unsubscribe panic=%v; want already-in-progress error", recovered)
+	}
+	close(release)
+	select {
+	case <-firstDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("first unsubscribe did not finish")
+	}
+	unsubscribe()
+}
