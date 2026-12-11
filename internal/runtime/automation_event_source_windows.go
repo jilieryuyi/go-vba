@@ -184,6 +184,16 @@ func newNativeAutomationEventUnsubscribe(cleanup func() error) func() {
 		closing = true
 		mu.Unlock()
 
+		finished := false
+		defer func() {
+			// Also restore retryability if a cleanup implementation panics.
+			if !finished {
+				mu.Lock()
+				closing = false
+				mu.Unlock()
+			}
+		}()
+
 		var err error
 		if cleanup == nil {
 			err = errors.New("nil COM event unsubscribe cleanup")
@@ -197,6 +207,7 @@ func newNativeAutomationEventUnsubscribe(cleanup func() error) func() {
 			closed = true
 		}
 		mu.Unlock()
+		finished = true
 		if err != nil {
 			panic(err)
 		}
