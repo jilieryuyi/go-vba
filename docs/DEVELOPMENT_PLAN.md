@@ -1,3 +1,15 @@
+## 2026-12-11 — Native Invoke ByRef partial SAFEARRAY cleanup queue
+
+- [x] Exercise partial SAFEARRAY decode failure through the native event sink Invoke callback.
+- [x] Assert E_FAIL when deferred ByRef cleanup also fails, and ensure the VBA event handler is not entered.
+- [x] Assert puArgErr identifies the failed argument.
+- [x] Assert failed cleanup is retained and tagged to the source STA.
+- [x] Assert a different STA cannot consume the cleanup entry and the owning STA retry drains it.
+- [ ] Repeat using a real NativeAutomationSTA and native COM message pump.
+- [ ] Verify retry drains all pending callback resources before Unadvise, connection-point close, and sink destruction.
+- [ ] Diagnose Actions runner termination with steps=null; execute Windows-focused and full quality matrix on a functioning runner.
+- Evidence: test commit cf26e555e0a362323abaeb641bf43f4cc0a8fb07; see [Native Invoke ByRef cleanup queue addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_NATIVE_INVOKE_BYREF_CLEANUP_QUEUE.md). Run #22782 failed with steps=null and no per-job logs; test execution remains unverified.
+
 ## 2026-12-11 — ByRef partial SAFEARRAY decode cleanup
 
 - [x] Add a ByRef snapshot regression where SAFEARRAY element 1 acquires an IDispatch lease and a later element fails decoding.
