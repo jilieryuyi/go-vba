@@ -499,9 +499,14 @@ func nativeEventGetIDsOfNamesCore(this, iid, names, count, lcid, dispids uintptr
 // not protect that shared memory, so serialize native reads/writes separately.
 var nativeAutomationEventByRefMemoryMu sync.RWMutex
 
+type nativeAutomationEventByRefCleanupEntry struct {
+	reference *nativeAutomationEventByRefReference
+	apartment *NativeAutomationSTA
+}
+
 var nativeAutomationEventByRefCleanupQueue = struct {
 	sync.Mutex
-	items []*nativeAutomationEventByRefReference
+	items []nativeAutomationEventByRefCleanupEntry
 }{}
 
 // enqueueNativeAutomationEventByRefCleanup retains callback-scoped COM leases
@@ -511,12 +516,12 @@ func enqueueNativeAutomationEventByRefCleanup(reference *nativeAutomationEventBy
 	if reference == nil { return }
 	nativeAutomationEventByRefCleanupQueue.Lock()
 	for _, pending := range nativeAutomationEventByRefCleanupQueue.items {
-		if pending == reference {
+		if pending.reference == reference {
 			nativeAutomationEventByRefCleanupQueue.Unlock()
 			return
 		}
 	}
-	nativeAutomationEventByRefCleanupQueue.items = append(nativeAutomationEventByRefCleanupQueue.items, reference)
+	nativeAutomationEventByRefCleanupQueue.items = append(nativeAutomationEventByRefCleanupQueue.items, nativeAutomationEventByRefCleanupEntry{reference: reference, apartment: reference.apartment})
 	nativeAutomationEventByRefCleanupQueue.Unlock()
 }
 
@@ -529,15 +534,23 @@ func RetryNativeAutomationEventByRefCleanup(apartment *NativeAutomationSTA) erro
 
 func retryNativeAutomationEventByRefCleanupOnSTA(apartment *NativeAutomationSTA) error {
 	nativeAutomationEventByRefCleanupQueue.Lock()
-	pending := nativeAutomationEventByRefCleanupQueue.items
-	nativeAutomationEventByRefCleanupQueue.items = nil
+	var pending []nativeAutomationEventByRefCleanupEntry
+	remaining := nativeAutomationEventByRefCleanupQueue.items[:0]
+	for _, item := range nativeAutomationEventByRefCleanupQueue.items {
+		if item.apartment == apartment {
+			pending = append(pending, item)
+		} else {
+			remaining = append(remaining, item)
+		}
+	}
+	nativeAutomationEventByRefCleanupQueue.items = remaining
 	nativeAutomationEventByRefCleanupQueue.Unlock()
 	var result error
-	var failed []*nativeAutomationEventByRefReference
-	for _, reference := range pending {
-		if err := reference.close(); err != nil {
+	var failed []nativeAutomationEventByRefCleanupEntry
+	for _, item := range pending {
+		if err := item.reference.close(); err != nil {
 			result = errors.Join(result, err)
-			failed = append(failed, reference)
+			failed = append(failed, item)
 		}
 	}
 	if len(failed) != 0 {
