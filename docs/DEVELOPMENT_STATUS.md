@@ -1,3 +1,14 @@
+# Event ByRef resource cleanup retry — 2026-12-11
+
+Added retryable retention for COM resources acquired while reading native event ByRef arguments. When a callback-scoped resource scope fails to close during Invoke unwinding, the reference is retained in a pending queue and Invoke reports E_FAIL. Each pending entry is bound to the source's owning STA; attempts to retry it on another STA leave it pending. Normal event unsubscription and cleanup-error retry now drain pending resources on the owning STA before closing the connection point and sink.
+
+- Implementation: 96ff5f2d2b35ed6d7d157f4e83a28460e5933c3c, 143a89c8688bcc7a6d63581ab47f5c1b1a2eb703, 5f9a43176d617c6e86e31f3e3110edce92b12d4e, 8c18ea0fd397d23bc52ff92e562334ead0b73f15, fd3ca59ef2908f9343a35d675eaea044218804b5, 543e2c08788154643d1e905cbef7508a1f90a49f.
+- Regression coverage: 41cf95fedc0e516a08334b6199483feaa2153500, 32ba916ca0d76809aacbc07be029821735cf71c8, 8a89b68533cee5e82945c5f270b5bb3ef0305882.
+- Detail: [Event ByRef resource cleanup retry](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_EVENT_BYREF_CLEANUP_RETRY.md).
+- Validation: run 48705831667 (#22757) failed both jobs with steps: null; no Go commands are evidenced. Later commits have no run visible through the current workflow query. No validation pass is claimed.
+
+---
+
 # ConnectionPoint Unadvise during in-flight Invoke — 2026-12-11
 
 Added a Windows/amd64 integration regression that models the COM connection point's retained sink reference. It blocks an in-flight native Invoke, successfully Unadvises the subscription, closes the sink owner, and asserts that the Invoke temporary reference alone keeps the sink state registered until the callback returns. The test then verifies successful Invoke completion and final registry removal.
