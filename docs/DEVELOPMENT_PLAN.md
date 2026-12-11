@@ -8319,3 +8319,10 @@ Implementation: appended to `internal/interpreter/class_host_array_cross_capabil
 - [x] Add a deterministic concurrent Close regression for one Environment, with the first pass paused inside an owned-object release callback.
 - [x] Assert the second caller is rejected with ErrEnvironmentClosing and the release callback runs once.
 - [ ] Run focused Environment lifecycle tests under `-race` and the complete Go 1.23 suite.
+
+
+## 2026-12-11 — Direct Environment Release callback concurrency
+
+- [x] Add a same-Environment concurrent Close regression paused inside the ordinary owned-object Close callback.
+- [x] Assert the competing caller is rejected and the Release callback is not duplicated.
+- [ ] Execute focused Environment lifecycle tests under `-race` and the full Go 1.23 suite.
