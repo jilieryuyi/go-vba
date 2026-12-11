@@ -76,6 +76,7 @@ type NativeAutomationSTA struct {
 	closeMu sync.Mutex
 	mu sync.Mutex
 	queue []nativeAutomationApartmentTask
+	inFlight *nativeAutomationApartmentTask
 	closed bool
 	terminalErr error
 	ready chan error
@@ -282,11 +283,22 @@ func (apartment *NativeAutomationSTA) loop() {
 		apartment.mu.Lock()
 		pending := apartment.queue
 		apartment.queue = nil
+		inFlight := apartment.inFlight
+		apartment.inFlight = nil
 		apartment.closed = true
 		apartment.terminalErr = err
 		apartment.mu.Unlock()
+		if inFlight != nil {
+			select {
+			case inFlight.done <- err:
+			default:
+			}
+		}
 		for _, task := range pending {
-			task.done <- err
+			select {
+			case task.done <- err:
+			default:
+			}
 		}
 	}()
 
@@ -311,14 +323,17 @@ func (apartment *NativeAutomationSTA) loop() {
 	apartment.ready <- nil
 
 	for {
-		// Drain accepted callbacks before blocking. The queue is protected while
-		// detaching so Close and Do have a single, deterministic acceptance edge.
+		// Pop one task at a time. Keeping the active task visible to the
+		// recovery boundary ensures a worker panic cannot strand its caller.
 		apartment.mu.Lock()
-		batch := apartment.queue
-		apartment.queue = nil
-		closed := apartment.closed
-		apartment.mu.Unlock()
-		for _, task := range batch {
+		if len(apartment.queue) != 0 {
+			task := apartment.queue[0]
+			copy(apartment.queue, apartment.queue[1:])
+			apartment.queue[len(apartment.queue)-1] = nativeAutomationApartmentTask{}
+			apartment.queue = apartment.queue[:len(apartment.queue)-1]
+			apartment.inFlight = &task
+			apartment.mu.Unlock()
+
 			err := runNativeAutomationApartmentTask(task.run)
 			if task.shutdown && err != nil {
 				// Reopen admission before notifying Close, so a caller that
@@ -328,14 +343,19 @@ func (apartment *NativeAutomationSTA) loop() {
 				apartment.closed = false
 				apartment.mu.Unlock()
 			}
-			task.done <- err
+			select {
+			case task.done <- err:
+			default:
+			}
+			apartment.mu.Lock()
+			apartment.inFlight = nil
+			apartment.mu.Unlock()
+			continue
 		}
-		apartment.mu.Lock()
-		closed = apartment.closed
+		closed := apartment.closed
 		apartment.mu.Unlock()
 		if closed {
-			// Admission is closed and the final shutdown task has succeeded;
-			// every task accepted before it has already been drained.
+			// Admission is closed and no accepted task remains.
 			workerCompleted = true
 			return
 		}
