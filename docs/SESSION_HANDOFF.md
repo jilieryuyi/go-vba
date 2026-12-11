@@ -7521,3 +7521,12 @@ Date: 2026-12-11
 - Expected assertions: one Release, point closed/pointer zero, retained Apartment and Point fields cleared only after successful cleanup.
 - Test commits: `81f10574a59af850642d27250f57dd52a9cfb0b0`, `40a5e2b520bc7bc9840e2a4476bd9aea90ba8ac9` (import correction).
 - Latest push Actions run #22989 was queued at the time of inspection. Check job steps/logs before claiming validation. Next extend this to a full `SubscribeAutomationEvent` setup/Advise failure rollback with actual retained subscription + sink owners, then race retry against STA shutdown.
+
+
+## Failed Advise cookie preservation — 2026-12-11
+
+- Important lifecycle defect fixed: `NativeAutomationEventSource.SubscribeAutomationEvent` previously received `subscription == nil` from `AdviseEventSink` on failed Advise, even when COM returned a nonzero cookie retained inside `NativeAutomationAdviseError.Subscription`. Passing nil into rollback could leave the failed registration active while cleanup later attempted to close the connection point.
+- The source now extracts the typed subscription using `errors.As` (works through `errors.Join`) and passes it into the same atomic rollback transaction. This preserves the cookie for Unadvise and for any subsequent `NativeAutomationEventSourceCleanupError.RetryCleanup` retry.
+- Regression tests cover joined typed error extraction plus unrelated/nil errors. Commits: fix `e782c3ad5b20f5c9074cdd902eb38cfbc26d285e`, helper `a3085bd0984fe41962daba2600ace5ee0a402fcf`, test `2f2a37ed66416a5648148d61a3368d030c70ae1f`.
+- Not yet complete: add full fake-COM integration through `SubscribeAutomationEvent` and inject Unadvise failure to prove retained cleanup retry, point/sink release, and concurrent STA shutdown.
+- Validation remains unverified. Check Actions jobs and logs; do not claim tests pass while runner provides no executed steps/logs.
