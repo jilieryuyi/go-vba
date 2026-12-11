@@ -21940,3 +21940,11 @@ Run #22860 attempt 2 confirms both jobs failed before execution: runner_id=0, ru
 - Tests: `TestNativeAutomationSTAAdviseEventSinkFailurePreservesApartmentCleanup`, `TestNativeAutomationMTAAdviseEventSinkFailurePreservesApartmentCleanup`.
 - Commit: `a6a5822412b6a018724c0d8c19f2675c2b41b13e`; [details](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md).
 - Not executed; formatting, compile, tests, race, vet, and native Windows COM remain unverified until a runner executes them.
+
+
+## Apartment-bound failed Advise cleanup retry — 2026-12-11
+
+- Added `RetryAdviseCleanup(*NativeAutomationAdviseError)` to both STA and MTA apartment wrappers. The helper routes retained cleanup subscriptions through the apartment's `Do/UnadviseEventSubscription` path.
+- Updated public-wrapper failure tests to use these helpers, verifying retained cookie cleanup is executed through the source apartment rather than directly on the caller thread.
+- Implementation `1eaeda3fc78de87b4fe92d35ddfdf4cc64a4616a`; test `7a542258d73c8d22a86acafcc8f4f62d482249c6`; [addendum](DEVELOPMENT_STATUS_ADDENDUM_2026-12-11_STA_MTA_ADVISE_FAILURE_CLEANUP.md).
+- Still unexecuted: gofmt, compilation, tests, race, vet, and native COM. Do not mark validation successful until runner executes.
